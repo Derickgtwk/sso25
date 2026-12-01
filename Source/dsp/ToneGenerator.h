@@ -17,10 +17,14 @@
 // masters only (as the real organ does, through the 6KM8 diode in the oscillator tank),
 // and every divided tone follows automatically.
 //
-// The divider tones are square waves (PolyBLEP band-limited). The V1 tones themselves are
-// the Hartley oscillator output: a near-sine with "a considerable amount of second
-// harmonic". That second harmonic is what the doubler coils (DBLR, 3400 and 4800 cycles)
-// extract to play the octave above the top of the generator (see LowreyEngine.h).
+// Waveforms (owner, 2026-12-01):
+//  - V1 masters: a smoothed pulse. Duty kV1Duty (< 50 %) gives it more even harmonics than
+//    the dividers, and a one-pole low-pass at kV1SmoothHarm times the fundamental rounds it.
+//    Its second harmonic is what the doubler coils (DBLR, 3400 and 4800 cycles) extract to
+//    play the octave above the top of the generator (see LowreyEngine.h).
+//  - Dividers: almost square (PolyBLEP band-limited), but the rising edge of a tube
+//    multivibrator is not instantaneous: it rises with time constant kRiseTau, while the
+//    falling edge stays fast.
 //
 // All 65 tones run all the time; keys and tabs only switch and filter them.
 
@@ -43,7 +47,9 @@ inline float polyBlep (double t, double dt) noexcept
 class ToneGenerator
 {
 public:
-    static constexpr float kSecondHarmonic = 0.5f; // V1 second harmonic relative to the fundamental
+    static constexpr double kV1Duty        = 0.30;   // V1 pulse duty cycle (0.5 would be a square)
+    static constexpr double kV1SmoothHarm  = 4.0;    // V1 smoothing low-pass, in multiples of its fundamental
+    static constexpr double kRiseTau       = 30.0e-6; // divider rising edge time constant, seconds
 
     ToneGenerator()
     {
@@ -58,7 +64,12 @@ public:
         reset();
     }
 
-    void prepare (double sampleRate) { sr = sampleRate; reset(); }
+    void prepare (double sampleRate)
+    {
+        sr = sampleRate;
+        riseCoef = (float) (1.0 - std::exp (-1.0 / (kRiseTau * sr)));
+        reset();
+    }
 
     void reset()
     {
@@ -70,6 +81,7 @@ public:
             incNow[fam] = 0.0;
         }
         for (auto& s : sq) s = 0.0f;
+        for (auto& s : v1z) s = 0.0f;
         for (auto& s : st) s = 0.0f;
     }
 
@@ -88,8 +100,21 @@ public:
             if (phase[fam] >= 1.0) { phase[fam] -= 1.0; ++counter[fam]; }
         }
 
+        // V1: smoothed pulse
+        for (int fam = 0; fam < 12; ++fam)
+        {
+            const double a = 1.0 - std::exp (-6.283185307179586 * kV1SmoothHarm * incNow[fam]);
+            v1z[fam] += (float) a * (pulseAt (fam) - v1z[fam]);
+        }
+
+        // dividers: square with a slow rising edge (rise follows a one-pole, fall is immediate)
         for (int i = 0; i < kNumTones; ++i)
-            sq[i] = toneAt (family[i], octavesBelowMaster[i]);
+        {
+            const int n = octavesBelowMaster[i];
+            if (n <= 0) { sq[i] = v1z[family[i]] * kV1Gain; continue; }
+            const float target = toneAt (family[i], n);
+            sq[i] = target > sq[i] ? sq[i] + riseCoef * (target - sq[i]) : target;
+        }
 
         // "Stacked" tone: the tone plus its upper octaves at 1/2 and 1/4, all taken from the
         // same bank. A sum of octave squares approaches a sawtooth (all harmonics), the raw
@@ -108,21 +133,30 @@ public:
     float squareForMidi (int midi) const noexcept
     {
         const int fam = ((midi % 12) + 12) % 12;
-        return toneAt (fam, (masterMidi[fam] - midi) / 12);
+        const int n = (masterMidi[fam] - midi) / 12;
+        return n <= 0 ? v1z[fam] * kV1Gain : toneAt (fam, n);
     }
 
-    float sq[kNumTones] {}; // raw tone: square from the dividers, near-sine from the V1 masters
+    float sq[kNumTones] {}; // raw tone: slow-rise square from the dividers, smoothed pulse from the V1 masters
     float st[kNumTones] {}; // stacked (saw-like) tone
 
 private:
+    static constexpr float kV1Gain = 0.7f;
+
+    // V1 pulse, zero mean, band-limited (PolyBLEP on both edges)
+    float pulseAt (int fam) const noexcept
+    {
+        const double ph = phase[fam], dt = incNow[fam];
+        double ph2 = ph - kV1Duty; if (ph2 < 0.0) ph2 += 1.0;
+        float v = ph < kV1Duty ? 1.0f : -1.0f;
+        v += polyBlep (ph, dt);
+        v -= polyBlep (ph2, dt);
+        return v - (float) (2.0 * kV1Duty - 1.0);
+    }
+
+    // divider stage n >= 1: band-limited square
     float toneAt (int fam, int n) const noexcept
     {
-        if (n <= 0)
-        {
-            // V1 Hartley oscillator: fundamental plus second harmonic
-            const double w = 6.283185307179586 * phase[fam];
-            return (float) ((std::sin (w) + kSecondHarmonic * std::sin (2.0 * w)) * 0.8);
-        }
         const uint32_t mask = (1u << n) - 1u;
         const double div = (double) (1u << n);
         const double ph = ((double) (counter[fam] & mask) + phase[fam]) / div;
@@ -135,6 +169,8 @@ private:
     }
 
     double sr = 48000.0;
+    float riseCoef = 1.0f;
+    float v1z[12] {};
     double tuneMul = 1.0;
     int masterMidi[12] {};
     double phase[12] {};
