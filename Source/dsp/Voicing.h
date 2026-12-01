@@ -74,7 +74,7 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     /* Piccolo 2'    */ { Upper, 1, { { F2, Square, Flute, .11f } } },
     /* Solo 5 1/3'-2 2/3' */ { Upper, 2, { { F513, Stack, StrAmp, .06f }, { F223, Stack, StrAmp, .045f } } },
     /* Quint 5 1/3'  */ { Upper, 1, { { F513, Square, Flute, .10f } } },
-    /* Tone Color    */ { Upper, 2, { { F513, Stack, Form1200, .07f }, { F223, Stack, Form1700, .05f } } },   // guess
+    /* Tone Color 2 2/3' */ { Upper, 1, { { F223, Square, Flute, .09f } } },                             // flute groups (owner's table)
 
     // ------------------------------------------------ Special effect voices (upper manual, sustain-keyed)
     /* Accordion     */ { Upper, 3, { { F8, Stack, StrAmp, .07f }, { F4, Stack, StrAmp, .05f }, { F8, Stack, Form1200, .05f } } }, // chart: 4' + 8' coll (str. amp)

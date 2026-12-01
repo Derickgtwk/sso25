@@ -106,6 +106,16 @@ int main (int argc, char** argv)
         CHECK (mf (C7, F2).coil == Coil4800 && mf (C7, F2).tone == 60, "2' on C7 = 2' on C6 (V1 C7, 4800 coil)");
     }
 
+    // ------------------------------------------------ flute collector groups
+    {
+        bool covered = true;
+        for (int f = 0; f < kNumFootages; ++f) for (int k = 0; k < kNumKeys; ++k) if (fluteGroupOfKey ((Footage) f, k) < 0) covered = false;
+        CHECK (covered, "every key of every footage belongs to a flute group");
+        CHECK (fluteGroupOfKey (F16, 64 - 36) == 0 && fluteGroupOfKey (F16, 65 - 36) == 1 && fluteGroupOfKey (F16, 96 - 36) == 4, "16': C2-E4 group 1, F4 starts group 2, C7 in group 5");
+        CHECK (fluteGroupOfKey (F8, 58 - 36) == 0 && fluteGroupOfKey (F8, 59 - 36) == 1 && fluteGroupOfKey (F8, 89 - 36) == 6, "8': C2-A#3 group 1, B3 starts group 2, F6 starts group 7");
+        CHECK (fluteGroupOfKey (F513, 94 - 36) == 7 && fluteGroupOfKey (F223, 94 - 36) == 8, "A#6-C7: group 8 on 5 1/3', group 9 (2 2/3' only) on 2 2/3'");
+    }
+
     // ------------------------------------------------ the doubler really plays the octave
     {
         auto goertzel = [] (const std::vector<float>& x, double f)

@@ -27,7 +27,10 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
     quando o neon apaga), o Attack lento (o tubo de ataque derruba a tensão de todo o barramento a
     cada tecla nova), o Swell Trem e o Swell Cancel. Swell to Great, Chimes e AOC disparam esses
     mesmos pontos a partir de outras teclas.
-- **Quality control chassis** (um por manual): filtros fixos de flauta por grupo de teclas, os 8
+- **Flautas por grupo de teclas** (`Source/dsp/FluteGroups.h`): cada pé tem seus grupos de coletores
+  (16': 5 grupos; 8'/4'/2': 7; 5 1/3' e 2 2/3': 9, o 9º só no 2 2/3'), e cada grupo alimenta um
+  passa-baixas fixo de 4 polos. A tabela editável "Flute Groups" gera esse arquivo.
+- **Quality control chassis** (um por manual): os filtros de flauta acima, os 8
   filtros de triodo (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz) e o amplificador "string doubler".
   Cada tab só define ganhos de roteamento para essa rede (`Source/dsp/Voicing.h`).
 - **Pedal**: 25 pedais, monofônico com prioridade para a nota mais grave, divisores próprios
@@ -75,6 +78,7 @@ Ele confere afinação, travamento de oitavas, foldback e custo com polifonia to
 - `Source/dsp/ToneGenerator.h`: osciladores mestres (V1) e divisores, 65 tons.
 - `Source/dsp/LowreyEngine.h`: mapa de foldback/DBLR, keying, coletores, chassis, pedal, vibrato/glide, saída.
 - `Source/dsp/Voicing.h`: o que cada tab liga a quê.
+- `Source/dsp/FluteGroups.h`: grupos de teclas e filtros das flautas, por pé.
 - `Source/TabDefs.h`: todos os tabs do painel (ids de parâmetro).
 - `Source/PluginProcessor.*`: parâmetros, MIDI, presets (8 memórias, SET, 0).
 - `Source/PluginEditor.*`: GUI do esboço B v3.

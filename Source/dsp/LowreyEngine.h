@@ -25,6 +25,7 @@
 #include "ToneGenerator.h"
 #include "Filters.h"
 #include "Voicing.h"
+#include "FluteGroups.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -33,7 +34,7 @@ namespace lowrey
 {
 inline constexpr int kNumKeys = 61;
 inline constexpr int kNumPedals = 25;
-inline constexpr int kNumGroups = 8;
+inline constexpr int kNumGroups = kMaxFluteGroups;
 
 // Where a footage on a key takes its tone from.
 //  - In range: the bank tone key + offset (8' always is: the bank covers C2..E7).
@@ -52,6 +53,7 @@ struct ToneMap
     int tone;      // bank tone that is keyed
     Coil coil;     // doubler coil it goes through, if any
     int octShift;  // sounding pitch minus wanted pitch, in octaves (0 = no foldback)
+    int group = -1; // flute collector group of this key for this footage (FluteGroups.h)
 };
 
 inline ToneMap mapFootage (int key, Footage f) noexcept
@@ -268,7 +270,7 @@ public:
                     ch.dblr[1] += g * p->dblr[1];
 
                     if (cp.dest == Flute)
-                        for (int gI = 0; gI < kNumGroups; ++gI) ch.flute[gI] += g * p->grp[gI];
+                        for (int gI = 0; gI < kFluteGroups[cp.foot].numGroups; ++gI) ch.flute[cp.foot][gI] += g * p->grp[gI];
                     else
                     {
                         const float x = g * (cp.wave == Stack ? p->st : p->sq);
@@ -319,11 +321,13 @@ private:
     {
         void prepare (double sr)
         {
-            for (int i = 0; i < kNumGroups; ++i)
-            {
-                fl1[i].set (kFormantHz[i], 0.80, sr);
-                fl2[i].set (kFormantHz[i], 0.60, sr);
-            }
+            for (int f = 0; f < kNumFootages; ++f)
+                for (int i = 0; i < kFluteGroups[f].numGroups; ++i)
+                {
+                    const FluteGroup& fg = kFluteGroups[f].g[i];
+                    fl1[f][i].set (fg.fc, fg.q1, sr);
+                    fl2[f][i].set (fg.fc, fg.q2, sr);
+                }
             for (int i = 0; i < kNumFormants; ++i) form1[i].set (kFormantHz[i], 2.2, sr);
             dbl3400a.set (3400.0, 2.0, sr); dbl3400b.set (3400.0, 2.0, sr);
             dbl4800a.set (4800.0, 2.0, sr); dbl4800b.set (4800.0, 2.0, sr);
@@ -332,8 +336,8 @@ private:
         }
         void reset()
         {
-            for (auto& f : fl1) f.reset();
-            for (auto& f : fl2) f.reset();
+            for (auto& row : fl1) for (auto& f : row) f.reset();
+            for (auto& row : fl2) for (auto& f : row) f.reset();
             for (auto& f : form1) f.reset();
             dbl3400a.reset(); dbl3400b.reset(); dbl4800a.reset(); dbl4800b.reset();
             strHP.reset(); strLP.reset();
@@ -341,15 +345,27 @@ private:
         }
         void clearInputs()
         {
-            for (auto& f : flute) f = 0.0f;
+            for (auto& row : flute) for (auto& f : row) f = 0.0f;
             for (auto& f : form) f = 0.0f;
             str = 0.0f; dblr[0] = dblr[1] = 0.0f;
         }
         float process() noexcept
         {
             float y = 0.0f;
-            for (int i = 0; i < kNumGroups; ++i)
-                if (flute[i] != 0.0f || fl1[i].ic2 != 0.0f) y += fl2[i].lp (fl1[i].lp (flute[i]));
+            // flute collector groups: one 4-pole low-pass per group of each footage
+            for (int f = 0; f < kNumFootages; ++f)
+                for (int i = 0; i < kFluteGroups[f].numGroups; ++i)
+                {
+                    SVF& a = fl1[f][i];
+                    SVF& b = fl2[f][i];
+                    const float in = flute[f][i];
+                    if (in == 0.0f && std::fabs (a.ic1) + std::fabs (a.ic2) + std::fabs (b.ic1) + std::fabs (b.ic2) < 1.0e-7f)
+                    {
+                        a.reset(); b.reset();
+                        continue;
+                    }
+                    y += b.lp (a.lp (in)) * kFluteGroups[f].g[i].gain;
+                }
             for (int i = 0; i < kNumFormants; ++i)
                 if (form[i] != 0.0f || form1[i].ic2 != 0.0f) y += form1[i].lp (form[i]);
             // doubler coils: two tuned stages each, which pass the V1 second harmonic and
@@ -360,15 +376,14 @@ private:
         }
 
         static constexpr float kDoublerGain = 0.55f;
-        float flute[kNumGroups] {}, form[kNumFormants] {}, str = 0.0f, dblr[2] {};
-        SVF fl1[kNumGroups], fl2[kNumGroups], form1[kNumFormants];
+        float flute[kNumFootages][kNumGroups] {}, form[kNumFormants] {}, str = 0.0f, dblr[2] {};
+        SVF fl1[kNumFootages][kNumGroups], fl2[kNumFootages][kNumGroups], form1[kNumFormants];
         SVF dbl3400a, dbl3400b, dbl4800a, dbl4800b;
         OnePole strHP, strLP;
     };
 
     static bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223; }
 
-    static int groupOf (int tone) noexcept { return std::min (kNumGroups - 1, tone * kNumGroups / kNumTones); }
 
     void clearProjections()
     {
@@ -394,7 +409,7 @@ private:
                 const float s = gen.sq[tm.tone] * e;
                 p.sq += s;
                 p.st += gen.st[tm.tone] * e;
-                p.grp[groupOf (tm.tone)] += s;
+                if (tm.group >= 0) p.grp[tm.group] += s;
             }
         }
     }
@@ -506,7 +521,15 @@ private:
 
     struct KeyMapTable
     {
-        KeyMapTable() { for (int f = 0; f < kNumFootages; ++f) for (int k = 0; k < kNumKeys; ++k) m[f][k] = mapFootage (k, (Footage) f); }
+        KeyMapTable()
+        {
+            for (int f = 0; f < kNumFootages; ++f)
+                for (int k = 0; k < kNumKeys; ++k)
+                {
+                    m[f][k] = mapFootage (k, (Footage) f);
+                    m[f][k].group = fluteGroupOfKey ((Footage) f, k);
+                }
+        }
         const ToneMap* operator[] (int f) const { return m[f]; }
         ToneMap m[kNumFootages][kNumKeys] {};
     };

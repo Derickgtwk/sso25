@@ -40,7 +40,7 @@ inline constexpr TabDef kSwellTabs[] = {
     { "sw_piccolo2",    "Piccolo",   "2'",        "", "", C::Ivory, "" },
     { "sw_solo513",     "Solo",      "5 1/3'-2 2/3'", "", "", C::Black, "" },
     { "sw_quint513",    "Quint",     "5 1/3'",    "", "", C::Ivory, "" },
-    { "sw_tonecolor",   "Tone Color","5 1/3'-2 2/3'", "", "", C::Black, "" },
+    { "sw_tonecolor",   "Tone Color","2 2/3'",    "", "", C::Black, "" },
 };
 
 // ---------------------------------------------------------------- Special Effects, 9 tabs
