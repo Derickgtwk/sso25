@@ -101,6 +101,12 @@ public:
         sr = sampleRate;
         gen.prepare (sr);
         for (auto& c : chassis) c.prepare (sr);
+        // the two doubler coils stay tuned (resonant); one pair of stages per V1 master tone
+        for (int m = 0; m < 12; ++m)
+        {
+            coilA[0][m].set (3400.0, 2.0, sr); coilB[0][m].set (3400.0, 2.0, sr);
+            coilA[1][m].set (4800.0, 2.0, sr); coilB[1][m].set (4800.0, 2.0, sr);
+        }
 
         pedBourdonLP1.set (150.0, 0.7, sr); pedBourdonLP2.set (150.0, 0.6, sr);
         pedStringLP.set (700.0, 0.9, sr);
@@ -136,6 +142,9 @@ public:
         for (auto& n : neon) n = Neon {};
         for (auto& v : voiceLevel) v = 0.0f;
         for (auto& c : chassis) c.reset();
+        for (auto& row : coilA) for (auto& f : row) f.reset();
+        for (auto& row : coilB) for (auto& f : row) f.reset();
+        for (auto& row : coilTone) for (auto& v : row) v = 0.0f;
         pedEnv = 0.0f; pedTone = -1; pedLit = false;
         attackBus = 1.0f; tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideTimer = 0;
@@ -216,6 +225,13 @@ public:
             const double cents = vibAmt * vibDepthCents * vibSin - glideAmt * 100.0;
             gen.tick (std::pow (2.0, cents / 1200.0));
 
+            // ---------------- doubler coils (DBLR): tuned on the V1 master tones themselves, so
+            // what leaves a coil is just another tone. It is keyed and collected like any other
+            // tone, and therefore also goes through the flute low-pass groups and the triode filters.
+            for (int c = 0; c < 2; ++c)
+                for (int m = 0; m < 12; ++m)
+                    coilTone[c][m] = kDoublerGain * coilB[c][m].bp (coilA[c][m].bp (gen.sq[kFirstMasterTone + m]));
+
             // ---------------- keying
             for (int k = 0; k < kNumKeys; ++k)
             {
@@ -265,10 +281,6 @@ public:
                     }
                     else p = &projLD[cp.foot];
 
-                    // doubler coil outputs go to the string doubler amplifier, whatever the tab
-                    ch.dblr[0] += g * p->dblr[0];
-                    ch.dblr[1] += g * p->dblr[1];
-
                     if (cp.dest == Flute)
                         for (int gI = 0; gI < kFluteGroups[cp.foot].numGroups; ++gI) ch.flute[cp.foot][gI] += g * p->grp[gI];
                     else
@@ -313,7 +325,7 @@ public:
     int currentPedalTone() const { return pedTone; }
 
 private:
-    struct Proj { float sq = 0, st = 0; float grp[kNumGroups] {}; float dblr[2] {}; };
+    struct Proj { float sq = 0, st = 0; float grp[kNumGroups] {}; };
 
     struct Neon { float v = 0.0f; float target = 0.0f; bool keyed = false; bool lit = false; };
 
@@ -328,9 +340,8 @@ private:
                     fl1[f][i].set (fg.fc, fg.q1, sr);
                     fl2[f][i].set (fg.fc, fg.q2, sr);
                 }
-            for (int i = 0; i < kNumFormants; ++i) form1[i].set (kFormantHz[i], 2.2, sr);
-            dbl3400a.set (3400.0, 2.0, sr); dbl3400b.set (3400.0, 2.0, sr);
-            dbl4800a.set (4800.0, 2.0, sr); dbl4800b.set (4800.0, 2.0, sr);
+            // triode tone filters are RC networks: no resonance (Q 0.5 = two real poles)
+            for (int i = 0; i < kNumFormants; ++i) form1[i].set (kFormantHz[i], 0.5, sr);
             strHP.setLP (90.0, sr);
             strLP.setLP (7000.0, sr);
         }
@@ -339,7 +350,6 @@ private:
             for (auto& row : fl1) for (auto& f : row) f.reset();
             for (auto& row : fl2) for (auto& f : row) f.reset();
             for (auto& f : form1) f.reset();
-            dbl3400a.reset(); dbl3400b.reset(); dbl4800a.reset(); dbl4800b.reset();
             strHP.reset(); strLP.reset();
             clearInputs();
         }
@@ -347,7 +357,7 @@ private:
         {
             for (auto& row : flute) for (auto& f : row) f = 0.0f;
             for (auto& f : form) f = 0.0f;
-            str = 0.0f; dblr[0] = dblr[1] = 0.0f;
+            str = 0.0f;
         }
         float process() noexcept
         {
@@ -368,17 +378,12 @@ private:
                 }
             for (int i = 0; i < kNumFormants; ++i)
                 if (form[i] != 0.0f || form1[i].ic2 != 0.0f) y += form1[i].lp (form[i]);
-            // doubler coils: two tuned stages each, which pass the V1 second harmonic and
-            // attenuate its fundamental
-            const float d = dbl3400b.bp (dbl3400a.bp (dblr[0])) + dbl4800b.bp (dbl4800a.bp (dblr[1]));
-            y += strLP.lp (strHP.hp (str + d * kDoublerGain));
+            y += strLP.lp (strHP.hp (str));
             return y;
         }
 
-        static constexpr float kDoublerGain = 0.55f;
-        float flute[kNumFootages][kNumGroups] {}, form[kNumFormants] {}, str = 0.0f, dblr[2] {};
+        float flute[kNumFootages][kNumGroups] {}, form[kNumFormants] {}, str = 0.0f;
         SVF fl1[kNumFootages][kNumGroups], fl2[kNumFootages][kNumGroups], form1[kNumFormants];
-        SVF dbl3400a, dbl3400b, dbl4800a, dbl4800b;
         OnePole strHP, strLP;
     };
 
@@ -405,7 +410,15 @@ private:
                 if ((mask & (1u << f)) == 0) continue;
                 const ToneMap& tm = keyMap[f][k];
                 Proj& p = proj[f];
-                if (tm.coil != NoCoil) { p.dblr[tm.coil - 1] += gen.sq[tm.tone] * e; continue; }
+                if (tm.coil != NoCoil)
+                {
+                    // coil tone: same path as every other tone (flute groups, triode filters, string amp)
+                    const float c = coilTone[tm.coil - 1][tm.tone - kFirstMasterTone] * e;
+                    p.sq += c;
+                    p.st += c;
+                    if (tm.group >= 0) p.grp[tm.group] += c;
+                    continue;
+                }
                 const float s = gen.sq[tm.tone] * e;
                 p.sq += s;
                 p.st += gen.st[tm.tone] * e;
@@ -539,6 +552,9 @@ private:
     ToneGenerator gen;
     Settings settings;
     Chassis chassis[2];
+    static constexpr float kDoublerGain = 0.55f;
+    SVF coilA[2][12], coilB[2][12];
+    float coilTone[2][12] {};
 
     bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};
     float envUpper[kNumKeys] {}, envLower[kNumKeys] {};

@@ -138,6 +138,25 @@ int main (int argc, char** argv)
         const double rE = rms (renderKey (88 - kBaseMidi)), rF = rms (f6);
         std::printf ("info: String 4' level E6 (direct V1) %.4f, F6 (DBLR) %.4f\n", rE, rF);
         CHECK (rF > 0.4 * rE && rF < 2.5 * rE, "DBLR level is in the same range as the note below it");
+
+        // the coil tone goes through the flute low-pass groups too (owner rule, 2026-12-01)
+        auto renderFlute = [] (int voice, int key)
+        {
+            Engine e; e.prepare (SR); Settings s; s.voice[voice] = 1.0f; s.swellVolFull = true; s.brillianceFull = true; e.setSettings (s);
+            e.noteOn (Engine::kUpper, key);
+            std::vector<float> x ((size_t) SR); e.render (x.data(), (int) x.size());
+            return std::vector<float> (x.begin() + 4800, x.end());
+        };
+        const auto fl6 = renderFlute (12 /* Flute 4' */, 89 - kBaseMidi);
+        const double flE = rms (renderFlute (12, 88 - kBaseMidi)), flF = rms (fl6);
+        std::printf ("info: Flute 4' level E6 (direct V1) %.4f, F6 (DBLR + flute LP) %.4f\n", flE, flF);
+        std::printf ("info: Flute 4' F6 spectrum: F6 %.4f, F7 %.4f\n", goertzel (fl6, 1396.9), goertzel (fl6, 2793.8));
+        CHECK (goertzel (fl6, 2793.8) > 1.0 * goertzel (fl6, 1396.9), "Flute 4' on F6: the coil tone reaches the flute group and the octave dominates");
+        CHECK (flF > 0.25 * flE && flF < 2.5 * flE, "Flute 4' DBLR level is in the same range as the note below it");
+        const auto p6 = renderFlute (15 /* Piccolo 2' */, 83 - kBaseMidi);
+        const double pB = rms (p6), pBb = rms (renderFlute (15, 82 - kBaseMidi));
+        std::printf ("info: Piccolo 2' level A#5 (3400 coil) %.4f, B5 (4800 coil) %.4f\n", pBb, pB);
+        CHECK (pB > 0.0005 && pBb > 0.0005, "Piccolo 2' sounds on both coils");
     }
 
     // ------------------------------------------------ full polyphony cost
