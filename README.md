@@ -79,6 +79,19 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   C2..B3 para o Great, de C4 para cima para o Swell.
 - CC 11 = expressão, CC 64 = chave do Glide, Program Change 0..8 = memórias (0 desliga tudo, 1..8 = memórias).
 
+## Painel (uso ao vivo)
+
+- Os tabs respondem no clique (não na hora de soltar). Clique num tab e arraste por cima dos
+  vizinhos: todos ficam na mesma posição do primeiro (liga ou desliga vários de uma vez).
+- Teclado, com a janela do plugin em foco: 1..8 chama a memória, 0 desliga tudo, S é o SET,
+  Ctrl/Cmd + e - mudam o tamanho. Algumas DAWs ficam com o teclado para elas.
+- Tamanho: arraste o canto inferior direito, ou use o botão SIZE (75% a 250%, ou "Fit to screen").
+  A proporção é fixa e o tamanho fica salvo no projeto.
+- Duplo clique em EXPRESSION volta para o máximo; em MASTER, para o padrão.
+- Visual: madeira gerada por ruído (veio reto de teca, poros, verniz), painéis pretos com
+  parafusos, tabs de plástico que afundam e inclinam quando ligados, rockers em gangorra, letreiro
+  em Liberation Sans (licença OFL, `Resources/fonts/OFL.txt`).
+
 ## Compilar
 
 ```
@@ -101,4 +114,5 @@ Ele confere afinação, travamento de oitavas, foldback e custo com polifonia to
 - `Source/dsp/FluteGroups.h`: grupos de teclas e filtros das flautas, por pé.
 - `Source/TabDefs.h`: todos os tabs do painel (ids de parâmetro).
 - `Source/PluginProcessor.*`: parâmetros, MIDI, presets (8 memórias, SET, 0).
-- `Source/PluginEditor.*`: GUI do esboço B v3.
+- `Source/PluginEditor.*`: GUI do esboço B v3 (tabs, pistões, layout, tamanho, atalhos).
+- `Source/Skin.*`: fontes embutidas, textura de madeira, painéis, parafusos, LookAndFeel.

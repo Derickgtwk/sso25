@@ -54,6 +54,10 @@ public:
 
     static juce::StringArray registrationParamIDs();
 
+    // Console size chosen by the user (editor scale), kept with the project. 0 = not chosen yet.
+    float getUiScale() const noexcept   { return uiScale.load(); }
+    void setUiScale (float s) noexcept  { uiScale = s; }
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void loadFactoryPresets();
@@ -84,6 +88,7 @@ private:
     std::array<Preset, kNumPresets> presets;
     std::atomic<int> currentPreset { -1 };
     std::atomic<int> pendingProgram { -1 };
+    std::atomic<float> uiScale { 0.0f };
 
     float ccExpression = 1.0f;
     bool ccGlide = false;

@@ -1,165 +1,334 @@
 #include "PluginEditor.h"
+#include <cmath>
+#include <iterator>
 
 using namespace lowrey;
-
-namespace colours
-{
-const juce::Colour page   (0xff1a1714);
-const juce::Colour panel  (0xff0e0d0c);
-const juce::Colour silk   (0xff8d8579);
-const juce::Colour silkLine (0xff2e2a26);
-const juce::Colour ivory1 (0xfff6f1e4), ivory2 (0xffdcd3bf), ivoryInk (0xff1b1814);
-const juce::Colour bordo1 (0xff86202c), bordo2 (0xff5a1019), bordoInk (0xfff3e6e6);
-const juce::Colour black1 (0xff2c2a28), black2 (0xff0b0a0a), blackInk (0xffefeae0);
-const juce::Colour slate1 (0xff46505c), slate2 (0xff1e242b), slateInk (0xffe8edf2);
-const juce::Colour wood1  (0xffc08a52), wood2 (0xffa5713e), wood3 (0xff8a5a2e);
-const juce::Colour lcdBg  (0xff140c04), lcd (0xffffb347), lcdDim (0xff7a5224);
-const juce::Colour fxInk  (0xff7d1a22);
-const juce::Colour brandInk (0xff3a2410);
-} // namespace colours
+namespace sc = skin::colours;
 
 namespace dims
 {
 constexpr int stopW = 50, stopH = 80, rockW = 52, rockH = 62;
 constexpr int railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
 constexpr int groupGap = 10, rowGap = 16, silkH = 14, footH = 14, colGap = 18;
-constexpr int panelPadX = 16, panelPadTop = 12, panelPadBottom = 16;
-constexpr int frameX = 14, frameTop = 12, brandH = 28, frameBottom = 14;
+constexpr int panelPadX = 18, panelPadTop = 14, panelPadBottom = 18;
+constexpr int frameX = 16, frameTop = 6, brandH = 40, frameBottom = 16, panelGap = 14;
 } // namespace dims
 
-static juce::Font tabFont (float h, bool bold = true)
+namespace
 {
-    return juce::Font (juce::FontOptions().withHeight (h).withStyle (bold ? "Bold" : "Regular"));
+struct Look { juce::Colour base, ink; float gloss; };
+
+Look lookFor (const TabDef& d, bool effect, bool great, bool rocker, float age)
+{
+    switch (d.colour)
+    {
+        case TabColour::Ivory:
+        {
+            const auto base = sc::ivory.interpolatedWith (juce::Colour (0xffe3d1a6), age);
+            const auto ink = effect ? sc::inkEffect : ((great || rocker) ? sc::inkGreat : sc::inkSwell);
+            return { base, ink, 0.45f };
+        }
+        case TabColour::Bordo: return { sc::bordo, sc::inkLight, 0.85f };
+        case TabColour::Black: return { sc::black, sc::inkLight, 1.0f };
+        case TabColour::Slate: return { sc::slate, sc::inkLight, 0.85f };
+    }
+    return { sc::ivory, sc::inkGreat, 0.45f };
 }
+
+juce::Path roundedFace (juce::Rectangle<float> f, float r)
+{
+    juce::Path p;
+    p.addRoundedRectangle (f.getX(), f.getY(), f.getWidth(), f.getHeight(), r, r, true, true, true, true);
+    return p;
+}
+
+// soft shadow without a blur pass: a few stacked translucent shapes
+void softShadow (juce::Graphics& g, juce::Rectangle<float> f, float r, float drop, float alpha)
+{
+    for (int i = 1; i <= 4; ++i)
+    {
+        g.setColour (juce::Colours::black.withAlpha (alpha / 4.0f));
+        g.fillRoundedRectangle (f.translated (0.0f, drop * (float) i / 4.0f).expanded ((float) i * 0.45f, 0.0f), r + (float) i * 0.4f);
+    }
+}
+
+// sides of a tablet fall away from the light
+void sideShade (juce::Graphics& g, const juce::Path& shape, juce::Rectangle<float> f)
+{
+    juce::ColourGradient side (juce::Colours::black.withAlpha (0.22f), f.getX(), 0, juce::Colours::black.withAlpha (0.26f), f.getRight(), 0, false);
+    side.addColour (0.10, juce::Colours::transparentBlack);
+    side.addColour (0.88, juce::Colours::transparentBlack);
+    g.setGradientFill (side);
+    g.fillPath (shape);
+}
+
+// old ivory plastic is never even: faint yellow clouds, different on every tab
+void ageSpots (juce::Graphics& g, const juce::Path& shape, juce::Rectangle<float> f, juce::uint32 seed)
+{
+    juce::Graphics::ScopedSaveState ss (g);
+    g.reduceClipRegion (shape);
+    juce::Random rng ((juce::int64) seed);
+    for (int i = 0; i < 4; ++i)
+    {
+        const float ew = f.getWidth() * (0.5f + 0.6f * rng.nextFloat()), eh = ew * (0.4f + 0.4f * rng.nextFloat());
+        const float ex = f.getX() + rng.nextFloat() * f.getWidth(), ey = f.getY() + f.getHeight() * (0.35f + 0.6f * rng.nextFloat());
+        const auto col = juce::Colour (0xffb8a274);
+        g.setGradientFill (juce::ColourGradient (col.withAlpha (0.05f + 0.05f * rng.nextFloat()), ex, ey,
+                                                 col.withAlpha (0.0f), ex + ew * 0.5f, ey, true));
+        g.fillEllipse (ex - ew * 0.5f, ey - eh * 0.5f, ew, eh);
+    }
+}
+
+juce::StringArray nameLines (const juce::String& name, const juce::Font& f, float width)
+{
+    juce::StringArray lines;
+    const auto plain = name.removeCharacters ("-");
+    if (name.contains ("-") && juce::GlyphArrangement::getStringWidth (f, plain) > width)
+    {
+        lines.add (name.upToFirstOccurrenceOf ("-", true, false));
+        lines.add (name.fromFirstOccurrenceOf ("-", false, false));
+    }
+    else if (! name.contains ("-") && juce::GlyphArrangement::getStringWidth (f, name) > width && name.contains (" "))
+    {
+        lines.add (name.upToLastOccurrenceOf (" ", false, false));
+        lines.add (name.fromLastOccurrenceOf (" ", false, false));
+    }
+    else lines.add (plain);
+    return lines;
+}
+} // namespace
 
 // ===================================================================================== TabButton
 
+TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGreat)
+    : def (d), rocker (isRocker), effect (isEffect), great (isGreat)
+{
+    setRepaintsOnMouseActivity (true);
+    setTitle (juce::String (d.name).replace ("-", "") + " " + d.foot);
+    seed = (juce::uint32) juce::String (d.id).hashCode();
+    age = (float) (seed % 1000u) / 1000.0f * 0.55f;
+}
+
 void TabButton::paint (juce::Graphics& g)
 {
-    using namespace colours;
     const int state = getState ? getState() : 0;
-    const bool down = state > 0;
-    auto b = getLocalBounds().toFloat();
-
-    juce::Colour c1, c2, ink;
-    switch (def.colour)
+    if (*def.up != 0)
     {
-        case TabColour::Ivory: c1 = ivory1; c2 = ivory2; ink = effect ? fxInk : ivoryInk; break;
-        case TabColour::Bordo: c1 = bordo1; c2 = bordo2; ink = bordoInk; break;
-        case TabColour::Black: c1 = black1; c2 = black2; ink = blackInk; break;
-        case TabColour::Slate: c1 = slate1; c2 = slate2; ink = slateInk; break;
+        // two printed words: a seesaw. Accomp 8' has a level middle (off) position.
+        const bool three = juce::String (def.id) == "gr_accomp8";
+        paintSeesaw (g, three ? (state == 0 ? -1 : state - 1) : (state > 0 ? 1 : 0));
     }
+    else
+        paintTilt (g, state > 0);
+}
 
-    if (! rocker)
+// A stop tablet. Down ("on") it sinks and tips: the top leans back into the shadow of the
+// rail and the rounded front lip turns towards the player and catches the light.
+void TabButton::paintTilt (juce::Graphics& g, bool on)
+{
+    const auto look = lookFor (def, effect, great, rocker, age);
+    const auto b = getLocalBounds().toFloat();
+    const float w = b.getWidth(), h = b.getHeight();
+    const float travel = std::round (h * 0.10f);
+    const float r = w * 0.10f;
+    const auto face = juce::Rectangle<float> (b.getX() + 1.0f, b.getY() + (on ? travel : 1.0f), w - 2.0f, h - travel - 4.0f);
+    const auto shape = roundedFace (face, r);
+    const auto c = look.base;
+    const float crease = 0.68f;
+
+    softShadow (g, face, r, on ? 1.5f : 4.0f, on ? 0.45f : 0.7f);
+
+    juce::ColourGradient grad;
+    if (! on)
     {
-        // stop tab: drops 4 px and darkens when on
-        auto body = b.withTrimmedBottom (4.0f);
-        if (down) body = body.translated (0.0f, 4.0f);
-        else
-        {
-            g.setColour (juce::Colours::black);
-            g.fillRoundedRectangle (body.translated (0.0f, 3.0f), 3.0f);
-        }
-        juce::ColourGradient grad (c1, 0, body.getY(), c2, 0, body.getBottom(), false);
-        if (down) grad.multiplyOpacity (1.0f);
-        g.setGradientFill (grad);
-        g.fillRoundedRectangle (body, 3.0f);
-        if (down)
-        {
-            g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.45f), 0, body.getY(),
-                                                     juce::Colours::transparentBlack, 0, body.getY() + 14.0f, false));
-            g.fillRoundedRectangle (body, 3.0f);
-            g.setColour (juce::Colours::black.withAlpha (0.12f));
-            g.fillRoundedRectangle (body, 3.0f);
-        }
-        else
-        {
-            g.setColour (juce::Colours::white.withAlpha (0.35f));
-            g.drawHorizontalLine ((int) body.getY() + 1, body.getX() + 2, body.getRight() - 2);
-        }
-        if (isMouseOver()) { g.setColour (juce::Colours::white.withAlpha (0.06f)); g.fillRoundedRectangle (body, 3.0f); }
-
-        // text
-        auto area = body.reduced (2.0f, 5.0f);
-        g.setColour (ink);
-        const bool two = *def.up != 0;
-        const float fs = 9.8f;
-        if (two)
-        {
-            // Accomp 8' has three states (0 off, 1 Soft, 2 Med.); the others light the upper word when up
-            const bool threeState = juce::String (def.id) == "gr_accomp8";
-            const bool upLit = threeState ? state == 1 : state == 0;
-            const bool med = threeState ? state == 2 : state == 1;
-            g.setFont (tabFont (fs * 0.85f));
-            g.setColour (ink.withAlpha (upLit ? 1.0f : 0.35f));
-            g.drawFittedText (def.up, area.removeFromTop (11).toNearestInt(), juce::Justification::centred, 1);
-            g.setColour (ink.withAlpha (med ? 1.0f : 0.35f));
-            g.drawFittedText (def.dn, area.removeFromBottom (11).toNearestInt(), juce::Justification::centred, 1);
-            g.setColour (ink);
-        }
-        if (*def.sub != 0)
-        {
-            g.setFont (tabFont (fs * 0.78f, false));
-            g.setColour (ink.withAlpha (0.8f));
-            g.drawFittedText (def.sub, area.removeFromBottom (20).toNearestInt(), juce::Justification::centredBottom, 2, 0.8f);
-            g.setColour (ink);
-        }
-
-        juce::String name (def.name);
-        juce::StringArray lines;
-        if (name.contains ("-") && juce::GlyphArrangement::getStringWidth (tabFont (fs), name.removeCharacters ("-")) > area.getWidth())
-        {
-            lines.add (name.upToFirstOccurrenceOf ("-", true, false));
-            lines.add (name.fromFirstOccurrenceOf ("-", false, false));
-        }
-        else if (! name.contains ("-") && juce::GlyphArrangement::getStringWidth (tabFont (fs), name) > area.getWidth() && name.contains (" "))
-        {
-            lines.add (name.upToLastOccurrenceOf (" ", false, false));
-            lines.add (name.fromLastOccurrenceOf (" ", false, false));
-        }
-        else lines.add (name.removeCharacters ("-"));
-
-        g.setFont (tabFont (fs));
-        auto textArea = area.removeFromTop (12.0f * (float) juce::jmax (2, lines.size()));
-        auto nameArea = textArea.removeFromTop (12.0f * (float) lines.size());
-        for (auto& l : lines)
-            g.drawFittedText (l.toUpperCase(), nameArea.removeFromTop (12.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
-        if (*def.foot != 0)
-        {
-            g.setFont (tabFont (fs * 0.95f, false));
-            g.setColour (ink.withAlpha (0.85f));
-            g.drawFittedText (def.foot, area.removeFromTop (12.0f).toNearestInt(), juce::Justification::centredTop, 1, 0.6f);
-        }
+        grad = juce::ColourGradient (c.brighter (0.07f), 0, face.getY(), c.darker (0.32f), 0, face.getBottom(), false);
+        grad.addColour (0.12, c.brighter (0.03f));
+        grad.addColour (crease - 0.02, c.darker (0.06f));
+        grad.addColour (crease + 0.03, c.brighter (0.09f));
+        grad.addColour (0.90, c.darker (0.08f));
     }
     else
     {
-        // rocker tab: a seesaw between the upper and lower word
-        g.setColour (juce::Colours::black);
-        g.fillRoundedRectangle (b.withTrimmedBottom (1.0f).translated (0.0f, 3.0f), 3.0f);
-        auto body = b.withTrimmedBottom (4.0f);
-        juce::ColourGradient grad (c1, 0, body.getY(), c1, 0, body.getBottom(), false);
-        grad.addColour (0.5, c2);
-        g.setGradientFill (grad);
-        g.fillRoundedRectangle (body, 3.0f);
-        auto shade = down ? body.withHeight (14.0f) : body.withTrimmedTop (body.getHeight() - 14.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.38f));
-        g.fillRoundedRectangle (shade, 3.0f);
-        if (isMouseOver()) { g.setColour (juce::Colours::white.withAlpha (0.06f)); g.fillRoundedRectangle (body, 3.0f); }
+        grad = juce::ColourGradient (c.darker (0.85f), 0, face.getY(), c.darker (0.22f), 0, face.getBottom(), false);
+        grad.addColour (0.30, c.darker (0.30f));
+        grad.addColour (crease - 0.02, c.darker (0.06f));
+        grad.addColour (crease + 0.03, c.brighter (0.16f));
+        grad.addColour (0.88, c.brighter (0.02f));
+    }
+    g.setGradientFill (grad);
+    g.fillPath (shape);
 
-        auto area = body.reduced (2.0f, 4.0f);
-        const float fs = 8.6f;
-        const bool two = *def.up != 0;
-        if (two)
+    if (def.colour == TabColour::Ivory) ageSpots (g, shape, face, seed);
+    sideShade (g, shape, face);
+
+    // gloss: a soft band at the top (dim when tipped back) and a glint along the crease
+    {
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (shape);
+        const float top = look.gloss * (on ? 0.10f : 0.30f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (top), 0, face.getY(),
+                                                 juce::Colours::transparentWhite, 0, face.getY() + face.getHeight() * 0.38f, false));
+        g.fillRect (face.withHeight (face.getHeight() * 0.38f));
+        const float cy = face.getY() + face.getHeight() * (crease + 0.025f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (look.gloss * (on ? 0.55f : 0.32f)), 0, cy,
+                                                 juce::Colours::transparentWhite, 0, cy + face.getHeight() * 0.10f, false));
+        g.fillRect (face.withTop (cy).withHeight (face.getHeight() * 0.10f));
+    }
+
+    g.setColour (c.darker (0.7f).withAlpha (0.7f));
+    g.strokePath (shape, juce::PathStrokeType (0.7f));
+    if (! on)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.30f * look.gloss + 0.1f));
+        g.drawLine (face.getX() + r, face.getY() + 0.7f, face.getRight() - r, face.getY() + 0.7f, 0.7f);
+    }
+    if (isMouseOver())
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.fillPath (shape);
+    }
+
+    paintLabel (g, face, on ? 1 : 0);
+}
+
+// A rocker with a word at each end. The pressed end goes in and darkens; the other end
+// stands out towards the player and catches the light; the ridge in the middle glints.
+void TabButton::paintSeesaw (juce::Graphics& g, int pressed)
+{
+    const auto look = lookFor (def, effect, great, rocker, age);
+    const auto b = getLocalBounds().toFloat();
+    const float w = b.getWidth(), h = b.getHeight();
+    const float r = w * 0.09f;
+    const auto face = juce::Rectangle<float> (b.getX() + 1.0f, b.getY() + 1.0f, w - 2.0f, h - 5.0f);
+    const auto shape = roundedFace (face, r);
+    const auto c = look.base;
+
+    softShadow (g, face, r, 3.5f, 0.65f);
+
+    juce::ColourGradient grad (c, 0, face.getY(), c, 0, face.getBottom(), false);
+    grad.clearColours();
+    if (pressed == 0)        // upper end in
+    {
+        grad.addColour (0.00, c.darker (0.70f));
+        grad.addColour (0.48, c.darker (0.12f));
+        grad.addColour (0.52, c.brighter (0.05f));
+        grad.addColour (1.00, c.darker (0.12f));
+    }
+    else if (pressed == 1)   // lower end in
+    {
+        grad.addColour (0.00, c.brighter (0.06f));
+        grad.addColour (0.48, c.brighter (0.02f));
+        grad.addColour (0.52, c.darker (0.12f));
+        grad.addColour (1.00, c.darker (0.70f));
+    }
+    else                     // level
+    {
+        grad.addColour (0.00, c.brighter (0.05f));
+        grad.addColour (0.50, c);
+        grad.addColour (1.00, c.darker (0.25f));
+    }
+    g.setGradientFill (grad);
+    g.fillPath (shape);
+
+    if (def.colour == TabColour::Ivory) ageSpots (g, shape, face, seed);
+    sideShade (g, shape, face);
+
+    {
+        // the end that stands out carries the gloss
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (shape);
+        // (a linear gradient keeps its end colours beyond its two points, so fill only that half)
+        if (pressed != 0)
         {
-            g.setFont (tabFont (fs * 0.9f));
-            g.setColour (ink.withAlpha (down ? 0.35f : 1.0f));
-            g.drawFittedText (juce::String (def.up).toUpperCase(), area.removeFromTop (10).toNearestInt(), juce::Justification::centred, 1, 0.7f);
-            g.setColour (ink.withAlpha (down ? 1.0f : 0.35f));
-            g.drawFittedText (juce::String (def.dn).toUpperCase(), area.removeFromBottom (10).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (look.gloss * 0.16f), 0, face.getY(),
+                                                     juce::Colours::transparentWhite, 0, face.getCentreY(), false));
+            g.fillRect (face.withBottom (face.getCentreY()));
         }
-        g.setFont (tabFont (fs));
-        g.setColour (ink.withAlpha (two || down ? 1.0f : 0.75f));
-        g.drawFittedText (juce::String (def.name).toUpperCase(), area.toNearestInt(), juce::Justification::centred, 4, 0.7f);
+        else
+        {
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (look.gloss * 0.16f), 0, face.getCentreY(),
+                                                     juce::Colours::transparentWhite, 0, face.getBottom(), false));
+            g.fillRect (face.withTop (face.getCentreY()));
+        }
+    }
+
+    g.setColour (c.darker (0.7f).withAlpha (0.7f));
+    g.strokePath (shape, juce::PathStrokeType (0.7f));
+    if (isMouseOver())
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.fillPath (shape);
+    }
+
+    paintLabel (g, face, pressed + 1); // 0 level, 1 upper word, 2 lower word
+}
+
+// Printed lettering. For seesaws, state 1 = upper word engaged, 2 = lower word engaged.
+void TabButton::paintLabel (juce::Graphics& g, juce::Rectangle<float> face, int state)
+{
+    const auto look = lookFor (def, effect, great, rocker, age);
+    const auto ink = look.ink;
+    const bool two = *def.up != 0;
+    auto area = face.reduced (2.5f, 0.0f);
+
+    if (two)
+    {
+        const float fsWord = rocker ? 7.2f : 7.6f;
+        const auto wf = skin::sans (fsWord).withExtraKerningFactor (0.06f);
+        auto top = area.withTrimmedTop (face.getHeight() * 0.06f).withHeight (fsWord + 3.0f);
+        auto bottom = area.withTrimmedBottom (face.getHeight() * 0.07f);
+        bottom = bottom.withTop (bottom.getBottom() - (fsWord + 3.0f));
+        g.setFont (wf);
+        g.setColour (ink.withAlpha (state == 1 ? 1.0f : 0.42f));
+        g.drawFittedText (juce::String (def.up).toUpperCase(), top.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        g.setColour (ink.withAlpha (state == 2 ? 1.0f : 0.42f));
+        g.drawFittedText (juce::String (def.dn).toUpperCase(), bottom.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+
+        const float fs = rocker ? 7.6f : 8.2f;
+        const auto nf = skin::sans (fs).withExtraKerningFactor (0.04f);
+        auto mid = area.withTrimmedTop (top.getBottom() - area.getY()).withBottom (bottom.getY());
+        juce::String name (def.name);
+        name = name.removeCharacters ("-");
+        if (*def.foot != 0) name << "\n" << def.foot;
+        g.setFont (nf);
+        g.setColour (ink);
+        g.drawFittedText (name.toUpperCase(), mid.toNearestInt(), juce::Justification::centred, 4, 0.7f);
+        return;
+    }
+
+    if (rocker)
+    {
+        // plain rocker (Swell Cancel, pedal tabs): name in the upper part
+        const auto nf = skin::sans (7.6f).withExtraKerningFactor (0.04f);
+        g.setFont (nf);
+        g.setColour (ink);
+        juce::String name = juce::String (def.name).removeCharacters ("-");
+        g.drawFittedText (name.toUpperCase(), area.withTrimmedTop (face.getHeight() * 0.10f).withHeight (face.getHeight() * 0.58f).toNearestInt(),
+                          juce::Justification::centred, 4, 0.7f);
+        return;
+    }
+
+    // stop tablet: name and footage near the top, effect keying further down
+    const float fs = 8.4f;
+    const auto nf = skin::sans (fs).withExtraKerningFactor (0.06f);
+    const auto lines = nameLines (def.name, nf, area.getWidth());
+    auto text = area.withTrimmedTop (face.getHeight() * 0.13f);
+    g.setFont (nf);
+    g.setColour (ink);
+    for (auto& l : lines)
+        g.drawFittedText (l.toUpperCase(), text.removeFromTop (fs + 1.6f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+    if (*def.foot != 0)
+    {
+        g.setFont (skin::sans (7.8f).withExtraKerningFactor (0.04f));
+        g.setColour (ink.withAlpha (0.9f));
+        g.drawFittedText (def.foot, text.removeFromTop (fs + 1.6f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+    }
+    if (*def.sub != 0)
+    {
+        auto sub = area.withTop (face.getY() + face.getHeight() * 0.44f).withHeight (face.getHeight() * 0.22f);
+        g.setFont (skin::sans (6.6f).withExtraKerningFactor (0.03f));
+        g.setColour (sc::inkGreat.withAlpha (0.85f));
+        g.drawFittedText (juce::String (def.sub).toUpperCase(), sub.toNearestInt(), juce::Justification::centred, 2, 0.7f);
     }
 }
 
@@ -167,25 +336,57 @@ void TabButton::paint (juce::Graphics& g)
 
 void Piston::paint (juce::Graphics& g)
 {
-    using namespace colours;
-    auto b = getLocalBounds().toFloat().reduced (2.0f).withTrimmedBottom (2.0f);
-    const bool pressed = isMouseButtonDown();
-    if (pressed) b = b.translated (0.0f, 2.0f);
-    else { g.setColour (juce::Colours::black); g.fillRoundedRectangle (b.translated (0.0f, 2.0f), 4.0f); }
+    auto b = getLocalBounds().toFloat().reduced (2.0f);
+    b.removeFromBottom (2.0f);
+    const bool down = isMouseButtonDown();
 
-    juce::Colour c1 = ivory1, c2 = ivory2, ink = ivoryInk;
-    if (style == Bordo) { c1 = bordo1; c2 = bordo2; ink = bordoInk; }
-    if (style == Black) { c1 = black1; c2 = black2; ink = highlighted ? lcd : blackInk; }
-    g.setGradientFill (juce::ColourGradient (c1, 0, b.getY(), c2, 0, b.getBottom(), false));
-    g.fillRoundedRectangle (b, 4.0f);
-    if (highlighted)
+    juce::Colour base = sc::ivory, ink = sc::inkGreat;
+    if (style == Bordo) { base = sc::bordo; ink = sc::inkLight; }
+    if (style == Black) { base = sc::black.brighter (0.08f); ink = sc::inkLight; }
+
+    // bezel the piston sits in
+    g.setColour (juce::Colours::black);
+    g.fillRoundedRectangle (b.expanded (1.6f).translated (0.0f, 1.0f), 5.5f);
+
+    auto cap = down ? b.translated (0.0f, 1.5f) : b;
+    if (! down) softShadow (g, cap, 4.5f, 2.0f, 0.6f);
+
+    juce::ColourGradient dome (base.brighter (style == Ivory ? 0.10f : 0.35f), cap.getX() + cap.getWidth() * 0.35f, cap.getY() + cap.getHeight() * 0.22f,
+                               base.darker (down ? 0.45f : 0.30f), cap.getRight(), cap.getBottom(), true);
+    g.setGradientFill (dome);
+    g.fillRoundedRectangle (cap, 4.5f);
+    g.setColour (base.darker (0.7f).withAlpha (0.8f));
+    g.drawRoundedRectangle (cap.reduced (0.4f), 4.5f, 0.8f);
+    g.setColour (juce::Colours::white.withAlpha (down ? 0.10f : 0.28f));
+    g.fillEllipse (cap.getX() + cap.getWidth() * 0.18f, cap.getY() + 2.0f, cap.getWidth() * 0.45f, cap.getHeight() * 0.22f);
+    if (isMouseOver() && ! down)
     {
-        g.setColour (lcd);
-        g.drawRoundedRectangle (b.expanded (1.0f), 4.0f, 2.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.fillRoundedRectangle (cap, 4.5f);
     }
+
     g.setColour (ink);
-    g.setFont (tabFont (text.length() > 2 ? 10.0f : 12.0f));
-    g.drawFittedText (text, b.toNearestInt(), juce::Justification::centred, 1);
+    g.setFont (skin::sans (text.length() > 2 ? 9.5f : 12.5f).withExtraKerningFactor (text.length() > 2 ? 0.08f : 0.0f));
+    auto t = cap;
+    if (hasLamp) t = t.withTrimmedRight (3.0f);
+    g.drawFittedText (text, t.toNearestInt(), juce::Justification::centred, 1);
+
+    if (hasLamp)
+    {
+        const juce::Point<float> c (cap.getRight() - 5.5f, cap.getY() + 5.5f);
+        const float rad = 2.4f;
+        const auto col = litRed ? sc::lampRed : sc::lampOn;
+        if (lit || litRed)
+        {
+            g.setGradientFill (juce::ColourGradient (col.withAlpha (0.65f), c.x, c.y, col.withAlpha (0.0f), c.x + 7.0f, c.y, true));
+            g.fillEllipse (c.x - 7.0f, c.y - 7.0f, 14.0f, 14.0f);
+            g.setColour (col.brighter (0.6f));
+        }
+        else g.setColour (sc::lampOff);
+        g.fillEllipse (c.x - rad, c.y - rad, 2.0f * rad, 2.0f * rad);
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.drawEllipse (c.x - rad, c.y - rad, 2.0f * rad, 2.0f * rad, 0.6f);
+    }
 }
 
 // ===================================================================================== Editor
@@ -193,78 +394,169 @@ void Piston::paint (juce::Graphics& g)
 LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     : AudioProcessorEditor (&p), proc (p)
 {
+    setLookAndFeel (&lnf);
+    setOpaque (true);
+    addAndMakeVisible (surface);
     buildTabs();
 
     for (int n : { 1, 2, 3, 4, 5, 6, 7, 8, 0 })
     {
-        auto pi = std::make_unique<Piston> (juce::String (n), n == 0 ? Piston::Bordo : Piston::Ivory);
-        pi->onClick = [this, n]
-        {
-            if (n == 0) { proc.recallPreset (0); lcdMessage = "CANCEL - all off"; setMode = false; }
-            else if (setMode)
-            {
-                proc.storePreset (n);
-                lcdMessage = "MEM " + juce::String (n) + " stored";
-                setMode = false;
-            }
-            else if (! proc.getPreset (n).used)
-                lcdMessage = "MEM " + juce::String (n) + " empty: use SET + " + juce::String (n);
-            else { proc.recallPreset (n); lcdMessage = {}; }
-            timerCallback();
-        };
-        pi->setTooltip (n == 0 ? juce::String ("Cancel: all tabs off.")
-                               : "Memory " + juce::String (n) + ": click to recall. To store the current tabs here, press SET, then "
-                                     + juce::String (n) + ".");
-        addAndMakeVisible (*pi);
+        auto pi = std::make_unique<Piston> (juce::String (n), n == 0 ? Piston::Bordo : Piston::Ivory, n != 0);
+        pi->onPress = [this, n] { pressPiston (n); };
+        pi->setTooltip (n == 0 ? juce::String ("Cancel: all tabs off. Key 0.")
+                               : "Memory " + juce::String (n) + ": click (or key " + juce::String (n)
+                                     + ") to recall. To store the current tabs here, press SET, then " + juce::String (n) + ".");
+        surface.addAndMakeVisible (*pi);
         pistons.push_back (std::move (pi));
     }
-    auto set = std::make_unique<Piston> ("SET", Piston::Black);
-    set->onClick = [this]
-    {
-        setMode = ! setMode;
-        lcdMessage = setMode ? "SET - pick 1-8 to store" : "";
-        timerCallback();
-    };
-    set->setTooltip ("Store: press SET, then a piston 1-8 to save the current tabs in it. Saved with the DAW project.");
-    addAndMakeVisible (*set);
+    auto set = std::make_unique<Piston> ("SET", Piston::Black, true);
+    set->onPress = [this] { toggleSet(); };
+    set->setTooltip ("Store: press SET (or key S), then a piston 1-8 to save the current tabs in it. Saved with the DAW project.");
+    surface.addAndMakeVisible (*set);
     pistons.push_back (std::move (set));
 
     glideButton.onPress   = [this] { setPlain (kParamGlide, 1.0f); };
     glideButton.onRelease = [this] { setPlain (kParamGlide, 0.0f); };
-    glideButton.setTooltip ("Glide switch (toe switch). Also MIDI CC 64.");
-    addAndMakeVisible (glideButton);
+    glideButton.setTooltip ("Glide switch (toe switch): hold to bend the pitch. Also MIDI CC 64.");
+    surface.addAndMakeVisible (glideButton);
 
-    masterKnob.setSliderStyle (juce::Slider::LinearHorizontal);
-    masterKnob.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-    masterKnob.setColour (juce::Slider::trackColourId, colours::brandInk);
-    masterKnob.setColour (juce::Slider::backgroundColourId, colours::wood3);
-    masterKnob.setColour (juce::Slider::thumbColourId, colours::ivory1);
-    addAndMakeVisible (masterKnob);
+    sizeButton.onPress = [this] { showSizeMenu(); };
+    sizeButton.setTooltip ("Console size. You can also drag the lower right corner, or use Ctrl/Cmd + and -.");
+    surface.addAndMakeVisible (sizeButton);
+
+    auto setupSlider = [this] (juce::Slider& s, const char* id, const juce::String& tip)
+    {
+        s.setSliderStyle (juce::Slider::LinearHorizontal);
+        s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        s.setTooltip (tip);
+        surface.addAndMakeVisible (s);
+        if (auto* prm = proc.apvts.getParameter (id))
+            s.setDoubleClickReturnValue (true, (double) prm->convertFrom0to1 (prm->getDefaultValue()));
+    };
+    setupSlider (expressionSlider, kParamExpression, "Expression (swell shoe). Also MIDI CC 11. Double-click: back to full.");
+    setupSlider (masterKnob, kParamMaster, "Master volume. Double-click: back to the default.");
+    expressionAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, kParamExpression, expressionSlider);
     masterAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, kParamMaster, masterKnob);
 
-    expressionSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    expressionSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-    expressionSlider.setColour (juce::Slider::trackColourId, colours::brandInk);
-    expressionSlider.setColour (juce::Slider::backgroundColourId, colours::wood3);
-    expressionSlider.setColour (juce::Slider::thumbColourId, colours::ivory1);
-    addAndMakeVisible (expressionSlider);
-    expressionAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, kParamExpression, expressionSlider);
-
-    for (auto* l : { &masterLabel, &expressionLabel })
-    {
-        l->setFont (tabFont (10.0f));
-        l->setColour (juce::Label::textColourId, colours::brandInk);
-        l->setJustificationType (juce::Justification::centredRight);
-        addAndMakeVisible (*l);
-    }
-    masterLabel.setText ("MASTER", juce::dontSendNotification);
-    expressionLabel.setText ("EXPRESSION", juce::dontSendNotification);
+    tooltipWindow = std::make_unique<juce::TooltipWindow> (this, 900);
 
     layout();
+
+    // the console scales as a whole; its proportions stay fixed
+    const float startScale = proc.getUiScale() > 0.0f ? proc.getUiScale() : defaultScale();
+    setResizable (true, true);
+    setResizeLimits (juce::roundToInt ((float) baseW * kMinScale), juce::roundToInt ((float) baseH * kMinScale),
+                     juce::roundToInt ((float) baseW * kMaxScale), juce::roundToInt ((float) baseH * kMaxScale));
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) baseW / (double) baseH);
+    setScale (startScale);
+
+    setWantsKeyboardFocus (true);
+    wood->addChangeListener (this);
+    timerCallback();
     startTimerHz (20);
 }
 
-LowreyAudioProcessorEditor::~LowreyAudioProcessorEditor() { stopTimer(); }
+LowreyAudioProcessorEditor::~LowreyAudioProcessorEditor()
+{
+    stopTimer();
+    wood->removeChangeListener (this);
+    setLookAndFeel (nullptr);
+}
+
+void LowreyAudioProcessorEditor::setScale (float s)
+{
+    s = juce::jlimit (kMinScale, kMaxScale, s);
+    setSize (juce::roundToInt ((float) baseW * s), juce::roundToInt ((float) baseH * s));
+}
+
+float LowreyAudioProcessorEditor::defaultScale() const
+{
+    if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+    {
+        const auto a = d->userArea;
+        float s = juce::jmin ((float) a.getWidth() * 0.8f / (float) baseW, (float) a.getHeight() * 0.8f / (float) baseH);
+        s = std::floor (s * 4.0f) / 4.0f;
+        return juce::jlimit (0.75f, 2.0f, s);
+    }
+    return 1.0f;
+}
+
+void LowreyAudioProcessorEditor::resized()
+{
+    if (baseW <= 0) return;
+    const float s = (float) getWidth() / (float) baseW;
+    surface.setTransform (juce::AffineTransform::scale (s));
+    proc.setUiScale (s);
+}
+
+void LowreyAudioProcessorEditor::paint (juce::Graphics& g)
+{
+    g.fillAll (juce::Colour (0xff120d08)); // only seen if a host forces another aspect ratio
+}
+
+void LowreyAudioProcessorEditor::prepareWoodNow()
+{
+    wood->generateNow (baseW, baseH);
+    surface.repaint();
+}
+
+void LowreyAudioProcessorEditor::showSizeMenu()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (&lnf);
+    const float cur = getScale();
+    const float sizes[] = { 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f };
+    for (int i = 0; i < (int) std::size (sizes); ++i)
+        m.addItem (i + 1, juce::String (juce::roundToInt (sizes[i] * 100.0f)) + "%", true, std::abs (cur - sizes[i]) < 0.02f);
+    m.addSeparator();
+    m.addItem (100, "Fit to screen");
+    juce::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&sizeButton),
+                     [safe, sizes] (int r)
+                     {
+                         if (safe == nullptr || r == 0) return;
+                         if (r == 100) safe->setScale (safe->defaultScale());
+                         else if (r >= 1 && r <= (int) std::size (sizes)) safe->setScale (sizes[r - 1]);
+                     });
+}
+
+bool LowreyAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
+{
+    auto c = key.getTextCharacter();
+    if (c == 0) c = (juce::juce_wchar) key.getKeyCode();
+    if (key.getModifiers().isCommandDown())
+    {
+        if (c == '+' || c == '=') { setScale (getScale() + 0.25f); return true; }
+        if (c == '-')             { setScale (getScale() - 0.25f); return true; }
+        return false;
+    }
+    if (c >= '1' && c <= '8') { pressPiston ((int) (c - '0')); return true; }
+    if (c == '0')             { pressPiston (0); return true; }
+    if (c == 's' || c == 'S') { toggleSet(); return true; }
+    return false;
+}
+
+void LowreyAudioProcessorEditor::pressPiston (int n)
+{
+    if (n == 0) { proc.recallPreset (0); lcdMessage = "CANCEL - all off"; setMode = false; }
+    else if (setMode)
+    {
+        proc.storePreset (n);
+        lcdMessage = "MEM " + juce::String (n) + " stored";
+        setMode = false;
+    }
+    else if (! proc.getPreset (n).used)
+        lcdMessage = "MEM " + juce::String (n) + " empty: use SET + " + juce::String (n);
+    else { proc.recallPreset (n); lcdMessage = {}; }
+    timerCallback();
+}
+
+void LowreyAudioProcessorEditor::toggleSet()
+{
+    setMode = ! setMode;
+    lcdMessage = setMode ? "SET - pick 1-8 to store" : "";
+    timerCallback();
+}
 
 void LowreyAudioProcessorEditor::setPlain (const juce::String& id, float plain)
 {
@@ -284,9 +576,9 @@ float LowreyAudioProcessorEditor::getPlain (const juce::String& id) const
 
 void LowreyAudioProcessorEditor::buildTabs()
 {
-    auto add = [this] (const TabDef& d, bool rocker, bool fx) -> TabButton*
+    auto add = [this] (const TabDef& d, bool rocker, bool fx, bool gr) -> TabButton*
     {
-        auto t = std::make_unique<TabButton> (d, rocker, fx);
+        auto t = std::make_unique<TabButton> (d, rocker, fx, gr);
         const juce::String id (d.id);
         auto* raw = t.get();
 
@@ -294,19 +586,43 @@ void LowreyAudioProcessorEditor::buildTabs()
         {
             // three states: Off -> Soft -> Med. -> Off
             t->getState = [this] { return (int) std::lround (getPlain ("gr_accomp8")); };
-            t->onClick  = [this] { setPlain ("gr_accomp8", (float) (((int) std::lround (getPlain ("gr_accomp8")) + 1) % 3)); proc.clearCurrentPreset(); };
+            t->onPress  = [this] { setPlain ("gr_accomp8", (float) (((int) std::lround (getPlain ("gr_accomp8")) + 1) % 3)); proc.clearCurrentPreset(); };
             t->setTooltip ("Accomp 8': click cycles Off, Soft, Med.");
         }
         else if (id == "ped_soft" || id == "ped_med" || id == "ped_full")
         {
             const int idx = id == "ped_soft" ? 0 : (id == "ped_med" ? 1 : 2);
             t->getState = [this, idx] { return (int) std::lround (getPlain (kParamPedLevel)) == idx ? 1 : 0; };
-            t->onClick  = [this, idx] { setPlain (kParamPedLevel, (float) idx); proc.clearCurrentPreset(); };
+            t->onPress  = [this, idx] { setPlain (kParamPedLevel, (float) idx); proc.clearCurrentPreset(); };
         }
         else
         {
             t->getState = [this, id] { return getPlain (id) > 0.5f ? 1 : 0; };
-            t->onClick  = [this, id] { setPlain (id, getPlain (id) > 0.5f ? 0.0f : 1.0f); proc.clearCurrentPreset(); };
+            t->setOn    = [this, id] (bool on)
+            {
+                if ((getPlain (id) > 0.5f) == on) return;
+                setPlain (id, on ? 1.0f : 0.0f);
+                proc.clearCurrentPreset();
+            };
+            // press flips the tab; dragging on sets every tab you cross to the same position
+            t->onPress = [this, id, rocker]
+            {
+                const bool on = getPlain (id) <= 0.5f;
+                setPlain (id, on ? 1.0f : 0.0f);
+                proc.clearCurrentPreset();
+                sweep = on ? 1 : 0;
+                sweepRockers = rocker;
+            };
+            t->onDrag = [this] (const juce::MouseEvent& e)
+            {
+                if (sweep < 0) return;
+                const auto pos = e.getEventRelativeTo (&surface).position.toInt();
+                if (auto* other = dynamic_cast<TabButton*> (surface.getComponentAt (pos)))
+                    if (other->setOn && other->isRocker() == sweepRockers)
+                        other->setOn (sweep == 1);
+            };
+            t->onRelease = [this] { sweep = -1; };
+
             if (id.startsWith ("sw_solo") || id.startsWith ("gr_solo"))
                 t->setTooltip ("Solo: no tone of its own. Raises the other tabs of its group by 8 dB.");
             else if (id == "sw_tonecolor")
@@ -314,33 +630,33 @@ void LowreyAudioProcessorEditor::buildTabs()
             else if (*d.sub != 0)
                 t->setTooltip (juce::String ("Switches on: ") + d.sub);
         }
-        addAndMakeVisible (*t);
+        surface.addAndMakeVisible (*t);
         tabs.push_back (std::move (t));
         return raw;
     };
 
-    auto group = [&] (const char* label, const TabDef* defs, int from, int to, bool rocker, bool fx)
+    auto group = [&] (const char* label, const TabDef* defs, int from, int to, bool rocker, bool fx, bool gr)
     {
         Group g; g.label = juce::CharPointer_UTF8 (label);
-        for (int i = from; i < to; ++i) g.tabs.push_back (add (defs[i], rocker, fx));
+        for (int i = from; i < to; ++i) g.tabs.push_back (add (defs[i], rocker, fx, gr));
         return g;
     };
 
     swell.silk = "SWELL";
-    swell.groups = { group ("16'", kSwellTabs, 0, 4, false, false), group ("8'", kSwellTabs, 4, 11, false, false),
-                     group ("4'", kSwellTabs, 11, 14, false, false), group ("2'", kSwellTabs, 14, 16, false, false),
-                     group ("MUTATIONS", kSwellTabs, 16, 19, false, false) };
+    swell.groups = { group ("16'", kSwellTabs, 0, 4, false, false, false), group ("8'", kSwellTabs, 4, 11, false, false, false),
+                     group ("4'", kSwellTabs, 11, 14, false, false, false), group ("2'", kSwellTabs, 14, 16, false, false, false),
+                     group ("MUTATIONS", kSwellTabs, 16, 19, false, false, false) };
     effects.silk = "SPECIAL EFFECTS";
-    effects.groups = { group ("SUSTAIN / ATTACK", kEffectTabs, 0, 3, false, true), group ("EFFECT VOICES", kEffectTabs, 3, 9, false, true) };
+    effects.groups = { group ("SUSTAIN / ATTACK", kEffectTabs, 0, 3, false, true, false), group ("EFFECT VOICES", kEffectTabs, 3, 9, false, true, false) };
     great.silk = "GREAT";
-    great.groups = { group ("8'", kGreatTabs, 0, 11, false, false), group ("4'", kGreatTabs, 11, 14, false, false) };
+    great.groups = { group ("8'", kGreatTabs, 0, 11, false, false, true), group ("4'", kGreatTabs, 11, 14, false, false, true) };
     vibGlide.silk = "VIBRATO - GLIDE";
-    vibGlide.groups = { group ("VIBRATO", kRockerTabs, 0, 3, true, false), group ("GLIDE", kRockerTabs, 3, 5, true, false) };
+    vibGlide.groups = { group ("VIBRATO", kRockerTabs, 0, 3, true, false, false), group ("GLIDE", kRockerTabs, 3, 5, true, false, false) };
     controls.silk = "CONTROLS";
-    controls.groups = { group ("AUTO ORCH. (AOC)", kRockerTabs, 5, 7, true, false),
-                        group ("SWELL TO GREAT - SWELL TREM - CANCEL", kRockerTabs, 7, 11, true, false),
-                        group ("VOLUME - TONE", kRockerTabs, 11, 15, true, false),
-                        group ("PEDAL", kRockerTabs, 15, 22, true, false) };
+    controls.groups = { group ("AUTO ORCH. (AOC)", kRockerTabs, 5, 7, true, false, false),
+                        group ("SWELL TO GREAT - SWELL TREM - CANCEL", kRockerTabs, 7, 11, true, false, false),
+                        group ("VOLUME - TONE", kRockerTabs, 11, 15, true, false, false),
+                        group ("PEDAL", kRockerTabs, 15, 22, true, false, false) };
 }
 
 int LowreyAudioProcessorEditor::groupWidth (const Group& g) const
@@ -377,15 +693,15 @@ void LowreyAudioProcessorEditor::layout()
     const int lowerRowH = silkH + 6 + footH + 3 + railPadTop + rockH + railPadBottom;
     const int panelW = inner + 2 * panelPadX;
     const int upperH = panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
-    const int lowerH = 10 + lowerRowH + panelPadBottom;
+    const int lowerH = panelPadTop + lowerRowH + panelPadBottom;
 
-    const int W = panelW + 2 * frameX;
-    const int H = frameTop + brandH + upperH + 10 + lowerH + frameBottom;
-    setSize (W, H);
+    baseW = panelW + 2 * frameX;
+    baseH = frameTop + brandH + upperH + panelGap + lowerH + frameBottom;
+    surface.setBounds (0, 0, baseW, baseH);
 
     brandArea  = { frameX, frameTop, panelW, brandH };
     panelUpper = { frameX, frameTop + brandH, panelW, upperH };
-    panelLower = { frameX, panelUpper.getBottom() + 10, panelW, lowerH };
+    panelLower = { frameX, panelUpper.getBottom() + panelGap, panelW, lowerH };
 
     // place a section: silk label on top, then footage labels and rails
     auto place = [&] (Section& s, juce::Rectangle<int> area, bool alignRight, bool spread)
@@ -423,7 +739,7 @@ void LowreyAudioProcessorEditor::layout()
     place (great, { left, y, grW, rowH }, false, false);
     place (vibGlide, { left + grW + colGap, y, inner - grW - colGap, rowH }, true, false);
 
-    place (controls, { left, panelLower.getY() + 10, inner, lowerRowH }, false, true);
+    place (controls, { left, panelLower.getY() + panelPadTop, inner, lowerRowH }, false, true);
 
     // preset box: pistons in a 5 x 2 grid, display to the right
     presetBox = presetArea.withTrimmedTop (silkH + 6);
@@ -436,17 +752,19 @@ void LowreyAudioProcessorEditor::layout()
     box.removeFromLeft (12);
     lcdArea = box;
 
-    // brand bar: glide switch, expression, master
-    auto bar = brandArea.reduced (6, 2);
-    bar.removeFromLeft (140);
-    auto right = bar.removeFromRight (500);
-    masterKnob.setBounds (right.removeFromRight (90).withSizeKeepingCentre (90, 18));
-    masterLabel.setBounds (right.removeFromRight (54));
+    // brand bar: size, glide switch, expression, master
+    auto bar = brandArea.reduced (2, 4);
+    bar.removeFromLeft (240);
+    auto right = bar.removeFromRight (600);
+    masterKnob.setBounds (right.removeFromRight (120).withSizeKeepingCentre (120, 24));
+    masterLabel = right.removeFromRight (62);
+    right.removeFromRight (16);
+    expressionSlider.setBounds (right.removeFromRight (170).withSizeKeepingCentre (170, 24));
+    expressionLabel = right.removeFromRight (90);
+    right.removeFromRight (16);
+    glideButton.setBounds (right.removeFromRight (78).withSizeKeepingCentre (78, 30));
     right.removeFromRight (12);
-    expressionSlider.setBounds (right.removeFromRight (120).withSizeKeepingCentre (120, 18));
-    expressionLabel.setBounds (right.removeFromRight (76));
-    right.removeFromRight (12);
-    glideButton.setBounds (right.removeFromRight (64).withSizeKeepingCentre (64, 24));
+    sizeButton.setBounds (right.removeFromRight (50).withSizeKeepingCentre (50, 24));
 }
 
 juce::String LowreyAudioProcessorEditor::lcdLine (int which) const
@@ -495,95 +813,9 @@ juce::String LowreyAudioProcessorEditor::lcdLine (int which) const
     return on.isEmpty() ? juce::String ("-") : on.joinIntoString (" . ");
 }
 
-void LowreyAudioProcessorEditor::timerCallback()
+juce::StringArray LowreyAudioProcessorEditor::lcdText() const
 {
-    for (auto& t : tabs)
-    {
-        const int s = t->getState ? t->getState() : 0;
-        if (s != t->lastState) { t->lastState = s; t->repaint(); }
-    }
-    const int cur = proc.getCurrentPreset();
-    for (int i = 0; i < 8; ++i)
-    {
-        const bool h = cur == i + 1;
-        if (pistons[(size_t) i]->highlighted != h) { pistons[(size_t) i]->highlighted = h; pistons[(size_t) i]->repaint(); }
-    }
-    auto* set = pistons.back().get();
-    if (set->highlighted != setMode) { set->highlighted = setMode; set->repaint(); }
-    repaint (lcdArea);
-}
-
-void LowreyAudioProcessorEditor::paint (juce::Graphics& g)
-{
-    using namespace colours;
-    auto all = getLocalBounds().toFloat();
-
-    // wooden frame with a little grain
-    g.setGradientFill (juce::ColourGradient (wood1, 0, 0, wood3, 0, all.getBottom(), false));
-    g.fillAll();
-    juce::Random rng (7);
-    for (int x = 0; x < getWidth(); x += 7 + rng.nextInt (14))
-    {
-        g.setColour ((rng.nextBool() ? juce::Colours::black : juce::Colours::white).withAlpha (0.05f));
-        g.drawVerticalLine (x, 0.0f, (float) getHeight());
-    }
-
-    // brand
-    g.setColour (brandInk);
-    g.setFont (tabFont (13.0f));
-    g.drawText ("L O W R E Y", brandArea.withTrimmedLeft (6).withWidth (130), juce::Justification::centredLeft);
-
-    // panels
-    for (auto r : { panelUpper, panelLower })
-    {
-        g.setColour (panel);
-        g.fillRoundedRectangle (r.toFloat(), 5.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.13f));
-        g.drawHorizontalLine (r.getBottom(), (float) r.getX() + 4, (float) r.getRight() - 4);
-    }
-
-    auto silkLabel = [&] (const juce::String& text, juce::Rectangle<int> area)
-    {
-        auto r = area.withHeight (dims::silkH);
-        g.setFont (tabFont (9.5f, false).withExtraKerningFactor (0.35f));
-        const int tw = (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text)) + 4;
-        const int cx = r.getCentreX();
-        g.setColour (silkLine);
-        g.drawHorizontalLine (r.getCentreY(), (float) r.getX(), (float) (cx - tw / 2 - 8));
-        g.drawHorizontalLine (r.getCentreY(), (float) (cx + tw / 2 + 8), (float) r.getRight());
-        g.setColour (silk);
-        g.drawText (text, r, juce::Justification::centred);
-    };
-
-    for (auto* s : { &swell, &effects, &great, &vibGlide, &controls })
-    {
-        silkLabel (s->silk, s->area);
-        for (auto& grp : s->groups)
-        {
-            g.setColour (silk);
-            g.setFont (tabFont (10.0f, false).withExtraKerningFactor (0.1f));
-            g.drawText (grp.label, grp.rail.getX() + 3, grp.rail.getY() - dims::footH - 3, grp.rail.getWidth() + 200, dims::footH,
-                        juce::Justification::bottomLeft);
-            auto rail = grp.rail.toFloat();
-            g.setGradientFill (juce::ColourGradient (juce::Colours::black, 0, rail.getY(), juce::Colour (0xff1d1b19), 0, rail.getBottom(), false));
-            g.fillRoundedRectangle (rail, 2.0f);
-        }
-    }
-
-    // presets
-    silkLabel ("PRESETS", presetArea);
-    g.setColour (juce::Colour (0xff151311));
-    g.fillRoundedRectangle (presetBox.toFloat(), 4.0f);
-    g.setColour (juce::Colour (0xff24211e));
-    g.drawRoundedRectangle (presetBox.toFloat(), 4.0f, 1.0f);
-
-    // display
-    g.setColour (lcdBg);
-    g.fillRoundedRectangle (lcdArea.toFloat(), 3.0f);
-    auto text = lcdArea.reduced (10, 8);
-    const int lineH = text.getHeight() / 5;
-    g.setFont (juce::Font (juce::FontOptions().withName (juce::Font::getDefaultMonospacedFontName()).withHeight (11.0f)));
-
+    juce::StringArray lines;
     juce::String head = lcdMessage;
     if (head.isEmpty())
     {
@@ -595,15 +827,120 @@ void LowreyAudioProcessorEditor::paint (juce::Graphics& g)
         }
         else head = "MEM -";
     }
-    g.setColour (lcdDim);
-    g.drawText (head, text.removeFromTop (lineH), juce::Justification::centredLeft, true);
+    lines.add (head);
+    for (int i = 0; i < 4; ++i) lines.add (lcdLine (i));
+    return lines;
+}
+
+void LowreyAudioProcessorEditor::timerCallback()
+{
+    for (auto& t : tabs)
+    {
+        const int s = t->getState ? t->getState() : 0;
+        if (s != t->lastState) { t->lastState = s; t->repaint(); }
+    }
+    const int cur = proc.getCurrentPreset();
+    for (int i = 0; i < 8; ++i)
+    {
+        auto& pi = *pistons[(size_t) i];
+        const bool h = cur == i + 1;
+        if (pi.lit != h) { pi.lit = h; pi.repaint(); }
+    }
+    auto& set = *pistons.back();
+    if (set.litRed != setMode) { set.litRed = setMode; set.repaint(); }
+
+    auto text = lcdText();
+    if (text != lastLcd) { lastLcd = std::move (text); surface.repaint (lcdArea.expanded (3)); }
+}
+
+void LowreyAudioProcessorEditor::paintSurface (juce::Graphics& g)
+{
+    const auto all = surface.getLocalBounds().toFloat();
+
+    // cabinet wood
+    const auto img = wood->get (baseW, baseH);
+    if (img.isValid())
+    {
+        g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
+        g.drawImage (img, all, juce::RectanglePlacement::stretchToFit);
+    }
+    else skin::drawWoodFallback (g, all);
+    skin::drawLacquer (g, all);
+
+    // name and controls on the top rail
+    const auto brand = brandArea.toFloat();
+    skin::drawEngraved (g, "LOWREY", brand.withTrimmedLeft (6.0f).withWidth (150.0f),
+                        skin::sans (20.0f).withExtraKerningFactor (0.42f), juce::Justification::centredLeft);
+    skin::drawEngraved (g, "FESTIVAL", brand.withTrimmedLeft (156.0f).withWidth (90.0f).translated (0.0f, 2.0f),
+                        skin::sans (10.0f, false).withExtraKerningFactor (0.35f), juce::Justification::centredLeft);
+    skin::drawEngraved (g, "EXPRESSION", expressionLabel.toFloat(), skin::sans (9.5f).withExtraKerningFactor (0.15f), juce::Justification::centredRight);
+    skin::drawEngraved (g, "MASTER", masterLabel.toFloat(), skin::sans (9.5f).withExtraKerningFactor (0.15f), juce::Justification::centredRight);
+
+    skin::drawPanel (g, panelUpper.toFloat(), true);
+    skin::drawPanel (g, panelLower.toFloat(), true);
+
+    for (auto* s : { &swell, &effects, &great, &vibGlide, &controls })
+    {
+        const auto silk = s->area.toFloat().withHeight ((float) dims::silkH);
+        skin::drawSilk (g, s->silk, silk, silk.getCentreY(), true);
+        for (auto& grp : s->groups)
+        {
+            g.setColour (sc::silk.withAlpha (0.9f));
+            g.setFont (skin::sans (8.6f, false).withExtraKerningFactor (0.18f));
+            g.drawText (grp.label, grp.rail.getX() + 3, grp.rail.getY() - dims::footH - 3, grp.rail.getWidth() + 200, dims::footH,
+                        juce::Justification::bottomLeft);
+            skin::drawSlot (g, grp.rail.toFloat());
+        }
+    }
+
+    // memory box
+    const auto pa = presetArea.toFloat().withHeight ((float) dims::silkH);
+    skin::drawSilk (g, "PRESETS", pa, pa.getCentreY(), true);
+    const auto box = presetBox.toFloat();
+    g.setColour (juce::Colour (0xff080707));
+    g.fillRoundedRectangle (box, 4.0f);
+    g.setGradientFill (juce::ColourGradient (juce::Colours::black, 0, box.getY(), juce::Colours::transparentBlack, 0, box.getY() + 8.0f, false));
+    g.fillRoundedRectangle (box, 4.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.06f));
+    g.drawRoundedRectangle (box.reduced (0.5f), 4.0f, 1.0f);
+
+    paintDisplay (g);
+}
+
+void LowreyAudioProcessorEditor::paintDisplay (juce::Graphics& g)
+{
+    const auto r = lcdArea.toFloat();
+    g.setColour (juce::Colour (0xff020202));
+    g.fillRoundedRectangle (r.expanded (2.5f), 4.5f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1c1106), 0, r.getY(), sc::lcdBg, 0, r.getBottom(), false));
+    g.fillRoundedRectangle (r, 3.0f);
+
+    auto text = r.reduced (10.0f, 7.0f);
+    const float lineH = text.getHeight() / 5.0f;
+    g.setFont (skin::mono (11.5f));
     static const char* labels[] = { "SWL", "EFX", "GRT", "CTL" };
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < lastLcd.size() && i < 5; ++i)
     {
         auto row = text.removeFromTop (lineH);
-        g.setColour (lcdDim);
-        g.drawText (labels[i], row.removeFromLeft (36), juce::Justification::centredLeft);
-        g.setColour (lcd);
-        g.drawText (lcdLine (i), row, juce::Justification::centredLeft, true);
+        if (i == 0)
+        {
+            g.setColour (sc::lcd.withAlpha (0.75f));
+            g.drawText (lastLcd[0], row, juce::Justification::centredLeft, true);
+            continue;
+        }
+        g.setColour (sc::lcdDim);
+        g.drawText (labels[i - 1], row.removeFromLeft (34.0f), juce::Justification::centredLeft, false);
+        g.setColour (sc::lcd.withAlpha (0.22f)); // phosphor glow
+        g.drawText (lastLcd[i], row.translated (0.0f, 0.6f).expanded (0.6f, 0.0f), juce::Justification::centredLeft, true);
+        g.setColour (sc::lcd);
+        g.drawText (lastLcd[i], row, juce::Justification::centredLeft, true);
     }
+
+    // glass
+    juce::ColourGradient glass (juce::Colours::white.withAlpha (0.07f), r.getX(), r.getY(), juce::Colours::transparentWhite,
+                                r.getX() + r.getWidth() * 0.35f, r.getY() + r.getHeight() * 0.7f, false);
+    g.setGradientFill (glass);
+    g.fillRoundedRectangle (r, 3.0f);
+    g.setColour (juce::Colours::black);
+    g.drawRoundedRectangle (r, 3.0f, 1.0f);
 }
