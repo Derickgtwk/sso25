@@ -149,7 +149,11 @@ public:
         for (auto& row : coilTone) for (auto& v : row) v = 0.0f;
         pedEnv = 0.0f; pedTone = -1; pedLit = false;
         attackBus = 1.0f; tremGain = 1.0f; cancelGain = 1.0f;
-        vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideTimer = 0;
+        vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideTimer = 0; glideSwitch = false;
+        pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
+        brillianceLP.reset(); bassLP.reset(); dcHP.reset();
+        brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
+        expression = expressionTarget;
         firingDirty = true;
     }
 
@@ -371,7 +375,7 @@ private:
                     SVF& a = fl1[f][i];
                     SVF& b = fl2[f][i];
                     const float in = flute[f][i];
-                    if (in == 0.0f && std::fabs (a.ic1) + std::fabs (a.ic2) + std::fabs (b.ic1) + std::fabs (b.ic2) < 1.0e-7f)
+                    if (std::fabs (in) < kSilent && std::fabs (a.ic1) + std::fabs (a.ic2) + std::fabs (b.ic1) + std::fabs (b.ic2) < 1.0e-7f)
                     {
                         a.reset(); b.reset();
                         continue;
@@ -379,11 +383,16 @@ private:
                     y += b.lp (a.lp (in)) * kFluteGroups[f].g[i].gain;
                 }
             for (int i = 0; i < kNumFormants; ++i)
-                if (form[i] != 0.0f || form1[i].ic2 != 0.0f) y += form1[i].lp (form[i]);
+            {
+                SVF& f = form1[i];
+                if (std::fabs (form[i]) < kSilent && std::fabs (f.ic1) + std::fabs (f.ic2) < 1.0e-7f) { f.reset(); continue; }
+                y += f.lp (form[i]);
+            }
             y += strLP.lp (strHP.hp (str));
             return y;
         }
 
+        static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
         float flute[kNumFootages][kNumGroups] {}, form[kNumFormants] {}, str = 0.0f;
         SVF fl1[kNumFootages][kNumGroups], fl2[kNumFootages][kNumGroups], form1[kNumFormants];
         OnePole strHP, strLP;

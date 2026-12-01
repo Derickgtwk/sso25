@@ -107,12 +107,12 @@ void TabButton::paint (juce::Graphics& g)
 
         juce::String name (def.name);
         juce::StringArray lines;
-        if (name.contains ("-") && tabFont (fs).getStringWidthFloat (name.removeCharacters ("-")) > area.getWidth())
+        if (name.contains ("-") && juce::GlyphArrangement::getStringWidth (tabFont (fs), name.removeCharacters ("-")) > area.getWidth())
         {
             lines.add (name.upToFirstOccurrenceOf ("-", true, false));
             lines.add (name.fromFirstOccurrenceOf ("-", false, false));
         }
-        else if (! name.contains ("-") && tabFont (fs).getStringWidthFloat (name) > area.getWidth() && name.contains (" "))
+        else if (! name.contains ("-") && juce::GlyphArrangement::getStringWidth (tabFont (fs), name) > area.getWidth() && name.contains (" "))
         {
             lines.add (name.upToLastOccurrenceOf (" ", false, false));
             lines.add (name.fromLastOccurrenceOf (" ", false, false));
@@ -534,7 +534,7 @@ void LowreyAudioProcessorEditor::paint (juce::Graphics& g)
     {
         auto r = area.withHeight (dims::silkH);
         g.setFont (tabFont (9.5f, false).withExtraKerningFactor (0.35f));
-        const int tw = (int) std::ceil (g.getCurrentFont().getStringWidthFloat (text)) + 4;
+        const int tw = (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text)) + 4;
         const int cx = r.getCentreX();
         g.setColour (silkLine);
         g.drawHorizontalLine (r.getCentreY(), (float) r.getX(), (float) (cx - tw / 2 - 8));

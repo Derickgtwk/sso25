@@ -36,6 +36,13 @@ int main (int argc, char** argv)
         proc.processBlock (buf, midi);
         peak = juce::jmax (peak, buf.getMagnitude (0, 0, 512));
     }
-    std::printf ("processBlock peak %.3f\n", peak);
+    // a block larger than the one announced in prepareToPlay must render without allocating
+    juce::AudioBuffer<float> big (2, 2048);
+    juce::MidiBuffer late;
+    late.addEvent (juce::MidiMessage::noteOn (1, 76, (juce::uint8) 100), 1500); // past the prepared size
+    proc.processBlock (big, late);
+    const float bigPeak = big.getMagnitude (0, 1500, 548);
+    std::printf ("processBlock peak %.3f, oversized block peak %.3f\n", peak, bigPeak);
+    if (bigPeak <= 0.0f || ! std::isfinite (bigPeak)) return 1;
     return peak > 0.01f ? 0 : 1;
 }

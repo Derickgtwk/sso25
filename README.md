@@ -7,8 +7,9 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 
 - **Gerador de tons**: 12 osciladores mestres (V1, Hartley) e uma cadeia de divisores flip-flop
   (Eccles-Jordan). As famílias C a E têm 6 estágios e F a B têm 5, como no órgão, então o banco tem
-  **65 tons brutos** (C2 65,4 Hz até E7 2637 Hz), **sempre soando**. Os V1 (F6..E7) são quase
-  senoides com bastante 2º harmônico; os divisores são ondas quadradas com anti-aliasing PolyBLEP.
+  **65 tons brutos** (C2 65,4 Hz até E7 2637 Hz), **sempre soando**. Os V1 (F6..E7) dão um pulso
+  suavizado, com mais harmônicos pares que os divisores; os divisores são quase quadrados, com a
+  subida lenta do multivibrador valvulado (anti-aliasing PolyBLEP).
   Cada divisor é um bit de um contador, então todas as oitavas ficam travadas no mestre.
 - **Teclas e tabs só fazem keying e filtragem**. Nada é alocado por nota nem por tab, então a
   polifonia é ilimitada: as 61 teclas dos dois manuais com todos os tabs ligados custam o mesmo.
@@ -18,8 +19,9 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   - 4' e 2' acima de E7: **foldback a partir de Fá com as bobinas doubler (DBLR)**. O tom vem do
     V1 da mesma nota uma oitava abaixo, e a bobina de 3400 ou 4800 Hz corta a fundamental para soar
     o 2º harmônico. 4': F6..C7 na bobina de 3400. 2': F5..A#5 na 3400, B5..E6 na 4800, e F6..C7
-    repete F5..C6 (duas repetições a partir de Fá). Isso segue o manual (nomes do Lowrey F4/F5..C6).
-    A saída das bobinas vai para o string doubler amp, como no manual.
+    repete F5..C6 (duas repetições a partir de Fá), toda na 3400. Isso segue o manual (nomes do
+    Lowrey F4/F5..C6). O que sai da bobina é um tom como outro qualquer: passa pelo grupo de
+    flauta e pelos filtros do tab, sem caminho separado.
   - Mutações acima de E7: repetem uma oitava abaixo.
 - **Dois sistemas de keying**, como no órgão:
   - contatos diretos: Swell 16', 5 1/3', 2 2/3' e Great 8', 4';
@@ -29,9 +31,13 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
     mesmos pontos a partir de outras teclas.
 - **Flautas por grupo de teclas** (`Source/dsp/FluteGroups.h`): cada pé tem seus grupos de coletores
   (16': 5 grupos; 8'/4'/2': 7; 5 1/3' e 2 2/3': 9, o 9º só no 2 2/3'), e cada grupo alimenta um
-  passa-baixas fixo de 4 polos. A tabela editável "Flute Groups" gera esse arquivo.
+  passa-baixas RC fixo de 4 polos, sem ressonância. Os cortes vêm da escada 212..4800 Hz: o 4' fica
+  uma oitava da escada acima do 8', o 2' uma acima do 4' e o 2 2/3' uma acima do 5 1/3' (o grupo de
+  cima do 2' e o 9º do 2 2/3' voltam para 3400 por projeto). A tabela editável "Flute Groups" gera
+  esse arquivo.
 - **Quality control chassis** (um por manual): os filtros de flauta acima, os 8
-  filtros de triodo (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz) e o amplificador "string doubler".
+  filtros de triodo (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, RC sem ressonância) e o
+  amplificador "string doubler". Só as bobinas DBLR são sintonizadas.
   Cada tab só define ganhos de roteamento para essa rede (`Source/dsp/Voicing.h`).
 - **Pedal**: 25 pedais, monofônico com prioridade para a nota mais grave, divisores próprios
   (V81..V83) a partir do gerador, filtro de 150 Hz, Bourdon 16' e String Bass 8'.
