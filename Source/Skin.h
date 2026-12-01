@@ -16,7 +16,7 @@ const juce::Colour panelTop (0xff181716), panelBottom (0xff0b0a0a);
 const juce::Colour slot (0xff040404);
 const juce::Colour silk (0xff9c9383), silkLine (0xff34302b);
 const juce::Colour ivory (0xffeee6d2), bordo (0xff7a1a26), black (0xff1d1c1b), slate (0xff3b4550);
-const juce::Colour inkSwell (0xff3a2f28), inkGreat (0xff15120f), inkEffect (0xff7d1a22), inkLight (0xfff1ebdf);
+const juce::Colour inkSwell (0xff6a3a34), inkGreat (0xff15120f), inkEffect (0xff7a3a30), inkLight (0xfff1ebdf);
 const juce::Colour engrave (0xff3b220f);
 const juce::Colour lcdBg (0xff120a03), lcd (0xffffb347), lcdDim (0xff7a5224);
 const juce::Colour lampOn (0xffffb030), lampOff (0xff4a3010), lampRed (0xffff4030);

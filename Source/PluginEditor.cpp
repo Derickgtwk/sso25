@@ -7,7 +7,7 @@ namespace sc = skin::colours;
 
 namespace dims
 {
-constexpr int stopW = 50, stopH = 80, rockW = 52, rockH = 62;
+constexpr int stopW = 46, stopH = 108, rockW = 52, rockH = 62;
 constexpr int railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
 constexpr int groupGap = 10, rowGap = 16, silkH = 14, footH = 14, colGap = 18;
 constexpr int panelPadX = 18, panelPadTop = 14, panelPadBottom = 18;
@@ -62,23 +62,6 @@ void sideShade (juce::Graphics& g, const juce::Path& shape, juce::Rectangle<floa
     g.fillPath (shape);
 }
 
-// old ivory plastic is never even: faint yellow clouds, different on every tab
-void ageSpots (juce::Graphics& g, const juce::Path& shape, juce::Rectangle<float> f, juce::uint32 seed)
-{
-    juce::Graphics::ScopedSaveState ss (g);
-    g.reduceClipRegion (shape);
-    juce::Random rng ((juce::int64) seed);
-    for (int i = 0; i < 4; ++i)
-    {
-        const float ew = f.getWidth() * (0.5f + 0.6f * rng.nextFloat()), eh = ew * (0.4f + 0.4f * rng.nextFloat());
-        const float ex = f.getX() + rng.nextFloat() * f.getWidth(), ey = f.getY() + f.getHeight() * (0.35f + 0.6f * rng.nextFloat());
-        const auto col = juce::Colour (0xffb8a274);
-        g.setGradientFill (juce::ColourGradient (col.withAlpha (0.05f + 0.05f * rng.nextFloat()), ex, ey,
-                                                 col.withAlpha (0.0f), ex + ew * 0.5f, ey, true));
-        g.fillEllipse (ex - ew * 0.5f, ey - eh * 0.5f, ew, eh);
-    }
-}
-
 juce::StringArray nameLines (const juce::String& name, const juce::Font& f, float width)
 {
     juce::StringArray lines;
@@ -106,20 +89,106 @@ TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGrea
     setRepaintsOnMouseActivity (true);
     setTitle (juce::String (d.name).replace ("-", "") + " " + d.foot);
     seed = (juce::uint32) juce::String (d.id).hashCode();
-    age = (float) (seed % 1000u) / 1000.0f * 0.55f;
+    age = (float) (seed % 1000u) / 1000.0f * 0.4f;
 }
 
 void TabButton::paint (juce::Graphics& g)
 {
     const int state = getState ? getState() : 0;
-    if (*def.up != 0)
+    const bool two = *def.up != 0;
+    // a tab with two printed words tips either way; Accomp 8' also has a level (off) position
+    const bool three = juce::String (def.id) == "gr_accomp8";
+    const int ends = three ? (state == 0 ? -1 : state - 1) : (state > 0 ? 1 : 0);
+
+    if (! rocker)  paintTablet (g, two ? ends : (state > 0 ? 2 : -1));
+    else if (two)  paintSeesaw (g, ends);
+    else           paintTilt (g, state > 0);
+}
+
+// The stop tabs of the Festival: long, thin tablets of glossy plastic.
+// mode: -1 level (off), 2 sunk and tipped back (on), 0 upper end pressed in, 1 lower end pressed in.
+void TabButton::paintTablet (juce::Graphics& g, int mode)
+{
+    const auto look = lookFor (def, effect, great, rocker, age);
+    const auto b = getLocalBounds().toFloat();
+    const float w = b.getWidth(), h = b.getHeight();
+    const float travel = mode == 2 ? std::round (h * 0.06f) : 0.0f;
+    const float r = w * 0.12f;
+    // tipped back, the tablet also looks a little shorter from the bench
+    const auto face = juce::Rectangle<float> (b.getX() + 1.0f, b.getY() + 1.0f + travel, w - 2.0f, h - 4.5f - travel * 0.5f);
+    const auto shape = roundedFace (face, r);
+    const auto c = look.base;
+
+    // a thin tablet casts only a thin shadow
+    g.setColour (juce::Colours::black.withAlpha (0.25f));
+    g.fillRoundedRectangle (face.translated (0.0f, 3.0f).expanded (0.4f, 0.0f), r);
+    g.setColour (juce::Colours::black.withAlpha (0.6f));
+    g.fillRoundedRectangle (face.translated (0.0f, 1.5f), r);
+
+    // flat, even plastic, a touch darker towards the curled lower end
+    juce::ColourGradient body (c.brighter (0.04f), 0, face.getY(), c.darker (0.10f), 0, face.getBottom(), false);
+    body.addColour (0.80, c.darker (0.02f));
+    g.setGradientFill (body);
+    g.fillPath (shape);
+
     {
-        // two printed words: a seesaw. Accomp 8' has a level middle (off) position.
-        const bool three = juce::String (def.id) == "gr_accomp8";
-        paintSeesaw (g, three ? (state == 0 ? -1 : state - 1) : (state > 0 ? 1 : 0));
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (shape);
+
+        // the end that leans back falls into the shadow of the slot
+        if (mode == 2 || mode == 0)
+        {
+            const float len = face.getHeight() * (mode == 2 ? 0.60f : 0.50f);
+            // a warm shade of the tablet's own colour, not grey
+            const auto shade = c.darker (1.2f);
+            g.setGradientFill (juce::ColourGradient (shade.withAlpha (mode == 2 ? 0.62f : 0.55f), 0, face.getY(),
+                                                     shade.withAlpha (0.0f), 0, face.getY() + len, false));
+            g.fillRect (face.withHeight (len));
+        }
+        else if (mode == 1)
+        {
+            const float len = face.getHeight() * 0.50f;
+            const auto shade = c.darker (1.2f);
+            g.setGradientFill (juce::ColourGradient (shade.withAlpha (0.0f), 0, face.getBottom() - len,
+                                                     shade.withAlpha (0.55f), 0, face.getBottom(), false));
+            g.fillRect (face.withTop (face.getBottom() - len));
+        }
+
+        // soft reflection of the room light; it slides down the tablet when it tips back
+        const float centre = mode == 2 ? 0.52f : (mode == 0 ? 0.62f : (mode == 1 ? 0.14f : 0.22f));
+        const float bandH = face.getHeight() * 0.30f;
+        const float bandY = face.getY() + face.getHeight() * centre - bandH * 0.5f;
+        juce::ColourGradient band (juce::Colours::transparentWhite, 0, bandY, juce::Colours::transparentWhite, 0, bandY + bandH, false);
+        band.addColour (0.5, juce::Colours::white.withAlpha (look.gloss * (mode == 2 ? 0.06f : 0.11f)));
+        g.setGradientFill (band);
+        g.fillRect (face.withY (bandY).withHeight (bandH));
+
+        // the curled lower end: a thin glint, then the edge turning away
+        const float ly = face.getBottom() - juce::jmax (2.5f, face.getHeight() * 0.03f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::transparentWhite, 0, ly - 2.5f,
+                                                 juce::Colours::white.withAlpha (0.12f + 0.30f * look.gloss), 0, ly, false));
+        g.fillRect (face.getX(), ly - 2.5f, face.getWidth(), 2.5f);
+        g.setColour (c.darker (0.5f).withAlpha (0.85f));
+        g.fillRect (face.getX(), ly + 0.5f, face.getWidth(), face.getBottom() - ly);
+
+        // fine edges: light along the top and left, a little dark on the right
+        g.setColour (juce::Colours::white.withAlpha ((0.12f + 0.30f * look.gloss) * (mode == 2 ? 0.4f : 1.0f)));
+        g.drawLine (face.getX() + r, face.getY() + 0.6f, face.getRight() - r, face.getY() + 0.6f, 0.8f);
+        g.setColour (juce::Colours::white.withAlpha (0.10f));
+        g.drawLine (face.getX() + 0.7f, face.getY() + r, face.getX() + 0.7f, ly - 1.0f, 0.7f);
+        g.setColour (juce::Colours::black.withAlpha (0.16f));
+        g.drawLine (face.getRight() - 0.7f, face.getY() + r, face.getRight() - 0.7f, ly - 1.0f, 0.7f);
     }
-    else
-        paintTilt (g, state > 0);
+
+    g.setColour (c.darker (0.8f).withAlpha (0.55f));
+    g.strokePath (shape, juce::PathStrokeType (0.6f));
+    if (isMouseOver())
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.05f));
+        g.fillPath (shape);
+    }
+
+    paintLabel (g, face, mode == 0 ? 1 : (mode == 1 ? 2 : 0));
 }
 
 // A stop tablet. Down ("on") it sinks and tips: the top leans back into the shadow of the
@@ -158,7 +227,6 @@ void TabButton::paintTilt (juce::Graphics& g, bool on)
     g.setGradientFill (grad);
     g.fillPath (shape);
 
-    if (def.colour == TabColour::Ivory) ageSpots (g, shape, face, seed);
     sideShade (g, shape, face);
 
     // gloss: a soft band at the top (dim when tipped back) and a glint along the crease
@@ -230,7 +298,6 @@ void TabButton::paintSeesaw (juce::Graphics& g, int pressed)
     g.setGradientFill (grad);
     g.fillPath (shape);
 
-    if (def.colour == TabColour::Ivory) ageSpots (g, shape, face, seed);
     sideShade (g, shape, face);
 
     {
@@ -271,9 +338,35 @@ void TabButton::paintLabel (juce::Graphics& g, juce::Rectangle<float> face, int 
     const bool two = *def.up != 0;
     auto area = face.reduced (2.5f, 0.0f);
 
+    if (two && ! rocker)
+    {
+        // as printed on the tablets: small word at the top, name, small word near the lower end
+        const float fsWord = 7.0f, fs = 7.8f;
+        const auto wf = skin::sans (fsWord).withExtraKerningFactor (0.12f);
+        auto top = area.withTrimmedTop (face.getHeight() * 0.05f).withHeight (fsWord + 3.0f);
+        auto bottom = area.withTrimmedBottom (face.getHeight() * 0.12f);
+        bottom = bottom.withTop (bottom.getBottom() - (fsWord + 3.0f));
+        g.setFont (wf);
+        g.setColour (ink.withAlpha (state == 1 ? 1.0f : 0.5f));
+        g.drawFittedText (juce::String (def.up).toUpperCase(), top.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        g.setColour (ink.withAlpha (state == 2 ? 1.0f : 0.5f));
+        g.drawFittedText (juce::String (def.dn).toUpperCase(), bottom.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+
+        const auto nf = skin::sans (fs).withExtraKerningFactor (0.10f);
+        juce::StringArray lines;
+        lines.addTokens (juce::String (def.name).removeCharacters ("-"), " ", "");
+        if (*def.foot != 0) lines.add (def.foot);
+        auto text = area.withTrimmedTop (face.getHeight() * 0.20f);
+        g.setFont (nf);
+        g.setColour (ink);
+        for (auto& l : lines)
+            g.drawFittedText (l.toUpperCase(), text.removeFromTop (fs + 1.8f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        return;
+    }
+
     if (two)
     {
-        const float fsWord = rocker ? 7.2f : 7.6f;
+        const float fsWord = 7.2f;
         const auto wf = skin::sans (fsWord).withExtraKerningFactor (0.06f);
         auto top = area.withTrimmedTop (face.getHeight() * 0.06f).withHeight (fsWord + 3.0f);
         auto bottom = area.withTrimmedBottom (face.getHeight() * 0.07f);
@@ -284,7 +377,7 @@ void TabButton::paintLabel (juce::Graphics& g, juce::Rectangle<float> face, int 
         g.setColour (ink.withAlpha (state == 2 ? 1.0f : 0.42f));
         g.drawFittedText (juce::String (def.dn).toUpperCase(), bottom.toNearestInt(), juce::Justification::centred, 1, 0.7f);
 
-        const float fs = rocker ? 7.6f : 8.2f;
+        const float fs = 7.6f;
         const auto nf = skin::sans (fs).withExtraKerningFactor (0.04f);
         auto mid = area.withTrimmedTop (top.getBottom() - area.getY()).withBottom (bottom.getY());
         juce::String name (def.name);
@@ -308,27 +401,26 @@ void TabButton::paintLabel (juce::Graphics& g, juce::Rectangle<float> face, int 
         return;
     }
 
-    // stop tablet: name and footage near the top, effect keying further down
-    const float fs = 8.4f;
-    const auto nf = skin::sans (fs).withExtraKerningFactor (0.06f);
+    // stop tablet: small, widely spaced capitals in the upper part; effect keying lower down
+    const float fs = 7.8f;
+    const auto nf = skin::sans (fs).withExtraKerningFactor (0.10f);
     const auto lines = nameLines (def.name, nf, area.getWidth());
-    auto text = area.withTrimmedTop (face.getHeight() * 0.13f);
+    auto text = area.withTrimmedTop (face.getHeight() * 0.12f);
     g.setFont (nf);
     g.setColour (ink);
     for (auto& l : lines)
-        g.drawFittedText (l.toUpperCase(), text.removeFromTop (fs + 1.6f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        g.drawFittedText (l.toUpperCase(), text.removeFromTop (fs + 1.8f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
     if (*def.foot != 0)
     {
-        g.setFont (skin::sans (7.8f).withExtraKerningFactor (0.04f));
-        g.setColour (ink.withAlpha (0.9f));
-        g.drawFittedText (def.foot, text.removeFromTop (fs + 1.6f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+        g.setFont (skin::sans (7.4f).withExtraKerningFactor (0.06f));
+        g.drawFittedText (def.foot, text.removeFromTop (fs + 1.8f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
     }
     if (*def.sub != 0)
     {
-        auto sub = area.withTop (face.getY() + face.getHeight() * 0.44f).withHeight (face.getHeight() * 0.22f);
-        g.setFont (skin::sans (6.6f).withExtraKerningFactor (0.03f));
-        g.setColour (sc::inkGreat.withAlpha (0.85f));
-        g.drawFittedText (juce::String (def.sub).toUpperCase(), sub.toNearestInt(), juce::Justification::centred, 2, 0.7f);
+        auto sub = area.withTop (face.getY() + face.getHeight() * 0.40f).withHeight (face.getHeight() * 0.26f);
+        g.setFont (skin::sans (6.6f).withExtraKerningFactor (0.08f));
+        g.setColour (ink.withAlpha (0.9f));
+        g.drawFittedText (juce::String (def.sub).toUpperCase(), sub.toNearestInt(), juce::Justification::centred, 3, 0.7f);
     }
 }
 
