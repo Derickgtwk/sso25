@@ -1,0 +1,91 @@
+# Lowrey Festival (SSO-25 / FLO / CHO): plugin de órgão
+
+Plugin JUCE (C++17) que emula o órgão Lowrey Festival seguindo a arquitetura do manual de serviço.
+Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
+
+## Arquitetura (o que é fiel ao órgão)
+
+- **Gerador de tons**: 12 osciladores mestres (V1, Hartley) e uma cadeia de divisores flip-flop
+  (Eccles-Jordan). As famílias C a E têm 6 estágios e F a B têm 5, como no órgão, então o banco tem
+  **65 tons brutos** (C2 65,4 Hz até E7 2637 Hz), **sempre soando**. Os V1 (F6..E7) dão um pulso
+  suavizado, com mais harmônicos pares que os divisores; os divisores são quase quadrados, com a
+  subida lenta do multivibrador valvulado (anti-aliasing PolyBLEP).
+  Cada divisor é um bit de um contador, então todas as oitavas ficam travadas no mestre.
+- **Teclas e tabs só fazem keying e filtragem**. Nada é alocado por nota nem por tab, então a
+  polifonia é ilimitada: as 61 teclas dos dois manuais com todos os tabs ligados custam o mesmo.
+- **Footages**: a tecla k toca o tom `k + deslocamento` do banco (16' = -12, 4' = +12, 2' = +24,
+  5 1/3' = +7, 2 2/3' = +19). **8' nunca faz foldback** (C2..C7 cabe no banco).
+  - 16': a oitava mais grave (C2..B2) repete uma oitava acima.
+  - 4' e 2' acima de E7: **foldback a partir de Fá com as bobinas doubler (DBLR)**. O tom vem do
+    V1 da mesma nota uma oitava abaixo, e a bobina de 3400 ou 4800 Hz corta a fundamental para soar
+    o 2º harmônico. 4': F6..C7 na bobina de 3400. 2': F5..A#5 na 3400, B5..E6 na 4800, e F6..C7
+    repete F5..C6 (duas repetições a partir de Fá), toda na 3400. Isso segue o manual (nomes do
+    Lowrey F4/F5..C6). O que sai da bobina é um tom como outro qualquer: passa pelo grupo de
+    flauta e pelos filtros do tab, sem caminho separado.
+  - Mutações acima de E7: repetem uma oitava abaixo.
+- **Dois sistemas de keying**, como no órgão:
+  - contatos diretos: Swell 16', 5 1/3', 2 2/3' e Great 8', 4';
+  - "firing" com neon e capacitor: Swell 8'-4'-2'. É ele que dá o Sustain (Med./Long, com corte
+    quando o neon apaga), o Attack lento (o tubo de ataque derruba a tensão de todo o barramento a
+    cada tecla nova), o Swell Trem e o Swell Cancel. Swell to Great, Chimes e AOC disparam esses
+    mesmos pontos a partir de outras teclas.
+- **Flautas por grupo de teclas** (`Source/dsp/FluteGroups.h`): cada pé tem seus grupos de coletores
+  (16': 5 grupos; 8'/4'/2': 7; 5 1/3' e 2 2/3': 9, o 9º só no 2 2/3'), e cada grupo alimenta um
+  passa-baixas RC fixo de 4 polos, sem ressonância. Os cortes vêm da escada 212..4800 Hz: o 4' fica
+  uma oitava da escada acima do 8', o 2' uma acima do 4' e o 2 2/3' uma acima do 5 1/3' (o grupo de
+  cima do 2' e o 9º do 2 2/3' voltam para 3400 por projeto). A tabela editável "Flute Groups" gera
+  esse arquivo.
+- **Quality control chassis** (um por manual): os filtros de flauta acima, os 8
+  filtros de triodo (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, RC sem ressonância) e o
+  amplificador "string doubler". Só as bobinas DBLR são sintonizadas.
+  Cada tab só define ganhos de roteamento para essa rede (`Source/dsp/Voicing.h`).
+- **Pedal**: 25 pedais, monofônico com prioridade para a nota mais grave, divisores próprios
+  (V81..V83) a partir do gerador, filtro de 150 Hz, Bourdon 16' e String Bass 8'.
+- **Vibrato e Glide** modulam só os osciladores mestres; tudo o que deriva deles segue junto.
+- Saída: tabs de volume, Brilliance, pedal de expressão com o reforço de graves, saturação suave do
+  amplificador valvulado.
+
+## Onde é interpretação minha
+
+- A tabela de vozes do manual (Drawing 1, Fig. B) está parcialmente ilegível no PDF. Trumpet, Oboe,
+  Sax, Trombone 16', Cello, Strings, Clarinet e as flautas seguem a tabela. Tone Color, Solo,
+  vozes do Great e os ganhos foram ajustados de ouvido.
+- O banco agora tem 65 tons, como o gerador real, para o foldback cair em Fá.
+- Foldback das mutações (5 1/3', 2 2/3') no agudo é uma repetição simples; o manual não mostra DBLR nelas.
+- AOC segue o desenho 4 do manual (Automatic Orchestra): as teclas C1..C4 do Great formam o
+  acorde; cada tecla presa do Swell entre A2 e A5 ganha as notas do acorde até 8 semitons abaixo
+  dela (pontos F2..A5), pelo sistema 8'-4'-2'. Soft 330 V, Full 430 V. (Nomes do manual.)
+- Accomp 8' (Soft/Med.) virou um tab de três estados: Off, Soft, Med.
+- Pedal Soft/Med./Full está como seletor de três posições.
+
+## MIDI
+
+- Layout padrão: canal 1 = Swell, canal 2 = Great, canal 3 = Pedal. Notas 36..96 = as 61 teclas;
+  pedal: nota 36 = Dó grave (soa 32,7 Hz no 16').
+- Layout alternativo (parâmetro "MIDI Layout"): um canal, abaixo de C2 vai para o pedal,
+  C2..B3 para o Great, de C4 para cima para o Swell.
+- CC 11 = expressão, CC 64 = chave do Glide, Program Change 0..8 = presets (0 desliga tudo).
+
+## Compilar
+
+```
+cmake -B build -DCMAKE_BUILD_TYPE=Release          # baixa o JUCE 8.0.4
+# ou: cmake -B build -DJUCE_DIR=/caminho/do/JUCE
+cmake --build build --config Release
+```
+Resultado em `build/LowreyFestival_artefacts/Release/` (VST3, Standalone e AU no Mac).
+No Linux são precisos: libasound2-dev libfreetype-dev libx11-dev libxrandr-dev libxinerama-dev
+libxcursor-dev libfontconfig1-dev libxext-dev.
+
+Teste offline do motor (sem JUCE): `cmake --build build --target EngineTest && ./build/EngineTest .`
+Ele confere afinação, travamento de oitavas, foldback e custo com polifonia total, e gera WAVs de demo.
+
+## Arquivos
+
+- `Source/dsp/ToneGenerator.h`: osciladores mestres (V1) e divisores, 65 tons.
+- `Source/dsp/LowreyEngine.h`: mapa de foldback/DBLR, keying, coletores, chassis, pedal, vibrato/glide, saída.
+- `Source/dsp/Voicing.h`: o que cada tab liga a quê.
+- `Source/dsp/FluteGroups.h`: grupos de teclas e filtros das flautas, por pé.
+- `Source/TabDefs.h`: todos os tabs do painel (ids de parâmetro).
+- `Source/PluginProcessor.*`: parâmetros, MIDI, presets (8 memórias, SET, 0).
+- `Source/PluginEditor.*`: GUI do esboço B v3.

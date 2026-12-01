@@ -1,0 +1,270 @@
+// Offline test of the Lowrey engine (no JUCE needed):
+//   g++ -O2 -std=c++17 -I../Source tests/EngineTest.cpp -o engine_test && ./engine_test out_dir
+// Checks tuning, octave locking, foldback and the cost of full polyphony, then renders demo WAVs.
+
+#include "dsp/LowreyEngine.h"
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+using namespace lowrey;
+
+static int failures = 0;
+#define CHECK(cond, ...) do { if (! (cond)) { ++failures; std::printf ("FAIL: "); std::printf (__VA_ARGS__); std::printf ("\n"); } else { std::printf ("ok:   "); std::printf (__VA_ARGS__); std::printf ("\n"); } } while (0)
+
+static const double SR = 48000.0;
+
+static double measureFreq (const std::vector<float>& x)
+{
+    // rising zero crossings with linear interpolation
+    double first = -1, last = -1; int count = 0;
+    for (size_t i = 1; i < x.size(); ++i)
+        if (x[i - 1] < 0 && x[i] >= 0)
+        {
+            const double t = (double) (i - 1) + (-x[i - 1]) / (x[i] - x[i - 1]);
+            if (first < 0) first = t; else ++count;
+            last = t;
+        }
+    return count > 0 ? count / ((last - first) / SR) : 0.0;
+}
+
+static void writeWav (const std::string& path, const std::vector<float>& x)
+{
+    FILE* f = std::fopen (path.c_str(), "wb");
+    if (! f) { std::printf ("cannot write %s\n", path.c_str()); return; }
+    const uint32_t n = (uint32_t) x.size(), sr = (uint32_t) SR, dataBytes = n * 2;
+    auto w32 = [&] (uint32_t v) { std::fwrite (&v, 4, 1, f); };
+    auto w16 = [&] (uint16_t v) { std::fwrite (&v, 2, 1, f); };
+    std::fwrite ("RIFF", 1, 4, f); w32 (36 + dataBytes); std::fwrite ("WAVEfmt ", 1, 8, f);
+    w32 (16); w16 (1); w16 (1); w32 (sr); w32 (sr * 2); w16 (2); w16 (16);
+    std::fwrite ("data", 1, 4, f); w32 (dataBytes);
+    for (float s : x) { int v = (int) std::lround (std::clamp (s, -1.0f, 1.0f) * 32767.0f); w16 ((uint16_t) (int16_t) v); }
+    std::fclose (f);
+}
+
+struct Ev { double t; int div; int key; bool on; };
+
+static std::vector<float> renderScore (Engine& e, const std::vector<Ev>& evs, double seconds)
+{
+    std::vector<float> out ((size_t) (seconds * SR));
+    size_t pos = 0, ei = 0;
+    while (pos < out.size())
+    {
+        size_t next = out.size();
+        if (ei < evs.size()) next = std::min (next, (size_t) (evs[ei].t * SR));
+        if (next > pos) { e.render (out.data() + pos, (int) (next - pos)); pos = next; }
+        while (ei < evs.size() && (size_t) (evs[ei].t * SR) <= pos)
+        {
+            if (evs[ei].on) e.noteOn (evs[ei].div, evs[ei].key); else e.noteOff (evs[ei].div, evs[ei].key);
+            ++ei;
+        }
+    }
+    return out;
+}
+
+int main (int argc, char** argv)
+{
+    const std::string outDir = argc > 1 ? argv[1] : ".";
+
+    // ------------------------------------------------ generator: tuning and locking
+    {
+        ToneGenerator g; g.prepare (SR);
+        std::vector<float> t0, t12, t60;
+        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); t0.push_back (g.sq[0]); t12.push_back (g.sq[12]); t60.push_back (g.sq[60]); }
+        const double f0 = measureFreq (t0), f60 = measureFreq (t60), f12 = measureFreq (t12);
+        CHECK (std::fabs (f0 - 65.406) < 0.05, "tone 0 (C2) = %.3f Hz (65.406 expected)", f0);
+        CHECK (std::fabs (f12 - 130.81) < 0.1, "tone 12 (C3) = %.3f Hz (130.81 expected)", f12);
+        CHECK (std::fabs (f60 - 2093.0) < 0.5, "tone 60 (C7) = %.2f Hz (2093.0 expected)", f60);
+
+        // locking: every edge of C2 must coincide (within one sample) with an edge of C3,
+        // because C2 is the next flip-flop down from C3
+        int mismatched = 0;
+        auto flip = [] (const std::vector<float>& v, size_t i) { return i > 0 && i < v.size() && ((v[i - 1] > 0) != (v[i] > 0)); };
+        for (size_t i = 2; i + 2 < t0.size(); ++i)
+            if (flip (t0, i) && ! (flip (t12, i - 1) || flip (t12, i) || flip (t12, i + 1))) ++mismatched;
+        CHECK (mismatched == 0, "C2 edges coincide with C3 edges (octave-locked dividers), %d mismatches", mismatched);
+    }
+
+    // ------------------------------------------------ waveforms: V1 smoothed pulse, slow-rise divider squares
+    {
+        ToneGenerator g; g.prepare (SR);
+        std::vector<float> v1, dv; v1.reserve ((size_t) SR); dv.reserve ((size_t) SR);
+        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); v1.push_back (g.sq[60]); dv.push_back (g.sq[48]); }
+        auto amp = [] (const std::vector<float>& x, double f)
+        {
+            const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+            for (float v : x) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; }
+            return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2) / x.size();
+        };
+        const double c7 = 2093.0, c6 = 1046.5;
+        const double r1 = amp (v1, 2 * c7) / amp (v1, c7), r2 = amp (dv, 2 * c6) / amp (dv, c6), r3 = amp (dv, 3 * c6) / amp (dv, c6);
+        std::printf ("info: V1 C7 h2/h1 %.3f; divider C6 h2/h1 %.3f, h3/h1 %.3f\n", r1, r2, r3);
+        CHECK (r1 > 0.3, "V1 pulse carries a strong second harmonic (for the DBLR)");
+        CHECK (r2 < 0.5 * r1 && r2 > 0.001, "dividers have few even harmonics (slow rise adds a little)");
+        CHECK (r3 > 0.2, "dividers keep the odd harmonics of a square");
+    }
+
+    // ------------------------------------------------ foldback and doubler coils
+    {
+        auto mf = [] (int key, Footage f) { return mapFootage (key, f); };
+        const int F5 = 77 - kBaseMidi, Bb5 = 82 - kBaseMidi, B5 = 83 - kBaseMidi, E6 = 88 - kBaseMidi, F6 = 89 - kBaseMidi, B6 = 95 - kBaseMidi, C7 = 96 - kBaseMidi;
+        CHECK (mf (0, F16).tone == 0 && mf (0, F16).octShift == 1, "16' on the lowest key repeats one octave up");
+        CHECK (mf (11, F16).octShift == 1 && mf (12, F16).octShift == 0, "16' repeats on C2..B2 only");
+        bool eightOk = true;
+        for (int k = 0; k < kNumKeys; ++k) { auto m = mf (k, F8); if (m.tone != k || m.coil != NoCoil || m.octShift != 0) eightOk = false; }
+        CHECK (eightOk, "8' never folds: key k always sounds tone k");
+        CHECK (mf (E6, F4).coil == NoCoil && mf (F6, F4).coil == Coil3400, "4' switches to the DBLR at F (E6 direct, F6 through the 3400 coil)");
+        CHECK (mf (F6, F4).tone == F6 + 12 - 12 && mf (F6, F4).octShift == 0, "4' on F6: V1 F6 doubled, sounds F7 (correct octave)");
+        CHECK (mf (C7, F4).coil == Coil3400 && mf (C7, F4).tone == 60, "4' on C7 uses V1 C7 through the 3400 coil");
+        CHECK (mf (F5 - 1, F2).coil == NoCoil && mf (F5, F2).coil == Coil3400, "2' switches to the DBLR at F (E5 direct, F5 through the 3400 coil)");
+        CHECK (mf (Bb5, F2).coil == Coil3400 && mf (B5, F2).coil == Coil4800 && mf (E6, F2).coil == Coil4800, "2': F..A# on the 3400 coil, B..E on the 4800 coil");
+        CHECK (mf (F5, F2).octShift == 0 && mf (F6, F2).octShift == -1 && mf (F6, F2).tone == mf (F5, F2).tone, "2' from F6 repeats F5..C6 (second repetition from F)");
+        CHECK (mf (C7, F2).coil == Coil3400 && mf (C7, F2).tone == 60 && mf (B6, F2).coil == Coil3400 && mf (E6, F2).coil == Coil4800, "2' group 7 (F6..C7) goes back to the 3400 coil; group 6 (B5..E6) stays on 4800");
+    }
+
+    // ------------------------------------------------ flute collector groups
+    {
+        bool covered = true;
+        for (int f = 0; f < kNumFootages; ++f) for (int k = 0; k < kNumKeys; ++k) if (fluteGroupOfKey ((Footage) f, k) < 0) covered = false;
+        CHECK (covered, "every key of every footage belongs to a flute group");
+        CHECK (fluteGroupOfKey (F16, 64 - 36) == 0 && fluteGroupOfKey (F16, 65 - 36) == 1 && fluteGroupOfKey (F16, 96 - 36) == 4, "16': C2-E4 group 1, F4 starts group 2, C7 in group 5");
+        CHECK (fluteGroupOfKey (F8, 58 - 36) == 0 && fluteGroupOfKey (F8, 59 - 36) == 1 && fluteGroupOfKey (F8, 89 - 36) == 6, "8': C2-A#3 group 1, B3 starts group 2, F6 starts group 7");
+        CHECK (fluteGroupOfKey (F513, 94 - 36) == 7 && fluteGroupOfKey (F223, 94 - 36) == 8, "A#6-C7: group 8 on 5 1/3', group 9 (2 2/3' only) on 2 2/3'");
+    }
+
+    // ------------------------------------------------ the doubler really plays the octave
+    {
+        auto goertzel = [] (const std::vector<float>& x, double f)
+        {
+            const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+            for (float v : x) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; }
+            return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2) / x.size();
+        };
+        auto renderKey = [] (int key)
+        {
+            Engine e; e.prepare (SR); Settings s; s.voice[13] = 1.0f; /* String 4' */ s.swellVolFull = true; s.brillianceFull = true; e.setSettings (s);
+            e.noteOn (Engine::kUpper, key);
+            std::vector<float> x ((size_t) SR); e.render (x.data(), (int) x.size());
+            return std::vector<float> (x.begin() + 4800, x.end());
+        };
+        const auto f6 = renderKey (89 - kBaseMidi);
+        const double fund = goertzel (f6, 1396.9), oct = goertzel (f6, 2793.8);
+        CHECK (oct > 2.0 * fund, "String 4' on F6 through the 3400 coil: F7 (%.4f) dominates F6 (%.4f)", oct, fund);
+        auto rms = [] (const std::vector<float>& x) { double a = 0; for (float v : x) a += v * v; return std::sqrt (a / x.size()); };
+        const double rE = rms (renderKey (88 - kBaseMidi)), rF = rms (f6);
+        std::printf ("info: String 4' level E6 (direct V1) %.4f, F6 (DBLR) %.4f\n", rE, rF);
+        CHECK (rF > 0.4 * rE && rF < 2.5 * rE, "DBLR level is in the same range as the note below it");
+
+        // the coil tone goes through the flute low-pass groups too (owner rule, 2026-12-01)
+        auto renderFlute = [] (int voice, int key)
+        {
+            Engine e; e.prepare (SR); Settings s; s.voice[voice] = 1.0f; s.swellVolFull = true; s.brillianceFull = true; e.setSettings (s);
+            e.noteOn (Engine::kUpper, key);
+            std::vector<float> x ((size_t) SR); e.render (x.data(), (int) x.size());
+            return std::vector<float> (x.begin() + 4800, x.end());
+        };
+        const auto fl6 = renderFlute (12 /* Flute 4' */, 89 - kBaseMidi);
+        const double flE = rms (renderFlute (12, 88 - kBaseMidi)), flF = rms (fl6);
+        std::printf ("info: Flute 4' level E6 (direct V1) %.4f, F6 (DBLR + flute LP) %.4f\n", flE, flF);
+        std::printf ("info: Flute 4' F6 spectrum: F6 %.4f, F7 %.4f\n", goertzel (fl6, 1396.9), goertzel (fl6, 2793.8));
+        CHECK (goertzel (fl6, 2793.8) > 1.0 * goertzel (fl6, 1396.9), "Flute 4' on F6: the coil tone reaches the flute group and the octave dominates");
+        CHECK (flF > 0.25 * flE && flF < 2.5 * flE, "Flute 4' DBLR level is in the same range as the note below it");
+        const auto p6 = renderFlute (15 /* Piccolo 2' */, 83 - kBaseMidi);
+        const double pB = rms (p6), pBb = rms (renderFlute (15, 82 - kBaseMidi));
+        std::printf ("info: Piccolo 2' level A#5 (3400 coil) %.4f, B5 (4800 coil) %.4f\n", pBb, pB);
+        CHECK (pB > 0.0005 && pBb > 0.0005, "Piccolo 2' sounds on both coils");
+    }
+
+    // ------------------------------------------------ Automatic Orchestra (Dwg. 4)
+    {
+        auto fired = [] (int melody, std::initializer_list<int> chord)
+        {
+            Engine e; e.prepare (SR); Settings s; s.voice[5] = 1.0f; s.aocOn = true; e.setSettings (s);
+            for (int k : chord) e.noteOn (Engine::kLower, k);
+            e.noteOn (Engine::kUpper, melody);
+            std::vector<float> x (2400); e.render (x.data(), (int) x.size());
+            std::vector<int> on; for (int k = 0; k < 61; ++k) if (k != melody && e.firingLevel (k) > 0.2f) on.push_back (k);
+            return on;
+        };
+        // C major on the lower manual (C2 E2 G2 = Lowrey C1 E1 G1), melody C5 (key 36)
+        CHECK ((fired (36, { 0, 4, 7 }) == std::vector<int> { 28, 31 }), "AOC: melody C adds E and G within the 8 semitones below it");
+        CHECK (fired (60, { 0, 4, 7 }).empty(), "AOC: no harmony above A5 (Lowrey) on the upper manual");
+        CHECK (fired (36, { 40, 44, 47 }).empty(), "AOC: lower keys above C4 (Lowrey) are not read");
+    }
+
+    // ------------------------------------------------ full polyphony cost
+    {
+        Engine e; e.prepare (SR);
+        Settings s; for (auto& v : s.voice) v = 1.0f;
+        s.pedBourdon = s.pedStringBass = true; s.s2gOn = true; s.aocOn = true; s.sustOn = true;
+        e.setSettings (s);
+        std::vector<float> buf (256);
+        // warm up with one note
+        e.noteOn (Engine::kUpper, 30);
+        auto t0 = std::chrono::high_resolution_clock::now();
+        for (int i = 0; i < 375; ++i) e.render (buf.data(), 256); // 2 s
+        auto t1 = std::chrono::high_resolution_clock::now();
+        for (int k = 0; k < kNumKeys; ++k) { e.noteOn (Engine::kUpper, k); e.noteOn (Engine::kLower, k); }
+        e.noteOn (Engine::kPedal, 0);
+        auto t2 = std::chrono::high_resolution_clock::now();
+        float peak = 0;
+        for (int i = 0; i < 375; ++i) { e.render (buf.data(), 256); for (float x : buf) peak = std::max (peak, std::fabs (x)); }
+        auto t3 = std::chrono::high_resolution_clock::now();
+        const double one = std::chrono::duration<double> (t1 - t0).count();
+        const double all = std::chrono::duration<double> (t3 - t2).count();
+        std::printf ("info: 2 s of audio, all 41 voice tabs on: 1 key %.1f ms, all 122 keys + pedal %.1f ms (%.1f%% of real time)\n",
+                     one * 1000, all * 1000, all / 2.0 * 100);
+        CHECK (all < 1.0, "full polyphony renders faster than real time");
+        CHECK (peak <= 1.0f && peak > 0.05f, "output stays bounded with everything on (peak %.3f)", peak);
+    }
+
+    // ------------------------------------------------ demos
+    auto chord = [] (std::vector<Ev>& ev, double t0, double t1, int div, std::initializer_list<int> keys)
+    {
+        for (int k : keys) { ev.push_back ({ t0, div, k, true }); ev.push_back ({ t1, div, k, false }); }
+    };
+    auto sortEv = [] (std::vector<Ev>& ev) { std::stable_sort (ev.begin(), ev.end(), [] (const Ev& a, const Ev& b) { return a.t < b.t; }); };
+
+    {   // 1: Flute 8' + 4' scale, then Flute 16' over the lowest octave (foldback audible), sustain on
+        Engine e; e.prepare (SR); Settings s; s.voice[5] = 1; s.voice[12] = 1; s.sustOn = true; s.vibOn = true; e.setSettings (s);
+        std::vector<Ev> ev; double t = 0.2;
+        for (int k : { 24, 26, 28, 29, 31, 33, 35, 36 }) { ev.push_back ({ t, 0, k, true }); ev.push_back ({ t + 0.35, 0, k, false }); t += 0.4; }
+        sortEv (ev);
+        auto x = renderScore (e, ev, t + 1.5);
+        writeWav (outDir + "/demo1_flutes_sustain.wav", x);
+    }
+    {   // 2: strings and trumpet on the Swell, Diapason + Accomp on the Great, Bourdon pedal
+        Engine e; e.prepare (SR); Settings s;
+        s.voice[6] = 1; s.voice[8] = 1; s.voice[13] = 1; s.voice[kVoiceGreatBase + 2] = 1; s.voice[kVoiceAccomp] = 0.6f;
+        s.pedBourdon = s.pedStringBass = true; s.vibOn = true; s.swellVolFull = true; s.brillianceFull = true;
+        e.setSettings (s);
+        std::vector<Ev> ev;
+        chord (ev, 0.2, 1.6, 1, { 16, 19, 24 }); chord (ev, 0.2, 1.6, 2, { 0 }); chord (ev, 0.2, 0.9, 0, { 40 }); chord (ev, 0.9, 1.6, 0, { 43 });
+        chord (ev, 1.6, 3.0, 1, { 17, 21, 24 }); chord (ev, 1.6, 3.0, 2, { 5 }); chord (ev, 1.6, 2.3, 0, { 45 }); chord (ev, 2.3, 3.0, 0, { 41 });
+        chord (ev, 3.0, 4.6, 1, { 19, 23, 26 }); chord (ev, 3.0, 4.6, 2, { 7 }); chord (ev, 3.0, 4.6, 0, { 43, 47 });
+        sortEv (ev);
+        auto x = renderScore (e, ev, 5.5);
+        writeWav (outDir + "/demo2_full_registration.wav", x);
+    }
+    {   // 3: Chimes with long sustain
+        Engine e; e.prepare (SR); Settings s; s.voice[kVoiceChimes] = 1; s.sustOn = true; s.sustLong = true; e.setSettings (s);
+        std::vector<Ev> ev; double t = 0.2;
+        for (int k : { 48, 43, 45, 36 }) { ev.push_back ({ t, 0, k, true }); ev.push_back ({ t + 0.25, 0, k, false }); t += 1.0; }
+        sortEv (ev);
+        writeWav (outDir + "/demo3_chimes.wav", renderScore (e, ev, t + 2.5));
+    }
+    {   // 4: glide (Hawaiian guitar style) on Vibra-Harp
+        Engine e; e.prepare (SR); Settings s; s.voice[kVoiceEffectBase + 2] = 1; s.sustOn = true; s.vibOn = true; e.setSettings (s);
+        std::vector<float> out ((size_t) (4.0 * SR));
+        e.noteOn (0, 40); e.noteOn (0, 44);
+        size_t p = 0; auto run = [&] (double sec) { size_t n = (size_t) (sec * SR); e.render (out.data() + p, (int) n); p += n; };
+        run (0.8); e.setGlideSwitch (true); run (0.6); e.setGlideSwitch (false); run (1.2); e.noteOff (0, 40); e.noteOff (0, 44); run (1.4);
+        writeWav (outDir + "/demo4_glide.wav", out);
+    }
+
+    std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", failures, failures == 1 ? "" : "s");
+    return failures == 0 ? 0 : 1;
+}

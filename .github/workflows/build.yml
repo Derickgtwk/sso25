@@ -1,0 +1,42 @@
+name: Build plugin
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+          - os: macos-latest
+            name: macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.name == 'macos' && '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"' || '' }}
+
+      - name: Build
+        run: cmake --build build --config Release --target LowreyFestival_VST3 LowreyFestival_Standalone ${{ matrix.name == 'macos' && 'LowreyFestival_AU' || '' }} --parallel
+
+      - name: Engine tests
+        run: |
+          cmake --build build --config Release --target EngineTest
+          ${{ matrix.name == 'windows' && 'build/Release/EngineTest.exe .' || './build/EngineTest .' }}
+        shell: bash
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LowreyFestival-${{ matrix.name }}
+          path: |
+            build/LowreyFestival_artefacts/Release/VST3
+            build/LowreyFestival_artefacts/Release/AU
+            build/LowreyFestival_artefacts/Release/Standalone
