@@ -1,0 +1,498 @@
+#pragma once
+// LowreyEngine: the whole organ, independent of any plugin framework.
+//
+// Signal path (after the service manual, Lowrey SSO-25 / FLO / CHO):
+//
+//   ToneGenerator (12 masters + dividers -> 61 locked tones, always running)
+//        |
+//        +-- direct keying (key contacts)      upper 16', 5 1/3', 2 2/3'   lower 8', 4'
+//        +-- sustain keying ("firing", neons) upper 8'-4'-2', also fired from the lower
+//        |                                     manual by Swell to Great, by Chimes and by AOC
+//        v
+//   footage collectors (key k -> tone fold(k + footage offset))
+//        v
+//   quality control chassis, one per manual: flute group filters, 8 triode tone filters,
+//   string doubler amp. Tabs only set routing gains into this fixed network.
+//        v
+//   volume tabs -> Brilliance -> expression shoe (with bass boost) -> power amp
+//
+//   Pedal: monophonic, lowest note priority, drive taken from the generator and counted
+//   down by its own dividers (V81..V83), 150 cycle filter.
+//
+// Polyphony is unlimited: every key of both manuals can be held with every tab on and the
+// cost does not change, because nothing is allocated per note or per tab.
+
+#include "ToneGenerator.h"
+#include "Filters.h"
+#include "Voicing.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace lowrey
+{
+inline constexpr int kNumKeys = 61;
+inline constexpr int kNumPedals = 25;
+inline constexpr int kNumGroups = 8;
+
+// Foldback: a footage that runs off either end of the 61-tone bank repeats its last octave.
+// 8' never folds, because the bank is exactly the 8' range of the keyboard.
+inline int foldTone (int idx) noexcept
+{
+    while (idx < 0) idx += 12;
+    while (idx >= kNumTones) idx -= 12;
+    return idx;
+}
+
+struct Settings
+{
+    float voice[kNumVoices] {};       // target level of each voice tab (0 = off)
+
+    bool sustOn = false, sustLong = false, attackSlow = false;
+    bool vibOn = false, vibHeavy = false, vibFast = false;
+    bool glideVibrato = false, glideAuto = false;
+    bool aocOn = false, aocFull = false;
+    bool s2gOn = false, s2gFull = false;
+    bool swellTrem = false, swellCancel = false;
+    bool swellVolFull = true, greatVolFull = true, organVolSolo = true, brillianceFull = false;
+    bool pedBourdon = false, pedStringBass = false, pedSustOn = false, pedSustLong = false;
+    int pedLevel = 1; // 0 soft, 1 med, 2 full
+    float tuneCents = 0.0f;
+    float master = 0.7f;
+};
+
+class Engine
+{
+public:
+    enum Division { kUpper = 0, kLower = 1, kPedal = 2 };
+
+    void prepare (double sampleRate)
+    {
+        sr = sampleRate;
+        gen.prepare (sr);
+        for (auto& c : chassis) c.prepare (sr);
+
+        pedBourdonLP1.set (150.0, 0.7, sr); pedBourdonLP2.set (150.0, 0.6, sr);
+        pedStringLP.set (700.0, 0.9, sr);
+        pedHP.setLP (25.0, sr);
+        brillianceLP.setLP (3000.0, sr);
+        bassLP.setLP (180.0, sr);
+        dcHP.setLP (12.0, sr);
+
+        cDirectAtk = tauCoef (0.0010, sr);
+        cDirectRel = tauCoef (0.0040, sr);
+        cFire      = tauCoef (0.0015, sr);
+        cRel       = tauCoef (0.0050, sr);
+        cAttackRec = tauCoef (0.16, sr);
+        cSmooth    = tauCoef (0.004, sr);
+        cSlow      = tauCoef (0.030, sr);
+        cVibReturn = tauCoef (0.35, sr);
+        cGlideDown = tauCoef (0.08, sr);
+        cGlideUp   = tauCoef (0.40, sr);
+        cPedAtk    = tauCoef (0.004, sr);
+        cPedRel    = tauCoef (0.025, sr);
+        updateSustainCoefs();
+        reset();
+    }
+
+    void reset()
+    {
+        gen.reset();
+        std::memset (upperHeld, 0, sizeof (upperHeld));
+        std::memset (lowerHeld, 0, sizeof (lowerHeld));
+        std::memset (pedalHeld, 0, sizeof (pedalHeld));
+        std::memset (envUpper, 0, sizeof (envUpper));
+        std::memset (envLower, 0, sizeof (envLower));
+        for (auto& n : neon) n = Neon {};
+        for (auto& v : voiceLevel) v = 0.0f;
+        for (auto& c : chassis) c.reset();
+        pedEnv = 0.0f; pedTone = -1; pedLit = false;
+        attackBus = 1.0f; tremGain = 1.0f; cancelGain = 1.0f;
+        vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideTimer = 0;
+        firingDirty = true;
+    }
+
+    void setSettings (const Settings& s)
+    {
+        const bool firingChanged = s.s2gOn != settings.s2gOn || s.s2gFull != settings.s2gFull
+                                || s.aocOn != settings.aocOn || s.aocFull != settings.aocFull
+                                || (s.voice[kVoiceChimes] > 0) != (settings.voice[kVoiceChimes] > 0);
+        const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
+        settings = s;
+        gen.setTuneCents (s.tuneCents);
+        if (firingChanged) firingDirty = true;
+        if (susChanged) updateSustainCoefs();
+    }
+
+    void noteOn (int division, int key)
+    {
+        if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = true; firingDirty = true; }
+        if (division == kLower && key >= 0 && key < kNumKeys)  { lowerHeld[key] = true; firingDirty = true; }
+        if (division == kPedal && key >= 0 && key < kNumPedals) pedalHeld[key] = true;
+    }
+
+    void noteOff (int division, int key)
+    {
+        if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = false; firingDirty = true; }
+        if (division == kLower && key >= 0 && key < kNumKeys)  { lowerHeld[key] = false; firingDirty = true; }
+        if (division == kPedal && key >= 0 && key < kNumPedals) pedalHeld[key] = false;
+    }
+
+    void allNotesOff()
+    {
+        std::memset (upperHeld, 0, sizeof (upperHeld));
+        std::memset (lowerHeld, 0, sizeof (lowerHeld));
+        std::memset (pedalHeld, 0, sizeof (pedalHeld));
+        firingDirty = true;
+    }
+
+    void setGlideSwitch (bool on)
+    {
+        if (on && ! glideSwitch) glideTimer = (int) (0.30 * sr); // auto glide: charge time of the 10 mfd capacitor
+        glideSwitch = on;
+    }
+
+    void setExpression (float e) { expressionTarget = std::clamp (e, 0.0f, 1.0f); }
+
+    // Mono render; the caller copies to as many channels as it likes.
+    void render (float* out, int numSamples)
+    {
+        if (firingDirty) updateFiring();
+
+        const double vibRate = settings.vibFast ? 7.0 : 5.6;
+        const float vibDepthCents = settings.vibHeavy ? 20.0f : 9.0f;
+        const float susDecay = cSusDecay;
+        const float pedSusDecay = cPedSusDecay;
+
+        unsigned footMask[3] = { 0, 0, 0 };
+        computeFootageMasks (footMask);
+
+        for (int n = 0; n < numSamples; ++n)
+        {
+            // ---------------- vibrato oscillator (V67B), glide (vibrato line)
+            vibPhase += vibRate / sr;
+            if (vibPhase >= 1.0) vibPhase -= 1.0;
+            const float vibSin = (float) std::sin (6.283185307179586 * vibPhase);
+
+            bool glideActive = glideSwitch;
+            if (settings.glideAuto) { glideActive = glideTimer > 0; if (glideTimer > 0) --glideTimer; }
+
+            const float vibTarget = (settings.vibOn && ! glideActive) ? 1.0f : 0.0f;
+            vibAmt += (vibTarget - vibAmt) * (vibTarget > vibAmt ? cVibReturn : cSmooth);
+
+            const float glideTarget = (glideActive && ! settings.glideVibrato) ? 1.0f : 0.0f;
+            glideAmt += (glideTarget - glideAmt) * (glideTarget > glideAmt ? cGlideDown : cGlideUp);
+
+            const double cents = vibAmt * vibDepthCents * vibSin - glideAmt * 100.0;
+            gen.tick (std::pow (2.0, cents / 1200.0));
+
+            // ---------------- keying
+            for (int k = 0; k < kNumKeys; ++k)
+            {
+                envUpper[k] += ((upperHeld[k] ? 1.0f : 0.0f) - envUpper[k]) * (upperHeld[k] ? cDirectAtk : cDirectRel);
+                envLower[k] += ((lowerHeld[k] ? 1.0f : 0.0f) - envLower[k]) * (lowerHeld[k] ? cDirectAtk : cDirectRel);
+
+                Neon& ne = neon[k];
+                if (ne.keyed)                        { ne.v += (ne.target - ne.v) * cFire; ne.lit = true; }
+                else if (ne.lit && settings.sustOn)  { ne.v *= susDecay; if (ne.v < 0.06f) ne.lit = false; }
+                else                                 { ne.lit = false; ne.v -= ne.v * cRel; }
+            }
+
+            // attack tube: every new firing pulls the whole 8'-4'-2' firing buss down, then it recovers
+            attackBus += (1.0f - attackBus) * cAttackRec;
+            if (! settings.attackSlow) attackBus = 1.0f;
+
+            tremGain += ((settings.swellTrem ? 1.0f - 0.32f * (0.5f + 0.5f * vibSin) : 1.0f) - tremGain) * cSmooth;
+            cancelGain += ((settings.swellCancel ? 0.0f : 1.0f) - cancelGain) * cSmooth;
+            const float susSection = attackBus * tremGain * cancelGain;
+
+            // ---------------- collectors
+            clearProjections();
+            project (envUpper, nullptr, footMask[0], projUD);
+            project (nullptr, neon, footMask[1], projUS);
+            project (envLower, nullptr, footMask[2], projLD);
+
+            // ---------------- tabs -> quality control chassis
+            chassis[0].clearInputs();
+            chassis[1].clearInputs();
+            for (int v = 0; v < kNumVoices; ++v)
+            {
+                float& lv = voiceLevel[v];
+                lv += (settings.voice[v] - lv) * cSmooth;
+                if (lv < 1.0e-5f) continue;
+
+                const VoiceDef& vd = kVoices[v];
+                Chassis& ch = chassis[vd.manual];
+                for (int c = 0; c < vd.numComps; ++c)
+                {
+                    const Comp& cp = vd.comps[c];
+                    const Proj* p;
+                    float g = cp.gain * lv;
+                    if (vd.manual == Upper)
+                    {
+                        if (isDirectFootage (cp.foot)) p = &projUD[cp.foot];
+                        else { p = &projUS[cp.foot]; g *= susSection; }
+                    }
+                    else p = &projLD[cp.foot];
+
+                    if (cp.dest == Flute)
+                        for (int gI = 0; gI < kNumGroups; ++gI) ch.flute[gI] += g * p->grp[gI];
+                    else
+                    {
+                        const float x = g * (cp.wave == Stack ? p->st : p->sq);
+                        if (cp.dest == StrAmp) ch.str += x;
+                        else ch.form[cp.dest - Form212] += x;
+                    }
+                }
+            }
+
+            const float upperOut = chassis[0].process();
+            const float lowerOut = chassis[1].process();
+
+            // ---------------- pedal
+            const float pedalOut = renderPedal (pedSusDecay);
+
+            // ---------------- volume tabs, Brilliance, expression shoe, power amp
+            const float organVol = settings.organVolSolo ? 1.0f : 0.7f;
+            float x = upperOut * (settings.swellVolFull ? 1.0f : 0.6f) * organVol
+                    + lowerOut * (settings.greatVolFull ? 1.0f : 0.6f) * organVol
+                    + pedalOut;
+
+            brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
+            const float dark = brillianceLP.lp (x);
+            x = dark + (x - dark) * brillianceMix;
+
+            expression += (expressionTarget - expression) * cSlow;
+            const float eGain = 0.05f + 0.95f * std::pow (expression, 1.7f);
+            x += bassLP.lp (x) * (1.0f - expression) * 1.2f; // bass boost network of the expression shoe
+            x *= eGain;
+
+            x = dcHP.hp (x);
+            x = std::tanh (x * 1.3f) * (1.0f / 1.3f);
+            out[n] = x * settings.master;
+        }
+    }
+
+    // --------------------------------------------------------------- test hooks
+    const ToneGenerator& generator() const { return gen; }
+    float firingLevel (int key) const { return neon[key].v; }
+    int currentPedalTone() const { return pedTone; }
+
+private:
+    struct Proj { float sq = 0, st = 0; float grp[kNumGroups] {}; };
+
+    struct Neon { float v = 0.0f; float target = 0.0f; bool keyed = false; bool lit = false; };
+
+    struct Chassis
+    {
+        void prepare (double sr)
+        {
+            for (int i = 0; i < kNumGroups; ++i)
+            {
+                fl1[i].set (kFormantHz[i], 0.80, sr);
+                fl2[i].set (kFormantHz[i], 0.60, sr);
+            }
+            for (int i = 0; i < kNumFormants; ++i) form1[i].set (kFormantHz[i], 2.2, sr);
+            strHP.setLP (90.0, sr);
+            strLP.setLP (7000.0, sr);
+        }
+        void reset()
+        {
+            for (auto& f : fl1) f.reset();
+            for (auto& f : fl2) f.reset();
+            for (auto& f : form1) f.reset();
+            strHP.reset(); strLP.reset();
+            clearInputs();
+        }
+        void clearInputs()
+        {
+            for (auto& f : flute) f = 0.0f;
+            for (auto& f : form) f = 0.0f;
+            str = 0.0f;
+        }
+        float process() noexcept
+        {
+            float y = 0.0f;
+            for (int i = 0; i < kNumGroups; ++i)
+                if (flute[i] != 0.0f || fl1[i].ic2 != 0.0f) y += fl2[i].lp (fl1[i].lp (flute[i]));
+            for (int i = 0; i < kNumFormants; ++i)
+                if (form[i] != 0.0f || form1[i].ic2 != 0.0f) y += form1[i].lp (form[i]);
+            y += strLP.lp (strHP.hp (str));
+            return y;
+        }
+
+        float flute[kNumGroups] {}, form[kNumFormants] {}, str = 0.0f;
+        SVF fl1[kNumGroups], fl2[kNumGroups], form1[kNumFormants];
+        OnePole strHP, strLP;
+    };
+
+    static bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223; }
+
+    static int groupOf (int tone) noexcept { return std::min (kNumGroups - 1, tone * kNumGroups / kNumTones); }
+
+    void clearProjections()
+    {
+        for (auto& p : projUD) p = Proj {};
+        for (auto& p : projUS) p = Proj {};
+        for (auto& p : projLD) p = Proj {};
+    }
+
+    // Sum the keyed tones of one keying system into its footage collectors.
+    void project (const float* env, const Neon* ne, unsigned mask, Proj* proj) noexcept
+    {
+        if (mask == 0) return;
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            const float e = env != nullptr ? env[k] : ne[k].v;
+            if (e < 1.0e-5f) continue;
+            for (int f = 0; f < kNumFootages; ++f)
+            {
+                if ((mask & (1u << f)) == 0) continue;
+                const int t = foldTone (k + kFootageOffset[f]);
+                const float s = gen.sq[t] * e;
+                Proj& p = proj[f];
+                p.sq += s;
+                p.st += gen.st[t] * e;
+                p.grp[groupOf (t)] += s;
+            }
+        }
+    }
+
+    void computeFootageMasks (unsigned* mask)
+    {
+        for (int v = 0; v < kNumVoices; ++v)
+        {
+            if (settings.voice[v] <= 0.0f && voiceLevel[v] < 1.0e-5f) continue;
+            const VoiceDef& vd = kVoices[v];
+            for (int c = 0; c < vd.numComps; ++c)
+            {
+                const Footage f = vd.comps[c].foot;
+                const int sec = vd.manual == Lower ? 2 : (isDirectFootage (f) ? 0 : 1);
+                mask[sec] |= 1u << f;
+            }
+        }
+    }
+
+    // Decide which firing points (one per key position) are keyed and at what voltage.
+    void updateFiring()
+    {
+        firingDirty = false;
+        float target[kNumKeys] {};
+
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            if (upperHeld[k]) target[k] = 1.0f;
+            // Swell to Great 8'-4'-2': lower keys fire the same points through their own neons,
+            // at 330 V (Soft) or 430 V (Full).
+            if (settings.s2gOn && lowerHeld[k]) target[k] = std::max (target[k], settings.s2gFull ? 0.8f : 0.55f);
+        }
+
+        // Chimes: keys 37..54 (c..f) also fire three sub-tones each (Chimes chart, Drawing 3A):
+        // key C fires G (a fourth below), C (an octave below) and E (an octave and a minor sixth below).
+        if (settings.voice[kVoiceChimes] > 0.0f)
+            for (int k = 36; k <= 53; ++k)
+                if (upperHeld[k])
+                    for (int off : { -5, -12, -20 })
+                        if (k + off >= 0) target[k + off] = std::max (target[k + off], 0.7f);
+
+        // Auto Orch. (AOC): the chord held on the lower manual is added under the highest upper
+        // note, within the octave below it, through the upper 8'-4'-2' firing system.
+        if (settings.aocOn)
+        {
+            int melody = -1;
+            for (int k = kNumKeys - 1; k >= 0; --k) if (upperHeld[k]) { melody = k; break; }
+            bool pc[12] {};
+            bool anyChord = false;
+            for (int k = 0; k < kNumKeys; ++k) if (lowerHeld[k]) { pc[k % 12] = true; anyChord = true; }
+            if (melody >= 0 && anyChord)
+                for (int k = std::max (0, melody - 11); k < melody; ++k)
+                    if (pc[k % 12]) target[k] = std::max (target[k], settings.aocFull ? 0.75f : 0.5f);
+        }
+
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            const bool keyed = target[k] > 0.0f;
+            if (keyed && ! neon[k].keyed) attackBus = std::min (attackBus, 0.03f);
+            neon[k].keyed = keyed;
+            neon[k].target = target[k];
+        }
+    }
+
+    void updateSustainCoefs()
+    {
+        cSusDecay    = (float) std::exp (-1.0 / ((settings.sustLong ? 1.4 : 0.5) * sr));
+        cPedSusDecay = (float) std::exp (-1.0 / ((settings.pedSustLong ? 1.3 : 0.45) * sr));
+    }
+
+    float renderPedal (float pedSusDecay) noexcept
+    {
+        // Lowest note takes precedence (the "C" switch chain); a new pedal discharges the old one.
+        int lowest = -1;
+        for (int p = 0; p < kNumPedals; ++p) if (pedalHeld[p]) { lowest = p; break; }
+        if (lowest >= 0)
+        {
+            pedTone = lowest;
+            pedEnv += (1.0f - pedEnv) * cPedAtk;
+            pedLit = true;
+        }
+        else if (pedLit && settings.pedSustOn) { pedEnv *= pedSusDecay; if (pedEnv < 0.05f) pedLit = false; }
+        else { pedLit = false; pedEnv -= pedEnv * cPedRel; }
+
+        if (pedTone < 0 || pedEnv < 1.0e-5f || (! settings.pedBourdon && ! settings.pedStringBass))
+        {
+            // keep the filters ticking towards silence
+            pedBourdonLP2.lp (pedBourdonLP1.lp (0.0f));
+            pedStringLP.lp (0.0f);
+            return 0.0f;
+        }
+
+        // Pedal C = 32.7 Hz at 16'. The 16' and 8' signals come from the pedal dividers,
+        // which count a generator tone further down.
+        const int midi16 = 24 + pedTone;
+        const float s16 = gen.squareForMidi (midi16);
+        const float s8  = gen.squareForMidi (midi16 + 12);
+        const float s4  = gen.squareForMidi (midi16 + 24);
+
+        float y = 0.0f;
+        const float bIn = settings.pedBourdon ? s16 * pedEnv : 0.0f;
+        y += pedBourdonLP2.lp (pedBourdonLP1.lp (bIn)) * 1.4f;
+        const float sIn = settings.pedStringBass ? (s8 + 0.5f * s4) * pedEnv : 0.0f;
+        y += pedStringLP.lp (sIn) * 0.55f;
+
+        static constexpr float levels[3] = { 0.45f, 0.7f, 1.0f };
+        return pedHP.hp (y) * 0.5f * levels[std::clamp (settings.pedLevel, 0, 2)];
+    }
+
+    double sr = 48000.0;
+    ToneGenerator gen;
+    Settings settings;
+    Chassis chassis[2];
+
+    bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};
+    float envUpper[kNumKeys] {}, envLower[kNumKeys] {};
+    Neon neon[kNumKeys];
+    float voiceLevel[kNumVoices] {};
+    Proj projUD[kNumFootages], projUS[kNumFootages], projLD[kNumFootages];
+    bool firingDirty = true;
+
+    float attackBus = 1.0f, tremGain = 1.0f, cancelGain = 1.0f;
+    double vibPhase = 0.0;
+    float vibAmt = 0.0f, glideAmt = 0.0f;
+    bool glideSwitch = false;
+    int glideTimer = 0;
+
+    int pedTone = -1;
+    float pedEnv = 0.0f;
+    bool pedLit = false;
+    SVF pedBourdonLP1, pedBourdonLP2, pedStringLP;
+    OnePole pedHP;
+
+    OnePole brillianceLP, bassLP, dcHP;
+    float brillianceMix = 0.0f;
+    float expression = 1.0f, expressionTarget = 1.0f;
+
+    float cDirectAtk = 0, cDirectRel = 0, cFire = 0, cRel = 0, cAttackRec = 0, cSmooth = 0, cSlow = 0;
+    float cVibReturn = 0, cGlideDown = 0, cGlideUp = 0, cPedAtk = 0, cPedRel = 0;
+    float cSusDecay = 0, cPedSusDecay = 0;
+};
+} // namespace lowrey
