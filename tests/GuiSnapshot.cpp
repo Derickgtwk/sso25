@@ -14,13 +14,48 @@ int main (int argc, char** argv)
     proc.recallPreset (3);
     {
         std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
+        auto* le = dynamic_cast<LowreyAudioProcessorEditor*> (ed.get());
+        if (le == nullptr) return 1;
+        le->prepareWoodNow();
+        le->setScale (1.0f);
         ed->setVisible (true);
-        auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
-        juce::PNGImageFormat png;
-        auto f = out.getChildFile ("gui.png"); f.deleteFile();
-        juce::FileOutputStream os (f);
-        png.writeImageToStream (img, os);
-        std::printf ("editor %d x %d -> %s\n", ed->getWidth(), ed->getHeight(), f.getFullPathName().toRawUTF8());
+        auto save = [&] (const juce::String& name, float scale)
+        {
+            auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, scale);
+            juce::PNGImageFormat png;
+            auto f = out.getChildFile (name); f.deleteFile();
+            juce::FileOutputStream os (f);
+            png.writeImageToStream (img, os);
+            std::printf ("editor %d x %d -> %s\n", ed->getWidth(), ed->getHeight(), f.getFullPathName().toRawUTF8());
+        };
+        save ("gui.png", 2.0f);
+
+        // the console scales as a whole and the host keeps the size with the project
+        const auto base = le->getBaseSize();
+        le->setScale (1.5f);
+        if (ed->getWidth() != juce::roundToInt ((float) base.x * 1.5f) || std::abs (proc.getUiScale() - 1.5f) > 0.01f)
+        { std::printf ("FAIL scale: %d x %d, stored %.2f\n", ed->getWidth(), ed->getHeight(), proc.getUiScale()); return 1; }
+        save ("gui_150.png", 1.0f);
+        proc.recallPreset (2);
+        save ("gui_full.png", 1.0f);
+        le->setScale (1.0f);
+
+        // keys: 5 recalls memory 5, S then 8 stores into memory 8, 0 cancels
+        le->keyPressed (juce::KeyPress ('5'));
+        if (proc.getCurrentPreset() != 5) { std::printf ("FAIL key 5\n"); return 1; }
+        le->keyPressed (juce::KeyPress ('s'));
+        le->keyPressed (juce::KeyPress ('8'));
+        if (proc.getCurrentPreset() != 8 || proc.getPreset (8).values != proc.getPreset (5).values) { std::printf ("FAIL key S + 8\n"); return 1; }
+        le->keyPressed (juce::KeyPress ('0'));
+        if (proc.getCurrentPreset() != 0) { std::printf ("FAIL key 0\n"); return 1; }
+        proc.recallPreset (3);
+    }
+    // a reopened editor comes back at the stored size
+    proc.setUiScale (1.25f);
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
+        auto* le = dynamic_cast<LowreyAudioProcessorEditor*> (ed.get());
+        if (std::abs (le->getScale() - 1.25f) > 0.01f) { std::printf ("FAIL reopen scale %.2f\n", le->getScale()); return 1; }
     }
 
     // processBlock with MIDI on all three channels

@@ -334,6 +334,7 @@ void LowreyAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
         for (auto& [id, v] : pr.values) t.setProperty (juce::Identifier (id), v, nullptr);
         presetsTree.appendChild (t, nullptr);
     }
+    if (uiScale.load() > 0.0f) state.setProperty ("uiScale", uiScale.load(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
@@ -359,6 +360,11 @@ void LowreyAudioProcessor::setStateInformation (const void* data, int sizeInByte
                 if (t.hasProperty (juce::Identifier (id))) pr.values[id] = (float) t.getProperty (juce::Identifier (id));
         }
         state.removeChild (presetsTree, nullptr);
+    }
+    if (state.hasProperty ("uiScale"))
+    {
+        uiScale = juce::jlimit (0.5f, 3.0f, (float) state.getProperty ("uiScale"));
+        state.removeProperty ("uiScale", nullptr);
     }
     apvts.replaceState (state);
 }

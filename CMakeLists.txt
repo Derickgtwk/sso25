@@ -37,9 +37,19 @@ juce_add_plugin(LowreyFestival
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
+# Fonts for the panel lettering (Liberation, SIL Open Font License: Resources/fonts/OFL.txt)
+juce_add_binary_data(LowreyAssets
+    HEADER_NAME BinaryData.h
+    NAMESPACE BinaryData
+    SOURCES
+        Resources/fonts/LiberationSans-Bold.ttf
+        Resources/fonts/LiberationSans-Regular.ttf
+        Resources/fonts/LiberationMono-Regular.ttf)
+
 target_sources(LowreyFestival PRIVATE
     Source/PluginProcessor.cpp
-    Source/PluginEditor.cpp)
+    Source/PluginEditor.cpp
+    Source/Skin.cpp)
 
 target_include_directories(LowreyFestival PRIVATE Source)
 
@@ -51,6 +61,7 @@ target_compile_definitions(LowreyFestival PUBLIC
 
 target_link_libraries(LowreyFestival
     PRIVATE
+        LowreyAssets
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags
@@ -65,9 +76,9 @@ target_include_directories(EngineTest PRIVATE Source)
 option(LOWREY_BUILD_DEV_TOOLS "Build the GUI snapshot helper" OFF)
 if(LOWREY_BUILD_DEV_TOOLS)
     juce_add_console_app(GuiSnapshot PRODUCT_NAME "GuiSnapshot")
-    target_sources(GuiSnapshot PRIVATE tests/GuiSnapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+    target_sources(GuiSnapshot PRIVATE tests/GuiSnapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/Skin.cpp)
     target_include_directories(GuiSnapshot PRIVATE Source)
     target_compile_definitions(GuiSnapshot PRIVATE JucePlugin_Name="Lowrey Festival" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
         JUCE_STANDALONE_APPLICATION=1 JucePlugin_Build_Standalone=0)
-    target_link_libraries(GuiSnapshot PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+    target_link_libraries(GuiSnapshot PRIVATE LowreyAssets juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()
