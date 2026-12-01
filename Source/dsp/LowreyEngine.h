@@ -42,7 +42,7 @@ inline constexpr int kNumGroups = kMaxFluteGroups;
 //  - Above E7 on 4' and 2': the doubler coils (DBLR). The tone is taken from the V1 master of
 //    the same note an octave (or two) lower, and a 3400 or 4800 cycle coil filters out its
 //    fundamental so its second harmonic sounds. Service manual: 4' F5..C6 uses the 3400 coil;
-//    2' F4..A#4 uses 3400, B4..E5 uses 4800, and F5..C6 repeats F4..C5. (Lowrey key names;
+//    2' F4..A#4 uses 3400, B4..E5 uses 4800, and F5..C6 repeats F4..C5 all on 3400. (Lowrey key names;
 //    the plugin calls these keys F6..C7, F5..A#5, B5..E6.) So 4' starts at F and 2' repeats
 //    twice starting from F.
 //  - Above E7 on the mutations: the top octave repeats, one octave down.
@@ -67,7 +67,9 @@ inline ToneMap mapFootage (int key, Footage f) noexcept
     {
         int s = w, m = 0;
         while (s >= kNumTones) { s -= 12; ++m; }
-        const Coil coil = (f == F4 || s - kFirstMasterTone < 6) ? Coil3400 : Coil4800; // F..A# -> 3400, B..E -> 4800
+        // 4': always 3400. 2': F..A# 3400, B..E 4800, and the second repetition (keys F6..C7,
+        // flute group 7) goes back to 3400 for every key, by design (owner, 2026-12-01).
+        const Coil coil = (f == F4 || m >= 2 || s - kFirstMasterTone < 6) ? Coil3400 : Coil4800;
         return { s, coil, -(m - 1) };
     }
     while (w >= kNumTones) { w -= 12; --shift; }

@@ -91,7 +91,7 @@ int main (int argc, char** argv)
     // ------------------------------------------------ foldback and doubler coils
     {
         auto mf = [] (int key, Footage f) { return mapFootage (key, f); };
-        const int F5 = 77 - kBaseMidi, Bb5 = 82 - kBaseMidi, B5 = 83 - kBaseMidi, E6 = 88 - kBaseMidi, F6 = 89 - kBaseMidi, C7 = 96 - kBaseMidi;
+        const int F5 = 77 - kBaseMidi, Bb5 = 82 - kBaseMidi, B5 = 83 - kBaseMidi, E6 = 88 - kBaseMidi, F6 = 89 - kBaseMidi, B6 = 95 - kBaseMidi, C7 = 96 - kBaseMidi;
         CHECK (mf (0, F16).tone == 0 && mf (0, F16).octShift == 1, "16' on the lowest key repeats one octave up");
         CHECK (mf (11, F16).octShift == 1 && mf (12, F16).octShift == 0, "16' repeats on C2..B2 only");
         bool eightOk = true;
@@ -103,7 +103,7 @@ int main (int argc, char** argv)
         CHECK (mf (F5 - 1, F2).coil == NoCoil && mf (F5, F2).coil == Coil3400, "2' switches to the DBLR at F (E5 direct, F5 through the 3400 coil)");
         CHECK (mf (Bb5, F2).coil == Coil3400 && mf (B5, F2).coil == Coil4800 && mf (E6, F2).coil == Coil4800, "2': F..A# on the 3400 coil, B..E on the 4800 coil");
         CHECK (mf (F5, F2).octShift == 0 && mf (F6, F2).octShift == -1 && mf (F6, F2).tone == mf (F5, F2).tone, "2' from F6 repeats F5..C6 (second repetition from F)");
-        CHECK (mf (C7, F2).coil == Coil4800 && mf (C7, F2).tone == 60, "2' on C7 = 2' on C6 (V1 C7, 4800 coil)");
+        CHECK (mf (C7, F2).coil == Coil3400 && mf (C7, F2).tone == 60 && mf (B6, F2).coil == Coil3400 && mf (E6, F2).coil == Coil4800, "2' group 7 (F6..C7) goes back to the 3400 coil; group 6 (B5..E6) stays on 4800");
     }
 
     // ------------------------------------------------ flute collector groups
