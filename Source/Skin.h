@@ -14,7 +14,7 @@ namespace colours
 {
 const juce::Colour panelTop (0xff181716), panelBottom (0xff0b0a0a);
 const juce::Colour slot (0xff040404);
-const juce::Colour silk (0xff9c9383), silkLine (0xff34302b);
+const juce::Colour silk (0xffaa9b7e), silkLine (0xff36312a);
 const juce::Colour ivory (0xffeee6d2), bordo (0xff7a1a26), black (0xff1d1c1b), slate (0xff3b4550);
 const juce::Colour inkSwell (0xff6a3a34), inkGreat (0xff15120f), inkEffect (0xff7a3a30), inkLight (0xfff1ebdf);
 const juce::Colour engrave (0xff3b220f);
@@ -26,7 +26,10 @@ const juce::Colour lampOn (0xffffb030), lampOff (0xff4a3010), lampRed (0xffff403
 // shouldStop is polled once per row so that a background render can be cancelled.
 juce::Image makeWood (int w, int h, float pxPerUnit, juce::uint32 seed, const std::function<bool()>& shouldStop);
 
-// The wood is rendered once per process, on a background thread, at twice the console size.
+// Smooth black painted metal for the fascia: an even coat with faint mottling and grain.
+juce::Image makeMetal (int w, int h, float pxPerUnit, juce::uint32 seed, const std::function<bool()>& shouldStop);
+
+// The wood and metal are rendered once per process, on a background thread, at twice the console size.
 class WoodCache : public juce::ChangeBroadcaster, private juce::Thread, private juce::AsyncUpdater
 {
 public:
@@ -37,6 +40,7 @@ public:
     // Message thread. Returns the texture for this console size, or an invalid image (and starts
     // the render) when it is not ready yet; a change message follows when it is.
     juce::Image get (int w, int h);
+    juce::Image getMetal() const { return readyMetal; } // valid once get() has returned a texture
     void generateNow (int w, int h); // for tests and snapshots
 
 private:
@@ -44,13 +48,14 @@ private:
     void handleAsyncUpdate() override;
 
     juce::CriticalSection lock;
-    juce::Image ready, pending;
+    juce::Image ready, pending, readyMetal, pendingMetal;
     int readyW = 0, readyH = 0, reqW = 0, reqH = 0;
 };
 
 void drawWoodFallback (juce::Graphics&, juce::Rectangle<float>);
 void drawLacquer (juce::Graphics&, juce::Rectangle<float>);
-void drawPanel (juce::Graphics&, juce::Rectangle<float>, bool withScrews);
+// a black metal fascia let into the wood; metal is drawn mapped onto the whole console area
+void drawPanel (juce::Graphics&, juce::Rectangle<float>, bool withScrews, const juce::Image& metal, juce::Rectangle<float> console);
 void drawScrew (juce::Graphics&, juce::Point<float> centre, float radius, float angleRad);
 void drawSlot (juce::Graphics&, juce::Rectangle<float>);
 void drawEngraved (juce::Graphics&, const juce::String&, juce::Rectangle<float>, const juce::Font&, juce::Justification);
