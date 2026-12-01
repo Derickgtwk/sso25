@@ -29,11 +29,13 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 3.0; }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
+    // The 8 memories are also the host's program list (program i = memory i + 1), so that a
+    // DAW's preset menu can recall them. MIDI Program Change keeps 0 = cancel, 1..8 = memories.
+    int getNumPrograms() override { return kNumPresets; }
+    int getCurrentProgram() override { return juce::jmax (0, currentPreset.load() - 1); }
+    void setCurrentProgram (int index) override;
+    const juce::String getProgramName (int index) override;
+    void changeProgramName (int index, const juce::String& newName) override;
 
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;

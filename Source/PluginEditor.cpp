@@ -207,9 +207,14 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                 lcdMessage = "MEM " + juce::String (n) + " stored";
                 setMode = false;
             }
+            else if (! proc.getPreset (n).used)
+                lcdMessage = "MEM " + juce::String (n) + " empty: use SET + " + juce::String (n);
             else { proc.recallPreset (n); lcdMessage = {}; }
             timerCallback();
         };
+        pi->setTooltip (n == 0 ? juce::String ("Cancel: all tabs off.")
+                               : "Memory " + juce::String (n) + ": click to recall. To store the current tabs here, press SET, then "
+                                     + juce::String (n) + ".");
         addAndMakeVisible (*pi);
         pistons.push_back (std::move (pi));
     }
@@ -220,6 +225,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         lcdMessage = setMode ? "SET - pick 1-8 to store" : "";
         timerCallback();
     };
+    set->setTooltip ("Store: press SET, then a piston 1-8 to save the current tabs in it. Saved with the DAW project.");
     addAndMakeVisible (*set);
     pistons.push_back (std::move (set));
 

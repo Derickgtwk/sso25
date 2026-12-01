@@ -44,5 +44,37 @@ int main (int argc, char** argv)
     const float bigPeak = big.getMagnitude (0, 1500, 548);
     std::printf ("processBlock peak %.3f, oversized block peak %.3f\n", peak, bigPeak);
     if (bigPeak <= 0.0f || ! std::isfinite (bigPeak)) return 1;
-    return peak > 0.01f ? 0 : 1;
+    if (peak <= 0.01f) return 1;
+
+    // every memory is filled, names only real parameters, sounds, and is in the host's program list
+    const auto ids = LowreyAudioProcessor::registrationParamIDs();
+    if (proc.getNumPrograms() != LowreyAudioProcessor::kNumPresets) { std::printf ("FAIL program count\n"); return 1; }
+    for (int n = 1; n <= LowreyAudioProcessor::kNumPresets; ++n)
+    {
+        const auto& pr = proc.getPreset (n);
+        if (! pr.used) { std::printf ("FAIL memory %d empty\n", n); return 1; }
+        for (auto& [id, v] : pr.values)
+            if (! ids.contains (id)) { std::printf ("FAIL memory %d names unknown tab %s\n", n, id.toRawUTF8()); return 1; }
+
+        LowreyAudioProcessor p;
+        p.prepareToPlay (48000.0, 512);
+        p.setCurrentProgram (n - 1);
+        if (p.getCurrentProgram() != n - 1) { std::printf ("FAIL setCurrentProgram %d\n", n - 1); return 1; }
+        float pk = 0.0f;
+        for (int b = 0; b < 40; ++b)
+        {
+            juce::MidiBuffer midi;
+            if (b == 1) { midi.addEvent (juce::MidiMessage::noteOn (1, 76, (juce::uint8) 100), 0);
+                          midi.addEvent (juce::MidiMessage::noteOn (2, 55, (juce::uint8) 100), 0); }
+            juce::AudioBuffer<float> o (2, 512);
+            p.processBlock (o, midi);
+            pk = juce::jmax (pk, o.getMagnitude (0, 0, 512));
+        }
+        std::printf ("memory %d \"%s\" peak %.3f\n", n, p.getProgramName (n - 1).toRawUTF8(), pk);
+        if (pk <= 0.01f || ! std::isfinite (pk)) { std::printf ("FAIL memory %d silent\n", n); return 1; }
+    }
+    proc.storePreset (8);
+    proc.changeProgramName (7, "My Registration");
+    if (proc.getProgramName (7) != "8 My Registration" || proc.getCurrentProgram() != 7) { std::printf ("FAIL store/rename\n"); return 1; }
+    return 0;
 }

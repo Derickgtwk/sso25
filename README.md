@@ -65,6 +65,11 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   dela (pontos F2..A5), pelo sistema 8'-4'-2'. Soft 330 V, Full 430 V. (Nomes do manual.)
 - Accomp 8' (Soft/Med.) virou um tab de três estados: Off, Soft, Med.
 - Pedal Soft/Med./Full está como seletor de três posições.
+- O Festival não tem memórias de registração: o manual e as fotos não mostram nenhum pistão de
+  preset. As 8 memórias (1..8, 0 = cancela, SET) são um acréscimo do plugin, e as 8 registrações
+  de fábrica são sugestões, não vêm da Lowrey. Para gravar: monte os tabs, aperte SET e depois o
+  número. As memórias ficam salvas no projeto da DAW e aparecem como a lista de presets (programs)
+  da DAW.
 
 ## MIDI
 
@@ -72,7 +77,7 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   pedal: nota 36 = Dó grave (soa 32,7 Hz no 16').
 - Layout alternativo (parâmetro "MIDI Layout"): um canal, abaixo de C2 vai para o pedal,
   C2..B3 para o Great, de C4 para cima para o Swell.
-- CC 11 = expressão, CC 64 = chave do Glide, Program Change 0..8 = presets (0 desliga tudo).
+- CC 11 = expressão, CC 64 = chave do Glide, Program Change 0..8 = memórias (0 desliga tudo, 1..8 = memórias).
 
 ## Compilar
 

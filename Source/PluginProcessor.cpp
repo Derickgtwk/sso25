@@ -227,6 +227,8 @@ void LowreyAudioProcessor::loadFactoryPresets()
         p.values[kParamPedLevel] = 1.0f;
         for (auto& [id, v] : vals) p.values[id] = v;
     };
+    // The Festival has no memory pistons, so none of these come from Lowrey literature. They are
+    // starting points so that every piston does something; SET + piston overwrites any of them.
     make (1, "Flutes",        { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 } });
     make (2, "Full Solo",     { { "sw_flute16", 1 }, { "sw_solo16", 1 }, { "sw_trumpet8", 1 }, { "sw_string8", 1 }, { "sw_solo8", 1 },
                                 { "sw_flute4", 1 }, { "sw_solo4", 1 }, { "sw_piccolo2", 1 }, { "sw_solo2", 1 },
@@ -236,6 +238,16 @@ void LowreyAudioProcessor::loadFactoryPresets()
                                 { "gr_viola8", 1 }, { "aoc_on", 1 }, { "vib_on", 1 }, { "glide_vibrato", 1 } });
     make (4, "Vibra-Harp",    { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "fx_vibraharp", 1 }, { "fx_sust_on", 1 },
                                 { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "s2g_on", 1 }, { "s2g_full", 1 }, { "vib_on", 1 } });
+    make (5, "Theatre",       { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 },
+                                { "sw_quint513", 1 }, { "sw_tonecolor", 1 }, { "gr_accomp8", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 },
+                                { "vib_on", 1 }, { "vib_heavy", 1 }, { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 } });
+    make (6, "Hymn",          { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_string4", 1 },
+                                { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "s2g_on", 1 },
+                                { "ped_bourdon16", 1 } });
+    make (7, "Guitar",        { { "fx_guitar", 1 }, { "gr_accomp8", 1 }, { "gr_melodia8", 1 },
+                                { "ped_stringbass8", 1 }, { "ped_sust_on", 1 } });
+    make (8, "Chimes",        { { "fx_chimes", 1 }, { "sw_flute8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 },
+                                { "ped_bourdon16", 1 } });
 }
 
 void LowreyAudioProcessor::recallPreset (int number)
@@ -260,6 +272,7 @@ void LowreyAudioProcessor::recallPreset (int number)
     if (! pr.used) return;
     for (auto& [id, v] : pr.values) setPlain (id, v);
     currentPreset = number;
+    updateHostDisplay (ChangeDetails().withProgramChanged (true));
 }
 
 void LowreyAudioProcessor::storePreset (int number)
@@ -272,6 +285,30 @@ void LowreyAudioProcessor::storePreset (int number)
         if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (id)))
             pr.values[id] = p->convertFrom0to1 (p->getValue());
     currentPreset = number;
+    updateHostDisplay (ChangeDetails().withProgramChanged (true));
+}
+
+void LowreyAudioProcessor::setCurrentProgram (int index)
+{
+    if (index < 0 || index >= kNumPresets || index + 1 == currentPreset.load()) return;
+    if (juce::MessageManager::existsAndIsCurrentThread()) recallPreset (index + 1);
+    else { pendingProgram = index + 1; triggerAsyncUpdate(); }
+}
+
+const juce::String LowreyAudioProcessor::getProgramName (int index)
+{
+    if (index < 0 || index >= kNumPresets) return {};
+    const Preset& pr = presets[(size_t) index];
+    const juce::String n (index + 1);
+    if (! pr.used) return n + " (empty)";
+    return n + " " + (pr.name.isNotEmpty() ? pr.name : juce::String ("User"));
+}
+
+void LowreyAudioProcessor::changeProgramName (int index, const juce::String& newName)
+{
+    if (index < 0 || index >= kNumPresets) return;
+    presets[(size_t) index].name = newName.trim().substring (0, 24);
+    updateHostDisplay (ChangeDetails().withProgramChanged (true));
 }
 
 void LowreyAudioProcessor::handleAsyncUpdate()
