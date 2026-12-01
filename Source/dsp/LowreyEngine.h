@@ -157,8 +157,9 @@ public:
         firingDirty = true;
     }
 
-    void setSettings (const Settings& s)
+    void setSettings (const Settings& panel)
     {
+        const Settings s = withEffectKeying (panel);
         const bool firingChanged = s.s2gOn != settings.s2gOn || s.s2gFull != settings.s2gFull
                                 || s.aocOn != settings.aocOn || s.aocFull != settings.aocFull
                                 || (s.voice[kVoiceChimes] > 0) != (settings.voice[kVoiceChimes] > 0);
@@ -167,6 +168,26 @@ public:
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
+    }
+
+    // The special effect tabs switch the sustain, attack and vibrato circuits printed on them
+    // while they are down. The panel's own rockers still work; the longer sustain wins.
+    static Settings withEffectKeying (Settings s) noexcept
+    {
+        for (int e = 0; e < 6; ++e)
+        {
+            if (s.voice[kVoiceEffectBase + e] <= 0.0f) continue;
+            const EffectKeying& k = kEffectKeying[e];
+            if (k.slowAttack) s.attackSlow = true;
+            if (k.sustain > 0)
+            {
+                if (! s.sustOn) s.sustLong = k.sustain == 2;   // sustain was off: take the tab's length
+                else if (k.sustain == 2) s.sustLong = true;     // both on: the longer one wins
+                s.sustOn = true;
+            }
+            if (k.vibSlowHeavy) { s.vibOn = true; s.vibHeavy = true; s.vibFast = false; }
+        }
+        return s;
     }
 
     void noteOn (int division, int key)
@@ -268,10 +289,17 @@ public:
             chassis[0].clearInputs();
             chassis[1].clearInputs();
             for (int v = 0; v < kNumVoices; ++v)
+                voiceLevel[v] += (settings.voice[v] - voiceLevel[v]) * cSmooth;
+            float familyGain[kNumFamilies];
+            for (int f = 0; f < kNumFamilies; ++f)
+                familyGain[f] = 1.0f + (kSoloBoost - 1.0f) * voiceLevel[kFamilySolo[f]];
+
+            for (int v = 0; v < kNumVoices; ++v)
             {
-                float& lv = voiceLevel[v];
-                lv += (settings.voice[v] - lv) * cSmooth;
+                float lv = voiceLevel[v];
+                if (v == kVoiceToneColor) lv *= voiceLevel[kVoiceQuint]; // Tone Color only plays with Quint on
                 if (lv < 1.0e-5f) continue;
+                if (kVoiceFamily[v] != NoFamily) lv *= familyGain[kVoiceFamily[v]];
 
                 const VoiceDef& vd = kVoices[v];
                 Chassis& ch = chassis[vd.manual];

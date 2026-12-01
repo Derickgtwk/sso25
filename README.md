@@ -39,6 +39,12 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   filtros de triodo (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, RC sem ressonância) e o
   amplificador "string doubler". Só as bobinas DBLR são sintonizadas.
   Cada tab só define ganhos de roteamento para essa rede (`Source/dsp/Voicing.h`).
+- **Tabs Solo** não têm som próprio: cada um sobe 8 dB a família de tabs do seu grupo (Swell 16',
+  8', 4', 2', mutações; Great 8', 4'). **Tone Color** só soa com o Quint 5 1/3' ligado.
+- **Special Effects**: cada tab de efeito liga o roteamento dele e também o circuito impresso no tab
+  (Accordion: attack lento; Harpsichord: sustain médio; Vibra-Harp e Guitar: vibrato lento e forte
+  com sustain longo; Music Box e Chimes: sustain longo). Accordion e Harpsichord têm o mesmo
+  roteamento do String 8' (coletores de 8' e 4' no string amp); o que muda é esse keying.
 - **Pedal**: 25 pedais, monofônico com prioridade para a nota mais grave, divisores próprios
   (V81..V83) a partir do gerador, filtro de 150 Hz, Bourdon 16' e String Bass 8'.
 - **Vibrato e Glide** modulam só os osciladores mestres; tudo o que deriva deles segue junto.
@@ -48,8 +54,10 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 ## Onde é interpretação minha
 
 - A tabela de vozes do manual (Drawing 1, Fig. B) está parcialmente ilegível no PDF. Trumpet, Oboe,
-  Sax, Trombone 16', Cello, Strings, Clarinet e as flautas seguem a tabela. Tone Color, Solo,
-  vozes do Great e os ganhos foram ajustados de ouvido.
+  Sax, Trombone 16', Cello, Strings, Clarinet e as flautas seguem a tabela. Vozes do Great e os
+  ganhos foram ajustados de ouvido. Tabela editável: "Lowrey Tab Voicing".
+- "Vib S-H" nos tabs de efeito foi lido como vibrato Slow + Heavy. Quando o sustain do painel e o de
+  um efeito estão ligados juntos, vale o mais longo.
 - O banco agora tem 65 tons, como o gerador real, para o foldback cair em Fá.
 - Foldback das mutações (5 1/3', 2 2/3') no agudo é uma repetição simples; o manual não mostra DBLR nelas.
 - AOC segue o desenho 4 do manual (Automatic Orchestra): as teclas C1..C4 do Great formam o

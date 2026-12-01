@@ -301,6 +301,12 @@ void LowreyAudioProcessorEditor::buildTabs()
         {
             t->getState = [this, id] { return getPlain (id) > 0.5f ? 1 : 0; };
             t->onClick  = [this, id] { setPlain (id, getPlain (id) > 0.5f ? 0.0f : 1.0f); proc.clearCurrentPreset(); };
+            if (id.startsWith ("sw_solo") || id.startsWith ("gr_solo"))
+                t->setTooltip ("Solo: no tone of its own. Raises the other tabs of its group by 8 dB.");
+            else if (id == "sw_tonecolor")
+                t->setTooltip ("Tone Color 2 2/3': sounds only while Quint 5 1/3' is on.");
+            else if (*d.sub != 0)
+                t->setTooltip (juce::String ("Switches on: ") + d.sub);
         }
         addAndMakeVisible (*t);
         tabs.push_back (std::move (t));

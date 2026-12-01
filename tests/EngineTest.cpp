@@ -195,6 +195,57 @@ int main (int argc, char** argv)
         CHECK (fired (36, { 40, 44, 47 }).empty(), "AOC: lower keys above C4 (Lowrey) are not read");
     }
 
+    // ------------------------------------------------ owner rules for the tabs (2026-12-01)
+    {
+        auto renderTabs = [] (std::initializer_list<int> voices, int key, double holdSec, double totalSec)
+        {
+            Engine e; e.prepare (SR); Settings s; for (int v : voices) s.voice[v] = 1.0f; s.swellVolFull = true; s.brillianceFull = true; e.setSettings (s);
+            e.noteOn (Engine::kUpper, key);
+            std::vector<float> x ((size_t) (totalSec * SR));
+            const int hold = (int) (holdSec * SR);
+            e.render (x.data(), hold); e.noteOff (Engine::kUpper, key); e.render (x.data() + hold, (int) x.size() - hold);
+            return x;
+        };
+        auto rmsOf = [] (const std::vector<float>& x, double from, double to)
+        {
+            double a = 0; const size_t i0 = (size_t) (from * SR), i1 = std::min (x.size(), (size_t) (to * SR));
+            for (size_t i = i0; i < i1; ++i) a += x[i] * x[i];
+            return std::sqrt (a / (double) (i1 - i0));
+        };
+        const int A4 = 69 - kBaseMidi;
+        const double soloAlone = rmsOf (renderTabs ({ 4 }, A4, 0.5, 0.5), 0.1, 0.5);
+        const double str = rmsOf (renderTabs ({ 6 }, A4, 0.5, 0.5), 0.1, 0.5);
+        const double strSolo = rmsOf (renderTabs ({ 6, 4 }, A4, 0.5, 0.5), 0.1, 0.5);
+        std::printf ("info: Solo 8' alone %.5f, String 8' %.4f, String 8' + Solo 8' %.4f (%.1f dB)\n", soloAlone, str, strSolo, 20 * std::log10 (strSolo / str));
+        CHECK (soloAlone < 1.0e-4, "Solo 8' alone makes no sound");
+        CHECK (std::fabs (20 * std::log10 (strSolo / str) - 8.0) < 1.0, "Solo 8' raises String 8' by 8 dB");
+        const double greatSolo = rmsOf (renderTabs ({ 6, kVoiceGreatBase }, A4, 0.5, 0.5), 0.1, 0.5);
+        CHECK (std::fabs (greatSolo - str) < 0.02 * str, "Great Solo 8' does not touch the Swell");
+
+        const double tcAlone = rmsOf (renderTabs ({ kVoiceToneColor }, A4, 0.5, 0.5), 0.1, 0.5);
+        const double quint = rmsOf (renderTabs ({ kVoiceQuint }, A4, 0.5, 0.5), 0.1, 0.5);
+        const double both = rmsOf (renderTabs ({ kVoiceQuint, kVoiceToneColor }, A4, 0.5, 0.5), 0.1, 0.5);
+        std::printf ("info: Tone Color alone %.5f, Quint %.4f, Quint + Tone Color %.4f\n", tcAlone, quint, both);
+        CHECK (tcAlone < 1.0e-4 && both > quint * 1.05, "Tone Color only sounds with Quint on");
+
+        // String 8' = 8' + 4' collectors: the second harmonic is there (a lone square has none)
+        {
+            const auto x = renderTabs ({ 6 }, A4, 0.6, 0.6);
+            std::vector<float> y (x.begin() + 4800, x.end());
+            auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+                                        for (float v : y) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
+            CHECK (amp (880.0) > 0.3 * amp (440.0), "String 8' carries the 4' collector (strong 2nd harmonic)");
+        }
+
+        // Harpsichord = String 8' routing + medium sustain from its effect tab
+        const double strTail = rmsOf (renderTabs ({ 6 }, A4, 0.3, 0.8), 0.45, 0.6);
+        const double hpsTail = rmsOf (renderTabs ({ kVoiceEffectBase + 1 }, A4, 0.3, 0.8), 0.45, 0.6);
+        std::printf ("info: 150..300 ms after release: String 8' %.5f, Harpsichord %.4f\n", strTail, hpsTail);
+        CHECK (strTail < 1.0e-4 && hpsTail > 0.002, "Harpsichord sustains after release, String 8' does not");
+        Settings fx; fx.voice[kVoiceEffectBase + 2] = 1.0f; const Settings k = Engine::withEffectKeying (fx);
+        CHECK (k.sustOn && k.sustLong && k.vibOn && k.vibHeavy && ! k.vibFast, "Vibra-Harp switches on Vib slow/heavy and long sustain");
+    }
+
     // ------------------------------------------------ full polyphony cost
     {
         Engine e; e.prepare (SR);

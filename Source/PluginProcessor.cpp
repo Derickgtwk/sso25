@@ -228,12 +228,14 @@ void LowreyAudioProcessor::loadFactoryPresets()
         for (auto& [id, v] : vals) p.values[id] = v;
     };
     make (1, "Flutes",        { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 } });
-    make (2, "Full Solo",     { { "sw_solo16", 1 }, { "sw_solo8", 1 }, { "sw_solo4", 1 }, { "sw_solo2", 1 },
-                                { "gr_accomp8", 2 }, { "gr_solo8", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 }, { "ped_bourdon16", 1 } });
+    make (2, "Full Solo",     { { "sw_flute16", 1 }, { "sw_solo16", 1 }, { "sw_trumpet8", 1 }, { "sw_string8", 1 }, { "sw_solo8", 1 },
+                                { "sw_flute4", 1 }, { "sw_solo4", 1 }, { "sw_piccolo2", 1 }, { "sw_solo2", 1 },
+                                { "gr_accomp8", 2 }, { "gr_diapason8", 1 }, { "gr_solo8", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 },
+                                { "ped_bourdon16", 1 } });
     make (3, "Trumpet + AOC", { { "sw_trumpet8", 1 }, { "sw_solo8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "gr_melodia8", 1 },
                                 { "gr_viola8", 1 }, { "aoc_on", 1 }, { "vib_on", 1 }, { "glide_vibrato", 1 } });
     make (4, "Vibra-Harp",    { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "fx_vibraharp", 1 }, { "fx_sust_on", 1 },
-                                { "gr_melodia8", 1 }, { "gr_solo4", 1 }, { "s2g_on", 1 }, { "s2g_full", 1 }, { "vib_on", 1 } });
+                                { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "s2g_on", 1 }, { "s2g_full", 1 }, { "vib_on", 1 } });
 }
 
 void LowreyAudioProcessor::recallPreset (int number)
