@@ -466,18 +466,25 @@ private:
                     for (int off : { -5, -12, -20 })
                         if (k + off >= 0) target[k + off] = std::max (target[k + off], 0.7f);
 
-        // Auto Orch. (AOC): the chord held on the lower manual is added under the highest upper
-        // note, within the octave below it, through the upper 8'-4'-2' firing system.
+        // Automatic Orchestra (service manual Dwg. 4, "Automatic Orchestra schematic"):
+        //  - Lower Manual Intelligence: lower keys C1..C4 (Lowrey names; key 0..36 here) each put
+        //    the AOC voltage (330 V Soft / 430 V Full) through 33K on one of 12 note-name buses.
+        //  - Each bus feeds one neon pair per octave, which can fire the upper 8'-4'-2' points
+        //    F2..A5 (Lowrey names; key 17..57 here). The neon of note n reaches spring n only
+        //    through the AOC contacts of an upper key held 0 to 8 semitones above it (nine
+        //    contacts per bus, upper keys A2..A5, key 21..57 here).
+        //  So every held upper key in A2..A5 gets the lower chord tones that fall within the
+        //  8 semitones below it, sounding through the firing system (sustain, attack, trem, cancel).
         if (settings.aocOn)
         {
-            int melody = -1;
-            for (int k = kNumKeys - 1; k >= 0; --k) if (upperHeld[k]) { melody = k; break; }
             bool pc[12] {};
             bool anyChord = false;
-            for (int k = 0; k < kNumKeys; ++k) if (lowerHeld[k]) { pc[k % 12] = true; anyChord = true; }
-            if (melody >= 0 && anyChord)
-                for (int k = std::max (0, melody - 11); k < melody; ++k)
-                    if (pc[k % 12]) target[k] = std::max (target[k], settings.aocFull ? 0.75f : 0.5f);
+            for (int k = 0; k <= kAocLowerLast; ++k) if (lowerHeld[k]) { pc[k % 12] = true; anyChord = true; }
+            if (anyChord)
+                for (int m = kAocMelodyFirst; m <= kAocLast; ++m)
+                    if (upperHeld[m])
+                        for (int n = std::max (kAocFirst, m - 8); n <= m; ++n)
+                            if (pc[n % 12]) target[n] = std::max (target[n], settings.aocFull ? 0.8f : 0.55f);
         }
 
         for (int k = 0; k < kNumKeys; ++k)
@@ -488,6 +495,12 @@ private:
             neon[k].target = target[k];
         }
     }
+
+    // Automatic Orchestra ranges (key indices, key 0 = C2 = Lowrey C1)
+    static constexpr int kAocLowerLast   = 36; // lower manual intelligence: C1..C4
+    static constexpr int kAocFirst       = 17; // harmony firing points F2..A5
+    static constexpr int kAocMelodyFirst = 21; // upper keys with AOC contacts: A2..A5
+    static constexpr int kAocLast        = 57;
 
     void updateSustainCoefs()
     {

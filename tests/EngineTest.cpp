@@ -159,6 +159,23 @@ int main (int argc, char** argv)
         CHECK (pB > 0.0005 && pBb > 0.0005, "Piccolo 2' sounds on both coils");
     }
 
+    // ------------------------------------------------ Automatic Orchestra (Dwg. 4)
+    {
+        auto fired = [] (int melody, std::initializer_list<int> chord)
+        {
+            Engine e; e.prepare (SR); Settings s; s.voice[5] = 1.0f; s.aocOn = true; e.setSettings (s);
+            for (int k : chord) e.noteOn (Engine::kLower, k);
+            e.noteOn (Engine::kUpper, melody);
+            std::vector<float> x (2400); e.render (x.data(), (int) x.size());
+            std::vector<int> on; for (int k = 0; k < 61; ++k) if (k != melody && e.firingLevel (k) > 0.2f) on.push_back (k);
+            return on;
+        };
+        // C major on the lower manual (C2 E2 G2 = Lowrey C1 E1 G1), melody C5 (key 36)
+        CHECK ((fired (36, { 0, 4, 7 }) == std::vector<int> { 28, 31 }), "AOC: melody C adds E and G within the 8 semitones below it");
+        CHECK (fired (60, { 0, 4, 7 }).empty(), "AOC: no harmony above A5 (Lowrey) on the upper manual");
+        CHECK (fired (36, { 40, 44, 47 }).empty(), "AOC: lower keys above C4 (Lowrey) are not read");
+    }
+
     // ------------------------------------------------ full polyphony cost
     {
         Engine e; e.prepare (SR);

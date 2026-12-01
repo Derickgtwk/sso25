@@ -46,8 +46,9 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   vozes do Great e os ganhos foram ajustados de ouvido.
 - O banco agora tem 65 tons, como o gerador real, para o foldback cair em Fá.
 - Foldback das mutações (5 1/3', 2 2/3') no agudo é uma repetição simples; o manual não mostra DBLR nelas.
-- AOC não aparece nos documentos. Implementei como harmonia: o acorde da mão esquerda soma notas
-  abaixo da melodia do Swell, no sistema 8'-4'-2'.
+- AOC segue o desenho 4 do manual (Automatic Orchestra): as teclas C1..C4 do Great formam o
+  acorde; cada tecla presa do Swell entre A2 e A5 ganha as notas do acorde até 8 semitons abaixo
+  dela (pontos F2..A5), pelo sistema 8'-4'-2'. Soft 330 V, Full 430 V. (Nomes do manual.)
 - Accomp 8' (Soft/Med.) virou um tab de três estados: Off, Soft, Med.
 - Pedal Soft/Med./Full está como seletor de três posições.
 
