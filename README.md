@@ -5,15 +5,22 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 
 ## Arquitetura (o que é fiel ao órgão)
 
-- **Gerador de tons**: 12 osciladores mestres (um por família, como o V1 Hartley) e uma cadeia de
-  divisores flip-flop (Eccles-Jordan, V2..V6). Cada divisor é um bit de um contador, então todas as
-  oitavas ficam travadas em fase com o mestre ("locked tuning"). O banco tem **61 tons brutos**
-  (C2 65,4 Hz até C7 2093 Hz), ondas quadradas com anti-aliasing PolyBLEP, **sempre soando**.
+- **Gerador de tons**: 12 osciladores mestres (V1, Hartley) e uma cadeia de divisores flip-flop
+  (Eccles-Jordan). As famílias C a E têm 6 estágios e F a B têm 5, como no órgão, então o banco tem
+  **65 tons brutos** (C2 65,4 Hz até E7 2637 Hz), **sempre soando**. Os V1 (F6..E7) são quase
+  senoides com bastante 2º harmônico; os divisores são ondas quadradas com anti-aliasing PolyBLEP.
+  Cada divisor é um bit de um contador, então todas as oitavas ficam travadas no mestre.
 - **Teclas e tabs só fazem keying e filtragem**. Nada é alocado por nota nem por tab, então a
   polifonia é ilimitada: as 61 teclas dos dois manuais com todos os tabs ligados custam o mesmo.
 - **Footages**: a tecla k toca o tom `k + deslocamento` do banco (16' = -12, 4' = +12, 2' = +24,
-  5 1/3' = +7, 2 2/3' = +19). Quando passa das pontas do banco, **foldback** de uma oitava.
-  **8' nunca faz foldback**, porque o banco é exatamente a tessitura de 8'.
+  5 1/3' = +7, 2 2/3' = +19). **8' nunca faz foldback** (C2..C7 cabe no banco).
+  - 16': a oitava mais grave (C2..B2) repete uma oitava acima.
+  - 4' e 2' acima de E7: **foldback a partir de Fá com as bobinas doubler (DBLR)**. O tom vem do
+    V1 da mesma nota uma oitava abaixo, e a bobina de 3400 ou 4800 Hz corta a fundamental para soar
+    o 2º harmônico. 4': F6..C7 na bobina de 3400. 2': F5..A#5 na 3400, B5..E6 na 4800, e F6..C7
+    repete F5..C6 (duas repetições a partir de Fá). Isso segue o manual (nomes do Lowrey F4/F5..C6).
+    A saída das bobinas vai para o string doubler amp, como no manual.
+  - Mutações acima de E7: repetem uma oitava abaixo.
 - **Dois sistemas de keying**, como no órgão:
   - contatos diretos: Swell 16', 5 1/3', 2 2/3' e Great 8', 4';
   - "firing" com neon e capacitor: Swell 8'-4'-2'. É ele que dá o Sustain (Med./Long, com corte
@@ -34,8 +41,8 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - A tabela de vozes do manual (Drawing 1, Fig. B) está parcialmente ilegível no PDF. Trumpet, Oboe,
   Sax, Trombone 16', Cello, Strings, Clarinet e as flautas seguem a tabela. Tone Color, Solo,
   vozes do Great e os ganhos foram ajustados de ouvido.
-- O banco usa as 61 notas pedidas. O órgão real tem 65 tons de gerador e "doubler coils" para a
-  oitava de cima do 4' e do 2'; aqui isso virou foldback.
+- O banco agora tem 65 tons, como o gerador real, para o foldback cair em Fá.
+- Foldback das mutações (5 1/3', 2 2/3') no agudo é uma repetição simples; o manual não mostra DBLR nelas.
 - AOC não aparece nos documentos. Implementei como harmonia: o acorde da mão esquerda soma notas
   abaixo da melodia do Swell, no sistema 8'-4'-2'.
 - Accomp 8' (Soft/Med.) virou um tab de três estados: Off, Soft, Med.
@@ -65,8 +72,8 @@ Ele confere afinação, travamento de oitavas, foldback e custo com polifonia to
 
 ## Arquivos
 
-- `Source/dsp/ToneGenerator.h`: osciladores mestres e divisores, 61 tons.
-- `Source/dsp/LowreyEngine.h`: keying, coletores, chassis, pedal, vibrato/glide, saída.
+- `Source/dsp/ToneGenerator.h`: osciladores mestres (V1) e divisores, 65 tons.
+- `Source/dsp/LowreyEngine.h`: mapa de foldback/DBLR, keying, coletores, chassis, pedal, vibrato/glide, saída.
 - `Source/dsp/Voicing.h`: o que cada tab liga a quê.
 - `Source/TabDefs.h`: todos os tabs do painel (ids de parâmetro).
 - `Source/PluginProcessor.*`: parâmetros, MIDI, presets (8 memórias, SET, 0).

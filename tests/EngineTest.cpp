@@ -4,6 +4,7 @@
 
 #include "dsp/LowreyEngine.h"
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -87,17 +88,46 @@ int main (int argc, char** argv)
         CHECK (mismatched == 0, "C2 edges coincide with C3 edges (octave-locked dividers), %d mismatches", mismatched);
     }
 
-    // ------------------------------------------------ foldback
+    // ------------------------------------------------ foldback and doubler coils
     {
-        CHECK (foldTone (0 - 12) == 0, "16' on the lowest key folds back to tone 0");
-        CHECK (foldTone (5 - 12) == 5, "16' on key F folds back to F2");
-        CHECK (foldTone (12 - 12) == 0, "16' on key C3 uses C2 (no fold needed)");
-        CHECK (foldTone (60 + 12) == 60, "4' on the top key folds back to C7");
-        CHECK (foldTone (55 + 24) == 55 + 24 - 24, "2' on key G6 folds back two octaves");
-        CHECK (foldTone (60 + 7) == 55, "5 1/3' on the top key folds back to G6");
+        auto mf = [] (int key, Footage f) { return mapFootage (key, f); };
+        const int F5 = 77 - kBaseMidi, Bb5 = 82 - kBaseMidi, B5 = 83 - kBaseMidi, E6 = 88 - kBaseMidi, F6 = 89 - kBaseMidi, C7 = 96 - kBaseMidi;
+        CHECK (mf (0, F16).tone == 0 && mf (0, F16).octShift == 1, "16' on the lowest key repeats one octave up");
+        CHECK (mf (11, F16).octShift == 1 && mf (12, F16).octShift == 0, "16' repeats on C2..B2 only");
         bool eightOk = true;
-        for (int k = 0; k < kNumKeys; ++k) if (foldTone (k + kFootageOffset[F8]) != k) eightOk = false;
+        for (int k = 0; k < kNumKeys; ++k) { auto m = mf (k, F8); if (m.tone != k || m.coil != NoCoil || m.octShift != 0) eightOk = false; }
         CHECK (eightOk, "8' never folds: key k always sounds tone k");
+        CHECK (mf (E6, F4).coil == NoCoil && mf (F6, F4).coil == Coil3400, "4' switches to the DBLR at F (E6 direct, F6 through the 3400 coil)");
+        CHECK (mf (F6, F4).tone == F6 + 12 - 12 && mf (F6, F4).octShift == 0, "4' on F6: V1 F6 doubled, sounds F7 (correct octave)");
+        CHECK (mf (C7, F4).coil == Coil3400 && mf (C7, F4).tone == 60, "4' on C7 uses V1 C7 through the 3400 coil");
+        CHECK (mf (F5 - 1, F2).coil == NoCoil && mf (F5, F2).coil == Coil3400, "2' switches to the DBLR at F (E5 direct, F5 through the 3400 coil)");
+        CHECK (mf (Bb5, F2).coil == Coil3400 && mf (B5, F2).coil == Coil4800 && mf (E6, F2).coil == Coil4800, "2': F..A# on the 3400 coil, B..E on the 4800 coil");
+        CHECK (mf (F5, F2).octShift == 0 && mf (F6, F2).octShift == -1 && mf (F6, F2).tone == mf (F5, F2).tone, "2' from F6 repeats F5..C6 (second repetition from F)");
+        CHECK (mf (C7, F2).coil == Coil4800 && mf (C7, F2).tone == 60, "2' on C7 = 2' on C6 (V1 C7, 4800 coil)");
+    }
+
+    // ------------------------------------------------ the doubler really plays the octave
+    {
+        auto goertzel = [] (const std::vector<float>& x, double f)
+        {
+            const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+            for (float v : x) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; }
+            return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2) / x.size();
+        };
+        auto renderKey = [] (int key)
+        {
+            Engine e; e.prepare (SR); Settings s; s.voice[13] = 1.0f; /* String 4' */ s.swellVolFull = true; s.brillianceFull = true; e.setSettings (s);
+            e.noteOn (Engine::kUpper, key);
+            std::vector<float> x ((size_t) SR); e.render (x.data(), (int) x.size());
+            return std::vector<float> (x.begin() + 4800, x.end());
+        };
+        const auto f6 = renderKey (89 - kBaseMidi);
+        const double fund = goertzel (f6, 1396.9), oct = goertzel (f6, 2793.8);
+        CHECK (oct > 2.0 * fund, "String 4' on F6 through the 3400 coil: F7 (%.4f) dominates F6 (%.4f)", oct, fund);
+        auto rms = [] (const std::vector<float>& x) { double a = 0; for (float v : x) a += v * v; return std::sqrt (a / x.size()); };
+        const double rE = rms (renderKey (88 - kBaseMidi)), rF = rms (f6);
+        std::printf ("info: String 4' level E6 (direct V1) %.4f, F6 (DBLR) %.4f\n", rE, rF);
+        CHECK (rF > 0.4 * rE && rF < 2.5 * rE, "DBLR level is in the same range as the note below it");
     }
 
     // ------------------------------------------------ full polyphony cost

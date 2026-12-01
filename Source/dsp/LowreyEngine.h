@@ -3,7 +3,7 @@
 //
 // Signal path (after the service manual, Lowrey SSO-25 / FLO / CHO):
 //
-//   ToneGenerator (12 masters + dividers -> 61 locked tones, always running)
+//   ToneGenerator (12 masters + dividers -> 65 locked tones C2..E7, always running)
 //        |
 //        +-- direct keying (key contacts)      upper 16', 5 1/3', 2 2/3'   lower 8', 4'
 //        +-- sustain keying ("firing", neons) upper 8'-4'-2', also fired from the lower
@@ -35,13 +35,41 @@ inline constexpr int kNumKeys = 61;
 inline constexpr int kNumPedals = 25;
 inline constexpr int kNumGroups = 8;
 
-// Foldback: a footage that runs off either end of the 61-tone bank repeats its last octave.
-// 8' never folds, because the bank is exactly the 8' range of the keyboard.
-inline int foldTone (int idx) noexcept
+// Where a footage on a key takes its tone from.
+//  - In range: the bank tone key + offset (8' always is: the bank covers C2..E7).
+//  - Below C2 (16'): the lowest octave repeats, one octave up ("REPEAT" in the tubes chart).
+//  - Above E7 on 4' and 2': the doubler coils (DBLR). The tone is taken from the V1 master of
+//    the same note an octave (or two) lower, and a 3400 or 4800 cycle coil filters out its
+//    fundamental so its second harmonic sounds. Service manual: 4' F5..C6 uses the 3400 coil;
+//    2' F4..A#4 uses 3400, B4..E5 uses 4800, and F5..C6 repeats F4..C5. (Lowrey key names;
+//    the plugin calls these keys F6..C7, F5..A#5, B5..E6.) So 4' starts at F and 2' repeats
+//    twice starting from F.
+//  - Above E7 on the mutations: the top octave repeats, one octave down.
+enum Coil { NoCoil = 0, Coil3400 = 1, Coil4800 = 2 };
+
+struct ToneMap
 {
-    while (idx < 0) idx += 12;
-    while (idx >= kNumTones) idx -= 12;
-    return idx;
+    int tone;      // bank tone that is keyed
+    Coil coil;     // doubler coil it goes through, if any
+    int octShift;  // sounding pitch minus wanted pitch, in octaves (0 = no foldback)
+};
+
+inline ToneMap mapFootage (int key, Footage f) noexcept
+{
+    int w = key + kFootageOffset[f];
+    int shift = 0;
+    while (w < 0) { w += 12; ++shift; }
+    if (w < kNumTones) return { w, NoCoil, shift };
+
+    if (f == F4 || f == F2)
+    {
+        int s = w, m = 0;
+        while (s >= kNumTones) { s -= 12; ++m; }
+        const Coil coil = (f == F4 || s - kFirstMasterTone < 6) ? Coil3400 : Coil4800; // F..A# -> 3400, B..E -> 4800
+        return { s, coil, -(m - 1) };
+    }
+    while (w >= kNumTones) { w -= 12; --shift; }
+    return { w, NoCoil, shift };
 }
 
 struct Settings
@@ -235,6 +263,10 @@ public:
                     }
                     else p = &projLD[cp.foot];
 
+                    // doubler coil outputs go to the string doubler amplifier, whatever the tab
+                    ch.dblr[0] += g * p->dblr[0];
+                    ch.dblr[1] += g * p->dblr[1];
+
                     if (cp.dest == Flute)
                         for (int gI = 0; gI < kNumGroups; ++gI) ch.flute[gI] += g * p->grp[gI];
                     else
@@ -279,7 +311,7 @@ public:
     int currentPedalTone() const { return pedTone; }
 
 private:
-    struct Proj { float sq = 0, st = 0; float grp[kNumGroups] {}; };
+    struct Proj { float sq = 0, st = 0; float grp[kNumGroups] {}; float dblr[2] {}; };
 
     struct Neon { float v = 0.0f; float target = 0.0f; bool keyed = false; bool lit = false; };
 
@@ -293,6 +325,8 @@ private:
                 fl2[i].set (kFormantHz[i], 0.60, sr);
             }
             for (int i = 0; i < kNumFormants; ++i) form1[i].set (kFormantHz[i], 2.2, sr);
+            dbl3400a.set (3400.0, 2.0, sr); dbl3400b.set (3400.0, 2.0, sr);
+            dbl4800a.set (4800.0, 2.0, sr); dbl4800b.set (4800.0, 2.0, sr);
             strHP.setLP (90.0, sr);
             strLP.setLP (7000.0, sr);
         }
@@ -301,6 +335,7 @@ private:
             for (auto& f : fl1) f.reset();
             for (auto& f : fl2) f.reset();
             for (auto& f : form1) f.reset();
+            dbl3400a.reset(); dbl3400b.reset(); dbl4800a.reset(); dbl4800b.reset();
             strHP.reset(); strLP.reset();
             clearInputs();
         }
@@ -308,7 +343,7 @@ private:
         {
             for (auto& f : flute) f = 0.0f;
             for (auto& f : form) f = 0.0f;
-            str = 0.0f;
+            str = 0.0f; dblr[0] = dblr[1] = 0.0f;
         }
         float process() noexcept
         {
@@ -317,12 +352,17 @@ private:
                 if (flute[i] != 0.0f || fl1[i].ic2 != 0.0f) y += fl2[i].lp (fl1[i].lp (flute[i]));
             for (int i = 0; i < kNumFormants; ++i)
                 if (form[i] != 0.0f || form1[i].ic2 != 0.0f) y += form1[i].lp (form[i]);
-            y += strLP.lp (strHP.hp (str));
+            // doubler coils: two tuned stages each, which pass the V1 second harmonic and
+            // attenuate its fundamental
+            const float d = dbl3400b.bp (dbl3400a.bp (dblr[0])) + dbl4800b.bp (dbl4800a.bp (dblr[1]));
+            y += strLP.lp (strHP.hp (str + d * kDoublerGain));
             return y;
         }
 
-        float flute[kNumGroups] {}, form[kNumFormants] {}, str = 0.0f;
+        static constexpr float kDoublerGain = 0.55f;
+        float flute[kNumGroups] {}, form[kNumFormants] {}, str = 0.0f, dblr[2] {};
         SVF fl1[kNumGroups], fl2[kNumGroups], form1[kNumFormants];
+        SVF dbl3400a, dbl3400b, dbl4800a, dbl4800b;
         OnePole strHP, strLP;
     };
 
@@ -348,12 +388,13 @@ private:
             for (int f = 0; f < kNumFootages; ++f)
             {
                 if ((mask & (1u << f)) == 0) continue;
-                const int t = foldTone (k + kFootageOffset[f]);
-                const float s = gen.sq[t] * e;
+                const ToneMap& tm = keyMap[f][k];
                 Proj& p = proj[f];
+                if (tm.coil != NoCoil) { p.dblr[tm.coil - 1] += gen.sq[tm.tone] * e; continue; }
+                const float s = gen.sq[tm.tone] * e;
                 p.sq += s;
-                p.st += gen.st[t] * e;
-                p.grp[groupOf (t)] += s;
+                p.st += gen.st[tm.tone] * e;
+                p.grp[groupOf (tm.tone)] += s;
             }
         }
     }
@@ -462,6 +503,14 @@ private:
         static constexpr float levels[3] = { 0.45f, 0.7f, 1.0f };
         return pedHP.hp (y) * 0.5f * levels[std::clamp (settings.pedLevel, 0, 2)];
     }
+
+    struct KeyMapTable
+    {
+        KeyMapTable() { for (int f = 0; f < kNumFootages; ++f) for (int k = 0; k < kNumKeys; ++k) m[f][k] = mapFootage (k, (Footage) f); }
+        const ToneMap* operator[] (int f) const { return m[f]; }
+        ToneMap m[kNumFootages][kNumKeys] {};
+    };
+    const KeyMapTable keyMap;
 
     double sr = 48000.0;
     ToneGenerator gen;
