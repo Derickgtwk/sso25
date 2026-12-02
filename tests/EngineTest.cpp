@@ -80,20 +80,21 @@ int main (int argc, char** argv)
         CHECK (std::fabs (f12 - 130.81) < 0.1, "tone 12 (C3) = %.3f Hz (130.81 expected)", f12);
         CHECK (std::fabs (f60 - 2093.0) < 0.5, "tone 60 (C7) = %.2f Hz (2093.0 expected)", f60);
 
-        // locking: every edge of C2 must coincide (within one sample) with an edge of C3,
-        // because C2 is the next flip-flop down from C3
-        int mismatched = 0;
-        auto flip = [] (const std::vector<float>& v, size_t i) { return i > 0 && i < v.size() && ((v[i - 1] > 0) != (v[i] > 0)); };
+        // locking: C2 is the next flip-flop down from C3 and toggles on its falls, so every fall
+        // of C2 must coincide (within one sample) with a fall of C3
+        int mismatched = 0, falls = 0;
+        auto fall = [] (const std::vector<float>& v, size_t i) { return i > 0 && i < v.size() && v[i - 1] > 0 && v[i] <= 0; };
         for (size_t i = 2; i + 2 < t0.size(); ++i)
-            if (flip (t0, i) && ! (flip (t12, i - 1) || flip (t12, i) || flip (t12, i + 1))) ++mismatched;
-        CHECK (mismatched == 0, "C2 edges coincide with C3 edges (octave-locked dividers), %d mismatches", mismatched);
+            if (fall (t0, i)) { ++falls; if (! (fall (t12, i - 1) || fall (t12, i) || fall (t12, i + 1))) ++mismatched; }
+        CHECK (falls > 60 && mismatched == 0, "C2 falls coincide with C3 falls (octave-locked dividers), %d of %d mismatched", mismatched, falls);
     }
 
-    // ------------------------------------------------ waveforms: V1 cosine-cap pulse, slow-rise divider squares
+    // ------------------------------------------------ waveforms: V1 cosine-cap pulse, slow-rise divider wave
     {
         ToneGenerator g; g.prepare (SR);
         std::vector<float> v1, dv; v1.reserve ((size_t) SR); dv.reserve ((size_t) SR);
-        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); v1.push_back (g.sq[60]); dv.push_back (g.sq[48]); }
+        std::vector<float> bass; bass.reserve ((size_t) SR);
+        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); v1.push_back (g.sq[60]); dv.push_back (g.sq[48]); bass.push_back (g.sq[0]); }
         auto amp = [] (const std::vector<float>& x, double f)
         {
             const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
@@ -107,8 +108,23 @@ int main (int argc, char** argv)
         const double r15 = amp (v1, 5 * c7) / amp (v1, c7);
         std::printf ("info: V1 C7 h5/h1 %.3f\n", r15);
         CHECK (r15 < 0.08, "V1 class-C cosine cap: upper harmonics fall off (h5/h1 %.3f, the old 30 %% pulse had 0.16)", r15);
-        CHECK (r2 < 0.5 * r1 && r2 > 0.001, "dividers have few even harmonics (slow rise adds a little)");
-        CHECK (r3 > 0.2, "dividers keep the odd harmonics of a square");
+        const double r4 = amp (dv, 4 * c6) / amp (dv, c6);
+        std::printf ("info: divider C6 h4/h1 %.3f\n", r4);
+        CHECK (r2 > 0.06 && r2 < 0.10 && r4 > 0.07 && r4 < 0.13, "dividers: even harmonics of the owner's shape (h2 about -22 dB, h4 about -20 dB)");
+        CHECK (r3 > 0.2, "dividers keep strong odd harmonics");
+        double mean = 0; for (float v : dv) mean += v; mean /= (double) dv.size();
+        CHECK (std::fabs (mean) < 0.002, "divider wave has no DC (mean %.4f)", mean);
+
+        // inherited asymmetry: C2 is the fifth divider, more symmetric than C6 but not square
+        const double c2 = 65.406;
+        const double b2 = amp (bass, 2 * c2) / amp (bass, c2), b3 = amp (bass, 3 * c2) / amp (bass, c2), b4 = amp (bass, 4 * c2) / amp (bass, c2);
+        std::printf ("info: divider C2 h2/h1 %.3f, h3/h1 %.3f, h4/h1 %.3f\n", b2, b3, b4);
+        CHECK (b2 < 0.6 * r2 && b4 < 0.6 * r4, "lower dividers inherit less asymmetry: C2 has weaker even harmonics than C6");
+        CHECK (b2 > 0.02 && b4 > 0.02, "C2 keeps even harmonics (h2 about -30 dB; the old square divider had -44 dB)");
+        CHECK (b3 > 3.0 * std::max (b2, b4) && r3 > 2.0 * std::max (r2, r4), "the third harmonic stays in front of the second and fourth");
+        const size_t whole = (size_t) std::lround (65.0 * SR / c2); // 65 whole cycles, so a part cycle does not count as DC
+        double bmean = 0; for (size_t i = 0; i < whole; ++i) bmean += bass[i]; bmean /= (double) whole;
+        CHECK (std::fabs (bmean) < 0.002, "C2 divider wave has no DC (mean %.4f)", bmean);
     }
 
     // ------------------------------------------------ foldback and doubler coils
@@ -296,8 +312,8 @@ int main (int argc, char** argv)
             CHECK (amp (880.0) > 0.3 * amp (440.0), "String 8' carries the 4' collector (strong 2nd harmonic)");
         }
 
-        // No voice is a sawtooth: a reed takes the raw divider tone, so a single-footage voice has
-        // almost no second harmonic (a sawtooth has half the fundamental there).
+        // No voice is a sawtooth: a reed takes the raw divider tone, whose even harmonics are weak
+        // (h4 about -20 dB; a sawtooth has a quarter of the fundamental there, -12 dB).
         {
             Engine e; e.prepare (SR); Settings st; st.voice[kVoiceGreatBase + 6] = 1.0f; e.setSettings (st); // Great Trombone 8'
             const int C3 = 48 - kBaseMidi;
@@ -308,7 +324,7 @@ int main (int argc, char** argv)
                                         for (float v : y) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
             const double r2 = amp (2 * 130.81) / amp (130.81), r3 = amp (3 * 130.81) / amp (130.81), r4 = amp (4 * 130.81) / amp (130.81);
             std::printf ("info: Great Trombone 8' on C3: h2/h1 %.3f (4' collector), h3/h1 %.3f, h4/h1 %.3f\n", r2, r3, r4);
-            CHECK (r4 < 0.05 && r3 > 0.15, "Great Trombone 8' is filtered divider squares (8' + 4'), not a sawtooth (h4/h1 would be 0.25)");
+            CHECK (r4 < 0.15 && r3 > 0.15, "Great Trombone 8' is filtered divider tones (8' + 4'), not a sawtooth (h4/h1 would be 0.25)");
             CHECK (r2 > 0.05, "Great Trombone 8' has its 4' collector (voice chart: 4' coll. to 600)");
 
             // groups 6-7 (B5..C7) take only the 8' on 1200, no 4' (owner, 2026-12-02)
