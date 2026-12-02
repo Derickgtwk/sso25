@@ -54,6 +54,10 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - **Pedal**: 25 pedais, monofônico com prioridade para a nota mais grave, divisores próprios
   (V81..V83) a partir do gerador, filtro de 150 Hz, Bourdon 16' e String Bass 8'.
 - **Vibrato e Glide** modulam só os osciladores mestres; tudo o que deriva deles segue junto.
+- O Glide segue o desenho 6: a chave puxa a linha do vibrato. No modo CONT a afinação volta com
+  constante de tempo de 0,25 s se o vibrato estiver ligado (o capacitor de 10 µF do vibrato fica
+  na linha) e quase na hora se estiver desligado. No modo AUTO a volta começa logo, com o
+  capacitor de 10 µF do glide carregando (0,35 s), mesmo com a chave presa.
 - Saída: tabs de volume, Brilliance, pedal de expressão com o reforço de graves, saturação suave do
   amplificador valvulado.
 
@@ -62,7 +66,7 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - Tabela de vozes do manual (Dwg. 1, Fig. B): Trumpet, Oboe, Sax, Trombone 16', Cello, Strings,
   Clarinet e as flautas do Swell seguem a tabela. No Great seguem a tabela Melodia, Diapason, Viola,
   Cornet, Trombone, French Horn, Flute 4' e String 4' (alguns tabs ligam só certos grupos de
-  teclas, como o Trombone 8': grupos 1–5 do 8' no 850 e 6–7 no 1200), e também Clarinet (8' no
+  teclas, como o Trombone 8': grupos 1–5 com o 8' no 850 e o 4' no 600, grupos 6–7 só com o 8' no 1200), e também Clarinet (8' no
   1200), English Horn e Vox Humana. Esses dois têm a mesma linha na tabela (4' e 8' no 1700), então
   soam iguais. O Accomp do Great e todos os ganhos ainda são de ouvido. Tabela editável:
   "Lowrey Tab Voicing".
