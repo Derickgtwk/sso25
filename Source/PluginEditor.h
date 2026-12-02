@@ -34,8 +34,7 @@ public:
 
 private:
     void paintTablet (juce::Graphics&, int mode);    // stop rows: long thin tablets
-    void paintTilt (juce::Graphics&, bool on);        // plain rocker (chunky)
-    void paintSeesaw (juce::Graphics&, int pressed); // -1 level, 0 upper half in, 1 lower half in
+    void paintRocker (juce::Graphics&, int mode);     // rocker rows: 0 upper end in, 1 lower end in
     void paintLabel (juce::Graphics&, juce::Rectangle<float> face, int state);
 
     const lowrey::TabDef& def;

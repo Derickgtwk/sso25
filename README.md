@@ -134,8 +134,10 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - Botão direito (Ctrl-clique no Mac) num tab ou controle abre o MIDI Learn e o menu da DAW, sem
   mexer no tab.
 - Visual: madeira gerada por ruído (veio reto de teca, poros, verniz), painéis pretos com
-  parafusos, tabs de plástico que afundam e inclinam quando ligados, rockers em gangorra, letreiro
-  em Liberation Sans (licença OFL, `Resources/fonts/OFL.txt`).
+  parafusos, tabs de plástico que inclinam quando ligados, letreiro em Liberation Sans (licença
+  OFL, `Resources/fonts/OFL.txt`). Os rocker tabs (Vibrato - Glide e Controls) são o mesmo tablete
+  fino e brilhante dos tabs, só que mais curto e articulado no meio: sempre há uma ponta afundada,
+  mais estreita e na sombra, e a outra fica para fora e mostra a borda do plástico.
 
 ## Compilar
 
