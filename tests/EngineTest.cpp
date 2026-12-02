@@ -88,7 +88,7 @@ int main (int argc, char** argv)
         CHECK (mismatched == 0, "C2 edges coincide with C3 edges (octave-locked dividers), %d mismatches", mismatched);
     }
 
-    // ------------------------------------------------ waveforms: V1 smoothed pulse, slow-rise divider squares
+    // ------------------------------------------------ waveforms: V1 cosine-cap pulse, slow-rise divider squares
     {
         ToneGenerator g; g.prepare (SR);
         std::vector<float> v1, dv; v1.reserve ((size_t) SR); dv.reserve ((size_t) SR);
@@ -103,6 +103,9 @@ int main (int argc, char** argv)
         const double r1 = amp (v1, 2 * c7) / amp (v1, c7), r2 = amp (dv, 2 * c6) / amp (dv, c6), r3 = amp (dv, 3 * c6) / amp (dv, c6);
         std::printf ("info: V1 C7 h2/h1 %.3f; divider C6 h2/h1 %.3f, h3/h1 %.3f\n", r1, r2, r3);
         CHECK (r1 > 0.3, "V1 pulse carries a strong second harmonic (for the DBLR)");
+        const double r15 = amp (v1, 5 * c7) / amp (v1, c7);
+        std::printf ("info: V1 C7 h5/h1 %.3f\n", r15);
+        CHECK (r15 < 0.08, "V1 class-C cosine cap: upper harmonics fall off (h5/h1 %.3f, the old 30 %% pulse had 0.16)", r15);
         CHECK (r2 < 0.5 * r1 && r2 > 0.001, "dividers have few even harmonics (slow rise adds a little)");
         CHECK (r3 > 0.2, "dividers keep the odd harmonics of a square");
     }

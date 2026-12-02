@@ -17,11 +17,15 @@
 // masters only (as the real organ does, through the 6KM8 diode in the oscillator tank),
 // and every divided tone follows automatically.
 //
-// Waveforms (owner, 2026-12-01):
-//  - V1 masters: a smoothed pulse. Duty kV1Duty (< 50 %) gives it more even harmonics than
-//    the dividers, and a one-pole low-pass at kV1SmoothHarm times the fundamental rounds it.
-//    Its second harmonic is what the doubler coils (DBLR, 3400 and 4800 cycles) extract to
-//    play the octave above the top of the generator (see LowreyEngine.h).
+// Waveforms (owner, 2026-12-01; V1 shape from the generator schematics, Drawing 2A):
+//  - V1 masters: a smoothed pulse with more even harmonics than the dividers. The 6KM8 is a
+//    diode plus a three-anode tetrode, wired as an electron-coupled Hartley oscillator: the
+//    screen grid is the oscillator anode (22K load, it gives the drive signal to the first
+//    divider) and the three plates are the tone outputs. Grid-leak bias runs the tube in
+//    class C, so the plates draw current only around the top of each cycle: the tone is a
+//    cosine cap (the part of a cosine above a threshold) lasting kV1ConductionDeg of the
+//    360 degree cycle. Its second harmonic is what the doubler coils (DBLR, 3400 and 4800
+//    cycles) extract to play the octave above the top of the generator (see LowreyEngine.h).
 //  - Dividers: almost square (PolyBLEP band-limited), but the rising edge of a tube
 //    multivibrator is not instantaneous: it rises with time constant kRiseTau, while the
 //    falling edge stays fast.
@@ -45,12 +49,22 @@ inline float polyBlep (double t, double dt) noexcept
     return 0.0f;
 }
 
+// Band-limiting residual for a corner (a jump in slope of one unit per sample) at phase 0.
+inline double polyBlamp (double t, double dt) noexcept
+{
+    if (t < dt)       { t = 1.0 - t / dt;         return t * t * t / 6.0; }
+    if (t > 1.0 - dt) { t = 1.0 + (t - 1.0) / dt; return t * t * t / 6.0; }
+    return 0.0;
+}
+
 class ToneGenerator
 {
 public:
-    static constexpr double kV1Duty        = 0.30;   // V1 pulse duty cycle (0.5 would be a square)
-    static constexpr double kV1SmoothHarm  = 4.0;    // V1 smoothing low-pass, in multiples of its fundamental
-    static constexpr double kRiseTau       = 30.0e-6; // divider rising edge time constant, seconds
+    // V1 plate current flows for this part of the cycle. 155 degrees keeps the second and
+    // third harmonics where the earlier 30 % pulse had them (h2 -5.3 dB, h3 -19 dB), so the
+    // DBLR coils play as before, while the 4th..10th harmonics come out 4 to 15 dB lower.
+    static constexpr double kV1ConductionDeg = 155.0;
+    static constexpr double kRiseTau         = 30.0e-6; // divider rising edge time constant, seconds
 
     ToneGenerator()
     {
@@ -100,12 +114,9 @@ public:
             if (phase[fam] >= 1.0) { phase[fam] -= 1.0; ++counter[fam]; }
         }
 
-        // V1: smoothed pulse
+        // V1: class-C plate current pulse
         for (int fam = 0; fam < 12; ++fam)
-        {
-            const double a = 1.0 - std::exp (-6.283185307179586 * kV1SmoothHarm * incNow[fam]);
-            v1z[fam] += (float) a * (pulseAt (fam) - v1z[fam]);
-        }
+            v1z[fam] = pulseAt (fam);
 
         // dividers: square with a slow rising edge (rise follows a one-pole, fall is immediate)
         for (int i = 0; i < kNumTones; ++i)
@@ -125,20 +136,24 @@ public:
         return n <= 0 ? v1z[fam] * kV1Gain : toneAt (fam, n);
     }
 
-    float sq[kNumTones] {}; // raw tone: slow-rise square from the dividers, smoothed pulse from the V1 masters
+    float sq[kNumTones] {}; // raw tone: slow-rise square from the dividers, cosine-cap pulse from the V1 masters
 
 private:
-    static constexpr float kV1Gain = 0.7f;
+    // Same RMS as the earlier smoothed 30 % pulse (0.7 x its +-1 levels), so the voicing gains stay valid.
+    static constexpr float kV1Gain = 1.53f;
 
-    // V1 pulse, zero mean, band-limited (PolyBLEP on both edges)
+    // V1 pulse: cosine cap of peak 1 from phase 0 to phase d (d = conduction / 360), zero mean.
+    // The pulse has no jumps, only two corners (its slope steps up by capSlope at both ends), which
+    // PolyBLAMP band-limits.
+    static constexpr double kPi = 3.141592653589793;
+    static constexpr double kD = kV1ConductionDeg / 360.0;
     float pulseAt (int fam) const noexcept
     {
         const double ph = phase[fam], dt = incNow[fam];
-        double ph2 = ph - kV1Duty; if (ph2 < 0.0) ph2 += 1.0;
-        float v = ph < kV1Duty ? 1.0f : -1.0f;
-        v += polyBlep (ph, dt);
-        v -= polyBlep (ph2, dt);
-        return v - (float) (2.0 * kV1Duty - 1.0);
+        double v = ph < kD ? (std::cos (2.0 * kPi * (ph - 0.5 * kD)) - capCos) * capScale : 0.0;
+        double ph2 = ph - kD; if (ph2 < 0.0) ph2 += 1.0;
+        v += capSlope * dt * (polyBlamp (ph, dt) + polyBlamp (ph2, dt));
+        return (float) (v - capMean);
     }
 
     // divider stage n >= 1: band-limited square
@@ -154,6 +169,12 @@ private:
         v -= polyBlep (ph2, dt);
         return v;
     }
+
+    // cosine cap constants: threshold, 1/(1 - threshold) for a peak of 1, corner slope step, mean
+    static inline const double capCos   = std::cos (kPi * kD);
+    static inline const double capScale = 1.0 / (1.0 - capCos);
+    static inline const double capSlope = 2.0 * kPi * std::sin (kPi * kD) * capScale; // per unit of phase
+    static inline const double capMean  = (std::sin (kPi * kD) / kPi - kD * capCos) * capScale;
 
     double sr = 48000.0;
     float riseCoef = 1.0f;

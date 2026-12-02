@@ -8,8 +8,10 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - **Gerador de tons**: 12 osciladores mestres (V1, Hartley) e uma cadeia de divisores flip-flop
   (Eccles-Jordan). As famílias C a E têm 6 estágios e F a B têm 5, como no órgão, então o banco tem
   **65 tons brutos** (C2 65,4 Hz até E7 2637 Hz), **sempre soando**. Os V1 (F6..E7) dão um pulso
-  suavizado, com mais harmônicos pares que os divisores; os divisores são quase quadrados, com a
-  subida lenta do multivibrador valvulado (anti-aliasing PolyBLEP).
+  arredondado, com mais harmônicos pares que os divisores. O 6KM8 é um tetrodo de três placas com
+  diodo, ligado como oscilador acoplado por elétrons em classe C, então a corrente de placa é uma
+  "tampa de cosseno" de 155° por ciclo (esquemático do gerador, Drawing 2A). Os divisores são
+  quase quadrados, com a subida lenta do multivibrador valvulado (anti-aliasing PolyBLEP/BLAMP).
   Cada divisor é um bit de um contador, então todas as oitavas ficam travadas no mestre.
 - **Teclas e tabs só fazem keying e filtragem**. Nada é alocado por nota nem por tab, então a
   polifonia é ilimitada: as 61 teclas dos dois manuais com todos os tabs ligados custam o mesmo.
