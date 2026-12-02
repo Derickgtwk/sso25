@@ -30,10 +30,6 @@
 //    multivibrator is not instantaneous: it rises with time constant kRiseTau, while the
 //    falling edge stays fast.
 //
-// Tuning: each V1 has its own slug-tuned coil and was tuned by hand, so the twelve masters
-// carry small fixed errors (kMasterCents, at most 1.5 cent). Every octave of a family is
-// locked to its master, so octaves stay pure while chords beat slowly, as on the real organ.
-//
 // All 65 tones run all the time; keys and tabs only switch and filter them. Every voice is made
 // from these raw tones and the filters: there is no other waveform (owner, 2026-12-02).
 
@@ -70,9 +66,6 @@ public:
     static constexpr double kV1ConductionDeg = 155.0;
     static constexpr double kRiseTau         = 30.0e-6; // divider rising edge time constant, seconds
 
-    // Fixed tuning error of each master, in cents, C..B. A is the reference the tuner set first.
-    static constexpr double kMasterCents[12] = { +0.8, -1.2, +0.3, +1.5, -0.6, -1.4, +1.0, -0.2, +0.6, 0.0, -0.9, +1.1 };
-
     ToneGenerator()
     {
         for (int fam = 0; fam < 12; ++fam)
@@ -108,10 +101,7 @@ public:
 
     void setTuneCents (double cents) { tuneMul = std::pow (2.0, cents / 1200.0); }
 
-    double masterHz (int fam) const
-    {
-        return 440.0 * std::pow (2.0, (masterMidi[fam] - 69) / 12.0 + kMasterCents[fam] / 1200.0) * tuneMul;
-    }
+    double masterHz (int fam) const { return 440.0 * std::pow (2.0, (masterMidi[fam] - 69) / 12.0) * tuneMul; }
 
     // Advance one sample. pitchMul carries vibrato and glide (applied to all masters).
     void tick (double pitchMul) noexcept

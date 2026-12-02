@@ -13,8 +13,6 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   "tampa de cosseno" de 155° por ciclo (esquemático do gerador, Drawing 2A). Os divisores são
   quase quadrados, com a subida lenta do multivibrador valvulado (anti-aliasing PolyBLEP/BLAMP).
   Cada divisor é um bit de um contador, então todas as oitavas ficam travadas no mestre.
-  Cada V1 tem a própria bobina afinada à mão, então os 12 mestres têm um erro fixo pequeno (até
-  ±1,5 cent, o Lá é a referência). As oitavas continuam puras e os acordes batem devagar.
 - **Teclas e tabs só fazem keying e filtragem**. Nada é alocado por nota nem por tab, então a
   polifonia é ilimitada: as 61 teclas dos dois manuais com todos os tabs ligados custam o mesmo.
 - **Footages**: a tecla k toca o tom `k + deslocamento` do banco (16' = -12, 4' = +12, 2' = +24,
