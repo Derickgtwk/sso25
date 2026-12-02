@@ -11,9 +11,14 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI gui;
     const juce::File out (argc > 1 ? juce::String (argv[1]) : juce::File::getCurrentWorkingDirectory().getFullPathName());
 
+    // user presets go to a scratch folder, never to the Documents folder
+    const auto presetDir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lowrey-preset-test");
+    presetDir.deleteRecursively();
+
     LowreyAudioProcessor proc;
+    proc.setUserPresetFolder (presetDir);
     proc.prepareToPlay (48000.0, 512);
-    proc.recallPreset (3);
+    proc.loadPreset (2);
     {
         std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
         auto* le = dynamic_cast<LowreyAudioProcessorEditor*> (ed.get());
@@ -38,19 +43,18 @@ int main (int argc, char** argv)
         if (ed->getWidth() != juce::roundToInt ((float) base.x * 1.5f) || std::abs (proc.getUiScale() - 1.5f) > 0.01f)
         { std::printf ("FAIL scale: %d x %d, stored %.2f\n", ed->getWidth(), ed->getHeight(), proc.getUiScale()); return 1; }
         save ("gui_150.png", 1.0f);
-        proc.recallPreset (2);
+        proc.loadPreset (1);
         save ("gui_full.png", 1.0f);
         le->setScale (1.0f);
 
-        // keys: 5 recalls memory 5, S then 8 stores into memory 8, 0 cancels
-        le->keyPressed (juce::KeyPress ('5'));
-        if (proc.getCurrentPreset() != 5) { std::printf ("FAIL key 5\n"); return 1; }
-        le->keyPressed (juce::KeyPress ('s'));
-        le->keyPressed (juce::KeyPress ('8'));
-        if (proc.getCurrentPreset() != 8 || proc.getPreset (8).values != proc.getPreset (5).values) { std::printf ("FAIL key S + 8\n"); return 1; }
-        le->keyPressed (juce::KeyPress ('0'));
-        if (proc.getCurrentPreset() != 0) { std::printf ("FAIL key 0\n"); return 1; }
-        proc.recallPreset (3);
+        // the arrow keys step through the list and wrap round
+        proc.loadPreset (0);
+        le->keyPressed (juce::KeyPress (juce::KeyPress::rightKey));
+        if (proc.getPresetIndex() != 1) { std::printf ("FAIL right arrow\n"); return 1; }
+        le->keyPressed (juce::KeyPress (juce::KeyPress::leftKey));
+        le->keyPressed (juce::KeyPress (juce::KeyPress::leftKey));
+        if (proc.getPresetIndex() != LowreyAudioProcessor::kNumFactoryPresets - 1) { std::printf ("FAIL left arrow wrap\n"); return 1; }
+        proc.loadPreset (2);
     }
     // a reopened editor comes back at the stored size
     proc.setUiScale (1.25f);
@@ -83,20 +87,20 @@ int main (int argc, char** argv)
     if (bigPeak <= 0.0f || ! std::isfinite (bigPeak)) return 1;
     if (peak <= 0.01f) return 1;
 
-    // every memory is filled, names only real parameters, sounds, and is in the host's program list
+    // every factory preset names only real parameters, sounds, and is in the host's program list
     const auto ids = LowreyAudioProcessor::registrationParamIDs();
-    if (proc.getNumPrograms() != LowreyAudioProcessor::kNumPresets) { std::printf ("FAIL program count\n"); return 1; }
-    for (int n = 1; n <= LowreyAudioProcessor::kNumPresets; ++n)
+    if (proc.getNumPrograms() != LowreyAudioProcessor::kNumFactoryPresets) { std::printf ("FAIL program count\n"); return 1; }
+    for (int n = 0; n < LowreyAudioProcessor::kNumFactoryPresets; ++n)
     {
-        const auto& pr = proc.getPreset (n);
-        if (! pr.used) { std::printf ("FAIL memory %d empty\n", n); return 1; }
-        for (auto& [id, v] : pr.values)
-            if (! ids.contains (id)) { std::printf ("FAIL memory %d names unknown tab %s\n", n, id.toRawUTF8()); return 1; }
+        for (auto& [id, v] : proc.getFactoryPreset (n))
+            if (! ids.contains (id)) { std::printf ("FAIL preset %d names unknown tab %s\n", n, id.toRawUTF8()); return 1; }
 
         LowreyAudioProcessor p;
+        p.setUserPresetFolder (presetDir);
         p.prepareToPlay (48000.0, 512);
-        p.setCurrentProgram (n - 1);
-        if (p.getCurrentProgram() != n - 1) { std::printf ("FAIL setCurrentProgram %d\n", n - 1); return 1; }
+        p.setCurrentProgram (n);
+        if (p.getCurrentProgram() != n || p.getPresetName() != p.getProgramName (n) || p.isPresetModified())
+        { std::printf ("FAIL setCurrentProgram %d\n", n); return 1; }
         float pk = 0.0f;
         for (int b = 0; b < 40; ++b)
         {
@@ -107,12 +111,103 @@ int main (int argc, char** argv)
             p.processBlock (o, midi);
             pk = juce::jmax (pk, o.getMagnitude (0, 0, 512));
         }
-        std::printf ("memory %d \"%s\" peak %.3f\n", n, p.getProgramName (n - 1).toRawUTF8(), pk);
-        if (pk <= 0.01f || ! std::isfinite (pk)) { std::printf ("FAIL memory %d silent\n", n); return 1; }
+        std::printf ("preset %d \"%s\" peak %.3f\n", n + 1, p.getProgramName (n).toRawUTF8(), pk);
+        if (pk <= 0.01f || ! std::isfinite (pk)) { std::printf ("FAIL preset %d silent\n", n + 1); return 1; }
     }
-    proc.storePreset (8);
-    proc.changeProgramName (7, "My Registration");
-    if (proc.getProgramName (7) != "8 My Registration" || proc.getCurrentProgram() != 7) { std::printf ("FAIL store/rename\n"); return 1; }
+
+    // ---------------------------------------------------------------- preset files (.fxp)
+    {
+        auto plain = [&proc] (const char* id) { auto* p = proc.apvts.getParameter (id); return p->convertFrom0to1 (p->getValue()); };
+        auto flip = [&proc] (const char* id, float v) { proc.apvts.getParameter (id)->setValueNotifyingHost (v); };
+
+        proc.loadPreset (2); // Trumpet + AOC
+        if (proc.isPresetModified() || proc.getPresetName() != "Trumpet + AOC") { std::printf ("FAIL load factory preset\n"); return 1; }
+        flip ("sw_flute8", 1.0f);
+        if (! proc.isPresetModified()) { std::printf ("FAIL modified mark\n"); return 1; }
+
+        juce::String error;
+        const auto file = presetDir.getChildFile ("My Registration.fxp");
+        if (! proc.savePresetFile (file, error) || proc.isPresetModified() || proc.getPresetName() != "My Registration")
+        { std::printf ("FAIL save: %s\n", error.toRawUTF8()); return 1; }
+        juce::MemoryBlock bytes;
+        file.loadFileAsData (bytes);
+        juce::MemoryInputStream in (bytes, false);
+        const int magic = in.readIntBigEndian(); in.readIntBigEndian();
+        const int kind = in.readIntBigEndian(); in.readIntBigEndian();
+        const int fxId = in.readIntBigEndian();
+        if (magic != fxp::fourCC ("CcnK") || kind != fxp::fourCC ("FPCh") || fxId != fxp::fourCC ("Lfst"))
+        { std::printf ("FAIL fxp header\n"); return 1; }
+        if (proc.getPresetList().size() != (size_t) LowreyAudioProcessor::kNumFactoryPresets + 1
+            || proc.getPresetIndex() != LowreyAudioProcessor::kNumFactoryPresets)
+        { std::printf ("FAIL user preset not listed\n"); return 1; }
+
+        proc.initPreset();
+        if (plain ("sw_flute8") != 0.0f || plain ("sw_trumpet8") != 0.0f || plain (kParamPedLevel) != 1.0f) { std::printf ("FAIL init\n"); return 1; }
+        if (! proc.loadPresetFile (file, error) || plain ("sw_flute8") != 1.0f || plain ("sw_trumpet8") != 1.0f
+            || plain ("aoc_on") != 1.0f || proc.isPresetModified())
+        { std::printf ("FAIL load fxp: %s\n", error.toRawUTF8()); return 1; }
+
+        // a subfolder becomes a submenu; the arrows run through factory then user presets
+        presetDir.getChildFile ("Gospel").createDirectory();
+        file.copyFileTo (presetDir.getChildFile ("Gospel/Sunday.fxp"));
+        proc.refreshPresetList();
+        const auto& list = proc.getPresetList();
+        if (list.size() != (size_t) LowreyAudioProcessor::kNumFactoryPresets + 2 || list.back().folder != "Gospel" || list.back().name != "Sunday")
+        { std::printf ("FAIL subfolder listing\n"); return 1; }
+        proc.loadPreset (LowreyAudioProcessor::kNumFactoryPresets);
+        proc.stepPreset (1);
+        if (proc.getPresetName() != "Sunday") { std::printf ("FAIL step into the subfolder\n"); return 1; }
+        proc.stepPreset (1);
+        if (proc.getPresetIndex() != 0) { std::printf ("FAIL wrap to the first factory preset\n"); return 1; }
+
+        // Program Change n picks entry n of the list (factory presets first)
+        {
+            juce::MidiBuffer midi;
+            midi.addEvent (juce::MidiMessage::programChange (1, LowreyAudioProcessor::kNumFactoryPresets), 0);
+            juce::AudioBuffer<float> o (2, 64);
+            proc.processBlock (o, midi);
+            proc.applyPendingProgramChange();
+            if (proc.getPresetName() != "My Registration") { std::printf ("FAIL program change to a user preset\n"); return 1; }
+        }
+
+        // a float program ('FxCk', one value per parameter) loads too
+        std::vector<float> values;
+        for (auto* prm : proc.getParameters()) values.push_back (prm->getValue());
+        values[(size_t) proc.paramIndex ("sw_cello16")] = 1.0f;
+        const auto fxck = fxp::writeParamProgram (fxp::fourCC ("Lfst"), 1, "Cello", values);
+        presetDir.getChildFile ("cello.fxp").replaceWithData (fxck.getData(), fxck.getSize());
+        if (! proc.loadPresetFile (presetDir.getChildFile ("cello.fxp"), error) || plain ("sw_cello16") != 1.0f)
+        { std::printf ("FAIL FxCk program: %s\n", error.toRawUTF8()); return 1; }
+
+        // another plugin's preset and a bank are refused, and nothing changes
+        const auto other = fxp::writeParamProgram (fxp::fourCC ("Abcd"), 1, "Other", values);
+        presetDir.getChildFile ("other.fxp").replaceWithData (other.getData(), other.getSize());
+        if (proc.loadPresetFile (presetDir.getChildFile ("other.fxp"), error)) { std::printf ("FAIL other plugin's preset accepted\n"); return 1; }
+        std::printf ("refused: %s\n", error.toRawUTF8());
+        auto bank = fxck;
+        static_cast<char*> (bank.getData())[8] = 'F'; static_cast<char*> (bank.getData())[9] = 'x';
+        static_cast<char*> (bank.getData())[10] = 'B'; static_cast<char*> (bank.getData())[11] = 'k';
+        presetDir.getChildFile ("bank.fxp").replaceWithData (bank.getData(), bank.getSize());
+        if (proc.loadPresetFile (presetDir.getChildFile ("bank.fxp"), error)) { std::printf ("FAIL bank accepted\n"); return 1; }
+        std::printf ("refused: %s\n", error.toRawUTF8());
+
+        // the project keeps which preset is current and whether it was changed
+        proc.loadPresetFile (file, error);
+        flip ("sw_oboe8", 1.0f);
+        juce::MemoryBlock st;
+        proc.getStateInformation (st);
+        LowreyAudioProcessor q;
+        q.setUserPresetFolder (presetDir);
+        q.setStateInformation (st.getData(), (int) st.getSize());
+        if (q.getPresetName() != "My Registration" || ! q.isPresetModified() || q.getPresetFile() != file)
+        { std::printf ("FAIL preset in the project state\n"); return 1; }
+
+        if (! proc.deleteUserPreset (file) || file.existsAsFile() || proc.getPresetFile() != juce::File())
+        { std::printf ("FAIL delete\n"); return 1; }
+        std::printf ("presets: %d factory, .fxp save/load/FxCk ok, %d user files after delete\n",
+                     LowreyAudioProcessor::kNumFactoryPresets, (int) proc.getPresetList().size() - LowreyAudioProcessor::kNumFactoryPresets);
+        presetDir.deleteRecursively();
+    }
 
     // ---------------------------------------------------------------- parameters as the DAW sees them
     {

@@ -115,15 +115,12 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pedLevel = P (kParamPedLevel);      ap.glide = P (kParamGlide);           ap.expression = P (kParamExpression);
     ap.master = P (kParamMaster);          ap.tune = P (kParamTune);             ap.midiLayout = P (kParamMidiLayout);
 
-    const auto reg = registrationParamIDs();
     for (auto* prm : getParameters())
-    {
-        auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm);
-        paramList.push_back (r);
-        paramIsRegistration.push_back (r != nullptr && reg.contains (r->getParameterID()));
-    }
+        paramList.push_back (dynamic_cast<juce::RangedAudioParameter*> (prm));
     for (auto& m : midiMap) m = -1;
     loadFactoryPresets();
+    current.values = captureRegistration();
+    refreshPresetList();
 }
 
 bool LowreyAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -228,10 +225,7 @@ bool LowreyAudioProcessor::applyLearned (int key, int value, bool isCc, bool not
 
     if (stepped) norm = (float) juce::roundToInt (norm * (float) (steps - 1)) / (float) (steps - 1);
     if (std::abs (p->getValue() - norm) > 1.0e-6f)
-    {
         p->setValueNotifyingHost (norm);
-        if (paramIsRegistration[(size_t) (map & 0xffff)]) currentPreset = -1;
-    }
     return true;
 }
 
@@ -289,8 +283,8 @@ void LowreyAudioProcessor::handleMidi (const juce::MidiMessage& m)
     }
     else if (m.isProgramChange())
     {
-        const int p = m.getProgramChangeNumber();
-        if (p <= kNumPresets) { pendingProgram = p; triggerAsyncUpdate(); }
+        pendingProgram = m.getProgramChangeNumber(); // the list lives on the message thread
+        triggerAsyncUpdate();
     }
     else if (m.isAllNotesOff() || m.isAllSoundOff())
         engine.allNotesOff();
@@ -355,100 +349,238 @@ void LowreyAudioProcessor::loadFactoryPresets()
 {
     auto make = [this] (int n, const char* name, std::initializer_list<std::pair<const char*, float>> vals)
     {
-        Preset& p = presets[(size_t) n - 1];
-        p.name = name; p.used = true; p.values.clear();
-        for (auto& id : registrationParamIDs()) p.values[id] = 0.0f;
-        p.values[kParamPedLevel] = 1.0f;
-        for (auto& [id, v] : vals) p.values[id] = v;
+        auto& f = factory[(size_t) n];
+        f.name = name;
+        f.values.clear();
+        for (auto& [id, v] : vals) f.values[id] = v;
     };
     // The Festival has no memory pistons, so none of these come from Lowrey literature. They are
-    // starting points so that every piston does something; SET + piston overwrites any of them.
-    make (1, "Flutes",        { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 } });
-    make (2, "Full Solo",     { { "sw_flute16", 1 }, { "sw_solo16", 1 }, { "sw_trumpet8", 1 }, { "sw_string8", 1 }, { "sw_solo8", 1 },
+    // starting points; the user saves their own registrations as .fxp files.
+    make (0, "Flutes",        { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 } });
+    make (1, "Full Solo",     { { "sw_flute16", 1 }, { "sw_solo16", 1 }, { "sw_trumpet8", 1 }, { "sw_string8", 1 }, { "sw_solo8", 1 },
                                 { "sw_flute4", 1 }, { "sw_solo4", 1 }, { "sw_piccolo2", 1 }, { "sw_solo2", 1 },
                                 { "gr_accomp8", 2 }, { "gr_diapason8", 1 }, { "gr_solo8", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 },
                                 { "ped_bourdon16", 1 } });
-    make (3, "Trumpet + AOC", { { "sw_trumpet8", 1 }, { "sw_solo8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "gr_melodia8", 1 },
+    make (2, "Trumpet + AOC", { { "sw_trumpet8", 1 }, { "sw_solo8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "gr_melodia8", 1 },
                                 { "gr_viola8", 1 }, { "aoc_on", 1 }, { "vib_on", 1 }, { "glide_vibrato", 1 } });
-    make (4, "Vibra-Harp",    { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "fx_vibraharp", 1 }, { "fx_sust_on", 1 },
+    make (3, "Vibra-Harp",    { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "fx_vibraharp", 1 }, { "fx_sust_on", 1 },
                                 { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "s2g_on", 1 }, { "s2g_full", 1 }, { "vib_on", 1 } });
-    make (5, "Theatre",       { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 },
+    make (4, "Theatre",       { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 },
                                 { "sw_quint513", 1 }, { "sw_tonecolor", 1 }, { "gr_accomp8", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 },
                                 { "vib_on", 1 }, { "vib_heavy", 1 }, { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 } });
-    make (6, "Hymn",          { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_string4", 1 },
+    make (5, "Hymn",          { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_string4", 1 },
                                 { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "s2g_on", 1 },
                                 { "ped_bourdon16", 1 } });
-    make (7, "Guitar",        { { "fx_guitar", 1 }, { "gr_accomp8", 1 }, { "gr_melodia8", 1 },
+    make (6, "Guitar",        { { "fx_guitar", 1 }, { "gr_accomp8", 1 }, { "gr_melodia8", 1 },
                                 { "ped_stringbass8", 1 }, { "ped_sust_on", 1 } });
-    make (8, "Chimes",        { { "fx_chimes", 1 }, { "sw_flute8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 },
+    make (7, "Chimes",        { { "fx_chimes", 1 }, { "sw_flute8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 },
                                 { "ped_bourdon16", 1 } });
 }
 
-void LowreyAudioProcessor::recallPreset (int number)
+LowreyAudioProcessor::Registration LowreyAudioProcessor::captureRegistration() const
 {
-    auto setPlain = [this] (const juce::String& id, float plain)
-    {
-        if (auto* p = apvts.getParameter (id))
+    Registration r;
+    for (auto& id : registrationParamIDs())
+        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (id)))
+            r[id] = p->convertFrom0to1 (p->getValue());
+    return r;
+}
+
+void LowreyAudioProcessor::applyRegistration (const Registration& values)
+{
+    for (auto& id : registrationParamIDs())
+        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (id)))
         {
+            const auto it = values.find (id);
+            const float norm = it != values.end() ? p->convertTo0to1 (it->second) : p->getDefaultValue();
+            if (std::abs (p->getValue() - norm) < 1.0e-6f) continue;
             p->beginChangeGesture();
-            p->setValueNotifyingHost (p->convertTo0to1 (plain));
+            p->setValueNotifyingHost (norm);
             p->endChangeGesture();
         }
-    };
+}
 
-    if (number == 0)
-    {
-        for (auto& id : registrationParamIDs()) setPlain (id, id == kParamPedLevel ? 1.0f : 0.0f);
-        currentPreset = 0;
-        return;
-    }
-    const Preset& pr = presets[(size_t) juce::jlimit (1, kNumPresets, number) - 1];
-    if (! pr.used) return;
-    for (auto& [id, v] : pr.values) setPlain (id, v);
-    currentPreset = number;
+void LowreyAudioProcessor::setCurrent (const juce::String& name, int factoryIndex, const juce::File& file)
+{
+    current.name = name;
+    current.factory = factoryIndex;
+    current.file = file;
+    current.values = captureRegistration();
     updateHostDisplay (ChangeDetails().withProgramChanged (true));
 }
 
-void LowreyAudioProcessor::storePreset (int number)
+bool LowreyAudioProcessor::isPresetModified() const
 {
-    Preset& pr = presets[(size_t) juce::jlimit (1, kNumPresets, number) - 1];
-    pr.used = true;
-    pr.name = {};
-    pr.values.clear();
-    for (auto& id : registrationParamIDs())
-        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (id)))
-            pr.values[id] = p->convertFrom0to1 (p->getValue());
-    currentPreset = number;
-    updateHostDisplay (ChangeDetails().withProgramChanged (true));
+    const auto now = captureRegistration();
+    for (auto& [id, v] : now)
+    {
+        const auto it = current.values.find (id);
+        if (it == current.values.end() || std::abs (it->second - v) > 1.0e-4f) return true;
+    }
+    return false;
+}
+
+juce::File LowreyAudioProcessor::getUserPresetFolder() const
+{
+    if (userFolderOverride != juce::File()) return userFolderOverride;
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Lowrey Festival").getChildFile ("Presets");
+}
+
+void LowreyAudioProcessor::refreshPresetList()
+{
+    presetList.clear();
+    for (int i = 0; i < kNumFactoryPresets; ++i)
+        presetList.push_back ({ factory[(size_t) i].name, i, {}, {} });
+
+    const auto folder = getUserPresetFolder();
+    if (! folder.isDirectory()) return;
+    std::vector<PresetEntry> user;
+    for (const auto& e : juce::RangedDirectoryIterator (folder, true, "*.fxp", juce::File::findFiles))
+    {
+        const auto f = e.getFile();
+        const auto rel = f.getParentDirectory() == folder ? juce::String() : f.getParentDirectory().getRelativePathFrom (folder);
+        user.push_back ({ f.getFileNameWithoutExtension(), -1, f, rel.replaceCharacter ('\\', '/') });
+    }
+    // top-level presets first, then each subfolder; alphabetical, ignoring case
+    std::sort (user.begin(), user.end(), [] (const PresetEntry& a, const PresetEntry& b)
+    {
+        if (a.folder.isEmpty() != b.folder.isEmpty()) return a.folder.isEmpty();
+        const int c = a.folder.compareIgnoreCase (b.folder);
+        return c != 0 ? c < 0 : a.name.compareNatural (b.name) < 0;
+    });
+    presetList.insert (presetList.end(), user.begin(), user.end());
+}
+
+int LowreyAudioProcessor::getPresetIndex() const
+{
+    for (int i = 0; i < (int) presetList.size(); ++i)
+    {
+        const auto& e = presetList[(size_t) i];
+        if (e.factory >= 0 ? e.factory == current.factory : (current.file != juce::File() && e.file == current.file)) return i;
+    }
+    return -1;
+}
+
+void LowreyAudioProcessor::initPreset()
+{
+    applyRegistration ({});
+    setCurrent ("Init", -1, {});
+}
+
+bool LowreyAudioProcessor::loadPreset (int listIndex)
+{
+    if (! juce::isPositiveAndBelow (listIndex, (int) presetList.size())) return false;
+    const auto e = presetList[(size_t) listIndex];
+    if (e.factory >= 0)
+    {
+        applyRegistration (factory[(size_t) e.factory].values);
+        setCurrent (e.name, e.factory, {});
+        return true;
+    }
+    juce::String error;
+    return loadPresetFile (e.file, error);
+}
+
+void LowreyAudioProcessor::stepPreset (int delta)
+{
+    const int n = (int) presetList.size();
+    if (n == 0) return;
+    const int i = getPresetIndex();
+    loadPreset (i < 0 ? (delta > 0 ? 0 : n - 1) : ((i + delta) % n + n) % n);
+}
+
+// The chunk of our .fxp files is XML with one PARAM per tab, like the plugin state:
+//   <LowreyPreset name="..."><PARAM id="sw_flute8" value="1"/> ... </LowreyPreset>
+// A chunk holding the whole plugin state (JUCE binary XML) is read the same way, and so is a
+// float program ('FxCk', one value per parameter in the host's order).
+bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Registration& out, juce::String& error) const
+{
+    if (prog.fxId != kFxId) { error = "this preset belongs to another plugin"; return false; }
+    const auto ids = registrationParamIDs();
+    out.clear();
+    if (! prog.isChunk)
+    {
+        if (prog.params.size() != paramList.size()) { error = "the preset has " + juce::String ((int) prog.params.size()) + " parameters, not " + juce::String ((int) paramList.size()); return false; }
+        for (size_t i = 0; i < paramList.size(); ++i)
+            if (auto* p = paramList[i]; p != nullptr && ids.contains (p->getParameterID()))
+                out[p->getParameterID()] = p->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, prog.params[i]));
+        return true;
+    }
+    std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (prog.chunk.getData(), (int) prog.chunk.getSize()));
+    if (xml == nullptr) xml = juce::parseXML (prog.chunk.toString());
+    if (xml == nullptr) { error = "the preset data is damaged"; return false; }
+    for (auto* e : xml->getChildWithTagNameIterator ("PARAM"))
+    {
+        const auto id = e->getStringAttribute ("id");
+        if (ids.contains (id) && e->hasAttribute ("value")) out[id] = (float) e->getDoubleAttribute ("value");
+    }
+    if (out.empty()) { error = "the preset holds no tabs"; return false; }
+    return true;
+}
+
+bool LowreyAudioProcessor::loadPresetFile (const juce::File& file, juce::String& error)
+{
+    juce::MemoryBlock data;
+    if (! file.loadFileAsData (data)) { error = "cannot read " + file.getFileName(); return false; }
+    fxp::Program prog;
+    Registration r;
+    if (! fxp::read (data, prog, error) || ! registrationFromProgram (prog, r, error)) return false;
+    applyRegistration (r);
+    setCurrent (file.getFileNameWithoutExtension(), -1, file);
+    return true;
+}
+
+bool LowreyAudioProcessor::savePresetFile (const juce::File& target, juce::String& error)
+{
+    const auto file = target.withFileExtension ("fxp");
+    const auto name = file.getFileNameWithoutExtension();
+    if (name.isEmpty()) { error = "the preset needs a name"; return false; }
+
+    juce::XmlElement xml ("LowreyPreset");
+    xml.setAttribute ("name", name);
+    xml.setAttribute ("plugin", JucePlugin_Name);
+    xml.setAttribute ("format", 1);
+    for (auto& [id, v] : captureRegistration())
+    {
+        auto* e = xml.createNewChildElement ("PARAM");
+        e->setAttribute ("id", id);
+        e->setAttribute ("value", (double) v);
+    }
+    const auto text = xml.toString();
+    juce::MemoryBlock chunk (text.toRawUTF8(), text.getNumBytesAsUTF8());
+    const auto data = fxp::writeChunkProgram (kFxId, 1, (int) paramList.size(), name, chunk);
+
+    if (! file.getParentDirectory().createDirectory() || ! file.replaceWithData (data.getData(), data.getSize()))
+    { error = "cannot write " + file.getFullPathName(); return false; }
+    setCurrent (name, -1, file);
+    refreshPresetList();
+    return true;
+}
+
+bool LowreyAudioProcessor::deleteUserPreset (const juce::File& file)
+{
+    if (! file.existsAsFile() || ! (file.moveToTrash() || file.deleteFile())) return false;
+    if (current.file == file) { current.file = juce::File(); current.factory = -1; }
+    refreshPresetList();
+    return true;
 }
 
 void LowreyAudioProcessor::setCurrentProgram (int index)
 {
-    if (index < 0 || index >= kNumPresets || index + 1 == currentPreset.load()) return;
-    if (juce::MessageManager::existsAndIsCurrentThread()) recallPreset (index + 1);
-    else { pendingProgram = index + 1; triggerAsyncUpdate(); }
+    if (index < 0 || index >= kNumFactoryPresets || index == current.factory) return;
+    if (juce::MessageManager::existsAndIsCurrentThread()) loadPreset (index);
+    else { pendingProgram = index; triggerAsyncUpdate(); }
 }
 
 const juce::String LowreyAudioProcessor::getProgramName (int index)
 {
-    if (index < 0 || index >= kNumPresets) return {};
-    const Preset& pr = presets[(size_t) index];
-    const juce::String n (index + 1);
-    if (! pr.used) return n + " (empty)";
-    return n + " " + (pr.name.isNotEmpty() ? pr.name : juce::String ("User"));
-}
-
-void LowreyAudioProcessor::changeProgramName (int index, const juce::String& newName)
-{
-    if (index < 0 || index >= kNumPresets) return;
-    presets[(size_t) index].name = newName.trim().substring (0, 24);
-    updateHostDisplay (ChangeDetails().withProgramChanged (true));
+    return juce::isPositiveAndBelow (index, kNumFactoryPresets) ? factory[(size_t) index].name : juce::String();
 }
 
 void LowreyAudioProcessor::handleAsyncUpdate()
 {
     const int p = pendingProgram.exchange (-1);
-    if (p >= 0) recallPreset (p);
+    if (p >= 0) loadPreset (p);
 }
 
 // ---------------------------------------------------------------- state
@@ -456,18 +588,15 @@ void LowreyAudioProcessor::handleAsyncUpdate()
 void LowreyAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
-    auto presetsTree = state.getOrCreateChildWithName ("Presets", nullptr);
-    presetsTree.removeAllChildren (nullptr);
-    for (int i = 0; i < kNumPresets; ++i)
-    {
-        const auto& pr = presets[(size_t) i];
-        if (! pr.used) continue;
-        juce::ValueTree t ("Preset");
-        t.setProperty ("number", i + 1, nullptr);
-        t.setProperty ("name", pr.name, nullptr);
-        for (auto& [id, v] : pr.values) t.setProperty (juce::Identifier (id), v, nullptr);
-        presetsTree.appendChild (t, nullptr);
-    }
+    // which preset is current, and its tabs as loaded, so that the display and the "modified"
+    // mark come back with the project (the tabs themselves are the parameters above)
+    juce::ValueTree pr ("CurrentPreset");
+    pr.setProperty ("name", current.name, nullptr);
+    pr.setProperty ("factory", current.factory, nullptr);
+    if (current.file != juce::File()) pr.setProperty ("file", current.file.getFullPathName(), nullptr);
+    for (auto& [id, v] : current.values) pr.setProperty (juce::Identifier (id), v, nullptr);
+    state.removeChild (state.getChildWithName ("CurrentPreset"), nullptr);
+    state.appendChild (pr, nullptr);
     if (uiScale.load() > 0.0f) state.setProperty ("uiScale", uiScale.load(), nullptr);
 
     auto mapTree = state.getOrCreateChildWithName ("MidiMap", nullptr);
@@ -491,22 +620,9 @@ void LowreyAudioProcessor::setStateInformation (const void* data, int sizeInByte
     auto state = juce::ValueTree::fromXml (*xml);
     if (! state.hasType (apvts.state.getType())) return;
 
-    auto presetsTree = state.getChildWithName ("Presets");
-    if (presetsTree.isValid())
-    {
-        for (auto& p : presets) { p.used = false; p.values.clear(); p.name = {}; }
-        for (auto t : presetsTree)
-        {
-            const int n = (int) t.getProperty ("number");
-            if (n < 1 || n > kNumPresets) continue;
-            Preset& pr = presets[(size_t) n - 1];
-            pr.used = true;
-            pr.name = t.getProperty ("name").toString();
-            for (auto& id : registrationParamIDs())
-                if (t.hasProperty (juce::Identifier (id))) pr.values[id] = (float) t.getProperty (juce::Identifier (id));
-        }
-        state.removeChild (presetsTree, nullptr);
-    }
+    state.removeChild (state.getChildWithName ("Presets"), nullptr); // the 8 memories of older versions
+    const auto pr = state.getChildWithName ("CurrentPreset");
+    if (pr.isValid()) state.removeChild (pr, nullptr);
     // the learned controls belong to the project: a state without them has none
     clearMidiMap();
     auto mapTree = state.getChildWithName ("MidiMap");
@@ -526,6 +642,17 @@ void LowreyAudioProcessor::setStateInformation (const void* data, int sizeInByte
         state.removeProperty ("uiScale", nullptr);
     }
     apvts.replaceState (state);
+
+    if (pr.isValid())
+    {
+        current.name = pr.getProperty ("name", "Init").toString();
+        current.factory = juce::jlimit (-1, kNumFactoryPresets - 1, (int) pr.getProperty ("factory", -1));
+        current.file = pr.hasProperty ("file") ? juce::File (pr.getProperty ("file").toString()) : juce::File();
+        current.values.clear();
+        for (auto& id : registrationParamIDs())
+            if (pr.hasProperty (juce::Identifier (id))) current.values[id] = (float) pr.getProperty (juce::Identifier (id));
+    }
+    else setCurrent ("Init", -1, {}); // an older project: its tabs as they are
 }
 
 juce::AudioProcessorEditor* LowreyAudioProcessor::createEditor() { return new LowreyAudioProcessorEditor (*this); }

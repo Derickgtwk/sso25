@@ -44,7 +44,7 @@ private:
     juce::uint32 seed = 0;
 };
 
-// A piston for the memories, SET, the glide switch and the size menu.
+// A piston for the preset buttons, the glide switch and the size menu.
 // It fires on mouse down and has a small jewel lamp.
 class Piston : public juce::Component, public juce::SettableTooltipClient
 {
@@ -115,7 +115,11 @@ private:
     {
         explicit Surface (LowreyAudioProcessorEditor& e) : owner (e) { setOpaque (true); }
         void paint (juce::Graphics& g) override { owner.paintSurface (g); }
-        void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) owner.showGlobalMenu(); }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu()) owner.showGlobalMenu();
+            else if (owner.lcdArea.contains (e.getPosition())) owner.showPresetMenu (false); // the preset name opens the list
+        }
         LowreyAudioProcessorEditor& owner;
     };
 
@@ -130,8 +134,12 @@ private:
     float getPlain (const juce::String& id) const;
     juce::String lcdLine (int which) const;
     juce::StringArray lcdText() const;
-    void pressPiston (int number);
-    void toggleSet();
+    void showPresetMenu (bool fromButton);
+    void saveCurrentPreset();               // overwrites a user preset, else asks for a file
+    void savePresetAs();
+    void loadPresetFromFile();
+    void deleteCurrentPreset();
+    void presetDone (bool ok, const juce::String& what, const juce::String& error);
     void showSizeMenu();
     void showParamMenu (const juce::String& paramID);
     void showGlobalMenu();
@@ -148,11 +156,15 @@ private:
     Section swell, effects, great, vibGlide, controls;
     juce::Rectangle<int> panelUpper, panelLower, presetArea, lcdArea, brandArea, presetBox, expressionLabel, masterLabel;
 
-    std::vector<std::unique_ptr<Piston>> pistons; // 1..8, 0, SET
-    Piston glideButton { "GLIDE", Piston::Black, false };
-    Piston sizeButton  { "SIZE", Piston::Black, false };
+    Piston prevButton   { juce::String::fromUTF8 ("\xe2\x97\x84"), Piston::Ivory, false };  // left pointer
+    Piston nextButton   { juce::String::fromUTF8 ("\xe2\x96\xba"), Piston::Ivory, false };  // right pointer
+    Piston browseButton { juce::String::fromUTF8 ("BROWSE \xe2\x96\xbc"), Piston::Black, false };
+    Piston saveButton   { "SAVE", Piston::Bordo, false };
+    Piston loadButton   { "LOAD", Piston::Black, false };
+    Piston glideButton  { "GLIDE", Piston::Black, false };
+    Piston sizeButton   { "SIZE", Piston::Black, false };
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
-    bool setMode = false;
+    std::unique_ptr<juce::FileChooser> chooser;
     juce::String lcdMessage;
     juce::uint32 lcdMessageUntil = 0;     // 0 = the message stays
     bool showingLearn = false;
