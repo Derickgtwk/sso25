@@ -26,9 +26,12 @@
 //    cosine cap (the part of a cosine above a threshold) lasting kV1ConductionDeg of the
 //    360 degree cycle. Its second harmonic is what the doubler coils (DBLR, 3400 and 4800
 //    cycles) extract to play the octave above the top of the generator (see LowreyEngine.h).
-//  - Dividers: almost square (PolyBLEP band-limited), but the rising edge of a tube
-//    multivibrator is not instantaneous: it rises with time constant kRiseTau, while the
-//    falling edge stays fast.
+//  - Dividers: an imperfect Eccles-Jordan flip-flop (owner, 2026-12-02, from the "Multivibrator
+//    Square" the owner drew in Serum). The fall is fast; the plate then stays low for
+//    kRiseStart of the cycle and rises slowly, along a quarter sine lasting kRiseWidth of the
+//    cycle, to a flat top. The slow rounded rise gives the dividers even harmonics (h2 about
+//    22 dB below the fundamental, h4 20 dB). Each stage falls on the fall of the stage that
+//    drives it, so the octaves lock on their sharp edges.
 //
 // All 65 tones run all the time; keys and tabs only switch and filter them. Every voice is made
 // from these raw tones and the filters: there is no other waveform (owner, 2026-12-02).
@@ -64,7 +67,10 @@ public:
     // 5.3 dB below the fundamental (the DBLR coils pick it out), the third 19 dB, and from the
     // fourth up the harmonics are 22 dB down or more.
     static constexpr double kV1ConductionDeg = 155.0;
-    static constexpr double kRiseTau         = 30.0e-6; // divider rising edge time constant, seconds
+
+    // Divider wave, in parts of its cycle counted from the fall (owner's reference shape)
+    static constexpr double kRiseStart = 0.40; // low until here
+    static constexpr double kRiseWidth = 0.23; // then a quarter-sine rise to the top, which lasts to the next fall
 
     ToneGenerator()
     {
@@ -83,7 +89,6 @@ public:
     void prepare (double sampleRate)
     {
         sr = sampleRate;
-        riseCoef = (float) (1.0 - std::exp (-1.0 / (kRiseTau * sr)));
         reset();
     }
 
@@ -125,13 +130,10 @@ public:
         for (int fam = 0; fam < 12; ++fam)
             v1z[fam] = pulseAt (fam);
 
-        // dividers: square with a slow rising edge (rise follows a one-pole, fall is immediate)
         for (int i = 0; i < kNumTones; ++i)
         {
             const int n = octavesBelowMaster[i];
-            if (n <= 0) { sq[i] = v1z[family[i]] * kV1Gain; continue; }
-            const float target = toneAt (family[i], n);
-            sq[i] = target > sq[i] ? sq[i] + riseCoef * (target - sq[i]) : target;
+            sq[i] = n <= 0 ? v1z[family[i]] * kV1Gain : toneAt (family[i], n);
         }
     }
 
@@ -143,7 +145,7 @@ public:
         return n <= 0 ? v1z[fam] * kV1Gain : toneAt (fam, n);
     }
 
-    float sq[kNumTones] {}; // raw tone: slow-rise square from the dividers, cosine-cap pulse from the V1 masters
+    float sq[kNumTones] {}; // raw tone: the divider wave (fast fall, slow rise), the cosine-cap pulse from the V1 masters
 
 private:
     // Level of the V1 tones: an RMS of about 0.58 (a divider square is 1.0), the level the voicing
@@ -164,18 +166,25 @@ private:
         return (float) (v - capMean);
     }
 
-    // divider stage n >= 1: band-limited square
+    // Divider stage n >= 1, band-limited, zero mean. Phase 0 is the fall: the stage counts the
+    // master's cycles, so it falls when its own count and the count of every stage above it
+    // wrap together. The fall is a jump (PolyBLEP); the start of the rise is a corner, where the
+    // slope steps up by kRiseSlope (PolyBLAMP); the top of the quarter sine is smooth.
+    static constexpr double kRiseSlope   = kPi / kRiseWidth; // per unit of phase: 2 x (pi/2) / width
+    static constexpr double kDividerMean = -kRiseStart + (1.0 - kRiseStart - kRiseWidth) + kRiseWidth * (4.0 / kPi - 1.0);
     float toneAt (int fam, int n) const noexcept
     {
         const uint32_t mask = (1u << n) - 1u;
         const double div = (double) (1u << n);
         const double ph = ((double) (counter[fam] & mask) + phase[fam]) / div;
         const double dt = incNow[fam] / div;
-        double ph2 = ph + 0.5; if (ph2 >= 1.0) ph2 -= 1.0;
-        float v = ph < 0.5 ? 1.0f : -1.0f;
-        v += polyBlep (ph, dt);
-        v -= polyBlep (ph2, dt);
-        return v;
+        double v = ph < kRiseStart              ? -1.0
+                 : ph < kRiseStart + kRiseWidth ? 2.0 * std::sin (0.5 * kPi * (ph - kRiseStart) / kRiseWidth) - 1.0
+                                                : 1.0;
+        v -= polyBlep (ph, dt);
+        double pr = ph - kRiseStart; if (pr < 0.0) pr += 1.0;
+        v += kRiseSlope * dt * polyBlamp (pr, dt);
+        return (float) (v - kDividerMean);
     }
 
     // cosine cap constants: threshold, 1/(1 - threshold) for a peak of 1, corner slope step, mean
@@ -185,7 +194,6 @@ private:
     static inline const double capMean  = (std::sin (kPi * kD) / kPi - kD * capCos) * capScale;
 
     double sr = 48000.0;
-    float riseCoef = 1.0f;
     float v1z[12] {};
     double hz[12] {};
     int masterMidi[12] {};

@@ -10,9 +10,12 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   **65 tons brutos** (C2 65,4 Hz até E7 2637 Hz), **sempre soando**. Os V1 (F6..E7) dão um pulso
   arredondado, com mais harmônicos pares que os divisores. O 6KM8 é um tetrodo de três placas com
   diodo, ligado como oscilador acoplado por elétrons em classe C, então a corrente de placa é uma
-  "tampa de cosseno" de 155° por ciclo (esquemático do gerador, Drawing 2A). Os divisores são
-  quase quadrados, com a subida lenta do multivibrador valvulado (anti-aliasing PolyBLEP/BLAMP).
-  Cada divisor é um bit de um contador, então todas as oitavas ficam travadas no mestre.
+  "tampa de cosseno" de 155° por ciclo (esquemático do gerador, Drawing 2A). Os divisores são um
+  flip-flop Eccles-Jordan imperfeito: descida rápida, 40 % do ciclo embaixo, depois uma subida
+  lenta e arredondada (um quarto de seno, 23 % do ciclo) até o topo plano. Essa subida lhes dá
+  harmônicos pares (2º a cerca de -22 dB, 4º a -20 dB). Anti-aliasing PolyBLEP/BLAMP.
+  Cada divisor é um bit de um contador e desce junto com o estágio que o aciona, então todas as
+  oitavas ficam travadas no mestre.
 - **Teclas e tabs só fazem keying e filtragem**. Nada é alocado por nota nem por tab, então a
   polifonia é ilimitada: as 61 teclas dos dois manuais com todos os tabs ligados custam o mesmo.
 - **Footages**: a tecla k toca o tom `k + deslocamento` do banco (16' = -12, 4' = +12, 2' = +24,
