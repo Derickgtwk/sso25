@@ -136,26 +136,40 @@ juce::Image makeWood (int w, int h, float k, juce::uint32 seed, const std::funct
     return img;
 }
 
+// Satin black paint on metal, as in the photo of the other console: the paint is not glossy,
+// so the window in front of the organ shows as a broad, even, slightly cool grey sheen that
+// fades at the left and right ends, with no sharp reflections. The sheen shows the fine
+// orange-peel texture of the spray coat; where no light falls the paint is near black.
 juce::Image makeMetal (int w, int h, float k, juce::uint32 seed, const std::function<bool()>& shouldStop)
 {
     juce::Image img (juce::Image::RGB, w, h, false, juce::SoftwareImageType());
     juce::Image::BitmapData px (img, juce::Image::BitmapData::writeOnly);
+    const float W = (float) w / k, H = (float) h / k; // console size in editor units
+    auto sq = [] (float v) { return v * v; };
     for (int y = 0; y < h; ++y)
     {
         if (shouldStop && shouldStop()) return {};
         const float Y = (float) y / k;
+        const float ly = 0.72f + 0.28f * std::exp (-sq ((Y - 0.38f * H) / (0.55f * H)));
         for (int x = 0; x < w; ++x)
         {
             const float X = (float) x / k;
             const float streak = vnoise (X * 0.012f, Y * 2.4f, seed);           // faint streaks from the spray coat
-            const float fine   = vnoise (X * 0.08f, Y * 5.0f, seed + 3);
             const float broad  = fbm (X * 0.008f, Y * 0.02f, seed + 9, 2);      // slightly uneven coat
+            const float peel   = vnoise (X * 1.3f, Y * 1.3f, seed + 3);          // orange peel of the spray coat
             const float grain  = hash2 (x, y, seed + 21);
-            const float fleck  = grain > 0.996f ? 5.0f : 0.0f;                   // the odd bright speck in the satin coat
-            const float v = 20.0f + 1.8f * (streak - 0.5f) + 0.8f * (fine - 0.5f) + 4.0f * (broad - 0.5f) + 2.6f * (grain - 0.5f) + fleck;
+            const float drift  = fbm (X * 0.006f, Y * 0.008f, seed + 41, 2);     // the sheen is not perfectly even
+
+            // the window: dark at the far left, a long even plateau, dimmer towards the right end
+            const float lx = smooth (0.0f, 0.36f * W, X) * (1.0f - 0.50f * smooth (0.70f * W, W, X));
+            float sheen = 58.0f * lx * ly * (0.86f + 0.28f * drift);
+            sheen *= 1.0f + 0.16f * (peel - 0.5f) + 0.22f * (grain - 0.5f);      // the texture shows where it is lit
+
+            const float v = 17.0f + 1.8f * (streak - 0.5f) + 3.0f * (broad - 0.5f) + 2.2f * (grain - 0.5f);
             auto* p = reinterpret_cast<juce::PixelRGB*> (px.getPixelPointer (x, y));
-            p->setARGB (255, (juce::uint8) juce::jlimit (0.0f, 255.0f, v + 1.0f), (juce::uint8) juce::jlimit (0.0f, 255.0f, v),
-                        (juce::uint8) juce::jlimit (0.0f, 255.0f, v - 1.0f));
+            p->setARGB (255, (juce::uint8) juce::jlimit (0.0f, 255.0f, v + 0.90f * sheen),
+                        (juce::uint8) juce::jlimit (0.0f, 255.0f, v + 0.97f * sheen),
+                        (juce::uint8) juce::jlimit (0.0f, 255.0f, v + 1.06f * sheen));
         }
     }
     return img;
@@ -241,8 +255,8 @@ void drawScrew (juce::Graphics& g, juce::Point<float> c, float rad, float angle)
 }
 
 // A fascia of black painted metal let into the wood: a dark seam and a shadow on the wood,
-// smooth paint, soft light from above, a warm reflection of the cabinet along
-// the top, a broad diagonal reflection of the room, a rolled top edge and screws.
+// the satin paint with its sheen (makeMetal), soft light from above, a warm reflection of the
+// cabinet along the top, a rolled top edge and screws.
 void drawPanel (juce::Graphics& g, juce::Rectangle<float> r, bool withScrews, const juce::Image& metal, juce::Rectangle<float> console)
 {
     // the waxed wood around the opening: its rounded edge catches the light above
@@ -275,21 +289,6 @@ void drawPanel (juce::Graphics& g, juce::Rectangle<float> r, bool withScrews, co
             g.fillRect (r);
         }
 
-        // Satin black: the paint spreads the light above into a broad, soft sheen, brightest a
-        // little left of the middle and towards the top, and fading to near black at the ends.
-        {
-            juce::Graphics::ScopedSaveState sheenState (g);
-            const juce::Point<float> c (r.getX() + r.getWidth() * 0.40f, r.getY() + r.getHeight() * 0.30f);
-            const float rad = r.getHeight() * 0.95f;
-            g.addTransform (juce::AffineTransform::scale (juce::jmax (1.0f, r.getWidth() * 0.55f / rad), 1.0f, c.x, c.y));
-            const juce::Colour day (0xffdfe8f2); // daylight from the window, a little cool
-            juce::ColourGradient sheen (day.withAlpha (0.26f), c.x, c.y, day.withAlpha (0.0f), c.x + rad, c.y, true);
-            sheen.addColour (0.35, day.withAlpha (0.15f));
-            sheen.addColour (0.70, day.withAlpha (0.045f));
-            g.setGradientFill (sheen);
-            g.fillRect (juce::Rectangle<float> (c.x - rad, c.y - rad, 2.0f * rad, 2.0f * rad));
-        }
-
         // the light above falls off down the plate
         const float topH = r.getHeight() * 0.5f;
         g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.06f), 0, r.getY(),
@@ -300,17 +299,6 @@ void drawPanel (juce::Graphics& g, juce::Rectangle<float> r, bool withScrews, co
         g.setGradientFill (juce::ColourGradient (juce::Colour (0xffc58e55).withAlpha (0.20f), 0, r.getY() + 1.0f,
                                                  juce::Colour (0xffc58e55).withAlpha (0.0f), 0, r.getY() + 20.0f, false));
         g.fillRect (r.withHeight (20.0f));
-
-        // a window seen in the paint: two soft, leaning panes
-        for (int i = 0; i < 2; ++i)
-        {
-            const float px = r.getX() + r.getWidth() * (i == 0 ? 0.16f : 0.64f), pw = r.getWidth() * (i == 0 ? 0.16f : 0.11f);
-            juce::Path pane;
-            pane.addQuadrilateral (px, r.getY(), px + pw, r.getY(), px + pw + r.getHeight() * 0.25f, r.getBottom(), px + r.getHeight() * 0.25f, r.getBottom());
-            juce::ColourGradient fade (juce::Colour (0xffdfe8f2).withAlpha (i == 0 ? 0.07f : 0.05f), 0, r.getY(), juce::Colour (0x00dfe8f2), 0, r.getBottom(), false);
-            g.setGradientFill (fade);
-            g.fillPath (pane);
-        }
 
         // lower edge in shadow
         g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, 0, r.getBottom() - 16.0f,

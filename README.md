@@ -135,8 +135,9 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   mexer no tab.
 - Visual: madeira gerada por ruído (veio reto de teca, poros) com cera: o friso de cima reflete a
   luz e duas janelas, as bordas e a quina em volta dos painéis também pegam brilho e os poros
-  ficam foscos. Os painéis de metal preto têm pintura acetinada, com um brilho largo e frio da
-  janela, mais forte um pouco à esquerda do meio e apagando nas pontas, e parafusos. Tabs de
+  ficam foscos. Os painéis de metal preto têm pintura acetinada: a janela vira um brilho
+  cinza-azulado largo e uniforme, escuro na ponta esquerda e mais fraco na direita, que mostra a
+  textura fina da pintura; e parafusos. Tabs de
   plástico que inclinam quando ligados, letreiro em Liberation Sans (licença OFL,
   `Resources/fonts/OFL.txt`). Os rocker tabs (Vibrato - Glide e Controls) são o mesmo tablete
   fino e brilhante dos tabs, só que mais curto e articulado no meio: sempre há uma ponta afundada,
