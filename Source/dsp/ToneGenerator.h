@@ -27,11 +27,19 @@
 //    360 degree cycle. Its second harmonic is what the doubler coils (DBLR, 3400 and 4800
 //    cycles) extract to play the octave above the top of the generator (see LowreyEngine.h).
 //  - Dividers: an imperfect Eccles-Jordan flip-flop (owner, 2026-12-02, from the "Multivibrator
-//    Square" the owner drew in Serum). The fall is fast; the plate then stays low for
-//    kRiseStart of the cycle and rises slowly, along a quarter sine lasting kRiseWidth of the
-//    cycle, to a flat top. The slow rounded rise gives the dividers even harmonics (h2 about
-//    22 dB below the fundamental, h4 20 dB). Each stage falls on the fall of the stage that
+//    Square" the owner drew in Serum). The fall is fast; the plate then stays low for part of
+//    the cycle and rises slowly, along a quarter sine, to a flat top. The rise starts early and
+//    is slow, so its half-height crossing still lands near the middle of the cycle: the wave is
+//    almost symmetric, but the rounded rise gives it even harmonics, with the third harmonic
+//    well in front of the second and fourth. Each stage falls on the fall of the stage that
 //    drives it, so the octaves lock on their sharp edges.
+//    The asymmetry is inherited (owner, 2026-12-02). The first divider, driven by the V1 pulse,
+//    has the owner's shape (low until kRiseStart, rise over kRiseWidth: h2 22 dB below the
+//    fundamental, h3 12 dB, h4 20 dB). Half of that asymmetry is the flip-flop's own and every
+//    stage has it; the other half comes from the pulse that drives it and halves at each stage
+//    down, as a fixed delay becomes a smaller part of a longer cycle. So the lower octaves are
+//    more symmetric, down to h2 about 30 dB below the fundamental at C2 (the earlier, almost
+//    square divider had 44 dB there).
 //
 // All 65 tones run all the time; keys and tabs only switch and filter them. Every voice is made
 // from these raw tones and the filters: there is no other waveform (owner, 2026-12-02).
@@ -68,9 +76,12 @@ public:
     // fourth up the harmonics are 22 dB down or more.
     static constexpr double kV1ConductionDeg = 155.0;
 
-    // Divider wave, in parts of its cycle counted from the fall (owner's reference shape)
+    // Divider wave of the first stage, in parts of its cycle counted from the fall (owner's reference shape)
     static constexpr double kRiseStart = 0.40; // low until here
     static constexpr double kRiseWidth = 0.23; // then a quarter-sine rise to the top, which lasts to the next fall
+    // Part of that asymmetry (early start of the rise, and its length) that every flip-flop has of its
+    // own. The rest is inherited from the stage above and halves at each stage down.
+    static constexpr double kOwnAsymmetry = 0.5;
 
     ToneGenerator()
     {
@@ -82,6 +93,8 @@ public:
             family[i] = midi % 12;
             octavesBelowMaster[i] = (masterMidi[family[i]] - midi) / 12;
         }
+        for (int n = 0; n <= kMaxStage; ++n)
+            shapes[n] = dividerShape (n < 1 ? 1 : n);
         setTuneCents (0.0);
         reset();
     }
@@ -166,25 +179,40 @@ private:
         return (float) (v - capMean);
     }
 
+    // Shape of divider stage n (1 = first divider). The asymmetry, counted as the scale a of the
+    // first stage's early start (0.5 - kRiseStart) and rise length, is kOwnAsymmetry plus an
+    // inherited part that halves per stage: a = 1, 0.75, 0.625, 0.5625, 0.53... The rise start
+    // and length shrink together, so the half-height crossing stays near the middle of the cycle.
+    struct DividerShape { double riseStart, riseWidth, riseSlope, mean; };
+    static constexpr int kMaxStage = 8; // the pedal dividers count one stage further than the generator (C1 = stage 6)
+    static constexpr DividerShape dividerShape (int n) noexcept
+    {
+        double inherited = 1.0 - kOwnAsymmetry;
+        for (int i = 1; i < n; ++i) inherited *= 0.5;
+        const double a = kOwnAsymmetry + inherited;
+        const double s = 0.5 - (0.5 - kRiseStart) * a, w = kRiseWidth * a;
+        // slope step at the start of the rise, per unit of phase: 2 x (pi/2) / width; mean of the wave
+        return { s, w, kPi / w, -s + (1.0 - s - w) + w * (4.0 / kPi - 1.0) };
+    }
+
     // Divider stage n >= 1, band-limited, zero mean. Phase 0 is the fall: the stage counts the
     // master's cycles, so it falls when its own count and the count of every stage above it
     // wrap together. The fall is a jump (PolyBLEP); the start of the rise is a corner, where the
-    // slope steps up by kRiseSlope (PolyBLAMP); the top of the quarter sine is smooth.
-    static constexpr double kRiseSlope   = kPi / kRiseWidth; // per unit of phase: 2 x (pi/2) / width
-    static constexpr double kDividerMean = -kRiseStart + (1.0 - kRiseStart - kRiseWidth) + kRiseWidth * (4.0 / kPi - 1.0);
+    // slope steps up by riseSlope (PolyBLAMP); the top of the quarter sine is smooth.
     float toneAt (int fam, int n) const noexcept
     {
+        const DividerShape& sh = shapes[n < kMaxStage ? n : kMaxStage];
         const uint32_t mask = (1u << n) - 1u;
         const double div = (double) (1u << n);
         const double ph = ((double) (counter[fam] & mask) + phase[fam]) / div;
         const double dt = incNow[fam] / div;
-        double v = ph < kRiseStart              ? -1.0
-                 : ph < kRiseStart + kRiseWidth ? 2.0 * std::sin (0.5 * kPi * (ph - kRiseStart) / kRiseWidth) - 1.0
-                                                : 1.0;
+        double v = ph < sh.riseStart                ? -1.0
+                 : ph < sh.riseStart + sh.riseWidth ? 2.0 * std::sin (0.5 * kPi * (ph - sh.riseStart) / sh.riseWidth) - 1.0
+                                                    : 1.0;
         v -= polyBlep (ph, dt);
-        double pr = ph - kRiseStart; if (pr < 0.0) pr += 1.0;
-        v += kRiseSlope * dt * polyBlamp (pr, dt);
-        return (float) (v - kDividerMean);
+        double pr = ph - sh.riseStart; if (pr < 0.0) pr += 1.0;
+        v += sh.riseSlope * dt * polyBlamp (pr, dt);
+        return (float) (v - sh.mean);
     }
 
     // cosine cap constants: threshold, 1/(1 - threshold) for a peak of 1, corner slope step, mean
@@ -194,6 +222,7 @@ private:
     static inline const double capMean  = (std::sin (kPi * kD) / kPi - kD * capCos) * capScale;
 
     double sr = 48000.0;
+    DividerShape shapes[kMaxStage + 1] {};
     float v1z[12] {};
     double hz[12] {};
     int masterMidi[12] {};

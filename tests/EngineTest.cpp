@@ -93,7 +93,8 @@ int main (int argc, char** argv)
     {
         ToneGenerator g; g.prepare (SR);
         std::vector<float> v1, dv; v1.reserve ((size_t) SR); dv.reserve ((size_t) SR);
-        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); v1.push_back (g.sq[60]); dv.push_back (g.sq[48]); }
+        std::vector<float> bass; bass.reserve ((size_t) SR);
+        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); v1.push_back (g.sq[60]); dv.push_back (g.sq[48]); bass.push_back (g.sq[0]); }
         auto amp = [] (const std::vector<float>& x, double f)
         {
             const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
@@ -113,6 +114,17 @@ int main (int argc, char** argv)
         CHECK (r3 > 0.2, "dividers keep strong odd harmonics");
         double mean = 0; for (float v : dv) mean += v; mean /= (double) dv.size();
         CHECK (std::fabs (mean) < 0.002, "divider wave has no DC (mean %.4f)", mean);
+
+        // inherited asymmetry: C2 is the fifth divider, more symmetric than C6 but not square
+        const double c2 = 65.406;
+        const double b2 = amp (bass, 2 * c2) / amp (bass, c2), b3 = amp (bass, 3 * c2) / amp (bass, c2), b4 = amp (bass, 4 * c2) / amp (bass, c2);
+        std::printf ("info: divider C2 h2/h1 %.3f, h3/h1 %.3f, h4/h1 %.3f\n", b2, b3, b4);
+        CHECK (b2 < 0.6 * r2 && b4 < 0.6 * r4, "lower dividers inherit less asymmetry: C2 has weaker even harmonics than C6");
+        CHECK (b2 > 0.02 && b4 > 0.02, "C2 keeps even harmonics (h2 about -30 dB; the old square divider had -44 dB)");
+        CHECK (b3 > 3.0 * std::max (b2, b4) && r3 > 2.0 * std::max (r2, r4), "the third harmonic stays in front of the second and fourth");
+        const size_t whole = (size_t) std::lround (65.0 * SR / c2); // 65 whole cycles, so a part cycle does not count as DC
+        double bmean = 0; for (size_t i = 0; i < whole; ++i) bmean += bass[i]; bmean /= (double) whole;
+        CHECK (std::fabs (bmean) < 0.002, "C2 divider wave has no DC (mean %.4f)", bmean);
     }
 
     // ------------------------------------------------ foldback and doubler coils

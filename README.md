@@ -11,9 +11,14 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   arredondado, com mais harmônicos pares que os divisores. O 6KM8 é um tetrodo de três placas com
   diodo, ligado como oscilador acoplado por elétrons em classe C, então a corrente de placa é uma
   "tampa de cosseno" de 155° por ciclo (esquemático do gerador, Drawing 2A). Os divisores são um
-  flip-flop Eccles-Jordan imperfeito: descida rápida, 40 % do ciclo embaixo, depois uma subida
-  lenta e arredondada (um quarto de seno, 23 % do ciclo) até o topo plano. Essa subida lhes dá
-  harmônicos pares (2º a cerca de -22 dB, 4º a -20 dB). Anti-aliasing PolyBLEP/BLAMP.
+  flip-flop Eccles-Jordan imperfeito: descida rápida, um trecho embaixo, depois uma subida lenta
+  e arredondada (um quarto de seno) até o topo plano. Essa subida lhes dá harmônicos pares, com o
+  3º harmônico sempre à frente do 2º e do 4º. A assimetria é herdada: o 1º divisor, acionado pelo
+  pulso do V1, tem a forma da imagem do Serum (40 % do ciclo embaixo, subida em 23 %; 2º a -22 dB,
+  3º a -12 dB, 4º a -20 dB). Metade dessa assimetria é do próprio flip-flop; a outra metade vem do
+  estágio de cima e cai pela metade a cada estágio. As oitavas graves ficam mais simétricas, até o
+  2º harmônico a cerca de -30 dB em C2 (o divisor quase quadrado antigo tinha -44 dB).
+  Anti-aliasing PolyBLEP/BLAMP.
   Cada divisor é um bit de um contador e desce junto com o estágio que o aciona, então todas as
   oitavas ficam travadas no mestre.
 - **Teclas e tabs só fazem keying e filtragem**. Nada é alocado por nota nem por tab, então a
