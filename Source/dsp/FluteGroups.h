@@ -14,14 +14,18 @@
 //   5 1/3', 2 2/3': C2-D#3, E3-A3, A#3-D#4, E4-A4, A#4-D#5, E5-A5, A#5-D#6, E6-A6,
 //                  A#6-C7 (group 9, 2 2/3' only; on 5 1/3' those keys stay in group 8)
 //
-// Filter of each group: a 4-pole low-pass (two 2-pole stages, Q1 and Q2) at fc, then gain.
+// Filter of each group: a 4-pole low-pass (two 2-pole stages, Q1 and Q2), then gain. fc is the
+// filter's corner, where it is 3 dB down, as the voice chart's cycles figures are read: the
+// poles sit above it (fc / 0.435 for two Q 0.5 stages, see lowpassCornerRatio). With the poles
+// at fc the top keys of each group lost 5-12 dB and the level jumped at every group boundary.
 // These are plain RC filters in the organ, so they have no resonance: Q 0.5 makes each stage
 // two real poles. Only the doubler coils (3400 / 4800) are tuned and resonant.
 // Cut-offs come from the low-pass ladder 212, 300, 425, 600, 850, 1200, 1700, 2400, 3400,
 // 4800 (there is no low-pass above 4800; do not confuse the top two with the DBLR coils, which
 // share their frequencies). Owner rule (2026-12-01): a group of 4' sits one step-pair of the
 // ladder (about an octave) above the same group of 8' (212 -> 425, 300 -> 600 ...), 2' one more
-// above 4', capped at 4800; the same doubling goes from 5 1/3' to 2 2/3'. (Tone Color, the
+// above 4', capped at 4800; the same doubling goes from 5 1/3' to 2 2/3'. Exception from the
+// voice chart (both manuals, owner 2026-12-02): 4' group 7 (F6-C7) is "3400~ DBLR", not 2400. (Tone Color, the
 // "2 2/3'" collector, plays the same pitch as the Quint: only these filters differ.) By design the top
 // group goes back to 3400 on 2' (group 7) and on 2 2/3' (group 9). The mutations repeat at the
 // top but never use the coils.
@@ -62,7 +66,7 @@ inline constexpr FluteGroupSet kFluteGroups[kNumFootages] = {
     /* 4'  */ { 7, { { 36, 58,  425, 0.50f, 0.50f, 1.0f }, { 59, 64,  600, 0.50f, 0.50f, 1.0f },
                      { 65, 70,  850, 0.50f, 0.50f, 1.0f }, { 71, 76, 1200, 0.50f, 0.50f, 1.0f },
                      { 77, 82, 1700, 0.50f, 0.50f, 1.0f }, { 83, 88, 2400, 0.50f, 0.50f, 1.0f },
-                     { 89, 96, 2400, 0.50f, 0.50f, 1.0f } } },
+                     { 89, 96, 3400, 0.50f, 0.50f, 1.0f } } },
     /* 2'  */ { 7, { { 36, 58,  850, 0.50f, 0.50f, 1.0f }, { 59, 64, 1200, 0.50f, 0.50f, 1.0f },
                      { 65, 70, 1700, 0.50f, 0.50f, 1.0f }, { 71, 76, 2400, 0.50f, 0.50f, 1.0f },
                      { 77, 82, 3400, 0.50f, 0.50f, 1.0f }, { 83, 88, 4800, 0.50f, 0.50f, 1.0f },

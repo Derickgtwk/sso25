@@ -318,8 +318,9 @@ int main (int argc, char** argv)
             y.assign (x.begin() + 4800, x.end());
             const double top2 = amp (2 * 1046.5) / amp (1046.5);
             std::printf ("info: Great Trombone 8' on C6: h2/h1 %.4f\n", top2);
-            // what is left there is the even harmonic of the divider's slow rise (0.038 with the 4')
-            CHECK (top2 < 0.03, "Great Trombone 8' has no 4' in groups 6-7 (only 8' on 1200)");
+            // what is left there (about 0.03) is the even harmonic of the divider's slow rise; the
+            // 4' collector on 600 would add about 0.1
+            CHECK (top2 < 0.06, "Great Trombone 8' has no 4' in groups 6-7 (only 8' on 1200)");
             CHECK (kVoices[kVoiceGreatBase + 6].comps[2].foot == F4 && kVoices[kVoiceGreatBase + 6].comps[2].groups == Grps (1, 5),
                    "Great Trombone 8': the 4' collector is wired to groups 1-5 only");
         }
@@ -357,6 +358,46 @@ int main (int argc, char** argv)
             const double cl = h2h1 (kVoiceGreatBase + 4), eh = h2h1 (kVoiceGreatBase + 8);
             std::printf ("info: Great Clarinet h2/h1 %.3f, English Horn h2/h1 %.3f\n", cl, eh);
             CHECK (cl < 0.1 && eh > 0.1, "Great Clarinet 8' has no 4' content, English Horn has (chart note 3)");
+        }
+
+        // Voice chart, lower manual: Melodia and Diapason take 8' groups 6-7 on the 1200 grid, and
+        // the 4' flute's group 7 is the 3400 doubler, on both manuals.
+        {
+            const VoiceDef& mel = kVoices[kVoiceGreatBase + 1];
+            const VoiceDef& dia = kVoices[kVoiceGreatBase + 2];
+            CHECK (mel.numComps == 2 && mel.comps[0].dest == Flute && mel.comps[0].groups == Grps (1, 5)
+                       && mel.comps[1].dest == Form1200 && mel.comps[1].groups == Grps (6, 7),
+                   "Great Melodia 8': groups 1-5 on the flute filters, groups 6-7 on the 1200 grid");
+            CHECK (dia.comps[2].dest == Form1200 && dia.comps[2].groups == Grps (6, 7), "Great Diapason 8': groups 6-7 on the 1200 grid");
+            CHECK (kFluteGroups[F4].g[6].fc == 3400.0f, "4' flute group 7 (F6-C7) is on 3400 (DBLR)");
+        }
+
+        // Every key of a tab at an even level: a filter's cycles figure is where it is 3 dB down, so
+        // the top key of a flute group is not cut much more than its bottom key, and the V1 masters
+        // (the top keys) give the same fundamental as the dividers. Before, a group's top key was
+        // 5-12 dB softer than the next group's first key, and every tab dropped 5 dB at F6.
+        {
+            struct T { const char* name; int voice; int div; };
+            const T tabs[] = { { "Great Melodia 8'", kVoiceGreatBase + 1, Engine::kLower }, { "Great Diapason 8'", kVoiceGreatBase + 2, Engine::kLower },
+                               { "Great Clarinet 8'", kVoiceGreatBase + 4, Engine::kLower }, { "Great French Horn 8'", kVoiceGreatBase + 7, Engine::kLower },
+                               { "Great Flute 4'", kVoiceGreatBase + 11, Engine::kLower }, { "Swell Flute 8'", 5, Engine::kUpper } };
+            for (const auto& t : tabs)
+            {
+                double prev = 0, worst = 0, lo = 1e9, hi = -1e9; int worstKey = 0;
+                for (int k = 0; k < kNumKeys; ++k)
+                {
+                    Engine e; e.prepare (SR); Settings st; st.voice[t.voice] = 1.0f; e.setSettings (st);
+                    e.noteOn (t.div, k);
+                    std::vector<float> x ((size_t) (SR * 0.3)); e.render (x.data(), (int) x.size());
+                    double rms = 0; for (size_t i = x.size() / 2; i < x.size(); ++i) rms += x[i] * x[i];
+                    const double db = 10.0 * std::log10 (rms / (double) (x.size() - x.size() / 2));
+                    if (k > 0 && std::fabs (db - prev) > worst) { worst = std::fabs (db - prev); worstKey = k; }
+                    if (k < 53) { lo = std::min (lo, db); hi = std::max (hi, db); } // C2..E6
+                    prev = db;
+                }
+                std::printf ("info: %s: largest step between neighbour keys %.1f dB (at key %d), C2..E6 spread %.1f dB\n", t.name, worst, worstKey, hi - lo);
+                CHECK (worst < 3.0 && hi - lo < 9.0, "%s: no level steps between keys, no fading treble", t.name);
+            }
         }
 
         // Harpsichord = String 8' routing + medium sustain from its effect tab

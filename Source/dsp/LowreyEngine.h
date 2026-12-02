@@ -396,12 +396,16 @@ private:
             for (int f = 0; f < kNumFootages; ++f)
                 for (int i = 0; i < kFluteGroups[f].numGroups; ++i)
                 {
+                    // fc is the corner of the whole filter (3 dB down), as the chart's cycles
+                    // figures are read, so the poles sit above it.
                     const FluteGroup& fg = kFluteGroups[f].g[i];
-                    fl1[f][i].set (fg.fc, fg.q1, sr);
-                    fl2[f][i].set (fg.fc, fg.q2, sr);
+                    const double poles = fg.fc / lowpassCornerRatio (fg.q1, fg.q2);
+                    fl1[f][i].set (poles, fg.q1, sr);
+                    fl2[f][i].set (poles, fg.q2, sr);
                 }
-            // triode tone filters are RC networks: no resonance (Q 0.5 = two real poles)
-            for (int i = 0; i < kNumFormants; ++i) form1[i].set (kFormantHz[i], 0.5, sr);
+            // triode tone filters are RC networks: no resonance (Q 0.5 = two real poles), 3 dB
+            // down at their cycles figure like the flute groups
+            for (int i = 0; i < kNumFormants; ++i) form1[i].set (kFormantHz[i] / lowpassCornerRatio (0.5), 0.5, sr);
             strHP.setLP (90.0, sr);
             strLP.setLP (7000.0, sr);
         }

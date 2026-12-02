@@ -50,6 +50,22 @@ struct OnePole
     float a = 0, z = 0;
 };
 
+// An SVF low-pass (Q q1), or a cascade of two (Q q1 and q2; q2 <= 0 means one stage), with
+// its poles at f0 is 3 dB down at f0 * lowpassCornerRatio (q1, q2). One Q 0.5 stage (two real
+// poles) gives 0.644, two give 0.435: a filter meant to be 3 dB down at fc needs its poles at
+// fc / ratio.
+inline double lowpassCornerRatio (double q1, double q2 = 0.0)
+{
+    auto mag2 = [] (double w, double q) { const double a = 1.0 - w * w, b = w / q; return 1.0 / (a * a + b * b); };
+    double lo = 0.01, hi = 1.0;
+    for (int i = 0; i < 60; ++i)
+    {
+        const double w = 0.5 * (lo + hi);
+        (mag2 (w, q1) * (q2 > 0.0 ? mag2 (w, q2) : 1.0) > 0.5 ? lo : hi) = w;
+    }
+    return 0.5 * (lo + hi);
+}
+
 // Coefficient for a one-pole smoother with time constant tau (seconds).
 inline float tauCoef (double tauSeconds, double sr)
 {

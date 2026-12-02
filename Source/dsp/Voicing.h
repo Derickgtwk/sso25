@@ -75,7 +75,7 @@ struct VoiceDef
 {
     Manual manual;
     int numComps;
-    Comp comps[4];
+    Comp comps[5];
 };
 
 // Index order = kSwellTabs (0..18), the six effect voices (19..24), kGreatTabs[1..13] (25..37), Accomp 8' (38).
@@ -148,8 +148,8 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
 
     // ------------------------------------------------ Great
     /* Solo 8'       */ { Lower, 0, {} },                                                                 // +8 dB on the Great 8' family (owner)
-    /* Melodia 8'    */ { Lower, 1, { { F8, Flute, .16f } } },   // chart: 8' groups 1..7 (flute)
-    /* Diapason 8'   */ { Lower, 4, { { F8, Flute, .09f, Grps (1, 3), 3 }, { F8, Flute, .09f, Grps (4, 7) }, { F8, StrAmp, .038f }, { F4, StrAmp, .038f } } }, // chart: 8' grps 1-3 tied on the 425 filter, 4-7 as flute; 8' & 4' voicing collectors to str. amp
+    /* Melodia 8'    */ { Lower, 2, { { F8, Flute, .16f, Grps (1, 5) }, { F8, Form1200, .15f, Grps (6, 7) } } },   // chart: 8' groups 1-5 flute (212..850), groups 6-7 on the 1200 grid
+    /* Diapason 8'   */ { Lower, 5, { { F8, Flute, .09f, Grps (1, 3), 3 }, { F8, Flute, .09f, Grps (4, 5) }, { F8, Form1200, .075f, Grps (6, 7) }, { F8, StrAmp, .038f }, { F4, StrAmp, .038f } } }, // chart: 8' grps 1-3 tied on the 425 filter, 4 (600), 5 (850), 6-7 on the 1200 grid; 8' & 4' voicing collectors to str. amp
     /* Viola 8'      */ { Lower, 2, { { F8, StrAmp, .06f }, { F4, StrAmp, .06f } } },                     // chart: 8' & 4' coll (str. amp), like String 8' (owner)
     /* Clarinet 8'   */ { Lower, 1, { { F8, Form1200, .102f } } },                                       // chart: 8' coll (1200 grid)
     /* Cornet 8'     */ { Lower, 2, { { F8, Form1700, .089f }, { F4, Form1200, .044f } } },                 // chart: 8' coll (1700), 4' coll (1200 grid)

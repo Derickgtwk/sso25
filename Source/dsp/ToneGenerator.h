@@ -139,8 +139,10 @@ public:
     float sq[kNumTones] {}; // raw tone: slow-rise square from the dividers, cosine-cap pulse from the V1 masters
 
 private:
-    // Same RMS as the earlier smoothed 30 % pulse (0.7 x its +-1 levels), so the voicing gains stay valid.
-    static constexpr float kV1Gain = 1.53f;
+    // The V1 tone has the same fundamental as a divider square (4/pi for +-1): the top keys of
+    // every footage come from V1, and a weaker fundamental there was heard as a step of 5 dB
+    // where the dividers end (F6 on 8'). The cosine cap's fundamental is 0.4636 of its peak.
+    static constexpr float kV1Gain = 2.746f;
 
     // V1 pulse: cosine cap of peak 1 from phase 0 to phase d (d = conduction / 360), zero mean.
     // The pulse has no jumps, only two corners (its slope steps up by capSlope at both ends), which

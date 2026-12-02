@@ -10,7 +10,8 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   **65 tons brutos** (C2 65,4 Hz até E7 2637 Hz), **sempre soando**. Os V1 (F6..E7) dão um pulso
   arredondado, com mais harmônicos pares que os divisores. O 6KM8 é um tetrodo de três placas com
   diodo, ligado como oscilador acoplado por elétrons em classe C, então a corrente de placa é uma
-  "tampa de cosseno" de 155° por ciclo (esquemático do gerador, Drawing 2A). Os divisores são
+  "tampa de cosseno" de 155° por ciclo (esquemático do gerador, Drawing 2A), com a mesma
+  fundamental de um divisor, para não haver degrau de volume onde os divisores acabam. Os divisores são
   quase quadrados, com a subida lenta do multivibrador valvulado (anti-aliasing PolyBLEP/BLAMP).
   Cada divisor é um bit de um contador, então todas as oitavas ficam travadas no mestre.
 - **Teclas e tabs só fazem keying e filtragem**. Nada é alocado por nota nem por tab, então a
@@ -39,10 +40,12 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   (16': 5 grupos; 8'/4'/2': 7; 5 1/3' e 2 2/3': 9, o 9º só no 2 2/3'), e cada grupo alimenta um
   passa-baixas RC fixo de 4 polos, sem ressonância. Os cortes vêm da escada 212..4800 Hz: o 4' fica
   uma oitava da escada acima do 8', o 2' uma acima do 4' e o 2 2/3' uma acima do 5 1/3' (o grupo de
-  cima do 2' e o 9º do 2 2/3' voltam para 3400 por projeto). A tabela editável "Flute Groups" gera
-  esse arquivo.
+  cima do 2' e o 9º do 2 2/3' voltam para 3400 por projeto; o grupo 7 do 4' é o 3400 DBLR, como na
+  tabela do manual). O valor de cada filtro é o ponto onde ele está 3 dB abaixo, então todas as
+  teclas de um grupo saem com volume parecido. A tabela editável "Flute Groups" gera esse arquivo.
 - **Quality control chassis** (um por manual): os filtros de flauta acima, os 8
-  filtros de triodo (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, RC sem ressonância) e o
+  filtros de triodo (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, RC sem ressonância, também
+  3 dB abaixo no valor marcado) e o
   amplificador "string doubler". Só as bobinas DBLR são sintonizadas.
   Cada tab só define ganhos de roteamento para essa rede (`Source/dsp/Voicing.h`).
 - **Tabs Solo** não têm som próprio: cada um sobe 8 dB a família de tabs do seu grupo (Swell 16',
@@ -65,7 +68,8 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 
 - Tabela de vozes do manual (Dwg. 1, Fig. B): Trumpet, Oboe, Sax, Trombone 16', Cello, Strings,
   Clarinet e as flautas do Swell seguem a tabela. No Great seguem a tabela Melodia, Diapason, Viola,
-  Cornet, Trombone, French Horn, Flute 4' e String 4' (alguns tabs ligam só certos grupos de
+  Cornet, Trombone, French Horn, Flute 4' e String 4' (o Melodia e o Diapason levam os grupos 6–7
+  do 8' para o "grid" do filtro de 1200, alguns tabs ligam só certos grupos de
   teclas, como o Trombone 8': grupos 1–5 com o 8' no 850 e o 4' no 600, grupos 6–7 só com o 8' no 1200), e também Clarinet (8' no
   1200), English Horn e Vox Humana. Esses dois têm a mesma linha na tabela (4' e 8' no 1700), então
   soam iguais. O Accomp do Great e todos os ganhos ainda são de ouvido. Tabela editável:
