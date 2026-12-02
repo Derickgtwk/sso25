@@ -315,11 +315,23 @@ public:
                     }
                     else p = &projLD[cp.foot];
 
+                    const int numGroups = kFluteGroups[cp.foot].numGroups;
                     if (cp.dest == Flute)
-                        for (int gI = 0; gI < kFluteGroups[cp.foot].numGroups; ++gI) ch.flute[cp.foot][gI] += g * p->grp[gI];
+                    {
+                        for (int gI = 0; gI < numGroups; ++gI)
+                            if ((cp.groups >> gI) & 1u)
+                                ch.flute[cp.foot][cp.into > 0 ? cp.into - 1 : gI] += g * p->grp[gI];
+                    }
                     else
                     {
-                        const float x = g * p->sq;
+                        float s = p->sq;
+                        if (cp.groups != kAllGroups)
+                        {
+                            s = 0.0f;
+                            for (int gI = 0; gI < numGroups; ++gI)
+                                if ((cp.groups >> gI) & 1u) s += p->grp[gI];
+                        }
+                        const float x = g * s;
                         if (cp.dest == StrAmp) ch.str += x;
                         else ch.form[cp.dest - Form212] += x;
                     }

@@ -254,9 +254,28 @@ int main (int argc, char** argv)
             std::vector<float> y (x.begin() + 4800, x.end());
             auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
                                         for (float v : y) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
-            const double r2 = amp (2 * 130.81) / amp (130.81), r3 = amp (3 * 130.81) / amp (130.81);
-            std::printf ("info: Great Trombone 8' on C3: h2/h1 %.3f, h3/h1 %.3f\n", r2, r3);
-            CHECK (r2 < 0.1 && r3 > 0.15, "Great Trombone 8' is the filtered divider square, not a sawtooth");
+            const double r2 = amp (2 * 130.81) / amp (130.81), r3 = amp (3 * 130.81) / amp (130.81), r4 = amp (4 * 130.81) / amp (130.81);
+            std::printf ("info: Great Trombone 8' on C3: h2/h1 %.3f (4' collector), h3/h1 %.3f, h4/h1 %.3f\n", r2, r3, r4);
+            CHECK (r4 < 0.05 && r3 > 0.15, "Great Trombone 8' is filtered divider squares (8' + 4'), not a sawtooth (h4/h1 would be 0.25)");
+            CHECK (r2 > 0.05, "Great Trombone 8' has its 4' collector (voice chart: 4' coll. to 600)");
+        }
+
+        // Voice chart, lower manual: Diapason and French Horn share the flute part (8' groups 1-3
+        // tied on the 425 filter, groups 4-7 as flute), but their 8' + 4' voicing collectors go to
+        // different places (string amp vs 425 filter), so the two tabs must not sound the same.
+        {
+            CHECK (Grps (1, 3) == 7u && Grps (6, 7) == 96u, "group masks: Grps (1, 3) and Grps (6, 7)");
+            auto great = [] (int voice)
+            {
+                Engine e; e.prepare (SR); Settings st; st.voice[voice] = 1.0f; e.setSettings (st);
+                e.noteOn (Engine::kLower, 57 - kBaseMidi); // A3
+                std::vector<float> x ((size_t) (SR * 0.3)); e.render (x.data(), (int) x.size());
+                return x;
+            };
+            const auto d = great (kVoiceGreatBase + 2), h = great (kVoiceGreatBase + 7);
+            double diff = 0, ref = 0;
+            for (size_t i = 4800; i < d.size(); ++i) { diff += (d[i] - h[i]) * (d[i] - h[i]); ref += d[i] * d[i]; }
+            CHECK (ref > 0 && diff > 0.05 * ref, "Diapason 8' and French Horn 8' differ (voicing collectors: string amp vs 425)");
         }
 
         // Harpsichord = String 8' routing + medium sustain from its effect tab
