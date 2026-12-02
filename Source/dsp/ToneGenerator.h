@@ -26,7 +26,8 @@
 //    multivibrator is not instantaneous: it rises with time constant kRiseTau, while the
 //    falling edge stays fast.
 //
-// All 65 tones run all the time; keys and tabs only switch and filter them.
+// All 65 tones run all the time; keys and tabs only switch and filter them. Every voice is made
+// from these raw tones and the filters: there is no other waveform (owner, 2026-12-02).
 
 #include <cmath>
 #include <cstdint>
@@ -82,7 +83,6 @@ public:
         }
         for (auto& s : sq) s = 0.0f;
         for (auto& s : v1z) s = 0.0f;
-        for (auto& s : st) s = 0.0f;
     }
 
     void setTuneCents (double cents) { tuneMul = std::pow (2.0, cents / 1200.0); }
@@ -115,18 +115,6 @@ public:
             const float target = toneAt (family[i], n);
             sq[i] = target > sq[i] ? sq[i] + riseCoef * (target - sq[i]) : target;
         }
-
-        // "Stacked" tone: the tone plus its upper octaves at 1/2 and 1/4, all taken from the
-        // same bank. A sum of octave squares approaches a sawtooth (all harmonics), the raw
-        // material for strings and reeds. Above the top of the bank the octaves are missing,
-        // as on a real divider organ.
-        for (int i = 0; i < kNumTones; ++i)
-        {
-            float v = sq[i];
-            if (i + 12 < kNumTones) v += 0.5f  * sq[i + 12];
-            if (i + 24 < kNumTones) v += 0.25f * sq[i + 24];
-            st[i] = v * 0.5714f;
-        }
     }
 
     // Any stage of a family (used by the pedal dividers, which count further down).
@@ -138,7 +126,6 @@ public:
     }
 
     float sq[kNumTones] {}; // raw tone: slow-rise square from the dividers, smoothed pulse from the V1 masters
-    float st[kNumTones] {}; // stacked (saw-like) tone
 
 private:
     static constexpr float kV1Gain = 0.7f;

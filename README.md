@@ -14,7 +14,11 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - **Teclas e tabs só fazem keying e filtragem**. Nada é alocado por nota nem por tab, então a
   polifonia é ilimitada: as 61 teclas dos dois manuais com todos os tabs ligados custam o mesmo.
 - **Footages**: a tecla k toca o tom `k + deslocamento` do banco (16' = -12, 4' = +12, 2' = +24,
-  5 1/3' = +7, 2 2/3' = +19). **8' nunca faz foldback** (C2..C7 cabe no banco).
+  5 1/3' = +7). O Tone Color (tab 2 2/3') tem a mesma afinação do Quint, +7; só os filtros
+  mudam. **8' nunca faz foldback** (C2..C7 cabe no banco).
+- **Nenhuma voz tem forma de onda própria**: todo componente leva o tom bruto (a quadrada do
+  divisor ou o pulso do V1 no topo). O timbre de cada tab vem só das footages que ele pega e dos
+  filtros por onde elas passam.
   - 16': a oitava mais grave (C2..B2) repete uma oitava acima.
   - 4' e 2' acima de E7: **foldback a partir de Fá com as bobinas doubler (DBLR)**. O tom vem do
     V1 da mesma nota uma oitava abaixo, e a bobina de 3400 ou 4800 Hz corta a fundamental para soar

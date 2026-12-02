@@ -133,6 +133,13 @@ int main (int argc, char** argv)
         CHECK (fluteGroupOfKey (F16, 64 - 36) == 0 && fluteGroupOfKey (F16, 65 - 36) == 1 && fluteGroupOfKey (F16, 96 - 36) == 4, "16': C2-E4 group 1, F4 starts group 2, C7 in group 5");
         CHECK (fluteGroupOfKey (F8, 58 - 36) == 0 && fluteGroupOfKey (F8, 59 - 36) == 1 && fluteGroupOfKey (F8, 89 - 36) == 6, "8': C2-A#3 group 1, B3 starts group 2, F6 starts group 7");
         CHECK (fluteGroupOfKey (F513, 94 - 36) == 7 && fluteGroupOfKey (F223, 94 - 36) == 8, "A#6-C7: group 8 on 5 1/3', group 9 (2 2/3' only) on 2 2/3'");
+        bool sameAsQuint = true;
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            const auto q = mapFootage (k, F513), t = mapFootage (k, F223);
+            if (q.tone != t.tone || q.octShift != t.octShift || q.coil != t.coil) sameAsQuint = false;
+        }
+        CHECK (sameAsQuint, "Tone Color (2 2/3' tab) plays the same tones as the Quint on every key");
     }
 
     // ------------------------------------------------ the doubler really plays the octave
@@ -235,6 +242,21 @@ int main (int argc, char** argv)
             auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
                                         for (float v : y) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
             CHECK (amp (880.0) > 0.3 * amp (440.0), "String 8' carries the 4' collector (strong 2nd harmonic)");
+        }
+
+        // No voice is a sawtooth: a reed takes the raw divider tone, so a single-footage voice has
+        // almost no second harmonic (a sawtooth has half the fundamental there).
+        {
+            Engine e; e.prepare (SR); Settings st; st.voice[kVoiceGreatBase + 6] = 1.0f; e.setSettings (st); // Great Trombone 8'
+            const int C3 = 48 - kBaseMidi;
+            e.noteOn (Engine::kLower, C3);
+            std::vector<float> x ((size_t) (SR * 0.5)); e.render (x.data(), (int) x.size());
+            std::vector<float> y (x.begin() + 4800, x.end());
+            auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+                                        for (float v : y) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
+            const double r2 = amp (2 * 130.81) / amp (130.81), r3 = amp (3 * 130.81) / amp (130.81);
+            std::printf ("info: Great Trombone 8' on C3: h2/h1 %.3f, h3/h1 %.3f\n", r2, r3);
+            CHECK (r2 < 0.1 && r3 > 0.15, "Great Trombone 8' is the filtered divider square, not a sawtooth");
         }
 
         // Harpsichord = String 8' routing + medium sustain from its effect tab
