@@ -49,7 +49,11 @@ class Piston : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     enum Style { Ivory, Bordo, Black };
-    Piston (juce::String t, Style s, bool lamp) : text (std::move (t)), style (s), hasLamp (lamp) { setRepaintsOnMouseActivity (true); }
+    Piston (juce::String t, Style s, bool lamp) : text (std::move (t)), style (s), hasLamp (lamp)
+    {
+        setRepaintsOnMouseActivity (true);
+        setBufferedToImage (true); // redrawn only when it changes
+    }
 
     std::function<void()> onPress, onRelease;
     std::function<void()> onMenu;          // if set, a right-click opens it instead of pressing
@@ -123,8 +127,9 @@ private:
     };
 
     void timerCallback() override;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { surface.repaint(); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { background = {}; surface.repaint(); } // the wood is ready
     void paintSurface (juce::Graphics&);
+    void paintBackground (juce::Graphics&);
     void paintDisplay (juce::Graphics&);
     void buildTabs();
     void layout();
@@ -150,6 +155,14 @@ private:
     juce::SharedResourcePointer<skin::WoodCache> wood;
     Surface surface { *this };
     int baseW = 0, baseH = 0;
+
+    // Everything on the surface that does not change (wood, panels, lettering, the preset box) is
+    // drawn once into this image at the screen's pixel scale; a repaint copies it. Drawing it all
+    // took about 40 ms, even for a repaint of one tab, and longer where software images have to
+    // be sent to the graphics card on every paint (Direct2D on Windows).
+    juce::Image background;
+    float backgroundScale = 0.0f;
+    bool backgroundHasWood = false;
 
     std::vector<std::unique_ptr<TabButton>> tabs;
     Section swell, effects, great, vibGlide, controls;

@@ -91,6 +91,7 @@ TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGrea
     : def (d), rocker (isRocker), effect (isEffect), great (isGreat)
 {
     setRepaintsOnMouseActivity (true);
+    setBufferedToImage (true); // a tab is redrawn only when it changes, not on every repaint around it
     setTitle (juce::String (d.name).replace ("-", "") + " " + d.foot);
     seed = (juce::uint32) juce::String (d.id).hashCode();
     age = (float) (seed % 1000u) / 1000.0f * 0.4f;
@@ -574,6 +575,7 @@ void LowreyAudioProcessorEditor::paint (juce::Graphics& g)
 void LowreyAudioProcessorEditor::prepareWoodNow()
 {
     wood->generateNow (baseW, baseH);
+    background = {};
     surface.repaint();
 }
 
@@ -1194,6 +1196,24 @@ void LowreyAudioProcessorEditor::timerCallback()
 
 void LowreyAudioProcessorEditor::paintSurface (juce::Graphics& g)
 {
+    const bool hasWood = wood->get (baseW, baseH).isValid(); // starts the render the first time
+    const float px = g.getInternalContext().getPhysicalPixelScaleFactor();
+    if (! background.isValid() || std::abs (px - backgroundScale) > 1.0e-3f || hasWood != backgroundHasWood)
+    {
+        background = juce::Image (juce::Image::RGB, juce::jmax (1, juce::roundToInt ((float) baseW * px)),
+                                  juce::jmax (1, juce::roundToInt ((float) baseH * px)), false); // native: stays on the GPU
+        juce::Graphics bg (background);
+        bg.addTransform (juce::AffineTransform::scale ((float) background.getWidth() / (float) baseW, (float) background.getHeight() / (float) baseH));
+        paintBackground (bg);
+        backgroundScale = px;
+        backgroundHasWood = hasWood;
+    }
+    g.drawImageTransformed (background, juce::AffineTransform::scale ((float) baseW / (float) background.getWidth(), (float) baseH / (float) background.getHeight()));
+    paintDisplay (g);
+}
+
+void LowreyAudioProcessorEditor::paintBackground (juce::Graphics& g)
+{
     const auto all = surface.getLocalBounds().toFloat();
 
     // cabinet wood
@@ -1243,8 +1263,6 @@ void LowreyAudioProcessorEditor::paintSurface (juce::Graphics& g)
     g.fillRoundedRectangle (box, 4.0f);
     g.setColour (juce::Colours::white.withAlpha (0.06f));
     g.drawRoundedRectangle (box.reduced (0.5f), 4.0f, 1.0f);
-
-    paintDisplay (g);
 }
 
 void LowreyAudioProcessorEditor::paintDisplay (juce::Graphics& g)
