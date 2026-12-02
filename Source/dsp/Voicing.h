@@ -151,12 +151,12 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     /* Melodia 8'    */ { Lower, 1, { { F8, Flute, .16f } } },   // chart: 8' groups 1..7 (flute)
     /* Diapason 8'   */ { Lower, 4, { { F8, Flute, .09f, Grps (1, 3), 3 }, { F8, Flute, .09f, Grps (4, 7) }, { F8, StrAmp, .038f }, { F4, StrAmp, .038f } } }, // chart: 8' grps 1-3 tied on the 425 filter, 4-7 as flute; 8' & 4' voicing collectors to str. amp
     /* Viola 8'      */ { Lower, 2, { { F8, StrAmp, .06f }, { F4, StrAmp, .06f } } },                     // chart: 8' & 4' coll (str. amp), like String 8' (owner)
-    /* Clarinet 8'   */ { Lower, 1, { { F8, StrAmp, .09f } } },
+    /* Clarinet 8'   */ { Lower, 1, { { F8, Form1200, .102f } } },                                       // chart: 8' coll (1200 grid)
     /* Cornet 8'     */ { Lower, 2, { { F8, Form1700, .089f }, { F4, Form1200, .044f } } },                 // chart: 8' coll (1700), 4' coll (1200 grid)
     /* Trombone 8'   */ { Lower, 3, { { F8, Form850, .106f, Grps (1, 5) }, { F8, Form1200, .106f, Grps (6, 7) }, { F4, Form600, .053f } } }, // chart: 8' grps 1-5 (850), grps 6-7 (1200); 4' coll (600)
     /* French Horn 8'*/ { Lower, 4, { { F8, Flute, .066f, Grps (1, 3), 3 }, { F8, Flute, .066f, Grps (4, 7) }, { F8, Form425, .029f }, { F4, Form425, .029f } } }, // chart: flute part as Diapason; 8' & 4' voicing collectors to 425
-    /* English Horn  */ { Lower, 2, { { F8, Form1700, .062f }, { F8, Form1200, .031f } } },
-    /* Vox Humana 8' */ { Lower, 2, { { F8, Form600, .08f }, { F8, Form1700, .03f } } },
+    /* English Horn  */ { Lower, 2, { { F8, Form1700, .084f }, { F4, Form1700, .042f } } },                // chart: 4' & 8' colls (1700 grid)
+    /* Vox Humana 8' */ { Lower, 2, { { F8, Form1700, .084f }, { F4, Form1700, .042f } } },                // chart: 4' & 8' colls (1700 grid), same line as English Horn
     /* Solo 4'       */ { Lower, 0, {} },                                                                 // +8 dB on the Great 4' family (owner)
     /* Flute 4'      */ { Lower, 1, { { F4, Flute, .12f } } },   // chart: 4' groups 1..7 (flute)
     /* String 4'     */ { Lower, 1, { { F4, StrAmp, .056f } } },   // chart: 4' coll (str. amp)
