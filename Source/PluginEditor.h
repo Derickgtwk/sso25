@@ -16,14 +16,21 @@ public:
     std::function<void (bool)> setOn;      // plain two-state tabs only: lets a sweep set them
     std::function<void (const juce::MouseEvent&)> onDrag;
     std::function<void()> onRelease;
+    std::function<void()> onMenu;          // right-click (Ctrl-click on a Mac): MIDI learn and the DAW's menu
 
     void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override { if (onPress) onPress(); }
-    void mouseDrag (const juce::MouseEvent& e) override { if (onDrag) onDrag (e); }
-    void mouseUp (const juce::MouseEvent&) override { if (onRelease) onRelease(); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        menuClick = e.mods.isPopupMenu();
+        if (menuClick) { if (onMenu) onMenu(); }
+        else if (onPress) onPress();
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { if (! menuClick && onDrag) onDrag (e); }
+    void mouseUp (const juce::MouseEvent&) override { if (! menuClick && onRelease) onRelease(); menuClick = false; }
 
     bool isRocker() const noexcept { return rocker; }
     int lastState = -1;
+    juce::String paramID;                  // the parameter this tab drives
 
 private:
     void paintTablet (juce::Graphics&, int mode);    // stop rows: long thin tablets
@@ -32,7 +39,7 @@ private:
     void paintLabel (juce::Graphics&, juce::Rectangle<float> face, int state);
 
     const lowrey::TabDef& def;
-    bool rocker, effect, great;
+    bool rocker, effect, great, menuClick = false;
     float age = 0.0f;           // ivory yellowing, different on every tab
     juce::uint32 seed = 0;
 };
@@ -46,16 +53,39 @@ public:
     Piston (juce::String t, Style s, bool lamp) : text (std::move (t)), style (s), hasLamp (lamp) { setRepaintsOnMouseActivity (true); }
 
     std::function<void()> onPress, onRelease;
+    std::function<void()> onMenu;          // if set, a right-click opens it instead of pressing
     bool lit = false, litRed = false;
 
     void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override { if (onPress) onPress(); repaint(); }
-    void mouseUp (const juce::MouseEvent&) override { if (onRelease) onRelease(); repaint(); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        menuClick = onMenu != nullptr && e.mods.isPopupMenu();
+        if (menuClick) onMenu(); else if (onPress) onPress();
+        repaint();
+    }
+    void mouseUp (const juce::MouseEvent&) override { if (! menuClick && onRelease) onRelease(); menuClick = false; repaint(); }
 
 private:
     juce::String text;
     Style style;
-    bool hasLamp;
+    bool hasLamp, menuClick = false;
+};
+
+// A slider whose right-click opens the parameter menu instead of moving it.
+class ParamSlider : public juce::Slider
+{
+public:
+    std::function<void()> onMenu;
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        menuClick = onMenu != nullptr && e.mods.isPopupMenu();
+        if (menuClick) onMenu(); else juce::Slider::mouseDown (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { if (! menuClick) juce::Slider::mouseDrag (e); }
+    void mouseUp (const juce::MouseEvent& e) override   { if (! menuClick) juce::Slider::mouseUp (e); menuClick = false; }
+
+private:
+    bool menuClick = false;
 };
 
 class LowreyAudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer, private juce::ChangeListener
@@ -67,6 +97,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
+    int getControlParameterIndex (juce::Component&) override; // lets the DAW know which parameter is under the mouse
 
     void setScale (float scale);
     float getScale() const noexcept { return baseW > 0 ? (float) getWidth() / (float) baseW : 1.0f; }
@@ -84,6 +115,7 @@ private:
     {
         explicit Surface (LowreyAudioProcessorEditor& e) : owner (e) { setOpaque (true); }
         void paint (juce::Graphics& g) override { owner.paintSurface (g); }
+        void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) owner.showGlobalMenu(); }
         LowreyAudioProcessorEditor& owner;
     };
 
@@ -101,6 +133,9 @@ private:
     void pressPiston (int number);
     void toggleSet();
     void showSizeMenu();
+    void showParamMenu (const juce::String& paramID);
+    void showGlobalMenu();
+    void showLcdMessage (const juce::String& text, int forMs = 0); // 0 = until the next message
     float defaultScale() const;
 
     LowreyAudioProcessor& proc;
@@ -119,12 +154,14 @@ private:
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
     bool setMode = false;
     juce::String lcdMessage;
+    juce::uint32 lcdMessageUntil = 0;     // 0 = the message stays
+    bool showingLearn = false;
     juce::StringArray lastLcd;
 
     int sweep = -1;           // while dragging across tabs: -1 none, 0 switch off, 1 switch on
     bool sweepRockers = false;
 
-    juce::Slider masterKnob, expressionSlider;
+    ParamSlider masterKnob, expressionSlider;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> masterAttach, expressionAttach;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LowreyAudioProcessorEditor)

@@ -7,11 +7,12 @@ namespace sc = skin::colours;
 
 namespace dims
 {
+// Tabs and their rails keep their size; only the gaps around the rows and groups are tight.
 constexpr int stopW = 46, stopH = 108, rockW = 52, rockH = 62;
 constexpr int railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
-constexpr int groupGap = 10, rowGap = 16, silkH = 14, footH = 14, colGap = 18;
-constexpr int panelPadX = 18, panelPadTop = 14, panelPadBottom = 18;
-constexpr int frameX = 16, frameTop = 6, brandH = 40, frameBottom = 16, panelGap = 14;
+constexpr int groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
+constexpr int panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
+constexpr int frameX = 14, frameTop = 5, brandH = 36, frameBottom = 12, panelGap = 8;
 } // namespace dims
 
 namespace
@@ -544,15 +545,17 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
 
     glideButton.onPress   = [this] { setPlain (kParamGlide, 1.0f); };
     glideButton.onRelease = [this] { setPlain (kParamGlide, 0.0f); };
-    glideButton.setTooltip ("Glide switch (toe switch): hold to bend the pitch. Also MIDI CC 64.");
+    glideButton.onMenu    = [this] { showParamMenu (kParamGlide); };
+    glideButton.setTooltip ("Glide switch (toe switch): hold to bend the pitch. Also MIDI CC 64. Right-click: MIDI Learn.");
     surface.addAndMakeVisible (glideButton);
 
     sizeButton.onPress = [this] { showSizeMenu(); };
     sizeButton.setTooltip ("Console size. You can also drag the lower right corner, or use Ctrl/Cmd + and -.");
     surface.addAndMakeVisible (sizeButton);
 
-    auto setupSlider = [this] (juce::Slider& s, const char* id, const juce::String& tip)
+    auto setupSlider = [this] (ParamSlider& s, const char* id, const juce::String& tip)
     {
+        s.onMenu = [this, id] { showParamMenu (id); };
         s.setSliderStyle (juce::Slider::LinearHorizontal);
         s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         s.setTooltip (tip);
@@ -560,8 +563,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         if (auto* prm = proc.apvts.getParameter (id))
             s.setDoubleClickReturnValue (true, (double) prm->convertFrom0to1 (prm->getDefaultValue()));
     };
-    setupSlider (expressionSlider, kParamExpression, "Expression (swell shoe). Also MIDI CC 11. Double-click: back to full.");
-    setupSlider (masterKnob, kParamMaster, "Master volume. Double-click: back to the default.");
+    setupSlider (expressionSlider, kParamExpression, "Expression (swell shoe). Also MIDI CC 11. Double-click: back to full. Right-click: MIDI Learn.");
+    setupSlider (masterKnob, kParamMaster, "Master volume. Double-click: back to the default. Right-click: MIDI Learn.");
     expressionAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, kParamExpression, expressionSlider);
     masterAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, kParamMaster, masterKnob);
 
@@ -647,6 +650,142 @@ void LowreyAudioProcessorEditor::showSizeMenu()
                      });
 }
 
+// Right-click on a tab, a rocker or a control: MIDI Learn for that parameter, its learned
+// controls, and below them the DAW's own menu for the parameter (automation lanes and so on,
+// where the host offers one through VST3).
+void LowreyAudioProcessorEditor::showParamMenu (const juce::String& paramID)
+{
+    auto* prm = dynamic_cast<juce::RangedAudioParameter*> (proc.apvts.getParameter (paramID));
+    const int idx = proc.paramIndex (paramID);
+    if (prm == nullptr || idx < 0) return;
+
+    juce::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
+    int nextId = 0x40000; // far from the item IDs a host uses
+    auto add = [&safe, &nextId] (juce::PopupMenu& menu, const juce::String& text, bool enabled, bool ticked, std::function<void()> fn)
+    {
+        juce::PopupMenu::Item it (text);
+        it.itemID = nextId++;
+        it.isEnabled = enabled;
+        it.isTicked = ticked;
+        it.action = [safe, fn] { if (safe != nullptr) fn(); };
+        menu.addItem (std::move (it));
+    };
+
+    juce::PopupMenu m;
+    m.setLookAndFeel (&lnf);
+    m.addSectionHeader (prm->getName (64));
+
+    const bool learning = proc.getMidiLearnParam() == idx;
+    add (m, learning ? "Cancel MIDI Learn" : "MIDI Learn: move a control or press a key", true, learning,
+         [this, idx, learning] { if (learning) proc.cancelMidiLearn(); else proc.startMidiLearn (idx); timerCallback(); });
+
+    const bool stepped = prm->isBoolean() || prm->isDiscrete();
+    for (int key : proc.getMidiKeys (idx))
+    {
+        juce::PopupMenu sub;
+        sub.setLookAndFeel (&lnf);
+        const bool toggle = proc.isMidiToggle (key);
+        add (sub, stepped ? "Switch: on from 64 up, or while the key is held" : "Follow the control", true, ! toggle,
+             [this, key] { proc.setMidiToggle (key, false); });
+        add (sub, stepped ? "Toggle: every press flips it" : "Toggle: every press jumps between min and max", true, toggle,
+             [this, key] { proc.setMidiToggle (key, true); });
+        sub.addSeparator();
+        add (sub, "Forget this control", true, false, [this, key] { proc.forgetMidiKey (key); });
+        m.addSubMenu ("Learned: " + LowreyAudioProcessor::midiKeyName (key), sub);
+    }
+
+    if (! prm->isBoolean())
+        add (m, "Reset to default", true, false, [this, paramID]
+             {
+                 if (auto* p = proc.apvts.getParameter (paramID))
+                 {
+                     p->beginChangeGesture();
+                     p->setValueNotifyingHost (p->getDefaultValue());
+                     p->endChangeGesture();
+                 }
+             });
+
+    if (auto* ctx = getHostContext())
+        if (auto hostMenu = ctx->getContextMenuForParameter (prm))
+        {
+            const auto hm = hostMenu->getEquivalentPopupMenu();
+            if (hm.getNumItems() > 0)
+            {
+                m.addSeparator();
+                m.addSectionHeader ("DAW");
+                for (juce::PopupMenu::MenuItemIterator it (hm); it.next();)
+                    m.addItem (it.getItem());
+            }
+        }
+
+    m.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+}
+
+// Right-click on the panel or the wood: everything MIDI that is not tied to one tab.
+void LowreyAudioProcessorEditor::showGlobalMenu()
+{
+    juce::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
+    int nextId = 1;
+    auto add = [&safe, &nextId] (juce::PopupMenu& menu, const juce::String& text, bool enabled, bool ticked, std::function<void()> fn)
+    {
+        juce::PopupMenu::Item it (text);
+        it.itemID = nextId++;
+        it.isEnabled = enabled;
+        it.isTicked = ticked;
+        it.action = [safe, fn] { if (safe != nullptr) fn(); };
+        menu.addItem (std::move (it));
+    };
+
+    juce::PopupMenu m;
+    m.setLookAndFeel (&lnf);
+    m.addSectionHeader ("MIDI");
+
+    const int layout = juce::roundToInt (getPlain (kParamMidiLayout));
+    juce::PopupMenu layoutMenu;
+    layoutMenu.setLookAndFeel (&lnf);
+    add (layoutMenu, "Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", true, layout == 0, [this] { setPlain (kParamMidiLayout, 0.0f); });
+    add (layoutMenu, "One channel, split at C4 (pedal below C2)", true, layout == 1, [this] { setPlain (kParamMidiLayout, 1.0f); });
+    m.addSubMenu ("Keyboard layout", layoutMenu);
+
+    if (proc.getMidiLearnParam() >= 0)
+        add (m, "Cancel MIDI Learn", true, true, [this] { proc.cancelMidiLearn(); timerCallback(); });
+
+    const auto keys = proc.getMidiKeys();
+    juce::PopupMenu maps;
+    maps.setLookAndFeel (&lnf);
+    maps.addSectionHeader ("Click one to forget it");
+    for (int key : keys)
+        if (auto* prm = proc.paramAt (proc.getMidiMapParam (key)))
+            add (maps, LowreyAudioProcessor::midiKeyName (key) + "  >  " + prm->getName (48)
+                           + (proc.isMidiToggle (key) ? "  (toggle)" : ""),
+                 true, false, [this, key] { proc.forgetMidiKey (key); });
+    m.addSubMenu ("Learned controls (" + juce::String ((int) keys.size()) + ")", maps, ! keys.empty());
+    add (m, "Forget all learned controls", ! keys.empty(), false, [this] { proc.clearMidiMap(); showLcdMessage ("MIDI - all learned controls forgotten", 3000); });
+
+    m.addSeparator();
+    m.addSectionHeader ("Right-click a tab or a control to learn a MIDI CC or note for it");
+
+    m.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+}
+
+int LowreyAudioProcessorEditor::getControlParameterIndex (juce::Component& c)
+{
+    for (auto* comp = &c; comp != nullptr && comp != this; comp = comp->getParentComponent())
+    {
+        if (auto* t = dynamic_cast<TabButton*> (comp)) return proc.paramIndex (t->paramID);
+        if (comp == &expressionSlider) return proc.paramIndex (kParamExpression);
+        if (comp == &masterKnob)       return proc.paramIndex (kParamMaster);
+        if (comp == &glideButton)      return proc.paramIndex (kParamGlide);
+    }
+    return -1;
+}
+
+void LowreyAudioProcessorEditor::showLcdMessage (const juce::String& text, int forMs)
+{
+    lcdMessage = text;
+    lcdMessageUntil = forMs > 0 ? juce::Time::getMillisecondCounter() + (juce::uint32) forMs : 0;
+}
+
 bool LowreyAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
 {
     auto c = key.getTextCharacter();
@@ -665,23 +804,23 @@ bool LowreyAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
 
 void LowreyAudioProcessorEditor::pressPiston (int n)
 {
-    if (n == 0) { proc.recallPreset (0); lcdMessage = "CANCEL - all off"; setMode = false; }
+    if (n == 0) { proc.recallPreset (0); showLcdMessage ("CANCEL - all off"); setMode = false; }
     else if (setMode)
     {
         proc.storePreset (n);
-        lcdMessage = "MEM " + juce::String (n) + " stored";
+        showLcdMessage ("MEM " + juce::String (n) + " stored");
         setMode = false;
     }
     else if (! proc.getPreset (n).used)
-        lcdMessage = "MEM " + juce::String (n) + " empty: use SET + " + juce::String (n);
-    else { proc.recallPreset (n); lcdMessage = {}; }
+        showLcdMessage ("MEM " + juce::String (n) + " empty: use SET + " + juce::String (n));
+    else { proc.recallPreset (n); showLcdMessage ({}); }
     timerCallback();
 }
 
 void LowreyAudioProcessorEditor::toggleSet()
 {
     setMode = ! setMode;
-    lcdMessage = setMode ? "SET - pick 1-8 to store" : "";
+    showLcdMessage (setMode ? "SET - pick 1-8 to store" : "");
     timerCallback();
 }
 
@@ -708,6 +847,9 @@ void LowreyAudioProcessorEditor::buildTabs()
         auto t = std::make_unique<TabButton> (d, rocker, fx, gr);
         const juce::String id (d.id);
         auto* raw = t.get();
+        const bool pedLevelTab = id == "ped_soft" || id == "ped_med" || id == "ped_full";
+        t->paramID = pedLevelTab ? juce::String (kParamPedLevel) : id;
+        t->onMenu = [this, raw] { showParamMenu (raw->paramID); };
 
         if (id == "gr_accomp8")
         {
@@ -716,7 +858,7 @@ void LowreyAudioProcessorEditor::buildTabs()
             t->onPress  = [this] { setPlain ("gr_accomp8", (float) (((int) std::lround (getPlain ("gr_accomp8")) + 1) % 3)); proc.clearCurrentPreset(); };
             t->setTooltip ("Accomp 8': click cycles Off, Soft, Med.");
         }
-        else if (id == "ped_soft" || id == "ped_med" || id == "ped_full")
+        else if (pedLevelTab)
         {
             const int idx = id == "ped_soft" ? 0 : (id == "ped_med" ? 1 : 2);
             t->getState = [this, idx] { return (int) std::lround (getPlain (kParamPedLevel)) == idx ? 1 : 0; };
@@ -816,8 +958,8 @@ void LowreyAudioProcessorEditor::layout()
                                   sectionWidth (great, groupGap) + colGap + sectionWidth (vibGlide, groupGap),
                                   sectionWidth (controls, groupGap));
 
-    const int rowH = silkH + 6 + footH + 3 + railPadTop + stopH + railPadBottom;
-    const int lowerRowH = silkH + 6 + footH + 3 + railPadTop + rockH + railPadBottom;
+    const int rowH = silkH + silkGap + footH + 3 + railPadTop + stopH + railPadBottom;
+    const int lowerRowH = silkH + silkGap + footH + 3 + railPadTop + rockH + railPadBottom;
     const int panelW = inner + 2 * panelPadX;
     const int upperH = panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
     const int lowerH = panelPadTop + lowerRowH + panelPadBottom;
@@ -840,7 +982,7 @@ void LowreyAudioProcessorEditor::layout()
         if (spread && s.groups.size() > 1) gap = (area.getWidth() - (total - groupGap * ((int) s.groups.size() - 1))) / ((int) s.groups.size() - 1);
         else if (alignRight) x = area.getRight() - total;
 
-        const int railY = area.getY() + silkH + 6 + footH + 3;
+        const int railY = area.getY() + silkH + silkGap + footH + 3;
         for (auto& g : s.groups)
         {
             const int gw = groupWidth (g);
@@ -869,7 +1011,7 @@ void LowreyAudioProcessorEditor::layout()
     place (controls, { left, panelLower.getY() + panelPadTop, inner, lowerRowH }, false, true);
 
     // preset box: pistons in a 5 x 2 grid, display to the right
-    presetBox = presetArea.withTrimmedTop (silkH + 6);
+    presetBox = presetArea.withTrimmedTop (silkH + silkGap + 4);
     auto box = presetBox.reduced (10);
     auto grid = box.removeFromLeft (5 * 34 + 4 * 6);
     const int gridH = 2 * 30 + 6;
@@ -961,6 +1103,25 @@ juce::StringArray LowreyAudioProcessorEditor::lcdText() const
 
 void LowreyAudioProcessorEditor::timerCallback()
 {
+    // MIDI learn feedback on the display
+    const int learned = proc.takeLearnedKey();
+    const int learning = proc.getMidiLearnParam();
+    if (learned >= 0)
+    {
+        juce::String name;
+        if (auto* prm = proc.paramAt (proc.getMidiMapParam (learned))) name = prm->getName (40);
+        showLcdMessage ("LEARNED " + LowreyAudioProcessor::midiKeyName (learned) + " > " + name, 4000);
+        showingLearn = false;
+    }
+    else if (learning >= 0)
+    {
+        if (auto* prm = proc.paramAt (learning)) lcdMessage = "MIDI LEARN " + prm->getName (40) + ": move a control";
+        lcdMessageUntil = 0;
+        showingLearn = true;
+    }
+    else if (showingLearn) { showLcdMessage ({}); showingLearn = false; } // cancelled
+    if (lcdMessageUntil != 0 && juce::Time::getMillisecondCounter() > lcdMessageUntil) showLcdMessage ({});
+
     for (auto& t : tabs)
     {
         const int s = t->getState ? t->getState() : 0;
