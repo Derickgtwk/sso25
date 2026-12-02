@@ -8,7 +8,7 @@ namespace sc = skin::colours;
 namespace dims
 {
 // Tabs and their rails keep their size; only the gaps around the rows and groups are tight.
-constexpr int stopW = 46, stopH = 108, rockW = 52, rockH = 62;
+constexpr int stopW = 46, stopH = 108, rockW = 46, rockH = 86;
 constexpr int railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
 constexpr int groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
 constexpr int panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
@@ -34,13 +34,6 @@ Look lookFor (const TabDef& d, bool effect, bool great, bool rocker, float age)
         case TabColour::Slate: return { sc::slate, sc::inkLight, 0.85f };
     }
     return { sc::ivory, sc::inkGreat, 0.45f };
-}
-
-juce::Path roundedFace (juce::Rectangle<float> f, float r)
-{
-    juce::Path p;
-    p.addRoundedRectangle (f.getX(), f.getY(), f.getWidth(), f.getHeight(), r, r, true, true, true, true);
-    return p;
 }
 
 // a tablet seen in perspective: the end that swings away is narrower (insets per side)
@@ -71,16 +64,6 @@ void softShadow (juce::Graphics& g, juce::Rectangle<float> f, float r, float dro
         g.setColour (juce::Colours::black.withAlpha (alpha / 4.0f));
         g.fillRoundedRectangle (f.translated (0.0f, drop * (float) i / 4.0f).expanded ((float) i * 0.45f, 0.0f), r + (float) i * 0.4f);
     }
-}
-
-// sides of a tablet fall away from the light
-void sideShade (juce::Graphics& g, const juce::Path& shape, juce::Rectangle<float> f)
-{
-    juce::ColourGradient side (juce::Colours::black.withAlpha (0.22f), f.getX(), 0, juce::Colours::black.withAlpha (0.26f), f.getRight(), 0, false);
-    side.addColour (0.10, juce::Colours::transparentBlack);
-    side.addColour (0.88, juce::Colours::transparentBlack);
-    g.setGradientFill (side);
-    g.fillPath (shape);
 }
 
 juce::StringArray nameLines (const juce::String& name, const juce::Font& f, float width)
@@ -121,9 +104,9 @@ void TabButton::paint (juce::Graphics& g)
     const bool three = juce::String (def.id) == "gr_accomp8";
     const int ends = three ? (state == 0 ? -1 : state - 1) : (state > 0 ? 1 : 0);
 
-    if (! rocker)  paintTablet (g, two ? ends : (state > 0 ? 2 : -1));
-    else if (two)  paintSeesaw (g, ends);
-    else           paintTilt (g, state > 0);
+    // a rocker always has one end in: the first word (or "off") is the upper end
+    if (! rocker) paintTablet (g, two ? ends : (state > 0 ? 2 : -1));
+    else          paintRocker (g, state > 0 ? 1 : 0);
 }
 
 // The stop tabs of the Festival: long, thin tablets of glossy plastic, hinged so that they tip.
@@ -227,146 +210,114 @@ void TabButton::paintTablet (juce::Graphics& g, int mode)
     paintLabel (g, full, mode == 0 ? 1 : (mode == 1 ? 2 : 0));
 }
 
-// A stop tablet. Down ("on") it sinks and tips: the top leans back into the shadow of the
-// rail and the rounded front lip turns towards the player and catches the light.
-void TabButton::paintTilt (juce::Graphics& g, bool on)
+// A rocker tab: the same flat, glossy tablet as the stop tabs, but it pivots about its middle
+// and always has one end pressed in (mode 0: upper end in, 1: lower end in). The pressed end
+// swings into the console: it looks narrower and shorter, slips under the rail and falls into
+// shadow. The other end stands out towards the player and shows the edge of the plastic: lit
+// from above at the top, in shade at the bottom.
+void TabButton::paintRocker (juce::Graphics& g, int mode)
 {
     const auto look = lookFor (def, effect, great, rocker, age);
     const auto b = getLocalBounds().toFloat();
     const float w = b.getWidth(), h = b.getHeight();
-    const float travel = std::round (h * 0.10f);
-    const float r = w * 0.10f;
-    const auto face = juce::Rectangle<float> (b.getX() + 1.0f, b.getY() + (on ? travel : 1.0f), w - 2.0f, h - travel - 4.0f);
-    const auto shape = roundedFace (face, r);
+    const float r = w * 0.11f;
     const auto c = look.base;
-    const float crease = 0.68f;
+    const auto shade = c.darker (1.2f);
+    const bool upperIn = mode == 0;
+    const auto full = juce::Rectangle<float> (b.getX() + 1.0f, b.getY() + 1.5f, w - 2.0f, h - 5.0f);
 
-    softShadow (g, face, r, on ? 1.5f : 4.0f, on ? 0.45f : 0.7f);
+    const float inset = w * 0.055f, sink = h * 0.035f, edge = juce::jmax (2.5f, h * 0.035f);
+    const auto face = upperIn ? full.withTrimmedTop (sink) : full.withTrimmedBottom (sink);
+    const auto shape = tabletPath (face, r, upperIn ? inset : 0.0f, upperIn ? 0.0f : inset);
 
-    juce::ColourGradient grad;
-    if (! on)
-    {
-        grad = juce::ColourGradient (c.brighter (0.07f), 0, face.getY(), c.darker (0.32f), 0, face.getBottom(), false);
-        grad.addColour (0.12, c.brighter (0.03f));
-        grad.addColour (crease - 0.02, c.darker (0.06f));
-        grad.addColour (crease + 0.03, c.brighter (0.09f));
-        grad.addColour (0.90, c.darker (0.08f));
-    }
-    else
-    {
-        grad = juce::ColourGradient (c.darker (0.85f), 0, face.getY(), c.darker (0.22f), 0, face.getBottom(), false);
-        grad.addColour (0.30, c.darker (0.30f));
-        grad.addColour (crease - 0.02, c.darker (0.06f));
-        grad.addColour (crease + 0.03, c.brighter (0.16f));
-        grad.addColour (0.88, c.brighter (0.02f));
-    }
-    g.setGradientFill (grad);
+    // the end that stands out casts its shadow down onto the rail
+    g.setColour (juce::Colours::black.withAlpha (upperIn ? 0.30f : 0.18f));
+    g.fillPath (shape, juce::AffineTransform::translation (0.0f, upperIn ? 3.2f : 2.0f));
+    g.setColour (juce::Colours::black.withAlpha (0.55f));
+    g.fillPath (shape, juce::AffineTransform::translation (0.0f, upperIn ? 1.6f : 1.0f));
+
+    // flat, even plastic
+    juce::ColourGradient body (c.brighter (0.04f), 0, face.getY(), c.darker (0.08f), 0, face.getBottom(), false);
+    g.setGradientFill (body);
     g.fillPath (shape);
 
-    sideShade (g, shape, face);
-
-    // gloss: a soft band at the top (dim when tipped back) and a glint along the crease
     {
         juce::Graphics::ScopedSaveState ss (g);
         g.reduceClipRegion (shape);
-        const float top = look.gloss * (on ? 0.10f : 0.30f);
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (top), 0, face.getY(),
-                                                 juce::Colours::transparentWhite, 0, face.getY() + face.getHeight() * 0.38f, false));
-        g.fillRect (face.withHeight (face.getHeight() * 0.38f));
-        const float cy = face.getY() + face.getHeight() * (crease + 0.025f);
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (look.gloss * (on ? 0.55f : 0.32f)), 0, cy,
-                                                 juce::Colours::transparentWhite, 0, cy + face.getHeight() * 0.10f, false));
-        g.fillRect (face.withTop (cy).withHeight (face.getHeight() * 0.10f));
-    }
+        const float mid = face.getCentreY();
 
-    g.setColour (c.darker (0.7f).withAlpha (0.7f));
-    g.strokePath (shape, juce::PathStrokeType (0.7f));
-    if (! on)
-    {
-        g.setColour (juce::Colours::white.withAlpha (0.30f * look.gloss + 0.1f));
-        g.drawLine (face.getX() + r, face.getY() + 0.7f, face.getRight() - r, face.getY() + 0.7f, 0.7f);
-    }
-    if (isMouseOver())
-    {
-        g.setColour (juce::Colours::white.withAlpha (0.06f));
-        g.fillPath (shape);
-    }
-
-    paintLabel (g, face, on ? 1 : 0);
-}
-
-// A rocker with a word at each end. The pressed end goes in and darkens; the other end
-// stands out towards the player and catches the light; the ridge in the middle glints.
-void TabButton::paintSeesaw (juce::Graphics& g, int pressed)
-{
-    const auto look = lookFor (def, effect, great, rocker, age);
-    const auto b = getLocalBounds().toFloat();
-    const float w = b.getWidth(), h = b.getHeight();
-    const float r = w * 0.09f;
-    const auto face = juce::Rectangle<float> (b.getX() + 1.0f, b.getY() + 1.0f, w - 2.0f, h - 5.0f);
-    const auto shape = roundedFace (face, r);
-    const auto c = look.base;
-
-    softShadow (g, face, r, 3.5f, 0.65f);
-
-    juce::ColourGradient grad (c, 0, face.getY(), c, 0, face.getBottom(), false);
-    grad.clearColours();
-    if (pressed == 0)        // upper end in
-    {
-        grad.addColour (0.00, c.darker (0.70f));
-        grad.addColour (0.48, c.darker (0.12f));
-        grad.addColour (0.52, c.brighter (0.05f));
-        grad.addColour (1.00, c.darker (0.12f));
-    }
-    else if (pressed == 1)   // lower end in
-    {
-        grad.addColour (0.00, c.brighter (0.06f));
-        grad.addColour (0.48, c.brighter (0.02f));
-        grad.addColour (0.52, c.darker (0.12f));
-        grad.addColour (1.00, c.darker (0.70f));
-    }
-    else                     // level
-    {
-        grad.addColour (0.00, c.brighter (0.05f));
-        grad.addColour (0.50, c);
-        grad.addColour (1.00, c.darker (0.25f));
-    }
-    g.setGradientFill (grad);
-    g.fillPath (shape);
-
-    sideShade (g, shape, face);
-
-    {
-        // the end that stands out carries the gloss
-        juce::Graphics::ScopedSaveState ss (g);
-        g.reduceClipRegion (shape);
-        // (a linear gradient keeps its end colours beyond its two points, so fill only that half)
-        if (pressed != 0)
+        // the pressed half falls into the shadow inside the console; the shade starts a little
+        // before the pivot, as the tablet bends away there
+        if (upperIn)
         {
-            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (look.gloss * 0.16f), 0, face.getY(),
-                                                     juce::Colours::transparentWhite, 0, face.getCentreY(), false));
-            g.fillRect (face.withBottom (face.getCentreY()));
+            g.setGradientFill (juce::ColourGradient (shade.withAlpha (0.62f), 0, face.getY(), shade.withAlpha (0.0f), 0, mid + face.getHeight() * 0.04f, false));
+            g.fillRect (face.withBottom (mid + face.getHeight() * 0.04f));
         }
         else
         {
-            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (look.gloss * 0.16f), 0, face.getCentreY(),
-                                                     juce::Colours::transparentWhite, 0, face.getBottom(), false));
-            g.fillRect (face.withTop (face.getCentreY()));
+            g.setGradientFill (juce::ColourGradient (shade.withAlpha (0.0f), 0, mid - face.getHeight() * 0.04f, shade.withAlpha (0.62f), 0, face.getBottom(), false));
+            g.fillRect (face.withTop (mid - face.getHeight() * 0.04f));
+        }
+
+        // the half that stands out faces the light above: a broad, soft reflection on it
+        const float bandH = face.getHeight() * 0.30f;
+        const float bandY = face.getY() + face.getHeight() * (upperIn ? 0.66f : 0.20f) - bandH * 0.5f;
+        juce::ColourGradient band (juce::Colours::transparentWhite, 0, bandY, juce::Colours::transparentWhite, 0, bandY + bandH, false);
+        band.addColour (0.5, juce::Colours::white.withAlpha (look.gloss * 0.17f + 0.02f));
+        g.setGradientFill (band);
+        g.fillRect (face.withY (bandY).withHeight (bandH));
+
+        // the pivot: the two halves meet at a very slight angle, so a faint line of light
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.0f), 0, mid - 1.5f,
+                                                 juce::Colours::white.withAlpha (0.05f + 0.07f * look.gloss), 0, mid, false));
+        g.fillRect (face.getX(), mid - 1.5f, face.getWidth(), 1.5f);
+
+        // the edge of the end that stands out
+        if (upperIn)
+        {
+            // lower end out: its underside is in shade, with a thin glint where it turns
+            const float ly = face.getBottom() - edge;
+            g.setGradientFill (juce::ColourGradient (juce::Colours::transparentWhite, 0, ly - 2.5f,
+                                                     juce::Colours::white.withAlpha (0.10f + 0.30f * look.gloss), 0, ly, false));
+            g.fillRect (face.getX(), ly - 2.5f, face.getWidth(), 2.5f);
+            g.setColour (c.darker (0.55f).withAlpha (0.9f));
+            g.fillRect (face.getX(), ly + 0.5f, face.getWidth(), edge);
+            // upper end in: only a dim line of light reaches its top edge
+            g.setColour (juce::Colours::white.withAlpha (0.05f + 0.10f * look.gloss));
+            g.drawLine (face.getX() + inset + r, face.getY() + 0.6f, face.getRight() - inset - r, face.getY() + 0.6f, 0.7f);
+        }
+        else
+        {
+            // upper end out: the top of the tablet faces the light, a bright rim of plastic
+            g.setGradientFill (juce::ColourGradient (c.brighter (0.35f).withAlpha (0.95f), 0, face.getY(),
+                                                     c.brighter (0.10f).withAlpha (0.0f), 0, face.getY() + edge + 1.5f, false));
+            g.fillRect (face.withHeight (edge + 1.5f));
+            g.setColour (juce::Colours::white.withAlpha (0.18f + 0.40f * look.gloss));
+            g.drawLine (face.getX() + r, face.getY() + 0.7f, face.getRight() - r, face.getY() + 0.7f, 0.9f);
+            g.setColour (juce::Colours::black.withAlpha (0.22f));
+            g.drawLine (face.getX() + 1.0f, face.getY() + edge + 1.0f, face.getRight() - 1.0f, face.getY() + edge + 1.0f, 0.6f);
         }
     }
 
-    g.setColour (c.darker (0.7f).withAlpha (0.7f));
-    g.strokePath (shape, juce::PathStrokeType (0.7f));
+    g.setColour (c.darker (0.8f).withAlpha (0.55f));
+    g.strokePath (shape, juce::PathStrokeType (0.6f));
     if (isMouseOver())
     {
-        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.setColour (juce::Colours::white.withAlpha (0.05f));
         g.fillPath (shape);
     }
 
-    paintLabel (g, face, pressed + 1); // 0 level, 1 upper word, 2 lower word
+    // the lettering follows the tablet: squeezed towards the end that swung away
+    juce::Graphics::ScopedSaveState ss (g);
+    const float sy = face.getHeight() / full.getHeight();
+    if (upperIn)
+        g.addTransform (juce::AffineTransform::scale ((face.getWidth() - 1.2f * inset) / face.getWidth(), sy, face.getCentreX(), face.getBottom()));
+    else
+        g.addTransform (juce::AffineTransform::scale ((face.getWidth() - 1.2f * inset) / face.getWidth(), sy, face.getCentreX(), face.getY()));
+    paintLabel (g, full, upperIn ? 1 : 2);
 }
 
-// Printed lettering. For seesaws, state 1 = upper word engaged, 2 = lower word engaged.
+// Printed lettering. For tabs that rock, state 1 = upper word engaged, 2 = lower word engaged.
 void TabButton::paintLabel (juce::Graphics& g, juce::Rectangle<float> face, int state)
 {
     const auto look = lookFor (def, effect, great, rocker, age);
