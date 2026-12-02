@@ -13,7 +13,10 @@
 // Owner rules (2026-12-01):
 //  - Solo tabs have no tone of their own: each one raises its family of tabs by 8 dB
 //    (kVoiceFamily / kFamilySolo below).
-//  - Tone Color only sounds while Quint 5 1/3' is on.
+//  - Tone Color only sounds while Quint 5 1/3' is on. It is the same pitch as the Quint and
+//    differs only in its filters (2026-12-02).
+//  - No voice has a waveform of its own: every component carries the raw tone (divider square,
+//    V1 pulse at the top), and the voice comes from its footages and filters (2026-12-02).
 //  - String 8' takes the 8' and the 4' collectors into the string amp; Guitar's 8' goes to
 //    the string amp. Accordion and Harpsichord have the same routing as String 8' in the
 //    voice chart (4' + 8' collectors, string amp): what sets them apart is the keying their
@@ -24,9 +27,9 @@ namespace lowrey
 enum Footage { F16 = 0, F8, F4, F2, F513, F223, kNumFootages };
 
 // Semitone offset of each footage from the 8' pitch of the key.
-inline constexpr int kFootageOffset[kNumFootages] = { -12, 0, 12, 24, 7, 19 };
-
-enum Wave { Square = 0, Stack };
+// F223 is the Tone Color collector. The tab reads 2 2/3', but it is tuned like the Quint
+// (+7): the two differ only in their flute filters (owner, 2026-12-02).
+inline constexpr int kFootageOffset[kNumFootages] = { -12, 0, 12, 24, 7, 7 };
 
 // Destinations inside one quality control chassis.
 enum Dest
@@ -38,10 +41,13 @@ enum Dest
 inline constexpr int kNumFormants = 8;
 inline constexpr double kFormantHz[kNumFormants] = { 212, 300, 425, 600, 850, 1200, 1700, 2400 };
 
+// One connection of a tab: a footage collector into a destination, at a gain. What the
+// collector carries is the raw tone itself (the divider's square, or the V1 pulse at the top):
+// the organ has no other waveform, so the colour of a voice comes only from the footages it
+// takes and the filters they go through (owner, 2026-12-02).
 struct Comp
 {
     Footage foot;
-    Wave wave;
     Dest dest;
     float gain;
 };
@@ -96,47 +102,47 @@ inline constexpr EffectKeying kEffectKeying[6] = {
 inline constexpr VoiceDef kVoices[kNumVoices] = {
     // ------------------------------------------------ Swell
     /* Solo 16'      */ { Upper, 0, {} },                                                                 // +8 dB on the 16' family (owner)
-    /* Flute 16'     */ { Upper, 1, { { F16, Square, Flute, .17f } } },
-    /* Trombone 16'  */ { Upper, 2, { { F16, Stack, Form600, .15f }, { F16, Stack, Form850, .10f } } },   // chart: 16' coll (600 + 850)
-    /* Cello 16'     */ { Upper, 1, { { F16, Stack, StrAmp, .13f } } },                                    // chart: 16' coll (str. amp)
+    /* Flute 16'     */ { Upper, 1, { { F16, Flute, .17f } } },
+    /* Trombone 16'  */ { Upper, 2, { { F16, Form600, .093f }, { F16, Form850, .062f } } },   // chart: 16' coll (600 + 850)
+    /* Cello 16'     */ { Upper, 1, { { F16, StrAmp, .086f } } },                                    // chart: 16' coll (str. amp)
     /* Solo 8'       */ { Upper, 0, {} },                                                                 // +8 dB on the 8' family (owner)
-    /* Flute 8'      */ { Upper, 1, { { F8, Square, Flute, .17f } } },                                     // chart: groups 1..7
-    /* String 8'     */ { Upper, 2, { { F8, Square, StrAmp, .06f }, { F4, Square, StrAmp, .06f } } },   // 8' + 4' collectors in the string amp (owner)
-    /* Clarinet 8'   */ { Upper, 1, { { F8, Square, StrAmp, .09f } } },                                    // chart: 8' coll (str. amp)
-    /* Trumpet 8'    */ { Upper, 3, { { F8, Stack, Form1200, .14f }, { F4, Stack, Form1200, .05f }, { F4, Stack, Form1700, .04f } } }, // chart: 8' (1200), 4' (1200 + 1700)
-    /* Saxophone 8'  */ { Upper, 3, { { F8, Stack, StrAmp, .05f }, { F8, Stack, Form600, .12f }, { F4, Stack, Form600, .05f } } },       // chart: 8' (str. amp, 600), 4' (600)
-    /* Oboe 8'       */ { Upper, 3, { { F8, Stack, Form1700, .13f }, { F4, Stack, Form1700, .05f }, { F4, Stack, Form2400, .04f } } },  // chart: 8' (1700), 4' (1700, 2400)
+    /* Flute 8'      */ { Upper, 1, { { F8, Flute, .17f } } },                                     // chart: groups 1..7
+    /* String 8'     */ { Upper, 2, { { F8, StrAmp, .06f }, { F4, StrAmp, .06f } } },   // 8' + 4' collectors in the string amp (owner)
+    /* Clarinet 8'   */ { Upper, 1, { { F8, StrAmp, .09f } } },                                    // chart: 8' coll (str. amp)
+    /* Trumpet 8'    */ { Upper, 3, { { F8, Form1200, .098f }, { F4, Form1200, .035f }, { F4, Form1700, .028f } } }, // chart: 8' (1200), 4' (1200 + 1700)
+    /* Saxophone 8'  */ { Upper, 3, { { F8, StrAmp, .032f }, { F8, Form600, .076f }, { F4, Form600, .032f } } },       // chart: 8' (str. amp, 600), 4' (600)
+    /* Oboe 8'       */ { Upper, 3, { { F8, Form1700, .092f }, { F4, Form1700, .036f }, { F4, Form2400, .028f } } },  // chart: 8' (1700), 4' (1700, 2400)
     /* Solo 4'       */ { Upper, 0, {} },                                                                 // +8 dB on the 4' family (owner)
-    /* Flute 4'      */ { Upper, 1, { { F4, Square, Flute, .14f } } },
-    /* String 4'     */ { Upper, 1, { { F4, Stack, StrAmp, .10f } } },
+    /* Flute 4'      */ { Upper, 1, { { F4, Flute, .14f } } },
+    /* String 4'     */ { Upper, 1, { { F4, StrAmp, .062f } } },
     /* Solo 2'       */ { Upper, 0, {} },                                                                 // +8 dB on the 2' family (owner)
-    /* Piccolo 2'    */ { Upper, 1, { { F2, Square, Flute, .11f } } },
+    /* Piccolo 2'    */ { Upper, 1, { { F2, Flute, .11f } } },
     /* Solo 5 1/3'-2 2/3' */ { Upper, 0, {} },                                                            // +8 dB on the mutations (owner)
-    /* Quint 5 1/3'  */ { Upper, 1, { { F513, Square, Flute, .10f } } },
-    /* Tone Color 2 2/3' */ { Upper, 1, { { F223, Square, Flute, .09f } } },                             // flute groups (owner's table); only with Quint on
+    /* Quint 5 1/3'  */ { Upper, 1, { { F513, Flute, .1f } } },
+    /* Tone Color 2 2/3' */ { Upper, 1, { { F223, Flute, .09f } } },                             // flute groups (owner's table); only with Quint on
 
     // ------------------------------------------------ Special effect voices (upper manual, sustain-keyed)
-    /* Accordion     */ { Upper, 2, { { F8, Square, StrAmp, .06f }, { F4, Square, StrAmp, .06f } } },   // chart: 4' + 8' coll (str. amp); slow attack
-    /* Harpsichord   */ { Upper, 2, { { F8, Square, StrAmp, .06f }, { F4, Square, StrAmp, .06f } } },   // chart: 4' + 8' coll (str. amp); medium sustain
-    /* Vibra-Harp    */ { Upper, 1, { { F8, Square, Flute, .16f } } },                                                             // chart: flute groups
-    /* Guitar        */ { Upper, 2, { { F4, Stack, Form2400, .11f }, { F8, Square, StrAmp, .035f } } }, // chart: 4' groups (2400 fil.); 8' in the string amp (owner)
-    /* Music Box     */ { Upper, 2, { { F4, Square, Form2400, .07f }, { F2, Square, Flute, .08f } } },                              // chart: 4' groups (2400 fil.); 2' is a guess
-    /* Chimes        */ { Upper, 2, { { F8, Square, Flute, .12f }, { F4, Square, Flute, .05f } } },                                 // plus the chime keying (see Engine)
+    /* Accordion     */ { Upper, 2, { { F8, StrAmp, .06f }, { F4, StrAmp, .06f } } },   // chart: 4' + 8' coll (str. amp); slow attack
+    /* Harpsichord   */ { Upper, 2, { { F8, StrAmp, .06f }, { F4, StrAmp, .06f } } },   // chart: 4' + 8' coll (str. amp); medium sustain
+    /* Vibra-Harp    */ { Upper, 1, { { F8, Flute, .16f } } },                                                             // chart: flute groups
+    /* Guitar        */ { Upper, 2, { { F4, Form2400, .067f }, { F8, StrAmp, .035f } } }, // chart: 4' groups (2400 fil.); 8' in the string amp (owner)
+    /* Music Box     */ { Upper, 2, { { F4, Form2400, .07f }, { F2, Flute, .08f } } },                              // chart: 4' groups (2400 fil.); 2' is a guess
+    /* Chimes        */ { Upper, 2, { { F8, Flute, .12f }, { F4, Flute, .05f } } },                                 // plus the chime keying (see Engine)
 
     // ------------------------------------------------ Great
     /* Solo 8'       */ { Lower, 0, {} },                                                                 // +8 dB on the Great 8' family (owner)
-    /* Melodia 8'    */ { Lower, 1, { { F8, Square, Flute, .16f } } },
-    /* Diapason 8'   */ { Lower, 3, { { F8, Square, Flute, .09f }, { F8, Stack, Form600, .08f }, { F8, Stack, Form850, .04f } } },
-    /* Viola 8'      */ { Lower, 1, { { F8, Stack, StrAmp, .12f } } },
-    /* Clarinet 8'   */ { Lower, 1, { { F8, Square, StrAmp, .09f } } },
-    /* Cornet 8'     */ { Lower, 2, { { F8, Stack, Form1200, .10f }, { F8, Stack, Form1700, .06f } } },
-    /* Trombone 8'   */ { Lower, 2, { { F8, Stack, Form600, .12f }, { F8, Stack, Form850, .08f } } },
-    /* French Horn 8'*/ { Lower, 2, { { F8, Square, Flute, .10f }, { F8, Stack, Form425, .08f } } },
-    /* English Horn  */ { Lower, 2, { { F8, Stack, Form1700, .10f }, { F8, Stack, Form1200, .05f } } },
-    /* Vox Humana 8' */ { Lower, 2, { { F8, Square, Form600, .08f }, { F8, Stack, Form1700, .05f } } },
+    /* Melodia 8'    */ { Lower, 1, { { F8, Flute, .16f } } },
+    /* Diapason 8'   */ { Lower, 3, { { F8, Flute, .09f }, { F8, Form600, .049f }, { F8, Form850, .024f } } },
+    /* Viola 8'      */ { Lower, 1, { { F8, StrAmp, .076f } } },
+    /* Clarinet 8'   */ { Lower, 1, { { F8, StrAmp, .09f } } },
+    /* Cornet 8'     */ { Lower, 2, { { F8, Form1200, .062f }, { F8, Form1700, .037f } } },
+    /* Trombone 8'   */ { Lower, 2, { { F8, Form600, .073f }, { F8, Form850, .048f } } },
+    /* French Horn 8'*/ { Lower, 2, { { F8, Flute, .1f }, { F8, Form425, .048f } } },
+    /* English Horn  */ { Lower, 2, { { F8, Form1700, .062f }, { F8, Form1200, .031f } } },
+    /* Vox Humana 8' */ { Lower, 2, { { F8, Form600, .08f }, { F8, Form1700, .03f } } },
     /* Solo 4'       */ { Lower, 0, {} },                                                                 // +8 dB on the Great 4' family (owner)
-    /* Flute 4'      */ { Lower, 1, { { F4, Square, Flute, .12f } } },
-    /* String 4'     */ { Lower, 1, { { F4, Stack, StrAmp, .09f } } },
-    /* Accomp 8'     */ { Lower, 2, { { F8, Stack, Form425, .10f }, { F8, Square, Flute, .08f } } },
+    /* Flute 4'      */ { Lower, 1, { { F4, Flute, .12f } } },
+    /* String 4'     */ { Lower, 1, { { F4, StrAmp, .056f } } },
+    /* Accomp 8'     */ { Lower, 2, { { F8, Form425, .06f }, { F8, Flute, .08f } } },
 };
 } // namespace lowrey

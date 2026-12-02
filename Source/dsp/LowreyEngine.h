@@ -319,7 +319,7 @@ public:
                         for (int gI = 0; gI < kFluteGroups[cp.foot].numGroups; ++gI) ch.flute[cp.foot][gI] += g * p->grp[gI];
                     else
                     {
-                        const float x = g * (cp.wave == Stack ? p->st : p->sq);
+                        const float x = g * p->sq;
                         if (cp.dest == StrAmp) ch.str += x;
                         else ch.form[cp.dest - Form212] += x;
                     }
@@ -359,7 +359,7 @@ public:
     int currentPedalTone() const { return pedTone; }
 
 private:
-    struct Proj { float sq = 0, st = 0; float grp[kNumGroups] {}; };
+    struct Proj { float sq = 0; float grp[kNumGroups] {}; };
 
     struct Neon { float v = 0.0f; float target = 0.0f; bool keyed = false; bool lit = false; };
 
@@ -454,13 +454,11 @@ private:
                     // coil tone: same path as every other tone (flute groups, triode filters, string amp)
                     const float c = coilTone[tm.coil - 1][tm.tone - kFirstMasterTone] * e;
                     p.sq += c;
-                    p.st += c;
                     if (tm.group >= 0) p.grp[tm.group] += c;
                     continue;
                 }
                 const float s = gen.sq[tm.tone] * e;
                 p.sq += s;
-                p.st += gen.st[tm.tone] * e;
                 if (tm.group >= 0) p.grp[tm.group] += s;
             }
         }
