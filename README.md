@@ -133,9 +133,13 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - Duplo clique em EXPRESSION volta para o máximo; em MASTER, para o padrão.
 - Botão direito (Ctrl-clique no Mac) num tab ou controle abre o MIDI Learn e o menu da DAW, sem
   mexer no tab.
-- Visual: madeira gerada por ruído (veio reto de teca, poros, verniz), painéis pretos com
-  parafusos, tabs de plástico que inclinam quando ligados, letreiro em Liberation Sans (licença
-  OFL, `Resources/fonts/OFL.txt`). Os rocker tabs (Vibrato - Glide e Controls) são o mesmo tablete
+- Visual: madeira gerada por ruído (veio reto de teca, poros) com cera: o friso de cima reflete a
+  luz e duas janelas, as bordas e a quina em volta dos painéis também pegam brilho e os poros
+  ficam foscos. Os painéis de metal preto têm pintura acetinada: a janela vira um brilho
+  cinza-azulado largo e uniforme, escuro na ponta esquerda e mais fraco na direita, que mostra a
+  textura fina da pintura; e parafusos. Tabs de
+  plástico que inclinam quando ligados, letreiro em Liberation Sans (licença OFL,
+  `Resources/fonts/OFL.txt`). Os rocker tabs (Vibrato - Glide e Controls) são o mesmo tablete
   fino e brilhante dos tabs, só que mais curto e articulado no meio: sempre há uma ponta afundada,
   mais estreita e na sombra, e a outra fica para fora e mostra a borda do plástico.
 
@@ -163,4 +167,4 @@ Ele confere afinação, travamento de oitavas, foldback e custo com polifonia to
 - `Source/PluginProcessor.*`: parâmetros, MIDI, presets (lista, arquivos .fxp).
 - `Source/FxpFile.h`: leitura e escrita de .fxp (programa VST 2).
 - `Source/PluginEditor.*`: GUI do esboço B v3 (tabs, presets, layout, tamanho, atalhos).
-- `Source/Skin.*`: fontes embutidas, textura de madeira, painéis, parafusos, LookAndFeel.
+- `Source/Skin.*`: fontes embutidas, textura de madeira encerada, metal acetinado, painéis, parafusos, LookAndFeel.
