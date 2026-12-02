@@ -106,6 +106,30 @@ juce::Image makeWood (int w, int h, float k, juce::uint32 seed, const std::funct
     return img;
 }
 
+juce::Image makeMetal (int w, int h, float k, juce::uint32 seed, const std::function<bool()>& shouldStop)
+{
+    juce::Image img (juce::Image::RGB, w, h, false, juce::SoftwareImageType());
+    juce::Image::BitmapData px (img, juce::Image::BitmapData::writeOnly);
+    for (int y = 0; y < h; ++y)
+    {
+        if (shouldStop && shouldStop()) return {};
+        const float Y = (float) y / k;
+        for (int x = 0; x < w; ++x)
+        {
+            const float X = (float) x / k;
+            const float streak = vnoise (X * 0.012f, Y * 2.4f, seed);           // faint streaks from the spray coat
+            const float fine   = vnoise (X * 0.08f, Y * 5.0f, seed + 3);
+            const float broad  = fbm (X * 0.008f, Y * 0.02f, seed + 9, 2);      // slightly uneven coat
+            const float grain  = hash2 (x, y, seed + 21);
+            const float v = 20.0f + 1.8f * (streak - 0.5f) + 0.8f * (fine - 0.5f) + 4.0f * (broad - 0.5f) + 1.6f * (grain - 0.5f);
+            auto* p = reinterpret_cast<juce::PixelRGB*> (px.getPixelPointer (x, y));
+            p->setARGB (255, (juce::uint8) juce::jlimit (0.0f, 255.0f, v + 1.0f), (juce::uint8) juce::jlimit (0.0f, 255.0f, v),
+                        (juce::uint8) juce::jlimit (0.0f, 255.0f, v - 1.0f));
+        }
+    }
+    return img;
+}
+
 juce::Image WoodCache::get (int w, int h)
 {
     if (ready.isValid() && readyW == w && readyH == h) return ready;
@@ -122,15 +146,19 @@ void WoodCache::generateNow (int w, int h)
     stopThread (4000);
     reqW = w; reqH = h;
     ready = makeWood (juce::roundToInt ((float) w * kPxPerUnit), juce::roundToInt ((float) h * kPxPerUnit), kPxPerUnit, 11u, {});
+    readyMetal = makeMetal (juce::roundToInt ((float) w * kPxPerUnit), juce::roundToInt ((float) h * kPxPerUnit), kPxPerUnit, 5u, {});
     readyW = w; readyH = h;
 }
 
 void WoodCache::run()
 {
-    auto img = makeWood (juce::roundToInt ((float) reqW * kPxPerUnit), juce::roundToInt ((float) reqH * kPxPerUnit), kPxPerUnit, 11u,
-                         [this] { return threadShouldExit(); });
+    const int w = juce::roundToInt ((float) reqW * kPxPerUnit), h = juce::roundToInt ((float) reqH * kPxPerUnit);
+    auto stop = [this] { return threadShouldExit(); };
+    auto img = makeWood (w, h, kPxPerUnit, 11u, stop);
     if (threadShouldExit() || ! img.isValid()) return;
-    { const juce::ScopedLock sl (lock); pending = img; }
+    auto metal = makeMetal (w, h, kPxPerUnit, 5u, stop);
+    if (threadShouldExit() || ! metal.isValid()) return;
+    { const juce::ScopedLock sl (lock); pending = img; pendingMetal = metal; }
     triggerAsyncUpdate();
 }
 
@@ -140,6 +168,7 @@ void WoodCache::handleAsyncUpdate()
         const juce::ScopedLock sl (lock);
         if (! pending.isValid()) return;
         ready = pending; pending = {};
+        readyMetal = pendingMetal; pendingMetal = {};
     }
     readyW = reqW; readyH = reqH;
     sendChangeMessage();
@@ -180,23 +209,64 @@ void drawScrew (juce::Graphics& g, juce::Point<float> c, float rad, float angle)
     g.drawEllipse (c.x - rad + 0.5f, c.y - rad + 0.5f, 2.0f * rad - 1.0f, 2.0f * rad - 1.0f, 0.5f);
 }
 
-// a black panel let into the wood: shadow on the wood, gloss, bevel, screws
-void drawPanel (juce::Graphics& g, juce::Rectangle<float> r, bool withScrews)
+// A fascia of black painted metal let into the wood: a dark seam and a shadow on the wood,
+// smooth paint, soft light from above, a warm reflection of the cabinet along
+// the top, a broad diagonal reflection of the room, a rolled top edge and screws.
+void drawPanel (juce::Graphics& g, juce::Rectangle<float> r, bool withScrews, const juce::Image& metal, juce::Rectangle<float> console)
 {
     juce::DropShadow (juce::Colours::black.withAlpha (0.55f), 9, { 0, 3 }).drawForRectangle (g, r.toNearestInt());
-    g.setGradientFill (juce::ColourGradient (colours::panelTop, 0, r.getY(), colours::panelBottom, 0, r.getBottom(), false));
-    g.fillRoundedRectangle (r, 4.0f);
+    g.setColour (juce::Colour (0xff050403));
+    g.fillRoundedRectangle (r.expanded (1.2f), 5.0f);
 
-    // a faint diagonal reflection, as on the glossy fascia
-    juce::ColourGradient refl (juce::Colours::white.withAlpha (0.035f), r.getX(), r.getY(), juce::Colours::transparentWhite,
-                               r.getX() + r.getWidth() * 0.45f, r.getBottom(), false);
-    g.setGradientFill (refl);
-    g.fillRoundedRectangle (r, 4.0f);
+    juce::Path plate;
+    plate.addRoundedRectangle (r, 4.0f);
+    {
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (plate);
+        if (metal.isValid())
+        {
+            g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
+            g.drawImage (metal, console, juce::RectanglePlacement::stretchToFit);
+        }
+        else
+        {
+            g.setGradientFill (juce::ColourGradient (colours::panelTop, 0, r.getY(), colours::panelBottom, 0, r.getBottom(), false));
+            g.fillRect (r);
+        }
 
-    g.setColour (juce::Colours::white.withAlpha (0.10f));
-    g.drawHorizontalLine ((int) r.getY() + 1, r.getX() + 4.0f, r.getRight() - 4.0f);
-    g.setColour (juce::Colours::black);
-    g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, 1.0f);
+        // light from above, falling off down the plate
+        const float topH = r.getHeight() * 0.5f;
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.075f), 0, r.getY(),
+                                                 juce::Colours::transparentWhite, 0, r.getY() + topH, false));
+        g.fillRect (r.withHeight (topH));
+
+        // the wood above reflected in the paint along the top edge
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffc58e55).withAlpha (0.17f), 0, r.getY() + 1.0f,
+                                                 juce::Colour (0xffc58e55).withAlpha (0.0f), 0, r.getY() + 18.0f, false));
+        g.fillRect (r.withHeight (18.0f));
+
+        // a broad, soft diagonal reflection of the room
+        const float bx = r.getX() + r.getWidth() * 0.22f;
+        juce::ColourGradient diag (juce::Colours::transparentWhite, bx, r.getY(), juce::Colours::transparentWhite,
+                                   bx + r.getHeight() * 0.9f, r.getY() + r.getHeight() * 0.45f, false);
+        diag.addColour (0.5, juce::Colours::white.withAlpha (0.045f));
+        g.setGradientFill (diag);
+        g.fillRect (r);
+
+        // lower edge in shadow
+        g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, 0, r.getBottom() - 16.0f,
+                                                 juce::Colours::black.withAlpha (0.35f), 0, r.getBottom(), false));
+        g.fillRect (r.withTop (r.getBottom() - 16.0f));
+    }
+
+    // rolled edge: a bright line along the top, a faint one on the left, dark on the right and below
+    g.setColour (juce::Colours::white.withAlpha (0.24f));
+    g.drawLine (r.getX() + 4.0f, r.getY() + 0.8f, r.getRight() - 4.0f, r.getY() + 0.8f, 0.9f);
+    g.setColour (juce::Colours::white.withAlpha (0.07f));
+    g.drawLine (r.getX() + 0.8f, r.getY() + 4.0f, r.getX() + 0.8f, r.getBottom() - 4.0f, 0.8f);
+    g.setColour (juce::Colours::black.withAlpha (0.6f));
+    g.drawLine (r.getRight() - 0.8f, r.getY() + 4.0f, r.getRight() - 0.8f, r.getBottom() - 4.0f, 0.8f);
+    g.drawLine (r.getX() + 4.0f, r.getBottom() - 0.8f, r.getRight() - 4.0f, r.getBottom() - 0.8f, 0.9f);
 
     if (withScrews)
     {
