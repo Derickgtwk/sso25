@@ -26,6 +26,24 @@ int main (int argc, char** argv)
         le->prepareWoodNow();
         le->setScale (1.0f);
         ed->setVisible (true);
+
+        // How long a repaint takes. The first one draws the console into its cache image and every
+        // tab into its own; after that a repaint only copies them (it took 70-260 ms before, and
+        // 6 ms for the area of one tab, which froze the window when many tabs changed).
+        {
+            juce::Image im (juce::Image::ARGB, ed->getWidth(), ed->getHeight(), true);
+            auto timePaint = [&] (juce::Rectangle<int> clip)
+            {
+                juce::Graphics g (im);
+                g.reduceClipRegion (clip);
+                const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                ed->paintEntireComponent (g, true);
+                return juce::Time::getMillisecondCounterHiRes() - t0;
+            };
+            const double first = timePaint (ed->getLocalBounds()), again = timePaint (ed->getLocalBounds());
+            const double tab = timePaint ({ ed->getWidth() / 3, ed->getHeight() / 5, 50, 110 });
+            std::printf ("info: repaint: first %.1f ms (fills the caches), again %.1f ms, one tab's area %.2f ms\n", first, again, tab);
+        }
         auto save = [&] (const juce::String& name, float scale)
         {
             auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, scale);
