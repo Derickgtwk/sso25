@@ -79,11 +79,13 @@ struct VoiceDef
 };
 
 // Index order = kSwellTabs (0..18), the six effect voices (19..24), kGreatTabs[1..13] (25..37), Accomp 8' (38).
+// TabDefs.h checks these indices against the tabs when the plugin is built.
 inline constexpr int kVoiceSwellBase  = 0;
 inline constexpr int kVoiceEffectBase = 19;
 inline constexpr int kVoiceGreatBase  = 25;
 inline constexpr int kVoiceAccomp     = 38;
 inline constexpr int kNumVoices       = 39;
+inline constexpr int kNumEffectVoices = kVoiceGreatBase - kVoiceEffectBase;
 inline constexpr int kVoiceChimes     = kVoiceEffectBase + 5;
 inline constexpr int kVoiceQuint      = 17;
 inline constexpr int kVoiceToneColor  = 18;
@@ -107,7 +109,7 @@ inline constexpr Family kVoiceFamily[kNumVoices] = {
 // Keying that each special effect tab switches on while it is down, as printed on the tab
 // ("Attack S.", "Sust. M", "Vib S-H Sust. L", ...). Index: effect voice 0..5.
 struct EffectKeying { bool slowAttack; int sustain; bool vibSlowHeavy; }; // sustain: 0 none, 1 medium, 2 long
-inline constexpr EffectKeying kEffectKeying[6] = {
+inline constexpr EffectKeying kEffectKeying[kNumEffectVoices] = {
     { true,  0, false },  // Accordion:   Attack S.
     { false, 1, false },  // Harpsichord: Sust. M
     { false, 2, true  },  // Vibra-Harp:  Vib S-H, Sust. L

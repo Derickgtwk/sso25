@@ -5,17 +5,11 @@ using namespace lowrey;
 
 namespace
 {
-bool isPedalLevelTab (const char* id)
-{
-    const juce::String s (id);
-    return s == "ped_soft" || s == "ped_med" || s == "ped_full";
-}
-
+// the parameter name: a two-label tab adds its labels, "Vibrato (Light/Heavy)"
 juce::String prettyName (const TabDef& t)
 {
-    juce::String n = juce::String (t.name).replace ("-", "");
-    if (*t.foot != 0) n << " " << t.foot;
-    if (*t.up != 0)   n << " (" << t.up << "/" << t.dn << ")";
+    auto n = tabName (t);
+    if (*t.up != 0) n << " (" << t.up << "/" << t.dn << ")";
     return n;
 }
 } // namespace
@@ -52,22 +46,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout LowreyAudioProcessor::create
     auto greatG = group ("great", "Great");
     for (auto& t : kGreatTabs)
     {
-        if (juce::String (t.id) == "gr_accomp8")
+        if (isAccompTab (t.id))
             greatG->addChild (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { t.id, version }, "Great Accomp 8'",
                                                                             juce::StringArray { "Off", "Soft", "Med." }, 0));
         else
             greatG->addChild (tab (t, "Great "));
     }
 
-    // rocker tabs: 0..4 vibrato and glide, 5..14 controls, 15..18 pedal (19..21 are ped_level)
+    // rocker tabs; the three Pedal Volume tabs share one choice parameter, added after them
     auto vibGlide = group ("vibrato_glide", "Vibrato - Glide");
     auto controls = group ("controls", "Controls");
     auto pedal    = group ("pedal", "Pedal");
     for (int i = 0; i < kNumRockerTabs; ++i)
     {
         const auto& t = kRockerTabs[i];
-        if (isPedalLevelTab (t.id)) continue;
-        (i < 5 ? vibGlide : (i < 15 ? controls : pedal))->addChild (tab (t, ""));
+        if (pedalLevelOfTab (t.id) >= 0) continue;
+        (i < kFirstControlRocker ? vibGlide : (i < kFirstPedalRocker ? controls : pedal))->addChild (tab (t, ""));
     }
     pedal->addChild (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { kParamPedLevel, version }, "Pedal Volume",
                                                                    juce::StringArray { "Soft", "Med.", "Full" }, 1));
@@ -99,9 +93,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
         jassert (v != nullptr); // every id used here must exist in createLayout()
         return v;
     };
-    for (int i = 0; i < kNumSwellTabs; ++i)  ap.swell[i]  = P (kSwellTabs[i].id);
-    for (int i = 0; i < kNumEffectTabs; ++i) ap.effect[i] = P (kEffectTabs[i].id);
-    for (int i = 0; i < kNumGreatTabs; ++i)  ap.great[i]  = P (kGreatTabs[i].id);
+    for (int v = 0; v < kNumVoices; ++v) ap.voice[v] = P (voiceTabId (v));
     ap.sustOn = P ("fx_sust_on");          ap.sustLong = P ("fx_sust_long");     ap.attackSlow = P ("fx_attack_slow");
     ap.vibOn = P ("vib_on");               ap.vibHeavy = P ("vib_heavy");        ap.vibFast = P ("vib_fast");
     ap.glideVibrato = P ("glide_vibrato"); ap.glideAuto = P ("glide_auto");
@@ -138,10 +130,8 @@ void LowreyAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 
 void LowreyAudioProcessor::buildSettings (Settings& s) const
 {
-    for (int i = 0; i < kNumSwellTabs; ++i) s.voice[kVoiceSwellBase + i] = on (ap.swell[i]) ? 1.0f : 0.0f;
-    for (int i = 3; i < kNumEffectTabs; ++i) s.voice[kVoiceEffectBase + i - 3] = on (ap.effect[i]) ? 1.0f : 0.0f;
-    for (int i = 1; i < kNumGreatTabs; ++i) s.voice[kVoiceGreatBase + i - 1] = on (ap.great[i]) ? 1.0f : 0.0f;
-    const int accomp = (int) std::lround (val (ap.great[0])); // gr_accomp8: Off / Soft / Med.
+    for (int v = 0; v < kNumVoices; ++v) s.voice[v] = on (ap.voice[v]) ? 1.0f : 0.0f;
+    const int accomp = (int) std::lround (val (ap.voice[kVoiceAccomp])); // Off / Soft / Med.
     s.voice[kVoiceAccomp] = accomp == 0 ? 0.0f : (accomp == 1 ? 0.6f : 1.0f);
 
     s.sustOn = on (ap.sustOn);         s.sustLong = on (ap.sustLong);      s.attackSlow = on (ap.attackSlow);
@@ -334,14 +324,18 @@ void LowreyAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
 // ---------------------------------------------------------------- presets
 
-juce::StringArray LowreyAudioProcessor::registrationParamIDs()
+const juce::StringArray& LowreyAudioProcessor::registrationParamIDs()
 {
-    juce::StringArray ids;
-    for (auto& t : kSwellTabs)  ids.add (t.id);
-    for (auto& t : kEffectTabs) ids.add (t.id);
-    for (auto& t : kGreatTabs)  ids.add (t.id);
-    for (auto& t : kRockerTabs) if (! isPedalLevelTab (t.id)) ids.add (t.id);
-    ids.add (kParamPedLevel);
+    static const juce::StringArray ids = []
+    {
+        juce::StringArray a;
+        for (auto& t : kSwellTabs)  a.add (t.id);
+        for (auto& t : kEffectTabs) a.add (t.id);
+        for (auto& t : kGreatTabs)  a.add (t.id);
+        for (auto& t : kRockerTabs) if (pedalLevelOfTab (t.id) < 0) a.add (t.id);
+        a.add (kParamPedLevel);
+        return a;
+    }();
     return ids;
 }
 
@@ -496,7 +490,7 @@ void LowreyAudioProcessor::stepPreset (int delta)
 bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Registration& out, juce::String& error) const
 {
     if (prog.fxId != kFxId) { error = "this preset belongs to another plugin"; return false; }
-    const auto ids = registrationParamIDs();
+    const auto& ids = registrationParamIDs();
     out.clear();
     if (! prog.isChunk)
     {

@@ -43,13 +43,12 @@ private:
     juce::uint32 seed = 0;
 };
 
-// A piston for the preset buttons, the glide switch and the size menu.
-// It fires on mouse down and has a small jewel lamp.
+// A piston for the preset buttons, the glide switch and the size menu. It fires on mouse down.
 class Piston : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     enum Style { Ivory, Bordo, Black };
-    Piston (juce::String t, Style s, bool lamp) : text (std::move (t)), style (s), hasLamp (lamp)
+    Piston (juce::String t, Style s) : text (std::move (t)), style (s)
     {
         setRepaintsOnMouseActivity (true);
         setBufferedToImage (true); // redrawn only when it changes
@@ -57,7 +56,6 @@ public:
 
     std::function<void()> onPress, onRelease;
     std::function<void()> onMenu;          // if set, a right-click opens it instead of pressing
-    bool lit = false, litRed = false;
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent& e) override
@@ -71,7 +69,7 @@ public:
 private:
     juce::String text;
     Style style;
-    bool hasLamp, menuClick = false;
+    bool menuClick = false;
 };
 
 // A slider whose right-click opens the parameter menu instead of moving it.
@@ -105,7 +103,7 @@ public:
     void setScale (float scale);
     float getScale() const noexcept { return baseW > 0 ? (float) getWidth() / (float) baseW : 1.0f; }
     juce::Point<int> getBaseSize() const noexcept { return { baseW, baseH }; }
-    void prepareWoodNow(); // renders the wood on this thread (snapshots and tests)
+    void prepareTexturesNow(); // renders the wood and metal on this thread (snapshots and tests)
 
     static constexpr float kMinScale = 0.6f, kMaxScale = 2.5f;
 
@@ -127,7 +125,7 @@ private:
     };
 
     void timerCallback() override;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { background = {}; surface.repaint(); } // the wood is ready
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { background = {}; surface.repaint(); } // the textures are ready
     void paintSurface (juce::Graphics&);
     void paintBackground (juce::Graphics&);
     void paintDisplay (juce::Graphics&);
@@ -148,11 +146,12 @@ private:
     void showParamMenu (const juce::String& paramID);
     void showGlobalMenu();
     void showLcdMessage (const juce::String& text, int forMs = 0); // 0 = until the next message
+    void stepPreset (int delta);            // the arrow pistons and the arrow keys
     float defaultScale() const;
 
     LowreyAudioProcessor& proc;
     skin::LookAndFeel lnf;                                // declared first: destroyed after the components
-    juce::SharedResourcePointer<skin::WoodCache> wood;
+    juce::SharedResourcePointer<skin::TextureCache> textures;
     Surface surface { *this };
     int baseW = 0, baseH = 0;
 
@@ -168,13 +167,13 @@ private:
     Section swell, effects, great, vibGlide, controls;
     juce::Rectangle<int> panelUpper, panelLower, presetArea, lcdArea, brandArea, presetBox, expressionLabel, masterLabel;
 
-    Piston prevButton   { juce::String::fromUTF8 ("\xe2\x97\x84"), Piston::Ivory, false };  // left pointer
-    Piston nextButton   { juce::String::fromUTF8 ("\xe2\x96\xba"), Piston::Ivory, false };  // right pointer
-    Piston browseButton { juce::String::fromUTF8 ("BROWSE \xe2\x96\xbc"), Piston::Black, false };
-    Piston saveButton   { "SAVE", Piston::Bordo, false };
-    Piston loadButton   { "LOAD", Piston::Black, false };
-    Piston glideButton  { "GLIDE", Piston::Black, false };
-    Piston sizeButton   { "SIZE", Piston::Black, false };
+    Piston prevButton   { juce::String::fromUTF8 ("\xe2\x97\x84"), Piston::Ivory };  // left pointer
+    Piston nextButton   { juce::String::fromUTF8 ("\xe2\x96\xba"), Piston::Ivory };  // right pointer
+    Piston browseButton { juce::String::fromUTF8 ("BROWSE \xe2\x96\xbc"), Piston::Black };
+    Piston saveButton   { "SAVE", Piston::Bordo };
+    Piston loadButton   { "LOAD", Piston::Black };
+    Piston glideButton  { "GLIDE", Piston::Black };
+    Piston sizeButton   { "SIZE", Piston::Black };
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::String lcdMessage;

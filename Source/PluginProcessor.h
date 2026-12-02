@@ -8,6 +8,17 @@
 #include "FxpFile.h"
 #include "dsp/LowreyEngine.h"
 
+namespace lowrey
+{
+// A tab's printed name without its hyphenation marks, then its footage: "Trombone 16'".
+inline juce::String tabName (const TabDef& t)
+{
+    juce::String n = juce::String (t.name).removeCharacters ("-");
+    if (*t.foot != 0) n << " " << t.foot;
+    return n;
+}
+} // namespace lowrey
+
 class LowreyAudioProcessor : public juce::AudioProcessor,
                              private juce::AsyncUpdater
 {
@@ -72,12 +83,11 @@ public:
 
     static constexpr int kFxId = fxp::fourCC ("Lfst"); // the PLUGIN_CODE in CMakeLists.txt
 
-    const juce::String& getFactoryPresetName (int i) const { return factory[(size_t) juce::jlimit (0, kNumFactoryPresets - 1, i)].name; }
-    const Registration& getFactoryPreset (int i) const     { return factory[(size_t) juce::jlimit (0, kNumFactoryPresets - 1, i)].values; }
+    const Registration& getFactoryPreset (int i) const { return factory[(size_t) juce::jlimit (0, kNumFactoryPresets - 1, i)].values; }
     Registration captureRegistration() const;
     void applyRegistration (const Registration&);       // tabs it does not name go to their default
 
-    static juce::StringArray registrationParamIDs();
+    static const juce::StringArray& registrationParamIDs(); // every tab, every rocker and the pedal level
 
     // Console size chosen by the user (editor scale), kept with the project. 0 = not chosen yet.
     float getUiScale() const noexcept   { return uiScale.load(); }
@@ -126,9 +136,7 @@ private:
     // (both allocate or lock, which the audio thread must not do).
     struct AudioParams
     {
-        std::atomic<float>* swell[lowrey::kNumSwellTabs] {};
-        std::atomic<float>* effect[lowrey::kNumEffectTabs] {};
-        std::atomic<float>* great[lowrey::kNumGreatTabs] {};
+        std::atomic<float>* voice[lowrey::kNumVoices] {}; // the tab of each engine voice
         std::atomic<float> *sustOn {}, *sustLong {}, *attackSlow {}, *vibOn {}, *vibHeavy {}, *vibFast {},
                            *glideVibrato {}, *glideAuto {}, *aocOn {}, *aocFull {}, *s2gOn {}, *s2gFull {},
                            *swellTrem {}, *swellCancel {}, *swellVolFull {}, *greatVolFull {}, *organVolSolo {},

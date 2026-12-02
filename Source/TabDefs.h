@@ -1,7 +1,10 @@
 #pragma once
 // Shared definition of every stop tab and rocker tab on the panel.
 // The order of the voice tabs here is the order of the voice table in the engine
-// (see dsp/Voicing.h), so do not reorder one without the other.
+// (see dsp/Voicing.h): voiceTabId() at the end of this file ties the two together, and the
+// static_asserts below it stop the build if they drift apart.
+
+#include "dsp/Voicing.h"
 
 namespace lowrey
 {
@@ -45,6 +48,7 @@ inline constexpr TabDef kSwellTabs[] = {
 
 // ---------------------------------------------------------------- Special Effects, 9 tabs
 // The first three are switches for the sustain/attack circuits, the other six are voices.
+inline constexpr int kNumEffectSwitches = 3;
 inline constexpr TabDef kEffectTabs[] = {
     { "fx_sust_long",   "Manual Sust.",  "", "Med.",   "Long", C::Bordo, "" },
     { "fx_sust_on",     "Manual Sust.",  "", "Off",    "On",   C::Bordo, "" },
@@ -58,7 +62,7 @@ inline constexpr TabDef kEffectTabs[] = {
 };
 
 // ---------------------------------------------------------------- Great (lower manual), 14 tabs
-// gr_accomp8 is a three-state choice (Off / Soft / Med.); the rest are on/off.
+// The first one, Accomp 8', is a three-state choice (Off / Soft / Med.); the rest are on/off.
 inline constexpr TabDef kGreatTabs[] = {
     { "gr_accomp8",      "Accomp",       "8'", "Soft", "Med.", C::Black, "" },
     { "gr_solo8",        "Solo",         "8'", "", "", C::Black, "" },
@@ -77,7 +81,10 @@ inline constexpr TabDef kGreatTabs[] = {
 };
 
 // ---------------------------------------------------------------- Rocker tabs (no Leslie, no reverb)
-// ped_soft / ped_med / ped_full are drawn as three tabs but drive one choice parameter (ped_level).
+// 0..4 vibrato and glide, 5..14 controls, 15..21 pedal. ped_soft / ped_med / ped_full are drawn
+// as three tabs but drive one choice parameter (ped_level).
+inline constexpr int kFirstControlRocker = 5;
+inline constexpr int kFirstPedalRocker   = 15;
 inline constexpr TabDef kRockerTabs[] = {
     /* 0*/ { "vib_fast",       "Trem. Vibrato", "", "Slow",   "Fast",    C::Black, "" },
     /* 1*/ { "vib_heavy",      "Vibrato",       "", "Light",  "Heavy",   C::Slate, "" },
@@ -115,4 +122,60 @@ inline constexpr const char* kParamExpression = "expression";  // swell shoe (al
 inline constexpr const char* kParamMaster     = "master";
 inline constexpr const char* kParamTune       = "tune";        // cents
 inline constexpr const char* kParamMidiLayout = "midi_layout"; // choice
+
+// ---------------------------------------------------------------- tabs that are not plain switches
+constexpr bool sameId (const char* a, const char* b) noexcept
+{
+    while (*a != 0 && *a == *b) { ++a; ++b; }
+    return *a == *b;
+}
+
+// Accomp 8': Off / Soft / Med.
+constexpr bool isAccompTab (const char* id) noexcept { return sameId (id, "gr_accomp8"); }
+
+// The Pedal Volume tabs: the level each one sets (0 Soft, 1 Med., 2 Full), or -1 for any other tab.
+constexpr int pedalLevelOfTab (const char* id) noexcept
+{
+    return sameId (id, "ped_soft") ? 0 : sameId (id, "ped_med") ? 1 : sameId (id, "ped_full") ? 2 : -1;
+}
+
+// ---------------------------------------------------------------- tab of each engine voice
+// Voice order (dsp/Voicing.h): the Swell tabs, the effect voices, the Great tabs after Accomp,
+// then Accomp 8'.
+constexpr const char* voiceTabId (int voice) noexcept
+{
+    return voice < kVoiceEffectBase ? kSwellTabs[voice - kVoiceSwellBase].id
+         : voice < kVoiceGreatBase  ? kEffectTabs[kNumEffectSwitches + voice - kVoiceEffectBase].id
+         : voice < kVoiceAccomp     ? kGreatTabs[1 + voice - kVoiceGreatBase].id
+                                    : kGreatTabs[0].id;
+}
+
+constexpr bool startsWith (const char* s, const char* prefix) noexcept
+{
+    while (*prefix != 0) if (*s++ != *prefix++) return false;
+    return true;
+}
+
+constexpr bool soloTabsMatchFamilies() noexcept
+{
+    for (int f = 0; f < kNumFamilies; ++f)
+    {
+        const char* id = voiceTabId (kFamilySolo[f]);
+        if (! startsWith (id, "sw_solo") && ! startsWith (id, "gr_solo")) return false;
+    }
+    return true;
+}
+
+static_assert (kNumSwellTabs == kVoiceEffectBase - kVoiceSwellBase, "one engine voice per Swell tab");
+static_assert (kNumEffectTabs - kNumEffectSwitches == kNumEffectVoices, "one engine voice per effect voice tab");
+static_assert (kNumGreatTabs - 1 == kVoiceAccomp - kVoiceGreatBase, "one engine voice per Great tab after Accomp");
+static_assert (kVoiceAccomp + 1 == kNumVoices, "Accomp 8' is the last voice");
+static_assert (isAccompTab (voiceTabId (kVoiceAccomp)), "Accomp 8' is the first Great tab");
+static_assert (sameId (voiceTabId (kVoiceQuint), "sw_quint513"), "kVoiceQuint");
+static_assert (sameId (voiceTabId (kVoiceToneColor), "sw_tonecolor"), "kVoiceToneColor");
+static_assert (sameId (voiceTabId (kVoiceChimes), "fx_chimes"), "kVoiceChimes");
+static_assert (soloTabsMatchFamilies(), "kFamilySolo points at the Solo tabs");
+static_assert (sameId (kEffectTabs[kNumEffectSwitches].id, "fx_accordion"), "kNumEffectSwitches");
+static_assert (sameId (kRockerTabs[kFirstControlRocker].id, "aoc_full"), "kFirstControlRocker");
+static_assert (sameId (kRockerTabs[kFirstPedalRocker].id, "ped_bourdon16"), "kFirstPedalRocker");
 } // namespace lowrey

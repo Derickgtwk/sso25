@@ -34,7 +34,6 @@ namespace lowrey
 {
 inline constexpr int kNumKeys = 61;
 inline constexpr int kNumPedals = 25;
-inline constexpr int kNumGroups = kMaxFluteGroups;
 
 // Where a footage on a key takes its tone from.
 //  - In range: the bank tone key + offset (8' always is: the bank covers C2..E7).
@@ -183,7 +182,7 @@ public:
     // while they are down. The panel's own rockers still work; the longer sustain wins.
     static Settings withEffectKeying (Settings s) noexcept
     {
-        for (int e = 0; e < 6; ++e)
+        for (int e = 0; e < kNumEffectVoices; ++e)
         {
             if (s.voice[kVoiceEffectBase + e] <= 0.0f) continue;
             const EffectKeying& k = kEffectKeying[e];
@@ -379,13 +378,11 @@ public:
     }
 
     // --------------------------------------------------------------- test hooks
-    const ToneGenerator& generator() const { return gen; }
     float firingLevel (int key) const { return neon[key].v; }
     float glideCents() const { return glideAmt * 100.0f; } // how far the glide has pulled the pitch down
-    int currentPedalTone() const { return pedTone; }
 
 private:
-    struct Proj { float sq = 0; float grp[kNumGroups] {}; };
+    struct Proj { float sq = 0; float grp[kMaxFluteGroups] {}; };
 
     struct Neon { float v = 0.0f; float target = 0.0f; bool keyed = false; bool lit = false; };
 
@@ -447,13 +444,12 @@ private:
         }
 
         static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
-        float flute[kNumFootages][kNumGroups] {}, form[kNumFormants] {}, str = 0.0f;
-        SVF fl1[kNumFootages][kNumGroups], fl2[kNumFootages][kNumGroups], form1[kNumFormants];
+        float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f;
+        SVF fl1[kNumFootages][kMaxFluteGroups], fl2[kNumFootages][kMaxFluteGroups], form1[kNumFormants];
         OnePole strHP, strLP;
     };
 
     static bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223; }
-
 
     void clearProjections()
     {
@@ -475,15 +471,9 @@ private:
                 if ((mask & (1u << f)) == 0) continue;
                 const ToneMap& tm = keyMap[f][k];
                 Proj& p = proj[f];
-                if (tm.coil != NoCoil)
-                {
-                    // coil tone: same path as every other tone (flute groups, triode filters, string amp)
-                    const float c = coilTone[tm.coil - 1][tm.tone - kFirstMasterTone] * e;
-                    p.sq += c;
-                    if (tm.group >= 0) p.grp[tm.group] += c;
-                    continue;
-                }
-                const float s = gen.sq[tm.tone] * e;
+                // a coil tone takes the same path as every other tone (flute groups, triode filters, string amp)
+                const float tone = tm.coil != NoCoil ? coilTone[tm.coil - 1][tm.tone - kFirstMasterTone] : gen.sq[tm.tone];
+                const float s = tone * e;
                 p.sq += s;
                 if (tm.group >= 0) p.grp[tm.group] += s;
             }
@@ -516,16 +506,17 @@ private:
             if (upperHeld[k]) target[k] = 1.0f;
             // Swell to Great 8'-4'-2': lower keys fire the same points through their own neons,
             // at 330 V (Soft) or 430 V (Full).
-            if (settings.s2gOn && lowerHeld[k]) target[k] = std::max (target[k], settings.s2gFull ? 0.8f : 0.55f);
+            if (settings.s2gOn && lowerHeld[k]) target[k] = std::max (target[k], settings.s2gFull ? kFire430V : kFire330V);
         }
 
-        // Chimes: keys 37..54 (c..f) also fire three sub-tones each (Chimes chart, Drawing 3A):
-        // key C fires G (a fourth below), C (an octave below) and E (an octave and a minor sixth below).
+        // Chimes: the keys kChimeFirst..kChimeLast also fire three sub-tones each (Chimes chart,
+        // Drawing 3A): key C fires G (a fourth below), C (an octave below) and E (an octave and a
+        // minor sixth below).
         if (settings.voice[kVoiceChimes] > 0.0f)
-            for (int k = 36; k <= 53; ++k)
+            for (int k = kChimeFirst; k <= kChimeLast; ++k)
                 if (upperHeld[k])
                     for (int off : { -5, -12, -20 })
-                        if (k + off >= 0) target[k + off] = std::max (target[k + off], 0.7f);
+                        if (k + off >= 0) target[k + off] = std::max (target[k + off], kFireChime);
 
         // Automatic Orchestra (service manual Dwg. 4, "Automatic Orchestra schematic", and the
         // DSO/DSL service manual text and Dwg. 3, which use the same switch geometry):
@@ -550,7 +541,7 @@ private:
                 for (int m = kAocMelodyFirst; m <= kAocMelodyLast; ++m)
                     if (upperHeld[m])
                         for (int n = std::max (kAocFirst, m - 11); n <= std::min (kAocLast, m - 3); ++n)
-                            if (pc[n % 12]) target[n] = std::max (target[n], settings.aocFull ? 0.8f : 0.55f);
+                            if (pc[n % 12]) target[n] = std::max (target[n], settings.aocFull ? kFire430V : kFire330V);
         }
 
         for (int k = 0; k < kNumKeys; ++k)
@@ -562,9 +553,16 @@ private:
         }
     }
 
-    // Automatic Orchestra ranges (key indices, key 0 = C2 = Lowrey C1)
-    static constexpr int kAocLowerLast   = 36; // lower manual intelligence: C1..C4
-    static constexpr int kAocFirst       = 17; // harmony firing points F2..A5
+    // Firing levels, relative to an upper key held down (1.0)
+    static constexpr float kFire430V  = 0.8f;  // Swell to Great and AOC, Full
+    static constexpr float kFire330V  = 0.55f; // Swell to Great and AOC, Soft
+    static constexpr float kFireChime = 0.7f;  // the chime sub-tones
+
+    // Key ranges (key indices, key 0 = C2 = Lowrey C1; note names below are Lowrey names)
+    static constexpr int kChimeFirst     = 36; // keys with chime sub-tones: C4..F5
+    static constexpr int kChimeLast      = 53;
+    static constexpr int kAocLowerLast   = 36; // AOC lower manual intelligence: C1..C4
+    static constexpr int kAocFirst       = 17; // AOC harmony firing points F2..A5
     static constexpr int kAocLast        = 57;
     static constexpr int kAocMelodyFirst = 24; // upper keys with AOC contacts: C3..C6
     static constexpr int kAocMelodyLast  = 60;
