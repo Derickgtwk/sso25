@@ -175,7 +175,7 @@ juce::Image makeMetal (int w, int h, float k, juce::uint32 seed, const std::func
     return img;
 }
 
-juce::Image WoodCache::get (int w, int h)
+juce::Image TextureCache::get (int w, int h)
 {
     if (ready.isValid() && readyW == w && readyH == h) return ready;
     if (! isThreadRunning() && (reqW != w || reqH != h))
@@ -186,28 +186,32 @@ juce::Image WoodCache::get (int w, int h)
     return {};
 }
 
-void WoodCache::generateNow (int w, int h)
+bool TextureCache::render (int w, int h, const std::function<bool()>& shouldStop, juce::Image& wood, juce::Image& metal)
+{
+    const int pw = juce::roundToInt ((float) w * kPxPerUnit), ph = juce::roundToInt ((float) h * kPxPerUnit);
+    wood = makeWood (pw, ph, kPxPerUnit, kWoodSeed, shouldStop);
+    if (! wood.isValid() || (shouldStop && shouldStop())) return false;
+    metal = makeMetal (pw, ph, kPxPerUnit, kMetalSeed, shouldStop);
+    return metal.isValid() && ! (shouldStop && shouldStop());
+}
+
+void TextureCache::generateNow (int w, int h)
 {
     stopThread (4000);
     reqW = w; reqH = h;
-    ready = makeWood (juce::roundToInt ((float) w * kPxPerUnit), juce::roundToInt ((float) h * kPxPerUnit), kPxPerUnit, 11u, {});
-    readyMetal = makeMetal (juce::roundToInt ((float) w * kPxPerUnit), juce::roundToInt ((float) h * kPxPerUnit), kPxPerUnit, 5u, {});
+    render (w, h, {}, ready, readyMetal);
     readyW = w; readyH = h;
 }
 
-void WoodCache::run()
+void TextureCache::run()
 {
-    const int w = juce::roundToInt ((float) reqW * kPxPerUnit), h = juce::roundToInt ((float) reqH * kPxPerUnit);
-    auto stop = [this] { return threadShouldExit(); };
-    auto img = makeWood (w, h, kPxPerUnit, 11u, stop);
-    if (threadShouldExit() || ! img.isValid()) return;
-    auto metal = makeMetal (w, h, kPxPerUnit, 5u, stop);
-    if (threadShouldExit() || ! metal.isValid()) return;
-    { const juce::ScopedLock sl (lock); pending = img; pendingMetal = metal; }
+    juce::Image wood, metal;
+    if (! render (reqW, reqH, [this] { return threadShouldExit(); }, wood, metal)) return;
+    { const juce::ScopedLock sl (lock); pending = wood; pendingMetal = metal; }
     triggerAsyncUpdate();
 }
 
-void WoodCache::handleAsyncUpdate()
+void TextureCache::handleAsyncUpdate()
 {
     {
         const juce::ScopedLock sl (lock);
@@ -257,7 +261,7 @@ void drawScrew (juce::Graphics& g, juce::Point<float> c, float rad, float angle)
 // A fascia of black painted metal let into the wood: a dark seam and a shadow on the wood,
 // the satin paint with its sheen (makeMetal), soft light from above, a warm reflection of the
 // cabinet along the top, a rolled top edge and screws.
-void drawPanel (juce::Graphics& g, juce::Rectangle<float> r, bool withScrews, const juce::Image& metal, juce::Rectangle<float> console)
+void drawPanel (juce::Graphics& g, juce::Rectangle<float> r, const juce::Image& metal, juce::Rectangle<float> console)
 {
     // the waxed wood around the opening: its rounded edge catches the light above
     {
@@ -315,14 +319,11 @@ void drawPanel (juce::Graphics& g, juce::Rectangle<float> r, bool withScrews, co
     g.drawLine (r.getRight() - 0.8f, r.getY() + 4.0f, r.getRight() - 0.8f, r.getBottom() - 4.0f, 0.8f);
     g.drawLine (r.getX() + 4.0f, r.getBottom() - 0.8f, r.getRight() - 4.0f, r.getBottom() - 0.8f, 0.9f);
 
-    if (withScrews)
-    {
-        const float in = 7.0f;
-        drawScrew (g, { r.getX() + in, r.getY() + in }, 2.6f, 0.4f);
-        drawScrew (g, { r.getRight() - in, r.getY() + in }, 2.6f, 1.1f);
-        drawScrew (g, { r.getX() + in, r.getBottom() - in }, 2.6f, 0.9f);
-        drawScrew (g, { r.getRight() - in, r.getBottom() - in }, 2.6f, 0.2f);
-    }
+    const float in = 7.0f;
+    drawScrew (g, { r.getX() + in, r.getY() + in }, 2.6f, 0.4f);
+    drawScrew (g, { r.getRight() - in, r.getY() + in }, 2.6f, 1.1f);
+    drawScrew (g, { r.getX() + in, r.getBottom() - in }, 2.6f, 0.9f);
+    drawScrew (g, { r.getRight() - in, r.getBottom() - in }, 2.6f, 0.2f);
 }
 
 // the recessed slot the tabs stand in
@@ -346,18 +347,15 @@ void drawEngraved (juce::Graphics& g, const juce::String& text, juce::Rectangle<
     g.drawText (text, r, j, false);
 }
 
-void drawSilk (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> r, float lineY, bool withLines)
+void drawSilk (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> r)
 {
     const auto f = sans (9.0f, false).withExtraKerningFactor (0.45f);
     g.setFont (f);
-    if (withLines)
-    {
-        const float tw = juce::GlyphArrangement::getStringWidth (f, text) + 4.0f;
-        const float cx = r.getCentreX();
-        g.setColour (colours::silkLine);
-        g.drawHorizontalLine ((int) lineY, r.getX(), cx - tw * 0.5f - 8.0f);
-        g.drawHorizontalLine ((int) lineY, cx + tw * 0.5f + 8.0f, r.getRight());
-    }
+    const float tw = juce::GlyphArrangement::getStringWidth (f, text) + 4.0f;
+    const float cx = r.getCentreX(), lineY = r.getCentreY();
+    g.setColour (colours::silkLine);
+    g.drawHorizontalLine ((int) lineY, r.getX(), cx - tw * 0.5f - 8.0f);
+    g.drawHorizontalLine ((int) lineY, cx + tw * 0.5f + 8.0f, r.getRight());
     g.setColour (colours::silk);
     g.drawText (text, r, juce::Justification::centred, false);
 }
@@ -369,7 +367,7 @@ LookAndFeel::LookAndFeel()
     setColour (juce::PopupMenu::textColourId, colours::inkLight);
     setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xff5a3a18));
     setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
-    setColour (juce::TooltipWindow::backgroundColourId, juce::Colour (0xfff1ebdc));
+    setColour (juce::TooltipWindow::backgroundColourId, juce::Colour (0xfff3ecdc));
     setColour (juce::TooltipWindow::textColourId, colours::inkGreat);
 }
 
@@ -429,7 +427,7 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, int 
 juce::Rectangle<int> LookAndFeel::getTooltipBounds (const juce::String& text, juce::Point<int> pos, juce::Rectangle<int> parent)
 {
     const auto f = sans (13.0f, false);
-    juce::AttributedString s; s.setJustification (juce::Justification::centredLeft); s.append (text, f, colours::inkGreat);
+    juce::AttributedString s; s.setJustification (juce::Justification::centredLeft); s.append (text, f, findColour (juce::TooltipWindow::textColourId));
     juce::TextLayout tl; tl.createLayoutWithBalancedLineLengths (s, 340.0f);
     const int w = (int) std::ceil (tl.getWidth()) + 18, h = (int) std::ceil (tl.getHeight()) + 12;
     return juce::Rectangle<int> (pos.x > parent.getCentreX() ? pos.x - (w + 12) : pos.x + 24,
@@ -439,11 +437,11 @@ juce::Rectangle<int> LookAndFeel::getTooltipBounds (const juce::String& text, ju
 void LookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int w, int h)
 {
     const auto r = juce::Rectangle<float> (0, 0, (float) w, (float) h);
-    g.setColour (juce::Colour (0xfff3ecdc));
+    g.setColour (findColour (juce::TooltipWindow::backgroundColourId));
     g.fillRoundedRectangle (r, 3.0f);
     g.setColour (juce::Colour (0xff8c8270));
     g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
-    juce::AttributedString s; s.setJustification (juce::Justification::centredLeft); s.append (text, sans (13.0f, false), colours::inkGreat);
+    juce::AttributedString s; s.setJustification (juce::Justification::centredLeft); s.append (text, sans (13.0f, false), findColour (juce::TooltipWindow::textColourId));
     juce::TextLayout tl; tl.createLayoutWithBalancedLineLengths (s, 340.0f);
     tl.draw (g, r.reduced (9.0f, 6.0f));
 }

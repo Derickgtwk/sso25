@@ -60,9 +60,9 @@ inline double polyBlamp (double t, double dt) noexcept
 class ToneGenerator
 {
 public:
-    // V1 plate current flows for this part of the cycle. 155 degrees keeps the second and
-    // third harmonics where the earlier 30 % pulse had them (h2 -5.3 dB, h3 -19 dB), so the
-    // DBLR coils play as before, while the 4th..10th harmonics come out 4 to 15 dB lower.
+    // V1 plate current flows for this part of the cycle. At 155 degrees the second harmonic is
+    // 5.3 dB below the fundamental (the DBLR coils pick it out), the third 19 dB, and from the
+    // fourth up the harmonics are 22 dB down or more.
     static constexpr double kV1ConductionDeg = 155.0;
     static constexpr double kRiseTau         = 30.0e-6; // divider rising edge time constant, seconds
 
@@ -76,6 +76,7 @@ public:
             family[i] = midi % 12;
             octavesBelowMaster[i] = (masterMidi[family[i]] - midi) / 12;
         }
+        setTuneCents (0.0);
         reset();
     }
 
@@ -99,9 +100,15 @@ public:
         for (auto& s : v1z) s = 0.0f;
     }
 
-    void setTuneCents (double cents) { tuneMul = std::pow (2.0, cents / 1200.0); }
+    // The master frequencies change only with the tuning, so they are worked out here and not per sample.
+    void setTuneCents (double cents)
+    {
+        const double tuneMul = std::pow (2.0, cents / 1200.0);
+        for (int fam = 0; fam < 12; ++fam)
+            hz[fam] = 440.0 * std::pow (2.0, (masterMidi[fam] - 69) / 12.0) * tuneMul;
+    }
 
-    double masterHz (int fam) const { return 440.0 * std::pow (2.0, (masterMidi[fam] - 69) / 12.0) * tuneMul; }
+    double masterHz (int fam) const { return hz[fam]; }
 
     // Advance one sample. pitchMul carries vibrato and glide (applied to all masters).
     void tick (double pitchMul) noexcept
@@ -139,7 +146,8 @@ public:
     float sq[kNumTones] {}; // raw tone: slow-rise square from the dividers, cosine-cap pulse from the V1 masters
 
 private:
-    // Same RMS as the earlier smoothed 30 % pulse (0.7 x its +-1 levels), so the voicing gains stay valid.
+    // Level of the V1 tones: an RMS of about 0.58 (a divider square is 1.0), the level the voicing
+    // gains of Voicing.h are set for.
     static constexpr float kV1Gain = 1.53f;
 
     // V1 pulse: cosine cap of peak 1 from phase 0 to phase d (d = conduction / 360), zero mean.
@@ -179,7 +187,7 @@ private:
     double sr = 48000.0;
     float riseCoef = 1.0f;
     float v1z[12] {};
-    double tuneMul = 1.0;
+    double hz[12] {};
     int masterMidi[12] {};
     double phase[12] {};
     double incNow[12] {};

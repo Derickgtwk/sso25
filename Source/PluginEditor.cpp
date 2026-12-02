@@ -66,6 +66,23 @@ void softShadow (juce::Graphics& g, juce::Rectangle<float> f, float r, float dro
     }
 }
 
+// Menu items whose actions run only while the editor still exists (a menu can outlive it).
+struct SafeMenuItems
+{
+    juce::Component::SafePointer<juce::Component> owner;
+    int nextId;
+
+    void add (juce::PopupMenu& menu, const juce::String& text, bool enabled, bool ticked, std::function<void()> fn)
+    {
+        juce::PopupMenu::Item it (text);
+        it.itemID = nextId++;
+        it.isEnabled = enabled;
+        it.isTicked = ticked;
+        it.action = [o = owner, fn] { if (o != nullptr) fn(); };
+        menu.addItem (std::move (it));
+    }
+};
+
 juce::StringArray nameLines (const juce::String& name, const juce::Font& f, float width)
 {
     juce::StringArray lines;
@@ -92,7 +109,7 @@ TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGrea
 {
     setRepaintsOnMouseActivity (true);
     setBufferedToImage (true); // a tab is redrawn only when it changes, not on every repaint around it
-    setTitle (juce::String (d.name).replace ("-", "") + " " + d.foot);
+    setTitle (tabName (d));
     seed = (juce::uint32) juce::String (d.id).hashCode();
     age = (float) (seed % 1000u) / 1000.0f * 0.4f;
 }
@@ -102,7 +119,7 @@ void TabButton::paint (juce::Graphics& g)
     const int state = getState ? getState() : 0;
     const bool two = *def.up != 0;
     // a tab with two printed words tips either way; Accomp 8' also has a level (off) position
-    const bool three = juce::String (def.id) == "gr_accomp8";
+    const bool three = isAccompTab (def.id);
     const int ends = three ? (state == 0 ? -1 : state - 1) : (state > 0 ? 1 : 0);
 
     // a rocker always has one end in: the first word (or "off") is the upper end
@@ -447,26 +464,7 @@ void Piston::paint (juce::Graphics& g)
 
     g.setColour (ink);
     g.setFont (skin::sans (text.length() > 2 ? 9.5f : 12.5f).withExtraKerningFactor (text.length() > 2 ? 0.08f : 0.0f));
-    auto t = cap;
-    if (hasLamp) t = t.withTrimmedRight (3.0f);
-    g.drawFittedText (text, t.toNearestInt(), juce::Justification::centred, 1);
-
-    if (hasLamp)
-    {
-        const juce::Point<float> c (cap.getRight() - 5.5f, cap.getY() + 5.5f);
-        const float rad = 2.4f;
-        const auto col = litRed ? sc::lampRed : sc::lampOn;
-        if (lit || litRed)
-        {
-            g.setGradientFill (juce::ColourGradient (col.withAlpha (0.65f), c.x, c.y, col.withAlpha (0.0f), c.x + 7.0f, c.y, true));
-            g.fillEllipse (c.x - 7.0f, c.y - 7.0f, 14.0f, 14.0f);
-            g.setColour (col.brighter (0.6f));
-        }
-        else g.setColour (sc::lampOff);
-        g.fillEllipse (c.x - rad, c.y - rad, 2.0f * rad, 2.0f * rad);
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.drawEllipse (c.x - rad, c.y - rad, 2.0f * rad, 2.0f * rad, 0.6f);
-    }
+    g.drawFittedText (text, cap.toNearestInt(), juce::Justification::centred, 1);
 }
 
 // ===================================================================================== Editor
@@ -479,8 +477,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     addAndMakeVisible (surface);
     buildTabs();
 
-    prevButton.onPress   = [this] { proc.stepPreset (-1); showLcdMessage ({}); timerCallback(); };
-    nextButton.onPress   = [this] { proc.stepPreset (1);  showLcdMessage ({}); timerCallback(); };
+    prevButton.onPress   = [this] { stepPreset (-1); };
+    nextButton.onPress   = [this] { stepPreset (1); };
     browseButton.onPress = [this] { showPresetMenu (true); };
     saveButton.onPress   = [this] { saveCurrentPreset(); };
     loadButton.onPress   = [this] { loadPresetFromFile(); };
@@ -529,7 +527,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setScale (startScale);
 
     setWantsKeyboardFocus (true);
-    wood->addChangeListener (this);
+    textures->addChangeListener (this);
     timerCallback();
     startTimerHz (20);
 }
@@ -537,7 +535,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
 LowreyAudioProcessorEditor::~LowreyAudioProcessorEditor()
 {
     stopTimer();
-    wood->removeChangeListener (this);
+    textures->removeChangeListener (this);
     setLookAndFeel (nullptr);
 }
 
@@ -572,9 +570,9 @@ void LowreyAudioProcessorEditor::paint (juce::Graphics& g)
     g.fillAll (juce::Colour (0xff120d08)); // only seen if a host forces another aspect ratio
 }
 
-void LowreyAudioProcessorEditor::prepareWoodNow()
+void LowreyAudioProcessorEditor::prepareTexturesNow()
 {
-    wood->generateNow (baseW, baseH);
+    textures->generateNow (baseW, baseH);
     background = {};
     surface.repaint();
 }
@@ -608,24 +606,14 @@ void LowreyAudioProcessorEditor::showParamMenu (const juce::String& paramID)
     const int idx = proc.paramIndex (paramID);
     if (prm == nullptr || idx < 0) return;
 
-    juce::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
-    int nextId = 0x40000; // far from the item IDs a host uses
-    auto add = [&safe, &nextId] (juce::PopupMenu& menu, const juce::String& text, bool enabled, bool ticked, std::function<void()> fn)
-    {
-        juce::PopupMenu::Item it (text);
-        it.itemID = nextId++;
-        it.isEnabled = enabled;
-        it.isTicked = ticked;
-        it.action = [safe, fn] { if (safe != nullptr) fn(); };
-        menu.addItem (std::move (it));
-    };
+    SafeMenuItems items { this, 0x40000 }; // IDs far from the ones a host uses
 
     juce::PopupMenu m;
     m.setLookAndFeel (&lnf);
     m.addSectionHeader (prm->getName (64));
 
     const bool learning = proc.getMidiLearnParam() == idx;
-    add (m, learning ? "Cancel MIDI Learn" : "MIDI Learn: move a control or press a key", true, learning,
+    items.add (m, learning ? "Cancel MIDI Learn" : "MIDI Learn: move a control or press a key", true, learning,
          [this, idx, learning] { if (learning) proc.cancelMidiLearn(); else proc.startMidiLearn (idx); timerCallback(); });
 
     const bool stepped = prm->isBoolean() || prm->isDiscrete();
@@ -634,17 +622,17 @@ void LowreyAudioProcessorEditor::showParamMenu (const juce::String& paramID)
         juce::PopupMenu sub;
         sub.setLookAndFeel (&lnf);
         const bool toggle = proc.isMidiToggle (key);
-        add (sub, stepped ? "Switch: on from 64 up, or while the key is held" : "Follow the control", true, ! toggle,
+        items.add (sub, stepped ? "Switch: on from 64 up, or while the key is held" : "Follow the control", true, ! toggle,
              [this, key] { proc.setMidiToggle (key, false); });
-        add (sub, stepped ? "Toggle: every press flips it" : "Toggle: every press jumps between min and max", true, toggle,
+        items.add (sub, stepped ? "Toggle: every press flips it" : "Toggle: every press jumps between min and max", true, toggle,
              [this, key] { proc.setMidiToggle (key, true); });
         sub.addSeparator();
-        add (sub, "Forget this control", true, false, [this, key] { proc.forgetMidiKey (key); });
+        items.add (sub, "Forget this control", true, false, [this, key] { proc.forgetMidiKey (key); });
         m.addSubMenu ("Learned: " + LowreyAudioProcessor::midiKeyName (key), sub);
     }
 
     if (! prm->isBoolean())
-        add (m, "Reset to default", true, false, [this, paramID]
+        items.add (m, "Reset to default", true, false, [this, paramID]
              {
                  if (auto* p = proc.apvts.getParameter (paramID))
                  {
@@ -673,17 +661,7 @@ void LowreyAudioProcessorEditor::showParamMenu (const juce::String& paramID)
 // Right-click on the panel or the wood: everything MIDI that is not tied to one tab.
 void LowreyAudioProcessorEditor::showGlobalMenu()
 {
-    juce::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
-    int nextId = 1;
-    auto add = [&safe, &nextId] (juce::PopupMenu& menu, const juce::String& text, bool enabled, bool ticked, std::function<void()> fn)
-    {
-        juce::PopupMenu::Item it (text);
-        it.itemID = nextId++;
-        it.isEnabled = enabled;
-        it.isTicked = ticked;
-        it.action = [safe, fn] { if (safe != nullptr) fn(); };
-        menu.addItem (std::move (it));
-    };
+    SafeMenuItems items { this, 1 };
 
     juce::PopupMenu m;
     m.setLookAndFeel (&lnf);
@@ -692,12 +670,12 @@ void LowreyAudioProcessorEditor::showGlobalMenu()
     const int layout = juce::roundToInt (getPlain (kParamMidiLayout));
     juce::PopupMenu layoutMenu;
     layoutMenu.setLookAndFeel (&lnf);
-    add (layoutMenu, "Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", true, layout == 0, [this] { setPlain (kParamMidiLayout, 0.0f); });
-    add (layoutMenu, "One channel, split at C4 (pedal below C2)", true, layout == 1, [this] { setPlain (kParamMidiLayout, 1.0f); });
+    items.add (layoutMenu, "Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", true, layout == 0, [this] { setPlain (kParamMidiLayout, 0.0f); });
+    items.add (layoutMenu, "One channel, split at C4 (pedal below C2)", true, layout == 1, [this] { setPlain (kParamMidiLayout, 1.0f); });
     m.addSubMenu ("Keyboard layout", layoutMenu);
 
     if (proc.getMidiLearnParam() >= 0)
-        add (m, "Cancel MIDI Learn", true, true, [this] { proc.cancelMidiLearn(); timerCallback(); });
+        items.add (m, "Cancel MIDI Learn", true, true, [this] { proc.cancelMidiLearn(); timerCallback(); });
 
     const auto keys = proc.getMidiKeys();
     juce::PopupMenu maps;
@@ -705,11 +683,11 @@ void LowreyAudioProcessorEditor::showGlobalMenu()
     maps.addSectionHeader ("Click one to forget it");
     for (int key : keys)
         if (auto* prm = proc.paramAt (proc.getMidiMapParam (key)))
-            add (maps, LowreyAudioProcessor::midiKeyName (key) + "  >  " + prm->getName (48)
+            items.add (maps, LowreyAudioProcessor::midiKeyName (key) + "  >  " + prm->getName (48)
                            + (proc.isMidiToggle (key) ? "  (toggle)" : ""),
                  true, false, [this, key] { proc.forgetMidiKey (key); });
     m.addSubMenu ("Learned controls (" + juce::String ((int) keys.size()) + ")", maps, ! keys.empty());
-    add (m, "Forget all learned controls", ! keys.empty(), false, [this] { proc.clearMidiMap(); showLcdMessage ("MIDI - all learned controls forgotten", 3000); });
+    items.add (m, "Forget all learned controls", ! keys.empty(), false, [this] { proc.clearMidiMap(); showLcdMessage ("MIDI - all learned controls forgotten", 3000); });
 
     m.addSeparator();
     m.addSectionHeader ("Right-click a tab or a control to learn a MIDI CC or note for it");
@@ -745,9 +723,16 @@ bool LowreyAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
         if (c == '-')             { setScale (getScale() - 0.25f); return true; }
         return false;
     }
-    if (key == juce::KeyPress::leftKey)  { proc.stepPreset (-1); showLcdMessage ({}); timerCallback(); return true; }
-    if (key == juce::KeyPress::rightKey) { proc.stepPreset (1);  showLcdMessage ({}); timerCallback(); return true; }
+    if (key == juce::KeyPress::leftKey)  { stepPreset (-1); return true; }
+    if (key == juce::KeyPress::rightKey) { stepPreset (1);  return true; }
     return false;
+}
+
+void LowreyAudioProcessorEditor::stepPreset (int delta)
+{
+    proc.stepPreset (delta);
+    showLcdMessage ({});
+    timerCallback();
 }
 
 // ------------------------------------------------------------------------------- presets
@@ -903,20 +888,20 @@ void LowreyAudioProcessorEditor::buildTabs()
         auto t = std::make_unique<TabButton> (d, rocker, fx, gr);
         const juce::String id (d.id);
         auto* raw = t.get();
-        const bool pedLevelTab = id == "ped_soft" || id == "ped_med" || id == "ped_full";
-        t->paramID = pedLevelTab ? juce::String (kParamPedLevel) : id;
+        const int pedalLevel = pedalLevelOfTab (d.id);
+        t->paramID = pedalLevel >= 0 ? juce::String (kParamPedLevel) : id;
         t->onMenu = [this, raw] { showParamMenu (raw->paramID); };
 
-        if (id == "gr_accomp8")
+        if (isAccompTab (d.id))
         {
             // three states: Off -> Soft -> Med. -> Off
-            t->getState = [this] { return (int) std::lround (getPlain ("gr_accomp8")); };
-            t->onPress  = [this] { setPlain ("gr_accomp8", (float) (((int) std::lround (getPlain ("gr_accomp8")) + 1) % 3)); };
+            t->getState = [this, id] { return (int) std::lround (getPlain (id)); };
+            t->onPress  = [this, id] { setPlain (id, (float) (((int) std::lround (getPlain (id)) + 1) % 3)); };
             t->setTooltip ("Accomp 8': click cycles Off, Soft, Med.");
         }
-        else if (pedLevelTab)
+        else if (pedalLevel >= 0)
         {
-            const int idx = id == "ped_soft" ? 0 : (id == "ped_med" ? 1 : 2);
+            const int idx = pedalLevel;
             t->getState = [this, idx] { return (int) std::lround (getPlain (kParamPedLevel)) == idx ? 1 : 0; };
             t->onPress  = [this, idx] { setPlain (kParamPedLevel, (float) idx); };
         }
@@ -968,18 +953,19 @@ void LowreyAudioProcessorEditor::buildTabs()
     swell.silk = "SWELL";
     swell.groups = { group ("16'", kSwellTabs, 0, 4, false, false, false), group ("8'", kSwellTabs, 4, 11, false, false, false),
                      group ("4'", kSwellTabs, 11, 14, false, false, false), group ("2'", kSwellTabs, 14, 16, false, false, false),
-                     group ("MUTATIONS", kSwellTabs, 16, 19, false, false, false) };
+                     group ("MUTATIONS", kSwellTabs, 16, kNumSwellTabs, false, false, false) };
     effects.silk = "SPECIAL EFFECTS";
-    effects.groups = { group ("SUSTAIN / ATTACK", kEffectTabs, 0, 3, false, true, false), group ("EFFECT VOICES", kEffectTabs, 3, 9, false, true, false) };
+    effects.groups = { group ("SUSTAIN / ATTACK", kEffectTabs, 0, kNumEffectSwitches, false, true, false),
+                       group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false) };
     great.silk = "GREAT";
-    great.groups = { group ("8'", kGreatTabs, 0, 11, false, false, true), group ("4'", kGreatTabs, 11, 14, false, false, true) };
+    great.groups = { group ("8'", kGreatTabs, 0, 11, false, false, true), group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true) };
     vibGlide.silk = "VIBRATO - GLIDE";
-    vibGlide.groups = { group ("VIBRATO", kRockerTabs, 0, 3, true, false, false), group ("GLIDE", kRockerTabs, 3, 5, true, false, false) };
+    vibGlide.groups = { group ("VIBRATO", kRockerTabs, 0, 3, true, false, false), group ("GLIDE", kRockerTabs, 3, kFirstControlRocker, true, false, false) };
     controls.silk = "CONTROLS";
-    controls.groups = { group ("AUTO ORCH. (AOC)", kRockerTabs, 5, 7, true, false, false),
+    controls.groups = { group ("AUTO ORCH. (AOC)", kRockerTabs, kFirstControlRocker, 7, true, false, false),
                         group ("SWELL TO GREAT - SWELL TREM - CANCEL", kRockerTabs, 7, 11, true, false, false),
-                        group ("VOLUME - TONE", kRockerTabs, 11, 15, true, false, false),
-                        group ("PEDAL", kRockerTabs, 15, 22, true, false, false) };
+                        group ("VOLUME - TONE", kRockerTabs, 11, kFirstPedalRocker, true, false, false),
+                        group ("PEDAL", kRockerTabs, kFirstPedalRocker, kNumRockerTabs, true, false, false) };
 }
 
 int LowreyAudioProcessorEditor::groupWidth (const Group& g) const
@@ -1101,25 +1087,19 @@ void LowreyAudioProcessorEditor::layout()
 juce::String LowreyAudioProcessorEditor::lcdLine (int which) const
 {
     juce::StringArray on;
-    auto plainName = [] (const TabDef& t)
-    {
-        juce::String n = juce::String (t.name).removeCharacters ("-");
-        if (*t.foot != 0) n << " " << t.foot;
-        return n;
-    };
     auto isOn = [this] (const char* id) { return getPlain (id) > 0.5f; };
 
-    if (which == 0) for (auto& t : kSwellTabs) { if (isOn (t.id)) on.add (plainName (t)); }
-    if (which == 1) for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? plainName (t) + " " + t.dn : plainName (t)); }
+    if (which == 0) for (auto& t : kSwellTabs) { if (isOn (t.id)) on.add (tabName (t)); }
+    if (which == 1) for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? tabName (t) + " " + t.dn : tabName (t)); }
     if (which == 2)
         for (auto& t : kGreatTabs)
         {
-            if (juce::String (t.id) == "gr_accomp8")
+            if (isAccompTab (t.id))
             {
-                const int a = (int) std::lround (getPlain ("gr_accomp8"));
-                if (a > 0) on.add (juce::String ("Accomp 8' ") + (a == 1 ? "Soft" : "Med."));
+                const int a = (int) std::lround (getPlain (t.id));
+                if (a > 0) on.add (tabName (t) + " " + (a == 1 ? t.up : t.dn));
             }
-            else if (isOn (t.id)) on.add (plainName (t));
+            else if (isOn (t.id)) on.add (tabName (t));
         }
     if (which == 3)
     {
@@ -1134,8 +1114,7 @@ juce::String LowreyAudioProcessorEditor::lcdLine (int which) const
         };
         for (auto& t : kRockerTabs)
         {
-            const juce::String id (t.id);
-            if (id == "ped_soft" || id == "ped_med" || id == "ped_full") continue;
+            if (pedalLevelOfTab (t.id) >= 0) continue;
             if (isOn (t.id)) on.add (*t.up != 0 ? shortName (t.name) + " " + t.dn : shortName (t.name));
         }
         static const char* lv[] = { "Ped Soft", "Ped Med.", "Ped Full" };
@@ -1196,7 +1175,7 @@ void LowreyAudioProcessorEditor::timerCallback()
 
 void LowreyAudioProcessorEditor::paintSurface (juce::Graphics& g)
 {
-    const bool hasWood = wood->get (baseW, baseH).isValid(); // starts the render the first time
+    const bool hasWood = textures->get (baseW, baseH).isValid(); // starts the render the first time
     const float px = g.getInternalContext().getPhysicalPixelScaleFactor();
     if (! background.isValid() || std::abs (px - backgroundScale) > 1.0e-3f || hasWood != backgroundHasWood)
     {
@@ -1217,7 +1196,7 @@ void LowreyAudioProcessorEditor::paintBackground (juce::Graphics& g)
     const auto all = surface.getLocalBounds().toFloat();
 
     // cabinet wood
-    const auto img = wood->get (baseW, baseH);
+    const auto img = textures->get (baseW, baseH);
     if (img.isValid())
     {
         g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
@@ -1235,14 +1214,13 @@ void LowreyAudioProcessorEditor::paintBackground (juce::Graphics& g)
     skin::drawEngraved (g, "EXPRESSION", expressionLabel.toFloat(), skin::sans (9.5f).withExtraKerningFactor (0.15f), juce::Justification::centredRight);
     skin::drawEngraved (g, "MASTER", masterLabel.toFloat(), skin::sans (9.5f).withExtraKerningFactor (0.15f), juce::Justification::centredRight);
 
-    const auto metal = wood->getMetal();
-    skin::drawPanel (g, panelUpper.toFloat(), true, metal, all);
-    skin::drawPanel (g, panelLower.toFloat(), true, metal, all);
+    const auto metal = textures->getMetal();
+    skin::drawPanel (g, panelUpper.toFloat(), metal, all);
+    skin::drawPanel (g, panelLower.toFloat(), metal, all);
 
     for (auto* s : { &swell, &effects, &great, &vibGlide, &controls })
     {
-        const auto silk = s->area.toFloat().withHeight ((float) dims::silkH);
-        skin::drawSilk (g, s->silk, silk, silk.getCentreY(), true);
+        skin::drawSilk (g, s->silk, s->area.toFloat().withHeight ((float) dims::silkH));
         for (auto& grp : s->groups)
         {
             g.setColour (sc::silk.withAlpha (0.9f));
@@ -1254,8 +1232,7 @@ void LowreyAudioProcessorEditor::paintBackground (juce::Graphics& g)
     }
 
     // preset box
-    const auto pa = presetArea.toFloat().withHeight ((float) dims::silkH);
-    skin::drawSilk (g, "PRESETS", pa, pa.getCentreY(), true);
+    skin::drawSilk (g, "PRESETS", presetArea.toFloat().withHeight ((float) dims::silkH));
     const auto box = presetBox.toFloat();
     g.setColour (juce::Colour (0xff080707));
     g.fillRoundedRectangle (box, 4.0f);

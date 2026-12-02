@@ -23,7 +23,7 @@ int main (int argc, char** argv)
         std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
         auto* le = dynamic_cast<LowreyAudioProcessorEditor*> (ed.get());
         if (le == nullptr) return 1;
-        le->prepareWoodNow();
+        le->prepareTexturesNow();
         le->setScale (1.0f);
         ed->setVisible (true);
 
