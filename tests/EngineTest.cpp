@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -210,6 +211,49 @@ int main (int argc, char** argv)
         CHECK (fired (36, { 40, 44, 47 }).empty(), "AOC: lower keys above C4 (Lowrey) are not read");
     }
 
+    // ------------------------------------------------ Glide (Dwg. 6)
+    {
+        auto run = [] (Engine& e, double sec) { std::vector<float> x ((size_t) (SR * sec)); e.render (x.data(), (int) x.size()); };
+        auto make = [] (bool vib, bool autoGlide)
+        {
+            auto e = std::make_unique<Engine>(); e->prepare (SR);
+            Settings s; s.vibOn = vib; s.glideAuto = autoGlide; e->setSettings (s);
+            return e;
+        };
+        {   // CONT, vibrato on: the 10 MFD vibrato capacitor sits on the line (23.5K x 10.5 uF)
+            auto e = make (true, false);
+            e->setGlideSwitch (true);  run (*e, 0.5);
+            const float down = e->glideCents();
+            e->setGlideSwitch (false); run (*e, 0.25);
+            const float tau = e->glideCents();
+            run (*e, 0.75);
+            const float back = e->glideCents();
+            std::printf ("info: glide, vibrato on: %.1f cents down, %.1f after 0.25 s, %.2f after 1 s\n", down, tau, back);
+            CHECK (down > 99.0f, "glide pulls the pitch down a semitone");
+            CHECK (tau > 30.0f && tau < 44.0f, "glide with vibrato on returns with a 0.25 s time constant");
+            CHECK (back < 2.0f, "glide with vibrato on is back in tune within 1 s");
+        }
+        {   // CONT, vibrato off: only 0.5 uF on the line
+            auto e = make (false, false);
+            e->setGlideSwitch (true);  run (*e, 0.1);
+            e->setGlideSwitch (false); run (*e, 0.05);
+            CHECK (e->glideCents() < 2.0f, "glide with vibrato off is back in tune within 50 ms");
+        }
+        {   // AUTO: the 10 MFD glide capacitor charges while the switch is held
+            auto e = make (false, true);
+            e->setGlideSwitch (true); run (*e, 0.05);
+            const float early = e->glideCents();
+            run (*e, 0.3);
+            const float tau = e->glideCents();
+            run (*e, 0.85);
+            const float late = e->glideCents();
+            std::printf ("info: auto glide: %.1f cents at 50 ms, %.1f at 0.35 s, %.2f at 1.2 s (switch held)\n", early, tau, late);
+            CHECK (early > 80.0f, "auto glide drops at once");
+            CHECK (tau > 30.0f && tau < 44.0f, "auto glide starts returning at once (10 MFD x 34.5K = 0.35 s)");
+            CHECK (late < 5.0f, "auto glide is back in tune with the switch still held");
+        }
+    }
+
     // ------------------------------------------------ owner rules for the tabs (2026-12-01)
     {
         auto renderTabs = [] (std::initializer_list<int> voices, int key, double holdSec, double totalSec)
@@ -266,6 +310,18 @@ int main (int argc, char** argv)
             std::printf ("info: Great Trombone 8' on C3: h2/h1 %.3f (4' collector), h3/h1 %.3f, h4/h1 %.3f\n", r2, r3, r4);
             CHECK (r4 < 0.05 && r3 > 0.15, "Great Trombone 8' is filtered divider squares (8' + 4'), not a sawtooth (h4/h1 would be 0.25)");
             CHECK (r2 > 0.05, "Great Trombone 8' has its 4' collector (voice chart: 4' coll. to 600)");
+
+            // groups 6-7 (B5..C7) take only the 8' on 1200, no 4' (owner, 2026-12-02)
+            Engine t; t.prepare (SR); t.setSettings (st);
+            t.noteOn (Engine::kLower, 84 - kBaseMidi); // C6, group 6
+            t.render (x.data(), (int) x.size());
+            y.assign (x.begin() + 4800, x.end());
+            const double top2 = amp (2 * 1046.5) / amp (1046.5);
+            std::printf ("info: Great Trombone 8' on C6: h2/h1 %.4f\n", top2);
+            // what is left there is the even harmonic of the divider's slow rise (0.038 with the 4')
+            CHECK (top2 < 0.03, "Great Trombone 8' has no 4' in groups 6-7 (only 8' on 1200)");
+            CHECK (kVoices[kVoiceGreatBase + 6].comps[2].foot == F4 && kVoices[kVoiceGreatBase + 6].comps[2].groups == Grps (1, 5),
+                   "Great Trombone 8': the 4' collector is wired to groups 1-5 only");
         }
 
         // Voice chart, lower manual: Diapason and French Horn share the flute part (8' groups 1-3

@@ -125,8 +125,17 @@ public:
         cSmooth    = tauCoef (0.004, sr);
         cSlow      = tauCoef (0.030, sr);
         cVibReturn = tauCoef (0.35, sr);
-        cGlideDown = tauCoef (0.08, sr);
-        cGlideUp   = tauCoef (0.40, sr);
+        // Glide (Dwg. 6): the switch pulls the BLUE vibrato line, which biases the C2 diode of all
+        // 12 master oscillators, towards B+ through 10K. The line rests on the 47K/47K divider at
+        // the D# generator (23.5K) and holds 0.5 uF at the C# generator, plus the 10 MFD vibrato
+        // capacitor while the vibrato tab is on (off, that capacitor is parked on 330K/100K).
+        //  drop:   (10K || 23.5K) x C   74 ms with vibrato on, 3.5 ms off
+        //  return:  23.5K x C          250 ms with vibrato on,  12 ms off
+        //  AUTO:   the switch feeds the line through the 10 MFD glide capacitor and 1K, so the drive
+        //          fades while the switch is held: 10 MFD x (10K + 1K + 23.5K) = 0.35 s.
+        cGlideDown[1] = tauCoef (0.074, sr);  cGlideUp[1] = tauCoef (0.25, sr);
+        cGlideDown[0] = tauCoef (0.0035, sr); cGlideUp[0] = tauCoef (0.012, sr);
+        cGlideAuto    = (float) std::exp (-1.0 / (0.345 * sr));
         cPedAtk    = tauCoef (0.004, sr);
         cPedRel    = tauCoef (0.025, sr);
         updateSustainCoefs();
@@ -149,7 +158,7 @@ public:
         for (auto& row : coilTone) for (auto& v : row) v = 0.0f;
         pedEnv = 0.0f; pedTone = -1; pedLit = false;
         attackBus = 1.0f; tremGain = 1.0f; cancelGain = 1.0f;
-        vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideTimer = 0; glideSwitch = false;
+        vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
@@ -214,7 +223,7 @@ public:
 
     void setGlideSwitch (bool on)
     {
-        if (on && ! glideSwitch) glideTimer = (int) (0.30 * sr); // auto glide: charge time of the 10 mfd capacitor
+        if (on && ! glideSwitch) glideDrive = 1.0f; // AUTO: the 10 MFD glide capacitor starts charging
         glideSwitch = on;
     }
 
@@ -240,14 +249,18 @@ public:
             if (vibPhase >= 1.0) vibPhase -= 1.0;
             const float vibSin = (float) std::sin (6.283185307179586 * vibPhase);
 
-            bool glideActive = glideSwitch;
-            if (settings.glideAuto) { glideActive = glideTimer > 0; if (glideTimer > 0) --glideTimer; }
+            // CONT: the switch drives the line directly. AUTO: through the 10 MFD, so it fades.
+            if (! glideSwitch)         glideDrive = 0.0f;
+            else if (settings.glideAuto) glideDrive *= cGlideAuto;
+            else                       glideDrive = 1.0f;
+            const bool glideActive = glideDrive > 0.5f;
 
             const float vibTarget = (settings.vibOn && ! glideActive) ? 1.0f : 0.0f;
             vibAmt += (vibTarget - vibAmt) * (vibTarget > vibAmt ? cVibReturn : cSmooth);
 
-            const float glideTarget = (glideActive && ! settings.glideVibrato) ? 1.0f : 0.0f;
-            glideAmt += (glideTarget - glideAmt) * (glideTarget > glideAmt ? cGlideDown : cGlideUp);
+            const float glideTarget = settings.glideVibrato ? 0.0f : glideDrive;
+            const int lineCap = settings.vibOn ? 1 : 0; // the 10 MFD vibrato capacitor is on the line
+            glideAmt += (glideTarget - glideAmt) * (glideTarget > glideAmt ? cGlideDown[lineCap] : cGlideUp[lineCap]);
 
             const double cents = vibAmt * vibDepthCents * vibSin - glideAmt * 100.0;
             gen.tick (std::pow (2.0, cents / 1200.0));
@@ -368,6 +381,7 @@ public:
     // --------------------------------------------------------------- test hooks
     const ToneGenerator& generator() const { return gen; }
     float firingLevel (int key) const { return neon[key].v; }
+    float glideCents() const { return glideAmt * 100.0f; } // how far the glide has pulled the pitch down
     int currentPedalTone() const { return pedTone; }
 
 private:
@@ -633,9 +647,8 @@ private:
 
     float attackBus = 1.0f, tremGain = 1.0f, cancelGain = 1.0f;
     double vibPhase = 0.0;
-    float vibAmt = 0.0f, glideAmt = 0.0f;
+    float vibAmt = 0.0f, glideAmt = 0.0f, glideDrive = 0.0f;
     bool glideSwitch = false;
-    int glideTimer = 0;
 
     int pedTone = -1;
     float pedEnv = 0.0f;
@@ -648,7 +661,7 @@ private:
     float expression = 1.0f, expressionTarget = 1.0f;
 
     float cDirectAtk = 0, cDirectRel = 0, cFire = 0, cRel = 0, cAttackRec = 0, cSmooth = 0, cSlow = 0;
-    float cVibReturn = 0, cGlideDown = 0, cGlideUp = 0, cPedAtk = 0, cPedRel = 0;
+    float cVibReturn = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cPedAtk = 0, cPedRel = 0;
     float cSusDecay = 0, cPedSusDecay = 0;
 };
 } // namespace lowrey
