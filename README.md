@@ -57,9 +57,12 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 
 ## Onde é interpretação minha
 
-- A tabela de vozes do manual (Drawing 1, Fig. B) está parcialmente ilegível no PDF. Trumpet, Oboe,
-  Sax, Trombone 16', Cello, Strings, Clarinet e as flautas seguem a tabela. Vozes do Great e os
-  ganhos foram ajustados de ouvido. Tabela editável: "Lowrey Tab Voicing".
+- Tabela de vozes do manual (Dwg. 1, Fig. B): Trumpet, Oboe, Sax, Trombone 16', Cello, Strings,
+  Clarinet e as flautas do Swell seguem a tabela. No Great seguem a tabela Melodia, Diapason, Viola,
+  Cornet, Trombone, French Horn, Flute 4' e String 4' (alguns tabs ligam só certos grupos de
+  teclas, como o Trombone 8': grupos 1–5 do 8' no 850 e 6–7 no 1200). Clarinet, English Horn,
+  Vox Humana e Accomp do Great e todos os ganhos ainda são de ouvido. Tabela editável:
+  "Lowrey Tab Voicing".
 - "Vib S-H" nos tabs de efeito foi lido como vibrato Slow + Heavy. Quando o sustain do painel e o de
   um efeito estão ligados juntos, vale o mais longo.
 - O banco agora tem 65 tons, como o gerador real, para o foldback cair em Fá.
