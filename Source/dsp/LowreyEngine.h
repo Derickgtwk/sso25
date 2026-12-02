@@ -513,24 +513,29 @@ private:
                     for (int off : { -5, -12, -20 })
                         if (k + off >= 0) target[k + off] = std::max (target[k + off], 0.7f);
 
-        // Automatic Orchestra (service manual Dwg. 4, "Automatic Orchestra schematic"):
+        // Automatic Orchestra (service manual Dwg. 4, "Automatic Orchestra schematic", and the
+        // DSO/DSL service manual text and Dwg. 3, which use the same switch geometry):
         //  - Lower Manual Intelligence: lower keys C1..C4 (Lowrey names; key 0..36 here) each put
         //    the AOC voltage (330 V Soft / 430 V Full) through 33K on one of 12 note-name buses.
         //  - Each bus feeds one neon pair per octave, which can fire the upper 8'-4'-2' points
         //    F2..A5 (Lowrey names; key 17..57 here). The neon of note n reaches spring n only
-        //    through the AOC contacts of an upper key held 0 to 8 semitones above it (nine
-        //    contacts per bus, upper keys A2..A5, key 21..57 here).
-        //  So every held upper key in A2..A5 gets the lower chord tones that fall within the
-        //  8 semitones below it, sounding through the firing system (sustain, attack, trem, cancel).
+        //    through the AOC contacts of the upper keys 3 to 11 semitones above it (upper keys
+        //    C3..C6, key 24..60 here). DSO text: "its tone is available for 9 keys of the AOC in
+        //    the upper manual. Omitted are the same key and the two immediately following it.
+        //    Play A in the lower manual: A, A# and B in the upper manual must not produce this A,
+        //    but the following nine keys (C-G#) will." The bars F2..A2 all start at C3, so they
+        //    have 5 to 9 contacts, and the top bar A5 has one, at C6.
+        //  So every held upper key in C3..C6 gets the lower chord tones that lie 3 to 11 semitones
+        //  below it, sounding through the firing system (sustain, attack, trem, cancel).
         if (settings.aocOn)
         {
             bool pc[12] {};
             bool anyChord = false;
             for (int k = 0; k <= kAocLowerLast; ++k) if (lowerHeld[k]) { pc[k % 12] = true; anyChord = true; }
             if (anyChord)
-                for (int m = kAocMelodyFirst; m <= kAocLast; ++m)
+                for (int m = kAocMelodyFirst; m <= kAocMelodyLast; ++m)
                     if (upperHeld[m])
-                        for (int n = std::max (kAocFirst, m - 8); n <= m; ++n)
+                        for (int n = std::max (kAocFirst, m - 11); n <= std::min (kAocLast, m - 3); ++n)
                             if (pc[n % 12]) target[n] = std::max (target[n], settings.aocFull ? 0.8f : 0.55f);
         }
 
@@ -546,8 +551,9 @@ private:
     // Automatic Orchestra ranges (key indices, key 0 = C2 = Lowrey C1)
     static constexpr int kAocLowerLast   = 36; // lower manual intelligence: C1..C4
     static constexpr int kAocFirst       = 17; // harmony firing points F2..A5
-    static constexpr int kAocMelodyFirst = 21; // upper keys with AOC contacts: A2..A5
     static constexpr int kAocLast        = 57;
+    static constexpr int kAocMelodyFirst = 24; // upper keys with AOC contacts: C3..C6
+    static constexpr int kAocMelodyLast  = 60;
 
     void updateSustainCoefs()
     {

@@ -200,8 +200,13 @@ int main (int argc, char** argv)
             return on;
         };
         // C major on the lower manual (C2 E2 G2 = Lowrey C1 E1 G1), melody C5 (key 36)
-        CHECK ((fired (36, { 0, 4, 7 }) == std::vector<int> { 28, 31 }), "AOC: melody C adds E and G within the 8 semitones below it");
-        CHECK (fired (60, { 0, 4, 7 }).empty(), "AOC: no harmony above A5 (Lowrey) on the upper manual");
+        CHECK ((fired (36, { 0, 4, 7 }) == std::vector<int> { 28, 31 }), "AOC: melody C adds E and G, 3 to 11 semitones below it");
+        CHECK ((fired (60, { 0, 4, 7 }) == std::vector<int> { 52, 55 }), "AOC: the top upper key, C6 (Lowrey), still gets harmony");
+        CHECK (fired (36, { 10, 11 }).empty(), "AOC: chord tones 1 or 2 semitones below the melody are left out (DSO text)");
+        CHECK ((fired (36, { 9 }) == std::vector<int> { 33 }), "AOC: a tone 3 semitones below the melody is added");
+        CHECK ((fired (36, { 1 }) == std::vector<int> { 25 }), "AOC: a tone 11 semitones below the melody is added");
+        CHECK ((fired (24, { 5, 9, 12 }) == std::vector<int> { 17, 21 }), "AOC: melody C3 (Lowrey) reaches down to F2");
+        CHECK (fired (23, { 5, 9, 12 }).empty(), "AOC: no harmony below C3 (Lowrey) on the upper manual");
         CHECK (fired (36, { 40, 44, 47 }).empty(), "AOC: lower keys above C4 (Lowrey) are not read");
     }
 
