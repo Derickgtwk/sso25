@@ -4,6 +4,8 @@
 #include "../Source/PluginProcessor.h"
 #include "../Source/PluginEditor.h"
 
+using namespace lowrey;
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -111,5 +113,123 @@ int main (int argc, char** argv)
     proc.storePreset (8);
     proc.changeProgramName (7, "My Registration");
     if (proc.getProgramName (7) != "8 My Registration" || proc.getCurrentProgram() != 7) { std::printf ("FAIL store/rename\n"); return 1; }
+
+    // ---------------------------------------------------------------- parameters as the DAW sees them
+    {
+        // grouped by section, in the same order and with the same IDs as before the groups
+        juce::StringArray expected = LowreyAudioProcessor::registrationParamIDs();
+        for (auto* id : { kParamGlide, kParamExpression, kParamMaster, kParamTune, kParamMidiLayout }) expected.add (id);
+        juce::StringArray actual;
+        for (auto* prm : proc.getParameters())
+            if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm)) actual.add (r->getParameterID());
+        if (actual != expected) { std::printf ("FAIL parameter order changed\n"); return 1; }
+        const auto groups = proc.getParameterTree().getSubgroups (false);
+        if (groups.size() != 7) { std::printf ("FAIL %d parameter groups\n", groups.size()); return 1; }
+        auto* vib = proc.apvts.getParameter ("vib_heavy");
+        if (vib->getText (1.0f, 32) != "Heavy" || vib->getText (0.0f, 32) != "Light") { std::printf ("FAIL rocker value text\n"); return 1; }
+        std::printf ("parameters: %d in %d groups, rocker text %s / %s\n", actual.size(), groups.size(),
+                     vib->getText (0.0f, 32).toRawUTF8(), vib->getText (1.0f, 32).toRawUTF8());
+    }
+
+    // ---------------------------------------------------------------- MIDI learn
+    {
+        LowreyAudioProcessor p;
+        p.prepareToPlay (48000.0, 512);
+        auto run = [&p] (std::initializer_list<juce::MidiMessage> msgs)
+        {
+            juce::MidiBuffer midi; int pos = 0;
+            for (auto& m : msgs) midi.addEvent (m, pos++);
+            juce::AudioBuffer<float> o (2, 512);
+            p.processBlock (o, midi);
+        };
+        auto plain = [&p] (const char* id) { return p.apvts.getRawParameterValue (id)->load(); };
+
+        // CC 20 on channel 1 -> Swell Flute 8' (switch: on from 64 up)
+        const int flute8 = p.paramIndex ("sw_flute8");
+        p.startMidiLearn (flute8);
+        run ({ juce::MidiMessage::controllerEvent (1, 20, 100) });
+        const int ccKey = LowreyAudioProcessor::midiKey (1, false, 20);
+        if (p.getMidiMapParam (ccKey) != flute8 || p.getMidiLearnParam() != -1 || p.takeLearnedKey() != ccKey)
+        { std::printf ("FAIL learn CC 20\n"); return 1; }
+        if (plain ("sw_flute8") > 0.5f) { std::printf ("FAIL the learning move must not switch the tab\n"); return 1; }
+        run ({ juce::MidiMessage::controllerEvent (1, 20, 127) });
+        const bool onAfter127 = plain ("sw_flute8") > 0.5f;
+        run ({ juce::MidiMessage::controllerEvent (1, 20, 0) });
+        if (! onAfter127 || plain ("sw_flute8") > 0.5f) { std::printf ("FAIL CC 20 switch\n"); return 1; }
+
+        // a note on channel 1 -> Vibrato On (toggle); the note no longer plays
+        const int vibOn = p.paramIndex ("vib_on");
+        p.startMidiLearn (vibOn);
+        run ({ juce::MidiMessage::noteOn (1, 98, (juce::uint8) 90) });
+        const int noteKey = LowreyAudioProcessor::midiKey (1, true, 98);
+        if (p.getMidiMapParam (noteKey) != vibOn || ! p.isMidiToggle (noteKey)) { std::printf ("FAIL learn note\n"); return 1; }
+        run ({ juce::MidiMessage::noteOff (1, 98), juce::MidiMessage::noteOn (1, 98, (juce::uint8) 90) });
+        const bool vibAfterPress = plain ("vib_on") > 0.5f;
+        run ({ juce::MidiMessage::noteOff (1, 98) });
+        const bool vibAfterRelease = plain ("vib_on") > 0.5f;
+        run ({ juce::MidiMessage::noteOn (1, 98, (juce::uint8) 90) });
+        if (! vibAfterPress || ! vibAfterRelease || plain ("vib_on") > 0.5f) { std::printf ("FAIL note toggle\n"); return 1; }
+
+        // a CC on a choice: Pedal Volume follows the CC (0 = Soft, 127 = Full)
+        p.startMidiLearn (p.paramIndex (kParamPedLevel));
+        run ({ juce::MidiMessage::controllerEvent (2, 21, 64) });
+        run ({ juce::MidiMessage::controllerEvent (2, 21, 127) });
+        const float full = plain (kParamPedLevel);
+        run ({ juce::MidiMessage::controllerEvent (2, 21, 0) });
+        if (std::abs (full - 2.0f) > 0.01f || plain (kParamPedLevel) > 0.01f) { std::printf ("FAIL CC on Pedal Volume\n"); return 1; }
+
+        // the mappings travel with the project
+        juce::MemoryBlock state;
+        p.getStateInformation (state);
+        LowreyAudioProcessor q;
+        q.setStateInformation (state.getData(), (int) state.getSize());
+        if (q.getMidiKeys().size() != 3 || q.getMidiMapParam (ccKey) != flute8 || ! q.isMidiToggle (noteKey))
+        { std::printf ("FAIL MIDI map in state (%d keys)\n", (int) q.getMidiKeys().size()); return 1; }
+        std::printf ("MIDI learn: %s, %s, %s\n", LowreyAudioProcessor::midiKeyName (ccKey).toRawUTF8(),
+                     LowreyAudioProcessor::midiKeyName (noteKey).toRawUTF8(),
+                     LowreyAudioProcessor::midiKeyName (LowreyAudioProcessor::midiKey (2, false, 21)).toRawUTF8());
+        q.forgetMidiKey (ccKey);
+        if (q.getMidiKeys().size() != 2) { std::printf ("FAIL forget\n"); return 1; }
+        q.clearMidiMap();
+        if (! q.getMidiKeys().empty()) { std::printf ("FAIL clear\n"); return 1; }
+    }
+
+    // ---------------------------------------------------------------- editor: right-click and the DAW's parameter lookup
+    {
+        LowreyAudioProcessor p;
+        p.prepareToPlay (48000.0, 512);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+        auto* le = dynamic_cast<LowreyAudioProcessorEditor*> (ed.get());
+        TabButton* flute = nullptr;
+        std::function<void (juce::Component&)> find = [&] (juce::Component& c)
+        {
+            for (auto* ch : c.getChildren())
+            {
+                if (auto* t = dynamic_cast<TabButton*> (ch)) if (t->paramID == "sw_flute8") flute = t;
+                find (*ch);
+            }
+        };
+        find (*ed);
+        if (flute == nullptr) { std::printf ("FAIL no Flute 8' tab\n"); return 1; }
+        if (le->getControlParameterIndex (*flute) != p.paramIndex ("sw_flute8")) { std::printf ("FAIL getControlParameterIndex\n"); return 1; }
+
+        auto click = [&] (juce::ModifierKeys mods)
+        {
+            auto src = juce::Desktop::getInstance().getMainMouseSource();
+            const juce::Point<float> pos (10.0f, 10.0f);
+            const auto now = juce::Time::getCurrentTime();
+            juce::MouseEvent e (src, pos, mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, flute, flute, now, pos, now, 1, false);
+            flute->mouseDown (e);
+            flute->mouseUp (e.withNewPosition (pos));
+        };
+        // a headless run has no screen to open a menu on, so count the calls instead
+        int menus = 0;
+        flute->onMenu = [&menus] { ++menus; };
+        click (juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier));
+        if (menus != 1 || p.apvts.getRawParameterValue ("sw_flute8")->load() > 0.5f) { std::printf ("FAIL right-click switched the tab\n"); return 1; }
+        click (juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
+        if (p.apvts.getRawParameterValue ("sw_flute8")->load() < 0.5f) { std::printf ("FAIL left-click did not switch the tab\n"); return 1; }
+        std::printf ("editor: right-click opens the menu, left-click switches; DAW parameter lookup ok\n");
+    }
     return 0;
 }

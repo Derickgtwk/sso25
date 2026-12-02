@@ -87,7 +87,22 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   pedal: nota 36 = Dó grave (soa 32,7 Hz no 16').
 - Layout alternativo (parâmetro "MIDI Layout"): um canal, abaixo de C2 vai para o pedal,
   C2..B3 para o Great, de C4 para cima para o Swell.
-- CC 11 = expressão, CC 64 = chave do Glide, Program Change 0..8 = memórias (0 desliga tudo, 1..8 = memórias).
+- CC 11 = expressão, CC 64 = chave do Glide, CC 121 zera os dois, CC 120/123 soltam todas as notas.
+  Program Change 0..8 = memórias (0 desliga tudo, 1..8 = memórias).
+- **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, em EXPRESSION ou em MASTER, depois
+  "MIDI Learn" e mexa num controle ou aperte uma tecla. Vale qualquer CC (0..119) ou nota, em
+  qualquer canal; o visor mostra o que foi ligado. Um controle aprendido manda no lugar do uso
+  padrão (um CC 11 aprendido deixa de ser a expressão; uma nota aprendida deixa de tocar).
+  - Modo chave (padrão do CC): de 64 para cima liga, abaixo desliga; em seletores e volumes o CC
+    escolhe o valor. Modo alternar (padrão da nota, bom para pedais e pads): cada toque inverte o
+    tab ou passa para a próxima posição. O modo de cada controle muda no mesmo menu.
+  - Os controles aprendidos ficam salvos no projeto da DAW. Botão direito no painel (fora dos
+    tabs) lista todos, esquece um ou todos, e troca o layout dos canais.
+- Na DAW: os parâmetros vêm em grupos (Swell, Special Effects, Great, Vibrato - Glide, Controls,
+  Pedal, Global), e os rockers mostram os próprios nomes como valor (Light/Heavy, Slow/Fast...).
+  Nas DAWs VST3 que oferecem isso (Cubase, Studio One, Reaper e outras), o botão direito também
+  mostra o menu da própria DAW para o parâmetro (automação etc.), e a DAW sabe qual parâmetro está
+  sob o mouse.
 
 ## Painel (uso ao vivo)
 
@@ -98,6 +113,8 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - Tamanho: arraste o canto inferior direito, ou use o botão SIZE (75% a 250%, ou "Fit to screen").
   A proporção é fixa e o tamanho fica salvo no projeto.
 - Duplo clique em EXPRESSION volta para o máximo; em MASTER, para o padrão.
+- Botão direito (Ctrl-clique no Mac) num tab ou controle abre o MIDI Learn e o menu da DAW, sem
+  mexer no tab.
 - Visual: madeira gerada por ruído (veio reto de teca, poros, verniz), painéis pretos com
   parafusos, tabs de plástico que afundam e inclinam quando ligados, rockers em gangorra, letreiro
   em Liberation Sans (licença OFL, `Resources/fonts/OFL.txt`).

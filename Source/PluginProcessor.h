@@ -58,6 +58,34 @@ public:
     float getUiScale() const noexcept   { return uiScale.load(); }
     void setUiScale (float s) noexcept  { uiScale = s; }
 
+    // ---------------------------------------------------------------- MIDI learn
+    // Any CC (0..119) or note, on any channel, can drive one parameter. A learned note no longer
+    // plays the organ. Switch mode: CC >= 64 = on (or the CC sets the value), note held = on.
+    // Toggle mode: each press (CC rising past 64, or a note on) flips the tab or steps a choice.
+    // Mappings are kept with the DAW project.
+    static constexpr int kMidiKeys = 16 * 256; // (channel - 1) * 256 + (note ? 128 : 0) + number
+    static int midiKey (int channel, bool note, int number) noexcept { return (channel - 1) * 256 + (note ? 128 : 0) + number; }
+    static juce::String midiKeyName (int key);   // "CC 20 ch 1", "Note C4 ch 16"
+
+    void startMidiLearn (int paramIndex) noexcept { learnParam = paramIndex; }
+    void cancelMidiLearn() noexcept               { learnParam = -1; }
+    int getMidiLearnParam() const noexcept        { return learnParam.load(); }
+    int takeLearnedKey() noexcept                 { return learnedKey.exchange (-1); } // last key learned, for the display
+
+    int getMidiMapParam (int key) const noexcept  { const int v = midiMap[(size_t) key].load(); return v < 0 ? -1 : (v & 0xffff); }
+    bool isMidiToggle (int key) const noexcept    { const int v = midiMap[(size_t) key].load(); return v >= 0 && (v & kToggleFlag) != 0; }
+    void setMidiToggle (int key, bool toggle) noexcept;
+    void forgetMidiKey (int key) noexcept         { midiMap[(size_t) key] = -1; }
+    void clearMidiMap() noexcept                  { for (auto& m : midiMap) m = -1; }
+    std::vector<int> getMidiKeys (int paramIndex = -1) const; // all mapped keys, or those of one parameter
+
+    // Parameter by host index (the order of createLayout()).
+    juce::RangedAudioParameter* paramAt (int index) const noexcept
+    {
+        return juce::isPositiveAndBelow (index, (int) paramList.size()) ? paramList[(size_t) index] : nullptr;
+    }
+    int paramIndex (const juce::String& id) const;
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void loadFactoryPresets();
@@ -89,6 +117,14 @@ private:
     std::atomic<int> currentPreset { -1 };
     std::atomic<int> pendingProgram { -1 };
     std::atomic<float> uiScale { 0.0f };
+
+    static constexpr int kToggleFlag = 0x10000;
+    std::array<std::atomic<int>, kMidiKeys> midiMap; // -1 = free, else parameter index | kToggleFlag
+    std::array<juce::uint8, kMidiKeys> lastMidiValue {}; // audio thread only: last CC value / note state per key
+    std::atomic<int> learnParam { -1 }, learnedKey { -1 };
+    std::vector<juce::RangedAudioParameter*> paramList;
+    std::vector<bool> paramIsRegistration;
+    bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
 
     float ccExpression = 1.0f;
     bool ccGlide = false;
