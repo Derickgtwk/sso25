@@ -278,6 +278,23 @@ int main (int argc, char** argv)
             CHECK (ref > 0 && diff > 0.05 * ref, "Diapason 8' and French Horn 8' differ (voicing collectors: string amp vs 425)");
         }
 
+        // Chart note 3: every Great 8' voice has 4' content except Clarinet and Melodia.
+        {
+            auto h2h1 = [] (int voice)
+            {
+                Engine e; e.prepare (SR); Settings st; st.voice[voice] = 1.0f; e.setSettings (st);
+                e.noteOn (Engine::kLower, 48 - kBaseMidi); // C3
+                std::vector<float> x ((size_t) (SR * 0.5)); e.render (x.data(), (int) x.size());
+                std::vector<float> y (x.begin() + 4800, x.end());
+                auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+                                            for (float v : y) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
+                return amp (2 * 130.81) / amp (130.81);
+            };
+            const double cl = h2h1 (kVoiceGreatBase + 4), eh = h2h1 (kVoiceGreatBase + 8);
+            std::printf ("info: Great Clarinet h2/h1 %.3f, English Horn h2/h1 %.3f\n", cl, eh);
+            CHECK (cl < 0.1 && eh > 0.1, "Great Clarinet 8' has no 4' content, English Horn has (chart note 3)");
+        }
+
         // Harpsichord = String 8' routing + medium sustain from its effect tab
         const double strTail = rmsOf (renderTabs ({ 6 }, A4, 0.3, 0.8), 0.45, 0.6);
         const double hpsTail = rmsOf (renderTabs ({ kVoiceEffectBase + 1 }, A4, 0.3, 0.8), 0.45, 0.6);
