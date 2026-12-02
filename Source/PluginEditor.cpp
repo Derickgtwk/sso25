@@ -527,21 +527,17 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     addAndMakeVisible (surface);
     buildTabs();
 
-    for (int n : { 1, 2, 3, 4, 5, 6, 7, 8, 0 })
-    {
-        auto pi = std::make_unique<Piston> (juce::String (n), n == 0 ? Piston::Bordo : Piston::Ivory, n != 0);
-        pi->onPress = [this, n] { pressPiston (n); };
-        pi->setTooltip (n == 0 ? juce::String ("Cancel: all tabs off. Key 0.")
-                               : "Memory " + juce::String (n) + ": click (or key " + juce::String (n)
-                                     + ") to recall. To store the current tabs here, press SET, then " + juce::String (n) + ".");
-        surface.addAndMakeVisible (*pi);
-        pistons.push_back (std::move (pi));
-    }
-    auto set = std::make_unique<Piston> ("SET", Piston::Black, true);
-    set->onPress = [this] { toggleSet(); };
-    set->setTooltip ("Store: press SET (or key S), then a piston 1-8 to save the current tabs in it. Saved with the DAW project.");
-    surface.addAndMakeVisible (*set);
-    pistons.push_back (std::move (set));
+    prevButton.onPress   = [this] { proc.stepPreset (-1); showLcdMessage ({}); timerCallback(); };
+    nextButton.onPress   = [this] { proc.stepPreset (1);  showLcdMessage ({}); timerCallback(); };
+    browseButton.onPress = [this] { showPresetMenu (true); };
+    saveButton.onPress   = [this] { saveCurrentPreset(); };
+    loadButton.onPress   = [this] { loadPresetFromFile(); };
+    prevButton.setTooltip ("Previous preset (left arrow key).");
+    nextButton.setTooltip ("Next preset (right arrow key).");
+    browseButton.setTooltip ("Preset list: factory and user presets, Init, Save As, Delete, presets folder. Clicking the display opens it too.");
+    saveButton.setTooltip ("Save the tabs into the current user preset (.fxp). A factory preset asks for a new file name.");
+    loadButton.setTooltip ("Load a preset file (.fxp) from any folder.");
+    for (auto* b : { &prevButton, &nextButton, &browseButton, &saveButton, &loadButton }) surface.addAndMakeVisible (*b);
 
     glideButton.onPress   = [this] { setPlain (kParamGlide, 1.0f); };
     glideButton.onRelease = [this] { setPlain (kParamGlide, 0.0f); };
@@ -796,32 +792,139 @@ bool LowreyAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
         if (c == '-')             { setScale (getScale() - 0.25f); return true; }
         return false;
     }
-    if (c >= '1' && c <= '8') { pressPiston ((int) (c - '0')); return true; }
-    if (c == '0')             { pressPiston (0); return true; }
-    if (c == 's' || c == 'S') { toggleSet(); return true; }
+    if (key == juce::KeyPress::leftKey)  { proc.stepPreset (-1); showLcdMessage ({}); timerCallback(); return true; }
+    if (key == juce::KeyPress::rightKey) { proc.stepPreset (1);  showLcdMessage ({}); timerCallback(); return true; }
     return false;
 }
 
-void LowreyAudioProcessorEditor::pressPiston (int n)
+// ------------------------------------------------------------------------------- presets
+
+void LowreyAudioProcessorEditor::presetDone (bool ok, const juce::String& what, const juce::String& error)
 {
-    if (n == 0) { proc.recallPreset (0); showLcdMessage ("CANCEL - all off"); setMode = false; }
-    else if (setMode)
-    {
-        proc.storePreset (n);
-        showLcdMessage ("MEM " + juce::String (n) + " stored");
-        setMode = false;
-    }
-    else if (! proc.getPreset (n).used)
-        showLcdMessage ("MEM " + juce::String (n) + " empty: use SET + " + juce::String (n));
-    else { proc.recallPreset (n); showLcdMessage ({}); }
+    showLcdMessage (ok ? what : "NOT DONE: " + error, ok ? 2500 : 5000);
     timerCallback();
 }
 
-void LowreyAudioProcessorEditor::toggleSet()
+void LowreyAudioProcessorEditor::showPresetMenu (bool fromButton)
 {
-    setMode = ! setMode;
-    showLcdMessage (setMode ? "SET - pick 1-8 to store" : "");
-    timerCallback();
+    proc.refreshPresetList(); // files may have been added or removed outside the plugin
+    const auto& list = proc.getPresetList();
+    const int cur = proc.getPresetIndex();
+    juce::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
+    auto load = [safe] (int i)
+    {
+        return [safe, i]
+        {
+            if (safe == nullptr) return;
+            const auto& l = safe->proc.getPresetList();
+            if (! juce::isPositiveAndBelow (i, (int) l.size())) return;
+            juce::String error;
+            const bool ok = l[(size_t) i].factory >= 0 ? safe->proc.loadPreset (i) : safe->proc.loadPresetFile (l[(size_t) i].file, error);
+            safe->presetDone (ok, {}, error);
+        };
+    };
+
+    juce::PopupMenu m;
+    m.setLookAndFeel (&lnf);
+    m.addItem ("Init (all tabs off)", true, false, [safe] { if (safe != nullptr) { safe->proc.initPreset(); safe->presetDone (true, {}, {}); } });
+    m.addSectionHeader ("FACTORY");
+    std::map<juce::String, juce::PopupMenu> folders;
+    bool anyUser = false;
+    for (int i = 0; i < (int) list.size(); ++i)
+    {
+        const auto& e = list[(size_t) i];
+        if (e.factory >= 0) { m.addItem (e.name, true, i == cur, load (i)); continue; }
+        if (! anyUser) { m.addSectionHeader ("USER"); anyUser = true; }
+        if (e.folder.isEmpty()) m.addItem (e.name, true, i == cur, load (i));
+        else folders[e.folder].addItem (e.name, true, i == cur, load (i));
+    }
+    for (auto& [name, sub] : folders) m.addSubMenu (name, sub);
+    if (! anyUser) { m.addSectionHeader ("USER"); m.addItem ("(none yet: SAVE makes one)", false, false, nullptr); }
+
+    m.addSeparator();
+    const bool isUser = proc.getPresetFile().existsAsFile();
+    m.addItem (isUser ? "Save \"" + proc.getPresetName() + "\"" : juce::String ("Save..."), true, false, [safe] { if (safe != nullptr) safe->saveCurrentPreset(); });
+    m.addItem ("Save As...", true, false, [safe] { if (safe != nullptr) safe->savePresetAs(); });
+    m.addItem ("Load from File...", true, false, [safe] { if (safe != nullptr) safe->loadPresetFromFile(); });
+    m.addItem (isUser ? "Delete \"" + proc.getPresetName() + "\"..." : juce::String ("Delete"), isUser, false, [safe] { if (safe != nullptr) safe->deleteCurrentPreset(); });
+    m.addSeparator();
+    m.addItem ("Open Presets Folder", true, false, [safe]
+    {
+        if (safe == nullptr) return;
+        const auto folder = safe->proc.getUserPresetFolder();
+        folder.createDirectory();
+        folder.startAsProcess();
+    });
+
+    auto options = juce::PopupMenu::Options();
+    if (fromButton) options = options.withTargetComponent (&browseButton);
+    else            options = options.withTargetScreenArea (surface.localAreaToGlobal (lcdArea));
+    m.showMenuAsync (options);
+}
+
+void LowreyAudioProcessorEditor::saveCurrentPreset()
+{
+    const auto f = proc.getPresetFile();
+    if (! f.existsAsFile()) { savePresetAs(); return; }
+    juce::String error;
+    const bool ok = proc.savePresetFile (f, error);
+    presetDone (ok, "SAVED " + f.getFileNameWithoutExtension(), error);
+}
+
+void LowreyAudioProcessorEditor::savePresetAs()
+{
+    const auto folder = proc.getUserPresetFolder();
+    folder.createDirectory();
+    const auto start = proc.getPresetFile().existsAsFile() ? proc.getPresetFile()
+                                                            : folder.getChildFile (juce::File::createLegalFileName (proc.getPresetName()) + ".fxp");
+    chooser = std::make_unique<juce::FileChooser> ("Save preset", start, "*.fxp");
+    juce::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::warnAboutOverwriting,
+                          [safe] (const juce::FileChooser& fc)
+                          {
+                              const auto f = fc.getResult();
+                              if (safe == nullptr || f == juce::File()) return;
+                              juce::String error;
+                              const bool ok = safe->proc.savePresetFile (f, error);
+                              safe->presetDone (ok, "SAVED " + f.getFileNameWithoutExtension(), error);
+                          });
+}
+
+void LowreyAudioProcessorEditor::loadPresetFromFile()
+{
+    const auto folder = proc.getUserPresetFolder();
+    chooser = std::make_unique<juce::FileChooser> ("Load preset", folder.isDirectory() ? folder : juce::File(), "*.fxp");
+    juce::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe] (const juce::FileChooser& fc)
+                          {
+                              const auto f = fc.getResult();
+                              if (safe == nullptr || f == juce::File()) return;
+                              juce::String error;
+                              const bool ok = safe->proc.loadPresetFile (f, error);
+                              safe->presetDone (ok, {}, error);
+                          });
+}
+
+void LowreyAudioProcessorEditor::deleteCurrentPreset()
+{
+    const auto f = proc.getPresetFile();
+    if (! f.existsAsFile()) return;
+    juce::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
+    juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                      .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                      .withTitle ("Delete preset")
+                                      .withMessage ("Move \"" + f.getFileName() + "\" to the bin?")
+                                      .withButton ("Delete")
+                                      .withButton ("Cancel")
+                                      .withAssociatedComponent (this),
+                                  [safe, f] (int result)
+                                  {
+                                      if (safe == nullptr || result != 1) return;
+                                      const bool ok = safe->proc.deleteUserPreset (f);
+                                      safe->presetDone (ok, "DELETED " + f.getFileNameWithoutExtension(), "cannot delete " + f.getFileName());
+                                  });
 }
 
 void LowreyAudioProcessorEditor::setPlain (const juce::String& id, float plain)
@@ -855,14 +958,14 @@ void LowreyAudioProcessorEditor::buildTabs()
         {
             // three states: Off -> Soft -> Med. -> Off
             t->getState = [this] { return (int) std::lround (getPlain ("gr_accomp8")); };
-            t->onPress  = [this] { setPlain ("gr_accomp8", (float) (((int) std::lround (getPlain ("gr_accomp8")) + 1) % 3)); proc.clearCurrentPreset(); };
+            t->onPress  = [this] { setPlain ("gr_accomp8", (float) (((int) std::lround (getPlain ("gr_accomp8")) + 1) % 3)); };
             t->setTooltip ("Accomp 8': click cycles Off, Soft, Med.");
         }
         else if (pedLevelTab)
         {
             const int idx = id == "ped_soft" ? 0 : (id == "ped_med" ? 1 : 2);
             t->getState = [this, idx] { return (int) std::lround (getPlain (kParamPedLevel)) == idx ? 1 : 0; };
-            t->onPress  = [this, idx] { setPlain (kParamPedLevel, (float) idx); proc.clearCurrentPreset(); };
+            t->onPress  = [this, idx] { setPlain (kParamPedLevel, (float) idx); };
         }
         else
         {
@@ -871,14 +974,12 @@ void LowreyAudioProcessorEditor::buildTabs()
             {
                 if ((getPlain (id) > 0.5f) == on) return;
                 setPlain (id, on ? 1.0f : 0.0f);
-                proc.clearCurrentPreset();
             };
             // press flips the tab; dragging on sets every tab you cross to the same position
             t->onPress = [this, id, rocker]
             {
                 const bool on = getPlain (id) <= 0.5f;
                 setPlain (id, on ? 1.0f : 0.0f);
-                proc.clearCurrentPreset();
                 sweep = on ? 1 : 0;
                 sweepRockers = rocker;
             };
@@ -1010,14 +1111,22 @@ void LowreyAudioProcessorEditor::layout()
 
     place (controls, { left, panelLower.getY() + panelPadTop, inner, lowerRowH }, false, true);
 
-    // preset box: pistons in a 5 x 2 grid, display to the right
+    // preset box: arrows and BROWSE above SAVE and LOAD, the display to the right
     presetBox = presetArea.withTrimmedTop (silkH + silkGap + 4);
     auto box = presetBox.reduced (10);
     auto grid = box.removeFromLeft (5 * 34 + 4 * 6);
-    const int gridH = 2 * 30 + 6;
-    grid = grid.withSizeKeepingCentre (grid.getWidth(), gridH);
-    for (int i = 0; i < (int) pistons.size(); ++i)
-        pistons[(size_t) i]->setBounds (grid.getX() + (i % 5) * 40, grid.getY() + (i / 5) * 36, 34, 32);
+    grid = grid.withSizeKeepingCentre (grid.getWidth(), 2 * 32 + 4);
+    auto row1 = grid.removeFromTop (32);
+    grid.removeFromTop (4);
+    auto row2 = grid;
+    prevButton.setBounds (row1.removeFromLeft (40));
+    row1.removeFromLeft (6);
+    nextButton.setBounds (row1.removeFromLeft (40));
+    row1.removeFromLeft (6);
+    browseButton.setBounds (row1);
+    saveButton.setBounds (row2.removeFromLeft ((row2.getWidth() - 6) / 2));
+    row2.removeFromLeft (6);
+    loadButton.setBounds (row2);
     box.removeFromLeft (12);
     lcdArea = box;
 
@@ -1085,19 +1194,20 @@ juce::String LowreyAudioProcessorEditor::lcdLine (int which) const
 juce::StringArray LowreyAudioProcessorEditor::lcdText() const
 {
     juce::StringArray lines;
-    juce::String head = lcdMessage;
+    // line 0: the preset (or a message), lines 1-4: the tabs that are on, entry 5: where the
+    // preset sits in the list, drawn at the right of line 0
+    juce::String head = lcdMessage, where;
     if (head.isEmpty())
     {
-        const int cur = proc.getCurrentPreset();
-        if (cur > 0)
-        {
-            head = "MEM " + juce::String (cur);
-            if (proc.getPreset (cur).name.isNotEmpty()) head << " . " << proc.getPreset (cur).name;
-        }
-        else head = "MEM -";
+        head = proc.getPresetName() + (proc.isPresetModified() ? " *" : "");
+        const int i = proc.getPresetIndex();
+        const auto& list = proc.getPresetList();
+        if (i >= 0) where = (list[(size_t) i].factory >= 0 ? "FACTORY " : "USER ") + juce::String (i + 1) + "/" + juce::String ((int) list.size());
+        else if (proc.getPresetFile() != juce::File()) where = "FILE";
     }
     lines.add (head);
     for (int i = 0; i < 4; ++i) lines.add (lcdLine (i));
+    lines.add (where);
     return lines;
 }
 
@@ -1127,16 +1237,6 @@ void LowreyAudioProcessorEditor::timerCallback()
         const int s = t->getState ? t->getState() : 0;
         if (s != t->lastState) { t->lastState = s; t->repaint(); }
     }
-    const int cur = proc.getCurrentPreset();
-    for (int i = 0; i < 8; ++i)
-    {
-        auto& pi = *pistons[(size_t) i];
-        const bool h = cur == i + 1;
-        if (pi.lit != h) { pi.lit = h; pi.repaint(); }
-    }
-    auto& set = *pistons.back();
-    if (set.litRed != setMode) { set.litRed = setMode; set.repaint(); }
-
     auto text = lcdText();
     if (text != lastLcd) { lastLcd = std::move (text); surface.repaint (lcdArea.expanded (3)); }
 }
@@ -1182,7 +1282,7 @@ void LowreyAudioProcessorEditor::paintSurface (juce::Graphics& g)
         }
     }
 
-    // memory box
+    // preset box
     const auto pa = presetArea.toFloat().withHeight ((float) dims::silkH);
     skin::drawSilk (g, "PRESETS", pa, pa.getCentreY(), true);
     const auto box = presetBox.toFloat();
@@ -1213,7 +1313,18 @@ void LowreyAudioProcessorEditor::paintDisplay (juce::Graphics& g)
         auto row = text.removeFromTop (lineH);
         if (i == 0)
         {
-            g.setColour (sc::lcd.withAlpha (0.75f));
+            if (lastLcd.size() > 5 && lastLcd[5].isNotEmpty())
+            {
+                g.setColour (sc::lcdDim);
+                g.setFont (skin::mono (9.5f));
+                const float w = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), lastLcd[5]) + 4.0f;
+                g.drawText (lastLcd[5], row.removeFromRight (w), juce::Justification::centredRight, false);
+                row.removeFromRight (8.0f);
+                g.setFont (skin::mono (11.5f));
+            }
+            g.setColour (sc::lcd.withAlpha (0.22f));
+            g.drawText (lastLcd[0], row.translated (0.0f, 0.6f).expanded (0.6f, 0.0f), juce::Justification::centredLeft, true);
+            g.setColour (sc::lcd);
             g.drawText (lastLcd[0], row, juce::Justification::centredLeft, true);
             continue;
         }

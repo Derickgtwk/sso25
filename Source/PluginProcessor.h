@@ -5,6 +5,7 @@
 #include <map>
 #include <vector>
 #include "TabDefs.h"
+#include "FxpFile.h"
 #include "dsp/LowreyEngine.h"
 
 class LowreyAudioProcessor : public juce::AudioProcessor,
@@ -29,28 +30,52 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 3.0; }
 
-    // The 8 memories are also the host's program list (program i = memory i + 1), so that a
-    // DAW's preset menu can recall them. MIDI Program Change keeps 0 = cancel, 1..8 = memories.
-    int getNumPrograms() override { return kNumPresets; }
-    int getCurrentProgram() override { return juce::jmax (0, currentPreset.load() - 1); }
+    // The factory presets are the host's program list. MIDI Program Change n picks entry n of the
+    // whole preset list (factory presets first, then the user presets).
+    int getNumPrograms() override { return kNumFactoryPresets; }
+    int getCurrentProgram() override { return juce::jmax (0, current.factory); }
     void setCurrentProgram (int index) override;
     const juce::String getProgramName (int index) override;
-    void changeProgramName (int index, const juce::String& newName) override;
+    void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
 
-    // ---------------------------------------------------------------- presets (8 memories + 0 = cancel)
-    static constexpr int kNumPresets = 8;
-    struct Preset { juce::String name; std::map<juce::String, float> values; bool used = false; };
+    // ---------------------------------------------------------------- presets
+    // As in most plugins: one current preset, picked from a list (the factory presets, then the
+    // user's .fxp files), stepped with arrows, saved and loaded as VST 2 program files (.fxp).
+    // A preset holds the registration: every tab, every rocker and the pedal level.
+    using Registration = std::map<juce::String, float>; // parameter ID -> plain value
+    struct PresetEntry { juce::String name; int factory = -1; juce::File file; juce::String folder; };
+    static constexpr int kNumFactoryPresets = 8;
 
-    void recallPreset (int number);              // message thread; 0 = all tabs off
-    void storePreset (int number);               // message thread
-    const Preset& getPreset (int number) const   { return presets[(size_t) juce::jlimit (1, kNumPresets, number) - 1]; }
-    int getCurrentPreset() const                 { return currentPreset.load(); }
-    void clearCurrentPreset()                    { currentPreset = -1; }
+    // message thread only
+    const std::vector<PresetEntry>& getPresetList() const noexcept { return presetList; }
+    void refreshPresetList();
+    juce::File getUserPresetFolder() const;
+    void setUserPresetFolder (const juce::File& folder) { userFolderOverride = folder; refreshPresetList(); }
+
+    void initPreset();                                  // every tab off
+    bool loadPreset (int listIndex);
+    void stepPreset (int delta);                        // the arrows: wraps round the list
+    bool savePresetFile (const juce::File& file, juce::String& error);
+    bool loadPresetFile (const juce::File& file, juce::String& error);
+    bool deleteUserPreset (const juce::File& file);     // to the bin
+
+    juce::String getPresetName() const { return current.name; }
+    juce::File getPresetFile() const   { return current.file; } // the user preset's file, if it is one
+    int getPresetIndex() const;                         // in getPresetList(), or -1
+    bool isPresetModified() const;                      // tabs moved since the preset was loaded or saved
+    void applyPendingProgramChange() { handleUpdateNowIfNeeded(); } // a MIDI Program Change, now (tests)
+
+    static constexpr int kFxId = fxp::fourCC ("Lfst"); // the PLUGIN_CODE in CMakeLists.txt
+
+    const juce::String& getFactoryPresetName (int i) const { return factory[(size_t) juce::jlimit (0, kNumFactoryPresets - 1, i)].name; }
+    const Registration& getFactoryPreset (int i) const     { return factory[(size_t) juce::jlimit (0, kNumFactoryPresets - 1, i)].values; }
+    Registration captureRegistration() const;
+    void applyRegistration (const Registration&);       // tabs it does not name go to their default
 
     static juce::StringArray registrationParamIDs();
 
@@ -113,9 +138,15 @@ private:
     static float val (const std::atomic<float>* p) noexcept { return p != nullptr ? p->load() : 0.0f; }
     static bool on (const std::atomic<float>* p) noexcept   { return val (p) > 0.5f; }
 
-    std::array<Preset, kNumPresets> presets;
-    std::atomic<int> currentPreset { -1 };
+    struct Factory { juce::String name; Registration values; };
+    struct Current { juce::String name { "Init" }; int factory = -1; juce::File file; Registration values; };
+    std::array<Factory, kNumFactoryPresets> factory;
+    std::vector<PresetEntry> presetList;
+    Current current;
+    juce::File userFolderOverride;
     std::atomic<int> pendingProgram { -1 };
+    void setCurrent (const juce::String& name, int factoryIndex, const juce::File& file);
+    bool registrationFromProgram (const fxp::Program&, Registration&, juce::String& error) const;
     std::atomic<float> uiScale { 0.0f };
 
     static constexpr int kToggleFlag = 0x10000;
@@ -123,7 +154,6 @@ private:
     std::array<juce::uint8, kMidiKeys> lastMidiValue {}; // audio thread only: last CC value / note state per key
     std::atomic<int> learnParam { -1 }, learnedKey { -1 };
     std::vector<juce::RangedAudioParameter*> paramList;
-    std::vector<bool> paramIsRegistration;
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
 
     float ccExpression = 1.0f;
