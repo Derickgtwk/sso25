@@ -31,6 +31,13 @@ static double measureFreq (const std::vector<float>& x)
     return count > 0 ? count / ((last - first) / SR) : 0.0;
 }
 
+// Frequency of a bank tone as the generator tunes it: equal temperament plus the fixed error
+// of the master of its family.
+static double tunedHz (double nominalHz, int pitchClass)
+{
+    return nominalHz * std::pow (2.0, ToneGenerator::kMasterCents[pitchClass] / 1200.0);
+}
+
 static void writeWav (const std::string& path, const std::vector<float>& x)
 {
     FILE* f = std::fopen (path.c_str(), "wb");
@@ -75,9 +82,15 @@ int main (int argc, char** argv)
         std::vector<float> t0, t12, t60;
         for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); t0.push_back (g.sq[0]); t12.push_back (g.sq[12]); t60.push_back (g.sq[60]); }
         const double f0 = measureFreq (t0), f60 = measureFreq (t60), f12 = measureFreq (t12);
-        CHECK (std::fabs (f0 - 65.406) < 0.05, "tone 0 (C2) = %.3f Hz (65.406 expected)", f0);
-        CHECK (std::fabs (f12 - 130.81) < 0.1, "tone 12 (C3) = %.3f Hz (130.81 expected)", f12);
-        CHECK (std::fabs (f60 - 2093.0) < 0.5, "tone 60 (C7) = %.2f Hz (2093.0 expected)", f60);
+        // the C master carries its own small tuning error (each V1 was tuned by hand)
+        const double cMul = std::pow (2.0, ToneGenerator::kMasterCents[0] / 1200.0);
+        CHECK (std::fabs (f0 - 65.406 * cMul) < 0.02, "tone 0 (C2) = %.3f Hz (%.3f expected)", f0, 65.406 * cMul);
+        CHECK (std::fabs (f12 - 130.81 * cMul) < 0.04, "tone 12 (C3) = %.3f Hz (%.3f expected)", f12, 130.81 * cMul);
+        CHECK (std::fabs (f60 - 2093.0 * cMul) < 0.5, "tone 60 (C7) = %.2f Hz (%.2f expected)", f60, 2093.0 * cMul);
+        CHECK (std::fabs (g.masterHz (9) - 880.0 * 2.0) < 1e-9, "A master is the 440 Hz reference (A6 = %.3f Hz)", g.masterHz (9));
+        double spread = 0.0;
+        for (double c : ToneGenerator::kMasterCents) spread = std::max (spread, std::fabs (c));
+        CHECK (spread <= 1.5 && spread > 0.0, "masters carry small fixed tuning errors, at most %.1f cent", spread);
 
         // locking: every edge of C2 must coincide (within one sample) with an edge of C3,
         // because C2 is the next flip-flop down from C3
@@ -88,7 +101,7 @@ int main (int argc, char** argv)
         CHECK (mismatched == 0, "C2 edges coincide with C3 edges (octave-locked dividers), %d mismatches", mismatched);
     }
 
-    // ------------------------------------------------ waveforms: V1 smoothed pulse, slow-rise divider squares
+    // ------------------------------------------------ waveforms: V1 cosine-cap pulse, slow-rise divider squares
     {
         ToneGenerator g; g.prepare (SR);
         std::vector<float> v1, dv; v1.reserve ((size_t) SR); dv.reserve ((size_t) SR);
@@ -99,10 +112,13 @@ int main (int argc, char** argv)
             for (float v : x) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; }
             return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2) / x.size();
         };
-        const double c7 = 2093.0, c6 = 1046.5;
+        const double c7 = g.masterHz (0), c6 = c7 / 2.0; // C master, with its tuning error
         const double r1 = amp (v1, 2 * c7) / amp (v1, c7), r2 = amp (dv, 2 * c6) / amp (dv, c6), r3 = amp (dv, 3 * c6) / amp (dv, c6);
         std::printf ("info: V1 C7 h2/h1 %.3f; divider C6 h2/h1 %.3f, h3/h1 %.3f\n", r1, r2, r3);
         CHECK (r1 > 0.3, "V1 pulse carries a strong second harmonic (for the DBLR)");
+        const double r15 = amp (v1, 5 * c7) / amp (v1, c7);
+        std::printf ("info: V1 C7 h5/h1 %.3f\n", r15);
+        CHECK (r15 < 0.08, "V1 class-C cosine cap: upper harmonics fall off (h5/h1 %.3f, the old 30 %% pulse had 0.16)", r15);
         CHECK (r2 < 0.5 * r1 && r2 > 0.001, "dividers have few even harmonics (slow rise adds a little)");
         CHECK (r3 > 0.2, "dividers keep the odd harmonics of a square");
     }
@@ -158,7 +174,7 @@ int main (int argc, char** argv)
             return std::vector<float> (x.begin() + 4800, x.end());
         };
         const auto f6 = renderKey (89 - kBaseMidi);
-        const double fund = goertzel (f6, 1396.9), oct = goertzel (f6, 2793.8);
+        const double fund = goertzel (f6, tunedHz (1396.9, 5)), oct = goertzel (f6, tunedHz (2793.8, 5));
         CHECK (oct > 2.0 * fund, "String 4' on F6 through the 3400 coil: F7 (%.4f) dominates F6 (%.4f)", oct, fund);
         auto rms = [] (const std::vector<float>& x) { double a = 0; for (float v : x) a += v * v; return std::sqrt (a / x.size()); };
         const double rE = rms (renderKey (88 - kBaseMidi)), rF = rms (f6);
@@ -176,8 +192,8 @@ int main (int argc, char** argv)
         const auto fl6 = renderFlute (12 /* Flute 4' */, 89 - kBaseMidi);
         const double flE = rms (renderFlute (12, 88 - kBaseMidi)), flF = rms (fl6);
         std::printf ("info: Flute 4' level E6 (direct V1) %.4f, F6 (DBLR + flute LP) %.4f\n", flE, flF);
-        std::printf ("info: Flute 4' F6 spectrum: F6 %.4f, F7 %.4f\n", goertzel (fl6, 1396.9), goertzel (fl6, 2793.8));
-        CHECK (goertzel (fl6, 2793.8) > 1.0 * goertzel (fl6, 1396.9), "Flute 4' on F6: the coil tone reaches the flute group and the octave dominates");
+        std::printf ("info: Flute 4' F6 spectrum: F6 %.4f, F7 %.4f\n", goertzel (fl6, tunedHz (1396.9, 5)), goertzel (fl6, tunedHz (2793.8, 5)));
+        CHECK (goertzel (fl6, tunedHz (2793.8, 5)) > 1.0 * goertzel (fl6, tunedHz (1396.9, 5)), "Flute 4' on F6: the coil tone reaches the flute group and the octave dominates");
         CHECK (flF > 0.25 * flE && flF < 2.5 * flE, "Flute 4' DBLR level is in the same range as the note below it");
         const auto p6 = renderFlute (15 /* Piccolo 2' */, 83 - kBaseMidi);
         const double pB = rms (p6), pBb = rms (renderFlute (15, 82 - kBaseMidi));
@@ -254,7 +270,8 @@ int main (int argc, char** argv)
             std::vector<float> y (x.begin() + 4800, x.end());
             auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
                                         for (float v : y) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
-            const double r2 = amp (2 * 130.81) / amp (130.81), r3 = amp (3 * 130.81) / amp (130.81), r4 = amp (4 * 130.81) / amp (130.81);
+            const double c3 = tunedHz (130.81, 0);
+            const double r2 = amp (2 * c3) / amp (c3), r3 = amp (3 * c3) / amp (c3), r4 = amp (4 * c3) / amp (c3);
             std::printf ("info: Great Trombone 8' on C3: h2/h1 %.3f (4' collector), h3/h1 %.3f, h4/h1 %.3f\n", r2, r3, r4);
             CHECK (r4 < 0.05 && r3 > 0.15, "Great Trombone 8' is filtered divider squares (8' + 4'), not a sawtooth (h4/h1 would be 0.25)");
             CHECK (r2 > 0.05, "Great Trombone 8' has its 4' collector (voice chart: 4' coll. to 600)");
@@ -288,7 +305,7 @@ int main (int argc, char** argv)
                 std::vector<float> y (x.begin() + 4800, x.end());
                 auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
                                             for (float v : y) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
-                return amp (2 * 130.81) / amp (130.81);
+                return amp (2 * tunedHz (130.81, 0)) / amp (tunedHz (130.81, 0));
             };
             const double cl = h2h1 (kVoiceGreatBase + 4), eh = h2h1 (kVoiceGreatBase + 8);
             std::printf ("info: Great Clarinet h2/h1 %.3f, English Horn h2/h1 %.3f\n", cl, eh);
