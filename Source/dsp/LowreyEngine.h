@@ -394,8 +394,7 @@ private:
                 for (int i = 0; i < kFluteGroups[f].numGroups; ++i)
                 {
                     const FluteGroup& fg = kFluteGroups[f].g[i];
-                    fl1[f][i].set (fg.fc, fg.q1, sr);
-                    fl2[f][i].set (fg.fc, fg.q2, sr);
+                    fl[f][i].set (fg.fc, fg.q, sr);
                 }
             // triode tone filters are RC networks: no resonance (Q 0.5 = two real poles)
             for (int i = 0; i < kNumFormants; ++i) form1[i].set (kFormantHz[i], 0.5, sr);
@@ -404,8 +403,7 @@ private:
         }
         void reset()
         {
-            for (auto& row : fl1) for (auto& f : row) f.reset();
-            for (auto& row : fl2) for (auto& f : row) f.reset();
+            for (auto& row : fl) for (auto& f : row) f.reset();
             for (auto& f : form1) f.reset();
             strHP.reset(); strLP.reset();
             clearInputs();
@@ -419,19 +417,18 @@ private:
         float process() noexcept
         {
             float y = 0.0f;
-            // flute collector groups: one 4-pole low-pass per group of each footage
+            // flute collector groups: one 2-pole low-pass per group of each footage
             for (int f = 0; f < kNumFootages; ++f)
                 for (int i = 0; i < kFluteGroups[f].numGroups; ++i)
                 {
-                    SVF& a = fl1[f][i];
-                    SVF& b = fl2[f][i];
+                    SVF& a = fl[f][i];
                     const float in = flute[f][i];
-                    if (std::fabs (in) < kSilent && std::fabs (a.ic1) + std::fabs (a.ic2) + std::fabs (b.ic1) + std::fabs (b.ic2) < 1.0e-7f)
+                    if (std::fabs (in) < kSilent && std::fabs (a.ic1) + std::fabs (a.ic2) < 1.0e-7f)
                     {
-                        a.reset(); b.reset();
+                        a.reset();
                         continue;
                     }
-                    y += b.lp (a.lp (in)) * kFluteGroups[f].g[i].gain;
+                    y += a.lp (in) * kFluteGroups[f].g[i].gain;
                 }
             for (int i = 0; i < kNumFormants; ++i)
             {
@@ -445,7 +442,7 @@ private:
 
         static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
         float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f;
-        SVF fl1[kNumFootages][kMaxFluteGroups], fl2[kNumFootages][kMaxFluteGroups], form1[kNumFormants];
+        SVF fl[kNumFootages][kMaxFluteGroups], form1[kNumFormants];
         OnePole strHP, strLP;
     };
 

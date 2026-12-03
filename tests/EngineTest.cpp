@@ -384,6 +384,27 @@ int main (int argc, char** argv)
         CHECK (k.sustOn && k.sustLong && k.vibOn && k.vibHeavy && ! k.vibFast, "Vibra-Harp switches on Vib slow/heavy and long sustain");
     }
 
+    // ------------------------------------------------ Flute 8' adds to the other voices
+    {
+        // every voice comes from the same tones, so the filters' phase decides whether two tabs add
+        // or cancel. With 2-pole flute groups (the same RC filters as the reeds) adding Flute 8'
+        // must make a registration louder, never quieter (it was 1-2 dB quieter with 4 poles).
+        auto level = [] (std::initializer_list<int> voices)
+        {
+            Engine e; e.prepare (SR); Settings st; for (int v : voices) st.voice[v] = 1.0f; e.setSettings (st);
+            for (int k : { 12, 16, 19, 31, 36, 40, 43 }) e.noteOn (Engine::kUpper, k);
+            std::vector<float> x ((size_t) (1.5 * SR)); e.render (x.data(), (int) x.size());
+            double a = 0; for (size_t i = (size_t) (0.5 * SR); i < x.size(); ++i) a += (double) x[i] * x[i];
+            return 10.0 * std::log10 (a / (double) (x.size() - (size_t) (0.5 * SR)));
+        };
+        for (int v : { 6, 8, 9, 10 }) // String, Trumpet, Saxophone, Oboe 8'
+        {
+            const double alone = level ({ v }), withFlute = level ({ v, 5 });
+            std::printf ("info: Swell voice %d alone %.1f dB, with Flute 8' %.1f dB\n", v, alone, withFlute);
+            CHECK (withFlute > alone + 0.5, "adding Flute 8' makes Swell voice %d louder (%+.1f dB)", v, withFlute - alone);
+        }
+    }
+
     // ------------------------------------------------ full polyphony cost
     {
         Engine e; e.prepare (SR);
