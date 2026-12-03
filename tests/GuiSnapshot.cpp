@@ -115,15 +115,16 @@ int main (int argc, char** argv)
         for (int n = 0; n < LowreyAudioProcessor::kNumFactoryPresets; ++n) names.addIfNotAlreadyThere (proc.getProgramName (n));
         if (names.size() != LowreyAudioProcessor::kNumFactoryPresets) { std::printf ("FAIL two factory presets share a name\n"); return 1; }
         const auto& list = proc.getPresetList();
-        int fun = 0, fx = 0;
+        int fun = 0, fx = 0, mine = 0;
         for (int n = 0; n < LowreyAudioProcessor::kNumFactoryPresets; ++n)
         {
             const auto& f = list[(size_t) n].folder;
             if ((n < 8) != f.isEmpty()) { std::printf ("FAIL factory preset %d folder \"%s\"\n", n, f.toRawUTF8()); return 1; }
             fun += f == "Fun with the Lowrey Organ" ? 1 : 0;
             fx += f == "Additional Special Effects" ? 1 : 0;
+            mine += f == "Hawaiian" || f == "Home Organ Styles" ? 1 : 0;
         }
-        if (fun != 23 || fx != 6) { std::printf ("FAIL book presets %d + %d\n", fun, fx); return 1; }
+        if (fun != 23 || fx != 6 || mine != 8) { std::printf ("FAIL book presets %d + %d, mine %d\n", fun, fx, mine); return 1; }
         // spot checks against the book (Lincolnwood column, Festival tab names)
         auto has = [&] (const char* name, const char* id, float v)
         {
