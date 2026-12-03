@@ -53,7 +53,7 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
     - cada ponto: linha da tecla, pac 270K/.01 µF (2,7 ms) e neons. O tom só passa acima da tensão
       de manutenção do neon (NE-23, uns 60 V sobre os 320 V da linha: 20%), o que dá a subida macia
       do Attack Normal e o fim do Sustain: o tom cai junto com a tensão e o neon apaga no fim;
-    - nota solta: a linha descarrega sozinha no capacitor de sustain (Med. 1,4 s, Long 2,5 s até
+    - nota solta: a linha descarrega sozinha no capacitor de sustain (Med. 1,4 s, Long 3 s até
       apagar; o manual não dá tempos) e não sofre com o barramento, então teclas novas não cortam o
       sustain de outras.
 - **Flautas por grupo de teclas** (`Source/dsp/FluteGroups.h`): cada pé tem seus grupos de coletores

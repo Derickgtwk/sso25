@@ -676,10 +676,10 @@ private:
     static constexpr float kNeonTau       = 0.0003f;
     static constexpr float kNoSustainTau  = 0.001f;  // a released line without its sustain capacitor
     // Sustain: the line runs down on its capacitor and the tone fades out as it nears the neons'
-    // voltage, where the neons go out. Med. ends after 1.4 s and Long after 2.5 s (the manual gives
-    // no times; Long used to end after 3.9 s, which the owner found too slow).
+    // voltage, where the neons go out. Med. ends after 1.4 s and Long after 3 s (the manual gives
+    // no times; Long used to end after 3.9 s, which the owner found too slow and set to 3 s).
     static constexpr float kSustainTauMed  = 0.870f; // 1.4 s / ln (1 / kNeonOffset)
-    static constexpr float kSustainTauLong = 1.553f; // 2.5 s / ln (1 / kNeonOffset)
+    static constexpr float kSustainTauLong = 1.864f; // 3 s / ln (1 / kNeonOffset)
     // Swell Trem swings the buss; this depth keeps the tone's swing as it was (-3.3 dB)
     static constexpr float kTremDepth     = 0.256f;
     static float lineFor (float level) noexcept { return kNeonOffset + level * (1.0f - kNeonOffset); }
