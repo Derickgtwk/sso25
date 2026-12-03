@@ -384,6 +384,57 @@ int main (int argc, char** argv)
         CHECK (k.sustOn && k.sustLong && k.vibOn && k.vibHeavy && ! k.vibFast, "Vibra-Harp switches on Vib slow/heavy and long sustain");
     }
 
+    // ------------------------------------------------ firing system: key buss, attack tube, neons (Dwg. 6)
+    {
+        // play events on the upper manual (Swell Flute 8') and read one firing point's tone level
+        struct Step { double t; int key; bool on; };
+        auto levelAt = [] (Settings s, std::vector<Step> steps, int key, double t, int division = Engine::kUpper)
+        {
+            Engine e; e.prepare (SR); s.voice[5] = 1.0f; e.setSettings (s);
+            std::vector<float> x (48);
+            double now = 0.0;
+            for (const Step& st : steps)
+            {
+                if (st.t > t) break;
+                for (; now + 0.001 <= st.t; now += 0.001) e.render (x.data(), 48);
+                if (st.on) e.noteOn (division, st.key); else e.noteOff (division, st.key);
+            }
+            for (; now + 0.001 <= t; now += 0.001) e.render (x.data(), 48);
+            return e.firingLevel (key);
+        };
+        auto dB = [] (double v) { return 20.0 * std::log10 (std::max (v, 1.0e-6)); };
+
+        Settings slowSus; slowSus.attackSlow = true; slowSus.sustOn = true;
+        // a released note keeps sustaining when the next key is played: only keys held down are on the buss
+        const std::vector<Step> seq { { 0.0, 36, true }, { 0.40, 36, false }, { 0.45, 40, true } };
+        const double before = levelAt (slowSus, seq, 36, 0.44), after = levelAt (slowSus, seq, 36, 0.50);
+        std::printf ("info: Slow attack + sustain, released note 5 ms before / 50 ms after the next key: %.1f / %.1f dB\n", dB (before), dB (after));
+        CHECK (before > 0.5 && after > 0.75 * before, "Slow attack does not cut a sustaining note when the next key is played");
+
+        // the attack tube makes a new note grow from nothing
+        Settings slow; slow.attackSlow = true;
+        const std::vector<Step> one { { 0.0, 40, true } };
+        const double a10 = levelAt (slow, one, 40, 0.010), a150 = levelAt (slow, one, 40, 0.15), a500 = levelAt (slow, one, 40, 0.5);
+        std::printf ("info: Slow attack, one note: %.1f dB at 10 ms, %.1f dB at 150 ms, %.1f dB at 500 ms\n", dB (a10), dB (a150), dB (a500));
+        CHECK (a10 < 0.05 && a150 > 0.2 && a150 < 0.8 && a500 > 0.8, "Slow attack swells a new note in over a few tenths of a second");
+        const double n10 = levelAt (Settings {}, one, 40, 0.010);
+        CHECK (n10 > 0.85, "Normal attack is full within 10 ms (%.2f)", n10);
+
+        // Swell Cancel kills the upper key buss; Swell to Great fires the same points from its own supply
+        Settings cancel; cancel.swellCancel = true; cancel.s2gOn = true;
+        const double upperCancelled = levelAt (cancel, one, 40, 0.1);
+        const double coupled = levelAt (cancel, one, 40, 0.1, Engine::kLower);
+        CHECK (upperCancelled < 0.01 && coupled > 0.4, "Swell Cancel silences the upper 8'-4'-2' but not Swell to Great (%.3f, %.3f)", upperCancelled, coupled);
+
+        // sustain ends by fading into the neons' voltage, Med. by 1.4 s and Long by 3.9 s
+        Settings med; med.sustOn = true;
+        Settings lng = med; lng.sustLong = true;
+        const std::vector<Step> tap { { 0.0, 40, true }, { 0.2, 40, false } };
+        std::printf ("info: Medium sustain %.1f dB 1.0 s after release, Long %.1f dB 3.0 s after\n", dB (levelAt (med, tap, 40, 1.2)), dB (levelAt (lng, tap, 40, 3.2)));
+        CHECK (levelAt (med, tap, 40, 1.4) > 0.003 && levelAt (med, tap, 40, 1.7) < 1.0e-5f, "Medium sustain ends at about 1.5 s");
+        CHECK (levelAt (lng, tap, 40, 3.9) > 0.003 && levelAt (lng, tap, 40, 4.3) < 1.0e-5f, "Long sustain ends at about 4 s");
+    }
+
     // ------------------------------------------------ Flute 8' adds to the other voices
     {
         // every voice comes from the same tones, so the filters' phase decides whether two tabs add

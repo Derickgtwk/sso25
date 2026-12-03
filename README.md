@@ -39,10 +39,21 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   - Mutações acima de E7: repetem uma oitava abaixo.
 - **Dois sistemas de keying**, como no órgão:
   - contatos diretos: Swell 16', 5 1/3', 2 2/3' e Great 8', 4';
-  - "firing" com neon e capacitor: Swell 8'-4'-2'. É ele que dá o Sustain (Med./Long, com corte
-    quando o neon apaga), o Attack lento (o tubo de ataque derruba a tensão de todo o barramento a
-    cada tecla nova), o Swell Trem e o Swell Cancel. Swell to Great, Chimes e AOC disparam esses
-    mesmos pontos a partir de outras teclas.
+  - "firing" com neon e capacitor: Swell 8'-4'-2'. É ele que dá o Sustain (Med./Long), o Attack
+    lento, o Swell Trem e o Swell Cancel. Swell to Great, Chimes e AOC disparam esses mesmos pontos
+    a partir de outras teclas, com as fontes deles (330/430 V), então o Swell Cancel e o Swell Trem
+    não os afetam. O modelo (Dwg. 6, texto das págs. 311/315):
+    - barramento das teclas: B+ 330 V pelo 22K com 2 MFD (placa do tubo de cancel/trem), .02 no
+      buss e duas barras (C1..E2 e F2..C6), cada uma por 10K. Cada tecla tem o capacitor de sustain
+      (.22 MFD) atrás do contato: ao tocar, ele divide carga com a barra e puxa um pouco de corrente,
+      então as notas presas dão uma pequena baixa quando outra tecla entra;
+    - Attack Slow: o pulso da nova tecla (pino 9 do pac) passa pelo diodo para a grade do V67A
+      (.022 µF e 5.6M, 123 ms). O tubo conduz e derruba todo o barramento pelo 330K, que sobe de
+      novo conforme a grade descarrega. Isso vale para todas as teclas presas, como diz o manual;
+    - cada ponto: linha da tecla, pac 270K/.01 µF (2,7 ms) e neons. O tom só passa acima da tensão
+      do neon (30% da linha, estimativa), o que dá a subida macia do Attack Normal e o fim do Sustain;
+    - nota solta: a linha descarrega sozinha no capacitor de sustain (Med. 1,4 s, Long 3,9 s até
+      apagar) e não sofre com o barramento, então teclas novas não cortam o sustain de outras.
 - **Flautas por grupo de teclas** (`Source/dsp/FluteGroups.h`): cada pé tem seus grupos de coletores
   (16': 5 grupos; 8'/4'/2': 7; 5 1/3' e 2 2/3': 9, o 9º só no 2 2/3'), e cada grupo alimenta um
   passa-baixas RC fixo de 2 polos, sem ressonância. No órgão os grupos de flauta entram nos mesmos

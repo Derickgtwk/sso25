@@ -119,9 +119,11 @@ public:
 
         cDirectAtk = tauCoef (0.0010, sr);
         cDirectRel = tauCoef (0.0040, sr);
-        cFire      = tauCoef (0.0015, sr);
-        cRel       = tauCoef (0.0050, sr);
-        cAttackRec = tauCoef (0.16, sr);
+        dt         = (float) (1.0 / sr);
+        cPac       = tauCoef (kPacTau, sr);
+        cNeon      = tauCoef (kNeonTau, sr);
+        cOffDecay  = (float) std::exp (-1.0 / (kNoSustainTau * sr));
+        cGrid      = (float) std::exp (-1.0 / (kGridTau * sr));
         cSmooth    = tauCoef (0.004, sr);
         cSlow      = tauCoef (0.030, sr);
         cVibReturn = tauCoef (0.35, sr);
@@ -150,14 +152,16 @@ public:
         std::memset (pedalHeld, 0, sizeof (pedalHeld));
         std::memset (envUpper, 0, sizeof (envUpper));
         std::memset (envLower, 0, sizeof (envLower));
-        for (auto& n : neon) n = Neon {};
+        for (auto& p : point) p = FiringPoint {};
+        for (auto& a : pointAmp) a = 0.0f;
+        supplyV = bussV = 1.0f; barV[0] = barV[1] = 1.0f; barKeys[0] = barKeys[1] = 0; attackGrid = 0.0f;
         for (auto& v : voiceLevel) v = 0.0f;
         for (auto& c : chassis) c.reset();
         for (auto& row : coilA) for (auto& f : row) f.reset();
         for (auto& row : coilB) for (auto& f : row) f.reset();
         for (auto& row : coilTone) for (auto& v : row) v = 0.0f;
         pedEnv = 0.0f; pedTone = -1; pedLit = false;
-        attackBus = 1.0f; tremGain = 1.0f; cancelGain = 1.0f;
+        tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset();
@@ -237,8 +241,11 @@ public:
 
         const double vibRate = settings.vibFast ? 7.0 : 5.6;
         const float vibDepthCents = settings.vibHeavy ? 20.0f : 9.0f;
-        const float susDecay = cSusDecay;
         const float pedSusDecay = cPedSusDecay;
+        // a key line holds its sustain capacitor only while the Manual Sustain tab is on
+        const float keyCap = settings.sustOn ? kCKeySustain : kCKeyNoSustain;
+        const float lineDecay = settings.sustOn ? cSusDecay : cOffDecay;
+        const float extCoef = tauCoef (kRExt * keyCap, sr);
 
         unsigned footMask[3] = { 0, 0, 0 };
         computeFootageMasks (footMask);
@@ -273,31 +280,48 @@ public:
                 for (int m = 0; m < 12; ++m)
                     coilTone[c][m] = kDoublerGain * coilB[c][m].bp (coilA[c][m].bp (gen.sq[kFirstMasterTone + m]));
 
-            // ---------------- keying
+            // ---------------- keying: direct contacts
             for (int k = 0; k < kNumKeys; ++k)
             {
                 envUpper[k] += ((upperHeld[k] ? 1.0f : 0.0f) - envUpper[k]) * (upperHeld[k] ? cDirectAtk : cDirectRel);
                 envLower[k] += ((lowerHeld[k] ? 1.0f : 0.0f) - envLower[k]) * (lowerHeld[k] ? cDirectAtk : cDirectRel);
-
-                Neon& ne = neon[k];
-                if (ne.keyed)                        { ne.v += (ne.target - ne.v) * cFire; ne.lit = true; }
-                else if (ne.lit && settings.sustOn)  { ne.v *= susDecay; if (ne.v < 0.06f) ne.lit = false; }
-                else                                 { ne.lit = false; ne.v -= ne.v * cRel; }
             }
 
-            // attack tube: every new firing pulls the whole 8'-4'-2' firing buss down, then it recovers
-            attackBus += (1.0f - attackBus) * cAttackRec;
-            if (! settings.attackSlow) attackBus = 1.0f;
-
-            tremGain += ((settings.swellTrem ? 1.0f - 0.32f * (0.5f + 0.5f * vibSin) : 1.0f) - tremGain) * cSmooth;
+            // ---------------- keying: the 8'-4'-2' firing system (neons)
+            // Swell Trem and Swell Cancel work on the upper key buss, so only on the keys held on it.
+            tremGain += ((settings.swellTrem ? 1.0f - kTremDepth * (0.5f + 0.5f * vibSin) : 1.0f) - tremGain) * cSmooth;
             cancelGain += ((settings.swellCancel ? 0.0f : 1.0f) - cancelGain) * cSmooth;
-            const float susSection = attackBus * tremGain * cancelGain;
+            tickFiringSupply (keyCap);
+            const float busGain = tremGain * cancelGain;
+            for (int k = 0; k < kNumKeys; ++k)
+            {
+                FiringPoint& p = point[k];
+                const float bar = barV[k < kBarSplit ? 0 : 1] * busGain;
+                const float drive = std::max (p.ext, p.chime * bar);
+                // a released line that has run down below the neons' voltage is silent: park it
+                if (! p.onBar && drive <= 0.0f && p.line < kNeonOffset * 0.8f && p.pac < kNeonOffset * 0.8f && p.amp < 1.0e-6f)
+                {
+                    p.line = p.pac = p.amp = pointAmp[k] = 0.0f;
+                    continue;
+                }
+                // the key contact ties the line to its buss bar; S2G, AOC and the chime contacts charge
+                // it through their own neons; released, the line runs down on its sustain capacitor
+                if (p.onBar)              p.line = bar;
+                else if (drive > p.line)  p.line += (drive - p.line) * extCoef;
+                else                      p.line = std::max (drive, p.line * lineDecay);
+
+                // The tone plates swing up to the pac voltage, and the neons pass only what lies above
+                // their maintaining voltage, so the tone grows from nothing once the pac is past it.
+                p.pac += (p.line - p.pac) * cPac;
+                p.amp += (std::max (0.0f, (p.pac - kNeonOffset) * kNeonScale) - p.amp) * cNeon;
+                pointAmp[k] = p.amp;
+            }
 
             // ---------------- collectors
             clearProjections();
-            project (envUpper, nullptr, footMask[0], projUD);
-            project (nullptr, neon, footMask[1], projUS);
-            project (envLower, nullptr, footMask[2], projLD);
+            project (envUpper, footMask[0], projUD);
+            project (pointAmp, footMask[1], projUS);
+            project (envLower, footMask[2], projLD);
 
             // ---------------- tabs -> quality control chassis
             chassis[0].clearInputs();
@@ -325,7 +349,7 @@ public:
                     if (vd.manual == Upper)
                     {
                         if (isDirectFootage (cp.foot)) p = &projUD[cp.foot];
-                        else { p = &projUS[cp.foot]; g *= susSection; }
+                        else p = &projUS[cp.foot];
                     }
                     else p = &projLD[cp.foot];
 
@@ -384,13 +408,23 @@ public:
     }
 
     // --------------------------------------------------------------- test hooks
-    float firingLevel (int key) const { return neon[key].v; }
+    float firingLevel (int key) const { return point[key].amp; }
     float glideCents() const { return glideAmt * 100.0f; } // how far the glide has pulled the pitch down
 
 private:
     struct Proj { float sq = 0; float grp[kMaxFluteGroups] {}; };
 
-    struct Neon { float v = 0.0f; float target = 0.0f; bool keyed = false; bool lit = false; };
+    // One firing point (one key position of the upper 8'-4'-2'): the key line with its sustain
+    // capacitor, the firing pac node behind 270K, and the neons that pass the tones.
+    struct FiringPoint
+    {
+        float line = 0.0f;   // key line voltage (relative to B+)
+        float pac = 0.0f;    // pac node: keys the divider tone plates and the neons
+        float amp = 0.0f;    // tone level passed by the neons
+        float ext = 0.0f;    // drive from Swell to Great or AOC (their own supplies), 0 = none
+        float chime = 0.0f;  // drive from a chime contact, as a fraction of the buss
+        bool onBar = false;  // upper key down: its line sits on the key buss bar
+    };
 
     struct Chassis
     {
@@ -462,12 +496,12 @@ private:
     }
 
     // Sum the keyed tones of one keying system into its footage collectors.
-    void project (const float* env, const Neon* ne, unsigned mask, Proj* proj) noexcept
+    void project (const float* env, unsigned mask, Proj* proj) noexcept
     {
         if (mask == 0) return;
         for (int k = 0; k < kNumKeys; ++k)
         {
-            const float e = env != nullptr ? env[k] : ne[k].v;
+            const float e = env[k];
             if (e < 1.0e-5f) continue;
             for (int f = 0; f < kNumFootages; ++f)
             {
@@ -498,19 +532,18 @@ private:
         }
     }
 
-    // Decide which firing points (one per key position) are keyed and at what voltage.
+    // Decide which firing points (one per key position) are keyed, and from where.
     void updateFiring()
     {
         firingDirty = false;
-        float target[kNumKeys] {};
+        float ext[kNumKeys] {}, chime[kNumKeys] {};
 
-        for (int k = 0; k < kNumKeys; ++k)
-        {
-            if (upperHeld[k]) target[k] = 1.0f;
-            // Swell to Great 8'-4'-2': lower keys fire the same points through their own neons,
-            // at 330 V (Soft) or 430 V (Full).
-            if (settings.s2gOn && lowerHeld[k]) target[k] = std::max (target[k], settings.s2gFull ? kFire430V : kFire330V);
-        }
+        // Swell to Great 8'-4'-2': lower keys fire the same points through their own neons, from
+        // their own 330 V (Soft) or 430 V (Full) supply, not from the upper key buss. That is why
+        // Swell Cancel silences the upper manual's 8'-4'-2' and leaves them playing from the lower.
+        if (settings.s2gOn)
+            for (int k = 0; k < kNumKeys; ++k)
+                if (lowerHeld[k]) ext[k] = lineFor (settings.s2gFull ? kFire430V : kFire330V);
 
         // Chimes: the keys kChimeFirst..kChimeLast also fire three sub-tones each (Chimes chart,
         // Drawing 3A): key C fires G (a fourth below), C (an octave below) and E (an octave and a
@@ -519,7 +552,7 @@ private:
             for (int k = kChimeFirst; k <= kChimeLast; ++k)
                 if (upperHeld[k])
                     for (int off : { -5, -12, -20 })
-                        if (k + off >= 0) target[k + off] = std::max (target[k + off], kFireChime);
+                        if (k + off >= 0) chime[k + off] = lineFor (kFireChime);
 
         // Automatic Orchestra (service manual Dwg. 4, "Automatic Orchestra schematic", and the
         // DSO/DSL service manual text and Dwg. 3, which use the same switch geometry):
@@ -534,7 +567,7 @@ private:
         //    but the following nine keys (C-G#) will." The bars F2..A2 all start at C3, so they
         //    have 5 to 9 contacts, and the top bar A5 has one, at C6.
         //  So every held upper key in C3..C6 gets the lower chord tones that lie 3 to 11 semitones
-        //  below it, sounding through the firing system (sustain, attack, trem, cancel).
+        //  below it, sounding through the firing points (neons, sustain) from the AOC supply.
         if (settings.aocOn)
         {
             bool pc[12] {};
@@ -544,19 +577,113 @@ private:
                 for (int m = kAocMelodyFirst; m <= kAocMelodyLast; ++m)
                     if (upperHeld[m])
                         for (int n = std::max (kAocFirst, m - 11); n <= std::min (kAocLast, m - 3); ++n)
-                            if (pc[n % 12]) target[n] = std::max (target[n], settings.aocFull ? kFire430V : kFire330V);
+                            if (pc[n % 12]) ext[n] = std::max (ext[n], lineFor (settings.aocFull ? kFire430V : kFire330V));
         }
 
+        const float keyCap = settings.sustOn ? kCKeySustain : kCKeyNoSustain;
         for (int k = 0; k < kNumKeys; ++k)
         {
-            const bool keyed = target[k] > 0.0f;
-            if (keyed && ! neon[k].keyed) attackBus = std::min (attackBus, 0.03f);
-            neon[k].keyed = keyed;
-            neon[k].target = target[k];
+            FiringPoint& p = point[k];
+            const int b = k < kBarSplit ? 0 : 1;
+            const bool wasFired = p.onBar || p.ext > 0.0f || p.chime > 0.0f;
+            if (upperHeld[k] && ! p.onBar)
+            {
+                // the key's line (and its sustain capacitor, still charged if the note is sustaining)
+                // joins the buss bar: the charge is shared at once, then the bar recharges through 10K
+                const float barCap = kCBarWiring + (float) barKeys[b] * keyCap;
+                barV[b] = (barCap * barV[b] + keyCap * p.line) / (barCap + keyCap);
+                ++barKeys[b];
+            }
+            else if (! upperHeld[k] && p.onBar) --barKeys[b];
+            p.onBar = upperHeld[k];
+            p.ext = ext[k];
+            p.chime = chime[k];
+            // A firing point that starts charging sends a pulse down the pacs' common return
+            // (pins 3-1-9). With Manual Attack on Slow it reaches the attack tube's grid.
+            if (settings.attackSlow && ! wasFired && (p.onBar || p.ext > 0.0f || p.chime > 0.0f))
+                attackGrid = 1.0f;
         }
     }
 
-    // Firing levels, relative to an upper key held down (1.0)
+    // The upper 8'-4'-2' key buss (Dwg. 6; service text pp. 311 and 315). B+ (330 V) reaches the
+    // plate of the cancel/trem tube V69B through 22K with 2 MFD across it. With Manual Attack on
+    // Normal that plate feeds the buss directly; on Slow it goes through 330K, and the attack tube
+    // V67A, whose plate sits on the buss, conducts for a moment after every new key and pulls the
+    // buss down. The buss reaches the key bars C1..E2 and F2..C6 through 10K each, and every key
+    // held down puts its line, with its sustain capacitor, on its bar. Units: voltages relative to
+    // B+, resistances in megohms, capacitances in microfarads, so R x C is in seconds.
+    void tickFiringSupply (float keyCap) noexcept
+    {
+        // attack tube: the pulse brings the grid up to the cathode (+4 V); the .022 then discharges
+        // through 5.6M back towards ground, below cutoff. Koren's 12AX7 model.
+        attackGrid *= cGrid;
+        const float va = std::max (1.0f, kBPlusVolts * bussV);
+        const float vg = -kCathodeVolts * (1.0f - attackGrid);
+        const float e1 = va / kKorenKp * std::log1p (std::exp (kKorenKp * (1.0f / kKorenMu + vg / std::sqrt (kKorenKvb + va * va))));
+        const float iTube = 2.0e3f * std::pow (e1, kKorenEx) / kKorenKg1 / kCurrentUnitMa;
+
+        const float gBar = 1.0f / kRBar, gSupply = 1.0f / kRSupply;
+        const float bars = (barV[0] + barV[1]) * gBar;
+        if (settings.attackSlow)
+        {
+            const float gSlow = 1.0f / kRSlow;
+            implicitStep (supplyV, (gSupply + bussV * gSlow) / (gSupply + gSlow), (gSupply + gSlow) / kCSupply);
+            implicitStep (bussV, (supplyV * gSlow + bars - iTube) / (gSlow + 2.0f * gBar), (gSlow + 2.0f * gBar) / kCBuss);
+        }
+        else
+        {
+            implicitStep (supplyV, (gSupply + bars - iTube) / (gSupply + 2.0f * gBar), (gSupply + 2.0f * gBar) / (kCSupply + kCBuss));
+            bussV = supplyV;
+        }
+        bussV = std::max (0.0f, bussV);
+
+        for (int b = 0; b < 2; ++b)
+        {
+            const float g = gBar + (float) barKeys[b] / kRKeyLoad;
+            implicitStep (barV[b], bussV * gBar / g, g / (kCBarWiring + (float) barKeys[b] * keyCap));
+        }
+    }
+
+    // one backward Euler step of dv/dt = (target - v) * rate (stable for any rate)
+    void implicitStep (float& v, float target, float rate) const noexcept
+    {
+        const float a = dt * rate;
+        v = (v + a * target) / (1.0f + a);
+    }
+
+    // Key buss (Dwg. 6); see tickFiringSupply
+    static constexpr float kBPlusVolts    = 330.0f;
+    static constexpr float kCurrentUnitMa = 0.33f;   // B+ through 1 megohm
+    static constexpr float kRSupply       = 0.022f;  // 22K 2W, cancel/trem tube plate load
+    static constexpr float kCSupply       = 2.0f;    // 2 MFD across it
+    static constexpr float kRSlow         = 0.33f;   // 330K, in series with the buss on Slow attack
+    static constexpr float kCBuss         = 0.02f;   // .02 on the buss
+    static constexpr float kRBar          = 0.010f;  // 10K to each key bar
+    static constexpr float kCBarWiring    = 0.0005f; // bar and cable wiring (estimate)
+    static constexpr int   kBarSplit      = 17;      // the second bar starts at F2 (Lowrey)
+    static constexpr float kCKeySustain   = 0.22f;   // ".33 or .22 MFD" behind each key
+    static constexpr float kCKeyNoSustain = 0.01f;   // Sustain off: those are disconnected
+    static constexpr float kRKeyLoad      = 10.0f;   // DC one keyed point draws: 270K, 3 x 3.3M to the tone plates (estimate)
+    static constexpr float kRExt          = 0.015f;  // S2G, AOC and chime feeds into a line (estimate)
+    // attack tube V67A (12AX7 half, Koren's model)
+    static constexpr float kGridTau       = 0.123f;  // .022 uF x 5.6M
+    static constexpr float kCathodeVolts  = 4.0f;    // 47 ohm in the 47 V generator bias chain
+    static constexpr float kKorenMu = 100.0f, kKorenEx = 1.4f, kKorenKg1 = 1060.0f, kKorenKp = 600.0f, kKorenKvb = 300.0f;
+    // firing pac and neons (NE-23)
+    static constexpr float kPacTau        = 0.0027f; // 270K x .01 uF
+    static constexpr float kNeonOffset    = 0.30f;   // pac voltage the neons need before any tone passes (estimate)
+    static constexpr float kNeonScale     = 1.0f / (1.0f - kNeonOffset);
+    static constexpr float kNeonTau       = 0.0003f;
+    static constexpr float kNoSustainTau  = 0.001f;  // a released line without its sustain capacitor
+    // Sustain: the line runs down on its capacitor and the tone fades out as it nears the neons'
+    // voltage. Med. ends after 1.4 s and Long after 3.9 s, as before (the manual gives no times).
+    static constexpr float kSustainTauMed  = 1.16f;
+    static constexpr float kSustainTauLong = 3.24f;
+    // Swell Trem swings the buss; this depth keeps the tone's swing as it was (-3.3 dB)
+    static constexpr float kTremDepth     = 0.224f;
+    static float lineFor (float level) noexcept { return kNeonOffset + level * (1.0f - kNeonOffset); }
+
+    // Tone levels of the firing points, relative to an upper key held down (1.0)
     static constexpr float kFire430V  = 0.8f;  // Swell to Great and AOC, Full
     static constexpr float kFire330V  = 0.55f; // Swell to Great and AOC, Soft
     static constexpr float kFireChime = 0.7f;  // the chime sub-tones
@@ -572,7 +699,7 @@ private:
 
     void updateSustainCoefs()
     {
-        cSusDecay    = (float) std::exp (-1.0 / ((settings.sustLong ? 1.4 : 0.5) * sr));
+        cSusDecay    = (float) std::exp (-1.0 / ((settings.sustLong ? kSustainTauLong : kSustainTauMed) * sr));
         cPedSusDecay = (float) std::exp (-1.0 / ((settings.pedSustLong ? 1.3 : 0.45) * sr));
     }
 
@@ -641,12 +768,15 @@ private:
 
     bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};
     float envUpper[kNumKeys] {}, envLower[kNumKeys] {};
-    Neon neon[kNumKeys];
+    FiringPoint point[kNumKeys];
+    float pointAmp[kNumKeys] {};
+    float supplyV = 1.0f, bussV = 1.0f, barV[2] { 1.0f, 1.0f }, attackGrid = 0.0f;
+    int barKeys[2] {};
     float voiceLevel[kNumVoices] {};
     Proj projUD[kNumFootages], projUS[kNumFootages], projLD[kNumFootages];
     bool firingDirty = true;
 
-    float attackBus = 1.0f, tremGain = 1.0f, cancelGain = 1.0f;
+    float tremGain = 1.0f, cancelGain = 1.0f;
     double vibPhase = 0.0;
     float vibAmt = 0.0f, glideAmt = 0.0f, glideDrive = 0.0f;
     bool glideSwitch = false;
@@ -662,7 +792,7 @@ private:
     float cleanMix = 0.0f;
     float expression = 1.0f, expressionTarget = 1.0f;
 
-    float cDirectAtk = 0, cDirectRel = 0, cFire = 0, cRel = 0, cAttackRec = 0, cSmooth = 0, cSlow = 0;
+    float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;
     float cVibReturn = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cPedAtk = 0, cPedRel = 0;
     float cSusDecay = 0, cPedSusDecay = 0;
 };
