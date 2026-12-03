@@ -77,6 +77,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout LowreyAudioProcessor::create
     global->addChild (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { kParamMidiLayout, version }, "MIDI Layout",
                                                                     juce::StringArray { "Ch 1 Swell / Ch 2 Great / Ch 3 Pedal",
                                                                                         "One channel, split at C4" }, 0));
+    // added last so that no earlier parameter moves
+    global->addChild (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { kParamClean, version }, "Clean (no saturation)", false));
 
     layout.add (std::move (swell), std::move (effects), std::move (greatG), std::move (vibGlide),
                 std::move (controls), std::move (pedal), std::move (global));
@@ -106,11 +108,16 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pedSustOn = P ("ped_sust_on");      ap.pedSustLong = P ("ped_sust_long");
     ap.pedLevel = P (kParamPedLevel);      ap.glide = P (kParamGlide);           ap.expression = P (kParamExpression);
     ap.master = P (kParamMaster);          ap.tune = P (kParamTune);             ap.midiLayout = P (kParamMidiLayout);
+    ap.clean = P (kParamClean);
 
     for (auto* prm : getParameters())
         paramList.push_back (dynamic_cast<juce::RangedAudioParameter*> (prm));
     for (auto& m : midiMap) m = -1;
     loadFactoryPresets();
+    // a new instance starts on Init; a saved project or preset replaces it in setStateInformation
+    for (auto& [id, v] : initRegistration())
+        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (id)))
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
     current.values = captureRegistration();
     refreshPresetList();
 }
@@ -147,6 +154,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.pedLevel = (int) std::lround (val (ap.pedLevel));
     s.tuneCents = val (ap.tune);
     s.master = val (ap.master);
+    s.clean = on (ap.clean);
 }
 
 // ---------------------------------------------------------------- MIDI learn
@@ -455,9 +463,21 @@ int LowreyAudioProcessor::getPresetIndex() const
     return -1;
 }
 
+// Init (owner, 2026-12-03): every Swell flute but the 4', with Tone Color on together with the
+// Quint; Melodia 8' and Flute 4' on the Great; the volume tabs on Full / Solo and Brilliance Full.
+const LowreyAudioProcessor::Registration& LowreyAudioProcessor::initRegistration()
+{
+    static const Registration r {
+        { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_piccolo2", 1 }, { "sw_quint513", 1 }, { "sw_tonecolor", 1 },
+        { "gr_melodia8", 1 }, { "gr_flute4", 1 },
+        { "swell_vol_full", 1 }, { "great_vol_full", 1 }, { "organ_vol_solo", 1 }, { "brilliance_full", 1 },
+    };
+    return r;
+}
+
 void LowreyAudioProcessor::initPreset()
 {
-    applyRegistration ({});
+    applyRegistration (initRegistration());
     setCurrent ("Init", -1, {});
 }
 

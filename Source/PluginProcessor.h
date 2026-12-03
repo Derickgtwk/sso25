@@ -68,7 +68,8 @@ public:
     juce::File getUserPresetFolder() const;
     void setUserPresetFolder (const juce::File& folder) { userFolderOverride = folder; refreshPresetList(); }
 
-    void initPreset();                                  // every tab off
+    void initPreset();                                  // the Init registration (initRegistration)
+    static const Registration& initRegistration();      // what a new instance starts with
     bool loadPreset (int listIndex);
     void stepPreset (int delta);                        // the arrows: wraps round the list
     bool savePresetFile (const juce::File& file, juce::String& error);
@@ -141,7 +142,7 @@ private:
                            *glideVibrato {}, *glideAuto {}, *aocOn {}, *aocFull {}, *s2gOn {}, *s2gFull {},
                            *swellTrem {}, *swellCancel {}, *swellVolFull {}, *greatVolFull {}, *organVolSolo {},
                            *brillianceFull {}, *pedBourdon {}, *pedStringBass {}, *pedSustOn {}, *pedSustLong {},
-                           *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {};
+                           *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {}, *clean {};
     } ap;
     static float val (const std::atomic<float>* p) noexcept { return p != nullptr ? p->load() : 0.0f; }
     static bool on (const std::atomic<float>* p) noexcept   { return val (p) > 0.5f; }

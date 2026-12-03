@@ -69,7 +69,10 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   na linha) e quase na hora se estiver desligado. No modo AUTO a volta começa logo, com o
   capacitor de 10 µF do glide carregando (0,35 s), mesmo com a chave presa.
 - Saída: tabs de volume, Brilliance, pedal de expressão com o reforço de graves, saturação suave do
-  amplificador valvulado.
+  amplificador valvulado. O botão CLEAN, ao lado do EXPRESSION, desliga essa saturação (troca sem
+  clique). Sem ela o volume no máximo passa de 0 dBFS: com as duas mãos e o pedal no Init o pico
+  chega a +2,5 dBFS com o MASTER no padrão (0,7) e +5,5 dBFS no máximo, então baixe o MASTER
+  (perto de 0,35–0,4) ou o fader da DAW.
 
 ## Onde é interpretação minha
 
@@ -84,6 +87,8 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   um efeito estão ligados juntos, vale o mais longo.
 - O banco agora tem 65 tons, como o gerador real, para o foldback cair em Fá.
 - Foldback das mutações (5 1/3', 2 2/3') no agudo é uma repetição simples; o manual não mostra DBLR nelas.
+- A saturação está no lugar do amplificador de potência (não do pré): é um tanh genérico, não um
+  modelo do circuito do Dwg. 7.
 - AOC segue o desenho 4 do manual (Automatic Orchestra) e o texto do manual do DSO/DSL: as teclas
   C1..C4 do Great formam o acorde; cada tecla presa do Swell entre C3 e C6 ganha as notas do acorde
   que ficam de 3 a 11 semitons abaixo dela (pontos F2..A5), pelo sistema 8'-4'-2'. A mesma nota e
@@ -96,7 +101,10 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
     salvar, e à direita onde ele está na lista (FACTORY 3/8, USER 9/12).
   - ◄ e ► passam para o preset anterior ou o seguinte (também as setas do teclado). A lista dá a
     volta: primeiro os 8 de fábrica, depois os do usuário.
-  - BROWSE (ou um clique no visor) abre a lista: Init (tudo desligado), os presets de fábrica, os
+  - O plugin abre no Init: no Swell Flute 16', Flute 8', Piccolo 2', Quint 5 1/3' e Tone Color;
+    no Great Melodia 8' e Flute 4'; Swell Volume e Great Volume Full, Organ Volume Solo e
+    Brilliance Full. O resto fica desligado.
+  - BROWSE (ou um clique no visor) abre a lista: Init, os presets de fábrica, os
     do usuário (cada subpasta vira um submenu), Save, Save As, Load from File, Delete (manda para
     a lixeira) e Open Presets Folder.
   - SAVE grava os tabs no preset do usuário atual; num preset de fábrica ou no Init, pede um nome.
@@ -105,7 +113,7 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
     O bloco de dados é um XML legível com um `PARAM` por tab. O plugin também lê .fxp do tipo
     `FxCk` (um valor por parâmetro) e recusa presets de outro plugin e bancos (.fxb).
   - Um preset guarda a registração: todos os tabs, rockers e o volume do pedal. Glide, expressão,
-    master, afinação, layout MIDI e MIDI Learn ficam de fora (são do projeto).
+    master, CLEAN, afinação, layout MIDI e MIDI Learn ficam de fora (são do projeto).
   - As 8 registrações de fábrica são sugestões, não vêm da Lowrey. Elas são a lista de programas
     da DAW. O projeto da DAW guarda qual preset está em uso e se ele foi alterado.
 
@@ -117,7 +125,7 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   C2..B3 para o Great, de C4 para cima para o Swell.
 - CC 11 = expressão, CC 64 = chave do Glide, CC 121 zera os dois, CC 120/123 soltam todas as notas.
   Program Change n = preset n da lista (0..7 = fábrica, 8 em diante = presets do usuário).
-- **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, em EXPRESSION ou em MASTER, depois
+- **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, no CLEAN, em EXPRESSION ou em MASTER, depois
   "MIDI Learn" e mexa num controle ou aperte uma tecla. Vale qualquer CC (0..119) ou nota, em
   qualquer canal; o visor mostra o que foi ligado. Um controle aprendido manda no lugar do uso
   padrão (um CC 11 aprendido deixa de ser a expressão; uma nota aprendida deixa de tocar).
@@ -141,6 +149,7 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - Tamanho: arraste o canto inferior direito, ou use o botão SIZE (75% a 250%, ou "Fit to screen").
   A proporção é fixa e o tamanho fica salvo no projeto.
 - Duplo clique em EXPRESSION volta para o máximo; em MASTER, para o padrão.
+- CLEAN liga e desliga a saturação; aceso (letreiro âmbar, botão afundado) = sem saturação.
 - Botão direito (Ctrl-clique no Mac) num tab ou controle abre o MIDI Learn e o menu da DAW, sem
   mexer no tab.
 - Visual: madeira gerada por ruído (veio reto de teca, poros) com cera: o friso de cima reflete a
