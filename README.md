@@ -45,7 +45,9 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
     mesmos pontos a partir de outras teclas.
 - **Flautas por grupo de teclas** (`Source/dsp/FluteGroups.h`): cada pé tem seus grupos de coletores
   (16': 5 grupos; 8'/4'/2': 7; 5 1/3' e 2 2/3': 9, o 9º só no 2 2/3'), e cada grupo alimenta um
-  passa-baixas RC fixo de 4 polos, sem ressonância. Os cortes vêm da escada 212..4800 Hz: o 4' fica
+  passa-baixas RC fixo de 2 polos, sem ressonância. No órgão os grupos de flauta entram nos mesmos
+  filtros de triodo das outras vozes (Dwg. 5), então flauta e palheta ficam em fase e somam. O
+  ganho de cada grupo mantém o volume que ele tinha com os filtros de 4 polos de antes. Os cortes vêm da escada 212..4800 Hz: o 4' fica
   uma oitava da escada acima do 8', o 2' uma acima do 4' e o 2 2/3' uma acima do 5 1/3' (o grupo de
   cima do 2' e o 9º do 2 2/3' voltam para 3400 por projeto). A tabela editável "Flute Groups" gera
   esse arquivo.
