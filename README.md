@@ -51,9 +51,11 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
       (.022 µF e 5.6M, 123 ms). O tubo conduz e derruba todo o barramento pelo 330K, que sobe de
       novo conforme a grade descarrega. Isso vale para todas as teclas presas, como diz o manual;
     - cada ponto: linha da tecla, pac 270K/.01 µF (2,7 ms) e neons. O tom só passa acima da tensão
-      do neon (30% da linha, estimativa), o que dá a subida macia do Attack Normal e o fim do Sustain;
-    - nota solta: a linha descarrega sozinha no capacitor de sustain (Med. 1,4 s, Long 3,9 s até
-      apagar) e não sofre com o barramento, então teclas novas não cortam o sustain de outras.
+      de manutenção do neon (NE-23, uns 60 V sobre os 320 V da linha: 20%), o que dá a subida macia
+      do Attack Normal e o fim do Sustain: o tom cai junto com a tensão e o neon apaga no fim;
+    - nota solta: a linha descarrega sozinha no capacitor de sustain (Med. 1,4 s, Long 3 s até
+      apagar; o manual não dá tempos) e não sofre com o barramento, então teclas novas não cortam o
+      sustain de outras.
 - **Flautas por grupo de teclas** (`Source/dsp/FluteGroups.h`): cada pé tem seus grupos de coletores
   (16': 5 grupos; 8'/4'/2': 7; 5 1/3' e 2 2/3': 9, o 9º só no 2 2/3'), e cada grupo alimenta um
   passa-baixas RC fixo de 2 polos, sem ressonância. No órgão os grupos de flauta entram nos mesmos

@@ -426,13 +426,13 @@ int main (int argc, char** argv)
         const double coupled = levelAt (cancel, one, 40, 0.1, Engine::kLower);
         CHECK (upperCancelled < 0.01 && coupled > 0.4, "Swell Cancel silences the upper 8'-4'-2' but not Swell to Great (%.3f, %.3f)", upperCancelled, coupled);
 
-        // sustain ends by fading into the neons' voltage, Med. by 1.4 s and Long by 3.9 s
+        // sustain ends by fading into the neons' voltage, Med. by 1.4 s and Long by 3 s
         Settings med; med.sustOn = true;
         Settings lng = med; lng.sustLong = true;
         const std::vector<Step> tap { { 0.0, 40, true }, { 0.2, 40, false } };
-        std::printf ("info: Medium sustain %.1f dB 1.0 s after release, Long %.1f dB 3.0 s after\n", dB (levelAt (med, tap, 40, 1.2)), dB (levelAt (lng, tap, 40, 3.2)));
+        std::printf ("info: Medium sustain %.1f dB 1.0 s after release, Long %.1f dB 2.0 s after\n", dB (levelAt (med, tap, 40, 1.2)), dB (levelAt (lng, tap, 40, 2.2)));
         CHECK (levelAt (med, tap, 40, 1.4) > 0.003 && levelAt (med, tap, 40, 1.7) < 1.0e-5f, "Medium sustain ends at about 1.5 s");
-        CHECK (levelAt (lng, tap, 40, 3.9) > 0.003 && levelAt (lng, tap, 40, 4.3) < 1.0e-5f, "Long sustain ends at about 4 s");
+        CHECK (levelAt (lng, tap, 40, 3.0) > 0.003 && levelAt (lng, tap, 40, 3.4) < 1.0e-5f, "Long sustain ends at about 3.1 s");
     }
 
     // ------------------------------------------------ Flute 8' adds to the other voices
