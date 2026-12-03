@@ -98,15 +98,15 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - O Festival não tem memórias de registração: o manual e as fotos não mostram nenhum pistão de
   preset. O bloco PRESETS é um acréscimo do plugin e segue o modelo da maioria dos plugins:
   - O visor mostra o nome do preset atual, com `*` quando algum tab mudou depois de carregar ou
-    salvar, e à direita onde ele está na lista (FACTORY 3/8, USER 9/12).
+    salvar, e à direita onde ele está na lista (FACTORY 3/37, USER 40/42).
   - ◄ e ► passam para o preset anterior ou o seguinte (também as setas do teclado). A lista dá a
-    volta: primeiro os 8 de fábrica, depois os do usuário.
+    volta: primeiro os 37 de fábrica, depois os do usuário.
   - O plugin abre no Init: no Swell Flute 16', Flute 8', Piccolo 2', Quint 5 1/3' e Tone Color;
     no Great Melodia 8' e Flute 4'; Swell Volume e Great Volume Full, Organ Volume Solo e
     Brilliance Full. O resto fica desligado.
-  - BROWSE (ou um clique no visor) abre a lista: Init, os presets de fábrica, os
-    do usuário (cada subpasta vira um submenu), Save, Save As, Load from File, Delete (manda para
-    a lixeira) e Open Presets Folder.
+  - BROWSE (ou um clique no visor) abre a lista: Init, os presets de fábrica (os do livro em dois
+    submenus), os do usuário (cada subpasta vira um submenu), Save, Save As, Load from File,
+    Delete (manda para a lixeira) e Open Presets Folder.
   - SAVE grava os tabs no preset do usuário atual; num preset de fábrica ou no Init, pede um nome.
     LOAD abre um arquivo de qualquer pasta.
   - Os arquivos são .fxp (programa VST 2, tipo `FPCh`), na pasta `Documentos/Lowrey Festival/Presets`.
@@ -114,8 +114,29 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
     `FxCk` (um valor por parâmetro) e recusa presets de outro plugin e bancos (.fxb).
   - Um preset guarda a registração: todos os tabs, rockers e o volume do pedal. Glide, expressão,
     master, CLEAN, afinação, layout MIDI e MIDI Learn ficam de fora (são do projeto).
-  - As 8 registrações de fábrica são sugestões, não vêm da Lowrey. Elas são a lista de programas
-    da DAW. O projeto da DAW guarda qual preset está em uso e se ele foi alterado.
+  - Os presets de fábrica são a lista de programas da DAW. O projeto da DAW guarda qual preset
+    está em uso e se ele foi alterado.
+  - Os 8 primeiros (Flutes a Chimes) são sugestões minhas, não vêm da Lowrey.
+  - Os outros 29 vêm do livro "Fun with the Lowrey Organ" (Barron Smith, Pointer System, por volta
+    de 1960):
+    - submenu "Fun with the Lowrey Organ": as 23 vozes de destaque do livro (Clarinet, Flute, String,
+      Trombone, Trumpet, Cello, Diapason, Saxophone, Oboe, French Horn, Music Box, Guitar, Harpsichord,
+      Accordion, Chimes, Celesta, Banjo, Orchestra Bells, Singing Strings, Harp, Theatre Organ,
+      Oriental, Calliope);
+    - submenu "Additional Special Effects": Steel Guitar, Gypsy Cymbalum, Marimba, Oriental Bells,
+      Piano Effect e Echo Chamber.
+  - O livro dá cada registração para três modelos antigos (Holiday, Heritage, Lincolnwood). Usei a
+    coluna do Lincolnwood, o antecessor do Festival, com quase os mesmos tabs; a do Heritage só
+    onde o Lincolnwood pede um tab que o Festival não tem (Diapason e Orchestra Bells). Trocas:
+    Geigen 8' do manual inferior vira Diapason 8' (o Heritage usa Diapason nos mesmos lugares),
+    String 8' do inferior vira Viola 8', Pedal 16'/8' vira Bourdon 16'/String Bass 8', Organ
+    Volume Full vira Solo, 8'-4' Upper to Lower vira Swell to Great. Staccato (no Calliope) não
+    existe no Festival e ficou de fora. O livro também pede jeito de tocar: Calliope com o GLIDE
+    preso a música toda, Music Box e Chimes uma oitava acima, Diapason e French Horn com as duas
+    mãos no manual inferior.
+  - O curso do David Carr Glover (Book One) traz só combinações de iniciante (Solo 8' com Clarinet,
+    Trumpet ou Flute; Melodia, Trombone ou French Horn embaixo), que já estão cobertas pelo livro
+    acima, então nenhuma virou preset.
 
 ## MIDI
 
@@ -124,7 +145,7 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - Layout alternativo (parâmetro "MIDI Layout"): um canal, abaixo de C2 vai para o pedal,
   C2..B3 para o Great, de C4 para cima para o Swell.
 - CC 11 = expressão, CC 64 = chave do Glide, CC 121 zera os dois, CC 120/123 soltam todas as notas.
-  Program Change n = preset n da lista (0..7 = fábrica, 8 em diante = presets do usuário).
+  Program Change n = preset n da lista (0..36 = fábrica, 37 em diante = presets do usuário).
 - **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, no CLEAN, em EXPRESSION ou em MASTER, depois
   "MIDI Learn" e mexa num controle ou aperte uma tecla. Vale qualquer CC (0..119) ou nota, em
   qualquer canal; o visor mostra o que foi ligado. Um controle aprendido manda no lugar do uso

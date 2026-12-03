@@ -108,6 +108,38 @@ int main (int argc, char** argv)
     // every factory preset names only real parameters, sounds, and is in the host's program list
     const auto ids = LowreyAudioProcessor::registrationParamIDs();
     if (proc.getNumPrograms() != LowreyAudioProcessor::kNumFactoryPresets) { std::printf ("FAIL program count\n"); return 1; }
+    {
+        // names are unique (the display and the host show only the name); the plugin's own 8 come
+        // first and sit at the top of the menu, the book's follow in their submenus
+        juce::StringArray names;
+        for (int n = 0; n < LowreyAudioProcessor::kNumFactoryPresets; ++n) names.addIfNotAlreadyThere (proc.getProgramName (n));
+        if (names.size() != LowreyAudioProcessor::kNumFactoryPresets) { std::printf ("FAIL two factory presets share a name\n"); return 1; }
+        const auto& list = proc.getPresetList();
+        int fun = 0, fx = 0;
+        for (int n = 0; n < LowreyAudioProcessor::kNumFactoryPresets; ++n)
+        {
+            const auto& f = list[(size_t) n].folder;
+            if ((n < 8) != f.isEmpty()) { std::printf ("FAIL factory preset %d folder \"%s\"\n", n, f.toRawUTF8()); return 1; }
+            fun += f == "Fun with the Lowrey Organ" ? 1 : 0;
+            fx += f == "Additional Special Effects" ? 1 : 0;
+        }
+        if (fun != 23 || fx != 6) { std::printf ("FAIL book presets %d + %d\n", fun, fx); return 1; }
+        // spot checks against the book (Lincolnwood column, Festival tab names)
+        auto has = [&] (const char* name, const char* id, float v)
+        {
+            for (int n = 0; n < LowreyAudioProcessor::kNumFactoryPresets; ++n)
+                if (proc.getProgramName (n) == name)
+                {
+                    const auto& r = proc.getFactoryPreset (n);
+                    const auto it = r.find (id);
+                    return it != r.end() && it->second == v;
+                }
+            return false;
+        };
+        if (! has ("Theatre Organ", "s2g_full", 1) || ! has ("Theatre Organ", "organ_vol_solo", 1) || ! has ("Clarinet", "gr_diapason8", 1)
+            || ! has ("Steel Guitar", kParamPedLevel, 1) || ! has ("Trumpet", "fx_attack_slow", 1) || ! has ("Echo Chamber", "sw_solo16", 1))
+        { std::printf ("FAIL book registrations\n"); return 1; }
+    }
     for (int n = 0; n < LowreyAudioProcessor::kNumFactoryPresets; ++n)
     {
         for (auto& [id, v] : proc.getFactoryPreset (n))
