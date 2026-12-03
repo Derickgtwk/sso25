@@ -576,6 +576,28 @@ void LowreyAudioProcessor::loadFactoryPresets()
           { { "sw_solo8", 1 }, { "sw_string8", 1 }, { "sw_solo4", 1 }, { "sw_string4", 1 },
             { "gr_solo8", 1 }, { "gr_viola8", 1 }, { "gr_voxhumana8", 1 }, { "gr_string4", 1 }, { "fx_sust_on", 1 },
             { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "vib_on", 1 }, { "vib_fast", 1 } });
+
+    // "Music of Hawaii for Lowrey Organs" (Boston Music Co. 12801, 1961; owner's photos of the book
+    // 2026-12-03). Its Lincolnwood-Festival-Coronation column gives one basic Hawaiian Guitar
+    // registration for every song (Violeta p. 26, Maunawili p. 32: the same), and page V lists
+    // three other Hawaiian combinations. All four use only Festival tabs.
+    const char* hawaiiBook = "Music of Hawaii";
+    make ("Hawaiian Guitar", hawaiiBook, // the book's basic registration
+          { { "fx_guitar", 1 }, { "gr_solo8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 },
+            { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "swell_vol_full", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
+    make ("Hawaiian Guitar & Strings", hawaiiBook, // p. V, first
+          { { "sw_solo8", 1 }, { "sw_string8", 1 }, { "sw_solo4", 1 }, { "sw_string4", 1 }, { "fx_guitar", 1 },
+            { "gr_solo8", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "gr_flute4", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
+    make ("Hawaiian Flutes", hawaiiBook, // p. V, second
+          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_solo4", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 },
+            { "gr_solo8", 1 }, { "gr_melodia8", 1 }, { "gr_solo4", 1 }, { "gr_flute4", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "swell_vol_full", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
+    make ("Hawaiian Guitar 4'", hawaiiBook, // p. V, third
+          { { "fx_guitar", 1 }, { "sw_solo4", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 },
+            { "gr_solo8", 1 }, { "gr_melodia8", 1 }, { "gr_voxhumana8", 1 }, { "gr_flute4", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
     jassert (n == kNumFactoryPresets);
 }
 

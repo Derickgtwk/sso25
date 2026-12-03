@@ -115,7 +115,7 @@ int main (int argc, char** argv)
         for (int n = 0; n < LowreyAudioProcessor::kNumFactoryPresets; ++n) names.addIfNotAlreadyThere (proc.getProgramName (n));
         if (names.size() != LowreyAudioProcessor::kNumFactoryPresets) { std::printf ("FAIL two factory presets share a name\n"); return 1; }
         const auto& list = proc.getPresetList();
-        int fun = 0, fx = 0, mine = 0, laub = 0;
+        int fun = 0, fx = 0, mine = 0, laub = 0, hawaii = 0;
         for (int n = 0; n < LowreyAudioProcessor::kNumFactoryPresets; ++n)
         {
             const auto& f = list[(size_t) n].folder;
@@ -124,9 +124,10 @@ int main (int argc, char** argv)
             fx += f == "Additional Special Effects" ? 1 : 0;
             mine += f == "Hawaiian" || f == "Home Organ Styles" ? 1 : 0;
             laub += f == "Sing Along with Mitch" ? 1 : 0;
+            hawaii += f == "Music of Hawaii" ? 1 : 0;
         }
-        if (fun != 23 || fx != 6 || mine != 8 || laub != 8)
-        { std::printf ("FAIL book presets %d + %d, mine %d, Laub %d\n", fun, fx, mine, laub); return 1; }
+        if (fun != 23 || fx != 6 || mine != 8 || laub != 8 || hawaii != 4)
+        { std::printf ("FAIL book presets %d + %d, mine %d, Laub %d, Hawaii %d\n", fun, fx, mine, laub, hawaii); return 1; }
         // spot checks against the book (Lincolnwood column, Festival tab names)
         auto has = [&] (const char* name, const char* id, float v)
         {
@@ -141,7 +142,8 @@ int main (int argc, char** argv)
         };
         if (! has ("Theatre Organ", "s2g_full", 1) || ! has ("Theatre Organ", "organ_vol_solo", 1) || ! has ("Clarinet", "gr_diapason8", 1)
             || ! has ("Steel Guitar", kParamPedLevel, 1) || ! has ("Trumpet", "fx_attack_slow", 1) || ! has ("Echo Chamber", "sw_solo16", 1)
-            || ! has ("My Buddy", "sw_cello16", 1) || ! has ("My Buddy", "ped_sust_long", 1) || ! has ("Carolina in the Morning", "gr_solo4", 1))
+            || ! has ("My Buddy", "sw_cello16", 1) || ! has ("My Buddy", "ped_sust_long", 1) || ! has ("Carolina in the Morning", "gr_solo4", 1)
+            || ! has ("Hawaiian Guitar", "swell_vol_full", 1) || ! has ("Hawaiian Guitar 4'", "gr_voxhumana8", 1))
         { std::printf ("FAIL book registrations\n"); return 1; }
     }
     for (int n = 0; n < LowreyAudioProcessor::kNumFactoryPresets; ++n)
