@@ -349,34 +349,151 @@ const juce::StringArray& LowreyAudioProcessor::registrationParamIDs()
 
 void LowreyAudioProcessor::loadFactoryPresets()
 {
-    auto make = [this] (int n, const char* name, std::initializer_list<std::pair<const char*, float>> vals)
+    int n = 0;
+    auto make = [this, &n] (const char* name, const char* folder, std::initializer_list<std::pair<const char*, float>> vals)
     {
-        auto& f = factory[(size_t) n];
+        jassert (n < kNumFactoryPresets);
+        auto& f = factory[(size_t) juce::jmin (n++, kNumFactoryPresets - 1)];
         f.name = name;
+        f.folder = folder;
         f.values.clear();
         for (auto& [id, v] : vals) f.values[id] = v;
     };
-    // The Festival has no memory pistons, so none of these come from Lowrey literature. They are
-    // starting points; the user saves their own registrations as .fxp files.
-    make (0, "Flutes",        { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 } });
-    make (1, "Full Solo",     { { "sw_flute16", 1 }, { "sw_solo16", 1 }, { "sw_trumpet8", 1 }, { "sw_string8", 1 }, { "sw_solo8", 1 },
-                                { "sw_flute4", 1 }, { "sw_solo4", 1 }, { "sw_piccolo2", 1 }, { "sw_solo2", 1 },
-                                { "gr_accomp8", 2 }, { "gr_diapason8", 1 }, { "gr_solo8", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 },
-                                { "ped_bourdon16", 1 } });
-    make (2, "Trumpet + AOC", { { "sw_trumpet8", 1 }, { "sw_solo8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "gr_melodia8", 1 },
-                                { "gr_viola8", 1 }, { "aoc_on", 1 }, { "vib_on", 1 }, { "glide_vibrato", 1 } });
-    make (3, "Vibra-Harp",    { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "fx_vibraharp", 1 }, { "fx_sust_on", 1 },
-                                { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "s2g_on", 1 }, { "s2g_full", 1 }, { "vib_on", 1 } });
-    make (4, "Theatre",       { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 },
-                                { "sw_quint513", 1 }, { "sw_tonecolor", 1 }, { "gr_accomp8", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 },
-                                { "vib_on", 1 }, { "vib_heavy", 1 }, { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 } });
-    make (5, "Hymn",          { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_string4", 1 },
-                                { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "s2g_on", 1 },
-                                { "ped_bourdon16", 1 } });
-    make (6, "Guitar",        { { "fx_guitar", 1 }, { "gr_accomp8", 1 }, { "gr_melodia8", 1 },
-                                { "ped_stringbass8", 1 }, { "ped_sust_on", 1 } });
-    make (7, "Chimes",        { { "fx_chimes", 1 }, { "sw_flute8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 },
-                                { "ped_bourdon16", 1 } });
+    // The Festival has no memory pistons, so these first 8 do not come from Lowrey literature. They
+    // are starting points; the user saves their own registrations as .fxp files.
+    make ("Flutes", "",        { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 } });
+    make ("Full Solo", "",     { { "sw_flute16", 1 }, { "sw_solo16", 1 }, { "sw_trumpet8", 1 }, { "sw_string8", 1 }, { "sw_solo8", 1 },
+                                 { "sw_flute4", 1 }, { "sw_solo4", 1 }, { "sw_piccolo2", 1 }, { "sw_solo2", 1 },
+                                 { "gr_accomp8", 2 }, { "gr_diapason8", 1 }, { "gr_solo8", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 },
+                                 { "ped_bourdon16", 1 } });
+    make ("Trumpet + AOC", "", { { "sw_trumpet8", 1 }, { "sw_solo8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "gr_melodia8", 1 },
+                                 { "gr_viola8", 1 }, { "aoc_on", 1 }, { "vib_on", 1 }, { "glide_vibrato", 1 } });
+    make ("Vibra-Harp", "",    { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "fx_vibraharp", 1 }, { "fx_sust_on", 1 },
+                                 { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "s2g_on", 1 }, { "s2g_full", 1 }, { "vib_on", 1 } });
+    make ("Theatre", "",       { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 },
+                                 { "sw_quint513", 1 }, { "sw_tonecolor", 1 }, { "gr_accomp8", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 },
+                                 { "vib_on", 1 }, { "vib_heavy", 1 }, { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 } });
+    make ("Hymn", "",          { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_string4", 1 },
+                                 { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "s2g_on", 1 },
+                                 { "ped_bourdon16", 1 } });
+    make ("Guitar", "",        { { "fx_guitar", 1 }, { "gr_accomp8", 1 }, { "gr_melodia8", 1 },
+                                 { "ped_stringbass8", 1 }, { "ped_sust_on", 1 } });
+    make ("Chimes", "",        { { "fx_chimes", 1 }, { "sw_flute8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 },
+                                 { "ped_bourdon16", 1 } });
+
+    // "Fun with the Lowrey Organ" (Barron Smith, Pointer System, c. 1960; owner's scan
+    // 2026-12-03). Each page gives a registration for three models; the Lincolnwood column is
+    // the one used here, because the Lincolnwood is the Festival's forerunner and has nearly its
+    // tabs. Where the Lincolnwood names a tab the Festival lacks, the Heritage column is used.
+    // Book to Festival:
+    //   Geigen 8' (lower)        -> Diapason 8' (the Heritage column has Diapason in the same places)
+    //   String 8' (lower)        -> Viola 8' (the Great's 8' string)
+    //   Pedal 16' / Pedal 8'     -> Pedal Bourdon 16' / Pedal String Bass 8'
+    //   Pedal Soft/Medium, Sustain On -> ped_level 0/1, Pedal Sust. On (Med.)
+    //   Manual Sustain On, Medium/Long -> Manual Sust. On, Med./Long
+    //   Organ Volume Full (Heritage: Solo) -> Organ Volume Solo
+    //   8'-4' Upper to Lower On, Soft/Loud -> Swell to Great On, Soft/Full
+    //   Staccato (Calliope)      -> no Festival tab; left out
+    // Volume tabs and Brilliance the book does not name stay at their defaults, as in the other
+    // factory presets. Printed page numbers in the comments.
+    const char* fun = "Fun with the Lowrey Organ";
+    make ("Clarinet", fun,               // p. 6, Barcarolle
+          { { "sw_solo8", 1 }, { "sw_clarinet8", 1 }, { "gr_diapason8", 1 }, { "gr_frenchhorn8", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
+    make ("Flute", fun,                  // p. 7, Cielito Lindo
+          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "gr_voxhumana8", 1 }, { "gr_viola8", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 } });
+    make ("String", fun,                 // p. 8, Merry Widow
+          { { "sw_solo8", 1 }, { "sw_string8", 1 }, { "gr_diapason8", 1 }, { "gr_voxhumana8", 1 }, { "gr_viola8", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_fast", 1 }, { "vib_heavy", 1 } });
+    make ("Trombone", fun,               // p. 9, Home on the Range
+          { { "sw_trombone16", 1 }, { "gr_trombone8", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
+    make ("Trumpet", fun,                // p. 10, Ciribiribin
+          { { "sw_solo8", 1 }, { "sw_trumpet8", 1 }, { "gr_diapason8", 1 }, { "gr_frenchhorn8", 1 }, { "fx_attack_slow", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 } });
+    make ("Cello", fun,                  // p. 11, Largo
+          { { "sw_cello16", 1 }, { "gr_diapason8", 1 }, { "gr_viola8", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
+    make ("Diapason", fun,               // p. 12, Rock of Ages; Heritage column (the Lincolnwood has an
+                                         // upper Diapason the Festival lacks); both hands on the lower
+          { { "gr_solo8", 1 }, { "gr_diapason8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
+    make ("Saxophone", fun,              // p. 12, Good Night Ladies
+          { { "sw_solo8", 1 }, { "sw_sax8", 1 }, { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 }, { "fx_attack_slow", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_fast", 1 }, { "vib_heavy", 1 } });
+    make ("Oboe", fun,                   // p. 13, Dark Eyes
+          { { "sw_solo8", 1 }, { "sw_oboe8", 1 }, { "gr_frenchhorn8", 1 }, { "gr_englishhorn8", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 } });
+    make ("French Horn", fun,            // p. 14, Bicycle Built for Two; both hands on the lower
+          { { "gr_solo8", 1 }, { "gr_frenchhorn8", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 } });
+    make ("Music Box", fun,              // p. 17, Cradle Song; melody an octave higher, light quick touch
+          { { "sw_solo8", 1 }, { "fx_musicbox", 1 }, { "gr_voxhumana8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
+    make ("Guitar (Aloha Oe)", fun,      // p. 17
+          { { "sw_solo8", 1 }, { "fx_guitar", 1 }, { "gr_voxhumana8", 1 }, { "gr_viola8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
+    make ("Harpsichord", fun,            // p. 19, Alouette
+          { { "sw_solo8", 1 }, { "fx_harpsichord", 1 }, { "gr_diapason8", 1 }, { "fx_sust_on", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
+    make ("Accordion", fun,              // p. 20, Oh, Marie
+          { { "sw_solo8", 1 }, { "fx_accordion", 1 }, { "gr_diapason8", 1 }, { "fx_attack_slow", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 } });
+    make ("Chimes (Silent Night)", fun,  // p. 21; melody an octave higher
+          { { "sw_solo8", 1 }, { "fx_chimes", 1 }, { "gr_viola8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 } });
+    make ("Celesta", fun,                // p. 22, For He's a Jolly Good Fellow
+          { { "sw_flute4", 1 }, { "gr_voxhumana8", 1 }, { "gr_viola8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 } });
+    make ("Banjo", fun,                  // p. 23, Polly Wolly Doodle; light quick touch
+          { { "sw_solo8", 1 }, { "sw_trumpet8", 1 }, { "sw_quint513", 1 }, { "gr_cornet8", 1 }, { "gr_englishhorn8", 1 }, { "fx_sust_on", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
+    make ("Orchestra Bells", fun,        // p. 24, Under the Double Eagle; Heritage upper (the
+                                         // Lincolnwood's has an upper Diapason)
+          { { "sw_flute16", 1 }, { "sw_solo4", 1 }, { "sw_flute4", 1 }, { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 },
+            { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
+    make ("Singing Strings", fun,        // p. 25, La Golondrina
+          { { "sw_solo8", 1 }, { "sw_string8", 1 }, { "sw_string4", 1 }, { "gr_voxhumana8", 1 }, { "gr_viola8", 1 },
+            { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "s2g_on", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_fast", 1 } });
+    make ("Harp", fun,                   // p. 26, Down in the Valley
+          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "gr_frenchhorn8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
+    make ("Theatre Organ", fun,          // p. 27, I've Been Working on the Railroad
+          { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "gr_melodia8", 1 }, { "gr_voxhumana8", 1 },
+            { "fx_sust_on", 1 }, { "s2g_on", 1 }, { "s2g_full", 1 }, { "organ_vol_solo", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_fast", 1 }, { "vib_heavy", 1 } });
+    make ("Oriental", fun,               // p. 28, Song of India
+          { { "sw_flute4", 1 }, { "sw_string4", 1 }, { "sw_quint513", 1 }, { "gr_frenchhorn8", 1 }, { "gr_englishhorn8", 1 },
+            { "organ_vol_solo", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
+    make ("Calliope", fun,               // p. 29, Sidewalks of New York; glide held all through
+                                         // (Staccato On has no Festival tab)
+          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "gr_melodia8", 1 }, { "organ_vol_solo", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
+
+    // "Additional Special Effects for the Lowrey Organ", p. 30 of the same book: one registration for
+    // all models. Pedal 8' Medium = Pedal String Bass 8', ped_level 1.
+    const char* fx = "Additional Special Effects";
+    make ("Steel Guitar", fx,
+          { { "sw_solo8", 1 }, { "sw_clarinet8", 1 }, { "sw_string8", 1 }, { "gr_melodia8", 1 }, { "gr_frenchhorn8", 1 },
+            { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
+    make ("Gypsy Cymbalum", fx,
+          { { "sw_solo8", 1 }, { "sw_trumpet8", 1 }, { "gr_melodia8", 1 }, { "fx_sust_on", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 } });
+    make ("Marimba", fx,                 // "wiggle chords"
+          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "fx_sust_on", 1 } });
+    make ("Oriental Bells", fx,
+          { { "sw_solo4", 1 }, { "sw_flute4", 1 }, { "sw_solo513", 1 }, { "sw_quint513", 1 }, { "gr_melodia8", 1 }, { "gr_frenchhorn8", 1 },
+            { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 } });
+    make ("Piano Effect", fx,            // both hands on the upper, light quick touch
+          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_trumpet8", 1 }, { "sw_string8", 1 }, { "sw_solo4", 1 }, { "sw_flute4", 1 },
+            { "fx_sust_on", 1 } });
+    make ("Echo Chamber", fx,
+          { { "sw_solo16", 1 }, { "sw_flute16", 1 }, { "sw_solo4", 1 }, { "sw_flute4", 1 },
+            { "gr_melodia8", 1 }, { "gr_frenchhorn8", 1 }, { "gr_viola8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_fast", 1 }, { "vib_heavy", 1 } });
+    jassert (n == kNumFactoryPresets);
 }
 
 LowreyAudioProcessor::Registration LowreyAudioProcessor::captureRegistration() const
@@ -432,7 +549,7 @@ void LowreyAudioProcessor::refreshPresetList()
 {
     presetList.clear();
     for (int i = 0; i < kNumFactoryPresets; ++i)
-        presetList.push_back ({ factory[(size_t) i].name, i, {}, {} });
+        presetList.push_back ({ factory[(size_t) i].name, i, {}, factory[(size_t) i].folder });
 
     const auto folder = getUserPresetFolder();
     if (! folder.isDirectory()) return;

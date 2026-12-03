@@ -773,12 +773,26 @@ void LowreyAudioProcessorEditor::showPresetMenu (bool fromButton)
     m.setLookAndFeel (&lnf);
     m.addItem ("Init", true, false, [safe] { if (safe != nullptr) { safe->proc.initPreset(); safe->presetDone (true, {}, {}); } });
     m.addSectionHeader ("FACTORY");
+    // factory presets from a book go in a submenu per book, in list order; the submenu holding
+    // the current preset is ticked
+    struct Book { juce::String name; juce::PopupMenu menu; bool current = false; };
+    std::vector<Book> books;
+    for (int i = 0; i < (int) list.size(); ++i)
+    {
+        const auto& e = list[(size_t) i];
+        if (e.factory < 0) continue;
+        if (e.folder.isEmpty()) { m.addItem (e.name, true, i == cur, load (i)); continue; }
+        if (books.empty() || books.back().name != e.folder) books.push_back ({ e.folder, {}, false });
+        books.back().menu.addItem (e.name, true, i == cur, load (i));
+        books.back().current = books.back().current || i == cur;
+    }
+    for (auto& b : books) m.addSubMenu (b.name, b.menu, true, nullptr, b.current);
     std::map<juce::String, juce::PopupMenu> folders;
     bool anyUser = false;
     for (int i = 0; i < (int) list.size(); ++i)
     {
         const auto& e = list[(size_t) i];
-        if (e.factory >= 0) { m.addItem (e.name, true, i == cur, load (i)); continue; }
+        if (e.factory >= 0) continue;
         if (! anyUser) { m.addSectionHeader ("USER"); anyUser = true; }
         if (e.folder.isEmpty()) m.addItem (e.name, true, i == cur, load (i));
         else folders[e.folder].addItem (e.name, true, i == cur, load (i));

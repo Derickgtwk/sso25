@@ -42,7 +42,8 @@ public:
     double getTailLengthSeconds() const override { return 3.0; }
 
     // The factory presets are the host's program list. MIDI Program Change n picks entry n of the
-    // whole preset list (factory presets first, then the user presets).
+    // whole preset list (factory presets first, then the user presets). New factory presets go at
+    // the end, because a saved project names its preset by factory index.
     int getNumPrograms() override { return kNumFactoryPresets; }
     int getCurrentProgram() override { return juce::jmax (0, current.factory); }
     void setCurrentProgram (int index) override;
@@ -58,9 +59,10 @@ public:
     // As in most plugins: one current preset, picked from a list (the factory presets, then the
     // user's .fxp files), stepped with arrows, saved and loaded as VST 2 program files (.fxp).
     // A preset holds the registration: every tab, every rocker and the pedal level.
+    // folder: the submenu of BROWSE (a user preset's subfolder, or a factory preset's book).
     using Registration = std::map<juce::String, float>; // parameter ID -> plain value
     struct PresetEntry { juce::String name; int factory = -1; juce::File file; juce::String folder; };
-    static constexpr int kNumFactoryPresets = 8;
+    static constexpr int kNumFactoryPresets = 8 + 29; // the plugin's own 8, then the book's 29
 
     // message thread only
     const std::vector<PresetEntry>& getPresetList() const noexcept { return presetList; }
@@ -147,7 +149,7 @@ private:
     static float val (const std::atomic<float>* p) noexcept { return p != nullptr ? p->load() : 0.0f; }
     static bool on (const std::atomic<float>* p) noexcept   { return val (p) > 0.5f; }
 
-    struct Factory { juce::String name; Registration values; };
+    struct Factory { juce::String name, folder; Registration values; };
     struct Current { juce::String name { "Init" }; int factory = -1; juce::File file; Registration values; };
     std::array<Factory, kNumFactoryPresets> factory;
     std::vector<PresetEntry> presetList;
