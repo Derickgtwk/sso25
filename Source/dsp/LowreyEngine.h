@@ -671,16 +671,17 @@ private:
     static constexpr float kKorenMu = 100.0f, kKorenEx = 1.4f, kKorenKg1 = 1060.0f, kKorenKp = 600.0f, kKorenKvb = 300.0f;
     // firing pac and neons (NE-23)
     static constexpr float kPacTau        = 0.0027f; // 270K x .01 uF
-    static constexpr float kNeonOffset    = 0.30f;   // pac voltage the neons need before any tone passes (estimate)
+    static constexpr float kNeonOffset    = 0.20f;   // NE-23 maintaining voltage (about 60 V) over the 320 V key line
     static constexpr float kNeonScale     = 1.0f / (1.0f - kNeonOffset);
     static constexpr float kNeonTau       = 0.0003f;
     static constexpr float kNoSustainTau  = 0.001f;  // a released line without its sustain capacitor
     // Sustain: the line runs down on its capacitor and the tone fades out as it nears the neons'
-    // voltage. Med. ends after 1.4 s and Long after 3.9 s, as before (the manual gives no times).
-    static constexpr float kSustainTauMed  = 1.16f;
-    static constexpr float kSustainTauLong = 3.24f;
+    // voltage, where the neons go out. Med. ends after 1.4 s and Long after 2.5 s (the manual gives
+    // no times; Long used to end after 3.9 s, which the owner found too slow).
+    static constexpr float kSustainTauMed  = 0.870f; // 1.4 s / ln (1 / kNeonOffset)
+    static constexpr float kSustainTauLong = 1.553f; // 2.5 s / ln (1 / kNeonOffset)
     // Swell Trem swings the buss; this depth keeps the tone's swing as it was (-3.3 dB)
-    static constexpr float kTremDepth     = 0.224f;
+    static constexpr float kTremDepth     = 0.256f;
     static float lineFor (float level) noexcept { return kNeonOffset + level * (1.0f - kNeonOffset); }
 
     // Tone levels of the firing points, relative to an upper key held down (1.0)
