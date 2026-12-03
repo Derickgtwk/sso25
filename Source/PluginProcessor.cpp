@@ -493,6 +493,43 @@ void LowreyAudioProcessor::loadFactoryPresets()
           { { "sw_solo16", 1 }, { "sw_flute16", 1 }, { "sw_solo4", 1 }, { "sw_flute4", 1 },
             { "gr_melodia8", 1 }, { "gr_frenchhorn8", 1 }, { "gr_viola8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
             { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_fast", 1 }, { "vib_heavy", 1 } });
+
+    // 8 more of my own (owner asked 2026-12-03 for presets in the spirit of the era's Lowrey
+    // songbooks, e.g. Mark Laub's Hawaiian ones, whose registrations we could not find). Not from
+    // any book. Each uses a Festival feature the book presets leave out: Glide Auto, Glide
+    // Vibrato, Swell Trem, AOC, the volume tabs. Glide itself is played (GLIDE button or CC 64).
+    const char* hawaii = "Hawaiian";
+    make ("Hawaiian Steel", hawaii,      // press GLIDE as each note starts: Auto slides it up into pitch
+          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "fx_guitar", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "vib_on", 1 }, { "vib_heavy", 1 }, { "glide_auto", 1 }, { "gr_voxhumana8", 1 }, { "gr_viola8", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
+    make ("Ukulele Strum", hawaii,       // Swell Trem at the fast rate, without pitch vibrato, as a strum
+          { { "sw_flute4", 1 }, { "sw_string4", 1 }, { "fx_harpsichord", 1 }, { "fx_sust_on", 1 }, { "swell_trem", 1 }, { "vib_fast", 1 },
+            { "gr_melodia8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
+    make ("Hawaiian Vibes", hawaii,
+          { { "sw_solo4", 1 }, { "sw_flute4", 1 }, { "fx_vibraharp", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "vib_on", 1 }, { "vib_heavy", 1 }, { "gr_accomp8", 1 }, { "gr_voxhumana8", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
+    const char* styles = "Home Organ Styles";
+    make ("Moonlight Reeds (AOC)", styles, // clarinet lead over saxes: AOC voices the lower chord under the melody
+          { { "sw_solo8", 1 }, { "sw_clarinet8", 1 }, { "sw_sax8", 1 }, { "aoc_on", 1 }, { "vib_on", 1 },
+            { "gr_melodia8", 1 }, { "gr_frenchhorn8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
+    make ("Musette", styles,             // fast light vibrato for the beating reeds of a musette accordion
+          { { "sw_solo8", 1 }, { "fx_accordion", 1 }, { "sw_flute4", 1 }, { "fx_attack_slow", 1 }, { "vib_on", 1 }, { "vib_fast", 1 },
+            { "gr_accomp8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 } });
+    make ("Flute, Delayed Vibrato", styles, // Glide Vibrato + Auto: press GLIDE with a note, it starts straight and the vibrato blooms
+          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 },
+            { "glide_vibrato", 1 }, { "glide_auto", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
+    make ("Bagpipes", styles,            // hold a drone (A and E) on the lower and the pedal
+          { { "sw_oboe8", 1 }, { "sw_quint513", 1 }, { "sw_tonecolor", 1 }, { "brilliance_full", 1 },
+            { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 1 } });
+    make ("Full Organ", styles,
+          { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_trumpet8", 1 }, { "sw_flute4", 1 },
+            { "sw_string4", 1 }, { "sw_piccolo2", 1 }, { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "gr_cornet8", 1 },
+            { "gr_flute4", 1 }, { "gr_string4", 1 }, { "s2g_on", 1 }, { "s2g_full", 1 }, { "swell_vol_full", 1 },
+            { "great_vol_full", 1 }, { "organ_vol_solo", 1 }, { "brilliance_full", 1 },
+            { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 2 } });
     jassert (n == kNumFactoryPresets);
 }
 

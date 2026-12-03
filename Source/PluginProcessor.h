@@ -62,7 +62,7 @@ public:
     // folder: the submenu of BROWSE (a user preset's subfolder, or a factory preset's book).
     using Registration = std::map<juce::String, float>; // parameter ID -> plain value
     struct PresetEntry { juce::String name; int factory = -1; juce::File file; juce::String folder; };
-    static constexpr int kNumFactoryPresets = 8 + 29; // the plugin's own 8, then the book's 29
+    static constexpr int kNumFactoryPresets = 8 + 29 + 8; // the plugin's own 8, the book's 29, 8 more of mine
 
     // message thread only
     const std::vector<PresetEntry>& getPresetList() const noexcept { return presetList; }

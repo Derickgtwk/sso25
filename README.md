@@ -98,14 +98,14 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - O Festival não tem memórias de registração: o manual e as fotos não mostram nenhum pistão de
   preset. O bloco PRESETS é um acréscimo do plugin e segue o modelo da maioria dos plugins:
   - O visor mostra o nome do preset atual, com `*` quando algum tab mudou depois de carregar ou
-    salvar, e à direita onde ele está na lista (FACTORY 3/37, USER 40/42).
+    salvar, e à direita onde ele está na lista (FACTORY 3/45, USER 48/50).
   - ◄ e ► passam para o preset anterior ou o seguinte (também as setas do teclado). A lista dá a
-    volta: primeiro os 37 de fábrica, depois os do usuário.
+    volta: primeiro os 45 de fábrica, depois os do usuário.
   - O plugin abre no Init: no Swell Flute 16', Flute 8', Piccolo 2', Quint 5 1/3' e Tone Color;
     no Great Melodia 8' e Flute 4'; Swell Volume e Great Volume Full, Organ Volume Solo e
     Brilliance Full. O resto fica desligado.
-  - BROWSE (ou um clique no visor) abre a lista: Init, os presets de fábrica (os do livro em dois
-    submenus), os do usuário (cada subpasta vira um submenu), Save, Save As, Load from File,
+  - BROWSE (ou um clique no visor) abre a lista: Init, os presets de fábrica (os do livro e os
+    extras em submenus), os do usuário (cada subpasta vira um submenu), Save, Save As, Load from File,
     Delete (manda para a lixeira) e Open Presets Folder.
   - SAVE grava os tabs no preset do usuário atual; num preset de fábrica ou no Init, pede um nome.
     LOAD abre um arquivo de qualquer pasta.
@@ -137,6 +137,18 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   - O curso do David Carr Glover (Book One) traz só combinações de iniciante (Solo 8' com Clarinet,
     Trumpet ou Flute; Melodia, Trombone ou French Horn embaixo), que já estão cobertas pelo livro
     acima, então nenhuma virou preset.
+  - Os 8 últimos são meus de novo, no espírito dos songbooks da época (os do Mark Laub, inclusive
+    o havaiano, não estão na internet, então nada aqui vem deles). Cada um usa um recurso do
+    Festival que os presets do livro não usam:
+    - submenu "Hawaiian": Hawaiian Steel (Glide Auto: aperte o GLIDE quando a nota começa e ela
+      sobe deslizando até a afinação), Ukulele Strum (Swell Trem rápido, sem vibrato de afinação,
+      como batida) e Hawaiian Vibes (Vibra-Harp com Flute 4');
+    - submenu "Home Organ Styles": Moonlight Reeds (AOC: clarinete na frente dos saxes, com o
+      acorde da mão esquerda), Musette (Accordion com vibrato rápido e leve), Flute, Delayed
+      Vibrato (Glide Vibrato + Auto: aperte o GLIDE com a nota, ela começa reta e o vibrato vem
+      depois), Bagpipes (segure um bordão de Lá e Mi embaixo e no pedal) e Full Organ (tudo cheio,
+      com os tabs de volume no máximo).
+    - O GLIDE é o botão do painel ou o CC 64 (pedal de sustain do teclado MIDI).
 
 ## MIDI
 
@@ -145,7 +157,7 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - Layout alternativo (parâmetro "MIDI Layout"): um canal, abaixo de C2 vai para o pedal,
   C2..B3 para o Great, de C4 para cima para o Swell.
 - CC 11 = expressão, CC 64 = chave do Glide, CC 121 zera os dois, CC 120/123 soltam todas as notas.
-  Program Change n = preset n da lista (0..36 = fábrica, 37 em diante = presets do usuário).
+  Program Change n = preset n da lista (0..44 = fábrica, 45 em diante = presets do usuário).
 - **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, no CLEAN, em EXPRESSION ou em MASTER, depois
   "MIDI Learn" e mexa num controle ou aperte uma tecla. Vale qualquer CC (0..119) ou nota, em
   qualquer canal; o visor mostra o que foi ligado. Um controle aprendido manda no lugar do uso
