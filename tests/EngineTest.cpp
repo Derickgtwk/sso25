@@ -405,6 +405,30 @@ int main (int argc, char** argv)
         }
     }
 
+    // ------------------------------------------------ Clean: the power amp without saturation
+    {
+        auto render = [] (std::initializer_list<int> voices, bool clean)
+        {
+            Engine e; e.prepare (SR); Settings st; for (int v : voices) st.voice[v] = 1.0f;
+            st.clean = clean; st.master = 1.0f; e.setSettings (st);
+            for (int k = 0; k < 61; k += 2) e.noteOn (Engine::kUpper, k);
+            std::vector<float> x ((size_t) (0.5 * SR)); e.render (x.data(), (int) x.size());
+            return x;
+        };
+        const auto a = render ({ 2, 8, 10 }, true), b = render ({ 5, 6, 12 }, true), ab = render ({ 2, 8, 10, 5, 6, 12 }, true);
+        const auto abSat = render ({ 2, 8, 10, 5, 6, 12 }, false);
+        double err = 0, peakClean = 0, peakSat = 0;
+        for (size_t i = (size_t) (0.25 * SR); i < ab.size(); ++i) // after the switch's crossfade from the default
+        {
+            err = std::max (err, (double) std::fabs (ab[i] - (a[i] + b[i])));
+            peakClean = std::max (peakClean, (double) std::fabs (ab[i]));
+            peakSat = std::max (peakSat, (double) std::fabs (abSat[i]));
+        }
+        std::printf ("info: 31 keys, 6 tabs: peak %.3f clean, %.3f with saturation\n", peakClean, peakSat);
+        CHECK (err < 1.0e-4 * peakClean, "Clean output is linear: two registrations add up (max error %.2g of a %.1f peak)", err, peakClean);
+        CHECK (peakSat < 1.0 / 1.3 + 1.0e-4 && peakClean > peakSat * 1.1, "the saturation limits the peak; Clean does not");
+    }
+
     // ------------------------------------------------ full polyphony cost
     {
         Engine e; e.prepare (SR);

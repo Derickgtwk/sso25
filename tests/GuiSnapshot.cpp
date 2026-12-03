@@ -159,8 +159,24 @@ int main (int argc, char** argv)
             || proc.getPresetIndex() != LowreyAudioProcessor::kNumFactoryPresets)
         { std::printf ("FAIL user preset not listed\n"); return 1; }
 
+        // Init (owner, 2026-12-03): Swell flutes but the 4', Quint + Tone Color, Great Melodia + Flute 4',
+        // volume tabs Full / Solo, Brilliance Full
+        auto isInit = [] (LowreyAudioProcessor& pr)
+        {
+            auto pl = [&pr] (const char* id) { auto* p = pr.apvts.getParameter (id); return p->convertFrom0to1 (p->getValue()); };
+            for (auto* id : { "sw_flute16", "sw_flute8", "sw_piccolo2", "sw_quint513", "sw_tonecolor", "gr_melodia8", "gr_flute4",
+                              "swell_vol_full", "great_vol_full", "organ_vol_solo", "brilliance_full" })
+                if (pl (id) != 1.0f) return false;
+            for (auto* id : { "sw_flute4", "sw_trumpet8", "sw_solo8", "gr_diapason8", "vib_on", "aoc_on", "ped_bourdon16" })
+                if (pl (id) != 0.0f) return false;
+            return pl (kParamPedLevel) == 1.0f && pl (kParamClean) == 0.0f;
+        };
         proc.initPreset();
-        if (plain ("sw_flute8") != 0.0f || plain ("sw_trumpet8") != 0.0f || plain (kParamPedLevel) != 1.0f) { std::printf ("FAIL init\n"); return 1; }
+        if (! isInit (proc) || proc.isPresetModified() || proc.getPresetName() != "Init") { std::printf ("FAIL init\n"); return 1; }
+        {
+            LowreyAudioProcessor fresh; // a new instance starts on Init, unmodified
+            if (! isInit (fresh) || fresh.isPresetModified() || fresh.getPresetName() != "Init") { std::printf ("FAIL new instance is not Init\n"); return 1; }
+        }
         if (! proc.loadPresetFile (file, error) || plain ("sw_flute8") != 1.0f || plain ("sw_trumpet8") != 1.0f
             || plain ("aoc_on") != 1.0f || proc.isPresetModified())
         { std::printf ("FAIL load fxp: %s\n", error.toRawUTF8()); return 1; }
@@ -231,7 +247,8 @@ int main (int argc, char** argv)
     {
         // grouped by section, in the same order and with the same IDs as before the groups
         juce::StringArray expected = LowreyAudioProcessor::registrationParamIDs();
-        for (auto* id : { kParamGlide, kParamExpression, kParamMaster, kParamTune, kParamMidiLayout }) expected.add (id);
+        // new parameters are only ever added at the end (Clean, 2026-12-03)
+        for (auto* id : { kParamGlide, kParamExpression, kParamMaster, kParamTune, kParamMidiLayout, kParamClean }) expected.add (id);
         juce::StringArray actual;
         for (auto* prm : proc.getParameters())
             if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm)) actual.add (r->getParameterID());
@@ -247,6 +264,7 @@ int main (int argc, char** argv)
     // ---------------------------------------------------------------- MIDI learn
     {
         LowreyAudioProcessor p;
+        p.applyRegistration ({}); // every tab off, not the Init registration
         p.prepareToPlay (48000.0, 512);
         auto run = [&p] (std::initializer_list<juce::MidiMessage> msgs)
         {
@@ -310,6 +328,7 @@ int main (int argc, char** argv)
     // ---------------------------------------------------------------- editor: right-click and the DAW's parameter lookup
     {
         LowreyAudioProcessor p;
+        p.applyRegistration ({}); // every tab off, not the Init registration
         p.prepareToPlay (48000.0, 512);
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
         auto* le = dynamic_cast<LowreyAudioProcessorEditor*> (ed.get());

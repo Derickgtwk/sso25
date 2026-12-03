@@ -57,6 +57,9 @@ public:
     std::function<void()> onPress, onRelease;
     std::function<void()> onMenu;          // if set, a right-click opens it instead of pressing
 
+    // a latching piston (CLEAN) stays pressed in, with its legend lit, while its switch is on
+    void setLatched (bool l) { if (l != latched) { latched = l; repaint(); } }
+
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent& e) override
     {
@@ -70,6 +73,7 @@ private:
     juce::String text;
     Style style;
     bool menuClick = false;
+    bool latched = false;
 };
 
 // A slider whose right-click opens the parameter menu instead of moving it.
@@ -174,6 +178,7 @@ private:
     Piston loadButton   { "LOAD", Piston::Black };
     Piston glideButton  { "GLIDE", Piston::Black };
     Piston sizeButton   { "SIZE", Piston::Black };
+    Piston cleanButton  { "CLEAN", Piston::Black };
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::String lcdMessage;

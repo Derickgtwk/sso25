@@ -90,6 +90,7 @@ struct Settings
     int pedLevel = 1; // 0 soft, 1 med, 2 full
     float tuneCents = 0.0f;
     float master = 0.7f;
+    bool clean = false; // power amp without saturation (owner, 2026-12-03)
 };
 
 class Engine
@@ -161,6 +162,7 @@ public:
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
+        cleanMix = settings.clean ? 1.0f : 0.0f;
         expression = expressionTarget;
         firingDirty = true;
     }
@@ -372,7 +374,11 @@ public:
             x *= eGain;
 
             x = dcHP.hp (x);
-            x = std::tanh (x * 1.3f) * (1.0f / 1.3f);
+            // power amp: a soft clip (a generic tanh, not a model of the Dwg. 7 circuit). Clean
+            // switches it off, crossfading so the switch does not click.
+            cleanMix += ((settings.clean ? 1.0f : 0.0f) - cleanMix) * cSlow;
+            const float sat = std::tanh (x * 1.3f) * (1.0f / 1.3f);
+            x = sat + (x - sat) * cleanMix;
             out[n] = x * settings.master;
         }
     }
@@ -653,6 +659,7 @@ private:
 
     OnePole brillianceLP, bassLP, dcHP;
     float brillianceMix = 0.0f;
+    float cleanMix = 0.0f;
     float expression = 1.0f, expressionTarget = 1.0f;
 
     float cDirectAtk = 0, cDirectRel = 0, cFire = 0, cRel = 0, cAttackRec = 0, cSmooth = 0, cSlow = 0;

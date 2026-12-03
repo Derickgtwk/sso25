@@ -435,11 +435,12 @@ void Piston::paint (juce::Graphics& g)
 {
     auto b = getLocalBounds().toFloat().reduced (2.0f);
     b.removeFromBottom (2.0f);
-    const bool down = isMouseButtonDown();
+    const bool down = isMouseButtonDown() || latched;
 
     juce::Colour base = sc::ivory, ink = sc::inkGreat;
     if (style == Bordo) { base = sc::bordo; ink = sc::inkLight; }
     if (style == Black) { base = sc::black.brighter (0.08f); ink = sc::inkLight; }
+    if (latched) ink = juce::Colour (0xfff2b45a); // lit legend
 
     // bezel the piston sits in
     g.setColour (juce::Colours::black);
@@ -494,6 +495,11 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     glideButton.onMenu    = [this] { showParamMenu (kParamGlide); };
     glideButton.setTooltip ("Glide switch (toe switch): hold to bend the pitch. Also MIDI CC 64. Right-click: MIDI Learn.");
     surface.addAndMakeVisible (glideButton);
+
+    cleanButton.onPress = [this] { setPlain (kParamClean, getPlain (kParamClean) > 0.5f ? 0.0f : 1.0f); };
+    cleanButton.onMenu  = [this] { showParamMenu (kParamClean); };
+    cleanButton.setTooltip ("Clean: switches off the saturation of the power amp, so full volume stays undistorted. Right-click: MIDI Learn.");
+    surface.addAndMakeVisible (cleanButton);
 
     sizeButton.onPress = [this] { showSizeMenu(); };
     sizeButton.setTooltip ("Console size. You can also drag the lower right corner, or use Ctrl/Cmd + and -.");
@@ -703,6 +709,7 @@ int LowreyAudioProcessorEditor::getControlParameterIndex (juce::Component& c)
         if (comp == &expressionSlider) return proc.paramIndex (kParamExpression);
         if (comp == &masterKnob)       return proc.paramIndex (kParamMaster);
         if (comp == &glideButton)      return proc.paramIndex (kParamGlide);
+        if (comp == &cleanButton)      return proc.paramIndex (kParamClean);
     }
     return -1;
 }
@@ -764,7 +771,7 @@ void LowreyAudioProcessorEditor::showPresetMenu (bool fromButton)
 
     juce::PopupMenu m;
     m.setLookAndFeel (&lnf);
-    m.addItem ("Init (all tabs off)", true, false, [safe] { if (safe != nullptr) { safe->proc.initPreset(); safe->presetDone (true, {}, {}); } });
+    m.addItem ("Init", true, false, [safe] { if (safe != nullptr) { safe->proc.initPreset(); safe->presetDone (true, {}, {}); } });
     m.addSectionHeader ("FACTORY");
     std::map<juce::String, juce::PopupMenu> folders;
     bool anyUser = false;
@@ -1072,10 +1079,12 @@ void LowreyAudioProcessorEditor::layout()
     // brand bar: size, glide switch, expression, master
     auto bar = brandArea.reduced (2, 4);
     bar.removeFromLeft (240);
-    auto right = bar.removeFromRight (600);
+    auto right = bar.removeFromRight (676);
     masterKnob.setBounds (right.removeFromRight (120).withSizeKeepingCentre (120, 24));
     masterLabel = right.removeFromRight (62);
     right.removeFromRight (16);
+    cleanButton.setBounds (right.removeFromRight (64).withSizeKeepingCentre (64, 30));
+    right.removeFromRight (12);
     expressionSlider.setBounds (right.removeFromRight (170).withSizeKeepingCentre (170, 24));
     expressionLabel = right.removeFromRight (90);
     right.removeFromRight (16);
@@ -1163,6 +1172,8 @@ void LowreyAudioProcessorEditor::timerCallback()
     }
     else if (showingLearn) { showLcdMessage ({}); showingLearn = false; } // cancelled
     if (lcdMessageUntil != 0 && juce::Time::getMillisecondCounter() > lcdMessageUntil) showLcdMessage ({});
+
+    cleanButton.setLatched (getPlain (kParamClean) > 0.5f);
 
     for (auto& t : tabs)
     {
