@@ -98,9 +98,9 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - O Festival não tem memórias de registração: o manual e as fotos não mostram nenhum pistão de
   preset. O bloco PRESETS é um acréscimo do plugin e segue o modelo da maioria dos plugins:
   - O visor mostra o nome do preset atual, com `*` quando algum tab mudou depois de carregar ou
-    salvar, e à direita onde ele está na lista (FACTORY 3/57, USER 60/62).
+    salvar, e à direita onde ele está na lista (FACTORY 3/63, USER 66/68).
   - ◄ e ► passam para o preset anterior ou o seguinte (também as setas do teclado). A lista dá a
-    volta: primeiro os 57 de fábrica, depois os do usuário.
+    volta: primeiro os 63 de fábrica, depois os do usuário.
   - O plugin abre no Init: no Swell Flute 16', Flute 8', Piccolo 2', Quint 5 1/3' e Tone Color;
     no Great Melodia 8' e Flute 4'; Swell Volume e Great Volume Full, Organ Volume Solo e
     Brilliance Full. O resto fica desligado.
@@ -167,6 +167,19 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
     registração básica que o livro dá para todas as músicas: Guitar no Swell, Swell Volume Full) e
     as três outras combinações havaianas da página V (Hawaiian Guitar & Strings, Hawaiian Flutes,
     Hawaiian Guitar 4').
+  - Os 6 últimos vêm de dois livros com colunas Holiday, Heritage e Lincolnwood (fotos de páginas),
+    lidos da coluna do Lincolnwood com as mesmas trocas do "Fun with the Lowrey Organ":
+    - submenu "Melody Masterpieces" (arranjos de Mark Laub, Elkan-Vogel, 1959): Melodie
+      (Tchaikovsky), Polonaise (Chopin) e Clair de Lune (Debussy);
+    - submenu "Famous Song Hits" (Famous Song Hits for the Lowrey Organ, Album One): Cocktails for
+      Two, To Each His Own e Out of Nowhere.
+    - Das 16 páginas, 10 repetem um preset que já existe, igual ou quase, e ficaram de fora: Theme
+      from Unfinished Symphony (cordas, como Singing Strings), Polovetzian Dances (Flute 16' e 4',
+      como Out of Nowhere), Blue Hawaii (Guitar, como Guitar (Aloha Oe) e Hawaiian Guitar), June in
+      January (Solo 8' e Flute 8' em cima, como Clair de Lune), Penthouse Serenade (quase Cocktails
+      for Two), I Wish I Didn't Love You So (Trombone 16', como Trombone), One Dozen Roses (como
+      Orchestra Bells), Tangerine (quase Trumpet), Beyond the Blue Horizon (To Each His Own sem o
+      manual inferior) e Twilight on the Trail (o mesmo Swell do Banjo).
 
 ## MIDI
 
@@ -175,7 +188,7 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
 - Layout alternativo (parâmetro "MIDI Layout"): um canal, abaixo de C2 vai para o pedal,
   C2..B3 para o Great, de C4 para cima para o Swell.
 - CC 11 = expressão, CC 64 = chave do Glide, CC 121 zera os dois, CC 120/123 soltam todas as notas.
-  Program Change n = preset n da lista (0..56 = fábrica, 57 em diante = presets do usuário).
+  Program Change n = preset n da lista (0..62 = fábrica, 63 em diante = presets do usuário).
 - **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, no CLEAN, em EXPRESSION ou em MASTER, depois
   "MIDI Learn" e mexa num controle ou aperte uma tecla. Vale qualquer CC (0..119) ou nota, em
   qualquer canal; o visor mostra o que foi ligado. Um controle aprendido manda no lugar do uso

@@ -598,6 +598,33 @@ void LowreyAudioProcessor::loadFactoryPresets()
           { { "fx_guitar", 1 }, { "sw_solo4", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 },
             { "gr_solo8", 1 }, { "gr_melodia8", 1 }, { "gr_voxhumana8", 1 }, { "gr_flute4", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
             { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
+
+    // Two more books from the owner's photos (2026-12-03), with Holiday / Heritage / Lincolnwood
+    // columns, read from the Lincolnwood one with the same mapping as Fun with the Lowrey Organ.
+    // Pages whose registration repeats a preset above were left out (see the README).
+    // "Melody Masterpieces" (arranged by Mark Laub, Elkan-Vogel 1959), light classics:
+    const char* masterpieces = "Melody Masterpieces";
+    make ("Melodie", masterpieces, // p. 3, Tchaikovsky Op. 42 No. 3
+          { { "sw_flute16", 1 }, { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "gr_solo8", 1 }, { "gr_melodia8", 1 },
+            { "fx_sust_on", 1 }, { "s2g_on", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
+    make ("Polonaise", masterpieces, // p. 5, Chopin
+          { { "sw_trombone16", 1 }, { "sw_solo8", 1 }, { "sw_trumpet8", 1 }, { "gr_solo8", 1 }, { "gr_trombone8", 1 }, { "gr_frenchhorn8", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_fast", 1 }, { "vib_heavy", 1 } });
+    make ("Clair de Lune", masterpieces, // p. 7, Debussy
+          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "gr_melodia8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "organ_vol_solo", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
+    // "Famous Song Hits for the Lowrey Organ" (Famous Music standards, Album One):
+    const char* famous = "Famous Song Hits";
+    make ("Cocktails for Two", famous, // p. 6 (Penthouse Serenade, p. 10, is nearly the same)
+          { { "sw_solo8", 1 }, { "sw_clarinet8", 1 }, { "gr_solo8", 1 }, { "gr_melodia8", 1 }, { "gr_trombone8", 1 }, { "fx_attack_slow", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 } });
+    make ("To Each His Own", famous, // p. 8 (Beyond the Blue Horizon, p. 20, is the same without the lower)
+          { { "sw_solo8", 1 }, { "fx_vibraharp", 1 }, { "gr_melodia8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "organ_vol_solo", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
+    make ("Out of Nowhere", famous, // p. 16
+          { { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "gr_solo8", 1 }, { "gr_melodia8", 1 }, { "organ_vol_solo", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 } });
     jassert (n == kNumFactoryPresets);
 }
 
