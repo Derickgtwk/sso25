@@ -530,6 +530,52 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { "gr_flute4", 1 }, { "gr_string4", 1 }, { "s2g_on", 1 }, { "s2g_full", 1 }, { "swell_vol_full", 1 },
             { "great_vol_full", 1 }, { "organ_vol_solo", 1 }, { "brilliance_full", 1 },
             { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 2 } });
+
+    // "Sing Along with Mitch at the Lowrey Organ" (Remick Music, 1961; arranged by Jimmy Carroll,
+    // registrations by Mark Laub; owner's scan 2026-12-03). Each song has its own FESTIVAL-CORONATION
+    // column, so these are Laub's registrations for this organ, tab for tab. The column also names
+    // three tabs only the bigger Coronation has (Swell Geigen 8', Twelfth 2-2/3', Swell to Pedal);
+    // a Festival player skips them, and so do these presets. Pedal "Sustain on Medium/Long" is the
+    // Festival's own Pedal Sust. rocker; "Sustain on Full" (My Buddy) is read as Long. Of the 12
+    // songs, 4 repeat another's registration or nearly so and are left out: Let the Rest of the World
+    // Go By (= Till We Meet Again), By the Light of the Silvery Moon and There's a Long, Long Trail
+    // (~ If You Were the Only Girl), She Wore a Yellow Ribbon (~ Sweet Adeline). Printed pages.
+    const char* mitch = "Sing Along with Mitch";
+    make ("Carolina in the Morning", mitch, // p. 2, crisply rhythmic
+          { { "sw_solo8", 1 }, { "sw_trumpet8", 1 }, { "sw_sax8", 1 }, { "sw_piccolo2", 1 },
+            { "gr_solo8", 1 }, { "gr_frenchhorn8", 1 }, { "gr_solo4", 1 }, { "gr_flute4", 1 },
+            { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "vib_on", 1 }, { "vib_fast", 1 }, { "vib_heavy", 1 } });
+    make ("Till We Meet Again", mitch,   // p. 5, slowly (also p. 31, Let the Rest of the World Go By)
+          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_solo4", 1 }, { "sw_flute4", 1 },
+            { "gr_solo8", 1 }, { "gr_melodia8", 1 }, { "gr_diapason8", 1 }, { "gr_frenchhorn8", 1 }, { "gr_flute4", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 } });
+    make ("Pretty Baby", mitch,          // p. 8, very deliberately
+          { { "sw_trombone16", 1 }, { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_trumpet8", 1 }, { "sw_solo4", 1 }, { "sw_flute4", 1 },
+            { "sw_piccolo2", 1 }, { "gr_solo8", 1 }, { "gr_diapason8", 1 }, { "gr_trombone8", 1 }, { "gr_frenchhorn8", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 1 } });
+    make ("If You Were the Only Girl", mitch, // p. 14, slow waltz
+          { { "sw_flute16", 1 }, { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_solo4", 1 }, { "sw_flute4", 1 }, { "sw_solo2", 1 },
+            { "sw_piccolo2", 1 }, { "gr_solo8", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "gr_voxhumana8", 1 },
+            { "gr_solo4", 1 }, { "gr_flute4", 1 }, { "gr_string4", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 },
+            { "vib_on", 1 }, { "vib_fast", 1 }, { "vib_heavy", 1 } });
+    make ("Don't Fence Me In", mitch,    // p. 18, moderate shuffle
+          { { "sw_solo8", 1 }, { "sw_trumpet8", 1 }, { "sw_sax8", 1 },
+            { "gr_solo8", 1 }, { "gr_frenchhorn8", 1 }, { "gr_solo4", 1 }, { "gr_flute4", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 } });
+    make ("Sweet Adeline", mitch,        // p. 25, a cappella, tempo rubato
+          { { "sw_solo16", 1 }, { "sw_flute16", 1 }, { "sw_solo2", 1 }, { "sw_piccolo2", 1 },
+            { "gr_solo8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "vib_on", 1 } });
+    make ("My Buddy", mitch,             // p. 26, very slowly ("Taps")
+          { { "sw_solo16", 1 }, { "sw_cello16", 1 }, { "sw_flute8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 },
+            { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "ped_sust_long", 1 },
+            { "vib_on", 1 }, { "vib_heavy", 1 } });
+    make ("When Irish Eyes Are Smiling", mitch, // p. 28, moderate, expressive waltz
+          { { "sw_solo8", 1 }, { "sw_string8", 1 }, { "sw_solo4", 1 }, { "sw_string4", 1 },
+            { "gr_solo8", 1 }, { "gr_viola8", 1 }, { "gr_voxhumana8", 1 }, { "gr_string4", 1 }, { "fx_sust_on", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "vib_on", 1 }, { "vib_fast", 1 } });
     jassert (n == kNumFactoryPresets);
 }
 
