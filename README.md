@@ -51,7 +51,9 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
   esse arquivo.
 - **Quality control chassis** (um por manual): os filtros de flauta acima, os 8
   filtros de triodo (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, RC sem ressonância) e o
-  amplificador "string doubler". Só as bobinas DBLR são sintonizadas.
+  amplificador "string doubler". Só as bobinas DBLR são sintonizadas. No órgão os grupos de flauta
+  entram nesses mesmos 8 filtros (Dwg. 5), então um filtro de triodo é igual ao filtro de flauta
+  da mesma frequência (4 polos). Com o mesmo filtro, a flauta e uma palheta ficam em fase e somam.
   Cada tab só define ganhos de roteamento para essa rede (`Source/dsp/Voicing.h`).
 - **Tabs Solo** não têm som próprio: cada um sobe 8 dB a família de tabs do seu grupo (Swell 16',
   8', 4', 2', mutações; Great 8', 4'). **Tone Color** só soa com o Quint 5 1/3' ligado.

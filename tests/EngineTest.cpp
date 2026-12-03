@@ -384,6 +384,26 @@ int main (int argc, char** argv)
         CHECK (k.sustOn && k.sustLong && k.vibOn && k.vibHeavy && ! k.vibFast, "Vibra-Harp switches on Vib slow/heavy and long sustain");
     }
 
+    // ------------------------------------------------ a flute and a reed on the same triode filter add up
+    {
+        // the flute groups feed the same eight triode filters as the reeds (Dwg. 5), so adding
+        // Flute 8' to a reed must make it louder, not cancel its fundamentals
+        auto level = [] (std::initializer_list<int> voices)
+        {
+            Engine e; e.prepare (SR); Settings st; for (int v : voices) st.voice[v] = 1.0f; e.setSettings (st);
+            for (int k : { 12, 16, 19, 31, 36, 40, 43 }) e.noteOn (Engine::kUpper, k);
+            std::vector<float> x ((size_t) (1.5 * SR)); e.render (x.data(), (int) x.size());
+            double a = 0; for (size_t i = (size_t) (0.5 * SR); i < x.size(); ++i) a += (double) x[i] * x[i];
+            return 10.0 * std::log10 (a / (double) (x.size() - (size_t) (0.5 * SR)));
+        };
+        for (int reed : { 8, 9 }) // Trumpet, Saxophone 8' (Oboe is on the 1700 filter, which no flute group uses)
+        {
+            const double alone = level ({ reed }), withFlute = level ({ reed, 5 });
+            std::printf ("info: Swell voice %d alone %.1f dB, with Flute 8' %.1f dB\n", reed, alone, withFlute);
+            CHECK (withFlute > alone + 0.3, "adding Flute 8' makes Swell voice %d louder (%+.1f dB)", reed, withFlute - alone);
+        }
+    }
+
     // ------------------------------------------------ full polyphony cost
     {
         Engine e; e.prepare (SR);

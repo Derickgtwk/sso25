@@ -397,8 +397,11 @@ private:
                     fl1[f][i].set (fg.fc, fg.q1, sr);
                     fl2[f][i].set (fg.fc, fg.q2, sr);
                 }
-            // triode tone filters are RC networks: no resonance (Q 0.5 = two real poles)
-            for (int i = 0; i < kNumFormants; ++i) form1[i].set (kFormantHz[i], 0.5, sr);
+            // Triode tone filters. In the organ the flute collector groups feed these same eight
+            // filters (service text p.314, Dwg. 5), so a triode filter is the same RC network as the
+            // flute group filter of that frequency: four real poles (two stages at Q 0.5), no
+            // resonance. Same filter, same phase, so a flute and a reed on one filter add up.
+            for (int i = 0; i < kNumFormants; ++i) { form1[i].set (kFormantHz[i], 0.5, sr); form2[i].set (kFormantHz[i], 0.5, sr); }
             strHP.setLP (90.0, sr);
             strLP.setLP (7000.0, sr);
         }
@@ -407,6 +410,7 @@ private:
             for (auto& row : fl1) for (auto& f : row) f.reset();
             for (auto& row : fl2) for (auto& f : row) f.reset();
             for (auto& f : form1) f.reset();
+            for (auto& f : form2) f.reset();
             strHP.reset(); strLP.reset();
             clearInputs();
         }
@@ -435,9 +439,14 @@ private:
                 }
             for (int i = 0; i < kNumFormants; ++i)
             {
-                SVF& f = form1[i];
-                if (std::fabs (form[i]) < kSilent && std::fabs (f.ic1) + std::fabs (f.ic2) < 1.0e-7f) { f.reset(); continue; }
-                y += f.lp (form[i]);
+                SVF& a = form1[i];
+                SVF& b = form2[i];
+                if (std::fabs (form[i]) < kSilent && std::fabs (a.ic1) + std::fabs (a.ic2) + std::fabs (b.ic1) + std::fabs (b.ic2) < 1.0e-7f)
+                {
+                    a.reset(); b.reset();
+                    continue;
+                }
+                y += b.lp (a.lp (form[i]));
             }
             y += strLP.lp (strHP.hp (str));
             return y;
@@ -445,7 +454,7 @@ private:
 
         static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
         float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f;
-        SVF fl1[kNumFootages][kMaxFluteGroups], fl2[kNumFootages][kMaxFluteGroups], form1[kNumFormants];
+        SVF fl1[kNumFootages][kMaxFluteGroups], fl2[kNumFootages][kMaxFluteGroups], form1[kNumFormants], form2[kNumFormants];
         OnePole strHP, strLP;
     };
 
