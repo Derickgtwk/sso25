@@ -614,11 +614,12 @@ private:
     // B+, resistances in megohms, capacitances in microfarads, so R x C is in seconds.
     void tickFiringSupply (float keyCap) noexcept
     {
-        // attack tube: the pulse brings the grid up to the cathode (+4 V); the .022 then discharges
-        // through 5.6M back towards ground, below cutoff. Koren's 12AX7 model.
+        // attack tube: the pulse through the 2E4 charges the .022 until the grid passes the cathode
+        // (+4 V) and grid current clamps it; the .022 then discharges through 5.6M back towards
+        // ground, below cutoff. Koren's 12AX7 model.
         attackGrid *= cGrid;
         const float va = std::max (1.0f, kBPlusVolts * bussV);
-        const float vg = -kCathodeVolts * (1.0f - attackGrid);
+        const float vg = -kCathodeVolts + (kCathodeVolts + kGridPeakVolts) * attackGrid;
         const float e1 = va / kKorenKp * std::log1p (std::exp (kKorenKp * (1.0f / kKorenMu + vg / std::sqrt (kKorenKvb + va * va))));
         const float iTube = 2.0e3f * std::pow (e1, kKorenEx) / kKorenKg1 / kCurrentUnitMa;
 
@@ -668,20 +669,22 @@ private:
     // attack tube V67A (12AX7 half, Koren's model)
     static constexpr float kGridTau       = 0.123f;  // .022 uF x 5.6M
     static constexpr float kCathodeVolts  = 4.0f;    // 47 ohm in the 47 V generator bias chain
+    static constexpr float kGridPeakVolts = 0.5f;    // the pulse drives the grid past the cathode until grid current clamps it
     static constexpr float kKorenMu = 100.0f, kKorenEx = 1.4f, kKorenKg1 = 1060.0f, kKorenKp = 600.0f, kKorenKvb = 300.0f;
     // firing pac and neons (NE-23)
     static constexpr float kPacTau        = 0.0027f; // 270K x .01 uF
-    static constexpr float kNeonOffset    = 0.20f;   // NE-23 maintaining voltage (about 60 V) over the 320 V key line
+    static constexpr float kNeonOffset    = 0.07f;   // where the neons stop passing tone, fitted to recordings of a real organ
     static constexpr float kNeonScale     = 1.0f / (1.0f - kNeonOffset);
     static constexpr float kNeonTau       = 0.0003f;
     static constexpr float kNoSustainTau  = 0.001f;  // a released line without its sustain capacitor
     // Sustain: the line runs down on its capacitor and the tone fades out as it nears the neons'
-    // voltage, where the neons go out. Med. ends after 1.4 s and Long after 3 s (the manual gives
-    // no times; Long used to end after 3.9 s, which the owner found too slow and set to 3 s).
-    static constexpr float kSustainTauMed  = 0.870f; // 1.4 s / ln (1 / kNeonOffset)
-    static constexpr float kSustainTauLong = 1.864f; // 3 s / ln (1 / kNeonOffset)
+    // voltage, where the neons go out. The manual gives no times; these come from the owner's
+    // recordings of a real organ (2026-12-03): single notes fade at a steady rate and stop about
+    // 0.65 s (Med.) and 2.4 s (Long) after the key is released, the last few dB falling quickly.
+    static constexpr float kSustainTauMed  = 0.244f; // 0.65 s / ln (1 / kNeonOffset)
+    static constexpr float kSustainTauLong = 0.903f; // 2.4 s / ln (1 / kNeonOffset)
     // Swell Trem swings the buss; this depth keeps the tone's swing as it was (-3.3 dB)
-    static constexpr float kTremDepth     = 0.256f;
+    static constexpr float kTremDepth     = 0.294f;
     static float lineFor (float level) noexcept { return kNeonOffset + level * (1.0f - kNeonOffset); }
 
     // Tone levels of the firing points, relative to an upper key held down (1.0)
