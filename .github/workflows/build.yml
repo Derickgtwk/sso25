@@ -6,6 +6,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão para lançar (ex.: 1.0.0). Em branco, só compila.'
+        required: false
+        default: ''
 
 jobs:
   build:
@@ -49,8 +54,13 @@ jobs:
 
       - name: Package VST3 and CLAP
         shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then ver="${GITHUB_REF_NAME#v}"; else ver="dev-${GITHUB_SHA::7}"; fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then ver="${GITHUB_REF_NAME#v}"
+          elif [[ -n "$INPUT_VERSION" ]]; then ver="${INPUT_VERSION#v}"
+          else ver="dev-${GITHUB_SHA::7}"; fi
+          [[ "$ver" =~ ^([0-9]+\.[0-9]+\.[0-9]+|dev-[0-9a-f]+)$ ]] || { echo "invalid version: $ver"; exit 1; }
           art=build/LowreyFestival_artefacts/Release
           mkdir -p pkg/SSO-25
           cp -R "$art/VST3/SSO-25.vst3" "$art/CLAP/SSO-25.clap" pkg/SSO-25/
@@ -72,10 +82,14 @@ jobs:
           name: SSO-25-${{ matrix.name }}
           path: pkg/*.zip
 
-  # A version tag (v1.0.0, ...) publishes a release with the three zips and the text of
-  # packaging/release-notes.md (update that file before tagging the next version).
+  # A release goes out with the three zips and the text of packaging/release-notes.md (update
+  # that file first) in either of two ways:
+  # - Actions > Build plugin > Run workflow, with the version filled in (creates the tag v<version>
+  #   on the commit that was built);
+  # - pushing a version tag (v1.0.0, ...).
+  # If the release already exists, the zips are replaced on it and its text is kept.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -92,7 +106,14 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then tag="$GITHUB_REF_NAME"; else tag="v${INPUT_VERSION#v}"; fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "invalid version: $tag"; exit 1; }
           ls -l dist
-          gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" \
-            --title "SSO-25 ${GITHUB_REF_NAME#v}" --notes-file packaging/release-notes.md --latest
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$tag" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" dist/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "SSO-25 ${tag#v}" --notes-file packaging/release-notes.md --latest
+          fi
