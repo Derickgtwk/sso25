@@ -437,35 +437,83 @@ void Piston::paint (juce::Graphics& g)
     b.removeFromBottom (2.0f);
     const bool down = isMouseButtonDown() || latched;
 
-    juce::Colour base = sc::ivory, ink = sc::inkGreat;
-    if (style == Bordo) { base = sc::bordo; ink = sc::inkLight; }
-    if (style == Black) { base = sc::black.brighter (0.08f); ink = sc::inkLight; }
+    // the same flat, glossy plastic as the stop tabs (lookFor, TabButton::paintTablet)
+    juce::Colour c = sc::ivory.interpolatedWith (juce::Colour (0xffe3d1a6), 0.15f), ink = sc::inkGreat;
+    float gloss = 0.45f;
+    if (style == Bordo) { c = sc::bordo; ink = sc::inkLight; gloss = 0.85f; }
+    if (style == Black) { c = sc::black; ink = sc::inkLight; gloss = 1.0f; }
     if (latched) ink = juce::Colour (0xfff2b45a); // lit legend
 
-    // bezel the piston sits in
+    // bezel the button sits in
     g.setColour (juce::Colours::black);
     g.fillRoundedRectangle (b.expanded (1.6f).translated (0.0f, 1.0f), 5.5f);
 
-    auto cap = down ? b.translated (0.0f, 1.5f) : b;
-    if (! down) softShadow (g, cap, 4.5f, 2.0f, 0.6f);
+    // pressed, the button goes into the bezel: it drops a little and casts almost no shadow
+    const auto face = down ? b.translated (0.0f, 1.5f) : b;
+    const float r = 3.5f;
+    juce::Path shape;
+    shape.addRoundedRectangle (face, r);
+    if (! down)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.25f));
+        g.fillPath (shape, juce::AffineTransform::translation (0.0f, 3.0f));
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.fillPath (shape, juce::AffineTransform::translation (0.0f, 1.5f));
+    }
+    else
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.fillPath (shape, juce::AffineTransform::translation (0.0f, 0.8f));
+    }
 
-    juce::ColourGradient dome (base.brighter (style == Ivory ? 0.10f : 0.35f), cap.getX() + cap.getWidth() * 0.35f, cap.getY() + cap.getHeight() * 0.22f,
-                               base.darker (down ? 0.45f : 0.30f), cap.getRight(), cap.getBottom(), true);
-    g.setGradientFill (dome);
-    g.fillRoundedRectangle (cap, 4.5f);
-    g.setColour (base.darker (0.7f).withAlpha (0.8f));
-    g.drawRoundedRectangle (cap.reduced (0.4f), 4.5f, 0.8f);
-    g.setColour (juce::Colours::white.withAlpha (down ? 0.10f : 0.28f));
-    g.fillEllipse (cap.getX() + cap.getWidth() * 0.18f, cap.getY() + 2.0f, cap.getWidth() * 0.45f, cap.getHeight() * 0.22f);
+    // flat, even plastic, a touch darker towards the lower edge
+    juce::ColourGradient body (c.brighter (0.04f), 0, face.getY(), c.darker (0.10f), 0, face.getBottom(), false);
+    body.addColour (0.80, c.darker (0.02f));
+    g.setGradientFill (body);
+    g.fillPath (shape);
+
+    {
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (shape);
+        if (down)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.14f));
+            g.fillRect (face);
+        }
+
+        // soft reflection of the light above, as on the tabs
+        const float bandH = face.getHeight() * 0.62f;
+        const float bandY = face.getY() + face.getHeight() * (down ? 0.36f : 0.30f) - bandH * 0.5f;
+        juce::ColourGradient band (juce::Colours::transparentWhite, 0, bandY, juce::Colours::transparentWhite, 0, bandY + bandH, false);
+        band.addColour (0.5, juce::Colours::white.withAlpha (gloss * (down ? 0.06f : 0.11f)));
+        g.setGradientFill (band);
+        g.fillRect (face.withY (bandY).withHeight (bandH));
+
+        // the lower edge: a thin glint, then the edge of the plastic turning away
+        const float ly = face.getBottom() - 2.5f;
+        const float edge = 0.12f + 0.30f * gloss;
+        g.setGradientFill (juce::ColourGradient (juce::Colours::transparentWhite, 0, ly - 2.5f,
+                                                 juce::Colours::white.withAlpha (edge * (down ? 0.3f : 1.0f)), 0, ly, false));
+        g.fillRect (face.getX(), ly - 2.5f, face.getWidth(), 2.5f);
+        g.setColour (c.darker (0.5f).withAlpha (0.85f));
+        g.fillRect (face.getX(), ly + 0.5f, face.getWidth(), face.getBottom() - ly);
+
+        // fine top edge catching the light
+        g.setColour (juce::Colours::white.withAlpha (edge * (down ? 0.4f : 1.0f)));
+        g.drawLine (face.getX() + r, face.getY() + 0.6f, face.getRight() - r, face.getY() + 0.6f, 0.8f);
+    }
+
+    g.setColour (c.darker (0.8f).withAlpha (0.55f));
+    g.strokePath (shape, juce::PathStrokeType (0.6f));
     if (isMouseOver() && ! down)
     {
-        g.setColour (juce::Colours::white.withAlpha (0.06f));
-        g.fillRoundedRectangle (cap, 4.5f);
+        g.setColour (juce::Colours::white.withAlpha (0.05f));
+        g.fillPath (shape);
     }
 
     g.setColour (ink);
     g.setFont (skin::sans (text.length() > 2 ? 9.5f : 12.5f).withExtraKerningFactor (text.length() > 2 ? 0.08f : 0.0f));
-    g.drawFittedText (text, cap.toNearestInt(), juce::Justification::centred, 1);
+    g.drawFittedText (text, face.withTrimmedBottom (2.0f).toNearestInt(), juce::Justification::centred, 1);
 }
 
 // ===================================================================================== Editor
