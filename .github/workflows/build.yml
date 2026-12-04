@@ -16,7 +16,9 @@ jobs:
           - os: windows-latest
             name: windows
             zipname: windows-x64
-          - os: macos-latest
+          # Intel runner: the arm64 pool left the job unassigned twice (capacity, 2026-12-04);
+          # the build is universal (arm64 + x86_64) either way
+          - os: macos-15-intel
             name: macos
             zipname: macos
           - os: ubuntu-22.04
