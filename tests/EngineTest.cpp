@@ -254,11 +254,18 @@ int main (int argc, char** argv)
             CHECK (tau > 30.0f && tau < 44.0f, "glide with vibrato on returns with a 0.25 s time constant");
             CHECK (back < 2.0f, "glide with vibrato on is back in tune within 1 s");
         }
-        {   // CONT, vibrato off: only 0.5 uF on the line
+        {   // CONT, vibrato off: only 0.5 uF on the line, then the 12 ms soft start
             auto e = make (false, false);
-            e->setGlideSwitch (true);  run (*e, 0.1);
-            e->setGlideSwitch (false); run (*e, 0.05);
-            CHECK (e->glideCents() < 2.0f, "glide with vibrato off is back in tune within 50 ms");
+            e->setGlideSwitch (true);  run (*e, 0.003);
+            const float start = e->glideCents();
+            run (*e, 0.047);
+            const float at50 = e->glideCents();
+            std::printf ("info: glide, vibrato off: %.1f cents at 3 ms, %.1f at 50 ms\n", start, at50);
+            CHECK (start < 15.0f, "glide starts without a step (%.1f cents at 3 ms)", start);
+            CHECK (at50 > 90.0f, "glide with vibrato off is down within 50 ms");
+            run (*e, 0.05);
+            e->setGlideSwitch (false); run (*e, 0.08);
+            CHECK (e->glideCents() < 2.0f, "glide with vibrato off is back in tune within 80 ms");
         }
         {   // AUTO: the 10 MFD glide capacitor charges while the switch is held
             auto e = make (false, true);
