@@ -135,9 +135,14 @@ public:
         //  return:  23.5K x C          250 ms with vibrato on,  12 ms off
         //  AUTO:   the switch feeds the line through the 10 MFD glide capacitor and 1K, so the drive
         //          fades while the switch is held: 10 MFD x (10K + 1K + 23.5K) = 0.35 s.
+        //  soft start: the pitch follows the line through one more 12 ms lag, so a glide never starts
+        //          with a step. Set by ear (owner, 2026-12-04): with the vibrato off the line alone
+        //          drops in a few ms, and each oscillator's diode node (270K and C2, whose value is
+        //          not printed) is the only other lag in the drawing.
         cGlideDown[1] = tauCoef (0.074, sr);  cGlideUp[1] = tauCoef (0.25, sr);
         cGlideDown[0] = tauCoef (0.0035, sr); cGlideUp[0] = tauCoef (0.012, sr);
         cGlideAuto    = (float) std::exp (-1.0 / (0.345 * sr));
+        cGlideSoft    = tauCoef (kGlideSoftTau, sr);
         cPedAtk    = tauCoef (0.004, sr);
         cPedRel    = tauCoef (0.025, sr);
         updateSustainCoefs();
@@ -162,7 +167,7 @@ public:
         for (auto& row : coilTone) for (auto& v : row) v = 0.0f;
         pedEnv = 0.0f; pedTone = -1; pedLit = false;
         tremGain = 1.0f; cancelGain = 1.0f;
-        vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideDrive = 0.0f; glideSwitch = false;
+        vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
@@ -270,7 +275,8 @@ public:
             const int lineCap = settings.vibOn ? 1 : 0; // the 10 MFD vibrato capacitor is on the line
             glideAmt += (glideTarget - glideAmt) * (glideTarget > glideAmt ? cGlideDown[lineCap] : cGlideUp[lineCap]);
 
-            const double cents = vibAmt * vibDepthCents * vibSin - glideAmt * 100.0;
+            glideSoft += (glideAmt - glideSoft) * cGlideSoft;
+            const double cents = vibAmt * vibDepthCents * vibSin - glideSoft * 100.0;
             gen.tick (std::pow (2.0, cents / 1200.0));
 
             // ---------------- doubler coils (DBLR): tuned on the V1 master tones themselves, so
@@ -409,7 +415,7 @@ public:
 
     // --------------------------------------------------------------- test hooks
     float firingLevel (int key) const { return point[key].amp; }
-    float glideCents() const { return glideAmt * 100.0f; } // how far the glide has pulled the pitch down
+    float glideCents() const { return glideSoft * 100.0f; } // how far the glide has pulled the pitch down
 
 private:
     struct Proj { float sq = 0; float grp[kMaxFluteGroups] {}; };
@@ -683,6 +689,7 @@ private:
     // 0.65 s (Med.) and 2.4 s (Long) after the key is released, the last few dB falling quickly.
     static constexpr float kSustainTauMed  = 0.244f; // 0.65 s / ln (1 / kNeonOffset)
     static constexpr float kSustainTauLong = 0.903f; // 2.4 s / ln (1 / kNeonOffset)
+    static constexpr double kGlideSoftTau  = 0.012;  // the glide's soft start, by ear (owner, 2026-12-04)
     // Swell Trem swings the buss; this depth keeps the tone's swing as it was (-3.3 dB)
     static constexpr float kTremDepth     = 0.294f;
     static float lineFor (float level) noexcept { return kNeonOffset + level * (1.0f - kNeonOffset); }
@@ -782,7 +789,7 @@ private:
 
     float tremGain = 1.0f, cancelGain = 1.0f;
     double vibPhase = 0.0;
-    float vibAmt = 0.0f, glideAmt = 0.0f, glideDrive = 0.0f;
+    float vibAmt = 0.0f, glideAmt = 0.0f, glideDrive = 0.0f, glideSoft = 0.0f;
     bool glideSwitch = false;
 
     int pedTone = -1;
@@ -797,7 +804,7 @@ private:
     float expression = 1.0f, expressionTarget = 1.0f;
 
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;
-    float cVibReturn = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cPedAtk = 0, cPedRel = 0;
+    float cVibReturn = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cGlideSoft = 0, cPedAtk = 0, cPedRel = 0;
     float cSusDecay = 0, cPedSusDecay = 0;
 };
 } // namespace lowrey

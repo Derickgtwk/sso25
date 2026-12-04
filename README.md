@@ -87,7 +87,9 @@ projetos salvos com o nome antigo abrem com o novo.
 - O Glide segue o desenho 6: a chave puxa a linha do vibrato. No modo CONT a afinação volta com
   constante de tempo de 0,25 s se o vibrato estiver ligado (o capacitor de 10 µF do vibrato fica
   na linha) e quase na hora se estiver desligado. No modo AUTO a volta começa logo, com o
-  capacitor de 10 µF do glide carregando (0,35 s), mesmo com a chave presa.
+  capacitor de 10 µF do glide carregando (0,35 s), mesmo com a chave presa. O glide sempre parte
+  suave, sem degrau: a afinação segue a linha com mais um atraso de 12 ms (de ouvido, pedido do
+  dono). Sem vibrato ele chega a 90 cents em uns 32 ms.
 - Saída: tabs de volume, Brilliance, pedal de expressão com o reforço de graves, saturação suave do
   amplificador valvulado. O botão CLEAN, ao lado do EXPRESSION, desliga essa saturação (troca sem
   clique). Sem ela o volume no máximo passa de 0 dBFS: com as duas mãos e o pedal no Init o pico
