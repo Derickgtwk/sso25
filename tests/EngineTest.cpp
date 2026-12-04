@@ -108,6 +108,11 @@ int main (int argc, char** argv)
         const double r15 = amp (v1, 5 * c7) / amp (v1, c7);
         std::printf ("info: V1 C7 h5/h1 %.3f\n", r15);
         CHECK (r15 < 0.08, "V1 class-C cosine cap: upper harmonics fall off (h5/h1 %.3f, the old 30 %% pulse had 0.16)", r15);
+        // same level as the dividers: the V1 differs in shape only (owner, 2026-12-04)
+        auto rms = [] (const std::vector<float>& x) { double e = 0; for (float v : x) e += (double) v * v; return std::sqrt (e / (double) x.size()); };
+        const double levelDb = 20.0 * std::log10 (rms (v1) / rms (dv));
+        std::printf ("info: V1 C7 RMS against divider C6: %+.2f dB\n", levelDb);
+        CHECK (std::abs (levelDb) < 0.5, "V1 tones have the same RMS as the divider tones (%+.2f dB)", levelDb);
         const double r4 = amp (dv, 4 * c6) / amp (dv, c6);
         std::printf ("info: divider C6 h4/h1 %.3f\n", r4);
         CHECK (r2 > 0.06 && r2 < 0.10 && r4 > 0.07 && r4 < 0.13, "dividers: even harmonics of the owner's shape (h2 about -22 dB, h4 about -20 dB)");
