@@ -15,17 +15,31 @@ jobs:
         include:
           - os: windows-latest
             name: windows
-          - os: macos-latest
+            zipname: windows-x64
+          # Intel runner: the arm64 pool left the job unassigned twice (capacity, 2026-12-04);
+          # the build is universal (arm64 + x86_64) either way
+          - os: macos-15-intel
             name: macos
+            zipname: macos
+          - os: ubuntu-22.04
+            name: linux
+            zipname: linux-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Linux packages
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfreetype-dev libx11-dev libxrandr-dev \
+            libxinerama-dev libxcursor-dev libfontconfig1-dev libxext-dev
 
       - name: Configure
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.name == 'macos' && '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"' || '' }}
 
       - name: Build
-        run: cmake --build build --config Release --target LowreyFestival_VST3 LowreyFestival_Standalone ${{ matrix.name == 'macos' && 'LowreyFestival_AU' || '' }} --parallel
+        run: cmake --build build --config Release --target LowreyFestival_VST3 LowreyFestival_CLAP LowreyFestival_Standalone ${{ matrix.name == 'macos' && 'LowreyFestival_AU' || '' }} --parallel
 
       - name: Engine tests
         run: |
@@ -33,10 +47,52 @@ jobs:
           ${{ matrix.name == 'windows' && 'build/Release/EngineTest.exe .' || './build/EngineTest .' }}
         shell: bash
 
+      - name: Package VST3 and CLAP
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then ver="${GITHUB_REF_NAME#v}"; else ver="dev-${GITHUB_SHA::7}"; fi
+          art=build/LowreyFestival_artefacts/Release
+          mkdir -p pkg/SSO-25
+          cp -R "$art/VST3/SSO-25.vst3" "$art/CLAP/SSO-25.clap" pkg/SSO-25/
+          cp packaging/LEIA-ME.txt pkg/SSO-25/
+          zip="SSO-25-$ver-${{ matrix.zipname }}.zip"
+          cd pkg
+          case "${{ matrix.name }}" in
+            macos)
+              # ad-hoc signature for the whole bundle (Apple silicon will not load unsigned code)
+              codesign --force --deep -s - SSO-25/SSO-25.vst3 SSO-25/SSO-25.clap
+              ditto -c -k --keepParent SSO-25 "$zip" ;;
+            windows) 7z a -tzip "$zip" SSO-25 > /dev/null ;;
+            linux) zip -r -y -q "$zip" SSO-25 ;;
+          esac
+          ls -l "$zip"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: LowreyFestival-${{ matrix.name }}
-          path: |
-            build/LowreyFestival_artefacts/Release/VST3
-            build/LowreyFestival_artefacts/Release/AU
-            build/LowreyFestival_artefacts/Release/Standalone
+          name: SSO-25-${{ matrix.name }}
+          path: pkg/*.zip
+
+  # A version tag (v1.0.0, ...) publishes a release with the three zips and the text of
+  # packaging/release-notes.md (update that file before tagging the next version).
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: SSO-25-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" \
+            --title "SSO-25 ${GITHUB_REF_NAME#v}" --notes-file packaging/release-notes.md --latest

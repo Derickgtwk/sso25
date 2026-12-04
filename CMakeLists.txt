@@ -1,20 +1,33 @@
 cmake_minimum_required(VERSION 3.22)
-project(LowreyFestival VERSION 0.1.0)
+project(LowreyFestival VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+include(FetchContent)
 
 # JUCE: point JUCE_DIR at a local checkout, or let CMake download JUCE 8.0.4.
 set(JUCE_DIR "" CACHE PATH "Path to a JUCE checkout (leave empty to download)")
 if(JUCE_DIR)
     add_subdirectory(${JUCE_DIR} JUCE)
 else()
-    include(FetchContent)
     FetchContent_Declare(JUCE
         GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
         GIT_TAG 8.0.4
         GIT_SHALLOW TRUE)
     FetchContent_MakeAvailable(JUCE)
+endif()
+
+# CLAP comes from clap-juce-extensions (MIT, with the CLAP SDK as submodules). Point
+# CLAP_JUCE_EXTENSIONS_DIR at a local checkout (with submodules), or let CMake download it.
+set(CLAP_JUCE_EXTENSIONS_DIR "" CACHE PATH "Path to a clap-juce-extensions checkout (leave empty to download)")
+if(CLAP_JUCE_EXTENSIONS_DIR)
+    add_subdirectory(${CLAP_JUCE_EXTENSIONS_DIR} clap-juce-extensions EXCLUDE_FROM_ALL)
+else()
+    FetchContent_Declare(clap-juce-extensions
+        GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
+        GIT_TAG 3837f4a6ed2ab0ba46aba69ae5b7041c7c64ce74) # main, 2026-11-16 (CLAP 1.2.10)
+    FetchContent_MakeAvailable(clap-juce-extensions)
 endif()
 
 set(LOWREY_FORMATS VST3 Standalone)
@@ -24,6 +37,7 @@ endif()
 
 juce_add_plugin(LowreyFestival
     COMPANY_NAME "Lowrey Project"
+    COMPANY_WEBSITE "https://github.com/Derickgtwk/sso25"
     PLUGIN_MANUFACTURER_CODE Lwry
     PLUGIN_CODE Lfst
     FORMATS ${LOWREY_FORMATS}
@@ -50,6 +64,12 @@ target_sources(LowreyFestival PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
     Source/Skin.cpp)
+
+clap_juce_extensions_plugin(TARGET LowreyFestival
+    CLAP_ID "com.derickgtwk.sso25"
+    CLAP_FEATURES instrument synthesizer stereo
+    CLAP_MANUAL_URL "https://github.com/Derickgtwk/sso25"
+    CLAP_SUPPORT_URL "https://github.com/Derickgtwk/sso25/issues")
 
 target_include_directories(LowreyFestival PRIVATE Source)
 
