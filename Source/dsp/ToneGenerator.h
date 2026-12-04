@@ -161,9 +161,10 @@ public:
     float sq[kNumTones] {}; // raw tone: the divider wave (fast fall, slow rise), the cosine-cap pulse from the V1 masters
 
 private:
-    // Level of the V1 tones: an RMS of about 0.58 (a divider square is 1.0), the level the voicing
-    // gains of Voicing.h are set for.
-    static constexpr float kV1Gain = 1.53f;
+    // Level of the V1 tones: the same RMS as a divider wave (about 0.93). The schematic gives the
+    // V1 its smoother shape, not a lower level (owner, 2026-12-04); before, the V1 tones sat about
+    // 4 dB under the dividers, a level kept from an earlier V1 shape with no source behind it.
+    static constexpr float kV1Gain = 2.45f;
 
     // V1 pulse: cosine cap of peak 1 from phase 0 to phase d (d = conduction / 360), zero mean.
     // The pulse has no jumps, only two corners (its slope steps up by capSlope at both ends), which

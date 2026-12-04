@@ -14,7 +14,9 @@ projetos salvos com o nome antigo abrem com o novo.
   **65 tons brutos** (C2 65,4 Hz até E7 2637 Hz), **sempre soando**. Os V1 (F6..E7) dão um pulso
   arredondado, com mais harmônicos pares que os divisores. O 6KM8 é um tetrodo de três placas com
   diodo, ligado como oscilador acoplado por elétrons em classe C, então a corrente de placa é uma
-  "tampa de cosseno" de 155° por ciclo (esquemático do gerador, Drawing 2A). Os divisores são um
+  "tampa de cosseno" de 155° por ciclo (esquemático do gerador, Drawing 2A). O ângulo de 155° é
+  estimativa: o desenho não dá o ponto de operação. O V1 tem o mesmo nível (RMS) dos divisores e só
+  muda a forma de onda. Os divisores são um
   flip-flop Eccles-Jordan imperfeito: descida rápida, um trecho embaixo, depois uma subida lenta
   e arredondada (um quarto de seno) até o topo plano. Essa subida lhes dá harmônicos pares, com o
   3º harmônico sempre à frente do 2º e do 4º. A assimetria é herdada: o 1º divisor, acionado pelo
