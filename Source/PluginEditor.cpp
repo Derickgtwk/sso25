@@ -1232,9 +1232,9 @@ void LowreyAudioProcessorEditor::paintBackground (juce::Graphics& g)
 
     // name and controls on the top rail
     const auto brand = brandArea.toFloat();
-    skin::drawEngraved (g, "LOWREY", brand.withTrimmedLeft (6.0f).withWidth (150.0f),
+    skin::drawEngraved (g, "SSO-25", brand.withTrimmedLeft (6.0f).withWidth (150.0f),
                         skin::sans (20.0f).withExtraKerningFactor (0.42f), juce::Justification::centredLeft);
-    skin::drawEngraved (g, "FESTIVAL", brand.withTrimmedLeft (156.0f).withWidth (90.0f).translated (0.0f, 2.0f),
+    skin::drawEngraved (g, "derickgtwk", brand.withTrimmedLeft (139.0f).withWidth (130.0f).translated (0.0f, 2.0f),
                         skin::sans (10.0f, false).withExtraKerningFactor (0.35f), juce::Justification::centredLeft);
     skin::drawEngraved (g, "EXPRESSION", expressionLabel.toFloat(), skin::sans (9.5f).withExtraKerningFactor (0.15f), juce::Justification::centredRight);
     skin::drawEngraved (g, "MASTER", masterLabel.toFloat(), skin::sans (9.5f).withExtraKerningFactor (0.15f), juce::Justification::centredRight);

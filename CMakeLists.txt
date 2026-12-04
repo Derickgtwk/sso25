@@ -27,7 +27,7 @@ juce_add_plugin(LowreyFestival
     PLUGIN_MANUFACTURER_CODE Lwry
     PLUGIN_CODE Lfst
     FORMATS ${LOWREY_FORMATS}
-    PRODUCT_NAME "Lowrey Festival"
+    PRODUCT_NAME "SSO-25"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -78,7 +78,7 @@ if(LOWREY_BUILD_DEV_TOOLS)
     juce_add_console_app(GuiSnapshot PRODUCT_NAME "GuiSnapshot")
     target_sources(GuiSnapshot PRIVATE tests/GuiSnapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/Skin.cpp)
     target_include_directories(GuiSnapshot PRIVATE Source)
-    target_compile_definitions(GuiSnapshot PRIVATE JucePlugin_Name="Lowrey Festival" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    target_compile_definitions(GuiSnapshot PRIVATE JucePlugin_Name="SSO-25" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
         JUCE_STANDALONE_APPLICATION=1 JucePlugin_Build_Standalone=0)
     target_link_libraries(GuiSnapshot PRIVATE LowreyAssets juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()

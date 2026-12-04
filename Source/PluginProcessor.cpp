@@ -674,6 +674,7 @@ bool LowreyAudioProcessor::isPresetModified() const
 juce::File LowreyAudioProcessor::getUserPresetFolder() const
 {
     if (userFolderOverride != juce::File()) return userFolderOverride;
+    // the folder keeps the plugin's first name, so presets saved before it was renamed SSO-25 stay in the list
     return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Lowrey Festival").getChildFile ("Presets");
 }
 
