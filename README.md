@@ -1,7 +1,11 @@
-# Lowrey Festival (SSO-25 / FLO / CHO): plugin de órgão
+# SSO-25: plugin de órgão
 
-Plugin JUCE (C++17) que emula o órgão Lowrey Festival seguindo a arquitetura do manual de serviço.
-Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
+Plugin JUCE (C++17) que emula o órgão Lowrey Festival (SSO-25 / FLO / CHO) seguindo a arquitetura
+do manual de serviço. Por derickgtwk.
+Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS. Nas DAWs ele aparece como
+**SSO-25** (`SSO-25.vst3`). Até a versão que se chamava "Lowrey Festival" o arquivo era
+`Lowrey Festival.vst3`: apague o antigo ao instalar o novo. Os códigos do plugin não mudaram, então
+projetos salvos com o nome antigo abrem com o novo.
 
 ## Arquitetura (o que é fiel ao órgão)
 
@@ -123,7 +127,8 @@ Formatos: VST3 e Standalone (Windows/Linux/macOS), mais AU no macOS.
     Delete (manda para a lixeira) e Open Presets Folder.
   - SAVE grava os tabs no preset do usuário atual; num preset de fábrica ou no Init, pede um nome.
     LOAD abre um arquivo de qualquer pasta.
-  - Os arquivos são .fxp (programa VST 2, tipo `FPCh`), na pasta `Documentos/Lowrey Festival/Presets`.
+  - Os arquivos são .fxp (programa VST 2, tipo `FPCh`), na pasta `Documentos/Lowrey Festival/Presets`
+    (a pasta manteve o nome antigo do plugin para não perder os presets já salvos).
     O bloco de dados é um XML legível com um `PARAM` por tab. O plugin também lê .fxp do tipo
     `FxCk` (um valor por parâmetro) e recusa presets de outro plugin e bancos (.fxb).
   - Um preset guarda a registração: todos os tabs, rockers e o volume do pedal. Glide, expressão,
