@@ -98,6 +98,50 @@ com o novo.
 
 ## Onde é interpretação minha
 
+- Leslie embutido (Leslie Trem e Leslie Int./Ext., `Source/dsp/RotarySpeaker.h`). Do manual de
+  serviço (pp. 318-324, Dwg. 7/7A/7B) e do manual do dono: o amplificador Leslie alimenta um woofer
+  fixo de 12" e um médio giratório ("10" Leslie rotatable midrange driver"; as unidades vistas têm
+  um Jensen C8R de 8") por um divisor de frequências; dois motores, o lento (chorus) e o rápido
+  (Leslie Trem On); Leslie Int./Ext. em External manda o sinal Leslie para a tomada do gabinete
+  externo. Interpretação: no plugin só existem esses dois tabs (pedido do dono, 2026-12-05), então
+  o órgão inteiro vai para o Leslie (não há Main/Leslie Swell e Great nem Add Main to Leslie), e
+  Leslie Trem Off é o motor lento (no órgão o lento só gira com Main Chorus Reverb ligado). External
+  = a saída sem o alto-falante, igual à da 1.1.0. Escolhidos de ouvido, no jeito de um Leslie 16
+  (um só rotor para médios e agudos, sem corneta, graves parados): divisor em 700 Hz (2 polos,
+  complementar); velocidades e partida do Leslie 16 / Fender Vibratone (sem dados do 10L-2S, a unidade
+  do Festival): ~40 e ~340 rpm, 6-8 s para acelerar ou frear (constantes de 2 s e 2,5 s);
+  raio 11 cm (Doppler de uns ±25 centésimos no rápido), diretividade (-6 dB e passa-baixas de
+  9 kHz a 2,2 kHz quando a boca do rotor se afasta), um reflexo na parede do gabinete (+1,3 ms,
+  30%) e dois microfones a ±60° para o estéreo.
+- Os falantes do Leslie embutido (só em Internal). Rotor: Jensen C8R de 8" (dados publicados no
+  eixo, baffle IEC: fs 125 Hz, Qts 1,86, faixa 80 Hz a 8 kHz). O cone toca para dentro do tambor
+  giratório (como num Leslie 16) e o defletor inclinado vira o feixe do eixo para a janela; então o
+  que gira é o feixe, e o microfone nunca ouve o cone de frente: corte ressonante em 125 Hz,
+  presença do cone reduzida a +2 dB em 2,5 kHz (o resto se perde no defletor e na espuma), queda
+  forte acima de ~6,5 kHz, cavidade do tambor em ~700 Hz, e com a janela virada para longe só a
+  irradiação lateral do cone (um cone de 8" já é direcional acima de ~660 Hz), escura (1,6 kHz). Woofer de 12": Jensen P12Q (pesquisa do dono; dados publicados: fs 90 Hz, Qts 2,03), no
+  console de fundo aberto, sem caixa que o amorteça: corte ressonante de 2 polos em 90 Hz com Q 1,5
+  (uns +3,5 dB em 90 Hz; o Dó grave da pedaleira, 32,7 Hz, sai uns 17 dB mais baixo, e o grave da
+  pedaleira se ouve pelos harmônicos, como no console) e o limite do cone em 4 kHz. São curvas minhas a partir desses dados, não medições de um Festival.
+- Amplificador de potência e saída externa: pelo manual de serviço (p. 321-322, item II.A e III.B),
+  o sinal Leslie passa pelo amplificador Leslie (12AX7 + par de 7591 em push-pull) e só depois, já
+  na saída do transformador, chega ao Sw. 6, que escolhe entre o alto-falante embutido e o pino 6
+  da tomada 18 do gabinete externo. Então a saturação do amplificador vale também em External, como
+  no plugin. DRIVE (0 a +24 dB, parâmetro global, fora dos presets) empurra esse amplificador: a
+  entrada sobe com o Drive e a saída desce metade dele, então o som limpo sobe e os picos achatam.
+  CLEAN ignora o Drive.
+- O amplificador de potência (`Source/dsp/PowerAmp.h`, desde a 1.2.0; antes era um tanh genérico):
+  par de 7591 em push-pull, polarização de -19 V (manual) e corte perto de -33 V (7591 com ~390 V
+  de placa), corrente de cada válvula na potência 3/2 da grade, a grade não passa de 0 V (é onde
+  satura), realimentação negativa de 12 dB do secundário do transformador (o manual cita a
+  realimentação, mas não a quantidade) resolvida exatamente numa tabela, e queda do B+ do dobrador
+  de tensão (até 8%, desce em 10 ms e volta em 200 ms). Ganho 1 para sinal pequeno e o mesmo teto
+  do tanh antigo. Diferença para a 1.1: registros fracos quase iguais (diferença a -45 dB);
+  registros cheios ficam mais limpos até perto do teto e uns 1 dB mais altos, e o corte no teto é
+  mais duro.
+- Os parâmetros Leslie vêm depois de todos os outros e o Leslie começa em External: projetos e
+  presets de antes abrem com o mesmo som (um parâmetro que o estado salvo não tem volta ao padrão).
+
 - Tabela de vozes do manual (Dwg. 1, Fig. B): Trumpet, Oboe, Sax, Trombone 16', Cello, Strings,
   Clarinet e as flautas do Swell seguem a tabela. No Great seguem a tabela Melodia, Diapason, Viola,
   Cornet, Trombone, French Horn, Flute 4' e String 4' (alguns tabs ligam só certos grupos de
@@ -245,7 +289,8 @@ com o novo.
   cinza-azulado largo e uniforme, escuro na ponta esquerda e mais fraco na direita, que mostra a
   textura fina da pintura; e parafusos. Tabs de
   plástico que inclinam quando ligados, letreiro em Liberation Sans (licença OFL,
-  `Resources/fonts/OFL.txt`). Os rocker tabs (Vibrato - Glide e Controls) são o mesmo tablete
+  `Resources/fonts/OFL.txt`). Os rocker tabs (Vibrato - Glide e Controls, com LESLIE à esquerda,
+  como a fileira STEREO do console) são o mesmo tablete
   fino e brilhante dos tabs, só que mais curto e articulado no meio: sempre há uma ponta afundada,
   mais estreita e na sombra, e a outra fica para fora e mostra a borda do plástico.
 

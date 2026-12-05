@@ -80,7 +80,7 @@ inline constexpr TabDef kGreatTabs[] = {
     { "gr_string4",      "String",       "4'", "", "", C::Ivory, "" },
 };
 
-// ---------------------------------------------------------------- Rocker tabs (no Leslie, no reverb)
+// ---------------------------------------------------------------- Rocker tabs (the Leslie ones are below, no reverb)
 // 0..4 vibrato and glide, 5..14 controls, 15..21 pedal. ped_soft / ped_med / ped_full are drawn
 // as three tabs but drive one choice parameter (ped_level).
 inline constexpr int kFirstControlRocker = 5;
@@ -110,10 +110,24 @@ inline constexpr TabDef kRockerTabs[] = {
     /*21*/ { "ped_full",       "Pedal Full",    "", "", "",              C::Ivory, "" },
 };
 
+// ---------------------------------------------------------------- Leslie (stereo) tabs
+// Of the console's STEREO row (Add Main to Leslie, Main/Leslie Swell, Main/Leslie Great, Leslie
+// Trem, Main Chorus Reverb, Leslie Int./Ext.) only these two (owner, 2026-12-05). Leslie Trem
+// picks the fast motor of the built-in speaker (Off = the slow chorus motor); Leslie Int./Ext.
+// sends the sound out without the built-in speaker. Their parameters come after every other one
+// and Leslie starts on External, so saved projects and presets sound as they did.
+inline constexpr TabDef kLeslieTabs[] = {
+    { "leslie_trem", "Leslie Trem", "", "Off",      "On",       C::Ivory, "" },
+    { "leslie_ext",  "Leslie",      "", "Internal", "External", C::Ivory, "" },
+};
+inline constexpr const char* kParamLeslieTrem = "leslie_trem";
+inline constexpr const char* kParamLeslieExt  = "leslie_ext";
+
 inline constexpr int kNumSwellTabs  = (int) (sizeof (kSwellTabs)  / sizeof (TabDef));
 inline constexpr int kNumEffectTabs = (int) (sizeof (kEffectTabs) / sizeof (TabDef));
 inline constexpr int kNumGreatTabs  = (int) (sizeof (kGreatTabs)  / sizeof (TabDef));
 inline constexpr int kNumRockerTabs = (int) (sizeof (kRockerTabs) / sizeof (TabDef));
+inline constexpr int kNumLeslieTabs = (int) (sizeof (kLeslieTabs) / sizeof (TabDef));
 
 // Other parameter IDs
 inline constexpr const char* kParamPedLevel   = "ped_level";   // choice Soft / Med. / Full
@@ -122,6 +136,7 @@ inline constexpr const char* kParamExpression = "expression";  // swell shoe (al
 inline constexpr const char* kParamMaster     = "master";
 inline constexpr const char* kParamTune       = "tune";        // cents
 inline constexpr const char* kParamClean      = "clean";       // power amp saturation off
+inline constexpr const char* kParamDrive      = "drive";       // power amp drive, dB (1.2.0)
 inline constexpr const char* kParamMidiLayout = "midi_layout"; // choice
 
 // ---------------------------------------------------------------- tabs that are not plain switches
@@ -179,4 +194,5 @@ static_assert (soloTabsMatchFamilies(), "kFamilySolo points at the Solo tabs");
 static_assert (sameId (kEffectTabs[kNumEffectSwitches].id, "fx_accordion"), "kNumEffectSwitches");
 static_assert (sameId (kRockerTabs[kFirstControlRocker].id, "aoc_full"), "kFirstControlRocker");
 static_assert (sameId (kRockerTabs[kFirstPedalRocker].id, "ped_bourdon16"), "kFirstPedalRocker");
+static_assert (sameId (kLeslieTabs[0].id, kParamLeslieTrem) && sameId (kLeslieTabs[1].id, kParamLeslieExt), "kLeslieTabs");
 } // namespace lowrey

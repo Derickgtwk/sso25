@@ -25,6 +25,10 @@ gravações de órgãos de verdade.
 - **AOC (Automatic Orchestra Control)**: você toca a melodia em cima e o acorde embaixo, e o órgão
   preenche a harmonia por baixo de cada nota da melodia, como uma pequena orquestra.
 - **Pedaleira** com Bourdon e String Bass, para os graves.
+- **O Leslie embutido do Festival**: o tab LESLIE escolhe entre o alto-falante giratório do
+  próprio órgão (Internal) e a saída sem ele (External), para usar o seu Leslie, em plugin ou de
+  verdade. LESLIE TREM troca o giro lento (chorus) pelo rápido (tremolo). DRIVE leva o amplificador à
+  distorção, antes do Leslie.
 - **63 presets de fábrica**, muitos deles tirados dos livros de registração da época, e os seus
   próprios presets, que podem ser organizados em pastas.
 - **MIDI Learn** em qualquer tab ou controle, com um clique do botão direito.

@@ -7,6 +7,7 @@
 #include "TabDefs.h"
 #include "FxpFile.h"
 #include "dsp/LowreyEngine.h"
+#include "dsp/RotarySpeaker.h"
 
 namespace lowrey
 {
@@ -127,7 +128,8 @@ private:
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
 
     lowrey::Engine engine;
-    std::vector<float> mono;
+    lowrey::RotarySpeaker rotary;
+    std::vector<float> mono, left, right;
 
     std::vector<yup::AudioParameter::Ptr> paramList;
     std::map<yup::String, int> paramIndexById;
@@ -140,7 +142,8 @@ private:
                             *glideVibrato {}, *glideAuto {}, *aocOn {}, *aocFull {}, *s2gOn {}, *s2gFull {},
                             *swellTrem {}, *swellCancel {}, *swellVolFull {}, *greatVolFull {}, *organVolSolo {},
                             *brillianceFull {}, *pedBourdon {}, *pedStringBass {}, *pedSustOn {}, *pedSustLong {},
-                            *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {}, *clean {};
+                            *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {}, *clean {},
+                            *leslieTrem {}, *leslieExt {}, *drive {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }
