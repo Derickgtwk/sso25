@@ -114,8 +114,9 @@ com o novo.
   aceleração do lento ao rápido assenta em ~1,5 s (constante de 0,5 s, pedido do dono);
   raio 11 cm (Doppler de uns ±25 centésimos no rápido), diretividade (feixe mais estreito que um cardioide, -18 dB e passa-baixas de
   9 kHz a 1,6 kHz quando a boca do rotor se afasta; o dono achou a variação de volume fraca com -6 dB),
-  um reflexo na parede do gabinete (+1,3 ms, 18%) e dois microfones em lados opostos (±90°), para o
-  som passar de um lado ao outro.
+  um reflexo na parede do gabinete (+1,3 ms, 18%) e dois microfones quase no mesmo ângulo (±10°),
+  os dois na grade de ripas da lateral do console, o único lugar por onde se ouve o rotor (foto do
+  dono): o giro é sobretudo pulsação de volume e timbre, com pouco movimento estéreo.
 - Os falantes do Leslie embutido (só em Internal). Rotor: Jensen C8R de 8" (dados publicados no
   eixo, baffle IEC: fs 125 Hz, Qts 1,86, faixa 80 Hz a 8 kHz). O cone toca para dentro do tambor
   giratório (como num Leslie 16) e o defletor inclinado vira o feixe do eixo para a janela; então o

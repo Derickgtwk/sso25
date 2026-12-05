@@ -41,7 +41,9 @@
 // order: with 700 Hz / 2 poles the rotor and the still woofer overlapped so much that their
 // interference cancelled most of the level swing, the owner heard only Doppler), the rotor radius,
 // the directivity (a beam narrower than a cardioid, -18 dB facing away) and one wall reflection,
-// and the two microphones on opposite sides that make the stereo picture.
+// and the two microphones. The console has one place to hear the rotor from, the slotted grille
+// on its side panel (owner, photo 2026-12-05), so both microphones face that grille, 10 degrees
+// apart: the swirl is mostly a level and tone pulse, with only a little stereo movement.
 
 #include "Filters.h"
 #include <cmath>
@@ -90,7 +92,7 @@ public:
     static constexpr float  kAmShape      = 1.5f;   // beam narrower than a cardioid
     static constexpr double kNearHz       = 9000.0; // directivity: bright facing the microphone
     static constexpr double kFarHz        = 1600.0; // dark facing away (the cone's side lobe)
-    static constexpr double kMicAngle     = 1.5708; // rad, each microphone 90 degrees off centre
+    static constexpr double kMicAngle     = 0.1745; // rad, both at the side grille, 10 degrees either side
     static constexpr float  kMakeup       = 1.45f;  // rotor band level matched to the dry band
 
     void prepare (double sampleRate)
