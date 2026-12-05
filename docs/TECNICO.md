@@ -251,19 +251,34 @@ com o novo.
 
 ## Compilar
 
-```
-cmake -B build -DCMAKE_BUILD_TYPE=Release          # baixa o JUCE 8.0.4
-# ou: cmake -B build -DJUCE_DIR=/caminho/do/JUCE
-cmake --build build --config Release
-```
-Resultado em `build/LowreyFestival_artefacts/Release/` (VST3, CLAP, Standalone e AU no Mac). O CLAP
-vem do [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions), que o CMake baixa
-(ou `-DCLAP_JUCE_EXTENSIONS_DIR=/caminho`, com os submódulos).
-No Linux são precisos: libasound2-dev libfreetype-dev libx11-dev libxrandr-dev libxinerama-dev
-libxcursor-dev libfontconfig1-dev libxext-dev.
+Desde a 1.1.0 o plugin usa o [YUP](https://github.com/kunitoki/yup) (antes era JUCE 8). A interface é
+desenhada pela GPU (Direct3D no Windows, Metal no Mac, OpenGL no Linux).
 
-Teste offline do motor (sem JUCE): `cmake --build build --target EngineTest && ./build/EngineTest .`
-Ele confere afinação, travamento de oitavas, foldback e custo com polifonia total, e gera WAVs de demo.
+```
+cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release   # clona o YUP no commit fixado no CMakeLists.txt
+# ou: cmake -B build -DYUP_DIR=/caminho/do/yup
+cmake --build build --target sso25_vst3_plugin sso25_clap_plugin
+```
+Também há `sso25_standalone_plugin`, `sso25_lv2_plugin` (Linux) e `sso25_au_plugin` (Mac), que não vão nos
+pacotes de release. No Linux são precisos: ninja-build libasound2-dev libjack-jackd2-dev libcurl4-openssl-dev
+libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev libxinerama-dev
+libxrandr-dev libxrender-dev libxfixes-dev libxss-dev libxtst-dev libxkbcommon-dev libglu1-mesa-dev
+libegl1-mesa-dev mesa-common-dev; e `-DSDL_KMSDRM=OFF` na configuração.
+
+O CMake ajusta duas coisas no código do YUP baixado:
+- os IDs de classe VST3 passam a ser os da 1.0.0 (JUCE, fabricante Lwry, plugin Lfst), e os números dos
+  parâmetros são os que o JUCE dava (hash do ID). O estado salvo pela 1.0.0 é lido. Assim um projeto
+  feito com a 1.0.0 abre com esta versão, com a automação nos mesmos controles. O id CLAP continua
+  `com.derickgtwk.sso25`.
+- no Windows, os shaders Direct3D compilados ficam guardados (`cmake/rive_d3d_shader_cache.inl`, em
+  `%LOCALAPPDATA%\SSO-25\ShaderCache`), para não compilar de novo a cada vez que a DAW carrega o plugin.
+
+Testes:
+- `EngineTest` (offline, sem framework): afinação, travamento de oitavas, foldback e custo com polifonia
+  total, e gera WAVs de demo: `cmake --build build --target EngineTest && ./build/EngineTest .`
+- `Vst3Host` (Windows e Linux): carrega o VST3 empacotado como uma DAW e roda os modos `params`, `load`,
+  `play`, `state` e `stress`; no Windows também abre e fecha a janela 12 vezes com notas presas (`editor`),
+  mede os shaders e testa o menu Size (`resize`).
 
 ## Arquivos
 
@@ -275,4 +290,5 @@ Ele confere afinação, travamento de oitavas, foldback e custo com polifonia to
 - `Source/PluginProcessor.*`: parâmetros, MIDI, presets (lista, arquivos .fxp).
 - `Source/FxpFile.h`: leitura e escrita de .fxp (programa VST 2).
 - `Source/PluginEditor.*`: GUI do esboço B v3 (tabs, presets, layout, tamanho, atalhos).
-- `Source/Skin.*`: fontes embutidas, textura de madeira encerada, metal acetinado, painéis, parafusos, LookAndFeel.
+- `Source/FactoryPresets.cpp`: os presets de fábrica.
+- `Source/Skin.*`: fontes embutidas, textura de madeira encerada, metal acetinado, painéis, parafusos, desenho dos controles.

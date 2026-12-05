@@ -1,0 +1,623 @@
+// A minimal VST3 host for tests: load, play, change registration, recall state, close.
+//   Vst3Host <module binary> <mode> ...   (the binary inside the .vst3 bundle)
+//   modes: params | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize
+#include "pluginterfaces/base/ipluginbase.h"
+#include "pluginterfaces/base/ibstream.h"
+#include "pluginterfaces/vst/ivstcomponent.h"
+#include "pluginterfaces/vst/ivstaudioprocessor.h"
+#include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstparameterchanges.h"
+#include "pluginterfaces/vst/ivsthostapplication.h"
+#include "pluginterfaces/vst/ivstmessage.h"
+#include "pluginterfaces/gui/iplugview.h"
+#ifdef _WIN32
+ #define NOMINMAX
+ #include <cstdio>
+ #include <windows.h>
+ #include <psapi.h>
+ static void* dlopen (const char* p, int) { return (void*) LoadLibraryA (p); }
+ static void* dlsym (void* h, const char* n) { return (void*) GetProcAddress ((HMODULE) h, n); }
+ static int dlclose (void* h) { return FreeLibrary ((HMODULE) h) ? 0 : 1; }
+ static const char* dlerror() { static char b[64]; snprintf (b, sizeof b, "Windows error %lu", GetLastError()); return b; }
+ #define RTLD_NOW 0
+ #define RTLD_LOCAL 0
+#else
+ #include <dlfcn.h>
+ #include <unistd.h>
+#endif
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+#include <algorithm>
+using namespace Steinberg;
+using namespace Steinberg::Vst;
+namespace Steinberg { namespace Vst {
+DEF_CLASS_IID (IComponent) DEF_CLASS_IID (IAudioProcessor) DEF_CLASS_IID (IEditController) DEF_CLASS_IID (IHostApplication)
+DEF_CLASS_IID (IEventList) DEF_CLASS_IID (IParameterChanges) DEF_CLASS_IID (IParamValueQueue) DEF_CLASS_IID (IComponentHandler)
+DEF_CLASS_IID (IConnectionPoint) DEF_CLASS_IID (IMessage) DEF_CLASS_IID (IAttributeList)
+}
+DEF_CLASS_IID (IPlugView) DEF_CLASS_IID (IPlugFrame) DEF_CLASS_IID (IPluginBase) DEF_CLASS_IID (IPluginFactory) DEF_CLASS_IID (IBStream) DEF_CLASS_IID (FUnknown)
+}
+
+using Clock = std::chrono::steady_clock;
+static double ms (Clock::time_point a, Clock::time_point b) { return std::chrono::duration<double, std::milli> (b - a).count(); }
+#ifdef _WIN32
+static double rssMB() { PROCESS_MEMORY_COUNTERS c {}; GetProcessMemoryInfo (GetCurrentProcess(), &c, sizeof c); return c.WorkingSetSize / 1048576.0; }
+#else
+static double rssMB() { long pages = 0, rss = 0; FILE* f = fopen ("/proc/self/statm", "r"); if (f) { fscanf (f, "%ld %ld", &pages, &rss); fclose (f); } return rss * (double) sysconf (_SC_PAGESIZE) / 1048576.0; }
+#endif
+
+#define NOREF uint32 PLUGIN_API addRef() override { return 1; } uint32 PLUGIN_API release() override { return 1; }
+
+#include <map>
+struct Attrs : IAttributeList
+{
+    std::map<std::string, int64> ints; std::map<std::string, double> floats; std::map<std::string, std::vector<char>> bins;
+    tresult PLUGIN_API setInt (AttrID id, int64 v) override { ints[id] = v; return kResultOk; }
+    tresult PLUGIN_API getInt (AttrID id, int64& v) override { auto it = ints.find (id); if (it == ints.end()) return kResultFalse; v = it->second; return kResultOk; }
+    tresult PLUGIN_API setFloat (AttrID id, double v) override { floats[id] = v; return kResultOk; }
+    tresult PLUGIN_API getFloat (AttrID id, double& v) override { auto it = floats.find (id); if (it == floats.end()) return kResultFalse; v = it->second; return kResultOk; }
+    tresult PLUGIN_API setString (AttrID, const TChar*) override { return kResultFalse; }
+    tresult PLUGIN_API getString (AttrID, TChar*, uint32) override { return kResultFalse; }
+    tresult PLUGIN_API setBinary (AttrID id, const void* d, uint32 n) override { bins[id].assign ((const char*) d, (const char*) d + n); return kResultOk; }
+    tresult PLUGIN_API getBinary (AttrID id, const void*& d, uint32& n) override { auto it = bins.find (id); if (it == bins.end()) return kResultFalse; d = it->second.data(); n = (uint32) it->second.size(); return kResultTrue; }
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (iid, IAttributeList::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; addRef(); return kResultOk; }
+        *obj = nullptr; return kNoInterface;
+    }
+    int refs = 1;
+    uint32 PLUGIN_API addRef() override { return ++refs; } uint32 PLUGIN_API release() override { if (--refs == 0) { delete this; return 0; } return refs; }
+};
+struct Msg : IMessage
+{
+    std::string id; Attrs* a = new Attrs();
+    ~Msg() { a->release(); }
+    FIDString PLUGIN_API getMessageID() override { return id.c_str(); }
+    void PLUGIN_API setMessageID (FIDString i) override { id = i ? i : ""; }
+    IAttributeList* PLUGIN_API getAttributes() override { return a; }
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (iid, IMessage::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; addRef(); return kResultOk; }
+        *obj = nullptr; return kNoInterface;
+    }
+    int refs = 1;
+    uint32 PLUGIN_API addRef() override { return ++refs; } uint32 PLUGIN_API release() override { if (--refs == 0) { delete this; return 0; } return refs; }
+};
+struct Host : IHostApplication
+{
+    tresult PLUGIN_API getName (String128 name) override { const char* n = "bench"; for (int i = 0; i < 6; ++i) name[i] = n[i]; return kResultOk; }
+    tresult PLUGIN_API createInstance (TUID cid, TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (cid, IMessage::iid) && FUnknownPrivate::iidEqual (iid, IMessage::iid)) { *obj = new Msg(); return kResultOk; }
+        if (FUnknownPrivate::iidEqual (cid, IAttributeList::iid) && FUnknownPrivate::iidEqual (iid, IAttributeList::iid)) { *obj = new Attrs(); return kResultOk; }
+        *obj = nullptr; return kNotImplemented;
+    }
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (iid, IHostApplication::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
+        *obj = nullptr; return kNoInterface;
+    }
+    NOREF
+} host;
+
+struct Handler : IComponentHandler
+{
+    tresult PLUGIN_API beginEdit (ParamID) override { return kResultOk; }
+    tresult PLUGIN_API performEdit (ParamID, ParamValue) override { return kResultOk; }
+    tresult PLUGIN_API endEdit (ParamID) override { return kResultOk; }
+    tresult PLUGIN_API restartComponent (int32) override { return kResultOk; }
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (iid, IComponentHandler::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
+        *obj = nullptr; return kNoInterface;
+    }
+    NOREF
+} handler;
+
+struct Events : IEventList
+{
+    std::vector<Event> ev;
+    int32 PLUGIN_API getEventCount() override { return (int32) ev.size(); }
+    tresult PLUGIN_API getEvent (int32 i, Event& e) override { if (i < 0 || i >= (int32) ev.size()) return kResultFalse; e = ev[(size_t) i]; return kResultOk; }
+    tresult PLUGIN_API addEvent (Event& e) override { ev.push_back (e); return kResultOk; }
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (iid, IEventList::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
+        *obj = nullptr; return kNoInterface;
+    }
+    NOREF
+    void note (bool on, int ch, int pitch, int offset = 0)
+    {
+        Event e {}; e.busIndex = 0; e.sampleOffset = offset;
+        if (on) { e.type = Event::kNoteOnEvent; e.noteOn.channel = (int16) ch; e.noteOn.pitch = (int16) pitch; e.noteOn.velocity = 0.8f; e.noteOn.noteId = -1; }
+        else    { e.type = Event::kNoteOffEvent; e.noteOff.channel = (int16) ch; e.noteOff.pitch = (int16) pitch; e.noteOff.velocity = 0.0f; e.noteOff.noteId = -1; }
+        ev.push_back (e);
+    }
+};
+
+struct Queue : IParamValueQueue
+{
+    ParamID id = 0; ParamValue v = 0;
+    Queue (ParamID i, ParamValue x) : id (i), v (x) {}
+    ParamID PLUGIN_API getParameterId() override { return id; }
+    int32 PLUGIN_API getPointCount() override { return 1; }
+    tresult PLUGIN_API getPoint (int32, int32& off, ParamValue& val) override { off = 0; val = v; return kResultOk; }
+    tresult PLUGIN_API addPoint (int32, ParamValue, int32&) override { return kResultFalse; }
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (iid, IParamValueQueue::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
+        *obj = nullptr; return kNoInterface;
+    }
+    NOREF
+};
+
+struct Changes : IParameterChanges
+{
+    std::vector<Queue> q;
+    int32 PLUGIN_API getParameterCount() override { return (int32) q.size(); }
+    IParamValueQueue* PLUGIN_API getParameterData (int32 i) override { return i >= 0 && i < (int32) q.size() ? &q[(size_t) i] : nullptr; }
+    IParamValueQueue* PLUGIN_API addParameterData (const ParamID&, int32&) override { return nullptr; }
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (iid, IParameterChanges::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
+        *obj = nullptr; return kNoInterface;
+    }
+    NOREF
+};
+
+struct Stream : IBStream
+{
+    std::vector<char> d; int64 pos = 0;
+    tresult PLUGIN_API read (void* b, int32 n, int32* r) override { n = (int32) std::min<int64> (n, (int64) d.size() - pos); memcpy (b, d.data() + pos, (size_t) n); pos += n; if (r) *r = n; return kResultOk; }
+    tresult PLUGIN_API write (void* b, int32 n, int32* w) override { if (pos + n > (int64) d.size()) d.resize ((size_t) (pos + n)); memcpy (d.data() + pos, b, (size_t) n); pos += n; if (w) *w = n; return kResultOk; }
+    tresult PLUGIN_API seek (int64 p, int32 mode, int64* r) override { pos = mode == kIBSeekSet ? p : mode == kIBSeekCur ? pos + p : (int64) d.size() + p; if (r) *r = pos; return kResultOk; }
+    tresult PLUGIN_API tell (int64* p) override { *p = pos; return kResultOk; }
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (iid, IBStream::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
+        *obj = nullptr; return kNoInterface;
+    }
+    NOREF
+};
+
+static const double SR = 48000.0;
+static const int BS = 256;
+
+struct Plug
+{
+    void* lib = nullptr;
+    IPluginFactory* f = nullptr;
+    IComponent* comp = nullptr;
+    IAudioProcessor* proc = nullptr;
+    IEditController* ctrl = nullptr;
+    bool separateCtrl = false;
+    IConnectionPoint *a = nullptr, *b = nullptr;
+    std::vector<float> L = std::vector<float> (BS), R = std::vector<float> (BS);
+
+    bool open (const char* path)
+    {
+        lib = dlopen (path, RTLD_NOW | RTLD_LOCAL);
+        if (! lib) { printf ("dlopen: %s\n", dlerror()); return false; }
+        if (auto entry = (bool (*)(void*)) dlsym (lib, "ModuleEntry")) { if (! entry (lib)) printf ("ModuleEntry returned false\n"); }
+        if (auto init = (bool (*)()) dlsym (lib, "InitDll")) { if (! init()) printf ("InitDll returned false\n"); }
+        auto gf = (IPluginFactory* (*)()) dlsym (lib, "GetPluginFactory");
+        if (! gf) { printf ("no GetPluginFactory export\n"); return false; }
+        f = gf();
+        if (! f) { printf ("GetPluginFactory returned null\n"); return false; }
+        for (int i = 0; i < f->countClasses(); ++i)
+        {
+            PClassInfo ci; f->getClassInfo (i, &ci);
+            if (std::string (ci.category) != kVstAudioEffectClass) continue;
+            if (f->createInstance (ci.cid, IComponent::iid, (void**) &comp) != kResultOk) { printf ("createInstance failed\n"); return false; }
+            break;
+        }
+        if (! comp || comp->initialize (&host) != kResultOk) { printf ("initialize failed\n"); return false; }
+        comp->queryInterface (IAudioProcessor::iid, (void**) &proc);
+        if (comp->queryInterface (IEditController::iid, (void**) &ctrl) != kResultOk || ! ctrl)
+        {
+            TUID cid; comp->getControllerClassId (cid);
+            if (f->createInstance (cid, IEditController::iid, (void**) &ctrl) == kResultOk && ctrl)
+            {
+                separateCtrl = true;
+                ctrl->initialize (&host);
+                comp->queryInterface (IConnectionPoint::iid, (void**) &a);
+                ctrl->queryInterface (IConnectionPoint::iid, (void**) &b);
+                if (a && b) { a->connect (b); b->connect (a); }
+            }
+        }
+        if (ctrl) ctrl->setComponentHandler (&handler);
+        return proc != nullptr;
+    }
+
+    void activate()
+    {
+        SpeakerArrangement out = SpeakerArr::kStereo;
+        proc->setBusArrangements (nullptr, 0, &out, 1);
+        comp->activateBus (kAudio, kOutput, 0, true);
+        comp->activateBus (kEvent, kInput, 0, true);
+        ProcessSetup s { kRealtime, kSample32, BS, SR };
+        proc->setupProcessing (s);
+        comp->setActive (true);
+        proc->setProcessing (true);
+    }
+
+    void close()
+    {
+        if (proc) proc->setProcessing (false);
+        if (comp) comp->setActive (false);
+        if (a && b) { a->disconnect (b); b->disconnect (a); }
+        if (a) a->release();
+        if (b) b->release();
+        if (ctrl) { ctrl->setComponentHandler (nullptr); if (separateCtrl) { ctrl->terminate(); ctrl->release(); } else ctrl->release(); }
+        if (proc) proc->release();
+        if (comp) { comp->terminate(); comp->release(); }
+        if (f) f->release();
+        if (auto exit = (bool (*)()) dlsym (lib, "ModuleExit")) exit();
+        if (auto exit = (bool (*)()) dlsym (lib, "ExitDll")) exit();
+        dlclose (lib);
+    }
+
+    // one block; returns its peak
+    float block (Events* ev = nullptr, Changes* ch = nullptr)
+    {
+        float* chans[2] = { L.data(), R.data() };
+        AudioBusBuffers out {}; out.numChannels = 2; out.channelBuffers32 = chans;
+        ProcessData d {};
+        d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = BS;
+        d.numOutputs = 1; d.outputs = &out;
+        Events none; Changes noch;
+        d.inputEvents = ev ? ev : &none;
+        d.inputParameterChanges = ch ? ch : &noch;
+        proc->process (d);
+        float p = 0; for (int i = 0; i < BS; ++i) p = std::max (p, std::fabs (L[(size_t) i]));
+        return p;
+    }
+
+    // parameter ids by their title
+    std::vector<std::pair<ParamID, std::string>> params()
+    {
+        std::vector<std::pair<ParamID, std::string>> out;
+        if (! ctrl) return out;
+        for (int i = 0; i < ctrl->getParameterCount(); ++i)
+        {
+            ParameterInfo pi; ctrl->getParameterInfo (i, pi);
+            std::string t; for (int k = 0; k < 128 && pi.title[k]; ++k) t += (char) pi.title[k];
+            out.push_back ({ pi.id, t });
+        }
+        return out;
+    }
+};
+
+// a full registration: every Swell and Great tab on (Accomp too)
+static Changes fullRegistration (Plug& p, double value)
+{
+    Changes c;
+    for (auto& [id, title] : p.params())
+        if ((title.rfind ("Swell ", 0) == 0 || title.rfind ("Great ", 0) == 0) && title.find ("Volume") == std::string::npos && title.find ("Trem") == std::string::npos && title.find ("Cancel") == std::string::npos && title.find ("to Great") == std::string::npos)
+            c.q.emplace_back (id, value);
+    return c;
+}
+
+static void chord (Events& e, bool on)
+{
+    for (int k : { 60, 64, 67, 72, 76 }) e.note (on, 0, k);   // Swell (ch 1)
+    for (int k : { 48, 52, 55 }) e.note (on, 1, k);           // Great (ch 2)
+    e.note (on, 2, 36);                                       // Pedal (ch 3)
+}
+
+int main (int argc, char** argv)
+{
+    if (argc < 3) return 1;
+    const std::string mode = argv[2];
+    if (mode == "cycle" || mode == "cycleunload")
+    {
+        // open, play a little, close: many times in one process. Crashes, time and memory growth
+        const int n = argc > 3 ? atoi (argv[3]) : 50;
+        double rss0 = 0; std::vector<double> t;
+        // like a DAW: the module stays loaded, instances come and go (cycleunload: unloaded every time)
+        if (mode == "cycle") dlopen (argv[1], RTLD_NOW | RTLD_LOCAL);
+        for (int i = 0; i < n; ++i)
+        {
+            auto a = Clock::now();
+            Plug q; if (! q.open (argv[1])) { printf ("open failed at %d\n", i); return 3; }
+            q.activate();
+            auto full = fullRegistration (q, 1.0);
+            Events on; chord (on, true);
+            q.block (&on, &full);
+            for (int b = 0; b < 40; ++b) q.block();
+            Stream st; q.comp->getState (&st); st.pos = 0; q.comp->setState (&st);
+            q.close();
+            t.push_back (ms (a, Clock::now()));
+            if (i == 1) rss0 = rssMB();
+        }
+        std::vector<double> s = t; std::sort (s.begin(), s.end());
+        printf ("cycles %d first_ms %.1f median_ms %.1f max_ms %.1f rss_after2_mb %.1f rss_end_mb %.1f\n", n, t[0], s[s.size() / 2], s.back(), rss0, rssMB());
+        return 0;
+    }
+    Plug p;
+    auto t0 = Clock::now();
+    if (! p.open (argv[1])) return 2;
+    auto t1 = Clock::now();
+    p.activate();
+    auto t2 = Clock::now();
+
+#ifdef _WIN32
+    if (mode == "editor")
+    {
+        // As a DAW does: hold a chord, and open and close the plugin window again and again,
+        // drawing for a while each time (the crash reported in FL Studio: close, reopen, notes held)
+        const int n = argc > 3 ? atoi (argv[3]) : 10;
+        WNDCLASSA wc {}; wc.lpfnWndProc = DefWindowProcA; wc.hInstance = GetModuleHandleA (nullptr); wc.lpszClassName = "Vst3HostWnd";
+        RegisterClassA (&wc);
+        auto full = fullRegistration (p, 1.0);
+        Events on; chord (on, true);
+        p.block (&on, &full);
+        for (int i = 0; i < n; ++i)
+        {
+            HWND wnd = CreateWindowA ("Vst3HostWnd", "host", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 1400, 1000, nullptr, nullptr, wc.hInstance, nullptr);
+            auto a = Clock::now();
+            IPlugView* view = p.ctrl ? p.ctrl->createView ("editor") : nullptr;
+            if (! view) { printf ("no editor view\n"); return 4; }
+            ViewRect r {}; view->getSize (&r);
+            if (view->attached (wnd, kPlatformTypeHWND) != kResultOk) { printf ("attached failed\n"); return 5; }
+            const double openMs = ms (a, Clock::now());
+            // pump window messages and play for ~1.5 s
+            auto t0 = Clock::now(); int blocks = 0;
+            while (ms (t0, Clock::now()) < 1500.0)
+            {
+                MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); }
+                p.block(); ++blocks;
+                Sleep (2);
+            }
+            a = Clock::now();
+            view->removed();
+            view->release();
+            DestroyWindow (wnd);
+            MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); }
+            printf ("editor %d: size %dx%d open_ms %.1f close_ms %.1f blocks %d rss_mb %.1f\n", i, r.right - r.left, r.bottom - r.top, openMs, ms (a, Clock::now()), blocks, rssMB());
+            fflush (stdout);
+        }
+        p.close();
+        printf ("editor_cycles_ok %d\n", n);
+        return 0;
+    }
+    if (mode == "resize")
+    {
+        // The plugin changes its own size, as its Size menu does (SSO25_TEST_SCALE): a host frame
+        // follows resizeView like most DAWs, or (NO_ONSIZE) never calls onSize back.
+        const bool callOnSize = getenv ("NO_ONSIZE") == nullptr;
+        WNDCLASSA wc {}; wc.lpfnWndProc = DefWindowProcA; wc.hInstance = GetModuleHandleA (nullptr); wc.lpszClassName = "Vst3HostResize";
+        RegisterClassA (&wc);
+        const DWORD style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
+        IPlugView* view = p.ctrl ? p.ctrl->createView ("editor") : nullptr;
+        if (! view) { printf ("no editor view\n"); return 4; }
+        ViewRect r {}; view->getSize (&r);
+        RECT wr { 0, 0, r.getWidth(), r.getHeight() }; AdjustWindowRect (&wr, style, FALSE);
+        HWND wnd = CreateWindowA ("Vst3HostResize", "host", style, 0, 0, wr.right - wr.left, wr.bottom - wr.top, nullptr, nullptr, wc.hInstance, nullptr);
+        struct Frame : IPlugFrame
+        {
+            HWND wnd; DWORD style; bool callOnSize; int calls = 0;
+            tresult PLUGIN_API resizeView (IPlugView* v, ViewRect* nr) override
+            {
+                ++calls;
+                printf ("  resizeView %dx%d\n", nr->getWidth(), nr->getHeight()); fflush (stdout);
+                RECT w { 0, 0, nr->getWidth(), nr->getHeight() }; AdjustWindowRect (&w, style, FALSE);
+                SetWindowPos (wnd, nullptr, 0, 0, w.right - w.left, w.bottom - w.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+                if (callOnSize) v->onSize (nr);
+                return kResultOk;
+            }
+            tresult PLUGIN_API queryInterface (const TUID iid, void** o) override
+            {
+                if (FUnknownPrivate::iidEqual (iid, IPlugFrame::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *o = this; return kResultOk; }
+                *o = nullptr; return kNoInterface;
+            }
+            NOREF
+        } frame;
+        frame.wnd = wnd; frame.style = style; frame.callOnSize = callOnSize;
+        view->setFrame (&frame);
+        printf ("getSize %dx%d onSize_from_host %d\n", r.getWidth(), r.getHeight(), (int) callOnSize);
+        if (view->attached (wnd, kPlatformTypeHWND) != kResultOk) { printf ("attached failed\n"); return 5; }
+        auto report = [&] (const char* when)
+        {
+            ViewRect v {}; view->getSize (&v);
+            RECT host {}; GetClientRect (wnd, &host);
+            HWND child = GetWindow (wnd, GW_CHILD);
+            RECT c {}; if (child) { GetWindowRect (child, &c); MapWindowPoints (nullptr, wnd, (POINT*) &c, 2); }
+            printf ("%s: view %dx%d, host area %ldx%ld, plugin window %ld,%ld %ldx%ld, resizeView calls %d\n", when, v.getWidth(), v.getHeight(),
+                    host.right, host.bottom, c.left, c.top, c.right - c.left, c.bottom - c.top, frame.calls);
+            fflush (stdout);
+        };
+        auto t0 = Clock::now(); bool before = false;
+        while (ms (t0, Clock::now()) < 3500.0)
+        {
+            MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); }
+            p.block();
+            if (! before && ms (t0, Clock::now()) > 600.0) { report ("before"); before = true; }
+            Sleep (2);
+        }
+        report ("after");
+        view->removed(); view->release(); DestroyWindow (wnd);
+        p.close();
+        return 0;
+    }
+#endif
+    if (mode == "params")
+    {
+        auto ps = p.params();
+        printf ("separate controller %d, %zu params\n", (int) p.separateCtrl, ps.size());
+        for (size_t i = 0; i < ps.size(); ++i) printf ("  %u %s\n", ps[i].first, ps[i].second.c_str());
+        p.close();
+        return 0;
+    }
+    if (mode == "load")
+    {
+        p.block();
+        auto t3 = Clock::now();
+        const double rss = rssMB();
+        p.close();
+        auto t4 = Clock::now();
+        printf ("load_ms %.2f activate_ms %.2f first_block_ms %.3f close_ms %.2f rss_mb %.1f nparams %zu\n", ms (t0, t1), ms (t1, t2), ms (t2, t3), ms (t3, t4), rss, (size_t) 0);
+        return 0;
+    }
+    if (mode == "play")
+    {
+        // full registration, 9 notes on all three divisions, 20 s; CPU per block and the onset latency
+        auto full = fullRegistration (p, 1.0);
+        p.block (nullptr, &full);
+        for (int i = 0; i < 400; ++i) p.block();   // let things settle
+        Events on; chord (on, true);
+        std::vector<double> times;
+        int onsetBlock = -1, onsetSample = -1;
+        const int blocks = (int) (20.0 * SR / BS);
+        for (int b = 0; b < blocks; ++b)
+        {
+            auto a = Clock::now();
+            p.block (b == 0 ? &on : nullptr);
+            times.push_back (ms (a, Clock::now()));
+            if (onsetBlock < 0) for (int i = 0; i < BS; ++i) if (std::fabs (p.L[(size_t) i]) > 1.0e-3f) { onsetBlock = b; onsetSample = i; break; }
+        }
+        std::sort (times.begin(), times.end());
+        double sum = 0; for (double t : times) sum += t;
+        const double budget = BS / SR * 1000.0;
+        printf ("cpu_pct %.2f block_ms_median %.4f block_ms_p99 %.4f block_ms_max %.4f budget_ms %.3f onset_samples %d full_tabs %zu\n",
+                100.0 * sum / (blocks * budget), times[times.size() / 2], times[(size_t) (times.size() * 0.99)], times.back(), budget,
+                onsetBlock < 0 ? -1 : onsetBlock * BS + onsetSample, full.q.size());
+        p.close();
+        return 0;
+    }
+    if (mode == "change")
+    {
+        // a held chord; the registration jumps between no tabs and all tabs. For each jump: how long the
+        // block carrying it takes, and how many samples until the level is halfway to its new value
+        Events on; chord (on, true);
+        p.block (&on);
+        for (int i = 0; i < 200; ++i) p.block();
+        auto full = fullRegistration (p, 1.0), none = fullRegistration (p, 0.0);
+        std::vector<double> times; std::vector<int> upLat, downLat;
+        const int W = 32, after = 120;   // envelope window, blocks recorded after the change (~0.64 s)
+        for (int r = 0; r < 40; ++r)
+        {
+            const bool up = r % 2 == 0;
+            auto& c = up ? full : none;
+            std::vector<float> env;
+            auto pushEnv = [&] { for (int i = 0; i < BS; i += W) { float m = 0; for (int k = 0; k < W; ++k) m = std::max (m, std::fabs (p.L[(size_t) (i + k)])); env.push_back (m); } };
+            p.block(); pushEnv(); const float before = env.back();
+            env.clear();
+            auto a = Clock::now();
+            p.block (nullptr, &c);
+            times.push_back (ms (a, Clock::now()));
+            pushEnv();
+            for (int i = 1; i < after; ++i) { p.block(); pushEnv(); }
+            float fin = 0; for (size_t i = env.size() - env.size() / 5; i < env.size(); ++i) fin = std::max (fin, env[i]);
+            const float half = 0.5f * (before + fin);
+            int lat = -1;
+            for (size_t i = 0; i < env.size(); ++i) if (up ? env[i] >= half : env[i] <= half) { lat = (int) (i * W); break; }
+            (up ? upLat : downLat).push_back (lat);
+            if (r < 2) printf ("  %s: before %.3f after %.3f\n", up ? "on" : "off", before, fin);
+        }
+        std::sort (times.begin(), times.end()); std::sort (upLat.begin(), upLat.end()); std::sort (downLat.begin(), downLat.end());
+        printf ("change_block_ms_median %.4f change_block_ms_max %.4f on_halfway_ms %.2f off_halfway_ms %.2f tabs %zu\n", times[times.size() / 2], times.back(),
+                upLat[upLat.size() / 2] / SR * 1000.0, downLat[downLat.size() / 2] / SR * 1000.0, full.q.size());
+        p.close();
+        return 0;
+    }
+    if (mode == "classes")
+    {
+        // the class IDs a DAW stores in its projects
+        for (int i = 0; i < p.f->countClasses(); ++i)
+        {
+            PClassInfo ci; p.f->getClassInfo (i, &ci);
+            printf ("%s ", ci.category);
+            for (int k = 0; k < 16; ++k) printf ("%02X", (unsigned char) ci.cid[k]);
+            printf (" %s\n", ci.name);
+        }
+        p.close();
+        return 0;
+    }
+    if (mode == "savestate" && argc > 3)
+    {
+        // a recognisable registration (every third parameter up, the others at a mid value), saved as a DAW would
+        Changes c; int i = 0;
+        for (auto& [id, title] : p.params())
+            if (title.find ("MIDI CC") == std::string::npos && title != "Bypass" && title != "Program")
+                c.q.emplace_back (id, i++ % 3 == 0 ? 1.0 : 0.37);
+        p.block (nullptr, &c);
+        Stream st; p.comp->getState (&st);
+        FILE* f = fopen (argv[3], "wb"); if (! f) return 7;
+        fwrite (st.d.data(), 1, st.d.size(), f); fclose (f);
+        printf ("saved %zu bytes\n", st.d.size());
+        p.close();
+        return 0;
+    }
+    if (mode == "loadstate" && argc > 3)
+    {
+        // a state saved by savestate (maybe by another build), loaded as a DAW opens a project
+        Stream st; FILE* f = fopen (argv[3], "rb"); if (! f) return 7;
+        char b[4096]; size_t n; while ((n = fread (b, 1, sizeof b, f)) > 0) st.d.insert (st.d.end(), b, b + n); fclose (f);
+        const auto r1 = p.comp->setState (&st);
+        st.pos = 0; const auto r2 = p.ctrl ? p.ctrl->setComponentState (&st) : kResultFalse;
+        p.block();
+        printf ("setState %d setComponentState %d\n", (int) r1, (int) r2);
+        for (auto& [id, title] : p.params())
+            if (title.find ("MIDI CC") == std::string::npos && title != "Bypass" && title != "Program")
+                printf ("%u %.3f %s\n", id, p.ctrl->getParamNormalized (id), title.c_str());
+        p.close();
+        return 0;
+    }
+    if (mode == "state")
+    {
+        // host preset recall: getState/setState of the component, timed
+        auto full = fullRegistration (p, 1.0);
+        p.block (nullptr, &full);
+        Stream sFull; p.comp->getState (&sFull);
+        auto none = fullRegistration (p, 0.0);
+        p.block (nullptr, &none);
+        Stream sNone; p.comp->getState (&sNone);
+        std::vector<double> setT, getT;
+        for (int r = 0; r < 200; ++r)
+        {
+            Stream& s = r % 2 ? sNone : sFull; s.pos = 0;
+            auto a = Clock::now();
+            p.comp->setState (&s);
+            if (p.ctrl && p.separateCtrl) { s.pos = 0; p.ctrl->setComponentState (&s); }
+            setT.push_back (ms (a, Clock::now()));
+            p.block();
+            Stream g; a = Clock::now(); p.comp->getState (&g); getT.push_back (ms (a, Clock::now()));
+        }
+        std::sort (setT.begin(), setT.end()); std::sort (getT.begin(), getT.end());
+        printf ("setstate_ms_median %.3f setstate_ms_max %.3f getstate_ms_median %.3f state_bytes %zu\n", setT[setT.size() / 2], setT.back(), getT[getT.size() / 2], sFull.d.size());
+        p.close();
+        return 0;
+    }
+    if (mode == "stress")
+    {
+        // rapid changes while playing: random tabs every block, notes on and off, 60 s of audio
+        Events on; chord (on, true); Events off; chord (off, true);
+        auto ids = p.params();
+        // only the organ's own parameters (drop the hosts' MIDI CC mappings, bypass, program)
+        for (size_t i = 0; i < ids.size(); ++i) if (ids[i].second == "Clean (no saturation)") { ids.resize (i + 1); break; }
+        unsigned seed = 1;
+        auto rnd = [&seed] { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+        float peak = 0; int bad = 0;
+        const int blocks = (int) (60.0 * SR / BS);
+        auto a = Clock::now();
+        for (int b = 0; b < blocks; ++b)
+        {
+            Changes c;
+            for (int k = 0; k < 4 && ! ids.empty(); ++k) { auto& [id, t] = ids[rnd() % ids.size()]; if (t.find ("Master") != std::string::npos || t.find ("Tun") != std::string::npos) continue; c.q.emplace_back (id, (double) (rnd() % 1000) / 999.0); }
+            Events* e = (b % 50 == 0) ? &on : (b % 50 == 25) ? &off : nullptr;
+            const float pk = p.block (e, &c);
+            for (int i = 0; i < BS; ++i) if (! std::isfinite (p.L[(size_t) i])) ++bad;
+            peak = std::max (peak, pk);
+        }
+        printf ("stress_cpu_pct %.2f nonfinite %d peak %.3f nparams %zu\n", 100.0 * ms (a, Clock::now()) / (blocks * BS / SR * 1000.0), bad, peak, ids.size());
+        p.close();
+        return 0;
+    }
+    return 1;
+}

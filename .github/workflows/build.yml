@@ -21,8 +21,7 @@ jobs:
           - os: windows-latest
             name: windows
             zipname: windows-x64
-          # Intel runner: the arm64 pool left the job unassigned twice (capacity, 2026-12-04);
-          # the build is universal (arm64 + x86_64) either way
+          # Intel runner (the arm64 pool has left jobs unassigned); the build is universal either way
           - os: macos-15-intel
             name: macos
             zipname: macos
@@ -37,20 +36,37 @@ jobs:
         if: matrix.name == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfreetype-dev libx11-dev libxrandr-dev \
-            libxinerama-dev libxcursor-dev libfontconfig1-dev libxext-dev
+          sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev libcurl4-openssl-dev \
+            libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev \
+            libxinerama-dev libxrandr-dev libxrender-dev libxfixes-dev libxss-dev libxtst-dev \
+            libxkbcommon-dev libglu1-mesa-dev libegl1-mesa-dev mesa-common-dev
 
+      - name: macOS tools
+        if: matrix.name == 'macos'
+        run: brew install ninja
+
+      # CMake clones the YUP commit the port was made with (see CMakeLists.txt)
       - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.name == 'macos' && '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"' || '' }}
+        shell: bash
+        run: |
+          if [[ "${{ matrix.name }}" == windows ]]; then gen=(); else gen=(-G Ninja); fi
+          # SDL's console video (KMSDRM) is of no use to a plugin, and its libdrm target breaks YUP's configure
+          [[ "${{ matrix.name }}" == linux ]] && gen+=(-DSDL_KMSDRM=OFF)
+          cmake -B build "${gen[@]}" -DCMAKE_BUILD_TYPE=Release \
+            ${{ matrix.name == 'macos' && '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"' || '' }}
 
       - name: Build
-        run: cmake --build build --config Release --target LowreyFestival_VST3 LowreyFestival_CLAP LowreyFestival_Standalone ${{ matrix.name == 'macos' && 'LowreyFestival_AU' || '' }} --parallel
-
-      - name: Engine tests
-        run: |
-          cmake --build build --config Release --target EngineTest
-          ${{ matrix.name == 'windows' && 'build/Release/EngineTest.exe .' || './build/EngineTest .' }}
         shell: bash
+        run: |
+          targets=(sso25_vst3_plugin sso25_clap_plugin EngineTest)
+          [[ "${{ matrix.name }}" != macos ]] && targets+=(Vst3Host)
+          cmake --build build --config Release --parallel --target "${targets[@]}"
+
+      - name: Engine test
+        shell: bash
+        run: |
+          exe=$(find build -path '*/_deps' -prune -o \( -name EngineTest -o -name EngineTest.exe \) -type f -print | head -1)
+          mkdir -p enginetest && "$exe" enginetest
 
       - name: Package VST3 and CLAP
         shell: bash
@@ -61,10 +77,14 @@ jobs:
           elif [[ -n "$INPUT_VERSION" ]]; then ver="${INPUT_VERSION#v}"
           else ver="dev-${GITHUB_SHA::7}"; fi
           [[ "$ver" =~ ^([0-9]+\.[0-9]+\.[0-9]+|dev-[0-9a-f]+)$ ]] || { echo "invalid version: $ver"; exit 1; }
-          art=build/LowreyFestival_artefacts/Release
+          pick() { find build -path build/_deps -prune -o -name "$1" -print | { grep -v '/_deps/' || true; } | head -1; }
           mkdir -p pkg/SSO-25
-          cp -R "$art/VST3/SSO-25.vst3" "$art/CLAP/SSO-25.clap" pkg/SSO-25/
+          for b in SSO-25.vst3 SSO-25.clap; do
+            p=$(pick "$b"); [[ -n "$p" ]] || { echo "missing $b"; exit 1; }
+            cp -R "$p" pkg/SSO-25/
+          done
           cp packaging/LEIA-ME.txt pkg/SSO-25/
+          ls -la pkg/SSO-25
           zip="SSO-25-$ver-${{ matrix.zipname }}.zip"
           cd pkg
           case "${{ matrix.name }}" in
@@ -81,6 +101,30 @@ jobs:
         with:
           name: SSO-25-${{ matrix.name }}
           path: pkg/*.zip
+
+      # Load the packaged VST3 the way a DAW does, and play it (Windows and Linux)
+      - name: Plugin load test
+        if: matrix.name != 'macos'
+        shell: bash
+        run: |
+          find pkg/SSO-25 -maxdepth 4 | sort
+          host=$(find build -path build/_deps -prune -o \( -name Vst3Host -o -name Vst3Host.exe \) -type f -print | head -1)
+          mod=$(find pkg/SSO-25/SSO-25.vst3/Contents \( -name 'SSO-25.vst3' -o -name 'SSO-25.so' \) -type f | head -1)
+          echo "host: $host  module: $mod"
+          if [[ "${{ matrix.name }}" == windows ]]; then
+            dumpbin=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -find '**/Hostx64/x64/dumpbin.exe' | head -1 | tr -d '\r')
+            "$dumpbin" -nologo -dependents "$mod" || true
+          fi
+          for mode in params load play state stress; do echo "== $mode"; "$host" "$mod" $mode; done
+          if [[ "${{ matrix.name }}" == windows ]]; then
+            echo "== editor"; "$host" "$mod" editor 12
+            echo "== shaders, first start"; rm -rf "$LOCALAPPDATA/SSO-25/ShaderCache"
+            SSO25_SHADER_LOG=1 "$host" "$mod" editor 2 2>&1 | grep -E "^SSO25 shader|^editor" | awk '/^SSO25/{n[$4]++; t[$4]+=$5} /^editor/{print} END{for(k in n) printf "%s: %d shaders, %.0f ms\n", k, n[k], t[k]}' || echo "(failed)"
+            echo "== shaders, next start"
+            SSO25_SHADER_LOG=1 "$host" "$mod" editor 2 2>&1 | grep -E "^SSO25 shader|^editor" | awk '/^SSO25/{n[$4]++; t[$4]+=$5} /^editor/{print} END{for(k in n) printf "%s: %d shaders, %.0f ms\n", k, n[k], t[k]}' || echo "(failed)"
+            echo "== size menu, host calls onSize"; SSO25_TEST_SCALE=1.5 "$host" "$mod" resize
+            echo "== size menu, host never calls onSize"; NO_ONSIZE=1 SSO25_TEST_SCALE=1.5 "$host" "$mod" resize
+          fi
 
   # A release goes out with the three zips and the text of packaging/release-notes.md (update
   # that file first) in either of two ways:

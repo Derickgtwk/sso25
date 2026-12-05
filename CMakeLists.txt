@@ -1,104 +1,170 @@
-cmake_minimum_required(VERSION 3.22)
-project(LowreyFestival VERSION 1.0.0)
+cmake_minimum_required (VERSION 3.31)
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# SSO-25 (Lowrey Festival organ), built on YUP (https://github.com/kunitoki/yup).
+#
+#   cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release [-DYUP_DIR=/path/to/yup]
+#   cmake --build build --target sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin
+#
+# YUP_DIR: a local YUP checkout. Left empty, CMake clones the commit this port was made with.
 
-include(FetchContent)
+set (target_name sso25)
+set (target_version "1.1.0")
+project (${target_name} VERSION ${target_version})
+if (APPLE)
+    enable_language (OBJC OBJCXX)   # YUP's Apple sources are Objective-C++
+endif()
 
-# JUCE: point JUCE_DIR at a local checkout, or let CMake download JUCE 8.0.4.
-set(JUCE_DIR "" CACHE PATH "Path to a JUCE checkout (leave empty to download)")
-if(JUCE_DIR)
-    add_subdirectory(${JUCE_DIR} JUCE)
+# Windows: the C++ runtime goes inside the plugin (no Visual C++ Redistributable needed on the user's machine)
+set (CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+set (SMTG_USE_STATIC_CRT ON CACHE BOOL "" FORCE)   # the VST3 SDK sets its own runtime flag
+
+set (YUP_DIR "" CACHE PATH "Path to a YUP checkout (leave empty to download)")
+set (YUP_GIT_COMMIT 825dbebe31adee7edb45b6364842a30e1fef6ba6)
+
+# Only what the plugin needs: no YUP examples, tests or plugin validators.
+set (YUP_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set (YUP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set (YUP_BUILD_PLUGINS OFF CACHE BOOL "" FORCE)
+set (YUP_ENABLE_VST3_VALIDATOR OFF CACHE BOOL "" FORCE)
+set (YUP_ENABLE_CLAP_VALIDATOR OFF CACHE BOOL "" FORCE)
+set (YUP_ENABLE_AUVAL_VALIDATOR OFF CACHE BOOL "" FORCE)
+set (YUP_ENABLE_PLUGINVAL OFF CACHE BOOL "" FORCE)
+
+# YUP registers every module and downloads the third-party sources of each one, even of the
+# modules this plugin never links (audio file codecs, sqlite). An empty marker stands in for those,
+# so that a build machine without access to their download hosts still configures.
+foreach (unused flac_library libogg libvorbis opus_library sqlite3_library)
+    file (WRITE "${CMAKE_BINARY_DIR}/externals/${unused}/NOT_USED_BY_SSO25" "")
+endforeach()
+
+if (YUP_DIR)
+    add_subdirectory (${YUP_DIR} yup)
 else()
-    FetchContent_Declare(JUCE
-        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-        GIT_TAG 8.0.4
-        GIT_SHALLOW TRUE)
-    FetchContent_MakeAvailable(JUCE)
+    include (FetchContent)
+    FetchContent_Declare (yup
+        GIT_REPOSITORY https://github.com/kunitoki/yup.git
+        GIT_TAG ${YUP_GIT_COMMIT})
+    FetchContent_MakeAvailable (yup)
 endif()
 
-# CLAP comes from clap-juce-extensions (MIT, with the CLAP SDK as submodules). Point
-# CLAP_JUCE_EXTENSIONS_DIR at a local checkout (with submodules), or let CMake download it.
-set(CLAP_JUCE_EXTENSIONS_DIR "" CACHE PATH "Path to a clap-juce-extensions checkout (leave empty to download)")
-if(CLAP_JUCE_EXTENSIONS_DIR)
-    add_subdirectory(${CLAP_JUCE_EXTENSIONS_DIR} clap-juce-extensions EXCLUDE_FROM_ALL)
+# Windows: rive compiles its Direct3D shaders again for every window, which made opening the
+# plugin window slow. cmake/rive_d3d_shader_cache.inl keeps them in memory and on disk; this also
+# stops rive from closing the host when the shader compiler only prints a warning.
+if (WIN32)
+    if (YUP_DIR)
+        set (sso25_yup_src "${YUP_DIR}")
+    else()
+        set (sso25_yup_src "${yup_SOURCE_DIR}")
+    endif()
+    set (sso25_pm "${sso25_yup_src}/thirdparty/rive/source/renderer/d3d/pipeline_manager.cpp")
+    file (READ "${sso25_pm}" sso25_pm_src)
+    if (NOT sso25_pm_src MATCHES "SSO25_SHADER_CACHE")
+        string (REPLACE "#include <sstream>" "#include <sstream>\n#include <chrono>\n#include <cstdlib>\n#include <cstring>\n#include <filesystem>\n#include <fstream>\n#include <functional>\n#include <mutex>\n#include <unordered_map> // SSO25_SHADER_CACHE" sso25_pm_src "${sso25_pm_src}")
+        string (REPLACE "ComPtr<ID3DBlob> compile_shader_to_blob(" "ComPtr<ID3DBlob> compile_shader_to_blob_uncached(" sso25_pm_src "${sso25_pm_src}")
+        string (REPLACE "reinterpret_cast<char*>(errors->GetBufferPointer()));\n    abort();" "reinterpret_cast<char*>(errors->GetBufferPointer()));" sso25_pm_src "${sso25_pm_src}")
+        string (REPLACE "}; // namespace rive::gpu::d3d_utils" "#include \"${CMAKE_CURRENT_LIST_DIR}/cmake/rive_d3d_shader_cache.inl\"\n}; // namespace rive::gpu::d3d_utils" sso25_pm_src "${sso25_pm_src}")
+        file (WRITE "${sso25_pm}" "${sso25_pm_src}")
+    endif()
+endif()
+
+# VST3: the class IDs of SSO-25 1.0.0 (JUCE: manufacturer Lwry, plugin Lfst), so that a DAW opens
+# projects saved with it using this build. YUP derives them from the plugin ID otherwise.
+if (YUP_DIR)
+    set (sso25_yup_src "${YUP_DIR}")
 else()
-    FetchContent_Declare(clap-juce-extensions
-        GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
-        GIT_TAG 3837f4a6ed2ab0ba46aba69ae5b7041c7c64ce74) # main, 2026-11-16 (CLAP 1.2.10)
-    FetchContent_MakeAvailable(clap-juce-extensions)
+    set (sso25_yup_src "${yup_SOURCE_DIR}")
+endif()
+set (sso25_vst3w "${sso25_yup_src}/modules/yup_audio_plugin_client/vst3/yup_audio_plugin_client_VST3.cpp")
+file (READ "${sso25_vst3w}" sso25_vst3w_src)
+if (NOT sso25_vst3w_src MATCHES "SSO25_JUCE_CLASS_IDS")
+    string (FIND "${sso25_vst3w_src}" "static const auto YupPlugin_Processor_UID = toFUID (YupPlugin_Id);" sso25_at)
+    if (sso25_at EQUAL -1)
+        message (FATAL_ERROR "SSO-25: the YUP VST3 wrapper changed, the class IDs could not be set")
+    endif()
+    string (REPLACE "static const auto YupPlugin_Processor_UID = toFUID (YupPlugin_Id);"
+        "static const FUID YupPlugin_Processor_UID (0xABCDEF01, 0x9182FAEB, 0x4C777279, 0x4C667374); // SSO25_JUCE_CLASS_IDS"
+        sso25_vst3w_src "${sso25_vst3w_src}")
+    string (REPLACE "static const auto YupPlugin_Controller_UID = toFUID (YupPlugin_Id \".controller\");"
+        "static const FUID YupPlugin_Controller_UID (0xABCDEF01, 0x1234ABCD, 0x4C777279, 0x4C667374);"
+        sso25_vst3w_src "${sso25_vst3w_src}")
+    file (WRITE "${sso25_vst3w}" "${sso25_vst3w_src}")
 endif()
 
-set(LOWREY_FORMATS VST3 Standalone)
-if(APPLE)
-    list(APPEND LOWREY_FORMATS AU)
-endif()
-
-juce_add_plugin(LowreyFestival
-    COMPANY_NAME "Lowrey Project"
-    COMPANY_WEBSITE "https://github.com/Derickgtwk/sso25"
-    PLUGIN_MANUFACTURER_CODE Lwry
-    PLUGIN_CODE Lfst
-    FORMATS ${LOWREY_FORMATS}
-    PRODUCT_NAME "SSO-25"
-    IS_SYNTH TRUE
-    NEEDS_MIDI_INPUT TRUE
-    NEEDS_MIDI_OUTPUT FALSE
-    IS_MIDI_EFFECT FALSE
-    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
-    VST3_CATEGORIES Instrument Synth
-    AU_MAIN_TYPE kAudioUnitType_MusicDevice
-    COPY_PLUGIN_AFTER_BUILD FALSE)
-
-# Fonts for the panel lettering (Liberation, SIL Open Font License: Resources/fonts/OFL.txt)
-juce_add_binary_data(LowreyAssets
-    HEADER_NAME BinaryData.h
+# The panel lettering (Liberation, SIL Open Font License: Resources/fonts/OFL.txt)
+yup_add_embedded_binary_resources (sso25_assets
+    OUT_DIR assets
+    HEADER BinaryData.h
     NAMESPACE BinaryData
-    SOURCES
-        Resources/fonts/LiberationSans-Bold.ttf
-        Resources/fonts/LiberationSans-Regular.ttf
-        Resources/fonts/LiberationMono-Regular.ttf)
+    RESOURCE_NAMES LiberationSansBold LiberationSansRegular LiberationMonoRegular
+    RESOURCES
+        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationSans-Bold.ttf
+        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationSans-Regular.ttf
+        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationMono-Regular.ttf)
 
-target_sources(LowreyFestival PRIVATE
+yup_audio_plugin (
+    TARGET_NAME ${target_name}
+    TARGET_VERSION ${target_version}
+    TARGET_APP_ID "com.derickgtwk.sso25"
+    TARGET_APP_NAMESPACE "derickgtwk"
+    TARGET_CXX_STANDARD 20
+    TARGET_IDE_GROUP "SSO-25"
+    # the CLAP id, the name and the vendor of SSO-25 1.0.0 (JUCE), so that projects saved with it open
+    PLUGIN_ID "com.derickgtwk.sso25"
+    PLUGIN_NAME "SSO-25"
+    PLUGIN_VENDOR "Lowrey Project"
+    PLUGIN_EMAIL ""
+    PLUGIN_VERSION "${target_version}"
+    PLUGIN_DESCRIPTION "Lowrey Festival spinet organ"
+    PLUGIN_URL "https://github.com/Derickgtwk/sso25"
+    PLUGIN_IS_SYNTH ON
+    PLUGIN_IS_MONO OFF
+    PLUGIN_CLAP_FEATURES instrument synthesizer stereo
+    PLUGIN_VST3_CATEGORIES Instrument Synth
+    PLUGIN_CREATE_CLAP ON
+    PLUGIN_CREATE_VST3 ON
+    PLUGIN_CREATE_AU ON
+    PLUGIN_CREATE_LV2 ON
+    PLUGIN_CREATE_STANDALONE ON
+    PLUGIN_AU_MANUFACTURER "Lwry"
+    PLUGIN_AU_SUBTYPE "Lfst"
+    PLUGIN_COPY_AFTER_BUILD OFF
+    MODULES
+        yup::yup_gui
+        yup::yup_gui_dialogs
+        yup::yup_gui_theme
+        yup::yup_audio_processors)
+
+target_sources (${target_name}_shared PRIVATE
     Source/PluginProcessor.cpp
+    Source/FactoryPresets.cpp
     Source/PluginEditor.cpp
     Source/Skin.cpp)
+target_include_directories (${target_name}_shared PRIVATE Source)
+target_include_directories (${target_name}_shared PRIVATE ${CMAKE_BINARY_DIR}/assets)
+add_dependencies (${target_name}_shared sso25_assets)
 
-clap_juce_extensions_plugin(TARGET LowreyFestival
-    CLAP_ID "com.derickgtwk.sso25"
-    CLAP_FEATURES instrument synthesizer stereo
-    CLAP_MANUAL_URL "https://github.com/Derickgtwk/sso25"
-    CLAP_SUPPORT_URL "https://github.com/Derickgtwk/sso25/issues")
+# The font objects go into every plugin binary (an OBJECT library linked straight to each target).
+foreach (binary standalone_plugin vst3_plugin clap_plugin lv2_plugin lv2_ttl_generator au_plugin)
+    if (TARGET ${target_name}_${binary})
+        target_link_libraries (${target_name}_${binary} PRIVATE sso25_assets)
+    endif()
+endforeach()
 
-target_include_directories(LowreyFestival PRIVATE Source)
+# Offline engine test (no framework): renders demo WAVs and checks tuning, locking and foldback.
+add_executable (EngineTest tests/EngineTest.cpp)
+target_include_directories (EngineTest PRIVATE Source)
+target_compile_features (EngineTest PRIVATE cxx_std_17)
 
-target_compile_definitions(LowreyFestival PUBLIC
-    JUCE_WEB_BROWSER=0
-    JUCE_USE_CURL=0
-    JUCE_VST3_CAN_REPLACE_VST2=0
-    JUCE_DISPLAY_SPLASH_SCREEN=0)
-
-target_link_libraries(LowreyFestival
-    PRIVATE
-        LowreyAssets
-        juce::juce_audio_utils
-    PUBLIC
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
-        juce::juce_recommended_warning_flags)
-
-# Offline engine test (no JUCE): renders demo WAVs and checks tuning, locking and foldback.
-add_executable(EngineTest tests/EngineTest.cpp)
-target_include_directories(EngineTest PRIVATE Source)
-
-# Development helper: GUI screenshot + processBlock smoke test (needs a display, e.g. xvfb-run).
-option(LOWREY_BUILD_DEV_TOOLS "Build the GUI snapshot helper" OFF)
-if(LOWREY_BUILD_DEV_TOOLS)
-    juce_add_console_app(GuiSnapshot PRODUCT_NAME "GuiSnapshot")
-    target_sources(GuiSnapshot PRIVATE tests/GuiSnapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/Skin.cpp)
-    target_include_directories(GuiSnapshot PRIVATE Source)
-    target_compile_definitions(GuiSnapshot PRIVATE JucePlugin_Name="SSO-25" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
-        JUCE_STANDALONE_APPLICATION=1 JucePlugin_Build_Standalone=0)
-    target_link_libraries(GuiSnapshot PRIVATE LowreyAssets juce::juce_audio_utils juce::juce_recommended_config_flags)
+# A minimal VST3 host that loads the built plugin and plays it (tests the binary as a DAW would load it).
+include (FetchContent)
+FetchContent_GetProperties (vst3sdk SOURCE_DIR sso25_vst3sdk_dir)
+if (sso25_vst3sdk_dir AND NOT APPLE)   # tested on Windows and Linux
+    add_executable (Vst3Host tests/Vst3Host.cpp ${sso25_vst3sdk_dir}/pluginterfaces/base/funknown.cpp)
+    target_include_directories (Vst3Host PRIVATE ${sso25_vst3sdk_dir})
+    target_compile_features (Vst3Host PRIVATE cxx_std_17)
+    if (WIN32)
+        target_link_libraries (Vst3Host PRIVATE psapi)
+    elseif (UNIX)
+        target_link_libraries (Vst3Host PRIVATE ${CMAKE_DL_LIBS})
+    endif()
 endif()

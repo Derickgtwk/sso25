@@ -68,23 +68,23 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Libra
 Como cada parte do órgão foi modelada, o que veio do manual e o que é interpretação, a lista
 completa dos presets e de onde eles vieram: [notas técnicas](docs/TECNICO.md).
 
-Para compilar:
+Para compilar (CMake 3.31 ou mais novo):
 
 ```
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --target LowreyFestival_VST3 LowreyFestival_CLAP
+cmake --build build --config Release --target sso25_vst3_plugin sso25_clap_plugin
 ```
 
-O CMake baixa o JUCE e o suporte a CLAP sozinho. No Linux são precisos os pacotes listados nas
-notas técnicas.
+O CMake baixa o [YUP](https://github.com/kunitoki/yup) e o que ele usa sozinho. No Linux são precisos
+os pacotes listados nas notas técnicas.
 
 ## Licença e créditos
 
 Por derickgtwk. O código deste repositório é de domínio público ([Unlicense](LICENSE)).
 
-Os plugins compilados também incluem o [JUCE](https://juce.com) (licença AGPLv3), o SDK VST3 da
-Steinberg, o [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions) com o SDK
-do CLAP (MIT) e as fontes Liberation (licença OFL).
+Os plugins compilados também incluem o [YUP](https://github.com/kunitoki/yup) (licença ISC), com o
+renderizador [Rive](https://rive.app) (MIT) e o SDL (zlib), o SDK VST3 da Steinberg, o SDK do CLAP
+(MIT) e as fontes Liberation (licença OFL).
 
 O SSO-25 é um projeto independente, sem ligação com a Lowrey. Os nomes Lowrey e Festival pertencem
 aos seus donos e aparecem aqui só para dizer qual órgão o plugin recria.
