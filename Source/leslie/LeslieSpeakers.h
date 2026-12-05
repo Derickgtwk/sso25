@@ -8,10 +8,12 @@
 //    sheet; loudspeakerdatabase.com). The cone fires into the rotating drum (owner: as in a
 //    Leslie 16), whose slanted baffle turns its beam out of the drum's window, so the bare cone is
 //    never heard on axis:
-//      * the cone itself: resonant roll-off at fs, a small paper-cone presence rise near 2.5 kHz
-//        (+2 dB; most of the on-axis rise is lost on the baffle and in the foam drum) and a
-//        steep fall above ~6.5 kHz (two poles there, one more at 9 kHz);
-//      * the drum: a cavity hump near 700 Hz.
+//      * the cone itself: resonant roll-off at fs; its paper-cone presence never reaches the
+//        microphone: the foam drum soaks it up (-3 dB near 2.8 kHz) and the treble falls from
+//        ~4 kHz (two poles at 4.2 kHz, one more at 5.5 kHz) (owner, 2026-12-05: the 8" sounded
+//        too open for a speaker inside a rotor; Vibratone owners call the sound dark);
+//      * the drum: a cavity hump near 700 Hz, and the cone loaded by the closed drum (+1.5 dB
+//        near 420 Hz, a little boxy).
 //    What the turning beam does to it (level, tone, Doppler) is in LeslieEngine.
 //  - the 12" woofer: a Jensen P12Q (owner's research; alnico, paper cone). Published data: fs
 //    90 Hz, Qts 2.03, Le 0.67 mH (Jensen data sheet). In the open-back console there is no box to
@@ -40,10 +42,11 @@ public:
             xHP[k].set (Biquad::HP, kCrossoverHz, 0.7071, 0.0, sr);
         }
         rotorEq[0].set (Biquad::HP,   125.0, 1.2, 0.0, sr);   // C8R: fs, high Qts
-        rotorEq[1].set (Biquad::Peak, 2500.0, 1.1, 2.0, sr);  // paper-cone presence, mostly lost in the drum
-        rotorEq[2].set (Biquad::LP,   6500.0, 0.9, 0.0, sr);  // top of the cone
+        rotorEq[1].set (Biquad::Peak, 2800.0, 0.9, -3.0, sr); // presence soaked up by the foam drum
+        rotorEq[2].set (Biquad::LP,   4200.0, 0.8, 0.0, sr);  // top of the cone, through the drum
         rotorEq[3].set (Biquad::Peak, 700.0, 2.0, 2.5, sr);   // the drum's cavity
-        rotorTop.setLP (9000.0, sr);
+        rotorEq[4].set (Biquad::Peak, 420.0, 1.4, 1.5, sr);   // the cone loaded by the closed drum: boxy
+        rotorTop.setLP (5500.0, sr);
         wooferEq.set (Biquad::HP, 90.0, 1.5, 0.0, sr);        // P12Q: fs 90 Hz, open back
         wooferTop.setLP (4000.0, sr);
         reset();
@@ -69,7 +72,7 @@ public:
     }
 
 private:
-    Biquad xLP[2], xHP[2], rotorEq[4], wooferEq;
+    Biquad xLP[2], xHP[2], rotorEq[5], wooferEq;
     OnePole rotorTop, wooferTop;
 };
 } // namespace lowrey::leslie

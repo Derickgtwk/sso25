@@ -727,9 +727,9 @@ int main (int argc, char** argv)
             CHECK (d33 < -10.0 && d33 > -24.0, "P12Q woofer: pedal C 32.7 Hz at %+.1f dB", d33);
             CHECK (d90 > 1.5 && d90 < 6.0, "P12Q resonance (fs 90 Hz, high Qts): %+.1f dB", d90);
             // through the drum the bright beam reaches a microphone only part of each turn, so on
-            // average the treble sits about level with the mids, never above them by much
-            // (and the drum cavity lifts ~700 Hz)
-            CHECK (d3k < d1k + 1.0 && d3k > d1k - 5.0, "drum: 3 kHz %.1f dB under 1 kHz, averaged over the turn", d1k - d3k);
+            // average, and through the foam drum, the treble sits a few dB under the mids (dark, as
+            // the owner asked), without losing it (and the drum cavity lifts ~700 Hz)
+            CHECK (d3k < d1k - 3.0 && d3k > d1k - 10.0, "drum: 3 kHz %.1f dB under 1 kHz, averaged over the turn", d1k - d3k);
             CHECK (d12k < -15.0, "C8R top: 12 kHz at %+.1f dB", d12k);
             CHECK (std::abs (d250) < 3.0, "woofer mid-bass: 250 Hz at %+.1f dB", d250);
         }

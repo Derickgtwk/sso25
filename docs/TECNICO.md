@@ -120,7 +120,7 @@ com o novo.
   nível e Doppler seguem a distância real até a janela (como o whirl do setBfree, a partir de Smith et
   al., DAFx-02), então cada passagem pela grade é um inchaço curto e a volta por trás uma queda longa;
   diretividade (-4,4 dB e passa-baixas de
-  9 kHz a 1,6 kHz quando a boca do rotor se afasta; o dono achou -6 dB fraco e -18 dB exagerado, que
+  6 kHz a 1,2 kHz quando a boca do rotor se afasta; o dono achou -6 dB fraco e -18 dB exagerado, que
   escondia o Doppler); o console como caixa com uma só saída, a grade lateral: além do som direto,
   quatro caminhos por paredes (fundo, painel da frente, divisória interna, chão/tampo), cada um de
   outra direção, com o seu próprio Doppler, atraso (0,7-2,9 ms) e mais escuro quanto mais longe, o
@@ -134,9 +134,11 @@ com o novo.
   eixo, baffle IEC: fs 125 Hz, Qts 1,86, faixa 80 Hz a 8 kHz). O cone toca para dentro do tambor
   giratório (como num Leslie 16) e o defletor inclinado vira o feixe do eixo para a janela; então o
   que gira é o feixe, e o microfone nunca ouve o cone de frente: corte ressonante em 125 Hz,
-  presença do cone reduzida a +2 dB em 2,5 kHz (o resto se perde no defletor e na espuma), queda
-  forte acima de ~6,5 kHz, cavidade do tambor em ~700 Hz, e com a janela virada para longe só a
-  irradiação lateral do cone (um cone de 8" já é direcional acima de ~660 Hz), escura (1,6 kHz). Woofer de 12": Jensen P12Q (pesquisa do dono; dados publicados: fs 90 Hz, Qts 2,03), no
+  a presença do cone não chega ao microfone: a espuma do tambor a absorve (-3 dB perto de 2,8 kHz) e
+  os agudos caem a partir de ~4 kHz (2 polos em 4,2 kHz, mais um em 5,5 kHz; o dono achou o 8" aberto
+  demais para um falante dentro de um rotor), cavidade do tambor em ~700 Hz, o cone carregado pelo
+  tambor fechado (+1,5 dB perto de 420 Hz, um pouco "caixa"), e com a janela virada para longe só a
+  irradiação lateral do cone (um cone de 8" já é direcional acima de ~660 Hz), escura (1,2 kHz). Woofer de 12": Jensen P12Q (pesquisa do dono; dados publicados: fs 90 Hz, Qts 2,03), no
   console de fundo aberto, sem caixa que o amorteça: corte ressonante de 2 polos em 90 Hz com Q 1,5
   (uns +3,5 dB em 90 Hz; o Dó grave da pedaleira, 32,7 Hz, sai uns 17 dB mais baixo, e o grave da
   pedaleira se ouve pelos harmônicos, como no console) e o limite do cone em 4 kHz. São curvas minhas a partir desses dados, não medições de um Festival.

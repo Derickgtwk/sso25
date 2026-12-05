@@ -26,7 +26,7 @@
 //    the Doppler follow the true distance to the window (as in setBfree's whirl, after Smith et al.,
 //    "Doppler simulation and the Leslie", DAFx-02), so each pass by the grille is a short, sharp
 //    swell and the trip round the back a long, soft dip; on top the beam is -4.4 dB and dark
-//    (9 kHz -> 1.6 kHz) facing away. Together about the depth the owner settled on (-6 dB was too
+//    (6 kHz -> 1.2 kHz) facing away. Together about the depth the owner settled on (-6 dB was too
 //    weak, -18 dB hid the Doppler).
 //  - the console: the rotor sits in a wooden box with one way out, the slotted grille on the side
 //    panel (owner, photo). Besides the direct sound the grille passes the rotor's sound off four
@@ -57,12 +57,12 @@ public:
     static constexpr double kMicDist     = 0.45;   // m, rotor axis to the microphones, just outside the grille
     static constexpr double kBaseDelay   = 0.0010; // s, latency of the nearest approach (keeps the reads safe)
     static constexpr float  kAmFloor     = 0.60f;  // beam facing away: -4.4 dB (the distance adds the rest)
-    static constexpr double kNearHz      = 9000.0; // beam bright facing the microphone
-    static constexpr double kFarHz       = 1600.0; // dark facing away
+    static constexpr double kNearHz      = 6000.0; // beam at its brightest facing the microphone (the drum caps it)
+    static constexpr double kFarHz       = 1200.0; // dark facing away
     static constexpr double kMicAngle    = 0.1745; // rad, the two microphones 10 degrees off axis
     static constexpr double kWobble      = 0.015;  // drum imbalance, once per turn
     static constexpr double kDrift       = 0.012;  // motor speed drift
-    static constexpr float  kMakeup      = 0.95f;  // rotor band level matched to the dry band
+    static constexpr float  kMakeup      = 1.02f;  // rotor band level matched to the dry band
 
     // the paths out of the grille: direction from the rotor (0 = the grille), extra travel, level,
     // what the wall leaves of the treble
