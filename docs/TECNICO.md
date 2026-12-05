@@ -109,8 +109,8 @@ com o novo.
   = a saída sem o alto-falante, igual à da 1.1.0. Escolhidos de ouvido, no jeito de um Leslie 16
   (um só rotor para médios e agudos, sem corneta, graves parados): divisor em 700 Hz (2 polos,
   complementar); velocidades e partida do Leslie 16 / Fender Vibratone (sem dados do 10L-2S, a unidade
-  do Festival): ~40 rpm no lento e 6-8 s para acelerar ou frear; o rápido ficou em 6 Hz = 360 rpm (pedido do dono; o
-  Leslie 16 faz ~340) (constantes de 2 s e 2,5 s);
+  do Festival): ~40 e ~340 rpm; a frenagem do rápido ao lento leva 6-8 s como no Leslie 16 (constante de 2,5 s), e a
+  aceleração do lento ao rápido assenta em ~1,5 s (constante de 0,5 s, pedido do dono) (constantes de 2 s e 2,5 s);
   raio 11 cm (Doppler de uns ±25 centésimos no rápido), diretividade (-6 dB e passa-baixas de
   9 kHz a 2,2 kHz quando a boca do rotor se afasta), um reflexo na parede do gabinete (+1,3 ms,
   30%) e dois microfones a ±60° para o estéreo.

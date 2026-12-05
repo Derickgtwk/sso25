@@ -761,7 +761,7 @@ int main (int argc, char** argv)
                 rs.process (z.data(), zl.data(), zr.data(), (int) z.size());
                 if (rs.rotorHz() >= RotarySpeaker::kSlowHz + 0.9 * (RotarySpeaker::kFastHz - RotarySpeaker::kSlowHz)) t90 = (b + 1) * 0.01;
             }
-            CHECK (t90 > 3.5 && t90 < 6.0, "Slow -> Fast: 90%% of the fast speed after %.2f s (Leslie 16: 6-8 s to settle)", t90);
+            CHECK (t90 > 0.8 && t90 < 1.5, "Slow -> Fast: 90%% of the fast speed after %.2f s (settles in ~1.5 s)", t90);
             rs.setFast (false);
             double t90d = -1;
             for (int b = 0; b < 1500 && t90d < 0; ++b)

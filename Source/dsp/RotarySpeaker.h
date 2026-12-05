@@ -76,9 +76,9 @@ class RotarySpeaker
 {
 public:
     static constexpr double kSlowHz       = 40.0 / 60.0;   // chorus motor: Leslie 16, about 40 rpm
-    static constexpr double kFastHz       = 6.0;    // tremolo motor: 360 rpm (owner, 2026-12-05; Leslie 16 ~340)
-    static constexpr double kRunUpTau     = 2.0;    // s: the Leslie 16 takes 6-8 s to wind up or down
-    static constexpr double kRunDownTau   = 2.5;    // s, coasting down is a little slower
+    static constexpr double kFastHz       = 340.0 / 60.0;  // tremolo motor: Leslie 16, about 340 rpm
+    static constexpr double kRunUpTau     = 0.5;    // s: slow -> fast settles in about 1.5 s (owner, 2026-12-05)
+    static constexpr double kRunDownTau   = 2.5;    // s: fast -> slow coasts 6-8 s, as the Leslie 16
     static constexpr double kCrossoverHz  = 700.0;
     static constexpr double kRadius       = 0.11;   // m, from the axis to the sound outlet
     static constexpr double kBaseDelay    = 0.0010; // s, rotor to microphone
