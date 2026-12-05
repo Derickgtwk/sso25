@@ -20,14 +20,16 @@
 // 10L-2S, Jensen speaker, two motors: only sale listings). Taken from the Leslie 16 / Fender
 // Vibratone (one speaker into a Styrofoam drum with a chute): chorale about 40 rpm, tremolo about
 // 340 rpm, 6-8 s to wind down (nmia.com/~vrbass/vibratone); slow -> fast in about 1.5 s (owner).
+// After trying the plugin the owner raised the fast speed to 6 Hz (360 rpm) and the slow one in
+// proportion (about 42 rpm).
 //
 // Chosen by ear, not in the manuals:
-//  - the drum: radius 16 cm; the microphones 45 cm from its axis, in the near field: the level and
+//  - the drum: radius 16 cm; the microphones 75 cm from its axis, in the near field: the level and
 //    the Doppler follow the true distance to the window (as in setBfree's whirl, after Smith et al.,
 //    "Doppler simulation and the Leslie", DAFx-02), so each pass by the grille is a short, sharp
-//    swell and the trip round the back a long, soft dip; on top the beam is -4.4 dB and dark
-//    (6 kHz -> 1.2 kHz) facing away. Together about the depth the owner settled on (-6 dB was too
-//    weak, -18 dB hid the Doppler).
+//    swell and the trip round the back a long, soft dip; on top the beam is -1.9 dB and dark
+//    (6 kHz -> 1.2 kHz) facing away. Depth: -18 dB hid the Doppler; after trying the plugin the
+//    owner asked for less level tremolo again, so the microphones moved out and the beam widened.
 //  - the console: the rotor sits in a wooden box with one way out, the slotted grille on the side
 //    panel (owner, photo). Besides the direct sound the grille passes the rotor's sound off four
 //    walls (image sources). Each comes from another direction, so each has its own Doppler and its
@@ -49,14 +51,14 @@ namespace lowrey::leslie
 class LeslieEngine
 {
 public:
-    static constexpr double kSlowHz      = 40.0 / 60.0;
-    static constexpr double kFastHz      = 340.0 / 60.0;
+    static constexpr double kSlowHz      = 40.0 / 60.0 * 360.0 / 340.0;   // about 42 rpm
+    static constexpr double kFastHz      = 6.0;   // 360 rpm (owner, after trying the plugin)
     static constexpr double kRunUpTau    = 0.5;    // s: slow -> fast settles in about 1.5 s
     static constexpr double kRunDownTau  = 2.5;    // s: fast -> slow coasts 6-8 s
     static constexpr double kRadius      = 0.16;   // m, axis to the drum's window
-    static constexpr double kMicDist     = 0.45;   // m, rotor axis to the microphones, just outside the grille
+    static constexpr double kMicDist     = 0.75;   // m, rotor axis to the microphones, about 45 cm out from the grille
     static constexpr double kBaseDelay   = 0.0010; // s, latency of the nearest approach (keeps the reads safe)
-    static constexpr float  kAmFloor     = 0.60f;  // beam facing away: -4.4 dB (the distance adds the rest)
+    static constexpr float  kAmFloor     = 0.80f;  // beam facing away: -1.9 dB (the distance adds the rest)
     static constexpr double kNearHz      = 6000.0; // beam at its brightest facing the microphone (the drum caps it)
     static constexpr double kFarHz       = 1200.0; // dark facing away
     static constexpr double kMicAngle    = 0.1745; // rad, the two microphones 10 degrees off axis
