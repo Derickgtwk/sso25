@@ -580,6 +580,30 @@ int main (int argc, char** argv)
         writeWav (outDir + "/demo4_glide.wav", out);
     }
 
+    // ---------------------------------------------------------------- power amp (7591 push-pull)
+    {
+        std::printf ("\n-- power amp\n");
+        PowerAmp a; a.prepare (SR);
+        CHECK (std::abs (a.curve (0.01f) - 0.01f) < 1e-5f && std::abs (a.curve (0.2f) - 0.2f) < 0.002f, "unity gain for small signals (0.2 -> %.4f)", a.curve (0.2f));
+        CHECK (std::abs (a.curve (5.0f) - 1.0f / 1.3f) < 1e-4f && std::abs (a.curve (-5.0f) + 1.0f / 1.3f) < 1e-4f, "ceiling %.4f, symmetric (push-pull)", a.curve (5.0f));
+        auto h3 = [&] (float amp)
+        {
+            double c1 = 0, s1 = 0, c3 = 0, s3 = 0; const int N = 4800;
+            for (int i = 0; i < N; ++i)
+            {
+                const double ph = 2 * 3.14159265358979 * 10 * i / N; const float y = a.curve (amp * (float) std::sin (ph));
+                c1 += y * std::cos (ph); s1 += y * std::sin (ph); c3 += y * std::cos (3 * ph); s3 += y * std::sin (3 * ph);
+            }
+            return 20 * std::log10 (std::hypot (c3, s3) / std::hypot (c1, s1));
+        };
+        CHECK (h3 (0.5f) < -45.0 && h3 (0.7f) < -35.0 && h3 (1.2f) > -20.0, "feedback: 3rd harmonic %.0f dB at 0.5, %.0f dB at 0.7, %.0f dB clipping at 1.2", h3 (0.5f), h3 (0.7f), h3 (1.2f));
+        // supply sag: a long loud passage lowers the ceiling, and it comes back
+        a.reset();
+        float pk = 0;
+        for (int i = 0; i < (int) SR; ++i) { const float y = a.process (3.0f * (float) std::sin (2 * 3.14159265358979 * 200.0 * i / SR)); if (i > (int) SR / 2) pk = std::max (pk, y); }
+        CHECK (pk < 0.97f / 1.3f && pk > 0.88f / 1.3f, "sag: ceiling under full load %.3f (idle %.3f)", pk, 1.0f / 1.3f);
+    }
+
     // ---------------------------------------------------------------- power amp drive
     {
         std::printf ("\n-- power amp drive\n");

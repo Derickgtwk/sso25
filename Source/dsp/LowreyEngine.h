@@ -24,6 +24,7 @@
 
 #include "ToneGenerator.h"
 #include "Filters.h"
+#include "PowerAmp.h"
 #include "Voicing.h"
 #include "FluteGroups.h"
 #include <algorithm>
@@ -103,6 +104,7 @@ public:
     {
         sr = sampleRate;
         gen.prepare (sr);
+        amp.prepare (sr);
         for (auto& c : chassis) c.prepare (sr);
         // the two doubler coils stay tuned (resonant); one pair of stages per V1 master tone
         for (int m = 0; m < 12; ++m)
@@ -153,6 +155,7 @@ public:
     void reset()
     {
         gen.reset();
+        amp.reset();
         std::memset (upperHeld, 0, sizeof (upperHeld));
         std::memset (lowerHeld, 0, sizeof (lowerHeld));
         std::memset (pedalHeld, 0, sizeof (pedalHeld));
@@ -407,16 +410,18 @@ public:
             x *= eGain;
 
             x = dcHP.hp (x);
-            // power amp: a soft clip (a generic tanh, not a model of the Dwg. 7 circuit). Clean
-            // switches it off, crossfading so the switch does not click.
+            // power amp: the 7591 push-pull with its feedback (dsp/PowerAmp.h). Clean switches it
+            // off, crossfading so the switch does not click.
             cleanMix += ((settings.clean ? 1.0f : 0.0f) - cleanMix) * cSlow;
             // Drive pushes the grids harder; the output comes down by half of it (in dB), so the
             // clean part of the sound gets louder by half the drive while the peaks flatten. At
-            // 0 dB this is exactly the 1.0/1.1 curve. Clean ignores it (no saturation, no drive).
+            // 0 dB it is the amp as built. Clean ignores it (no saturation, no drive).
             drive += (driveTarget - drive) * cSlow;
-            const float sat = drive == 1.0f ? std::tanh (x * 1.3f) * (1.0f / 1.3f)
-                                            : std::tanh (x * 1.3f * drive) * (1.0f / (1.3f * std::sqrt (drive)));
-            if (cleanMix < 1.0f) x = sat + (x - sat) * cleanMix;
+            if (cleanMix < 1.0f)
+            {
+                const float sat = drive == 1.0f ? amp.process (x) : amp.process (x * drive) / std::sqrt (drive);
+                x = sat + (x - sat) * cleanMix;
+            }
             out[n] = x * settings.master;
         }
     }
@@ -810,6 +815,7 @@ private:
     float brillianceMix = 0.0f;
     float cleanMix = 0.0f;
     float drive = 1.0f, driveTarget = 1.0f;
+    PowerAmp amp;
     float expression = 1.0f, expressionTarget = 1.0f;
 
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;

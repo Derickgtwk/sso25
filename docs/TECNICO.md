@@ -124,8 +124,16 @@ com o novo.
   da tomada 18 do gabinete externo. Então a saturação do amplificador vale também em External, como
   no plugin. DRIVE (0 a +24 dB, parâmetro global, fora dos presets) empurra esse amplificador: a
   entrada sobe com o Drive e a saída desce metade dele, então o som limpo sobe e os picos achatam.
-  Em 0 dB é exatamente a curva da 1.0/1.1 (tanh genérico, não um modelo do 7591). CLEAN ignora o
-  Drive.
+  CLEAN ignora o Drive.
+- O amplificador de potência (`Source/dsp/PowerAmp.h`, desde a 1.2.0; antes era um tanh genérico):
+  par de 7591 em push-pull, polarização de -19 V (manual) e corte perto de -33 V (7591 com ~390 V
+  de placa), corrente de cada válvula na potência 3/2 da grade, a grade não passa de 0 V (é onde
+  satura), realimentação negativa de 12 dB do secundário do transformador (o manual cita a
+  realimentação, mas não a quantidade) resolvida exatamente numa tabela, e queda do B+ do dobrador
+  de tensão (até 8%, desce em 10 ms e volta em 200 ms). Ganho 1 para sinal pequeno e o mesmo teto
+  do tanh antigo. Diferença para a 1.1: registros fracos quase iguais (diferença a -45 dB);
+  registros cheios ficam mais limpos até perto do teto e uns 1 dB mais altos, e o corte no teto é
+  mais duro.
 - Os parâmetros Leslie vêm depois de todos os outros e o Leslie começa em External: projetos e
   presets de antes abrem com o mesmo som (um parâmetro que o estado salvo não tem volta ao padrão).
 
