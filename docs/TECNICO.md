@@ -112,6 +112,12 @@ com o novo.
   raio 11 cm (Doppler de uns ±25 centésimos no rápido), diretividade (-6 dB e passa-baixas de
   9 kHz a 2,2 kHz quando a boca do rotor se afasta), um reflexo na parede do gabinete (+1,3 ms,
   30%) e dois microfones a ±60° para o estéreo.
+- Os falantes do Leslie embutido (só em Internal). Rotor: Jensen C8R de 8" (dados publicados: fs
+  125 Hz, Qts 1,86, faixa 80 Hz a 8 kHz), com corte ressonante em 125 Hz, a subida de presença do
+  cone de papel perto de 3 kHz (+4 dB) e queda forte acima de ~6,5 kHz (quase nada passa de
+  10 kHz). Woofer de 12" no console de fundo aberto: corte de 2 polos em 55 Hz (o Dó grave da
+  pedaleira, 32,7 Hz, sai uns 8 dB mais baixo), um pequeno volume de caixa em 220 Hz e o limite do
+  cone em 2,5 kHz. São curvas minhas a partir desses dados, não medições de um Festival.
 - Os parâmetros Leslie vêm depois de todos os outros e o Leslie começa em External: projetos e
   presets de antes abrem com o mesmo som (um parâmetro que o estado salvo não tem volta ao padrão).
 

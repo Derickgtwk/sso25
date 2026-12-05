@@ -660,6 +660,25 @@ int main (int argc, char** argv)
             CHECK (depthDb (env) < 0.6, "80 Hz on the woofer: level swing %.2f dB", depthDb (env));
         }
 
+        // the speakers' own curves (Jensen C8R on the rotor, 12" woofer): level of steady sines,
+        // averaged over many turns of the fast rotor, against the dry level
+        {
+            auto levelDb = [&] (double hz)
+            {
+                rs.setInternal (true); rs.setFast (true); rs.prepare (SR);
+                auto s0 = sine (hz, 3.0, 0.2f); run (rs, s0, l, r);
+                double a = 0, b = 0;
+                for (size_t i = (size_t) SR; i < s0.size(); ++i) { a += (double) s0[i] * s0[i]; b += 0.5 * ((double) l[i] * l[i] + (double) r[i] * r[i]); }
+                return 10.0 * std::log10 (b / a);
+            };
+            const double d33 = levelDb (32.7), d250 = levelDb (250), d1k = levelDb (1000), d3k = levelDb (3000), d12k = levelDb (12000);
+            std::printf ("      speaker curve: 33 Hz %+.1f  250 Hz %+.1f  1 kHz %+.1f  3 kHz %+.1f  12 kHz %+.1f dB\n", d33, d250, d1k, d3k, d12k);
+            CHECK (d33 < -4.0 && d33 > -14.0, "console woofer: pedal C 32.7 Hz at %+.1f dB", d33);
+            CHECK (d3k > d1k + 1.0, "C8R presence: 3 kHz %.1f dB above 1 kHz", d3k - d1k);
+            CHECK (d12k < -15.0, "C8R top: 12 kHz at %+.1f dB", d12k);
+            CHECK (std::abs (d250) < 3.0, "woofer mid-bass: 250 Hz at %+.1f dB", d250);
+        }
+
         // Doppler on the fast rotor: the pitch of 3 kHz moves about +-20 cents
         {
             double maxC = 0, minC = 0;

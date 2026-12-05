@@ -12,6 +12,17 @@
 //    cabinet instead of the built-in speaker. Here External means: the plugin's output without
 //    the built-in speaker, for a rotary plugin or a real cabinet of your own.
 //
+// The speakers themselves (only on Internal):
+//  - the rotor's driver, a Jensen C8R 8" (ferrite, paper cone). Published data: fs 125 Hz,
+//    Qts 1.86, Le 0.43 mH, usable range 80 Hz - 8 kHz (Jensen data sheet; loudspeakerdatabase.com).
+//    Modelled as a resonant roll-off at fs, the presence rise of a paper guitar cone around
+//    3 kHz and a steep fall above ~6.5 kHz (two poles there and one more at 9 kHz), so almost
+//    nothing passes 10 kHz.
+//  - the 12" woofer in the open-back console: a 2-pole roll-off at 55 Hz (the console's own bass
+//    limit; the organ's 12" woofer data is not published), a small box hump at 220 Hz, and the
+//    cone's own upper limit (one pole at 2.5 kHz), above the crossover anyway.
+// These curves are my reading of that data, not measurements of a Festival.
+//
 // What is not in the manuals and was chosen by ear: the crossover (700 Hz, 2 poles), the rotor
 // speeds and run-up times (taken from the Leslie 16: about 45 and 400 rpm, a light rotor), the
 // rotor radius, the directivity and one wall reflection, and the two microphones that make the
@@ -23,6 +34,31 @@
 
 namespace lowrey
 {
+// RBJ biquad (direct form I), for the speaker curves
+struct Biquad
+{
+    enum Type { HP, LP, Peak };
+    void set (Type t, double fc, double q, double gainDb, double sr)
+    {
+        const double w = 2.0 * 3.14159265358979 * std::fmin (fc, sr * 0.45) / sr;
+        const double cw = std::cos (w), al = std::sin (w) / (2.0 * q), A = std::pow (10.0, gainDb / 40.0);
+        double b0, b1, b2, a0, a1, a2;
+        if (t == HP)      { b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = b0; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; }
+        else if (t == LP) { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = b0; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; }
+        else              { b0 = 1 + al * A; b1 = -2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cw; a2 = 1 - al / A; }
+        c[0] = (float) (b0 / a0); c[1] = (float) (b1 / a0); c[2] = (float) (b2 / a0);
+        c[3] = (float) (a1 / a0); c[4] = (float) (a2 / a0);
+    }
+    void reset() { x1 = x2 = y1 = y2 = 0.0f; }
+    inline float process (float x) noexcept
+    {
+        const float y = c[0] * x + c[1] * x1 + c[2] * x2 - c[3] * y1 - c[4] * y2;
+        x2 = x1; x1 = x; y2 = y1; y1 = y;
+        return y;
+    }
+    float c[5] {}, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+};
+
 class RotarySpeaker
 {
 public:
@@ -55,6 +91,15 @@ public:
         cUp   = tauCoef (kRunUpTau, sr);
         cDown = tauCoef (kRunDownTau, sr);
         cMix  = tauCoef (0.030, sr);
+        // Jensen C8R on the rotor
+        rotorEq[0].set (Biquad::HP,   125.0, 1.2, 0.0, sr);
+        rotorEq[1].set (Biquad::Peak, 3000.0, 1.1, 4.0, sr);
+        rotorEq[2].set (Biquad::LP,   6500.0, 0.9, 0.0, sr);
+        rotorTop.setLP (9000.0, sr);
+        // 12" woofer in the open-back console
+        wooferEq[0].set (Biquad::HP,   55.0, 0.9, 0.0, sr);
+        wooferEq[1].set (Biquad::Peak, 220.0, 1.5, 1.5, sr);
+        wooferTop.setLP (2500.0, sr);
         reset();
     }
 
@@ -63,6 +108,9 @@ public:
         std::fill (line.begin(), line.end(), 0.0f);
         std::fill (lowLine.begin(), lowLine.end(), 0.0f);
         xover.reset();
+        for (auto& b : rotorEq) b.reset();
+        for (auto& b : wooferEq) b.reset();
+        rotorTop.reset(); wooferTop.reset();
         for (auto& z : dirLP) z = 0.0f;
         pos = 0;
         angle = 0.0;
@@ -93,8 +141,14 @@ public:
             if (angle >= 2.0 * kPi) angle -= 2.0 * kPi;
 
             const float low = xover.lp (x);
-            line[(size_t) pos] = x - low;   // complementary split: low + high = x
-            lowLine[(size_t) pos] = low;
+            float hiIn = x - low;            // complementary split: low + high = x
+            float loIn = low;
+            for (auto& b : rotorEq) hiIn = b.process (hiIn);
+            hiIn = rotorTop.lp (hiIn);
+            for (auto& b : wooferEq) loIn = b.process (loIn);
+            loIn = wooferTop.lp (loIn);
+            line[(size_t) pos] = hiIn;
+            lowLine[(size_t) pos] = loIn;
 
             if (mix == 0.0f && target == 0.0f)
             {
@@ -165,6 +219,8 @@ private:
     std::vector<float> line, lowLine;
     int size = 1, pos = 0;
     SVF xover;
+    Biquad rotorEq[3], wooferEq[2];
+    OnePole rotorTop, wooferTop;
     float dirLP[4] {};
     float aNear = 1.0f, aFar = 1.0f, cUp = 1.0f, cDown = 1.0f, cMix = 1.0f;
     double angle = 0.0, speedHz = kSlowHz;
