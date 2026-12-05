@@ -292,12 +292,11 @@ void LowreyAudioProcessor::loadFactoryPresets()
     // played by Paul McCartney on a Lowrey DSO Heritage Deluxe; Andy Babiuk (Beatles Gear) gives the
     // sound as the organ's harpsichord, vibraharp, guitar and "music box" voices together (Mal Evans
     // and Neil Aspinall heard "a celeste"). The Festival has the same four effect tabs, each with the
-    // keying printed on it. The left hand and pedal are my choice; Leslie slow, as the Heritage
-    // Deluxe's built-in one.
+    // keying printed on it. The left hand and pedal are my choice. The Leslie stays off
+    // (External), as the owner asked.
     make ("Lucy in the Sky", "",
           { { "fx_harpsichord", 1 }, { "fx_vibraharp", 1 }, { "fx_guitar", 1 }, { "fx_musicbox", 1 },
-            { "gr_melodia8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 },
-            { kParamLeslieExt, 0 }, { kParamLeslieTrem, 0 } });
+            { "gr_melodia8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
     jassert (n == kNumFactoryPresets);
 }
 
