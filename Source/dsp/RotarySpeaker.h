@@ -37,9 +37,11 @@
 // 10L-2S, Jensen speaker, two motors: only sale listings). Taken from the Leslie 16 / Fender
 // Vibratone, the same idea (one speaker into a Styrofoam drum with a curved chute): chorale about
 // 40 rpm, tremolo about 340 rpm, 6-8 s to wind up or down (nmia.com/~vrbass/vibratone).
-// What is not in the manuals and was chosen by ear: the crossover (700 Hz, 2 poles), the
-// rotor radius, the directivity and one wall reflection, and the two microphones that make the
-// stereo picture.
+// What is not in the manuals and was chosen by ear: the crossover (200 Hz, Linkwitz-Riley 4th
+// order: with 700 Hz / 2 poles the rotor and the still woofer overlapped so much that their
+// interference cancelled most of the level swing, the owner heard only Doppler), the rotor radius,
+// the directivity (a beam narrower than a cardioid, -18 dB facing away) and one wall reflection,
+// and the two microphones on opposite sides that make the stereo picture.
 
 #include "Filters.h"
 #include <cmath>
@@ -79,16 +81,17 @@ public:
     static constexpr double kFastHz       = 340.0 / 60.0;  // tremolo motor: Leslie 16, about 340 rpm
     static constexpr double kRunUpTau     = 0.5;    // s: slow -> fast settles in about 1.5 s (owner, 2026-12-05)
     static constexpr double kRunDownTau   = 2.5;    // s: fast -> slow coasts 6-8 s, as the Leslie 16
-    static constexpr double kCrossoverHz  = 700.0;
+    static constexpr double kCrossoverHz  = 200.0;
     static constexpr double kRadius       = 0.11;   // m, from the axis to the sound outlet
     static constexpr double kBaseDelay    = 0.0010; // s, rotor to microphone
     static constexpr double kReflDelay    = 0.0013; // s, extra path of the wall reflection
-    static constexpr float  kReflGain     = 0.30f;
-    static constexpr float  kAmDepth      = 0.50f;  // facing away: half the level (-6 dB)
+    static constexpr float  kReflGain     = 0.18f;
+    static constexpr float  kAmFloor      = 0.12f;  // facing away: -18 dB
+    static constexpr float  kAmShape      = 1.5f;   // beam narrower than a cardioid
     static constexpr double kNearHz       = 9000.0; // directivity: bright facing the microphone
     static constexpr double kFarHz        = 1600.0; // dark facing away (the cone's side lobe)
-    static constexpr double kMicAngle     = 1.0472; // rad, each microphone 60 degrees off centre
-    static constexpr float  kMakeup       = 1.12f;  // rotor band level matched to the dry band
+    static constexpr double kMicAngle     = 1.5708; // rad, each microphone 90 degrees off centre
+    static constexpr float  kMakeup       = 1.45f;  // rotor band level matched to the dry band
 
     void prepare (double sampleRate)
     {
@@ -98,7 +101,11 @@ public:
         while (size < (int) std::ceil (maxDelay * sr) + 8) size <<= 1;
         line.assign ((size_t) size, 0.0f);
         lowLine.assign ((size_t) size, 0.0f);
-        xover.set (kCrossoverHz, 0.7071, sr);
+        for (int k = 0; k < 2; ++k)   // Linkwitz-Riley 4th order: little overlap between the two speakers
+        {
+            xLP[k].set (Biquad::LP, kCrossoverHz, 0.7071, 0.0, sr);
+            xHP[k].set (Biquad::HP, kCrossoverHz, 0.7071, 0.0, sr);
+        }
         aNear = (float) (1.0 - std::exp (-2.0 * kPi * kNearHz / sr));
         aFar  = (float) (1.0 - std::exp (-2.0 * kPi * kFarHz / sr));
         cUp   = tauCoef (kRunUpTau, sr);
@@ -120,7 +127,8 @@ public:
     {
         std::fill (line.begin(), line.end(), 0.0f);
         std::fill (lowLine.begin(), lowLine.end(), 0.0f);
-        xover.reset();
+        for (auto& b : xLP) b.reset();
+        for (auto& b : xHP) b.reset();
         for (auto& b : rotorEq) b.reset();
         wooferEq.reset();
         rotorTop.reset(); wooferTop.reset();
@@ -153,9 +161,8 @@ public:
             angle += 2.0 * kPi * speedHz / sr;
             if (angle >= 2.0 * kPi) angle -= 2.0 * kPi;
 
-            const float low = xover.lp (x);
-            float hiIn = x - low;            // complementary split: low + high = x
-            float loIn = low;
+            float loIn = xLP[1].process (xLP[0].process (x));
+            float hiIn = xHP[1].process (xHP[0].process (x));
             for (auto& b : rotorEq) hiIn = b.process (hiIn);
             hiIn = rotorTop.lp (hiIn);
             loIn = wooferEq.process (loIn);
@@ -184,8 +191,8 @@ public:
                 // the reflection off the cabinet wall behind: the opposite side of the rotor
                 float b = read (line, kBaseDelay * sr + refl + r * (1.0 + cs));
                 b = directivity (dirLP[2 + m], b, 1.0f - facing);
-                const float hi = (d * (1.0f - kAmDepth + kAmDepth * facing)
-                                + b * kReflGain * (1.0f - kAmDepth * facing)) * kMakeup;
+                const float gd = beam (facing), gb = beam (1.0f - facing);
+                const float hi = (d * gd + b * kReflGain * gb) * kMakeup;
                 out[m] = lowOut + hi;
             }
             pos = (pos + 1) & (size - 1);
@@ -222,6 +229,11 @@ private:
         return ((c3 * t + c2) * t + c1) * t + y1;
     }
 
+    static float beam (float facing) noexcept
+    {
+        return kAmFloor + (1.0f - kAmFloor) * facing * std::sqrt (facing);   // facing^kAmShape
+    }
+
     float directivity (float& z, float x, float facing) const noexcept
     {
         z += (aFar + (aNear - aFar) * facing) * (x - z);
@@ -231,8 +243,7 @@ private:
     double sr = 48000.0;
     std::vector<float> line, lowLine;
     int size = 1, pos = 0;
-    SVF xover;
-    Biquad rotorEq[4], wooferEq;
+    Biquad xLP[2], xHP[2], rotorEq[4], wooferEq;
     OnePole rotorTop, wooferTop;
     float dirLP[4] {};
     float aNear = 1.0f, aFar = 1.0f, cUp = 1.0f, cDown = 1.0f, cMix = 1.0f;

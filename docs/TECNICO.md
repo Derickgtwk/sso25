@@ -107,13 +107,15 @@ com o novo.
   o órgão inteiro vai para o Leslie (não há Main/Leslie Swell e Great nem Add Main to Leslie), e
   Leslie Trem Off é o motor lento (no órgão o lento só gira com Main Chorus Reverb ligado). External
   = a saída sem o alto-falante, igual à da 1.1.0. Escolhidos de ouvido, no jeito de um Leslie 16
-  (um só rotor para médios e agudos, sem corneta, graves parados): divisor em 700 Hz (2 polos,
-  complementar); velocidades e partida do Leslie 16 / Fender Vibratone (sem dados do 10L-2S, a unidade
+  (um só rotor para médios e agudos, sem corneta, graves parados): divisor em 200 Hz (Linkwitz-Riley de 4 polos: o
+  woofer parado fica só com o grave de verdade e quase todo o som gira; com 700 Hz o rotor e o woofer se
+  sobrepunham e a interferência entre os dois apagava a variação de volume); velocidades e partida do Leslie 16 / Fender Vibratone (sem dados do 10L-2S, a unidade
   do Festival): ~40 e ~340 rpm; a frenagem do rápido ao lento leva 6-8 s como no Leslie 16 (constante de 2,5 s), e a
-  aceleração do lento ao rápido assenta em ~1,5 s (constante de 0,5 s, pedido do dono) (constantes de 2 s e 2,5 s);
-  raio 11 cm (Doppler de uns ±25 centésimos no rápido), diretividade (-6 dB e passa-baixas de
-  9 kHz a 2,2 kHz quando a boca do rotor se afasta), um reflexo na parede do gabinete (+1,3 ms,
-  30%) e dois microfones a ±60° para o estéreo.
+  aceleração do lento ao rápido assenta em ~1,5 s (constante de 0,5 s, pedido do dono);
+  raio 11 cm (Doppler de uns ±25 centésimos no rápido), diretividade (feixe mais estreito que um cardioide, -18 dB e passa-baixas de
+  9 kHz a 1,6 kHz quando a boca do rotor se afasta; o dono achou a variação de volume fraca com -6 dB),
+  um reflexo na parede do gabinete (+1,3 ms, 18%) e dois microfones em lados opostos (±90°), para o
+  som passar de um lado ao outro.
 - Os falantes do Leslie embutido (só em Internal). Rotor: Jensen C8R de 8" (dados publicados no
   eixo, baffle IEC: fs 125 Hz, Qts 1,86, faixa 80 Hz a 8 kHz). O cone toca para dentro do tambor
   giratório (como num Leslie 16) e o defletor inclinado vira o feixe do eixo para a janela; então o
