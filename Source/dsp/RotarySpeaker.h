@@ -30,8 +30,11 @@
 //    cone's own upper limit (one pole at 2.5 kHz), above the crossover anyway.
 // These curves are my reading of that data, not measurements of a Festival.
 //
-// What is not in the manuals and was chosen by ear: the crossover (700 Hz, 2 poles), the rotor
-// speeds and run-up times (taken from the Leslie 16: about 45 and 400 rpm, a light rotor), the
+// Rotor speeds and run-up: no data was found for the Festival's own unit (Leslie "tremolo unit"
+// 10L-2S, Jensen speaker, two motors: only sale listings). Taken from the Leslie 16 / Fender
+// Vibratone, the same idea (one speaker into a Styrofoam drum with a curved chute): chorale about
+// 40 rpm, tremolo about 340 rpm, 6-8 s to wind up or down (nmia.com/~vrbass/vibratone).
+// What is not in the manuals and was chosen by ear: the crossover (700 Hz, 2 poles), the
 // rotor radius, the directivity and one wall reflection, and the two microphones that make the
 // stereo picture.
 
@@ -69,10 +72,10 @@ struct Biquad
 class RotarySpeaker
 {
 public:
-    static constexpr double kSlowHz       = 0.75;   // chorus motor, rotations per second
-    static constexpr double kFastHz       = 6.6;    // tremolo motor
-    static constexpr double kRunUpTau     = 0.45;   // s, time constant towards fast
-    static constexpr double kRunDownTau   = 0.90;   // s, towards slow (coasting is slower)
+    static constexpr double kSlowHz       = 40.0 / 60.0;   // chorus motor: Leslie 16, about 40 rpm
+    static constexpr double kFastHz       = 340.0 / 60.0;  // tremolo motor: Leslie 16, about 340 rpm
+    static constexpr double kRunUpTau     = 2.0;    // s: the Leslie 16 takes 6-8 s to wind up or down
+    static constexpr double kRunDownTau   = 2.5;    // s, coasting down is a little slower
     static constexpr double kCrossoverHz  = 700.0;
     static constexpr double kRadius       = 0.11;   // m, from the axis to the sound outlet
     static constexpr double kBaseDelay    = 0.0010; // s, rotor to microphone

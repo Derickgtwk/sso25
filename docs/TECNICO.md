@@ -108,7 +108,8 @@ com o novo.
   Leslie Trem Off é o motor lento (no órgão o lento só gira com Main Chorus Reverb ligado). External
   = a saída sem o alto-falante, igual à da 1.1.0. Escolhidos de ouvido, no jeito de um Leslie 16
   (um só rotor para médios e agudos, sem corneta, graves parados): divisor em 700 Hz (2 polos,
-  complementar), 0,75 e 6,6 rotações por segundo, constantes de partida 0,45 s e de parada 0,9 s,
+  complementar); velocidades e partida do Leslie 16 / Fender Vibratone (sem dados do 10L-2S, a unidade
+  do Festival): ~40 e ~340 rpm, 6-8 s para acelerar ou frear (constantes de 2 s e 2,5 s);
   raio 11 cm (Doppler de uns ±25 centésimos no rápido), diretividade (-6 dB e passa-baixas de
   9 kHz a 2,2 kHz quando a boca do rotor se afasta), um reflexo na parede do gabinete (+1,3 ms,
   30%) e dois microfones a ±60° para o estéreo.

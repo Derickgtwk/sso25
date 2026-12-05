@@ -755,20 +755,20 @@ int main (int argc, char** argv)
             std::vector<float> z ((size_t) SR / 100, 0.0f), zl (z.size()), zr (z.size());
             rs.setFast (true);
             double t90 = -1;
-            for (int b = 0; b < 600 && t90 < 0; ++b)
+            for (int b = 0; b < 1500 && t90 < 0; ++b)
             {
                 rs.process (z.data(), zl.data(), zr.data(), (int) z.size());
                 if (rs.rotorHz() >= RotarySpeaker::kSlowHz + 0.9 * (RotarySpeaker::kFastHz - RotarySpeaker::kSlowHz)) t90 = (b + 1) * 0.01;
             }
-            CHECK (t90 > 0.6 && t90 < 1.6, "Slow -> Fast: 90%% of the fast speed after %.2f s", t90);
+            CHECK (t90 > 3.5 && t90 < 6.0, "Slow -> Fast: 90%% of the fast speed after %.2f s (Leslie 16: 6-8 s to settle)", t90);
             rs.setFast (false);
             double t90d = -1;
-            for (int b = 0; b < 1000 && t90d < 0; ++b)
+            for (int b = 0; b < 1500 && t90d < 0; ++b)
             {
                 rs.process (z.data(), zl.data(), zr.data(), (int) z.size());
                 if (rs.rotorHz() <= RotarySpeaker::kFastHz - 0.9 * (RotarySpeaker::kFastHz - RotarySpeaker::kSlowHz)) t90d = (b + 1) * 0.01;
             }
-            CHECK (t90d > t90 && t90d < 3.0, "Fast -> Slow: 90%% of the way down after %.2f s", t90d);
+            CHECK (t90d > t90 && t90d < 7.5, "Fast -> Slow: 90%% of the way down after %.2f s", t90d);
         }
 
         // overall level: noise through the speaker comes out at about the dry level
