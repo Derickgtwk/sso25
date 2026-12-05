@@ -64,7 +64,7 @@ private:
     float progress = 1.0f;                // 0..1 from fromMode to shownMode
 };
 
-// A piston: the preset buttons, the glide switch, size and clean. It fires on mouse down.
+// A piston: the preset buttons, the glide switch and size. It fires on mouse down.
 class Piston : public yup::Component
 {
 public:
@@ -100,6 +100,7 @@ public:
     std::function<void()> onMenu, onReset;
     std::function<void (bool)> onHover;
     yup::String hint;
+    float zoneEnd = 0.0f;                         // a stop at the low end of the travel (DRIVE: CLEAN), 0 = none
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -234,7 +235,6 @@ private:
     Piston loadButton   { "LOAD", Piston::Black };
     Piston glideButton  { "GLIDE", Piston::Black };
     Piston sizeButton   { "SIZE", Piston::Black };
-    Piston cleanButton  { "CLEAN", Piston::Black };
     Fader masterFader, expressionFader, driveFader;
 
     yup::FileChooser::Ptr chooser;

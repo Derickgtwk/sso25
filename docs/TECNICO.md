@@ -91,8 +91,9 @@ com o novo.
   suave, sem degrau: a afinação segue a linha com mais um atraso de 12 ms (de ouvido, pedido do
   dono). Sem vibrato ele chega a 90 cents em uns 32 ms.
 - Saída: tabs de volume, Brilliance, pedal de expressão com o reforço de graves, saturação suave do
-  amplificador valvulado. O botão CLEAN, ao lado do EXPRESSION, desliga essa saturação (troca sem
-  clique). Sem ela o volume no máximo passa de 0 dBFS: com as duas mãos e o pedal no Init o pico
+  amplificador valvulado. O extremo esquerdo do fader CLEAN | DRIVE (antes da marca, 12% do
+  curso; até a 1.1 era um botão CLEAN) desliga essa saturação (troca sem clique); o parâmetro "clean"
+  continua existindo, então projetos, automação e MIDI Learn antigos seguem funcionando. Sem ela o volume no máximo passa de 0 dBFS: com as duas mãos e o pedal no Init o pico
   chega a +2,5 dBFS com o MASTER no padrão (0,7) e +5,5 dBFS no máximo, então baixe o MASTER
   (perto de 0,35–0,4) ou o fader da DAW.
 
@@ -148,7 +149,7 @@ com o novo.
   da tomada 18 do gabinete externo. Então a saturação do amplificador vale também em External, como
   no plugin. DRIVE (0 a +24 dB, parâmetro global, fora dos presets) empurra esse amplificador: a
   entrada sobe com o Drive e a saída desce metade dele, então o som limpo sobe e os picos achatam.
-  CLEAN ignora o Drive.
+  CLEAN (o extremo esquerdo do fader) ignora o Drive.
 - O amplificador de potência (`Source/dsp/PowerAmp.h`, desde a 1.2.0; antes era um tanh genérico):
   par de 7591 em push-pull, polarização de -19 V (manual) e corte perto de -33 V (7591 com ~390 V
   de placa), corrente de cada válvula na potência 3/2 da grade, a grade não passa de 0 V (é onde
@@ -275,7 +276,7 @@ com o novo.
   C2..B3 para o Great, de C4 para cima para o Swell.
 - CC 11 = expressão, CC 64 = chave do Glide, CC 121 zera os dois, CC 120/123 soltam todas as notas.
   Program Change n = preset n da lista (0..62 = fábrica, 63 em diante = presets do usuário).
-- **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, no CLEAN, em EXPRESSION ou em MASTER, depois
+- **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, em CLEAN | DRIVE (aprende o Drive), em EXPRESSION ou em MASTER, depois
   "MIDI Learn" e mexa num controle ou aperte uma tecla. Vale qualquer CC (0..119) ou nota, em
   qualquer canal; o visor mostra o que foi ligado. Um controle aprendido manda no lugar do uso
   padrão (um CC 11 aprendido deixa de ser a expressão; uma nota aprendida deixa de tocar).
@@ -299,7 +300,7 @@ com o novo.
 - Tamanho: arraste o canto inferior direito, ou use o botão SIZE (75% a 250%, ou "Fit to screen").
   A proporção é fixa e o tamanho fica salvo no projeto.
 - Duplo clique em EXPRESSION volta para o máximo; em MASTER, para o padrão.
-- CLEAN liga e desliga a saturação; aceso (letreiro âmbar, botão afundado) = sem saturação.
+- CLEAN | DRIVE: o extremo esquerdo, antes da marca, desliga a saturação; o resto do curso é o Drive (0 a +24 dB). Duplo clique volta ao amplificador normal (Drive 0).
 - Botão direito (Ctrl-clique no Mac) num tab ou controle abre o MIDI Learn e o menu da DAW, sem
   mexer no tab.
 - Visual: madeira gerada por ruído (veio reto de teca, poros) com cera: o friso de cima reflete a

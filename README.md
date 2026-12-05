@@ -65,7 +65,7 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Libra
   seus. Eles ficam na pasta `Documentos/Lowrey Festival/Presets`.
 - **MIDI Learn**: clique com o botão direito num tab ou controle, escolha "MIDI Learn" e mexa no
   botão ou aperte a tecla que quer usar.
-- **CLEAN** desliga a saturação suave do amplificador, para um som mais limpo.
+- **CLEAN | DRIVE**: no extremo esquerdo (CLEAN) o amplificador não satura nada; logo depois da marca é o amplificador normal, e daí para a direita ele distorce cada vez mais.
 
 ## Para quem quer os detalhes
 
