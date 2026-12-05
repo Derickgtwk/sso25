@@ -98,6 +98,23 @@ com o novo.
 
 ## Onde é interpretação minha
 
+- Leslie embutido (Leslie Trem e Leslie Int./Ext., `Source/dsp/RotarySpeaker.h`). Do manual de
+  serviço (pp. 318-324, Dwg. 7/7A/7B) e do manual do dono: o amplificador Leslie alimenta um woofer
+  fixo de 12" e um médio giratório ("10" Leslie rotatable midrange driver"; as unidades vistas têm
+  um Jensen C8R de 8") por um divisor de frequências; dois motores, o lento (chorus) e o rápido
+  (Leslie Trem On); Leslie Int./Ext. em External manda o sinal Leslie para a tomada do gabinete
+  externo. Interpretação: no plugin só existem esses dois tabs (pedido do dono, 2026-12-05), então
+  o órgão inteiro vai para o Leslie (não há Main/Leslie Swell e Great nem Add Main to Leslie), e
+  Leslie Trem Off é o motor lento (no órgão o lento só gira com Main Chorus Reverb ligado). External
+  = a saída sem o alto-falante, igual à da 1.1.0. Escolhidos de ouvido, no jeito de um Leslie 16
+  (um só rotor para médios e agudos, sem corneta, graves parados): divisor em 700 Hz (2 polos,
+  complementar), 0,75 e 6,6 rotações por segundo, constantes de partida 0,45 s e de parada 0,9 s,
+  raio 11 cm (Doppler de uns ±25 centésimos no rápido), diretividade (-6 dB e passa-baixas de
+  9 kHz a 2,2 kHz quando a boca do rotor se afasta), um reflexo na parede do gabinete (+1,3 ms,
+  30%) e dois microfones a ±60° para o estéreo.
+- Os parâmetros Leslie vêm depois de todos os outros e o Leslie começa em External: projetos e
+  presets de antes abrem com o mesmo som (um parâmetro que o estado salvo não tem volta ao padrão).
+
 - Tabela de vozes do manual (Dwg. 1, Fig. B): Trumpet, Oboe, Sax, Trombone 16', Cello, Strings,
   Clarinet e as flautas do Swell seguem a tabela. No Great seguem a tabela Melodia, Diapason, Viola,
   Cornet, Trombone, French Horn, Flute 4' e String 4' (alguns tabs ligam só certos grupos de
@@ -245,7 +262,8 @@ com o novo.
   cinza-azulado largo e uniforme, escuro na ponta esquerda e mais fraco na direita, que mostra a
   textura fina da pintura; e parafusos. Tabs de
   plástico que inclinam quando ligados, letreiro em Liberation Sans (licença OFL,
-  `Resources/fonts/OFL.txt`). Os rocker tabs (Vibrato - Glide e Controls) são o mesmo tablete
+  `Resources/fonts/OFL.txt`). Os rocker tabs (Vibrato - Glide e Controls, com LESLIE à esquerda,
+  como a fileira STEREO do console) são o mesmo tablete
   fino e brilhante dos tabs, só que mais curto e articulado no meio: sempre há uma ponta afundada,
   mais estreita e na sombra, e a outra fica para fora e mostra a borda do plástico.
 

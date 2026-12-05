@@ -1,17 +1,16 @@
-O **SSO-25** 1.1.0, plugin de órgão gratuito que recria o Lowrey Festival, o órgão doméstico americano
+O **SSO-25** 1.2.0, plugin de órgão gratuito que recria o Lowrey Festival, o órgão doméstico americano
 dos anos 60 de dois teclados e pedaleira.
 
 ## O que mudou
 
-- A interface agora é desenhada pela placa de vídeo. O painel fica mais leve e mais fluido, e o
-  redimensionamento pelo canto acompanha o mouse sem pular ao soltar.
-- Os tabs se movem de uma posição para a outra em vez de trocar de repente.
-- O menu Size só oferece os tamanhos que cabem na sua tela.
-- O som é o mesmo da 1.0.0: o motor do órgão não mudou.
-- Projetos e presets salvos com a 1.0.0 abrem nesta versão, com a automação nos mesmos controles.
-  Basta instalar por cima da 1.0.0.
-- O desenvolvedor aparece como derickgtwk na lista de plugins da DAW (antes era Lowrey Project).
-  Peça para a DAW procurar plugins de novo depois de instalar.
+- **Leslie embutido.** Dois rocker tabs novos, LESLIE e LESLIE TREM, à esquerda da faixa Controls,
+  como na fileira STEREO do Festival:
+  - LESLIE **Internal** toca pelo alto-falante giratório do próprio órgão: um rotor só para médios
+    e agudos, com o grave parado num woofer, no jeito de um Leslie 16. **External** tira esse
+    alto-falante, para você usar o seu Leslie (plugin ou gabinete de verdade).
+  - LESLIE TREM **Off** gira devagar (chorus), **On** gira rápido (tremolo), com o tempo de
+    partida e de parada do rotor.
+- Projetos e presets salvos antes abrem com o Leslie em External, ou seja, com o mesmo som de antes.
 
 ## Downloads
 

@@ -1281,6 +1281,10 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = "Tone Color 2 2/3': sounds only while Quint 5 1/3' is on.";
             else if (*d.sub != 0)
                 t->hint = yup::String ("Switches on: ") + d.sub;
+            else if (id == kParamLeslieTrem)
+                t->hint = "Leslie Trem: On runs the fast motor (tremolo), Off the slow one (chorus).";
+            else if (id == kParamLeslieExt)
+                t->hint = "Internal: the organ's own rotating speaker. External: no built-in speaker, for a Leslie of your own.";
         }
         if (t->hint.isNotEmpty())
             t->onHover = [this, raw] (bool in) { hoverChanged (raw, raw->hint, in); };
@@ -1308,8 +1312,9 @@ void LowreyAudioProcessorEditor::buildTabs()
     vibGlide.silk = "VIBRATO - GLIDE";
     vibGlide.groups = { group ("VIBRATO", kRockerTabs, 0, 3, true, false, false), group ("GLIDE", kRockerTabs, 3, kFirstControlRocker, true, false, false) };
     controls.silk = "CONTROLS";
-    controls.groups = { group ("AUTO ORCH. (AOC)", kRockerTabs, kFirstControlRocker, 7, true, false, false),
-                        group ("SWELL TO GREAT - SWELL TREM - CANCEL", kRockerTabs, 7, 11, true, false, false),
+    controls.groups = { group ("LESLIE", kLeslieTabs, 0, kNumLeslieTabs, true, false, false),
+                        group ("AUTO ORCH. (AOC)", kRockerTabs, kFirstControlRocker, 7, true, false, false),
+                        group ("SWELL TO GREAT - TREM - CANCEL", kRockerTabs, 7, 11, true, false, false),
                         group ("VOLUME - TONE", kRockerTabs, 11, kFirstPedalRocker, true, false, false),
                         group ("PEDAL", kRockerTabs, kFirstPedalRocker, kNumRockerTabs, true, false, false) };
 }
@@ -1467,6 +1472,7 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         }
         static const char* lv[] = { "Ped Soft", "Ped Med.", "Ped Full" };
         on.add (lv[yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamPedLevel)))]);
+        if (! isOn (kParamLeslieExt)) on.add (isOn (kParamLeslieTrem) ? "Leslie Int. Fast" : "Leslie Int. Slow");
     }
     return on.isEmpty() ? yup::String ("-") : on.joinIntoString (" . ");
 }
