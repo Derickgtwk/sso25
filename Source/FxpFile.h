@@ -1,5 +1,5 @@
 #pragma once
-#include <juce_core/juce_core.h>
+#include <yup_core/yup_core.h>
 #include <cstring>
 #include <vector>
 
@@ -14,22 +14,22 @@ namespace fxp
 {
 constexpr int fourCC (const char* c) noexcept
 {
-    return (int) (((juce::uint32) (juce::uint8) c[0] << 24) | ((juce::uint32) (juce::uint8) c[1] << 16)
-                | ((juce::uint32) (juce::uint8) c[2] << 8)  |  (juce::uint32) (juce::uint8) c[3]);
+    return (int) (((yup::uint32) (yup::uint8) c[0] << 24) | ((yup::uint32) (yup::uint8) c[1] << 16)
+                | ((yup::uint32) (yup::uint8) c[2] << 8)  |  (yup::uint32) (yup::uint8) c[3]);
 }
 
 struct Program
 {
-    juce::String name;
+    yup::String name;
     int fxId = 0, fxVersion = 0;
     bool isChunk = false;
-    juce::MemoryBlock chunk;   // FPCh
+    yup::MemoryBlock chunk;   // FPCh
     std::vector<float> params; // FxCk
 };
 
-inline juce::MemoryBlock writeChunkProgram (int fxId, int fxVersion, int numParams, const juce::String& name, const juce::MemoryBlock& chunk)
+inline yup::MemoryBlock writeChunkProgram (int fxId, int fxVersion, int numParams, const yup::String& name, const yup::MemoryBlock& chunk)
 {
-    juce::MemoryOutputStream os;
+    yup::MemoryOutputStream os;
     auto i32 = [&os] (int v) { os.writeIntBigEndian (v); };
     i32 (fourCC ("CcnK"));
     i32 (5 * 4 + 28 + 4 + (int) chunk.getSize());
@@ -46,9 +46,9 @@ inline juce::MemoryBlock writeChunkProgram (int fxId, int fxVersion, int numPara
     return os.getMemoryBlock();
 }
 
-inline juce::MemoryBlock writeParamProgram (int fxId, int fxVersion, const juce::String& name, const std::vector<float>& params)
+inline yup::MemoryBlock writeParamProgram (int fxId, int fxVersion, const yup::String& name, const std::vector<float>& params)
 {
-    juce::MemoryOutputStream os;
+    yup::MemoryOutputStream os;
     auto i32 = [&os] (int v) { os.writeIntBigEndian (v); };
     i32 (fourCC ("CcnK"));
     i32 (5 * 4 + 28 + 4 * (int) params.size());
@@ -64,10 +64,10 @@ inline juce::MemoryBlock writeParamProgram (int fxId, int fxVersion, const juce:
     return os.getMemoryBlock();
 }
 
-inline bool read (const juce::MemoryBlock& data, Program& out, juce::String& error)
+inline bool read (const yup::MemoryBlock& data, Program& out, yup::String& error)
 {
     if (data.getSize() < 56) { error = "not an .fxp file"; return false; }
-    juce::MemoryInputStream is (data, false);
+    yup::MemoryInputStream is (data, false);
     auto i32 = [&is] { return is.readIntBigEndian(); };
 
     if (i32() != fourCC ("CcnK")) { error = "not an .fxp file"; return false; }
@@ -81,7 +81,7 @@ inline bool read (const juce::MemoryBlock& data, Program& out, juce::String& err
     const int numParams = i32();
     char prgName[29] {};
     is.read (prgName, 28);
-    out.name = juce::String::fromUTF8 (prgName);
+    out.name = yup::String::fromUTF8 (prgName);
     out.isChunk = magic == fourCC ("FPCh");
 
     if (out.isChunk)
@@ -93,7 +93,7 @@ inline bool read (const juce::MemoryBlock& data, Program& out, juce::String& err
     }
     else
     {
-        if (numParams < 0 || (juce::int64) numParams * 4 > is.getNumBytesRemaining()) { error = "the file is damaged"; return false; }
+        if (numParams < 0 || (yup::int64) numParams * 4 > is.getNumBytesRemaining()) { error = "the file is damaged"; return false; }
         out.params.resize ((size_t) numParams);
         for (auto& f : out.params) { const int raw = i32(); std::memcpy (&f, &raw, 4); }
     }

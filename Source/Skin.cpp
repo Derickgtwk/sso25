@@ -1,27 +1,41 @@
 #include "Skin.h"
 #include "BinaryData.h"
 #include <cmath>
+#include <map>
 
 namespace skin
 {
 namespace
 {
+yup::Font loadFont (const uint8_t* data, std::size_t size)
+{
+    auto r = yup::Font::loadFontFromData (yup::Span<const yup::uint8> (data, size));
+    jassert (r.wasOk());
+    return r.wasOk() ? r.getValue() : yup::Font();
+}
+
 struct Typefaces
 {
-    juce::Typeface::Ptr bold    = juce::Typeface::createSystemTypefaceFor (BinaryData::LiberationSansBold_ttf, (size_t) BinaryData::LiberationSansBold_ttfSize);
-    juce::Typeface::Ptr regular = juce::Typeface::createSystemTypefaceFor (BinaryData::LiberationSansRegular_ttf, (size_t) BinaryData::LiberationSansRegular_ttfSize);
-    juce::Typeface::Ptr mono    = juce::Typeface::createSystemTypefaceFor (BinaryData::LiberationMonoRegular_ttf, (size_t) BinaryData::LiberationMonoRegular_ttfSize);
+    yup::Font bold    = loadFont (BinaryData::LiberationSansBold_data, BinaryData::LiberationSansBold_size);
+    yup::Font regular = loadFont (BinaryData::LiberationSansRegular_data, BinaryData::LiberationSansRegular_size);
+    yup::Font mono    = loadFont (BinaryData::LiberationMonoRegular_data, BinaryData::LiberationMonoRegular_size);
 };
 
-// ------------------------------------------------------------------ value noise for the wood
-inline float hash2 (int x, int y, juce::uint32 seed) noexcept
+Typefaces& typefaces()
 {
-    juce::uint32 h = (juce::uint32) x * 374761393u + (juce::uint32) y * 668265263u + seed * 2246822519u;
+    static Typefaces tf;
+    return tf;
+}
+
+// ------------------------------------------------------------------ value noise for the wood
+inline float hash2 (int x, int y, yup::uint32 seed) noexcept
+{
+    yup::uint32 h = (yup::uint32) x * 374761393u + (yup::uint32) y * 668265263u + seed * 2246822519u;
     h = (h ^ (h >> 13)) * 1274126177u;
     return (float) ((h ^ (h >> 16)) & 0xffffffu) / 16777215.0f;
 }
 
-inline float vnoise (float x, float y, juce::uint32 seed) noexcept
+inline float vnoise (float x, float y, yup::uint32 seed) noexcept
 {
     const float fx0 = std::floor (x), fy0 = std::floor (y);
     const int xi = (int) fx0, yi = (int) fy0;
@@ -33,12 +47,12 @@ inline float vnoise (float x, float y, juce::uint32 seed) noexcept
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
 
-inline float fbm (float x, float y, juce::uint32 seed, int octaves) noexcept
+inline float fbm (float x, float y, yup::uint32 seed, int octaves) noexcept
 {
     float sum = 0.0f, amp = 0.5f, norm = 0.0f;
     for (int i = 0; i < octaves; ++i)
     {
-        sum += amp * vnoise (x, y, seed + (juce::uint32) i * 101u);
+        sum += amp * vnoise (x, y, seed + (yup::uint32) i * 101u);
         norm += amp;
         x *= 2.03f; y *= 2.03f; amp *= 0.5f;
     }
@@ -47,37 +61,42 @@ inline float fbm (float x, float y, juce::uint32 seed, int octaves) noexcept
 
 inline float smooth (float a, float b, float x) noexcept
 {
-    x = juce::jlimit (0.0f, 1.0f, (x - a) / (b - a));
+    x = yup::jlimit (0.0f, 1.0f, (x - a) / (b - a));
     return x * x * (3.0f - 2.0f * x);
 }
-} // namespace
 
-juce::Font sans (float height, bool bold)
+inline yup::uint8 byte (float v) noexcept { return (yup::uint8) yup::jlimit (0.0f, 255.0f, v); }
+
+void putPixel (yup::Image& img, yup::uint8* raw, int x, int y, float r, float g, float b)
 {
-    juce::SharedResourcePointer<Typefaces> tf;
-    return juce::Font (juce::FontOptions (bold ? tf->bold : tf->regular).withHeight (height));
+    if (raw != nullptr)
+    {
+        auto* p = raw + ((size_t) y * (size_t) img.getWidth() + (size_t) x) * 4;
+        p[0] = byte (r); p[1] = byte (g); p[2] = byte (b); p[3] = 255;
+    }
+    else img.setPixelColor (x, y, yup::Color (255, byte (r), byte (g), byte (b)));
 }
 
-juce::Font mono (float height)
+yup::uint8* rawPixels (yup::Image& img)
 {
-    juce::SharedResourcePointer<Typefaces> tf;
-    return juce::Font (juce::FontOptions (tf->mono).withHeight (height));
+    auto data = img.getRawData();
+    return data.size() == (size_t) img.getWidth() * (size_t) img.getHeight() * 4 ? data.data() : nullptr;
 }
 
 // ------------------------------------------------------------------ wood
 // Straight-grained teak veneer like the cabinet in the photos: growth lines run along x and
 // wander slowly, with fine fibres, open pores and broad colour drift, under a coat of wax.
-juce::Image makeWood (int w, int h, float k, juce::uint32 seed, const std::function<bool()>& shouldStop)
+yup::Image makeWood (int w, int h, float k, yup::uint32 seed, const std::atomic<bool>& stop)
 {
-    juce::Image img (juce::Image::RGB, w, h, false, juce::SoftwareImageType());
-    juce::Image::BitmapData px (img, juce::Image::BitmapData::writeOnly);
+    yup::Image img (w, h, yup::PixelFormat::RGBA);
+    auto* raw = rawPixels (img);
     const float light[3] = { 203.0f, 148.0f, 90.0f }, mid[3] = { 174.0f, 115.0f, 62.0f }, dark[3] = { 120.0f, 72.0f, 34.0f };
-    const float W = (float) w / k, H = (float) h / k; // console size in editor units
+    const float W = (float) w / k, H = (float) h / k;
     auto sq = [] (float v) { return v * v; };
 
     for (int y = 0; y < h; ++y)
     {
-        if (shouldStop && shouldStop()) return {};
+        if (stop.load()) return {};
         const float Y = (float) y / k;
         for (int x = 0; x < w; ++x)
         {
@@ -90,234 +109,348 @@ juce::Image makeWood (int w, int h, float k, juce::uint32 seed, const std::funct
             const float fine  = vnoise (X * 0.15f, Y * 2.6f, seed + 17);
             const float broad = fbm (X * 0.006f, Y * 0.012f, seed + 29, 2);
             float t = 0.32f + 0.34f * late + 0.18f * (fibre - 0.5f) + 0.12f * (fine - 0.5f) + 0.45f * (broad - 0.5f);
-            t = juce::jlimit (0.0f, 1.0f, t);
+            t = yup::jlimit (0.0f, 1.0f, t);
 
             float c[3];
             for (int i = 0; i < 3; ++i)
                 c[i] = t < 0.5f ? light[i] + (mid[i] - light[i]) * (t * 2.0f) : mid[i] + (dark[i] - mid[i]) * (t * 2.0f - 1.0f);
             const bool pore = fine > 0.86f && fibre > 0.5f;
             if (pore)
-                for (auto& v : c) v *= 0.86f; // open pores
+                for (auto& v : c) v *= 0.86f;
 
-            // Wax: the polished wood mirrors the room. The light above and two windows show as
-            // soft reflections along the top rail, fainter ones run down the sides and along the
-            // bottom; the buffed wax breaks them up a little along the grain, and the pores stay matt.
+            // wax: soft reflections of the windows and the light above along the top rail
             float spec = 0.0f;
             {
-                const float xs = X + 0.35f * Y;                                     // the panes lean a little
+                const float xs = X + 0.35f * Y;
                 auto pane = [xs] (float a, float b)
                 {
                     const float m = 0.5f * (a + b);
-                    const float bar = smooth (1.5f, 5.0f, std::abs (xs - m));       // the window's middle bar
+                    const float bar = smooth (1.5f, 5.0f, std::abs (xs - m));
                     return smooth (a, a + 26.0f, xs) * (1.0f - smooth (b - 26.0f, b, xs)) * (0.35f + 0.65f * bar);
                 };
                 const float windows = pane (W * 0.07f, W * 0.30f) + 0.8f * pane (W * 0.55f, W * 0.74f);
-                const float rail = std::exp (-sq ((Y - 17.0f) / 9.0f));             // the top rail of the cabinet
-                const float ceiling = 0.16f * std::exp (-sq ((Y - 12.0f) / 16.0f)); // the light above, along the whole rail
+                const float rail = std::exp (-sq ((Y - 17.0f) / 9.0f));
+                const float ceiling = 0.16f * std::exp (-sq ((Y - 12.0f) / 16.0f));
                 const float sides = 0.28f * (std::exp (-sq ((X - 6.0f) / 5.0f)) + std::exp (-sq ((X - (W - 6.0f)) / 5.0f)))
                                           * (0.4f + 0.6f * smooth (H, 0.0f, Y));
                 const float bottom = 0.22f * std::exp (-sq ((Y - (H - 5.0f)) / 4.0f));
                 spec = (0.58f * windows + ceiling) * rail + sides + bottom;
                 spec *= 0.82f + 0.36f * (fibre - 0.5f) + 0.20f * (fine - 0.5f);
                 if (pore) spec *= 0.25f;
-                spec = juce::jlimit (0.0f, 0.8f, spec);
+                spec = yup::jlimit (0.0f, 0.8f, spec);
             }
             const float waxTint[3] = { 255.0f, 242.0f, 222.0f };
             for (int i = 0; i < 3; ++i)
                 c[i] = c[i] + (waxTint[i] - c[i]) * spec;
-
-            auto* p = px.getPixelPointer (x, y);
-            // RGB images are stored as PixelRGB, in the platform's byte order
-            reinterpret_cast<juce::PixelRGB*> (p)->setARGB (255, (juce::uint8) juce::jlimit (0.0f, 255.0f, c[0]),
-                                                           (juce::uint8) juce::jlimit (0.0f, 255.0f, c[1]),
-                                                           (juce::uint8) juce::jlimit (0.0f, 255.0f, c[2]));
+            putPixel (img, raw, x, y, c[0], c[1], c[2]);
         }
     }
     return img;
 }
 
-// Satin black paint on metal, as in the photo of the other console: the paint is not glossy,
-// so the window in front of the organ shows as a broad, even, slightly cool grey sheen that
-// fades at the left and right ends, with no sharp reflections. The sheen shows the fine
-// orange-peel texture of the spray coat; where no light falls the paint is near black.
-juce::Image makeMetal (int w, int h, float k, juce::uint32 seed, const std::function<bool()>& shouldStop)
+// Satin black paint on metal: the window in front of the organ shows as a broad, even, slightly
+// cool grey sheen that fades at the ends, with the orange-peel texture of the spray coat.
+yup::Image makeMetal (int w, int h, float k, yup::uint32 seed, const std::atomic<bool>& stop)
 {
-    juce::Image img (juce::Image::RGB, w, h, false, juce::SoftwareImageType());
-    juce::Image::BitmapData px (img, juce::Image::BitmapData::writeOnly);
-    const float W = (float) w / k, H = (float) h / k; // console size in editor units
+    yup::Image img (w, h, yup::PixelFormat::RGBA);
+    auto* raw = rawPixels (img);
+    const float W = (float) w / k, H = (float) h / k;
     auto sq = [] (float v) { return v * v; };
     for (int y = 0; y < h; ++y)
     {
-        if (shouldStop && shouldStop()) return {};
+        if (stop.load()) return {};
         const float Y = (float) y / k;
         const float ly = 0.72f + 0.28f * std::exp (-sq ((Y - 0.38f * H) / (0.55f * H)));
         for (int x = 0; x < w; ++x)
         {
             const float X = (float) x / k;
-            const float streak = vnoise (X * 0.012f, Y * 2.4f, seed);           // faint streaks from the spray coat
-            const float broad  = fbm (X * 0.008f, Y * 0.02f, seed + 9, 2);      // slightly uneven coat
-            const float peel   = vnoise (X * 1.3f, Y * 1.3f, seed + 3);          // orange peel of the spray coat
+            const float streak = vnoise (X * 0.012f, Y * 2.4f, seed);
+            const float broad  = fbm (X * 0.008f, Y * 0.02f, seed + 9, 2);
+            const float peel   = vnoise (X * 1.3f, Y * 1.3f, seed + 3);
             const float grain  = hash2 (x, y, seed + 21);
-            const float drift  = fbm (X * 0.006f, Y * 0.008f, seed + 41, 2);     // the sheen is not perfectly even
+            const float drift  = fbm (X * 0.006f, Y * 0.008f, seed + 41, 2);
 
-            // the window: dark at the far left, a long even plateau, dimmer towards the right end
             const float lx = smooth (0.0f, 0.36f * W, X) * (1.0f - 0.50f * smooth (0.70f * W, W, X));
             float sheen = 58.0f * lx * ly * (0.86f + 0.28f * drift);
-            sheen *= 1.0f + 0.16f * (peel - 0.5f) + 0.22f * (grain - 0.5f);      // the texture shows where it is lit
+            sheen *= 1.0f + 0.16f * (peel - 0.5f) + 0.22f * (grain - 0.5f);
 
             const float v = 17.0f + 1.8f * (streak - 0.5f) + 3.0f * (broad - 0.5f) + 2.2f * (grain - 0.5f);
-            auto* p = reinterpret_cast<juce::PixelRGB*> (px.getPixelPointer (x, y));
-            p->setARGB (255, (juce::uint8) juce::jlimit (0.0f, 255.0f, v + 0.90f * sheen),
-                        (juce::uint8) juce::jlimit (0.0f, 255.0f, v + 0.97f * sheen),
-                        (juce::uint8) juce::jlimit (0.0f, 255.0f, v + 1.06f * sheen));
+            putPixel (img, raw, x, y, v + 0.90f * sheen, v + 0.97f * sheen, v + 1.06f * sheen);
         }
     }
     return img;
 }
+} // namespace
 
-juce::Image TextureCache::get (int w, int h)
+// The sizes are the JUCE version's font heights. JUCE measures a font by ascent + descent,
+// YUP by its em size: at the same number YUP's letters come out about 7.5% larger
+// (measured against the JUCE screenshots), so the heights are scaled to match.
+static constexpr float kJuceHeight = 0.93f;
+
+yup::Font sans (float height, bool bold)
 {
-    if (ready.isValid() && readyW == w && readyH == h) return ready;
-    if (! isThreadRunning() && (reqW != w || reqH != h))
+    return (bold ? typefaces().bold : typefaces().regular).withHeight (height * kJuceHeight);
+}
+
+yup::Font mono (float height)
+{
+    return typefaces().mono.withHeight (height * kJuceHeight);
+}
+
+// ------------------------------------------------------------------ colours
+
+yup::Color brighter (yup::Color c, float amount)
+{
+    const float k = 1.0f / (1.0f + amount);
+    auto ch = [k] (yup::uint8 v) { return (yup::uint8) (255 - (int) std::lround ((255.0f - (float) v) * k)); };
+    return yup::Color (c.getAlpha(), ch (c.getRed()), ch (c.getGreen()), ch (c.getBlue()));
+}
+
+yup::Color darker (yup::Color c, float amount)
+{
+    const float k = 1.0f / (1.0f + amount);
+    auto ch = [k] (yup::uint8 v) { return (yup::uint8) std::lround ((float) v * k); };
+    return yup::Color (c.getAlpha(), ch (c.getRed()), ch (c.getGreen()), ch (c.getBlue()));
+}
+
+yup::Color mix (yup::Color a, yup::Color b, float t)
+{
+    auto ch = [t] (yup::uint8 x, yup::uint8 y) { return (yup::uint8) std::lround ((float) x + ((float) y - (float) x) * t); };
+    return yup::Color (ch (a.getAlpha(), b.getAlpha()), ch (a.getRed(), b.getRed()), ch (a.getGreen(), b.getGreen()), ch (a.getBlue(), b.getBlue()));
+}
+
+// ------------------------------------------------------------------ text
+
+namespace
+{
+struct TextKey
+{
+    yup::String s; const void* font; float height, spacing; int just;
+    bool operator< (const TextKey& o) const
     {
-        reqW = w; reqH = h;
-        startThread (juce::Thread::Priority::low);
+        if (font != o.font) return font < o.font;
+        if (height != o.height) return height < o.height;
+        if (spacing != o.spacing) return spacing < o.spacing;
+        if (just != o.just) return just < o.just;
+        return s < o.s;
     }
-    return {};
+};
+
+// Laying out text is the slow part of drawing it, and the panel prints the same words again
+// and again: the laid out lines are kept (the panel has a few hundred of them).
+const yup::StyledText& layout (const yup::String& s, const yup::Font& f, float spacing, yup::Justification j)
+{
+    static std::map<TextKey, std::unique_ptr<yup::StyledText>> cache;
+    const auto& tf = typefaces();
+    const void* id = &f; // the cache is keyed by typeface: compare with the three we have
+    if (f.getFamilyName() == tf.mono.getFamilyName()) id = &tf.mono;
+    else if (f.getWeight() == tf.bold.getWeight()) id = &tf.bold;
+    else id = &tf.regular;
+    TextKey key { s, id, f.getHeight(), spacing, (int) j.getFlags() };
+    auto& entry = cache[key];
+    if (entry == nullptr)
+    {
+        entry = std::make_unique<yup::StyledText>();
+        auto m = entry->startUpdate();
+        m.setWrap (yup::StyledText::noWrap);
+        m.setMaxSize ({ -1.0f, 0.0f });
+        m.setHorizontalAlign (yup::StyledText::left);
+        m.setVerticalAlign (j.testFlags (yup::Justification::top) ? yup::StyledText::top
+                            : j.testFlags (yup::Justification::bottom) ? yup::StyledText::bottom : yup::StyledText::middle);
+        m.appendText (s, f, -1.0f, spacing * f.getHeight());
+    }
+    return *entry;
+}
+} // namespace
+
+float textWidth (const yup::String& s, const yup::Font& f, float spacing)
+{
+    if (s.isEmpty()) return 0.0f;
+    return layout (s, f, spacing, yup::Justification::centerLeft).getComputedTextBounds().getWidth();
 }
 
-bool TextureCache::render (int w, int h, const std::function<bool()>& shouldStop, juce::Image& wood, juce::Image& metal)
+void text (yup::Graphics& g, const yup::String& s, const yup::Font& f, yup::Rectangle<float> r,
+           yup::Justification j, float spacing, float minScale)
 {
-    const int pw = juce::roundToInt ((float) w * kPxPerUnit), ph = juce::roundToInt ((float) h * kPxPerUnit);
-    wood = makeWood (pw, ph, kPxPerUnit, kWoodSeed, shouldStop);
-    if (! wood.isValid() || (shouldStop && shouldStop())) return false;
-    metal = makeMetal (pw, ph, kPxPerUnit, kMetalSeed, shouldStop);
-    return metal.isValid() && ! (shouldStop && shouldStop());
+    if (s.isEmpty() || r.getWidth() <= 0.0f) return;
+    // The lines are laid out without a width (YUP would bake the alignment into the glyphs
+    // against that width), so the horizontal justification is applied here.
+    const auto& st = layout (s, f, spacing, j);
+    const float w = st.getComputedTextBounds().getWidth();
+    const bool left = j.testFlags (yup::Justification::left), right = j.testFlags (yup::Justification::right);
+    auto place = [&] (yup::Rectangle<float> box)
+    {
+        // JUCE adds the extra spacing after the last letter too: a right-justified line ends that much short
+        const float x = left ? box.getX() : right ? box.getRight() - w - spacing * f.getHeight() : box.getCenterX() - w * 0.5f;
+        g.fillFittedText (st, { x, box.getY(), w, box.getHeight() });
+    };
+    if (w <= r.getWidth() + 0.01f)
+    {
+        place (r);
+        return;
+    }
+    // too wide: squeeze it (as JUCE's drawFittedText does), anchored where it is justified
+    const float sx = yup::jmax (minScale, r.getWidth() / w);
+    const float ax = left ? r.getX() : right ? r.getRight() : r.getCenterX();
+    const float wide = r.getWidth() / sx;
+    auto saved = g.saveState();
+    g.addTransform (yup::AffineTransform::scaling (sx, 1.0f, ax, r.getCenterY()));
+    const float x0 = left ? r.getX() : right ? r.getRight() - wide : r.getCenterX() - wide * 0.5f;
+    place ({ x0, r.getY(), wide, r.getHeight() });
 }
 
-void TextureCache::generateNow (int w, int h)
+// ------------------------------------------------------------------ textures
+
+Textures& Textures::get()
 {
-    stopThread (4000);
+    static Textures t;
+    return t;
+}
+
+Textures::~Textures()
+{
+    stop = true;
+    if (worker.joinable()) worker.join();
+}
+
+void Textures::acquire (int w, int h)
+{
+    ++users;
+    if (w == reqW && h == reqH && (isReady || worker.joinable())) return;
+    stop = true;
+    if (worker.joinable()) worker.join();
+    stop = false;
+    isReady = false;
     reqW = w; reqH = h;
-    render (w, h, {}, ready, readyMetal);
-    readyW = w; readyH = h;
-}
-
-void TextureCache::run()
-{
-    juce::Image wood, metal;
-    if (! render (reqW, reqH, [this] { return threadShouldExit(); }, wood, metal)) return;
-    { const juce::ScopedLock sl (lock); pending = wood; pendingMetal = metal; }
-    triggerAsyncUpdate();
-}
-
-void TextureCache::handleAsyncUpdate()
-{
+    worker = std::thread ([this, w, h]
     {
-        const juce::ScopedLock sl (lock);
-        if (! pending.isValid()) return;
-        ready = pending; pending = {};
-        readyMetal = pendingMetal; pendingMetal = {};
-    }
-    readyW = reqW; readyH = reqH;
-    sendChangeMessage();
+        const int pw = yup::roundToInt ((float) w * kPxPerUnit), ph = yup::roundToInt ((float) h * kPxPerUnit);
+        auto wood = makeWood (pw, ph, kPxPerUnit, 11, stop);
+        if (! wood.isValid() || stop) return;
+        auto metal = makeMetal (pw, ph, kPxPerUnit, 5, stop);
+        if (! metal.isValid() || stop) return;
+        woodImage = std::move (wood);
+        metalImage = std::move (metal);
+        isReady = true;
+    });
 }
 
-void drawWoodFallback (juce::Graphics& g, juce::Rectangle<float> r)
+void Textures::release()
 {
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffc58e55), 0, r.getY(), juce::Colour (0xffa06a38), 0, r.getBottom(), false));
+    if (users > 0 && --users > 0) return;
+    stop = true;
+    if (worker.joinable()) worker.join();
+    stop = false;
+    // an unfinished render is started again by the next window; finished images are kept
+}
+
+// ------------------------------------------------------------------ panel drawing
+
+void softShadow (yup::Graphics& g, const yup::Path& shape, float dx, float dy, float feather, float alpha)
+{
+    auto saved = g.saveState();
+    g.setFillColor (yup::Colors::black.withAlpha (alpha));
+    g.setFeather (feather);
+    g.fillPath (shape.transformed (yup::AffineTransform::translation (dx, dy)));
+}
+
+void drawWoodFallback (yup::Graphics& g, yup::Rectangle<float> r)
+{
+    g.setFillColorGradient (vgrad (yup::Color (0xffc58e55), r.getY(), yup::Color (0xffa06a38), r.getBottom()));
     g.fillRect (r);
 }
 
-// a clear lacquer: soft light from above, a little darker at the bottom edge
-void drawLacquer (juce::Graphics& g, juce::Rectangle<float> r)
+void drawLacquer (yup::Graphics& g, yup::Rectangle<float> r)
 {
-    juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.10f), 0, r.getY(), juce::Colours::black.withAlpha (0.16f), 0, r.getBottom(), false);
-    sheen.addColour (0.35, juce::Colours::transparentWhite);
-    sheen.addColour (0.75, juce::Colours::transparentBlack);
-    g.setGradientFill (sheen);
+    yup::ColorGradient sheen (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.10f), 0.0f, r.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), 0.0f, r.getY() + r.getHeight() * 0.35f, 0.35f),
+        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.0f), 0.0f, r.getY() + r.getHeight() * 0.75f, 0.75f),
+        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.16f), 0.0f, r.getBottom(), 1.0f) });
+    g.setFillColorGradient (sheen);
     g.fillRect (r);
 }
 
-void drawScrew (juce::Graphics& g, juce::Point<float> c, float rad, float angle)
+void drawScrew (yup::Graphics& g, yup::Point<float> c, float rad, float angle)
 {
-    g.setColour (juce::Colours::black.withAlpha (0.6f));
-    g.fillEllipse (c.x - rad - 0.6f, c.y - rad + 0.4f, 2.0f * rad + 1.2f, 2.0f * rad + 1.2f);
-    juce::ColourGradient head (juce::Colour (0xff6d6a66), c.x - rad * 0.5f, c.y - rad * 0.6f, juce::Colour (0xff1e1d1c), c.x + rad, c.y + rad, true);
-    g.setGradientFill (head);
-    g.fillEllipse (c.x - rad, c.y - rad, 2.0f * rad, 2.0f * rad);
-    // Phillips cross
-    g.setColour (juce::Colour (0xff0d0c0b));
+    g.setFillColor (yup::Colors::black.withAlpha (0.6f));
+    g.fillEllipse ({ c.getX() - rad - 0.6f, c.getY() - rad + 0.4f, 2.0f * rad + 1.2f, 2.0f * rad + 1.2f });
+    g.setFillColorGradient (yup::ColorGradient (yup::Color (0xff6d6a66), c.getX() - rad * 0.5f, c.getY() - rad * 0.6f,
+                                                yup::Color (0xff1e1d1c), c.getX() + rad, c.getY() + rad, yup::ColorGradient::Radial));
+    g.fillEllipse ({ c.getX() - rad, c.getY() - rad, 2.0f * rad, 2.0f * rad });
+    g.setStrokeColor (yup::Color (0xff0d0c0b));
+    g.setStrokeWidth (rad * 0.32f);
     for (int i = 0; i < 2; ++i)
     {
-        const float a = angle + (float) i * juce::MathConstants<float>::halfPi;
+        const float a = angle + (float) i * yup::MathConstants<float>::halfPi;
         const float dx = std::cos (a) * rad * 0.62f, dy = std::sin (a) * rad * 0.62f;
-        g.drawLine (c.x - dx, c.y - dy, c.x + dx, c.y + dy, rad * 0.32f);
+        g.strokeLine (c.getX() - dx, c.getY() - dy, c.getX() + dx, c.getY() + dy);
     }
-    g.setColour (juce::Colours::white.withAlpha (0.18f));
-    g.drawEllipse (c.x - rad + 0.5f, c.y - rad + 0.5f, 2.0f * rad - 1.0f, 2.0f * rad - 1.0f, 0.5f);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.18f));
+    g.setStrokeWidth (0.5f);
+    g.strokeEllipse ({ c.getX() - rad + 0.5f, c.getY() - rad + 0.5f, 2.0f * rad - 1.0f, 2.0f * rad - 1.0f });
 }
 
-// A fascia of black painted metal let into the wood: a dark seam and a shadow on the wood,
-// the satin paint with its sheen (makeMetal), soft light from above, a warm reflection of the
-// cabinet along the top, a rolled top edge and screws.
-void drawPanel (juce::Graphics& g, juce::Rectangle<float> r, const juce::Image& metal, juce::Rectangle<float> console)
+void drawPanel (yup::Graphics& g, yup::Rectangle<float> r, const yup::Image* metal, yup::Rectangle<float> console)
 {
     // the waxed wood around the opening: its rounded edge catches the light above
     {
-        juce::ColourGradient lip (juce::Colour (0x00fff0dc), r.getX(), 0, juce::Colour (0x00fff0dc), r.getRight(), 0, false);
-        lip.addColour (0.12, juce::Colour (0xfffff0dc).withAlpha (0.45f));
-        lip.addColour (0.40, juce::Colour (0xfffff0dc).withAlpha (0.24f));
-        lip.addColour (0.66, juce::Colour (0xfffff0dc).withAlpha (0.38f));
-        lip.addColour (0.90, juce::Colour (0xfffff0dc).withAlpha (0.18f));
-        g.setGradientFill (lip);
-        g.fillRect (r.getX() + 3.0f, r.getY() - 3.4f, r.getWidth() - 6.0f, 1.3f);
+        const auto lipTint = yup::Color (0xfffff0dc);
+        yup::ColorGradient lip (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (lipTint.withAlpha (0.0f), r.getX(), 0.0f, 0.0f),
+            yup::ColorGradient::ColorStop (lipTint.withAlpha (0.45f), r.getX() + r.getWidth() * 0.12f, 0.0f, 0.12f),
+            yup::ColorGradient::ColorStop (lipTint.withAlpha (0.24f), r.getX() + r.getWidth() * 0.40f, 0.0f, 0.40f),
+            yup::ColorGradient::ColorStop (lipTint.withAlpha (0.38f), r.getX() + r.getWidth() * 0.66f, 0.0f, 0.66f),
+            yup::ColorGradient::ColorStop (lipTint.withAlpha (0.18f), r.getX() + r.getWidth() * 0.90f, 0.0f, 0.90f),
+            yup::ColorGradient::ColorStop (lipTint.withAlpha (0.0f), r.getRight(), 0.0f, 1.0f) });
+        g.setFillColorGradient (lip);
+        g.fillRect ({ r.getX() + 3.0f, r.getY() - 3.4f, r.getWidth() - 6.0f, 1.3f });
     }
-    juce::DropShadow (juce::Colours::black.withAlpha (0.55f), 9, { 0, 3 }).drawForRectangle (g, r.toNearestInt());
-    g.setColour (juce::Colour (0xff050403));
-    g.fillRoundedRectangle (r.expanded (1.2f), 5.0f);
 
-    juce::Path plate;
+    // the plate sits in the wood: a real soft shadow around it
+    {
+        yup::Path p;
+        p.addRoundedRectangle (r, 4.0f);
+        softShadow (g, p, 0.0f, 3.0f, 9.0f, 0.55f);
+    }
+    g.setFillColor (yup::Color (0xff050403));
+    g.fillRoundedRect (r.enlarged (1.2f), 5.0f);
+
+    yup::Path plate;
     plate.addRoundedRectangle (r, 4.0f);
     {
-        juce::Graphics::ScopedSaveState ss (g);
-        g.reduceClipRegion (plate);
-        if (metal.isValid())
-        {
-            g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
-            g.drawImage (metal, console, juce::RectanglePlacement::stretchToFit);
-        }
+        auto saved = g.saveState();
+        g.setClipPath (plate);
+        if (metal != nullptr && metal->isValid())
+            g.drawImage (*metal, console);
         else
         {
-            g.setGradientFill (juce::ColourGradient (colours::panelTop, 0, r.getY(), colours::panelBottom, 0, r.getBottom(), false));
+            g.setFillColorGradient (vgrad (colours::panelTop, r.getY(), colours::panelBottom, r.getBottom()));
             g.fillRect (r);
         }
 
-        // the light above falls off down the plate
         const float topH = r.getHeight() * 0.5f;
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.06f), 0, r.getY(),
-                                                 juce::Colours::transparentWhite, 0, r.getY() + topH, false));
+        g.setFillColorGradient (vgrad (yup::Colors::white.withAlpha (0.06f), r.getY(), yup::Colors::white.withAlpha (0.0f), r.getY() + topH));
         g.fillRect (r.withHeight (topH));
 
-        // the wood above reflected in the paint along the top edge
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffc58e55).withAlpha (0.20f), 0, r.getY() + 1.0f,
-                                                 juce::Colour (0xffc58e55).withAlpha (0.0f), 0, r.getY() + 20.0f, false));
+        g.setFillColorGradient (vgrad (yup::Color (0xffc58e55).withAlpha (0.20f), r.getY() + 1.0f, yup::Color (0xffc58e55).withAlpha (0.0f), r.getY() + 20.0f));
         g.fillRect (r.withHeight (20.0f));
 
-        // lower edge in shadow
-        g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, 0, r.getBottom() - 16.0f,
-                                                 juce::Colours::black.withAlpha (0.35f), 0, r.getBottom(), false));
-        g.fillRect (r.withTop (r.getBottom() - 16.0f));
+        g.setFillColorGradient (vgrad (yup::Colors::black.withAlpha (0.0f), r.getBottom() - 16.0f, yup::Colors::black.withAlpha (0.35f), r.getBottom()));
+        g.fillRect (edges (r.getX(), r.getBottom() - 16.0f, r.getRight(), r.getBottom()));
     }
 
-    // rolled edge: a bright line along the top, a faint one on the left, dark on the right and below
-    g.setColour (juce::Colours::white.withAlpha (0.24f));
-    g.drawLine (r.getX() + 4.0f, r.getY() + 0.8f, r.getRight() - 4.0f, r.getY() + 0.8f, 0.9f);
-    g.setColour (juce::Colours::white.withAlpha (0.07f));
-    g.drawLine (r.getX() + 0.8f, r.getY() + 4.0f, r.getX() + 0.8f, r.getBottom() - 4.0f, 0.8f);
-    g.setColour (juce::Colours::black.withAlpha (0.6f));
-    g.drawLine (r.getRight() - 0.8f, r.getY() + 4.0f, r.getRight() - 0.8f, r.getBottom() - 4.0f, 0.8f);
-    g.drawLine (r.getX() + 4.0f, r.getBottom() - 0.8f, r.getRight() - 4.0f, r.getBottom() - 0.8f, 0.9f);
+    // rolled edge: bright along the top, faint on the left, dark on the right and below
+    auto line = [&g] (yup::Color c, float w, float x0, float y0, float x1, float y1)
+    {
+        g.setStrokeColor (c);
+        g.setStrokeWidth (w);
+        g.strokeLine (x0, y0, x1, y1);
+    };
+    line (yup::Colors::white.withAlpha (0.24f), 0.9f, r.getX() + 4.0f, r.getY() + 0.8f, r.getRight() - 4.0f, r.getY() + 0.8f);
+    line (yup::Colors::white.withAlpha (0.07f), 0.8f, r.getX() + 0.8f, r.getY() + 4.0f, r.getX() + 0.8f, r.getBottom() - 4.0f);
+    line (yup::Colors::black.withAlpha (0.6f), 0.8f, r.getRight() - 0.8f, r.getY() + 4.0f, r.getRight() - 0.8f, r.getBottom() - 4.0f);
+    line (yup::Colors::black.withAlpha (0.6f), 0.9f, r.getX() + 4.0f, r.getBottom() - 0.8f, r.getRight() - 4.0f, r.getBottom() - 0.8f);
 
     const float in = 7.0f;
     drawScrew (g, { r.getX() + in, r.getY() + in }, 2.6f, 0.4f);
@@ -326,123 +459,35 @@ void drawPanel (juce::Graphics& g, juce::Rectangle<float> r, const juce::Image& 
     drawScrew (g, { r.getRight() - in, r.getBottom() - in }, 2.6f, 0.2f);
 }
 
-// the recessed slot the tabs stand in
-void drawSlot (juce::Graphics& g, juce::Rectangle<float> r)
+void drawSlot (yup::Graphics& g, yup::Rectangle<float> r)
 {
-    g.setColour (colours::slot);
-    g.fillRoundedRectangle (r, 2.5f);
-    g.setGradientFill (juce::ColourGradient (juce::Colours::black, 0, r.getY(), juce::Colours::transparentBlack, 0, r.getY() + 6.0f, false));
-    g.fillRoundedRectangle (r, 2.5f);
-    g.setColour (juce::Colours::white.withAlpha (0.07f));
-    g.drawHorizontalLine ((int) r.getBottom(), r.getX() + 3.0f, r.getRight() - 3.0f);
+    g.setFillColor (colours::slot);
+    g.fillRoundedRect (r, 2.5f);
+    g.setFillColorGradient (vgrad (yup::Colors::black, r.getY(), yup::Colors::black.withAlpha (0.0f), r.getY() + 6.0f));
+    g.fillRoundedRect (r, 2.5f);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.07f));
+    g.setStrokeWidth (1.0f);
+    g.strokeLine (r.getX() + 3.0f, r.getBottom() + 0.5f, r.getRight() - 3.0f, r.getBottom() + 0.5f);
 }
 
-// lettering cut into the wood: dark ink with a light lower edge
-void drawEngraved (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> r, const juce::Font& f, juce::Justification j)
+void drawEngraved (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, const yup::Font& f, yup::Justification j, float spacing)
 {
-    g.setFont (f);
-    g.setColour (juce::Colours::white.withAlpha (0.28f));
-    g.drawText (text, r.translated (0.0f, 0.9f), j, false);
-    g.setColour (colours::engrave.withAlpha (0.92f));
-    g.drawText (text, r, j, false);
+    g.setFillColor (yup::Colors::white.withAlpha (0.28f));
+    text (g, s, f, moved (r, 0.0f, 0.9f), j, spacing, 1.0f);
+    g.setFillColor (colours::engrave.withAlpha (0.92f));
+    text (g, s, f, r, j, spacing, 1.0f);
 }
 
-void drawSilk (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> r)
+void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r)
 {
-    const auto f = sans (9.0f, false).withExtraKerningFactor (0.45f);
-    g.setFont (f);
-    const float tw = juce::GlyphArrangement::getStringWidth (f, text) + 4.0f;
-    const float cx = r.getCentreX(), lineY = r.getCentreY();
-    g.setColour (colours::silkLine);
-    g.drawHorizontalLine ((int) lineY, r.getX(), cx - tw * 0.5f - 8.0f);
-    g.drawHorizontalLine ((int) lineY, cx + tw * 0.5f + 8.0f, r.getRight());
-    g.setColour (colours::silk);
-    g.drawText (text, r, juce::Justification::centred, false);
-}
-
-// ------------------------------------------------------------------ LookAndFeel
-LookAndFeel::LookAndFeel()
-{
-    setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xff1a1816));
-    setColour (juce::PopupMenu::textColourId, colours::inkLight);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xff5a3a18));
-    setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
-    setColour (juce::TooltipWindow::backgroundColourId, juce::Colour (0xfff3ecdc));
-    setColour (juce::TooltipWindow::textColourId, colours::inkGreat);
-}
-
-juce::Typeface::Ptr LookAndFeel::getTypefaceForFont (const juce::Font& f)
-{
-    if (f.getTypefaceName() == juce::Font::getDefaultSansSerifFontName())
-    {
-        juce::SharedResourcePointer<Typefaces> tf;
-        return f.isBold() ? tf->bold : tf->regular;
-    }
-    return LookAndFeel_V4::getTypefaceForFont (f);
-}
-
-// a fader cut into the wood: dark groove, brass fill, ivory cap
-void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float, float,
-                                    juce::Slider::SliderStyle style, juce::Slider& s)
-{
-    if (style != juce::Slider::LinearHorizontal)
-    {
-        LookAndFeel_V4::drawLinearSlider (g, x, y, w, h, pos, 0, 0, style, s);
-        return;
-    }
-    const auto b = juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h);
-    const float cy = b.getCentreY();
-    auto groove = juce::Rectangle<float> (b.getX(), cy - 3.0f, b.getWidth(), 6.0f);
-
-    g.setColour (juce::Colours::white.withAlpha (0.25f));
-    g.fillRoundedRectangle (groove.translated (0.0f, 1.0f), 3.0f);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1a0f06), 0, groove.getY(), juce::Colour (0xff3a2412), 0, groove.getBottom(), false));
-    g.fillRoundedRectangle (groove, 3.0f);
-
-    auto fill = groove.reduced (1.0f).withRight (pos);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffd8a24a), 0, fill.getY(), juce::Colour (0xff8a5a1c), 0, fill.getBottom(), false));
-    g.fillRoundedRectangle (fill, 2.0f);
-
-    // ticks
-    g.setColour (colours::engrave.withAlpha (0.55f));
-    for (int i = 0; i <= 10; ++i)
-    {
-        const float tx = b.getX() + b.getWidth() * (float) i / 10.0f;
-        g.drawVerticalLine ((int) tx, cy + 5.0f, cy + (i % 5 == 0 ? 9.0f : 7.0f));
-    }
-
-    // cap
-    auto cap = juce::Rectangle<float> (pos - 6.0f, cy - 9.0f, 12.0f, 18.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.45f));
-    g.fillRoundedRectangle (cap.translated (0.8f, 1.6f), 2.5f);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xfffbf6ea), 0, cap.getY(), juce::Colour (0xffc9bea6), 0, cap.getBottom(), false));
-    g.fillRoundedRectangle (cap, 2.5f);
-    g.setColour (juce::Colour (0xff8c8270));
-    g.drawRoundedRectangle (cap.reduced (0.4f), 2.5f, 0.7f);
-    g.setColour (juce::Colour (0xff6f6656));
-    for (int i = -1; i <= 1; ++i)
-        g.drawVerticalLine ((int) (cap.getCentreX() + (float) i * 2.5f), cap.getY() + 5.0f, cap.getBottom() - 5.0f);
-}
-
-juce::Rectangle<int> LookAndFeel::getTooltipBounds (const juce::String& text, juce::Point<int> pos, juce::Rectangle<int> parent)
-{
-    const auto f = sans (13.0f, false);
-    juce::AttributedString s; s.setJustification (juce::Justification::centredLeft); s.append (text, f, findColour (juce::TooltipWindow::textColourId));
-    juce::TextLayout tl; tl.createLayoutWithBalancedLineLengths (s, 340.0f);
-    const int w = (int) std::ceil (tl.getWidth()) + 18, h = (int) std::ceil (tl.getHeight()) + 12;
-    return juce::Rectangle<int> (pos.x > parent.getCentreX() ? pos.x - (w + 12) : pos.x + 24,
-                                 pos.y > parent.getCentreY() ? pos.y - (h + 6) : pos.y + 6, w, h).constrainedWithin (parent);
-}
-
-void LookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int w, int h)
-{
-    const auto r = juce::Rectangle<float> (0, 0, (float) w, (float) h);
-    g.setColour (findColour (juce::TooltipWindow::backgroundColourId));
-    g.fillRoundedRectangle (r, 3.0f);
-    g.setColour (juce::Colour (0xff8c8270));
-    g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
-    juce::AttributedString s; s.setJustification (juce::Justification::centredLeft); s.append (text, sans (13.0f, false), findColour (juce::TooltipWindow::textColourId));
-    juce::TextLayout tl; tl.createLayoutWithBalancedLineLengths (s, 340.0f);
-    tl.draw (g, r.reduced (9.0f, 6.0f));
+    const auto f = sans (9.0f, false);
+    const float tw = textWidth (s, f, 0.45f) + 4.0f;
+    const float cx = r.getCenterX(), lineY = std::floor (r.getCenterY()) + 0.5f;
+    g.setStrokeColor (colours::silkLine);
+    g.setStrokeWidth (1.0f);
+    g.strokeLine (r.getX(), lineY, cx - tw * 0.5f - 8.0f, lineY);
+    g.strokeLine (cx + tw * 0.5f + 8.0f, lineY, r.getRight(), lineY);
+    g.setFillColor (colours::silk);
+    text (g, s, f, r, yup::Justification::center, 0.45f, 1.0f);
 }
 } // namespace skin

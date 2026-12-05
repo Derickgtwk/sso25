@@ -1,80 +1,85 @@
 #pragma once
-#include <juce_gui_basics/juce_gui_basics.h>
-#include <functional>
+#include <yup_gui/yup_gui.h>
+#include <atomic>
+#include <thread>
 
-// Everything the console needs to look like the real organ: the embedded fonts, the wood
-// texture, the black panels with their screws, and a LookAndFeel for sliders, menus and tooltips.
+// Everything the console needs to look like the real organ: the embedded fonts, the wood and
+// metal textures, the black panels with their screws, engraved and printed lettering.
+// Same look as the JUCE version (Skin.cpp there); the drawing is redone with YUP's GPU renderer,
+// which gives real soft shadows (feathered fills) instead of stacked translucent shapes.
 namespace skin
 {
-// Liberation Sans / Mono, embedded so that the lettering is the same on every system.
-juce::Font sans (float height, bool bold = true);
-juce::Font mono (float height);
+yup::Font sans (float height, bool bold = true);
+yup::Font mono (float height);
 
 namespace colours
 {
-const juce::Colour panelTop (0xff181716), panelBottom (0xff0b0a0a);
-const juce::Colour slot (0xff040404);
-const juce::Colour silk (0xffaa9b7e), silkLine (0xff36312a);
-const juce::Colour ivory (0xffeee6d2), bordo (0xff7a1a26), black (0xff1d1c1b), slate (0xff3b4550);
-const juce::Colour inkSwell (0xff6a3a34), inkGreat (0xff15120f), inkEffect (0xff7a3a30), inkLight (0xfff1ebdf);
-const juce::Colour engrave (0xff3b220f);
-const juce::Colour lcdBg (0xff120a03), lcd (0xffffb347), lcdDim (0xff7a5224);
+inline const yup::Color panelTop (0xff181716), panelBottom (0xff0b0a0a);
+inline const yup::Color slot (0xff040404);
+inline const yup::Color silk (0xffaa9b7e), silkLine (0xff36312a);
+inline const yup::Color ivory (0xffeee6d2), ivoryAged (0xffe3d1a6), bordo (0xff7a1a26), black (0xff1d1c1b), slate (0xff3b4550);
+inline const yup::Color inkSwell (0xff6a3a34), inkGreat (0xff15120f), inkEffect (0xff7a3a30), inkLight (0xfff1ebdf);
+inline const yup::Color engrave (0xff3b220f);
+inline const yup::Color lcdBg (0xff120a03), lcd (0xffffb347), lcdDim (0xff7a5224);
 } // namespace colours
 
-// Value-noise wood grain, w x h pixels, with pxPerUnit pixels per editor unit.
-// shouldStop is polled once per row so that a background render can be cancelled.
-juce::Image makeWood (int w, int h, float pxPerUnit, juce::uint32 seed, const std::function<bool()>& shouldStop);
+// JUCE-style colour helpers (YUP's brighter/darker add, JUCE's scale)
+yup::Color brighter (yup::Color c, float amount);
+yup::Color darker (yup::Color c, float amount);
+yup::Color mix (yup::Color a, yup::Color b, float t);
 
-// Satin black paint on the metal fascia, with the broad grey sheen of the window baked in.
-juce::Image makeMetal (int w, int h, float pxPerUnit, juce::uint32 seed, const std::function<bool()>& shouldStop);
+// A rectangle from its edges (YUP's withTop/withBottom move a rectangle, JUCE's trim it).
+inline yup::Rectangle<float> edges (float left, float top, float right, float bottom)
+{
+    return { left, top, yup::jmax (0.0f, right - left), yup::jmax (0.0f, bottom - top) };
+}
 
-// The wood and metal textures are rendered once per process, on a background thread, at twice
-// the console size.
-class TextureCache : public juce::ChangeBroadcaster, private juce::Thread, private juce::AsyncUpdater
+inline yup::Rectangle<float> moved (yup::Rectangle<float> r, float dx, float dy)
+{
+    return { r.getX() + dx, r.getY() + dy, r.getWidth(), r.getHeight() };
+}
+
+inline yup::ColorGradient vgrad (yup::Color top, float y0, yup::Color bottom, float y1)
+{
+    return yup::ColorGradient (top, 0.0f, y0, bottom, 0.0f, y1);
+}
+
+// One line of text in r. spacing: extra space after each glyph, as a fraction of the height
+// (JUCE's extra kerning factor). Text wider than r is squeezed horizontally down to minScale.
+void text (yup::Graphics& g, const yup::String& s, const yup::Font& f, yup::Rectangle<float> r,
+           yup::Justification j, float spacing = 0.0f, float minScale = 0.7f);
+float textWidth (const yup::String& s, const yup::Font& f, float spacing = 0.0f);
+
+// Wood and metal for a console of w x h units, rendered on a background thread at kPxPerUnit
+// pixels per unit. ready() turns true once both are there.
+class Textures
 {
 public:
     static constexpr float kPxPerUnit = 2.0f;
-    TextureCache() : juce::Thread ("Lowrey textures") {}
-    ~TextureCache() override { stopThread (4000); cancelPendingUpdate(); }
-
-    // Message thread. Returns the wood for this console size, or an invalid image (and starts
-    // the render) when it is not ready yet; a change message follows when it is.
-    juce::Image get (int w, int h);
-    juce::Image getMetal() const { return readyMetal; } // valid once get() has returned the wood
-    void generateNow (int w, int h); // for tests and snapshots
+    static Textures& get();
+    // Each open window holds the textures: the first starts the render (once per size), the last
+    // to close stops and joins the thread, so no thread is left running when the host unloads the plugin.
+    void acquire (int w, int h);
+    void release();
+    bool ready() const noexcept { return isReady.load(); }
+    const yup::Image& wood() const     { return woodImage; }
+    const yup::Image& metal() const    { return metalImage; }
+    ~Textures();
 
 private:
-    static constexpr juce::uint32 kWoodSeed = 11, kMetalSeed = 5;
-    // Both textures for a console of w x h units; false if shouldStop cut the render short.
-    static bool render (int w, int h, const std::function<bool()>& shouldStop, juce::Image& wood, juce::Image& metal);
-    void run() override;
-    void handleAsyncUpdate() override;
-
-    juce::CriticalSection lock;
-    juce::Image ready, pending, readyMetal, pendingMetal;
-    int readyW = 0, readyH = 0, reqW = 0, reqH = 0;
+    std::thread worker;
+    std::atomic<bool> isReady { false }, stop { false };
+    yup::Image woodImage, metalImage;
+    int reqW = 0, reqH = 0, users = 0;
 };
 
-void drawWoodFallback (juce::Graphics&, juce::Rectangle<float>);
-void drawLacquer (juce::Graphics&, juce::Rectangle<float>);
-// a black metal fascia with four screws, let into the wood; metal is drawn mapped onto the whole console area
-void drawPanel (juce::Graphics&, juce::Rectangle<float>, const juce::Image& metal, juce::Rectangle<float> console);
-void drawScrew (juce::Graphics&, juce::Point<float> centre, float radius, float angleRad);
-void drawSlot (juce::Graphics&, juce::Rectangle<float>);
-void drawEngraved (juce::Graphics&, const juce::String&, juce::Rectangle<float>, const juce::Font&, juce::Justification);
-// a section title printed on the panel, centred, with a rule on each side
-void drawSilk (juce::Graphics&, const juce::String&, juce::Rectangle<float>);
-
-class LookAndFeel : public juce::LookAndFeel_V4
-{
-public:
-    LookAndFeel();
-    void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos,
-                           juce::Slider::SliderStyle, juce::Slider&) override;
-    int getSliderThumbRadius (juce::Slider&) override { return 8; }
-    juce::Rectangle<int> getTooltipBounds (const juce::String&, juce::Point<int>, juce::Rectangle<int>) override;
-    void drawTooltip (juce::Graphics&, const juce::String&, int w, int h) override;
-    juce::Font getPopupMenuFont() override { return sans (15.0f, false); }
-    juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
-};
+void drawWoodFallback (yup::Graphics&, yup::Rectangle<float>);
+void drawLacquer (yup::Graphics&, yup::Rectangle<float>);
+void drawPanel (yup::Graphics&, yup::Rectangle<float>, const yup::Image* metal, yup::Rectangle<float> console);
+void drawScrew (yup::Graphics&, yup::Point<float> centre, float radius, float angleRad);
+void drawSlot (yup::Graphics&, yup::Rectangle<float>);
+void drawEngraved (yup::Graphics&, const yup::String&, yup::Rectangle<float>, const yup::Font&, yup::Justification, float spacing);
+void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>);
+// a soft shadow under a shape: the GPU renderer feathers its edge
+void softShadow (yup::Graphics&, const yup::Path& shape, float dx, float dy, float feather, float alpha);
 } // namespace skin
