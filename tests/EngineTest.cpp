@@ -724,7 +724,9 @@ int main (int argc, char** argv)
             const double d33 = levelDb (32.7), d250 = levelDb (250), d1k = levelDb (1000), d3k = levelDb (3000), d12k = levelDb (12000);
             std::printf ("      speaker curve: 33 Hz %+.1f  250 Hz %+.1f  1 kHz %+.1f  3 kHz %+.1f  12 kHz %+.1f dB\n", d33, d250, d1k, d3k, d12k);
             CHECK (d33 < -4.0 && d33 > -14.0, "console woofer: pedal C 32.7 Hz at %+.1f dB", d33);
-            CHECK (d3k > d1k + 1.0, "C8R presence: 3 kHz %.1f dB above 1 kHz", d3k - d1k);
+            // through the drum the bright beam reaches a microphone only part of each turn, so on
+            // average the treble sits a little under the mids (and the drum cavity lifts ~700 Hz)
+            CHECK (d3k < d1k && d3k > d1k - 5.0, "drum: 3 kHz %.1f dB under 1 kHz, averaged over the turn", d1k - d3k);
             CHECK (d12k < -15.0, "C8R top: 12 kHz at %+.1f dB", d12k);
             CHECK (std::abs (d250) < 3.0, "woofer mid-bass: 250 Hz at %+.1f dB", d250);
         }

@@ -13,11 +13,18 @@
 //    the built-in speaker, for a rotary plugin or a real cabinet of your own.
 //
 // The speakers themselves (only on Internal):
-//  - the rotor's driver, a Jensen C8R 8" (ferrite, paper cone). Published data: fs 125 Hz,
-//    Qts 1.86, Le 0.43 mH, usable range 80 Hz - 8 kHz (Jensen data sheet; loudspeakerdatabase.com).
-//    Modelled as a resonant roll-off at fs, the presence rise of a paper guitar cone around
-//    3 kHz and a steep fall above ~6.5 kHz (two poles there and one more at 9 kHz), so almost
-//    nothing passes 10 kHz.
+//  - the rotor's driver, a Jensen C8R 8" (ferrite, paper cone). Published data (on axis, IEC
+//    baffle, 1 W / 1 m): fs 125 Hz, Qts 1.86, Le 0.43 mH, usable range 80 Hz - 8 kHz (Jensen data
+//    sheet; loudspeakerdatabase.com). The cone fires into the rotating drum (owner: as in a
+//    Leslie 16), whose slanted baffle turns its on-axis beam out of the drum's window, so what
+//    rotates is the beam and the microphones never hear the bare cone on axis:
+//      * the cone itself: resonant roll-off at fs, a small paper-cone presence rise near 2.5 kHz
+//        (+2 dB; most of the on-axis rise is lost on the baffle and in the foam drum) and a
+//        steep fall above ~6.5 kHz (two poles there, one more at 9 kHz);
+//      * the drum: a cavity hump near 700 Hz (about half a wavelength across a ~25 cm drum);
+//      * the beam: an 8" cone (radius 8.25 cm) beams above ~660 Hz (ka = 1), so with the window
+//        turned away only the side and back radiation is heard, dark (directivity, below:
+//        9 kHz facing the microphone, 1.6 kHz facing away).
 //  - the 12" woofer in the open-back console: a 2-pole roll-off at 55 Hz (the console's own bass
 //    limit; the organ's 12" woofer data is not published), a small box hump at 220 Hz, and the
 //    cone's own upper limit (one pole at 2.5 kHz), above the crossover anyway.
@@ -73,7 +80,7 @@ public:
     static constexpr float  kReflGain     = 0.30f;
     static constexpr float  kAmDepth      = 0.50f;  // facing away: half the level (-6 dB)
     static constexpr double kNearHz       = 9000.0; // directivity: bright facing the microphone
-    static constexpr double kFarHz        = 2200.0; // dark facing away
+    static constexpr double kFarHz        = 1600.0; // dark facing away (the cone's side lobe)
     static constexpr double kMicAngle     = 1.0472; // rad, each microphone 60 degrees off centre
     static constexpr float  kMakeup       = 1.12f;  // rotor band level matched to the dry band
 
@@ -93,8 +100,9 @@ public:
         cMix  = tauCoef (0.030, sr);
         // Jensen C8R on the rotor
         rotorEq[0].set (Biquad::HP,   125.0, 1.2, 0.0, sr);
-        rotorEq[1].set (Biquad::Peak, 3000.0, 1.1, 4.0, sr);
+        rotorEq[1].set (Biquad::Peak, 2500.0, 1.1, 2.0, sr);
         rotorEq[2].set (Biquad::LP,   6500.0, 0.9, 0.0, sr);
+        rotorEq[3].set (Biquad::Peak, 700.0, 2.0, 2.5, sr);    // the drum's cavity
         rotorTop.setLP (9000.0, sr);
         // 12" woofer in the open-back console
         wooferEq[0].set (Biquad::HP,   55.0, 0.9, 0.0, sr);
@@ -219,7 +227,7 @@ private:
     std::vector<float> line, lowLine;
     int size = 1, pos = 0;
     SVF xover;
-    Biquad rotorEq[3], wooferEq[2];
+    Biquad rotorEq[4], wooferEq[2];
     OnePole rotorTop, wooferTop;
     float dirLP[4] {};
     float aNear = 1.0f, aFar = 1.0f, cUp = 1.0f, cDown = 1.0f, cMix = 1.0f;
