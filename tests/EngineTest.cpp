@@ -3,7 +3,7 @@
 // Checks tuning, octave locking, foldback and the cost of full polyphony, then renders demo WAVs.
 
 #include "dsp/LowreyEngine.h"
-#include "dsp/RotarySpeaker.h"
+#include "leslie/LeslieEngine.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -639,7 +639,7 @@ int main (int argc, char** argv)
             for (size_t i = 0; i < x.size(); ++i) x[i] = amp * (float) std::sin (2.0 * 3.14159265358979 * hz * (double) i / SR);
             return x;
         };
-        auto run = [] (RotarySpeaker& rs, const std::vector<float>& x, std::vector<float>& l, std::vector<float>& r)
+        auto run = [] (leslie::LeslieEngine& rs, const std::vector<float>& x, std::vector<float>& l, std::vector<float>& r)
         {
             l.assign (x.size(), 0.0f); r.assign (x.size(), 0.0f);
             rs.process (x.data(), l.data(), r.data(), (int) x.size());
@@ -676,7 +676,7 @@ int main (int argc, char** argv)
             return 20.0 * std::log10 (hi / std::max (lo, 1e-9f));
         };
 
-        RotarySpeaker rs; std::vector<float> l, r;
+        leslie::LeslieEngine rs; std::vector<float> l, r;
 
         // External: the output is the organ's own output, sample for sample
         rs.setInternal (false); rs.setFast (true); rs.prepare (SR);
@@ -692,7 +692,7 @@ int main (int argc, char** argv)
             x = sine (3000.0, fast ? 3.0 : 9.0, 0.3f);
             run (rs, x, l, r);
             const auto env = envelope (l, 1.0);
-            const double want = fast ? RotarySpeaker::kFastHz : RotarySpeaker::kSlowHz;
+            const double want = fast ? leslie::LeslieEngine::kFastHz : leslie::LeslieEngine::kSlowHz;
             const double rate = modRate (env, want);
             CHECK (std::abs (rate - want) < want * 0.08, "%s: 3 kHz swirls at %.2f Hz (rotor %.2f Hz)", fast ? "Fast" : "Slow", rate, want);
             CHECK (depthDb (env) > 6.0 && depthDb (env) < 34.0, "%s: 3 kHz level swing %.1f dB", fast ? "Fast" : "Slow", depthDb (env));
@@ -733,7 +733,8 @@ int main (int argc, char** argv)
             CHECK (std::abs (d250) < 3.0, "woofer mid-bass: 250 Hz at %+.1f dB", d250);
         }
 
-        // Doppler on the fast rotor: the pitch of 3 kHz moves about +-20 cents
+        // Doppler on the fast rotor: the pitch of 3 kHz moves about +-30 cents on the direct path;
+        // the walls' paths, each with its own Doppler, push the sum's momentary pitch a little further
         {
             double maxC = 0, minC = 0;
             const size_t from = (size_t) SR;
@@ -748,7 +749,7 @@ int main (int argc, char** argv)
                 const double c = 1200.0 * std::log2 (f / 3000.0);
                 maxC = std::max (maxC, c); minC = std::min (minC, c);
             }
-            CHECK (maxC > 8 && maxC < 40 && minC < -8 && minC > -40, "Fast: Doppler swing %+.0f / %+.0f cents", maxC, minC);
+            CHECK (maxC > 8 && maxC < 60 && minC < -8 && minC > -60, "Fast: Doppler swing %+.0f / %+.0f cents", maxC, minC);
         }
 
         // run-up and run-down between the two motors
@@ -760,7 +761,7 @@ int main (int argc, char** argv)
             for (int b = 0; b < 1500 && t90 < 0; ++b)
             {
                 rs.process (z.data(), zl.data(), zr.data(), (int) z.size());
-                if (rs.rotorHz() >= RotarySpeaker::kSlowHz + 0.9 * (RotarySpeaker::kFastHz - RotarySpeaker::kSlowHz)) t90 = (b + 1) * 0.01;
+                if (rs.rotorHz() >= leslie::LeslieEngine::kSlowHz + 0.9 * (leslie::LeslieEngine::kFastHz - leslie::LeslieEngine::kSlowHz)) t90 = (b + 1) * 0.01;
             }
             CHECK (t90 > 0.8 && t90 < 1.5, "Slow -> Fast: 90%% of the fast speed after %.2f s (settles in ~1.5 s)", t90);
             rs.setFast (false);
@@ -768,7 +769,7 @@ int main (int argc, char** argv)
             for (int b = 0; b < 1500 && t90d < 0; ++b)
             {
                 rs.process (z.data(), zl.data(), zr.data(), (int) z.size());
-                if (rs.rotorHz() <= RotarySpeaker::kFastHz - 0.9 * (RotarySpeaker::kFastHz - RotarySpeaker::kSlowHz)) t90d = (b + 1) * 0.01;
+                if (rs.rotorHz() <= leslie::LeslieEngine::kFastHz - 0.9 * (leslie::LeslieEngine::kFastHz - leslie::LeslieEngine::kSlowHz)) t90d = (b + 1) * 0.01;
             }
             CHECK (t90d > t90 && t90d < 7.5, "Fast -> Slow: 90%% of the way down after %.2f s", t90d);
         }

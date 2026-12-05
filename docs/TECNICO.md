@@ -98,7 +98,11 @@ com o novo.
 
 ## Onde é interpretação minha
 
-- Leslie embutido (Leslie Trem e Leslie Int./Ext., `Source/dsp/RotarySpeaker.h`). Do manual de
+- Leslie embutido (Leslie Trem e Leslie Int./Ext.). É um motor separado do órgão, na pasta
+  `Source/leslie/` (pedido do dono): `LeslieEngine.h` (rotor, console, microfones),
+  `LeslieSpeakers.h` (C8R, P12Q, divisor) e `LeslieFilters.h` (filtros próprios). Ele lê a saída mono
+  do órgão e escreve esquerda/direita; não usa nada de `Source/dsp` e o órgão não usa nada dele. Em
+  External a saída é a do órgão, bit a bit. Do manual de
   serviço (pp. 318-324, Dwg. 7/7A/7B) e do manual do dono: o amplificador Leslie alimenta um woofer
   fixo de 12" e um médio giratório ("10" Leslie rotatable midrange driver"; as unidades vistas têm
   um Jensen C8R de 8") por um divisor de frequências; dois motores, o lento (chorus) e o rápido
@@ -112,10 +116,15 @@ com o novo.
   sobrepunham e a interferência entre os dois apagava a variação de volume); velocidades e partida do Leslie 16 / Fender Vibratone (sem dados do 10L-2S, a unidade
   do Festival): ~40 e ~340 rpm; a frenagem do rápido ao lento leva 6-8 s como no Leslie 16 (constante de 2,5 s), e a
   aceleração do lento ao rápido assenta em ~1,5 s (constante de 0,5 s, pedido do dono);
-  raio 16 cm (Doppler de uns ±30 centésimos no rápido), diretividade (-10 dB e passa-baixas de
+  raio 16 cm (Doppler de uns ±30 centésimos no rápido), diretividade (-12 dB e passa-baixas de
   9 kHz a 1,6 kHz quando a boca do rotor se afasta; o dono achou -6 dB fraco e -18 dB exagerado, que
-  escondia o Doppler),
-  um reflexo na parede do gabinete (+1,3 ms, 18%) e dois microfones quase no mesmo ângulo (±10°),
+  escondia o Doppler); o console como caixa com uma só saída, a grade lateral: além do som direto,
+  quatro caminhos por paredes (fundo, painel da frente, divisória interna, chão/tampo), cada um de
+  outra direção, com o seu próprio Doppler, atraso (0,7-2,9 ms) e mais escuro quanto mais longe, o
+  que dá o pente/chorus que se move (o dono achou o Leslie "sem vida" com um só reflexo); motores
+  imperfeitos: o tambor gira ±1,5% mais rápido de um lado da volta (desbalanceio) e a velocidade
+  oscila ±1,2% algumas vezes por segundo (sempre a mesma sequência, para o resultado ser repetível);
+  e dois microfones quase no mesmo ângulo (±10°),
   os dois na grade de ripas da lateral do console, o único lugar por onde se ouve o rotor (foto do
   dono): o giro é sobretudo pulsação de volume e timbre, com pouco movimento estéreo.
 - Os falantes do Leslie embutido (só em Internal). Rotor: Jensen C8R de 8" (dados publicados no

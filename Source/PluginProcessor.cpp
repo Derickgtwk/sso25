@@ -169,9 +169,9 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     mono.assign ((size_t) yup::jmax (64, spec.maxBlockSize), 0.0f);
     left.assign (mono.size(), 0.0f);
     right.assign (mono.size(), 0.0f);
-    rotary.setInternal (! on (ap.leslieExt));
-    rotary.setFast (on (ap.leslieTrem));
-    rotary.prepare (spec.sampleRate);
+    leslie.setInternal (! on (ap.leslieExt));
+    leslie.setFast (on (ap.leslieTrem));
+    leslie.prepare (spec.sampleRate);
     Settings s; buildSettings (s); engine.setSettings (s);
 }
 
@@ -336,8 +336,8 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (mono.empty()) { buffer.clear(); return; } // not prepared yet
 
     Settings s; buildSettings (s); engine.setSettings (s);
-    rotary.setInternal (! on (ap.leslieExt));
-    rotary.setFast (on (ap.leslieTrem));
+    leslie.setInternal (! on (ap.leslieExt));
+    leslie.setFast (on (ap.leslieTrem));
 
     const int layout = on (ap.midiLayout) ? 1 : 0;
     if (layout != lastMidiLayout) { if (lastMidiLayout >= 0) engine.allNotesOff(); lastMidiLayout = layout; }
@@ -367,7 +367,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
             const int n = yup::jmin (end - pos, (int) mono.size());
             engine.render (mono.data(), n);
             // the built-in rotating speaker (Leslie Int.); on External it passes the organ through
-            rotary.process (mono.data(), left.data(), right.data(), n);
+            leslie.process (mono.data(), left.data(), right.data(), n);
             for (int c = 0; c < buffer.getNumChannels(); ++c)
                 buffer.copyFrom (c, pos, (c % 2) == 0 ? left.data() : right.data(), n);
             pos += n;

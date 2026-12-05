@@ -7,7 +7,7 @@
 #include "TabDefs.h"
 #include "FxpFile.h"
 #include "dsp/LowreyEngine.h"
-#include "dsp/RotarySpeaker.h"
+#include "leslie/LeslieEngine.h"
 
 namespace lowrey
 {
@@ -128,7 +128,7 @@ private:
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
 
     lowrey::Engine engine;
-    lowrey::RotarySpeaker rotary;
+    lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
     std::vector<float> mono, left, right;
 
     std::vector<yup::AudioParameter::Ptr> paramList;

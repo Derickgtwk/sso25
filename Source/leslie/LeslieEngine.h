@@ -1,0 +1,220 @@
+#pragma once
+// The Festival's built-in Leslie: a separate engine after the organ (owner, 2026-12-05: the Leslie
+// and the speaker simulation are their own motor, switched on or off, apart from the organ's
+// structure). It reads the organ's mono output and writes left/right; it uses nothing of the
+// organ's DSP (Source/dsp) and the organ uses nothing of it. Switched off (LESLIE EXTERNAL) both
+// channels are the organ's output, bit for bit.
+//
+// What the manuals say (service manual pp. 320-324, Dwg. 7/7A/7B; owner's manual p. 3):
+//  - the Leslie amplifier feeds a 12" stationary woofer and a rotating midrange driver through a
+//    crossover ("a 10" Leslie rotatable midrange driver"; the units the owner has seen carry an
+//    8" Jensen C8R). No horn, no bass rotor: in use it behaves like a Leslie 16.
+//  - two AC motors: the slow one (chorus) and the fast one (tremolo). LESLIE TREM picks the fast.
+//  - LESLIE INT./EXT. sends the Leslie signal to the socket of an external Leslie cabinet instead
+//    of the built-in speakers. Here External means: the organ's output without this engine.
+//
+// The loudspeakers' curves: LeslieSpeakers.h. This file: the rotor, the console around it and the
+// microphones.
+//
+// Rotor speeds and run-up: no data was found for the Festival's own unit (Leslie "tremolo unit"
+// 10L-2S, Jensen speaker, two motors: only sale listings). Taken from the Leslie 16 / Fender
+// Vibratone (one speaker into a Styrofoam drum with a chute): chorale about 40 rpm, tremolo about
+// 340 rpm, 6-8 s to wind down (nmia.com/~vrbass/vibratone); slow -> fast in about 1.5 s (owner).
+//
+// Chosen by ear, not in the manuals:
+//  - the drum: radius 16 cm, the beam -10 dB facing away and dark (9 kHz -> 1.6 kHz) (owner:
+//    -6 dB too weak, -18 dB hid the Doppler).
+//  - the console: the rotor sits in a wooden box with one way out, the slotted grille on the side
+//    panel (owner, photo). Besides the direct sound the grille passes the rotor's sound off four
+//    walls (image sources). Each comes from another direction, so each has its own Doppler and its
+//    own swell at another moment of the turn, longer and darker the farther it travels: together
+//    they make the moving comb/chorus that a single path lacks (owner: "sem vida").
+//  - the motors are not perfect: the drum runs a little faster on one side of the turn than the
+//    other (imbalance, +-1.5% once per turn) and its speed drifts (+-1.2%, a few times a second),
+//    so no two turns are the same.
+//  - the microphones: both at the grille, 10 degrees either side of its axis (owner: the console
+//    has one place to mic it from), so the stereo is narrow.
+
+#include "LeslieSpeakers.h"
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+
+namespace lowrey::leslie
+{
+class LeslieEngine
+{
+public:
+    static constexpr double kSlowHz      = 40.0 / 60.0;
+    static constexpr double kFastHz      = 340.0 / 60.0;
+    static constexpr double kRunUpTau    = 0.5;    // s: slow -> fast settles in about 1.5 s
+    static constexpr double kRunDownTau  = 2.5;    // s: fast -> slow coasts 6-8 s
+    static constexpr double kRadius      = 0.16;   // m, axis to the drum's window
+    static constexpr double kBaseDelay   = 0.0010; // s, window to microphone
+    static constexpr float  kAmFloor     = 0.25f;  // beam facing away: -12 dB
+    static constexpr double kNearHz      = 9000.0; // beam bright facing the microphone
+    static constexpr double kFarHz       = 1600.0; // dark facing away
+    static constexpr double kMicAngle    = 0.1745; // rad, the two microphones 10 degrees off axis
+    static constexpr double kWobble      = 0.015;  // drum imbalance, once per turn
+    static constexpr double kDrift       = 0.012;  // motor speed drift
+    static constexpr float  kMakeup      = 1.22f;  // rotor band level matched to the dry band
+
+    // the paths out of the grille: direction from the rotor (0 = the grille), extra travel, level,
+    // what the wall leaves of the treble
+    struct Path { double dir, extra; float gain; double wallHz; };
+    static constexpr int kNumPaths = 5;
+    static constexpr Path kPaths[kNumPaths] = {
+        { 0.0,    0.0,     1.00f, 20000.0 },   // straight out of the grille
+        { 3.1416, 0.0013,  0.20f,  4500.0 },   // back wall
+        { 1.5708, 0.0007,  0.25f,  6000.0 },   // front panel
+        { -1.5708, 0.0018, 0.18f,  3500.0 },   // the inner partition
+        { 2.5,    0.0029,  0.15f,  2500.0 },   // floor and top, two bounces
+    };
+
+    void prepare (double sampleRate)
+    {
+        sr = sampleRate;
+        double maxExtra = 0.0;
+        for (auto& p : kPaths) maxExtra = std::fmax (maxExtra, p.extra);
+        const double maxDelay = kBaseDelay + maxExtra + 2.0 * kRadius / kSoundSpeed;
+        size = 1;
+        while (size < (int) std::ceil (maxDelay * sr) + 8) size <<= 1;
+        rotorLine.assign ((size_t) size, 0.0f);
+        wooferLine.assign ((size_t) size, 0.0f);
+        speakers.prepare (sr);
+        for (int k = 0; k < kNumPaths; ++k)
+        {
+            aNear[k] = OnePole::coef (std::fmin (kNearHz, kPaths[k].wallHz), sr);
+            aFar[k]  = OnePole::coef (std::fmin (kFarHz, kPaths[k].wallHz), sr);
+        }
+        cUp    = tauCoef (kRunUpTau, sr);
+        cDown  = tauCoef (kRunDownTau, sr);
+        cMix   = tauCoef (0.030, sr);
+        cDrift = tauCoef (0.15, sr);
+        driftEvery = (int) (0.25 * sr);
+        reset();
+    }
+
+    void reset()
+    {
+        std::fill (rotorLine.begin(), rotorLine.end(), 0.0f);
+        std::fill (wooferLine.begin(), wooferLine.end(), 0.0f);
+        speakers.reset();
+        for (auto& m : dir) for (auto& z : m) z = 0.0f;
+        pos = 0;
+        angle = 0.0;
+        speedHz = fast ? kFastHz : kSlowHz;
+        mix = internal ? 1.0f : 0.0f;
+        rng = 0x2545F491u; drift = driftTarget = 0.0; driftCount = 0;
+    }
+
+    void setInternal (bool on) noexcept { internal = on; }
+    void setFast (bool on) noexcept     { fast = on; }
+    double rotorHz() const noexcept     { return speedHz; }   // the motor's speed, without the wobble
+    float internalMix() const noexcept  { return mix; }
+
+    // in -> left/right. While External (and after its crossfade) the output is the input itself.
+    void process (const float* in, float* left, float* right, int n) noexcept
+    {
+        const float target = internal ? 1.0f : 0.0f;
+        const double r = kRadius / kSoundSpeed * sr;               // samples
+        const double wooferDelay = kBaseDelay * sr + r;
+        const double speedTarget = fast ? kFastHz : kSlowHz;
+        const double c = speedTarget > speedHz ? cUp : cDown;
+
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = in[i];
+            speedHz += (speedTarget - speedHz) * c;
+            if (--driftCount <= 0) { driftCount = driftEvery; driftTarget = kDrift * (2.0 * random() - 1.0); }
+            drift += (driftTarget - drift) * cDrift;
+            angle += 2.0 * kPi * speedHz * (1.0 + kWobble * std::sin (angle) + drift) / sr;
+            if (angle >= 2.0 * kPi) angle -= 2.0 * kPi;
+
+            float rot, woof;
+            speakers.process (x, rot, woof);
+            rotorLine[(size_t) pos] = rot;
+            wooferLine[(size_t) pos] = woof;
+
+            if (mix == 0.0f && target == 0.0f)
+            {
+                // External: the rotor keeps turning and the lines stay filled, but nothing is heard of them
+                pos = (pos + 1) & (size - 1);
+                left[i] = x; right[i] = x;
+                continue;
+            }
+
+            float out[2];
+            const float lowOut = read (wooferLine, wooferDelay);
+            for (int m = 0; m < 2; ++m)
+            {
+                const double mic = m == 0 ? -kMicAngle : kMicAngle;
+                float hi = 0.0f;
+                for (int k = 0; k < kNumPaths; ++k)
+                {
+                    const auto& p = kPaths[k];
+                    const double cs = std::cos (angle + mic - p.dir);
+                    const float facing = (float) (0.5 + 0.5 * cs);
+                    // nearer, louder and brighter while the window faces this way out
+                    float s = read (rotorLine, (kBaseDelay + p.extra) * sr + r * (1.0 - cs));
+                    float& z = dir[m][k];
+                    z += (aFar[k] + (aNear[k] - aFar[k]) * facing) * (s - z);
+                    hi += z * p.gain * (kAmFloor + (1.0f - kAmFloor) * facing);
+                }
+                out[m] = lowOut + hi * kMakeup;
+            }
+            pos = (pos + 1) & (size - 1);
+
+            mix += (target - mix) * cMix;
+            if (std::abs (target - mix) < 1.0e-5f) mix = target;
+            if (mix == 0.0f)      { left[i] = x; right[i] = x; }
+            else if (mix == 1.0f) { left[i] = out[0]; right[i] = out[1]; }
+            else
+            {
+                left[i]  = x + (out[0] - x) * mix;
+                right[i] = x + (out[1] - x) * mix;
+            }
+        }
+    }
+
+private:
+    static constexpr double kPi = 3.14159265358979323846;
+    static constexpr double kSoundSpeed = 343.0;
+
+    double random() noexcept   // xorshift32, 0..1: the same "random" turns every time
+    {
+        rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+        return (double) rng / 4294967295.0;
+    }
+
+    // 4-point Hermite read 'delay' samples behind the sample just written
+    float read (const std::vector<float>& buf, double delay) const noexcept
+    {
+        const double p = (double) pos - delay;
+        const double fl = std::floor (p);
+        const float t = (float) (p - fl);
+        const int i = (int) fl;
+        const int mask = size - 1;
+        const float y0 = buf[(size_t) ((i - 1) & mask)], y1 = buf[(size_t) (i & mask)];
+        const float y2 = buf[(size_t) ((i + 1) & mask)], y3 = buf[(size_t) ((i + 2) & mask)];
+        const float c1 = 0.5f * (y2 - y0);
+        const float c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+        const float c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+        return ((c3 * t + c2) * t + c1) * t + y1;
+    }
+
+    double sr = 48000.0;
+    Speakers speakers;
+    std::vector<float> rotorLine, wooferLine;
+    int size = 1, pos = 0;
+    float dir[2][kNumPaths] {};
+    float aNear[kNumPaths] {}, aFar[kNumPaths] {};
+    float cUp = 1.0f, cDown = 1.0f, cMix = 1.0f;
+    double cDrift = 1.0, drift = 0.0, driftTarget = 0.0;
+    int driftEvery = 1, driftCount = 0;
+    uint32_t rng = 0x2545F491u;
+    double angle = 0.0, speedHz = kSlowHz;
+    float mix = 0.0f;
+    bool internal = false, fast = false;
+};
+} // namespace lowrey::leslie
