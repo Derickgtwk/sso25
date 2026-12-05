@@ -40,7 +40,8 @@
 // What is not in the manuals and was chosen by ear: the crossover (200 Hz, Linkwitz-Riley 4th
 // order: with 700 Hz / 2 poles the rotor and the still woofer overlapped so much that their
 // interference cancelled most of the level swing, the owner heard only Doppler), the rotor radius,
-// the directivity (a beam narrower than a cardioid, -18 dB facing away) and one wall reflection,
+// the directivity (-10 dB facing away: -6 dB was too weak for the owner, -18 dB
+// hid the Doppler) and one wall reflection,
 // and the two microphones. The console has one place to hear the rotor from, the slotted grille
 // on its side panel (owner, photo 2026-12-05), so both microphones face that grille, 10 degrees
 // apart: the swirl is mostly a level and tone pulse, with only a little stereo movement.
@@ -84,16 +85,15 @@ public:
     static constexpr double kRunUpTau     = 0.5;    // s: slow -> fast settles in about 1.5 s (owner, 2026-12-05)
     static constexpr double kRunDownTau   = 2.5;    // s: fast -> slow coasts 6-8 s, as the Leslie 16
     static constexpr double kCrossoverHz  = 200.0;
-    static constexpr double kRadius       = 0.11;   // m, from the axis to the sound outlet
+    static constexpr double kRadius       = 0.16;   // m, from the axis to the sound outlet
     static constexpr double kBaseDelay    = 0.0010; // s, rotor to microphone
     static constexpr double kReflDelay    = 0.0013; // s, extra path of the wall reflection
     static constexpr float  kReflGain     = 0.18f;
-    static constexpr float  kAmFloor      = 0.12f;  // facing away: -18 dB
-    static constexpr float  kAmShape      = 1.5f;   // beam narrower than a cardioid
+    static constexpr float  kAmFloor      = 0.30f;  // facing away: -10 dB (-18 dB was too much for the owner)
     static constexpr double kNearHz       = 9000.0; // directivity: bright facing the microphone
     static constexpr double kFarHz        = 1600.0; // dark facing away (the cone's side lobe)
     static constexpr double kMicAngle     = 0.1745; // rad, both at the side grille, 10 degrees either side
-    static constexpr float  kMakeup       = 1.45f;  // rotor band level matched to the dry band
+    static constexpr float  kMakeup       = 1.36f;  // rotor band level matched to the dry band
 
     void prepare (double sampleRate)
     {
@@ -233,7 +233,7 @@ private:
 
     static float beam (float facing) noexcept
     {
-        return kAmFloor + (1.0f - kAmFloor) * facing * std::sqrt (facing);   // facing^kAmShape
+        return kAmFloor + (1.0f - kAmFloor) * facing;
     }
 
     float directivity (float& z, float x, float facing) const noexcept

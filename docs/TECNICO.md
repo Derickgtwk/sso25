@@ -112,8 +112,9 @@ com o novo.
   sobrepunham e a interferência entre os dois apagava a variação de volume); velocidades e partida do Leslie 16 / Fender Vibratone (sem dados do 10L-2S, a unidade
   do Festival): ~40 e ~340 rpm; a frenagem do rápido ao lento leva 6-8 s como no Leslie 16 (constante de 2,5 s), e a
   aceleração do lento ao rápido assenta em ~1,5 s (constante de 0,5 s, pedido do dono);
-  raio 11 cm (Doppler de uns ±25 centésimos no rápido), diretividade (feixe mais estreito que um cardioide, -18 dB e passa-baixas de
-  9 kHz a 1,6 kHz quando a boca do rotor se afasta; o dono achou a variação de volume fraca com -6 dB),
+  raio 16 cm (Doppler de uns ±30 centésimos no rápido), diretividade (-10 dB e passa-baixas de
+  9 kHz a 1,6 kHz quando a boca do rotor se afasta; o dono achou -6 dB fraco e -18 dB exagerado, que
+  escondia o Doppler),
   um reflexo na parede do gabinete (+1,3 ms, 18%) e dois microfones quase no mesmo ângulo (±10°),
   os dois na grade de ripas da lateral do console, o único lugar por onde se ouve o rotor (foto do
   dono): o giro é sobretudo pulsação de volume e timbre, com pouco movimento estéreo.
