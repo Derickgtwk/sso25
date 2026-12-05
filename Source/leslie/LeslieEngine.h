@@ -22,8 +22,12 @@
 // 340 rpm, 6-8 s to wind down (nmia.com/~vrbass/vibratone); slow -> fast in about 1.5 s (owner).
 //
 // Chosen by ear, not in the manuals:
-//  - the drum: radius 16 cm, the beam -10 dB facing away and dark (9 kHz -> 1.6 kHz) (owner:
-//    -6 dB too weak, -18 dB hid the Doppler).
+//  - the drum: radius 16 cm; the microphones 45 cm from its axis, in the near field: the level and
+//    the Doppler follow the true distance to the window (as in setBfree's whirl, after Smith et al.,
+//    "Doppler simulation and the Leslie", DAFx-02), so each pass by the grille is a short, sharp
+//    swell and the trip round the back a long, soft dip; on top the beam is -4.4 dB and dark
+//    (9 kHz -> 1.6 kHz) facing away. Together about the depth the owner settled on (-6 dB was too
+//    weak, -18 dB hid the Doppler).
 //  - the console: the rotor sits in a wooden box with one way out, the slotted grille on the side
 //    panel (owner, photo). Besides the direct sound the grille passes the rotor's sound off four
 //    walls (image sources). Each comes from another direction, so each has its own Doppler and its
@@ -50,14 +54,15 @@ public:
     static constexpr double kRunUpTau    = 0.5;    // s: slow -> fast settles in about 1.5 s
     static constexpr double kRunDownTau  = 2.5;    // s: fast -> slow coasts 6-8 s
     static constexpr double kRadius      = 0.16;   // m, axis to the drum's window
-    static constexpr double kBaseDelay   = 0.0010; // s, window to microphone
-    static constexpr float  kAmFloor     = 0.25f;  // beam facing away: -12 dB
+    static constexpr double kMicDist     = 0.45;   // m, rotor axis to the microphones, just outside the grille
+    static constexpr double kBaseDelay   = 0.0010; // s, latency of the nearest approach (keeps the reads safe)
+    static constexpr float  kAmFloor     = 0.60f;  // beam facing away: -4.4 dB (the distance adds the rest)
     static constexpr double kNearHz      = 9000.0; // beam bright facing the microphone
     static constexpr double kFarHz       = 1600.0; // dark facing away
     static constexpr double kMicAngle    = 0.1745; // rad, the two microphones 10 degrees off axis
     static constexpr double kWobble      = 0.015;  // drum imbalance, once per turn
     static constexpr double kDrift       = 0.012;  // motor speed drift
-    static constexpr float  kMakeup      = 1.22f;  // rotor band level matched to the dry band
+    static constexpr float  kMakeup      = 0.95f;  // rotor band level matched to the dry band
 
     // the paths out of the grille: direction from the rotor (0 = the grille), extra travel, level,
     // what the wall leaves of the treble
@@ -76,7 +81,7 @@ public:
         sr = sampleRate;
         double maxExtra = 0.0;
         for (auto& p : kPaths) maxExtra = std::fmax (maxExtra, p.extra);
-        const double maxDelay = kBaseDelay + maxExtra + 2.0 * kRadius / kSoundSpeed;
+        const double maxDelay = kBaseDelay + maxExtra + 2.0 * kRadius / kSoundSpeed + 0.001;
         size = 1;
         while (size < (int) std::ceil (maxDelay * sr) + 8) size <<= 1;
         rotorLine.assign ((size_t) size, 0.0f);
@@ -117,8 +122,13 @@ public:
     void process (const float* in, float* left, float* right, int n) noexcept
     {
         const float target = internal ? 1.0f : 0.0f;
-        const double r = kRadius / kSoundSpeed * sr;               // samples
-        const double wooferDelay = kBaseDelay * sr + r;
+        // near field (as setBfree's whirl and Smith et al. DAFx-02 lay it out): the real distance from
+        // the turning window to each microphone (or its image behind a wall), not the far-field
+        // cosine. The window passing close to the grille is louder (1/distance) and sharper than it
+        // is weak going round the back, and its Doppler is lopsided the same way.
+        const double toSamples = sr / kSoundSpeed;
+        const double nearest = kMicDist - kRadius;                 // m
+        const double wooferDelay = kBaseDelay * sr + kRadius * toSamples;
         const double speedTarget = fast ? kFastHz : kSlowHz;
         const double c = speedTarget > speedHz ? cUp : cDown;
 
@@ -155,11 +165,13 @@ public:
                     const auto& p = kPaths[k];
                     const double cs = std::cos (angle + mic - p.dir);
                     const float facing = (float) (0.5 + 0.5 * cs);
+                    const double D = kMicDist + p.extra * kSoundSpeed;  // the microphone or its image
+                    const double d = std::sqrt (D * D + kRadius * kRadius - 2.0 * D * kRadius * cs);
                     // nearer, louder and brighter while the window faces this way out
-                    float s = read (rotorLine, (kBaseDelay + p.extra) * sr + r * (1.0 - cs));
+                    float s = read (rotorLine, kBaseDelay * sr + (d - nearest) * toSamples);
                     float& z = dir[m][k];
                     z += (aFar[k] + (aNear[k] - aFar[k]) * facing) * (s - z);
-                    hi += z * p.gain * (kAmFloor + (1.0f - kAmFloor) * facing);
+                    hi += z * p.gain * (float) (D / d) * (kAmFloor + (1.0f - kAmFloor) * facing);
                 }
                 out[m] = lowOut + hi * kMakeup;
             }
