@@ -108,10 +108,11 @@ yup_audio_plugin (
     TARGET_APP_NAMESPACE "derickgtwk"
     TARGET_CXX_STANDARD 20
     TARGET_IDE_GROUP "SSO-25"
-    # the CLAP id, the name and the vendor of SSO-25 1.0.0 (JUCE), so that projects saved with it open
+    # the CLAP id and the name of SSO-25 1.0.0 (JUCE), so that projects saved with it open; DAWs find
+    # a plugin by its IDs, the vendor is only shown (1.0.0 said "Lowrey Project")
     PLUGIN_ID "com.derickgtwk.sso25"
     PLUGIN_NAME "SSO-25"
-    PLUGIN_VENDOR "Lowrey Project"
+    PLUGIN_VENDOR "derickgtwk"
     PLUGIN_EMAIL ""
     PLUGIN_VERSION "${target_version}"
     PLUGIN_DESCRIPTION "Lowrey Festival spinet organ"
