@@ -25,9 +25,12 @@
 //      * the beam: an 8" cone (radius 8.25 cm) beams above ~660 Hz (ka = 1), so with the window
 //        turned away only the side and back radiation is heard, dark (directivity, below:
 //        9 kHz facing the microphone, 1.6 kHz facing away).
-//  - the 12" woofer in the open-back console: a 2-pole roll-off at 55 Hz (the console's own bass
-//    limit; the organ's 12" woofer data is not published), a small box hump at 220 Hz, and the
-//    cone's own upper limit (one pole at 2.5 kHz), above the crossover anyway.
+//  - the 12" woofer: a Jensen P12Q (owner's research; alnico, paper cone, the period's organ and
+//    amp speaker). Published data: fs 90 Hz, Qts 2.03, Le 0.67 mH (Jensen data sheet). In the
+//    open-back console there is no box to tame it: a resonant 2-pole roll-off at fs, Q 1.5 (a
+//    little under Qts: the amp's feedback and the console's air load damp it), so the 90 Hz
+//    region is lifted ~3.5 dB and the pedal's lowest fundamentals come out weak, as on the real
+//    console; the cone's own top (one pole at 4 kHz) is above the crossover anyway.
 // These curves are my reading of that data, not measurements of a Festival.
 //
 // Rotor speeds and run-up: no data was found for the Festival's own unit (Leslie "tremolo unit"
@@ -107,10 +110,9 @@ public:
         rotorEq[2].set (Biquad::LP,   6500.0, 0.9, 0.0, sr);
         rotorEq[3].set (Biquad::Peak, 700.0, 2.0, 2.5, sr);    // the drum's cavity
         rotorTop.setLP (9000.0, sr);
-        // 12" woofer in the open-back console
-        wooferEq[0].set (Biquad::HP,   55.0, 0.9, 0.0, sr);
-        wooferEq[1].set (Biquad::Peak, 220.0, 1.5, 1.5, sr);
-        wooferTop.setLP (2500.0, sr);
+        // Jensen P12Q in the open-back console
+        wooferEq.set (Biquad::HP, 90.0, 1.5, 0.0, sr);
+        wooferTop.setLP (4000.0, sr);
         reset();
     }
 
@@ -120,7 +122,7 @@ public:
         std::fill (lowLine.begin(), lowLine.end(), 0.0f);
         xover.reset();
         for (auto& b : rotorEq) b.reset();
-        for (auto& b : wooferEq) b.reset();
+        wooferEq.reset();
         rotorTop.reset(); wooferTop.reset();
         for (auto& z : dirLP) z = 0.0f;
         pos = 0;
@@ -156,7 +158,7 @@ public:
             float loIn = low;
             for (auto& b : rotorEq) hiIn = b.process (hiIn);
             hiIn = rotorTop.lp (hiIn);
-            for (auto& b : wooferEq) loIn = b.process (loIn);
+            loIn = wooferEq.process (loIn);
             loIn = wooferTop.lp (loIn);
             line[(size_t) pos] = hiIn;
             lowLine[(size_t) pos] = loIn;
@@ -230,7 +232,7 @@ private:
     std::vector<float> line, lowLine;
     int size = 1, pos = 0;
     SVF xover;
-    Biquad rotorEq[4], wooferEq[2];
+    Biquad rotorEq[4], wooferEq;
     OnePole rotorTop, wooferTop;
     float dirLP[4] {};
     float aNear = 1.0f, aFar = 1.0f, cUp = 1.0f, cDown = 1.0f, cMix = 1.0f;

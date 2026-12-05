@@ -721,9 +721,10 @@ int main (int argc, char** argv)
                 for (size_t i = (size_t) SR; i < s0.size(); ++i) { a += (double) s0[i] * s0[i]; b += 0.5 * ((double) l[i] * l[i] + (double) r[i] * r[i]); }
                 return 10.0 * std::log10 (b / a);
             };
-            const double d33 = levelDb (32.7), d250 = levelDb (250), d1k = levelDb (1000), d3k = levelDb (3000), d12k = levelDb (12000);
-            std::printf ("      speaker curve: 33 Hz %+.1f  250 Hz %+.1f  1 kHz %+.1f  3 kHz %+.1f  12 kHz %+.1f dB\n", d33, d250, d1k, d3k, d12k);
-            CHECK (d33 < -4.0 && d33 > -14.0, "console woofer: pedal C 32.7 Hz at %+.1f dB", d33);
+            const double d33 = levelDb (32.7), d90 = levelDb (90), d250 = levelDb (250), d1k = levelDb (1000), d3k = levelDb (3000), d12k = levelDb (12000);
+            std::printf ("      speaker curve: 33 Hz %+.1f  90 Hz %+.1f  250 Hz %+.1f  1 kHz %+.1f  3 kHz %+.1f  12 kHz %+.1f dB\n", d33, d90, d250, d1k, d3k, d12k);
+            CHECK (d33 < -10.0 && d33 > -24.0, "P12Q woofer: pedal C 32.7 Hz at %+.1f dB", d33);
+            CHECK (d90 > 1.5 && d90 < 6.0, "P12Q resonance (fs 90 Hz, high Qts): %+.1f dB", d90);
             // through the drum the bright beam reaches a microphone only part of each turn, so on
             // average the treble sits a little under the mids (and the drum cavity lifts ~700 Hz)
             CHECK (d3k < d1k && d3k > d1k - 5.0, "drum: 3 kHz %.1f dB under 1 kHz, averaged over the turn", d1k - d3k);

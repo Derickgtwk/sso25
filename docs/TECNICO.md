@@ -119,9 +119,10 @@ com o novo.
   que gira é o feixe, e o microfone nunca ouve o cone de frente: corte ressonante em 125 Hz,
   presença do cone reduzida a +2 dB em 2,5 kHz (o resto se perde no defletor e na espuma), queda
   forte acima de ~6,5 kHz, cavidade do tambor em ~700 Hz, e com a janela virada para longe só a
-  irradiação lateral do cone (um cone de 8" já é direcional acima de ~660 Hz), escura (1,6 kHz). Woofer de 12" no console de fundo aberto: corte de 2 polos em 55 Hz (o Dó grave da
-  pedaleira, 32,7 Hz, sai uns 8 dB mais baixo), um pequeno volume de caixa em 220 Hz e o limite do
-  cone em 2,5 kHz. São curvas minhas a partir desses dados, não medições de um Festival.
+  irradiação lateral do cone (um cone de 8" já é direcional acima de ~660 Hz), escura (1,6 kHz). Woofer de 12": Jensen P12Q (pesquisa do dono; dados publicados: fs 90 Hz, Qts 2,03), no
+  console de fundo aberto, sem caixa que o amorteça: corte ressonante de 2 polos em 90 Hz com Q 1,5
+  (uns +3,5 dB em 90 Hz; o Dó grave da pedaleira, 32,7 Hz, sai uns 17 dB mais baixo, e o grave da
+  pedaleira se ouve pelos harmônicos, como no console) e o limite do cone em 4 kHz. São curvas minhas a partir desses dados, não medições de um Festival.
 - Amplificador de potência e saída externa: pelo manual de serviço (p. 321-322, item II.A e III.B),
   o sinal Leslie passa pelo amplificador Leslie (12AX7 + par de 7591 em push-pull) e só depois, já
   na saída do transformador, chega ao Sw. 6, que escolhe entre o alto-falante embutido e o pino 6
