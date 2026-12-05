@@ -600,7 +600,7 @@ int main (int argc, char** argv)
         Events on; chord (on, true); Events off; chord (off, true);
         auto ids = p.params();
         // only the organ's own parameters (drop the hosts' MIDI CC mappings, bypass, program)
-        for (size_t i = 0; i < ids.size(); ++i) if (ids[i].second == "Leslie (Internal/External)") { ids.resize (i + 1); break; }
+        for (size_t i = 0; i < ids.size(); ++i) if (ids[i].second == "Power Amp Drive (dB)") { ids.resize (i + 1); break; }
         unsigned seed = 1;
         auto rnd = [&seed] { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
         float peak = 0; int bad = 0;

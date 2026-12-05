@@ -580,6 +580,32 @@ int main (int argc, char** argv)
         writeWav (outDir + "/demo4_glide.wav", out);
     }
 
+    // ---------------------------------------------------------------- power amp drive
+    {
+        std::printf ("\n-- power amp drive\n");
+        auto render = [] (float driveDb, bool clean)
+        {
+            Engine e; e.prepare (SR); Settings s;
+            s.voice[kVoiceSwellBase + 5] = 1; s.voice[kVoiceSwellBase + 6] = 1; s.voice[kVoiceGreatBase + 1] = 1;
+            s.brillianceFull = true; s.driveDb = driveDb; s.clean = clean; s.master = 1.0f;
+            e.setSettings (s); e.reset();
+            for (int k : { 28, 32, 35, 40 }) e.noteOn (0, k);
+            for (int k : { 16, 19 }) e.noteOn (1, k);
+            std::vector<float> y ((size_t) SR); e.render (y.data(), (int) y.size());
+            return y;
+        };
+        auto crest = [] (const std::vector<float>& y)
+        {
+            double a = 0; float pk = 0;
+            for (size_t i = y.size() / 2; i < y.size(); ++i) { a += (double) y[i] * y[i]; pk = std::max (pk, std::abs (y[i])); }
+            return 20.0 * std::log10 (pk / std::sqrt (a / (double) (y.size() / 2)));
+        };
+        const auto d0 = render (0, false), d18 = render (18, false), c18 = render (18, true), c0 = render (0, true);
+        bool same = true; for (size_t i = 0; i < c0.size(); ++i) same = same && c0[i] == c18[i];
+        CHECK (same, "Clean ignores Drive");
+        CHECK (crest (d18) < crest (d0) - 1.0, "Drive +18 dB flattens the peaks: crest %.1f dB -> %.1f dB", crest (d0), crest (d18));
+    }
+
     // ---------------------------------------------------------------- built-in rotating speaker
     {
         std::printf ("\n-- built-in Leslie (Leslie Trem, Leslie Int./Ext.)\n");

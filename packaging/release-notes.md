@@ -11,6 +11,8 @@ dos anos 60 de dois teclados e pedaleira.
     alto-falante, para você usar o seu Leslie (plugin ou gabinete de verdade).
   - LESLIE TREM **Off** gira devagar (chorus), **On** gira rápido (tremolo), com o tempo de
     partida e de parada do rotor.
+- **DRIVE**, ao lado de CLEAN: empurra o amplificador de potência para a distorção, antes do
+  Leslie, como no órgão. Em 0 (o padrão) o som é o de antes.
 - Projetos e presets salvos antes abrem com o Leslie em External, ou seja, com o mesmo som de antes.
 
 ## Downloads

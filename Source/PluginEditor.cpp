@@ -845,6 +845,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     };
     setupFader (expressionFader, kParamExpression, "Expression (swell shoe). Also MIDI CC 11. Double-click: back to full. Right-click: MIDI Learn.");
     setupFader (masterFader, kParamMaster, "Master volume. Double-click: back to the default. Right-click: MIDI Learn.");
+    setupFader (driveFader, kParamDrive, "Drive: pushes the power amp into distortion, before the Leslie (0 to +24 dB). Off while CLEAN is lit. Double-click: back to 0. Right-click: MIDI Learn.");
 
     bubble.setVisible (false);
     addChildComponent (bubble);
@@ -924,6 +925,7 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     for (auto& t : tabs) if (t->getBounds().contains (p)) return ptr (t->paramID);
     if (expressionFader.getBounds().contains (p)) return ptr (kParamExpression);
     if (masterFader.getBounds().contains (p)) return ptr (kParamMaster);
+    if (driveFader.getBounds().contains (p)) return ptr (kParamDrive);
     if (glideButton.getBounds().contains (p)) return ptr (kParamGlide);
     if (cleanButton.getBounds().contains (p)) return ptr (kParamClean);
     return nullptr;
@@ -1421,14 +1423,17 @@ void LowreyAudioProcessorEditor::layout()
     // brand bar: size, glide switch, expression, clean, master
     auto bar = brandArea.reduced (2.0f, 4.0f);
     bar.removeFromLeft (240);
-    auto right = bar.removeFromRight (676);
-    masterFader.setBounds (right.removeFromRight (120).withSizeKeepingCenter (120, 24));
-    masterLabel = right.removeFromRight (62);
-    right.removeFromRight (16);
-    cleanButton.setBounds (right.removeFromRight (64).withSizeKeepingCenter (64, 30));
+    auto right = bar.removeFromRight (780);
+    masterFader.setBounds (right.removeFromRight (110).withSizeKeepingCenter (110, 24));
+    masterLabel = right.removeFromRight (58);
     right.removeFromRight (12);
-    expressionFader.setBounds (right.removeFromRight (170).withSizeKeepingCenter (170, 24));
-    expressionLabel = right.removeFromRight (90);
+    cleanButton.setBounds (right.removeFromRight (64).withSizeKeepingCenter (64, 30));
+    right.removeFromRight (6);
+    driveFader.setBounds (right.removeFromRight (90).withSizeKeepingCenter (90, 24));
+    driveLabel = right.removeFromRight (50);
+    right.removeFromRight (8);
+    expressionFader.setBounds (right.removeFromRight (140).withSizeKeepingCenter (140, 24));
+    expressionLabel = right.removeFromRight (86);
     right.removeFromRight (16);
     glideButton.setBounds (right.removeFromRight (78).withSizeKeepingCenter (78, 30));
     right.removeFromRight (12);
@@ -1564,7 +1569,7 @@ void LowreyAudioProcessorEditor::timerCallback()
     cleanButton.setLatched (proc.getPlain (kParamClean) > 0.5f);
     for (auto& t : tabs) t->animate (dt);
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
-    for (auto* f : { &expressionFader, &masterFader })
+    for (auto* f : { &expressionFader, &masterFader, &driveFader })
         if (f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) f->repaint();
 
     // the help bubble, after the pointer has rested on a control for a moment
@@ -1602,6 +1607,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     skin::drawEngraved (g, "SSO-25", { brand.getX() + 6.0f, brand.getY(), 150.0f, brand.getHeight() }, skin::sans (20.0f), yup::Justification::centerLeft, 0.42f);
     skin::drawEngraved (g, "derickgtwk", { brand.getX() + 139.0f, brand.getY() + 2.0f, 130.0f, brand.getHeight() }, skin::sans (10.0f, false), yup::Justification::centerLeft, 0.35f);
     skin::drawEngraved (g, "EXPRESSION", expressionLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
+    skin::drawEngraved (g, "DRIVE", driveLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
     skin::drawEngraved (g, "MASTER", masterLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
 
     const auto* metal = haveTextures ? &metalImage : nullptr;

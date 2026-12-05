@@ -89,6 +89,7 @@ void LowreyAudioProcessor::addParameters()
     // added in 1.2.0, after every 1.0/1.1 parameter so none of those changes its place
     add (tab (kLeslieTabs[0], ""), "Leslie");
     add (choice (kParamLeslieExt, prettyName (kLeslieTabs[1]), { kLeslieTabs[1].up, kLeslieTabs[1].dn }, 1), "Leslie");
+    add (plain (kParamDrive, "Power Amp Drive (dB)", 0.0f, 24.0f, 0.0f), "Global");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -145,7 +146,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pedLevel = P (kParamPedLevel);      ap.glide = P (kParamGlide);           ap.expression = P (kParamExpression);
     ap.master = P (kParamMaster);          ap.tune = P (kParamTune);             ap.midiLayout = P (kParamMidiLayout);
     ap.clean = P (kParamClean);
-    ap.leslieTrem = P (kParamLeslieTrem); ap.leslieExt = P (kParamLeslieExt);
+    ap.leslieTrem = P (kParamLeslieTrem); ap.leslieExt = P (kParamLeslieExt); ap.drive = P (kParamDrive);
 
     for (auto& m : midiMap) m = -1;
     for (auto& n : uiNotes) n = 0;
@@ -194,6 +195,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.tuneCents = val (ap.tune);
     s.master = val (ap.master);
     s.clean = on (ap.clean);
+    s.driveDb = val (ap.drive);
 }
 
 // ------------------------------------------------------------------------- MIDI learn

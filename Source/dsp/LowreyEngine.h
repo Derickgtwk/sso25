@@ -91,6 +91,7 @@ struct Settings
     float tuneCents = 0.0f;
     float master = 0.7f;
     bool clean = false; // power amp without saturation (owner, 2026-12-03)
+    float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
 };
 
 class Engine
@@ -172,6 +173,7 @@ public:
         brillianceLP.reset(); bassLP.reset(); dcHP.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
         cleanMix = settings.clean ? 1.0f : 0.0f;
+        drive = driveTarget = std::pow (10.0f, settings.driveDb * 0.05f);
         expression = expressionTarget;
         firingDirty = true;
     }
@@ -184,6 +186,7 @@ public:
                                 || (s.voice[kVoiceChimes] > 0) != (settings.voice[kVoiceChimes] > 0);
         const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
         settings = s;
+        driveTarget = std::pow (10.0f, s.driveDb * 0.05f);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -407,8 +410,13 @@ public:
             // power amp: a soft clip (a generic tanh, not a model of the Dwg. 7 circuit). Clean
             // switches it off, crossfading so the switch does not click.
             cleanMix += ((settings.clean ? 1.0f : 0.0f) - cleanMix) * cSlow;
-            const float sat = std::tanh (x * 1.3f) * (1.0f / 1.3f);
-            x = sat + (x - sat) * cleanMix;
+            // Drive pushes the grids harder; the output comes down by half of it (in dB), so the
+            // clean part of the sound gets louder by half the drive while the peaks flatten. At
+            // 0 dB this is exactly the 1.0/1.1 curve. Clean ignores it (no saturation, no drive).
+            drive += (driveTarget - drive) * cSlow;
+            const float sat = drive == 1.0f ? std::tanh (x * 1.3f) * (1.0f / 1.3f)
+                                            : std::tanh (x * 1.3f * drive) * (1.0f / (1.3f * std::sqrt (drive)));
+            if (cleanMix < 1.0f) x = sat + (x - sat) * cleanMix;
             out[n] = x * settings.master;
         }
     }
@@ -801,6 +809,7 @@ private:
     OnePole brillianceLP, bassLP, dcHP;
     float brillianceMix = 0.0f;
     float cleanMix = 0.0f;
+    float drive = 1.0f, driveTarget = 1.0f;
     float expression = 1.0f, expressionTarget = 1.0f;
 
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;

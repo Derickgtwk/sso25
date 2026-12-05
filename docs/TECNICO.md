@@ -118,6 +118,14 @@ com o novo.
   10 kHz). Woofer de 12" no console de fundo aberto: corte de 2 polos em 55 Hz (o Dó grave da
   pedaleira, 32,7 Hz, sai uns 8 dB mais baixo), um pequeno volume de caixa em 220 Hz e o limite do
   cone em 2,5 kHz. São curvas minhas a partir desses dados, não medições de um Festival.
+- Amplificador de potência e saída externa: pelo manual de serviço (p. 321-322, item II.A e III.B),
+  o sinal Leslie passa pelo amplificador Leslie (12AX7 + par de 7591 em push-pull) e só depois, já
+  na saída do transformador, chega ao Sw. 6, que escolhe entre o alto-falante embutido e o pino 6
+  da tomada 18 do gabinete externo. Então a saturação do amplificador vale também em External, como
+  no plugin. DRIVE (0 a +24 dB, parâmetro global, fora dos presets) empurra esse amplificador: a
+  entrada sobe com o Drive e a saída desce metade dele, então o som limpo sobe e os picos achatam.
+  Em 0 dB é exatamente a curva da 1.0/1.1 (tanh genérico, não um modelo do 7591). CLEAN ignora o
+  Drive.
 - Os parâmetros Leslie vêm depois de todos os outros e o Leslie começa em External: projetos e
   presets de antes abrem com o mesmo som (um parâmetro que o estado salvo não tem volta ao padrão).
 
