@@ -184,9 +184,9 @@ com o novo.
 - O Festival não tem memórias de registração: o manual e as fotos não mostram nenhum pistão de
   preset. O bloco PRESETS é um acréscimo do plugin e segue o modelo da maioria dos plugins:
   - O visor mostra o nome do preset atual, com `*` quando algum tab mudou depois de carregar ou
-    salvar, e à direita onde ele está na lista (FACTORY 3/63, USER 66/68).
+    salvar, e à direita onde ele está na lista (FACTORY 3/64, USER 67/69).
   - ◄ e ► passam para o preset anterior ou o seguinte (também as setas do teclado). A lista dá a
-    volta: primeiro os 63 de fábrica, depois os do usuário.
+    volta: primeiro os 64 de fábrica, depois os do usuário.
   - O plugin abre no Init: no Swell Flute 16', Flute 8', Piccolo 2', Quint 5 1/3' e Tone Color;
     no Great Melodia 8' e Flute 4'; Swell Volume e Great Volume Full, Organ Volume Solo e
     Brilliance Full. O resto fica desligado.
@@ -267,6 +267,16 @@ com o novo.
       for Two), I Wish I Didn't Love You So (Trombone 16', como Trombone), One Dozen Roses (como
       Orchestra Bells), Tangerine (quase Trumpet), Beyond the Blue Horizon (To Each His Own sem o
       manual inferior) e Twilight on the Trail (o mesmo Swell do Banjo).
+  - Todos os presets que vêm de livros (Fun with the Lowrey Organ, Additional Special Effects, Sing
+    Along with Mitch, Music of Hawaii, Melody Masterpieces, Famous Song Hits) tocam pelo Leslie
+    embutido no lento (Leslie Int., Leslie Trem Off), pedido do dono (2026-12-05). Os 8 primeiros e
+    os meus (Hawaiian, Home Organ Styles) ficam como estavam.
+  - O último, "Lucy in the Sky", fica junto dos 8 primeiros no BROWSE (pedido do dono, 2026-12-05);
+    vai no fim da lista para os outros não mudarem de número. A introdução foi tocada por Paul
+    McCartney num Lowrey DSO Heritage Deluxe; segundo Andy Babiuk (Beatles Gear), com as vozes
+    harpsichord, vibraharp, guitar e "music box" juntas (Mal Evans e Neil Aspinall falam num som
+    "como uma celesta"). O Festival tem esses quatro efeitos; Melodia 8' na mão esquerda, Bourdon 16'
+    suave no pedal e Leslie lento são escolha minha.
 
 ## MIDI
 
@@ -275,7 +285,7 @@ com o novo.
 - Layout alternativo (parâmetro "MIDI Layout"): um canal, abaixo de C2 vai para o pedal,
   C2..B3 para o Great, de C4 para cima para o Swell.
 - CC 11 = expressão, CC 64 = chave do Glide, CC 121 zera os dois, CC 120/123 soltam todas as notas.
-  Program Change n = preset n da lista (0..62 = fábrica, 63 em diante = presets do usuário).
+  Program Change n = preset n da lista (0..63 = fábrica, 64 em diante = presets do usuário).
 - **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, em CLEAN | DRIVE (aprende o Drive), em EXPRESSION ou em MASTER, depois
   "MIDI Learn" e mexa num controle ou aperte uma tecla. Vale qualquer CC (0..119) ou nota, em
   qualquer canal; o visor mostra o que foi ligado. Um controle aprendido manda no lugar do uso

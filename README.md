@@ -29,7 +29,7 @@ gravações de órgãos de verdade.
   próprio órgão (Internal) e a saída sem ele (External), para usar o seu Leslie, em plugin ou de
   verdade. LESLIE TREM troca o giro lento (chorus) pelo rápido (tremolo). DRIVE leva o amplificador à
   distorção, antes do Leslie.
-- **63 presets de fábrica**, muitos deles tirados dos livros de registração da época, e os seus
+- **64 presets de fábrica**, muitos deles tirados dos livros de registração da época, e os seus
   próprios presets, que podem ser organizados em pastas.
 - **MIDI Learn** em qualquer tab ou controle, com um clique do botão direito.
 - **Painel redimensionável**, de 75% a 250%.

@@ -67,7 +67,7 @@ public:
     // ---------------------------------------------------------------- presets
     using Registration = std::map<yup::String, float>; // parameter ID -> plain value
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
-    static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6;
+    static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1;   // + Lucy in the Sky (1.2.0)
 
     const std::vector<PresetEntry>& getPresetList() const noexcept { return presetList; }
     void refreshPresetList();

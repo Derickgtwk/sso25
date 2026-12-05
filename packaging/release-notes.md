@@ -41,7 +41,7 @@ Cada pacote traz o plugin em **VST3** e em **CLAP**, e um LEIA-ME com as pastas 
 - AOC (Automatic Orchestra Control), que preenche a harmonia por baixo da melodia a partir do acorde
   da mão esquerda.
 - Pedaleira com Bourdon e String Bass.
-- 63 presets de fábrica, muitos dos livros de registração da época, e presets do usuário.
+- 64 presets de fábrica, muitos dos livros de registração da época, e presets do usuário.
 - MIDI Learn com o botão direito e painel redimensionável.
 
 ## Instalação
