@@ -218,6 +218,8 @@ private:
     Bubble bubble;
     bool texturesShown = false;
     int testScaleTicks = -1;   // tests only: SSO25_TEST_SCALE makes the window change its size like the Size menu
+    bool testScreenPos = false; // tests only: SSO25_TEST_SCREENPOS prints the window's and the mouse's screen positions
+    int testScreenTicks = 0;
     // This window's own copies of the wood and metal. Drawing an image keeps a GPU texture inside
     // it, made on this window's GPU device: the shared images must never be drawn directly, or a
     // window opened later (or another instance) would draw a texture of a device that is gone.
