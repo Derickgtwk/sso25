@@ -16,6 +16,9 @@ dos anos 60 de dois teclados e pedaleira.
   negativa (cerca de 20 dB, calculada do esquema do Heritage), no lugar da saturação genérica. Fica limpo até perto do
   máximo e então corta, e a fonte cede um pouco quando você toca forte. Registros cheios soam um
   pouco mais limpos e cerca de 1 dB mais altos que na 1.1.
+- **Divisores como no osciloscópio**: a forma de onda dos divisores segue capturas de um Heritage.
+  Do 3º divisor para baixo eles têm tanto harmônico par quanto o 1º, então as oitavas médias e
+  graves ficam um pouco mais encorpadas.
 - **Ataque lento mais rápido**, com os valores do esquema do Heritage (Dwg. 6A): a nota cresce em
   cerca de 0,1 s, como numa gravação de demonstração do Heritage, em vez de 0,2 s. Cada tecla nova
   ainda faz o acorde segurado baixar e voltar, como diz o manual, só que menos fundo.

@@ -131,18 +131,19 @@ int main (int argc, char** argv)
         CHECK (std::abs (levelDb) < 0.5, "V1 tones have the same RMS as the divider tones (%+.2f dB)", levelDb);
         const double r4 = amp (dv, 4 * c6) / amp (dv, c6);
         std::printf ("info: divider C6 h4/h1 %.3f\n", r4);
-        CHECK (r2 > 0.06 && r2 < 0.10 && r4 > 0.07 && r4 < 0.13, "dividers: even harmonics of the owner's shape (h2 about -22 dB, h4 about -20 dB)");
+        // DSO scope capture of a 1st divider (2026-12-06): h2 -17, h4 -20 dB
+        CHECK (r2 > 0.10 && r2 < 0.16 && r4 > 0.08 && r4 < 0.15, "dividers: even harmonics of the measured 1st divider (h2 about -18 dB, h4 about -18 dB)");
         CHECK (r3 > 0.2, "dividers keep strong odd harmonics");
         double mean = 0; for (float v : dv) mean += v; mean /= (double) dv.size();
         CHECK (std::fabs (mean) < 0.002, "divider wave has no DC (mean %.4f)", mean);
 
-        // inherited asymmetry: C2 is the fifth divider, more symmetric than C6 but not square
+        // the asymmetry does not fade down the chain (DSO 3rd divider: h2 -18, h3 -10, h4 -19 dB)
         const double c2 = 65.406;
         const double b2 = amp (bass, 2 * c2) / amp (bass, c2), b3 = amp (bass, 3 * c2) / amp (bass, c2), b4 = amp (bass, 4 * c2) / amp (bass, c2);
         std::printf ("info: divider C2 h2/h1 %.3f, h3/h1 %.3f, h4/h1 %.3f\n", b2, b3, b4);
-        CHECK (b2 < 0.6 * r2 && b4 < 0.6 * r4, "lower dividers inherit less asymmetry: C2 has weaker even harmonics than C6");
-        CHECK (b2 > 0.02 && b4 > 0.02, "C2 keeps even harmonics (h2 about -30 dB; the old square divider had -44 dB)");
-        CHECK (b3 > 3.0 * std::max (b2, b4) && r3 > 2.0 * std::max (r2, r4), "the third harmonic stays in front of the second and fourth");
+        CHECK (b2 > 0.08 && b2 < 0.16 && b4 > 0.08 && b4 < 0.16, "lower dividers keep the measured asymmetry: C2 h2 and h4 about -19 dB");
+        CHECK (b3 > 0.25, "C2 keeps a strong third harmonic (about -10 dB)");
+        CHECK (b3 > 2.0 * std::max (b2, b4) && r3 > 1.5 * std::max (r2, r4), "the third harmonic stays in front of the second and fourth");
         const size_t whole = (size_t) std::lround (65.0 * SR / c2); // 65 whole cycles, so a part cycle does not count as DC
         double bmean = 0; for (size_t i = 0; i < whole; ++i) bmean += bass[i]; bmean /= (double) whole;
         CHECK (std::fabs (bmean) < 0.002, "C2 divider wave has no DC (mean %.4f)", bmean);
@@ -362,8 +363,8 @@ int main (int argc, char** argv)
             y.assign (x.begin() + 4800, x.end());
             const double top2 = amp (2 * 1046.5) / amp (1046.5);
             std::printf ("info: Great Trombone 8' on C6: h2/h1 %.4f\n", top2);
-            // what is left there is the even harmonic of the divider's slow rise (0.038 with the 4')
-            CHECK (top2 < 0.03, "Great Trombone 8' has no 4' in groups 6-7 (only 8' on 1200)");
+            // what is left there is the divider's own even harmonic through the 1200 filter (about 0.05)
+            CHECK (top2 < 0.07, "Great Trombone 8' has no 4' in groups 6-7 (only 8' on 1200)");
             CHECK (kVoices[kVoiceGreatBase + 6].comps[2].foot == F4 && kVoices[kVoiceGreatBase + 6].comps[2].groups == Grps (1, 5),
                    "Great Trombone 8': the 4' collector is wired to groups 1-5 only");
         }
@@ -400,7 +401,7 @@ int main (int argc, char** argv)
             };
             const double cl = h2h1 (kVoiceGreatBase + 4), eh = h2h1 (kVoiceGreatBase + 8);
             std::printf ("info: Great Clarinet h2/h1 %.3f, English Horn h2/h1 %.3f\n", cl, eh);
-            CHECK (cl < 0.1 && eh > 0.1, "Great Clarinet 8' has no 4' content, English Horn has (chart note 3)");
+            CHECK (cl < 0.2 && eh > 0.3, "Great Clarinet 8' has no 4' content, English Horn has (chart note 3)");
         }
 
         // Harpsichord = String 8' routing + medium sustain from its effect tab

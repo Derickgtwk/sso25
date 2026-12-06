@@ -19,11 +19,14 @@ com o novo.
   muda a forma de onda. Os divisores são um
   flip-flop Eccles-Jordan imperfeito: descida rápida, um trecho embaixo, depois uma subida lenta
   e arredondada (um quarto de seno) até o topo plano. Essa subida lhes dá harmônicos pares, com o
-  3º harmônico sempre à frente do 2º e do 4º. A assimetria é herdada: o 1º divisor, acionado pelo
-  pulso do V1, tem a forma da imagem do Serum (40 % do ciclo embaixo, subida em 23 %; 2º a -22 dB,
-  3º a -12 dB, 4º a -20 dB). Metade dessa assimetria é do próprio flip-flop; a outra metade vem do
-  estágio de cima e cai pela metade a cada estágio. As oitavas graves ficam mais simétricas, até o
-  2º harmônico a cerca de -30 dB em C2 (o divisor quase quadrado antigo tinha -44 dB).
+  3º harmônico sempre à frente do 2º e do 4º. A assimetria não diminui ao longo da cadeia: capturas
+  de osciloscópio de um Lowrey DSO (Heritage), enviadas pelo dono em 2026-12-06 (família do Lá),
+  dão no 1º divisor (880 Hz) 2º a -17 dB, 3º a -13, 4º a -20, e no 3º divisor (220 Hz, duas
+  capturas) 2º a -18, 3º a -10, 4º a -19, com bordas quase retas. Forma de cada estágio ajustada a
+  esses números: 1º divisor com subida lenta (começa em 38 % do ciclo, dura 22 %), do 3º para baixo
+  uma subida adiantada e quase reta (45,5 %, 2 %), o 2º no meio. O 4º e o 5º não foram medidos e
+  usam a forma do 3º. (Até 2026-12-06 metade da assimetria era herdada e caía pela metade a cada
+  estágio, com o 2º harmônico a -30 dB em C2.)
   Anti-aliasing PolyBLEP/BLAMP.
   Cada divisor é um bit de um contador e desce junto com o estágio que o aciona, então todas as
   oitavas ficam travadas no mestre.
