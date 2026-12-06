@@ -67,6 +67,26 @@ if (WIN32)
     endif()
 endif()
 
+# Windows: inside a DAW the plugin window is a child of the DAW's window. SDL learns its screen
+# position only when the child window itself moves, never when the DAW window is dragged, so after
+# that YUP put the window where it no longer was and its menus hit-tested the wrong spot (the preset
+# menu missed the item clicked, or closed). The position now comes from Windows each time.
+if (WIN32)
+    set (sso25_win "${sso25_yup_src}/modules/yup_gui/native/yup_Windowing_sdl.cpp")
+    file (READ "${sso25_win}" sso25_win_src)
+    if (NOT sso25_win_src MATCHES "SSO25_CHILD_SCREEN_POS")
+        set (sso25_old "        SDL_GetWindowPosition (window, &x, &y);\n\n    scale = windowUnitsPerPoint;")
+        string (FIND "${sso25_win_src}" "${sso25_old}" sso25_at)
+        if (sso25_at EQUAL -1)
+            message (FATAL_ERROR "SSO-25: YUP's SDLComponentNative::getPosition changed, the screen position patch could not be applied")
+        endif()
+        string (REPLACE "${sso25_old}"
+            "        SDL_GetWindowPosition (window, &x, &y);\n\n    if (window != nullptr && parentWindow != nullptr) // SSO25_CHILD_SCREEN_POS\n    {\n        const auto contentPosition = getWindowContentPosition (window);\n        x = roundToInt (contentPosition.getX());\n        y = roundToInt (contentPosition.getY());\n    }\n\n    scale = windowUnitsPerPoint;"
+            sso25_win_src "${sso25_win_src}")
+        file (WRITE "${sso25_win}" "${sso25_win_src}")
+    endif()
+endif()
+
 # VST3: the class IDs of SSO-25 1.0.0 (JUCE: manufacturer Lwry, plugin Lfst), so that a DAW opens
 # projects saved with it using this build. YUP derives them from the plugin ID otherwise.
 if (YUP_DIR)
