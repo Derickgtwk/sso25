@@ -122,6 +122,11 @@ jobs:
             SSO25_SHADER_LOG=1 "$host" "$mod" editor 2 2>&1 | grep -E "^SSO25 shader|^editor" | awk '/^SSO25/{n[$4]++; t[$4]+=$5} /^editor/{print} END{for(k in n) printf "%s: %d shaders, %.0f ms\n", k, n[k], t[k]}' || echo "(failed)"
             echo "== shaders, next start"
             SSO25_SHADER_LOG=1 "$host" "$mod" editor 2 2>&1 | grep -E "^SSO25 shader|^editor" | awk '/^SSO25/{n[$4]++; t[$4]+=$5} /^editor/{print} END{for(k in n) printf "%s: %d shaders, %.0f ms\n", k, n[k], t[k]}' || echo "(failed)"
+            echo "== screen position after the DAW window moves (menus)"
+            out=$(SSO25_TEST_SCREENPOS=1 "$host" "$mod" screenpos | tr -d '\r'); echo "$out"
+            real=$(echo "$out" | sed -n 's/^after moving.*really at \([0-9-]*,[0-9-]*\),.*/\1/p')
+            seen=$(echo "$out" | grep '^SSO25 screenpos' | tail -1 | awk '{print $4}')
+            [[ -n "$real" && "$real" == "$seen" ]] || { echo "YUP places the plugin window at $seen, it is at $real: menus would miss the click"; exit 1; }
             echo "== size menu, host calls onSize"; SSO25_TEST_SCALE=1.5 "$host" "$mod" resize
             echo "== size menu, host never calls onSize"; NO_ONSIZE=1 SSO25_TEST_SCALE=1.5 "$host" "$mod" resize
           fi

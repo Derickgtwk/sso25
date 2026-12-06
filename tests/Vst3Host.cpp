@@ -386,6 +386,45 @@ int main (int argc, char** argv)
         printf ("editor_cycles_ok %d\n", n);
         return 0;
     }
+    if (mode == "screenpos")
+    {
+        // A DAW's plugin window is moved by dragging the DAW's own window, which never moves the
+        // plugin's child window inside it. The plugin (SSO25_TEST_SCREENPOS) prints where YUP thinks
+        // it is on screen; menus are hit-tested with that, so it must follow the move.
+        WNDCLASSA wc {}; wc.lpfnWndProc = DefWindowProcA; wc.hInstance = GetModuleHandleA (nullptr); wc.lpszClassName = "Vst3HostMove";
+        RegisterClassA (&wc);
+        HWND wnd = CreateWindowA ("Vst3HostMove", "host", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 40, 30, 1300, 900, nullptr, nullptr, wc.hInstance, nullptr);
+        IPlugView* view = p.ctrl ? p.ctrl->createView ("editor") : nullptr;
+        if (! view) { printf ("no editor view\n"); return 4; }
+        if (view->attached (wnd, kPlatformTypeHWND) != kResultOk) { printf ("attached failed\n"); return 5; }
+        auto run = [&] (double msTotal)
+        {
+            auto t0 = Clock::now();
+            while (ms (t0, Clock::now()) < msTotal)
+            {
+                MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); }
+                p.block();
+                Sleep (2);
+            }
+        };
+        auto report = [&] (const char* when)
+        {
+            HWND child = GetWindow (wnd, GW_CHILD);
+            POINT o { 0, 0 }; if (child) ClientToScreen (child, &o);
+            SetCursorPos (o.x + 50, o.y + 60);
+            printf ("%s: plugin window really at %ld,%ld, mouse put at %ld,%ld\n", when, o.x, o.y, o.x + 50, o.y + 60);
+            fflush (stdout);
+            run (1200.0);
+        };
+        run (800.0);
+        report ("before moving");
+        SetWindowPos (wnd, nullptr, 420, 260, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        run (300.0);
+        report ("after moving the host window");
+        view->removed(); view->release(); DestroyWindow (wnd);
+        p.close();
+        return 0;
+    }
     if (mode == "resize")
     {
         // The plugin changes its own size, as its Size menu does (SSO25_TEST_SCALE): a host frame
