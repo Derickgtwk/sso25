@@ -725,6 +725,8 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
             if (pr->hasAttribute (id)) current.values[id] = (float) pr->getDoubleAttribute (id);
     }
     else setCurrent ("Init", -1, {});
+    // the host shows (and in CLAP keeps its own copy of) every value: it must read them all again
+    updateHostDisplay (ChangeDetails().withParameterValuesChanged (true));
     return yup::Result::ok();
 }
 

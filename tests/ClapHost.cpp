@@ -22,7 +22,11 @@
 #include <thread>
 
 static const double SR = 48000.0; static const int BS = 256;
-static const void* hostExt (const clap_host*, const char*) { return nullptr; }
+static uint32_t rescanFlags = 0; // what the plugin asked the host to read again
+static clap_host_params hostParams { [] (const clap_host*, clap_param_rescan_flags f) { rescanFlags |= f; },
+                                     [] (const clap_host*, clap_id, clap_param_clear_flags) {},
+                                     [] (const clap_host*) {} };
+static const void* hostExt (const clap_host*, const char* id) { return std::strcmp (id, CLAP_EXT_PARAMS) == 0 ? &hostParams : nullptr; }
 static void noop (const clap_host*) {}
 static clap_host host { CLAP_VERSION, nullptr, "test", "t", "", "1", hostExt, noop, noop, noop };
 
@@ -106,7 +110,10 @@ int main (int argc, char** argv)
         struct In { const std::string* s; size_t pos = 0; } in { &xml };
         clap_istream is { &in, [] (const clap_istream* st, void* buf, uint64_t n) -> int64_t
             { auto* i = (In*) st->ctx; n = std::min<uint64_t> (n, i->s->size() - i->pos); memcpy (buf, i->s->data() + i->pos, n); i->pos += n; return (int64_t) n; } };
-        q.p->stop_processing (q.p); q.state->load (q.p, &is); q.p->start_processing (q.p);
+        rescanFlags = 0;
+        q.p->stop_processing (q.p); q.state->load (q.p, &is); q.p->on_main_thread (q.p); q.p->start_processing (q.p);
+        // the host keeps its own copy of the values: after a state load it must be told to read them again
+        check ((rescanFlags & CLAP_PARAM_RESCAN_VALUES) != 0, "a state load asks the host to rescan the values", (double) rescanFlags);
         const double before = q.value (trom);
         EvList c; c.midi (0xB0, 20, 127); q.block (&c);
         check (before < 0.5 && q.value (trom) > 0.5, "MIDI-learned CC switches its tab", before, q.value (trom));
