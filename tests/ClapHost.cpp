@@ -18,6 +18,8 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <chrono>
+#include <thread>
 
 static const double SR = 48000.0; static const int BS = 256;
 static const void* hostExt (const clap_host*, const char*) { return nullptr; }
@@ -40,7 +42,9 @@ struct EvList
     void param (clap_id id, double v)
     { clap_event_param_value e {}; e.header = { sizeof e, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0 }; e.param_id = id; e.note_id = -1; e.port_index = -1; e.channel = -1; e.key = -1; e.value = v; add (e); }
 };
-static bool tryPush (const clap_output_events*, const clap_event_header*) { return true; }
+static std::vector<clap_id> paramsOut; // the parameter changes the plugin reported to the host
+static bool tryPush (const clap_output_events*, const clap_event_header* h)
+{ if (h->type == CLAP_EVENT_PARAM_VALUE) paramsOut.push_back (((const clap_event_param_value*) h)->param_id); return true; }
 static clap_output_events outEv { nullptr, tryPush };
 
 struct Plug
@@ -106,6 +110,19 @@ int main (int argc, char** argv)
         const double before = q.value (trom);
         EvList c; c.midi (0xB0, 20, 127); q.block (&c);
         check (before < 0.5 && q.value (trom) > 0.5, "MIDI-learned CC switches its tab", before, q.value (trom));
+        // the host must hear of it (its display, automation recording): the plugin reports it from
+        // the main thread, and the change goes out with the next block
+        // (Windows: the plugin's message thread runs on the host's message loop. On Linux YUP services
+        // it from the GUI's timer only, so with no window open there is nothing to check here.)
+#ifdef _WIN32
+        paramsOut.clear();
+        for (int i = 0; i < 40; ++i)
+        {
+            MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); }
+            q.p->on_main_thread (q.p); q.block(); std::this_thread::sleep_for (std::chrono::milliseconds (10));
+        }
+        check (std::count (paramsOut.begin(), paramsOut.end(), trom) > 0, "the host is told about a MIDI-learned change", (double) paramsOut.size());
+#endif
     }
 
     // bypass with notes held

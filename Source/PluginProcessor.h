@@ -22,7 +22,8 @@ inline yup::String tabName (const TabDef& t)
 // The SSO-25 processor, ported from JUCE to YUP. The engine (Source/dsp) is the same code; this
 // class gives it parameters, MIDI, presets (factory + .fxp files), MIDI learn and the saved state.
 class LowreyAudioProcessor : public yup::AudioProcessor,
-                             private yup::AsyncUpdater
+                             private yup::AsyncUpdater,
+                             private yup::Timer
 {
 public:
     LowreyAudioProcessor();
@@ -126,6 +127,7 @@ private:
     bool registrationFromProgram (const fxp::Program&, Registration&, yup::String& error) const;
     void setCurrent (const yup::String& name, int factoryIndex, const yup::File& file);
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
+    void timerCallback() override; // tells the host about the parameters MIDI learn moved
 
     lowrey::Engine engine;
     std::vector<float> mono;
@@ -158,6 +160,11 @@ private:
     std::array<std::atomic<int>, kMidiKeys> midiMap;
     std::array<yup::uint8, kMidiKeys> lastMidiValue {};
     std::atomic<int> learnParam { -1 }, learnedKey { -1 };
+    // Parameters moved by a learned control on the audio thread (one bit per parameter index), and
+    // on the message thread until when each one's gesture stays open (ms; 0 = none).
+    static constexpr int kMaxLearnParams = 128;
+    std::array<std::atomic<yup::uint32>, kMaxLearnParams / 32> learnedMoved {};
+    std::array<double, kMaxLearnParams> learnGestureUntil {};
 
     // notes from the editor: a small lock-free ring, read on the audio thread
     static constexpr int kUiNotes = 256;

@@ -219,6 +219,10 @@ com o novo.
   - Modo chave (padrão do CC): de 64 para cima liga, abaixo desliga; em seletores e volumes o CC
     escolhe o valor. Modo alternar (padrão da nota, bom para pedais e pads): cada toque inverte o
     tab ou passa para a próxima posição. O modo de cada controle muda no mesmo menu.
+  - Um controle aprendido avisa a DAW (como se o controle da tela tivesse sido mexido): ela mostra o
+    valor novo e pode gravar como automação. Enquanto ele se move, e até 300 ms depois, a DAW não
+    manda o valor dela por cima. (No Linux isso só acontece com a janela do plugin aberta: sem ela o
+    YUP não roda a thread de mensagens no CLAP; o mesmo vale para o Program Change.)
   - Os controles aprendidos ficam salvos no projeto da DAW. Botão direito no painel (fora dos
     tabs) lista todos, esquece um ou todos, e troca o layout dos canais.
 - VST3: as DAWs (FL Studio, Cubase, Live...) não mandam CC a um plugin VST3, só a parâmetros que
