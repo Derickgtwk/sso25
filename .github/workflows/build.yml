@@ -59,7 +59,7 @@ jobs:
         shell: bash
         run: |
           targets=(sso25_vst3_plugin sso25_clap_plugin EngineTest)
-          [[ "${{ matrix.name }}" != macos ]] && targets+=(Vst3Host)
+          [[ "${{ matrix.name }}" != macos ]] && targets+=(Vst3Host ClapHost)
           cmake --build build --config Release --parallel --target "${targets[@]}"
 
       - name: Engine test
@@ -116,6 +116,10 @@ jobs:
             "$dumpbin" -nologo -dependents "$mod" || true
           fi
           for mode in params load play state stress midi; do echo "== $mode"; "$host" "$mod" $mode; done
+          echo "== CLAP midi"
+          claphost=$(find build -path build/_deps -prune -o \( -name ClapHost -o -name ClapHost.exe \) -type f -print | head -1)
+          clapmod=$(find pkg/SSO-25 -maxdepth 1 -name 'SSO-25.clap' | head -1)
+          "$claphost" "$clapmod"
           if [[ "${{ matrix.name }}" == windows ]]; then
             echo "== editor"; "$host" "$mod" editor 12
             echo "== shaders, first start"; rm -rf "$LOCALAPPDATA/SSO-25/ShaderCache"

@@ -230,3 +230,13 @@ if (sso25_vst3sdk_dir AND NOT APPLE)   # tested on Windows and Linux
         target_link_libraries (Vst3Host PRIVATE ${CMAKE_DL_LIBS})
     endif()
 endif()
+
+# A minimal CLAP host: the same MIDI checks as Vst3Host's "midi" mode, through CLAP.
+if (EXISTS "${CMAKE_BINARY_DIR}/externals/clap/include/clap/clap.h" AND NOT APPLE)
+    add_executable (ClapHost tests/ClapHost.cpp)
+    target_include_directories (ClapHost PRIVATE "${CMAKE_BINARY_DIR}/externals/clap/include")
+    target_compile_features (ClapHost PRIVATE cxx_std_17)
+    if (UNIX)
+        target_link_libraries (ClapHost PRIVATE ${CMAKE_DL_LIBS})
+    endif()
+endif()

@@ -131,6 +131,8 @@ public:
     void paint (yup::Graphics&) override;
     bool keyDown (const yup::KeyPress& key, const yup::Point<float>& position) override;
     bool keyUp (const yup::KeyPress& key, const yup::Point<float>& position) override;
+    void focusLost() override { releaseKeyboardNotes(); } // the key-up would go to another window
+    void releaseKeyboardNotes();
 
     void setScale (float scale);
     float getScale() const noexcept { return baseW > 0 ? getWidth() / (float) baseW : 1.0f; }

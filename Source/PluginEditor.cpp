@@ -861,6 +861,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
 
 LowreyAudioProcessorEditor::~LowreyAudioProcessorEditor()
 {
+    releaseKeyboardNotes();
     stopTimer();
     skin::Textures::get().release();   // the last window to close stops the texture thread
 }
@@ -1080,6 +1081,14 @@ bool LowreyAudioProcessorEditor::keyUp (const yup::KeyPress& key, const yup::Poi
     proc.queueUiNote (Engine::kUpper, it->second, false);
     heldNotes.erase (it);
     return true;
+}
+
+// Notes still held on the computer keyboard (standalone) are released when the window loses the
+// keyboard or closes: their key-up would never arrive and they would sound until the app quits.
+void LowreyAudioProcessorEditor::releaseKeyboardNotes()
+{
+    for (auto& [code, note] : heldNotes) proc.queueUiNote (Engine::kUpper, note, false);
+    heldNotes.clear();
 }
 
 void LowreyAudioProcessorEditor::stepPreset (int delta)

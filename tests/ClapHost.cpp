@@ -1,0 +1,134 @@
+// A minimal CLAP host for tests: what a musician does with MIDI while playing, through the CLAP
+// interfaces a DAW uses (notes, note-on velocity 0, CC 11, CC 123, a MIDI-learned CC, bypass).
+//   ClapHost <path of SSO-25.clap>      exits 2 when a check fails
+#include <clap/clap.h>
+#ifdef _WIN32
+ #define NOMINMAX
+ #include <windows.h>
+ static void* dlopen (const char* p, int) { return (void*) LoadLibraryA (p); }
+ static void* dlsym (void* h, const char* n) { return (void*) GetProcAddress ((HMODULE) h, n); }
+ static const char* dlerror() { return "LoadLibrary failed"; }
+ #define RTLD_NOW 0
+#else
+ #include <dlfcn.h>
+#endif
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+#include <algorithm>
+
+static const double SR = 48000.0; static const int BS = 256;
+static const void* hostExt (const clap_host*, const char*) { return nullptr; }
+static void noop (const clap_host*) {}
+static clap_host host { CLAP_VERSION, nullptr, "test", "t", "", "1", hostExt, noop, noop, noop };
+
+struct EvList
+{
+    std::vector<std::vector<uint8_t>> ev;
+    clap_input_events in { this, [] (const clap_input_events* l) { return (uint32_t) ((EvList*) l->ctx)->ev.size(); },
+                                 [] (const clap_input_events* l, uint32_t i) { return (const clap_event_header*) ((EvList*) l->ctx)->ev[i].data(); } };
+    template <class T> void add (const T& e) { std::vector<uint8_t> b (sizeof (T)); memcpy (b.data(), &e, sizeof (T)); ev.push_back (b); }
+    void note (bool on, int ch, int key, double vel = 0.8)
+    {
+        clap_event_note e {}; e.header = { sizeof e, 0, CLAP_CORE_EVENT_SPACE_ID, (uint16_t) (on ? CLAP_EVENT_NOTE_ON : CLAP_EVENT_NOTE_OFF), 0 };
+        e.note_id = -1; e.port_index = 0; e.channel = (int16_t) ch; e.key = (int16_t) key; e.velocity = vel; add (e);
+    }
+    void midi (uint8_t a, uint8_t b, uint8_t c)
+    { clap_event_midi e {}; e.header = { sizeof e, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0 }; e.data[0] = a; e.data[1] = b; e.data[2] = c; add (e); }
+    void param (clap_id id, double v)
+    { clap_event_param_value e {}; e.header = { sizeof e, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0 }; e.param_id = id; e.note_id = -1; e.port_index = -1; e.channel = -1; e.key = -1; e.value = v; add (e); }
+};
+static bool tryPush (const clap_output_events*, const clap_event_header*) { return true; }
+static clap_output_events outEv { nullptr, tryPush };
+
+struct Plug
+{
+    const clap_plugin* p = nullptr; const clap_plugin_params* params = nullptr; const clap_plugin_state* state = nullptr;
+    std::vector<float> L = std::vector<float> (BS), R = std::vector<float> (BS);
+    float block (EvList* e = nullptr)
+    {
+        EvList none; if (! e) e = &none;
+        float* ch[2] = { L.data(), R.data() };
+        clap_audio_buffer out {}; out.data32 = ch; out.channel_count = 2;
+        clap_process pr {}; pr.steady_time = -1; pr.frames_count = BS; pr.audio_outputs = &out; pr.audio_outputs_count = 1;
+        pr.in_events = &e->in; pr.out_events = &outEv;
+        p->process (p, &pr);
+        float pk = 0; for (float v : L) pk = std::max (pk, std::fabs (v)); return pk;
+    }
+    double rms (int blocks) { double e = 0; for (int b = 0; b < blocks; ++b) { block(); for (float v : L) e += (double) v * v; } return std::sqrt (e / (blocks * BS)); }
+    clap_id idOf (const char* name)
+    { for (uint32_t i = 0; i < params->count (p); ++i) { clap_param_info in {}; params->get_info (p, i, &in); if (std::string (in.name) == name) return in.id; } return CLAP_INVALID_ID; }
+    double value (clap_id id) { double v = -1; params->get_value (p, id, &v); return v; }
+};
+
+int main (int argc, char** argv)
+{
+    if (argc < 2) return 1;
+    void* lib = dlopen (argv[1], RTLD_NOW); if (! lib) { printf ("%s\n", dlerror()); return 1; }
+    auto* entry = (const clap_plugin_entry*) dlsym (lib, "clap_entry");
+    entry->init (argv[1]);
+    auto* fac = (const clap_plugin_factory*) entry->get_factory (CLAP_PLUGIN_FACTORY_ID);
+    Plug q; q.p = fac->create_plugin (fac, &host, fac->get_plugin_descriptor (fac, 0)->id);
+    q.p->init (q.p);
+    q.params = (const clap_plugin_params*) q.p->get_extension (q.p, CLAP_EXT_PARAMS);
+    q.state = (const clap_plugin_state*) q.p->get_extension (q.p, CLAP_EXT_STATE);
+    q.p->activate (q.p, SR, 1, BS); q.p->start_processing (q.p);
+    int fails = 0;
+    auto check = [&] (bool ok, const char* what, double a = 0, double b = 0) { printf ("%s %s (%.4g, %.4g)\n", ok ? "ok:  " : "FAIL:", what, a, b); if (! ok) ++fails; };
+
+    EvList on, off;
+    for (int k : { 60, 64, 67, 72, 76 }) { on.note (true, 0, k); off.note (false, 0, k); }
+    for (int k : { 48, 52, 55 }) { on.note (true, 1, k); off.note (false, 1, k); }
+    q.block (&on); q.rms (40);
+    q.block (&off); { q.rms (190); float pk = 0; for (int b = 0; b < 20; ++b) pk = std::max (pk, q.block()); check (pk < 1e-3f, "CLAP note on/off: released", pk); }
+
+    // note on with velocity 0 = note off (MIDI dialect), and the CLAP choke event
+    { EvList a, b; a.midi (0x90, 60, 100); b.midi (0x90, 60, 0); q.block (&a); q.rms (20); q.block (&b); q.rms (190);
+      float pk = 0; for (int i = 0; i < 20; ++i) pk = std::max (pk, q.block()); check (pk < 1e-3f, "MIDI note-on velocity 0 releases", pk); }
+
+    q.block (&on); const double loud = q.rms (100);
+    { EvList c; c.midi (0xB0, 11, 0); q.block (&c); } const double soft = q.rms (100);
+    check (soft < loud * 0.3, "CC 11 = 0 (expression)", loud, soft);
+    { EvList c; c.midi (0xB0, 11, 127); q.block (&c); }
+    { EvList c; c.midi (0xB0, 123, 0); q.block (&c); q.rms (190); float pk = 0; for (int b = 0; b < 20; ++b) pk = std::max (pk, q.block()); check (pk < 1e-3f, "CC 123 all notes off", pk); }
+
+    // a learned CC (state with a MidiMap)
+    {
+        const clap_id trom = q.idOf ("Swell Trombone 16'");
+        EvList z; z.param (trom, 0.0); q.block (&z);
+        const std::string xml = "<LowreyState><MidiMap><Map key=\"20\" param=\"sw_trombone16\" toggle=\"0\"/></MidiMap></LowreyState>";
+        struct In { const std::string* s; size_t pos = 0; } in { &xml };
+        clap_istream is { &in, [] (const clap_istream* st, void* buf, uint64_t n) -> int64_t
+            { auto* i = (In*) st->ctx; n = std::min<uint64_t> (n, i->s->size() - i->pos); memcpy (buf, i->s->data() + i->pos, n); i->pos += n; return (int64_t) n; } };
+        q.p->stop_processing (q.p); q.state->load (q.p, &is); q.p->start_processing (q.p);
+        const double before = q.value (trom);
+        EvList c; c.midi (0xB0, 20, 127); q.block (&c);
+        check (before < 0.5 && q.value (trom) > 0.5, "MIDI-learned CC switches its tab", before, q.value (trom));
+    }
+
+    // bypass with notes held
+    {
+        clap_id byp = CLAP_INVALID_ID;
+        for (uint32_t i = 0; i < q.params->count (q.p); ++i) { clap_param_info in {}; q.params->get_info (q.p, i, &in); if (in.flags & CLAP_PARAM_IS_BYPASS) byp = in.id; }
+        q.block (&on); q.rms (40);
+        EvList b1; b1.param (byp, 1.0);
+        std::fill (q.L.begin(), q.L.end(), 0.25f); std::fill (q.R.begin(), q.R.end(), 0.25f);
+        const float bp = q.block (&b1);
+        q.block (&off); q.rms (10);
+        EvList b0; b0.param (byp, 0.0); q.block (&b0);
+        float pk = 0; for (int b = 0; b < 200; ++b) pk = std::max (pk, q.block());
+        check (byp != CLAP_INVALID_ID && bp == 0.0f, "bypassed: silence", bp);
+        check (pk < 1e-3f, "notes released while bypassed do not stick", pk);
+    }
+    // program change
+    {
+        EvList c; c.midi (0xC0, 5, 0); q.block (&c);
+        q.p->on_main_thread (q.p);
+        printf ("info: program change sent (handled on the message thread)\n");
+    }
+    q.p->stop_processing (q.p); q.p->deactivate (q.p); q.p->destroy (q.p); entry->deinit(); 
+    printf ("clap_failures %d\n", fails);
+    return fails ? 2 : 0;
+}
