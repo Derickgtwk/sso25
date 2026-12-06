@@ -284,8 +284,10 @@ com o novo.
     vai no fim da lista para os outros não mudarem de número. A introdução foi tocada por Paul
     McCartney num Lowrey DSO Heritage Deluxe; segundo Andy Babiuk (Beatles Gear), com as vozes
     harpsichord, vibraharp, guitar e "music box" juntas (Mal Evans e Neil Aspinall falam num som
-    "como uma celesta"). O Festival tem esses quatro efeitos; Melodia 8' na mão esquerda e Bourdon 16'
-    suave no pedal são escolha minha; o Leslie fica desligado (External), pedido do dono.
+    "como uma celesta"). Registração do dono (2026-12-06): dos efeitos só Harpsichord e Music Box,
+    mais Piccolo 2' e vibrato rápido e leve; no manual inferior Viola 8', Trombone 8', English Horn 8'
+    e Solo com Accomp (Soft). Bourdon 16' suave no pedal é escolha minha; o Leslie fica desligado
+    (External), pedido do dono.
 
 ## MIDI
 
