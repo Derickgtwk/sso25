@@ -1267,6 +1267,8 @@ void LowreyAudioProcessorEditor::buildTabs()
             t->onDrag = [this, raw] (const yup::MouseEvent& e)
             {
                 if (sweep < 0) return;
+                // a press whose release went to another window (the DAW) ends the sweep: moving the mouse later sets nothing
+                if (! yup::Desktop::getInstance()->isMouseButtonDown()) { sweep = -1; return; }
                 // The drag comes in the pressed tab's own coordinates. YUP's withRelativePositionTo()
                 // reads a position as window coordinates, so it used to land near the console's top
                 // left corner and switch Solo 16' (that tab) on or off. Tabs sit untransformed in
