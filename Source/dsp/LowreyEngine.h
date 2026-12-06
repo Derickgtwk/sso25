@@ -172,6 +172,10 @@ public:
         brillianceLP.reset(); bassLP.reset(); dcHP.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
         cleanMix = settings.clean ? 1.0f : 0.0f;
+        swellGain = (settings.swellVolFull ? 1.0f : 0.6f) * (settings.organVolSolo ? 1.0f : 0.7f);
+        greatGain = (settings.greatVolFull ? 1.0f : 0.6f) * (settings.organVolSolo ? 1.0f : 0.7f);
+        masterGain = settings.master;
+        pedLevelGain = kPedLevels[std::clamp (settings.pedLevel, 0, 2)];
         expression = expressionTarget;
         firingDirty = true;
     }
@@ -389,10 +393,13 @@ public:
             const float pedalOut = renderPedal (pedSusDecay);
 
             // ---------------- volume tabs, Brilliance, expression shoe, power amp
+            // The volume tabs and the master glide to their new gain (4 ms) instead of stepping, so
+            // switching them, automating the master or moving it from a MIDI knob does not click.
             const float organVol = settings.organVolSolo ? 1.0f : 0.7f;
-            float x = upperOut * (settings.swellVolFull ? 1.0f : 0.6f) * organVol
-                    + lowerOut * (settings.greatVolFull ? 1.0f : 0.6f) * organVol
-                    + pedalOut;
+            swellGain += ((settings.swellVolFull ? 1.0f : 0.6f) * organVol - swellGain) * cSmooth;
+            greatGain += ((settings.greatVolFull ? 1.0f : 0.6f) * organVol - greatGain) * cSmooth;
+            masterGain += (settings.master - masterGain) * cSmooth;
+            float x = upperOut * swellGain + lowerOut * greatGain + pedalOut;
 
             brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
             const float dark = brillianceLP.lp (x);
@@ -409,7 +416,7 @@ public:
             cleanMix += ((settings.clean ? 1.0f : 0.0f) - cleanMix) * cSlow;
             const float sat = std::tanh (x * 1.3f) * (1.0f / 1.3f);
             x = sat + (x - sat) * cleanMix;
-            out[n] = x * settings.master;
+            out[n] = x * masterGain;
         }
     }
 
@@ -728,7 +735,8 @@ private:
         else if (pedLit && settings.pedSustOn) { pedEnv *= pedSusDecay; if (pedEnv < 0.05f) pedLit = false; }
         else { pedLit = false; pedEnv -= pedEnv * cPedRel; }
 
-        if (pedTone < 0 || pedEnv < 1.0e-5f || (! settings.pedBourdon && ! settings.pedStringBass))
+        // (with both pedal tabs off the filters still run, so the last note dies away without a click)
+        if (pedTone < 0 || pedEnv < 1.0e-5f)
         {
             // keep the filters ticking towards silence
             pedBourdonLP2.lp (pedBourdonLP1.lp (0.0f));
@@ -749,8 +757,8 @@ private:
         const float sIn = settings.pedStringBass ? (s8 + 0.5f * s4) * pedEnv : 0.0f;
         y += pedStringLP.lp (sIn) * 0.55f;
 
-        static constexpr float levels[3] = { 0.45f, 0.7f, 1.0f };
-        return pedHP.hp (y) * 0.5f * levels[std::clamp (settings.pedLevel, 0, 2)];
+        pedLevelGain += (kPedLevels[std::clamp (settings.pedLevel, 0, 2)] - pedLevelGain) * cSmooth;
+        return pedHP.hp (y) * 0.5f * pedLevelGain;
     }
 
     struct KeyMapTable
@@ -801,6 +809,8 @@ private:
     OnePole brillianceLP, bassLP, dcHP;
     float brillianceMix = 0.0f;
     float cleanMix = 0.0f;
+    float swellGain = 1.0f, greatGain = 1.0f, masterGain = 0.7f, pedLevelGain = 0.7f; // smoothed volume tabs and master
+    static constexpr float kPedLevels[3] = { 0.45f, 0.7f, 1.0f }; // Pedal Volume Soft / Med. / Full
     float expression = 1.0f, expressionTarget = 1.0f;
 
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;

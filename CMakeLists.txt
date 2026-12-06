@@ -110,6 +110,47 @@ if (NOT sso25_vst3w_src MATCHES "SSO25_JUCE_CLASS_IDS")
     file (WRITE "${sso25_vst3w}" "${sso25_vst3w_src}")
 endif()
 
+# VST3: MIDI controllers (CC 11 expression, CC 64 glide, MIDI learn, all notes off). VST3 hosts send
+# them only to the parameters a plugin names in IMidiMapping, and YUP names none, so they never
+# arrived. cmake/sso25_vst3_midi_cc.inl gives each controller a hidden parameter, as JUCE did in
+# 1.0.0, and turns its changes back into MIDI messages.
+if (NOT sso25_vst3w_src MATCHES "SSO25_MIDI_CC")
+    set (sso25_cc_anchors
+        "class AudioPluginControllerVST3\n    : public Vst::EditController"
+        "                                                    Vst::ParamID& id) override\n    {\n"
+        "            Vst::kRootUnitId,\n            nullptr);\n    }\n\n    // Exposes the processor presets"
+        "        // --- Process Parameters ---\n"
+        "                    const auto parameter = processor->getParameterByHostID (static_cast<uint32> (tag));\n"
+        "        midiBuffer.clear();\n        noteExpressions.clear();\n")
+    foreach (sso25_anchor IN LISTS sso25_cc_anchors)
+        string (FIND "${sso25_vst3w_src}" "${sso25_anchor}" sso25_at)
+        if (sso25_at EQUAL -1)
+            message (FATAL_ERROR "SSO-25: the YUP VST3 wrapper changed, the MIDI controller patch could not be applied (${sso25_anchor})")
+        endif()
+    endforeach()
+    string (REPLACE "class AudioPluginControllerVST3\n    : public Vst::EditController"
+        "#include \"${CMAKE_CURRENT_LIST_DIR}/cmake/sso25_vst3_midi_cc.inl\" // SSO25_MIDI_CC\n\nclass AudioPluginControllerVST3\n    : public Vst::EditController"
+        sso25_vst3w_src "${sso25_vst3w_src}")
+    string (REPLACE "                                                    Vst::ParamID& id) override\n    {\n"
+        "                                                    Vst::ParamID& id) override\n    {\n        if (sso25_midi_cc::paramFor (busIndex, channel, midiControllerNumber, id))\n            return kResultTrue;\n"
+        sso25_vst3w_src "${sso25_vst3w_src}")
+    # after the Bypass parameter (the last of setupParameters(); SSO-25 does not own its bypass)
+    string (REPLACE "            Vst::kRootUnitId,\n            nullptr);\n    }\n\n    // Exposes the processor presets"
+        "            Vst::kRootUnitId,\n            nullptr);\n\n        sso25_midi_cc::addParameters (parameters);\n    }\n\n    // Exposes the processor presets"
+        sso25_vst3w_src "${sso25_vst3w_src}")
+    # the controllers become MIDI before the note events are read, so the buffer is cleared first
+    string (REPLACE "        midiBuffer.clear();\n        noteExpressions.clear();\n"
+        "        noteExpressions.clear();\n"
+        sso25_vst3w_src "${sso25_vst3w_src}")
+    string (REPLACE "        // --- Process Parameters ---\n"
+        "        midiBuffer.clear();\n\n        // --- Process Parameters ---\n"
+        sso25_vst3w_src "${sso25_vst3w_src}")
+    string (REPLACE "                    const auto parameter = processor->getParameterByHostID (static_cast<uint32> (tag));\n"
+        "                    if (sso25_midi_cc::isCcParam (tag))\n                    {\n                        sso25_midi_cc::addToMidi (*queue, tag, lastSampleOffset, midiBuffer);\n                        continue;\n                    }\n\n                    const auto parameter = processor->getParameterByHostID (static_cast<uint32> (tag));\n"
+        sso25_vst3w_src "${sso25_vst3w_src}")
+    file (WRITE "${sso25_vst3w}" "${sso25_vst3w_src}")
+endif()
+
 # The panel lettering (Liberation, SIL Open Font License: Resources/fonts/OFL.txt)
 yup_add_embedded_binary_resources (sso25_assets
     OUT_DIR assets

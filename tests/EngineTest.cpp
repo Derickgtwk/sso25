@@ -494,6 +494,39 @@ int main (int argc, char** argv)
         CHECK (peakSat < 1.0 / 1.3 + 1.0e-4 && peakClean > peakSat * 1.1, "the saturation limits the peak; Clean does not");
     }
 
+    // ------------------------------------------------ switches that change a gain while notes sound
+    // The volume tabs, Pedal Volume, the pedal tabs and the master (automation, a MIDI knob) must not
+    // click: the peak of the second difference right after the switch stays below the steady one.
+    {
+        auto d2peak = [] (const std::vector<float>& x, size_t a, size_t b)
+        { double m = 0; for (size_t i = std::max<size_t> (a, 2); i < b && i < x.size(); ++i) m = std::max (m, (double) std::fabs (x[i] - 2 * x[i - 1] + x[i - 2])); return m; };
+        struct Sw { const char* name; void (*f) (Settings&); };
+        const Sw sws[] = {
+            { "Master 0.7 -> 0.35", [] (Settings& s) { s.master = 0.35f; } },
+            { "Swell Vol Full -> Soft", [] (Settings& s) { s.swellVolFull = false; } },
+            { "Great Vol Full -> Soft", [] (Settings& s) { s.greatVolFull = false; } },
+            { "Organ Vol Solo -> Ens.", [] (Settings& s) { s.organVolSolo = false; } },
+            { "Pedal Volume Med -> Full", [] (Settings& s) { s.pedLevel = 2; } },
+            { "Pedal Bourdon off (the only pedal tab)", [] (Settings& s) { s.pedBourdon = false; } },
+        };
+        for (const auto& sw : sws)
+        {
+            Engine e; e.prepare (SR);
+            Settings s; s.voice[1] = s.voice[5] = s.voice[12] = 1.0f; s.voice[kVoiceGreatBase + 1] = 1.0f; s.pedBourdon = true;
+            e.setSettings (s); e.setExpression (1.0f);
+            for (int k : { 12, 16, 19, 24 }) e.noteOn (Engine::kUpper, k);
+            for (int k : { 0, 4, 7 }) e.noteOn (Engine::kLower, k);
+            e.noteOn (Engine::kPedal, 0);
+            std::vector<float> x ((size_t) SR);
+            const size_t at = (size_t) (0.7 * SR) + 37;
+            e.render (x.data(), (int) at);
+            sw.f (s); e.setSettings (s);
+            e.render (x.data() + at, (int) (x.size() - at));
+            const double ratio = d2peak (x, at, at + 96) / d2peak (x, at - (size_t) (0.3 * SR), at);
+            CHECK (ratio < 1.0, "%s while playing: no click (step %.2fx the steady peak)", sw.name, ratio);
+        }
+    }
+
     // ------------------------------------------------ full polyphony cost
     {
         Engine e; e.prepare (SR);

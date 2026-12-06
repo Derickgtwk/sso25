@@ -115,7 +115,7 @@ jobs:
             dumpbin=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -find '**/Hostx64/x64/dumpbin.exe' | head -1 | tr -d '\r')
             "$dumpbin" -nologo -dependents "$mod" || true
           fi
-          for mode in params load play state stress; do echo "== $mode"; "$host" "$mod" $mode; done
+          for mode in params load play state stress midi; do echo "== $mode"; "$host" "$mod" $mode; done
           if [[ "${{ matrix.name }}" == windows ]]; then
             echo "== editor"; "$host" "$mod" editor 12
             echo "== shaders, first start"; rm -rf "$LOCALAPPDATA/SSO-25/ShaderCache"

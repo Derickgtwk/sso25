@@ -1,6 +1,6 @@
 // A minimal VST3 host for tests: load, play, change registration, recall state, close.
 //   Vst3Host <module binary> <mode> ...   (the binary inside the .vst3 bundle)
-//   modes: params | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize
+//   modes: params | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize | midi
 #include "pluginterfaces/base/ipluginbase.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
@@ -38,7 +38,7 @@ using namespace Steinberg::Vst;
 namespace Steinberg { namespace Vst {
 DEF_CLASS_IID (IComponent) DEF_CLASS_IID (IAudioProcessor) DEF_CLASS_IID (IEditController) DEF_CLASS_IID (IHostApplication)
 DEF_CLASS_IID (IEventList) DEF_CLASS_IID (IParameterChanges) DEF_CLASS_IID (IParamValueQueue) DEF_CLASS_IID (IComponentHandler)
-DEF_CLASS_IID (IConnectionPoint) DEF_CLASS_IID (IMessage) DEF_CLASS_IID (IAttributeList)
+DEF_CLASS_IID (IConnectionPoint) DEF_CLASS_IID (IMessage) DEF_CLASS_IID (IAttributeList) DEF_CLASS_IID (IMidiMapping)
 }
 DEF_CLASS_IID (IPlugView) DEF_CLASS_IID (IPlugFrame) DEF_CLASS_IID (IPluginBase) DEF_CLASS_IID (IPluginFactory) DEF_CLASS_IID (IBStream) DEF_CLASS_IID (FUnknown)
 }
@@ -633,10 +633,87 @@ int main (int argc, char** argv)
         p.close();
         return 0;
     }
+    if (mode == "midi")
+    {
+        // What a musician does with MIDI while playing, through the VST3 interfaces a DAW uses.
+        // VST3 hosts send MIDI controllers only as changes of the parameter IMidiMapping names.
+        int fails = 0;
+        auto check = [&fails] (bool ok, const char* what, double a = 0, double b = 0)
+        { printf ("%s %s (%.4g, %.4g)\n", ok ? "ok:  " : "FAIL:", what, a, b); if (! ok) ++fails; };
+        auto ids = p.params();
+        auto idOf = [&ids] (const std::string& title) { for (auto& [id, t] : ids) if (t == title) return (int64) id; return (int64) -1; };
+        IMidiMapping* mm = nullptr;
+        if (p.ctrl) p.ctrl->queryInterface (IMidiMapping::iid, (void**) &mm);
+        auto ccParam = [mm] (int channel, int cc) -> int64
+        { ParamID id = 0; return mm != nullptr && mm->getMidiControllerAssignment (0, (int16) channel, (CtrlNumber) cc, id) == kResultTrue ? (int64) id : -1; };
+        auto sendCc = [&] (int channel, int cc, int value)
+        {
+            const int64 id = ccParam (channel, cc);
+            Changes c; if (id >= 0) c.q.emplace_back ((ParamID) id, value / 127.0);
+            return p.block (nullptr, &c);
+        };
+        auto rmsOver = [&p] (int blocks)
+        { double e = 0; for (int b = 0; b < blocks; ++b) { p.block(); for (float v : p.L) e += (double) v * v; } return std::sqrt (e / (blocks * BS)); };
+
+        check (ccParam (0, 11) >= 0 && ccParam (0, 64) >= 0 && ccParam (15, 123) >= 0, "IMidiMapping maps CC 11, CC 64 and CC 123 (all notes off)");
+
+        // expression pedal (CC 11) on a held chord (Init registration)
+        Events on; chord (on, true); Events off; chord (off, false);
+        p.block (&on);
+        const double loud = rmsOver (100);
+        sendCc (0, 11, 0);
+        const double soft = rmsOver (100);
+        check (soft < loud * 0.3, "CC 11 = 0 turns the organ down (rms before, after)", loud, soft);
+        sendCc (0, 11, 127);
+
+        // a learned controller: CC 20 on channel 1 switches Swell Trombone 16'
+        {
+            const char* xml = "<LowreyState><MidiMap><Map key=\"20\" param=\"sw_trombone16\" toggle=\"0\"/></MidiMap></LowreyState>";
+            Stream st; st.d.assign (xml, xml + strlen (xml));
+            p.comp->setState (&st);
+            if (p.ctrl) { st.pos = 0; p.ctrl->setComponentState (&st); }
+            const int64 trom = idOf ("Swell Trombone 16'");
+            Changes tromOff; if (trom >= 0) tromOff.q.emplace_back ((ParamID) trom, 0.0);
+            p.block (nullptr, &tromOff);
+            const double before = trom >= 0 && p.ctrl ? p.ctrl->getParamNormalized ((ParamID) trom) : -1;
+            sendCc (0, 20, 127);
+            const double after = trom >= 0 && p.ctrl ? p.ctrl->getParamNormalized ((ParamID) trom) : -1;
+            check (before < 0.5 && after > 0.5, "a MIDI-learned CC switches its tab (value before, after)", before, after);
+        }
+
+        // panic: CC 123 releases held notes
+        {
+            p.block (&on);
+            rmsOver (40);
+            sendCc (0, 123, 0);
+            const double rest = rmsOver (190);   // about 1 s (the default sustain is short)
+            float peak = 0; for (int b = 0; b < 20; ++b) peak = std::max (peak, p.block());
+            check (peak < 1.0e-3f, "CC 123 (all notes off) silences held notes (peak after 1 s)", peak, rest);
+        }
+
+        // bypass with notes held: the output must be silent, and a note released while bypassed must not stick
+        {
+            const int64 bypass = idOf ("Bypass");
+            p.block (&on); rmsOver (40);
+            Changes byOn; if (bypass >= 0) byOn.q.emplace_back ((ParamID) bypass, 1.0);
+            std::fill (p.L.begin(), p.L.end(), 0.25f); std::fill (p.R.begin(), p.R.end(), 0.25f); // what the host's buffer held
+            const float bypassedPeak = p.block (nullptr, &byOn);
+            p.block (&off);                       // the keys are released while bypassed
+            for (int b = 0; b < 10; ++b) p.block();
+            Changes byOff; if (bypass >= 0) byOff.q.emplace_back ((ParamID) bypass, 0.0);
+            p.block (nullptr, &byOff);
+            float peak = 0; for (int b = 0; b < 200; ++b) peak = std::max (peak, p.block());
+            check (bypass >= 0 && bypassedPeak == 0.0f, "bypassed, the instrument outputs silence (not the host's buffer)", bypassedPeak);
+            check (peak < 1.0e-3f, "notes released while bypassed do not stick afterwards (peak)", peak);
+        }
+        p.close();
+        printf ("midi_failures %d\n", fails);
+        return fails == 0 ? 0 : 2;
+    }
     if (mode == "stress")
     {
         // rapid changes while playing: random tabs every block, notes on and off, 60 s of audio
-        Events on; chord (on, true); Events off; chord (off, true);
+        Events on; chord (on, true); Events off; chord (off, false);
         auto ids = p.params();
         // only the organ's own parameters (drop the hosts' MIDI CC mappings, bypass, program)
         for (size_t i = 0; i < ids.size(); ++i) if (ids[i].second == "Clean (no saturation)") { ids.resize (i + 1); break; }
