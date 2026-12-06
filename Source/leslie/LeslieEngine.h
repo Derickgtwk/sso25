@@ -6,9 +6,12 @@
 // channels are the organ's output, bit for bit.
 //
 // What the manuals say (service manual pp. 320-324, Dwg. 7/7A/7B; owner's manual p. 3):
-//  - the Leslie amplifier feeds a 12" stationary woofer and a rotating midrange driver through a
-//    crossover ("a 10" Leslie rotatable midrange driver"; the units the owner has seen carry an
-//    8" Jensen C8R). No horn, no bass rotor: in use it behaves like a Leslie 16.
+//  - the Leslie amplifier feeds a stationary speaker and a rotating midrange driver through a
+//    crossover. The Festival manual mostly says 12" stationary + 10" Leslie; the Heritage (DSO)
+//    Dwg. 7B, its text and the Festival manual once say 10" stationary + 8" Leslie, and the units
+//    the owner has seen carry an 8" Jensen C8R: 10" + 8" here. The Leslie 10L-2S: the 8" stays
+//    still and fires into a belt-driven rotor (curved baffle). No horn, no bass rotor: in use it
+//    behaves like a Leslie 16.
 //  - two AC motors: the slow one (chorus) and the fast one (tremolo). LESLIE TREM picks the fast.
 //  - LESLIE INT./EXT. sends the Leslie signal to the socket of an external Leslie cabinet instead
 //    of the built-in speakers. Here External means: the organ's output without this engine.

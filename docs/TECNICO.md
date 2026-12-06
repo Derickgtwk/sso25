@@ -103,20 +103,22 @@ com o novo.
 
 - Leslie embutido (Leslie Trem e Leslie Int./Ext.). É um motor separado do órgão, na pasta
   `Source/leslie/` (pedido do dono): `LeslieEngine.h` (rotor, console, microfones),
-  `LeslieSpeakers.h` (C8R, P12Q, divisor) e `LeslieFilters.h` (filtros próprios). Ele lê a saída mono
+  `LeslieSpeakers.h` (C8R, 10" parado, divisor) e `LeslieFilters.h` (filtros próprios). Ele lê a saída mono
   do órgão e escreve esquerda/direita; não usa nada de `Source/dsp` e o órgão não usa nada dele. Em
   External a saída é a do órgão, bit a bit. Do manual de
-  serviço (pp. 318-324, Dwg. 7/7A/7B) e do manual do dono: o amplificador Leslie alimenta um woofer
-  fixo de 12" e um médio giratório ("10" Leslie rotatable midrange driver"; as unidades vistas têm
-  um Jensen C8R de 8") por um divisor de frequências; dois motores, o lento (chorus) e o rápido
+  serviço (pp. 318-324, Dwg. 7/7A/7B) e do manual do dono: o amplificador Leslie alimenta um falante
+  parado e um médio giratório por um divisor de frequências. O manual do Festival quase sempre diz
+  12" parado + 10" Leslie, mas o Heritage (DSO, Dwg. 7B e o texto), uma passagem do próprio manual
+  do Festival e as unidades vistas (Jensen C8R) dão 10" parado + 8" Leslie: o plugin segue estes; dois motores, o lento (chorus) e o rápido
   (Leslie Trem On); Leslie Int./Ext. em External manda o sinal Leslie para a tomada do gabinete
   externo. Interpretação: no plugin só existem esses dois tabs (pedido do dono, 2026-12-05), então
   o órgão inteiro vai para o Leslie (não há Main/Leslie Swell e Great nem Add Main to Leslie), e
   Leslie Trem Off é o motor lento (no órgão o lento só gira com Main Chorus Reverb ligado). External
   = a saída sem o alto-falante, igual à da 1.1.0. Escolhidos de ouvido, no jeito de um Leslie 16
-  (um só rotor para médios e agudos, sem corneta, graves parados): divisor em 200 Hz (Linkwitz-Riley de 4 polos: o
-  woofer parado fica só com o grave de verdade e quase todo o som gira; com 700 Hz o rotor e o woofer se
-  sobrepunham e a interferência entre os dois apagava a variação de volume); velocidades e partida do Leslie 16 / Fender Vibratone (sem dados do 10L-2S, a unidade
+  (um só rotor para médios e agudos, sem corneta, graves parados): divisor do Dwg. 7B do Heritage: em série, 50 µF
+  sobre o 10" (5 Ω) e a bobina P-8721 sobre o 8", 1ª ordem em ~640 Hz (a bobina não tem valor
+  impresso; 2 mH, o valor que dá os mesmos 640 Hz com o 8" de 8 Ω do par principal 12" + 8", que
+  usa as mesmas peças). Até 2026-12-06 era um LR4 em 200 Hz, palpite meu; velocidades e partida do Leslie 16 / Fender Vibratone (sem dados do 10L-2S, a unidade
   do Festival): ~40 e ~340 rpm, que o dono, depois de testar o plugin, subiu para 360 rpm (6 Hz) no rápido e ~42 rpm no lento, na mesma proporção; a frenagem do rápido ao lento leva 6-8 s como no Leslie 16 (constante de 2,5 s), e a
   aceleração do lento ao rápido assenta em ~1,5 s (constante de 0,5 s, pedido do dono);
   raio 16 cm (Doppler de uns ±30 centésimos no rápido); microfones a 75 cm do eixo, em campo próximo:
@@ -141,10 +143,10 @@ com o novo.
   os agudos caem a partir de ~4 kHz (2 polos em 4,2 kHz, mais um em 5,5 kHz; o dono achou o 8" aberto
   demais para um falante dentro de um rotor), cavidade do tambor em ~700 Hz, o cone carregado pelo
   tambor fechado (+1,5 dB perto de 420 Hz, um pouco "caixa"), e com a janela virada para longe só a
-  irradiação lateral do cone (um cone de 8" já é direcional acima de ~660 Hz), escura (1,2 kHz). Woofer de 12": Jensen P12Q (pesquisa do dono; dados publicados: fs 90 Hz, Qts 2,03), no
-  console de fundo aberto, sem caixa que o amorteça: corte ressonante de 2 polos em 90 Hz com Q 1,5
-  (uns +3,5 dB em 90 Hz; o Dó grave da pedaleira, 32,7 Hz, sai uns 17 dB mais baixo, e o grave da
-  pedaleira se ouve pelos harmônicos, como no console) e o limite do cone em 4 kHz. São curvas minhas a partir desses dados, não medições de um Festival.
+  irradiação lateral do cone (um cone de 8" já é direcional acima de ~660 Hz), escura (1,2 kHz). Falante parado de 10" (P-6807, 5 Ω; o
+  desenho não dá o fabricante; antes era um 12" Jensen P12Q), no console de fundo aberto: corte
+  ressonante de 2 polos em ~100 Hz com Q 1,2 (estimativa minha; o Dó grave da pedaleira, 32,7 Hz,
+  sai uns 19 dB mais baixo, e o grave da pedaleira se ouve pelos harmônicos) e o limite do cone em 4 kHz. São curvas minhas a partir desses dados, não medições de um Festival.
 - Amplificador de potência e saída externa: pelo manual de serviço (p. 321-322, item II.A e III.B),
   o sinal Leslie passa pelo amplificador Leslie (12AX7 + par de 7591 em push-pull) e só depois, já
   na saída do transformador, chega ao Sw. 6, que escolhe entre o alto-falante embutido e o pino 6
@@ -155,8 +157,10 @@ com o novo.
 - O amplificador de potência (`Source/dsp/PowerAmp.h`, desde a 1.2.0; antes era um tanh genérico):
   par de 7591 em push-pull, polarização de -19 V (manual) e corte perto de -33 V (7591 com ~390 V
   de placa), corrente de cada válvula na potência 3/2 da grade, a grade não passa de 0 V (é onde
-  satura), realimentação negativa de 12 dB do secundário do transformador (o manual cita a
-  realimentação, mas não a quantidade) resolvida exatamente numa tabela, e queda do B+ do dobrador
+  satura), realimentação negativa de ~20 dB do secundário do transformador (a quantidade não vem
+  impressa; calculada do Dwg. 7A do Heritage: 18K com 82 pF do secundário direto no catodo sem
+  desacoplamento da 12AX7, placa de 220K, cathodyne, 7591 levadas à potência máxima com mais ou
+  menos a tensão de polarização: ganho de malha ~10. Até 2026-12-06 era 12 dB, palpite meu) resolvida exatamente numa tabela, e queda do B+ do dobrador
   de tensão (até 8%, desce em 10 ms e volta em 200 ms). Ganho 1 para sinal pequeno e o mesmo teto
   do tanh antigo. Diferença para a 1.1: registros fracos quase iguais (diferença a -45 dB);
   registros cheios ficam mais limpos até perto do teto e uns 1 dB mais altos, e o corte no teto é

@@ -7,12 +7,13 @@ dos anos 60 de dois teclados e pedaleira.
   como na fileira STEREO do Festival:
   - LESLIE **Internal** toca pelo alto-falante giratório do próprio órgão: um rotor só para médios
     e agudos, com o grave parado num woofer, no jeito de um Leslie 16. O som dos falantes também
-    está lá: o Jensen C8R de 8" no rotor e um Jensen P12Q de 12" no console de fundo aberto. **External** tira esse
+    está lá: o Jensen C8R de 8" no rotor e um 10" parado no console de fundo aberto, com o divisor
+    de frequências do esquema do Heritage. **External** tira esse
     alto-falante, para você usar o seu Leslie (plugin ou gabinete de verdade).
   - LESLIE TREM **Off** gira devagar (chorus), **On** gira rápido (tremolo), com o tempo de
     partida e de parada do rotor.
 - **Amplificador de potência modelado**: o par de válvulas 7591 em push-pull com realimentação
-  negativa, como no esquema do Festival, no lugar da saturação genérica. Fica limpo até perto do
+  negativa (cerca de 20 dB, calculada do esquema do Heritage), no lugar da saturação genérica. Fica limpo até perto do
   máximo e então corta, e a fonte cede um pouco quando você toca forte. Registros cheios soam um
   pouco mais limpos e cerca de 1 dB mais altos que na 1.1.
 - **Ataque lento mais rápido**, com os valores do esquema do Heritage (Dwg. 6A): a nota cresce em

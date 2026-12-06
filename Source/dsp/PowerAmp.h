@@ -12,8 +12,11 @@
 //    on large swings, which leaves a little crossover bend).
 //  - the driver cannot take a grid above 0 V (grid current): g is held softly below 1. That is
 //    where the amp clips.
-//  - negative feedback: 12 dB around the whole amp (the manual does not print the amount; organ
-//    amps of the time used 10-20 dB). It straightens the curve until close to clipping, then the
+//  - negative feedback: about 20 dB around the whole amp. The amount is not printed; it is worked
+//    out from the Heritage (DSO) Dwg. 7A: 18K (with 82 pF) from the secondary straight into the
+//    unbypassed cathode of the 12AX7 voltage amplifier (220K plate load, no other cathode resistor),
+//    cathodyne, 7591 driven to full power with about its bias: loop gain about 10. (12 dB, my
+//    guess, until 2026-12-06.) It straightens the curve until close to clipping, then the
 //    knee is short: clean, then flat. Solved exactly into a table (the loop has no memory).
 //  - supply sag: hard playing pulls the doubler's B+ down, which lowers the ceiling by up to 8%
 //    (fast to drop, slow to recover).
@@ -31,7 +34,7 @@ class PowerAmp
 public:
     static constexpr double kCutoff   = 0.75;  // tube cut-off below the bias point, in units of the bias
     static constexpr double kGridKnee = 0.8;   // the grid starts drawing current here (1 = 0 V)
-    static constexpr double kFeedback = 3.0;   // loop gain A*beta*f'(0): 12 dB of feedback
+    static constexpr double kFeedback = 10.0;  // loop gain A*beta*f'(0): ~21 dB of feedback (DSO Dwg. 7A)
     static constexpr float  kCeiling  = 1.0f / 1.3f;
     static constexpr float  kSag      = 0.08f;
 
