@@ -53,9 +53,11 @@ com o novo.
       buss e duas barras (C1..E2 e F2..C6), cada uma por 10K. Cada tecla tem o capacitor de sustain
       (.22 MFD) atrás do contato: ao tocar, ele divide carga com a barra e puxa um pouco de corrente,
       então as notas presas dão uma pequena baixa quando outra tecla entra;
-    - Attack Slow: o pulso da nova tecla (pino 9 do pac) passa pelo diodo para a grade do V67A
-      (.022 µF e 5.6M, 123 ms). O tubo conduz e derruba todo o barramento pelo 330K, que sobe de
-      novo conforme a grade descarrega. Isso vale para todas as teclas presas, como diz o manual;
+    - Attack Slow (circuito do Heritage DSO, Dwg. 6A, a partir do serial 381200; o Festival e o
+      Heritage antigo usam 330K e grade a ~-4 V): o pulso da nova tecla (pino 9 do pac) passa pelo
+      diodo para a grade do V55B (.022 µF e 5.6M, 123 ms), que repousa a -7,3 V (divisor 1M/390K
+      do -26 V de bias, catodo aterrado). O tubo conduz e derruba todo o barramento pelo 82K, que
+      sobe de novo conforme a grade descarrega (subida de ~85 ms, como na gravação do Heritage). Isso vale para todas as teclas presas, como diz o manual;
     - cada ponto: linha da tecla, pac 270K/.01 µF (2,7 ms) e neons. O tom só passa acima da tensão
       em que o neon deixa de passar tom (7% da linha, medido em gravações de um órgão real), o que
       dá a subida macia do Attack Normal e o fim do Sustain: o tom cai junto com a tensão e só nos

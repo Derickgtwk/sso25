@@ -443,9 +443,10 @@ int main (int argc, char** argv)
         // the attack tube makes a new note grow from nothing
         Settings slow; slow.attackSlow = true;
         const std::vector<Step> one { { 0.0, 40, true } };
-        const double a10 = levelAt (slow, one, 40, 0.010), a150 = levelAt (slow, one, 40, 0.15), a500 = levelAt (slow, one, 40, 0.5);
-        std::printf ("info: Slow attack, one note: %.1f dB at 10 ms, %.1f dB at 150 ms, %.1f dB at 500 ms\n", dB (a10), dB (a150), dB (a500));
-        CHECK (a10 < 0.05 && a150 > 0.2 && a150 < 0.8 && a500 > 0.8, "Slow attack swells a new note in over a few tenths of a second");
+        // Heritage Dwg. 6A values (82K, grid back to -7.3 V): about 0.1 s, as in the Heritage demo recording
+        const double a10 = levelAt (slow, one, 40, 0.010), a50 = levelAt (slow, one, 40, 0.05), a150 = levelAt (slow, one, 40, 0.15);
+        std::printf ("info: Slow attack, one note: %.1f dB at 10 ms, %.1f dB at 50 ms, %.1f dB at 150 ms\n", dB (a10), dB (a50), dB (a150));
+        CHECK (a10 < 0.35 && a50 > 0.1 && a50 < 0.8 && a150 > 0.9, "Slow attack swells a new note in over about 0.1 s");
         const double n10 = levelAt (Settings {}, one, 40, 0.010);
         CHECK (n10 > 0.85, "Normal attack is full within 10 ms (%.2f)", n10);
 

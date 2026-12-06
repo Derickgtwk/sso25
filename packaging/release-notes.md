@@ -15,6 +15,9 @@ dos anos 60 de dois teclados e pedaleira.
   negativa, como no esquema do Festival, no lugar da saturação genérica. Fica limpo até perto do
   máximo e então corta, e a fonte cede um pouco quando você toca forte. Registros cheios soam um
   pouco mais limpos e cerca de 1 dB mais altos que na 1.1.
+- **Ataque lento mais rápido**, com os valores do esquema do Heritage (Dwg. 6A): a nota cresce em
+  cerca de 0,1 s, como numa gravação de demonstração do Heritage, em vez de 0,2 s. Cada tecla nova
+  ainda faz o acorde segurado baixar e voltar, como diz o manual, só que menos fundo.
 - **CLEAN | DRIVE**, um fader só no lugar do botão CLEAN: no extremo esquerdo o amplificador não satura
   (o antigo CLEAN); logo depois da marca é o amplificador normal (o padrão), e daí para a direita ele
   distorce cada vez mais, antes do Leslie, como no órgão. Projetos com CLEAN ligado abrem com o fader

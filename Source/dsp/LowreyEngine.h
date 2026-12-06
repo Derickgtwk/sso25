@@ -626,16 +626,17 @@ private:
 
     // The upper 8'-4'-2' key buss (Dwg. 6; service text pp. 311 and 315). B+ (330 V) reaches the
     // plate of the cancel/trem tube V69B through 22K with 2 MFD across it. With Manual Attack on
-    // Normal that plate feeds the buss directly; on Slow it goes through 330K, and the attack tube
-    // V67A, whose plate sits on the buss, conducts for a moment after every new key and pulls the
+    // Normal that plate feeds the buss directly; on Slow it goes through 82K (Heritage Dwg. 6A; 330K
+    // on the Festival and early Heritage), and the attack tube V55B (V67A on the Festival), whose plate sits on the buss, conducts for a moment after every new key and pulls the
     // buss down. The buss reaches the key bars C1..E2 and F2..C6 through 10K each, and every key
     // held down puts its line, with its sustain capacitor, on its bar. Units: voltages relative to
     // B+, resistances in megohms, capacitances in microfarads, so R x C is in seconds.
     void tickFiringSupply (float keyCap) noexcept
     {
-        // attack tube: the pulse through the 2E4 charges the .022 until the grid passes the cathode
-        // (+4 V) and grid current clamps it; the .022 then discharges through 5.6M back towards
-        // ground, below cutoff. Koren's 12AX7 model.
+        // attack tube (Heritage DSO Dwg. 6A, from serial 381200): the pulse through the 2E4 charges
+        // the .022 until the grid passes the grounded cathode and grid current clamps it; the .022
+        // then discharges through 5.6M back to the -7.3 V the 1M/390K divider takes from the -26 V
+        // attack bias, well below cutoff. Koren's 12AX7 model.
         attackGrid *= cGrid;
         const float va = std::max (1.0f, kBPlusVolts * bussV);
         const float vg = -kCathodeVolts + (kCathodeVolts + kGridPeakVolts) * attackGrid;
@@ -676,7 +677,7 @@ private:
     static constexpr float kCurrentUnitMa = 0.33f;   // B+ through 1 megohm
     static constexpr float kRSupply       = 0.022f;  // 22K 2W, cancel/trem tube plate load
     static constexpr float kCSupply       = 2.0f;    // 2 MFD across it
-    static constexpr float kRSlow         = 0.33f;   // 330K, in series with the buss on Slow attack
+    static constexpr float kRSlow         = 0.082f;  // 82K, in series with the buss on Slow attack (Heritage Dwg. 6A)
     static constexpr float kCBuss         = 0.02f;   // .02 on the buss
     static constexpr float kRBar          = 0.010f;  // 10K to each key bar
     static constexpr float kCBarWiring    = 0.0005f; // bar and cable wiring (estimate)
@@ -685,9 +686,9 @@ private:
     static constexpr float kCKeyNoSustain = 0.01f;   // Sustain off: those are disconnected
     static constexpr float kRKeyLoad      = 10.0f;   // DC one keyed point draws: 270K, 3 x 3.3M to the tone plates (estimate)
     static constexpr float kRExt          = 0.015f;  // S2G, AOC and chime feeds into a line (estimate)
-    // attack tube V67A (12AX7 half, Koren's model)
+    // attack tube V55B (12AX7 half, Koren's model), Heritage DSO Dwg. 6A
     static constexpr float kGridTau       = 0.123f;  // .022 uF x 5.6M
-    static constexpr float kCathodeVolts  = 4.0f;    // 47 ohm in the 47 V generator bias chain
+    static constexpr float kCathodeVolts  = 7.3f;    // grid rest below the grounded cathode: -26 V x 390K / (1M + 390K)
     static constexpr float kGridPeakVolts = 0.5f;    // the pulse drives the grid past the cathode until grid current clamps it
     static constexpr float kKorenMu = 100.0f, kKorenEx = 1.4f, kKorenKg1 = 1060.0f, kKorenKp = 600.0f, kKorenKvb = 300.0f;
     // firing pac and neons (NE-23)
