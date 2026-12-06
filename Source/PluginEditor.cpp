@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include <cstdio>
 #include <cstdlib>
 #include <cmath>
 #include <iterator>
@@ -885,12 +886,14 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     for (auto& t : tabs) t->jumpToState();
     skin::Textures::get().acquire (baseW, baseH);
     if (std::getenv ("SSO25_TEST_SCALE") != nullptr) testScaleTicks = 60;
+    testScreenPos = std::getenv ("SSO25_TEST_SCREENPOS") != nullptr;
     timerCallback();
     startTimerHz (60);
 }
 
 LowreyAudioProcessorEditor::~LowreyAudioProcessorEditor()
 {
+    releaseKeyboardNotes();
     stopTimer();
     skin::Textures::get().release();   // the last window to close stops the texture thread
 }
@@ -1112,6 +1115,14 @@ bool LowreyAudioProcessorEditor::keyUp (const yup::KeyPress& key, const yup::Poi
     return true;
 }
 
+// Notes still held on the computer keyboard (standalone) are released when the window loses the
+// keyboard or closes: their key-up would never arrive and they would sound until the app quits.
+void LowreyAudioProcessorEditor::releaseKeyboardNotes()
+{
+    for (auto& [code, note] : heldNotes) proc.queueUiNote (Engine::kUpper, note, false);
+    heldNotes.clear();
+}
+
 void LowreyAudioProcessorEditor::stepPreset (int delta)
 {
     proc.stepPreset (delta);
@@ -1294,10 +1305,16 @@ void LowreyAudioProcessorEditor::buildTabs()
                 sweep = on ? 1 : 0;
                 sweepRockers = rocker;
             };
-            t->onDrag = [this] (const yup::MouseEvent& e)
+            t->onDrag = [this, raw] (const yup::MouseEvent& e)
             {
                 if (sweep < 0) return;
-                const auto pos = e.withRelativePositionTo (&surface).getPosition();
+                // a press whose release went to another window (the DAW) ends the sweep: moving the mouse later sets nothing
+                if (! yup::Desktop::getInstance()->isMouseButtonDown()) { sweep = -1; return; }
+                // The drag comes in the pressed tab's own coordinates. YUP's withRelativePositionTo()
+                // reads a position as window coordinates, so it used to land near the console's top
+                // left corner and switch Solo 16' (that tab) on or off. Tabs sit untransformed in
+                // the surface, so their position is the whole conversion.
+                const auto pos = raw->getPosition() + e.getPosition();
                 for (auto& other : tabs)
                     if (other->getBounds().contains (pos))
                     {
@@ -1565,6 +1582,15 @@ void LowreyAudioProcessorEditor::timerCallback()
 
     if (testScaleTicks > 0 && --testScaleTicks == 0)
         if (const char* t = std::getenv ("SSO25_TEST_SCALE")) setScale ((float) std::atof (t));
+
+    // tests only: where YUP thinks this window and the mouse are on screen (menus are hit-tested with these)
+    if (testScreenPos && ++testScreenTicks % 30 == 0)
+    {
+        const auto at = getScreenPosition();
+        const auto mouse = yup::Desktop::getInstance()->getCurrentMouseLocation();
+        std::printf ("SSO25 screenpos window %.0f,%.0f mouse %.0f,%.0f\n", at.getX(), at.getY(), mouse.getX(), mouse.getY());
+        std::fflush (stdout);
+    }
 
     // the textures arrive from their thread: redraw the console once with them
     if (! texturesShown && skin::Textures::get().ready())

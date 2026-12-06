@@ -306,6 +306,12 @@ com o novo.
     tab ou passa para a próxima posição. O modo de cada controle muda no mesmo menu.
   - Os controles aprendidos ficam salvos no projeto da DAW. Botão direito no painel (fora dos
     tabs) lista todos, esquece um ou todos, e troca o layout dos canais.
+- VST3: as DAWs (FL Studio, Cubase, Live...) não mandam CC a um plugin VST3, só a parâmetros que
+  ele indica (IMidiMapping). Desde a 1.1.x cada CC de cada canal tem um parâmetro oculto, como o
+  JUCE fazia na 1.0.0 (mesmos IDs), e volta a ser MIDI no plugin (cmake/sso25_vst3_midi_cc.inl,
+  aplicado ao wrapper do YUP pelo CMakeLists.txt). No CLAP o MIDI chega direto.
+- Bypass da DAW: o órgão fica mudo mas continua lendo o MIDI, então uma tecla solta durante o
+  bypass não fica presa quando ele é desligado. O teste `Vst3Host <módulo> midi` confere tudo isso.
 - Na DAW: os parâmetros vêm em grupos (Swell, Special Effects, Great, Vibrato - Glide, Controls,
   Pedal, Global), e os rockers mostram os próprios nomes como valor (Light/Heavy, Slow/Fast...).
   Nas DAWs VST3 que oferecem isso (Cubase, Studio One, Reaper e outras), o botão direito também

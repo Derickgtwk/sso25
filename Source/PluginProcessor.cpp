@@ -383,6 +383,15 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     renderTo (numSamples);
 }
 
+// Bypassed by the host: silent, but the organ keeps following the MIDI, so a key released while
+// bypassed does not sound again (held) when the bypass is switched off. An instrument has no input
+// to pass through, and the host's output buffer may hold anything, so it is cleared.
+void LowreyAudioProcessor::processBlockBypassed (yup::AudioProcessContext<float>& context)
+{
+    processBlock (context);
+    context.audio.clear();
+}
+
 // ------------------------------------------------------------------------- presets
 
 const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()

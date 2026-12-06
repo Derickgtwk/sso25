@@ -132,6 +132,8 @@ public:
     void paint (yup::Graphics&) override;
     bool keyDown (const yup::KeyPress& key, const yup::Point<float>& position) override;
     bool keyUp (const yup::KeyPress& key, const yup::Point<float>& position) override;
+    void focusLost() override { releaseKeyboardNotes(); } // the key-up would go to another window
+    void releaseKeyboardNotes();
 
     void setScale (float scale);
     float getScale() const noexcept { return baseW > 0 ? getWidth() / (float) baseW : 1.0f; }
@@ -219,6 +221,8 @@ private:
     Bubble bubble;
     bool texturesShown = false;
     int testScaleTicks = -1;   // tests only: SSO25_TEST_SCALE makes the window change its size like the Size menu
+    bool testScreenPos = false; // tests only: SSO25_TEST_SCREENPOS prints the window's and the mouse's screen positions
+    int testScreenTicks = 0;
     // This window's own copies of the wood and metal. Drawing an image keeps a GPU texture inside
     // it, made on this window's GPU device: the shared images must never be drawn directly, or a
     // window opened later (or another instance) would draw a texture of a device that is gone.

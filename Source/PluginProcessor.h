@@ -32,6 +32,7 @@ public:
     void prepareToPlay (const yup::AudioSpec& spec) override;
     void releaseResources() override {}
     void processBlock (yup::AudioProcessContext<float>& context) override;
+    void processBlockBypassed (yup::AudioProcessContext<float>& context) override;
 
     bool hasEditor() const override { return true; }
     yup::AudioProcessorEditor* createEditor() override;
