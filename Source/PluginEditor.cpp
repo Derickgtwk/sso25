@@ -719,6 +719,14 @@ void Fader::paint (yup::Graphics& g)
         const float tx = std::floor (b.getX() + b.getWidth() * (float) i / 10.0f) + 0.5f;
         g.strokeLine (tx, cy + 5.0f, tx, cy + (i % 5 == 0 ? 9.0f : 7.0f));
     }
+    if (zoneEnd > 0.0f)
+    {
+        // the stop: a short bar across the groove where the CLEAN end meets the rest of the travel
+        const float zx = std::floor (x0 + (x1 - x0) * zoneEnd) + 0.5f;
+        g.setStrokeColor (sc::engrave.withAlpha (0.85f));
+        g.setStrokeWidth (1.4f);
+        g.strokeLine (zx, cy - 7.0f, zx, cy + 9.0f);
+    }
 
     const R cap (pos - 6.0f, cy - 9.0f, 12.0f, 18.0f);
     yup::Path capPath;
@@ -824,10 +832,6 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     glideButton.onHover   = hoverFor (glideButton, "Glide switch (toe switch): hold to bend the pitch. Also MIDI CC 64. Right-click: MIDI Learn.");
     surface.addAndMakeVisible (glideButton);
 
-    cleanButton.onPress = [this] { proc.setPlain (kParamClean, proc.getPlain (kParamClean) > 0.5f ? 0.0f : 1.0f); };
-    cleanButton.onMenu  = [this] { showParamMenu (kParamClean, cleanButton); };
-    cleanButton.onHover = hoverFor (cleanButton, "Clean: switches off the saturation of the power amp, so full volume stays undistorted. Right-click: MIDI Learn.");
-    surface.addAndMakeVisible (cleanButton);
 
     sizeButton.onPress = [this] { showSizeMenu(); };
     sizeButton.onHover = hoverFor (sizeButton, "Console size. You can also drag the lower right corner, or use Ctrl/Cmd + and -.");
@@ -846,6 +850,34 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     };
     setupFader (expressionFader, kParamExpression, "Expression (swell shoe). Also MIDI CC 11. Double-click: back to full. Right-click: MIDI Learn.");
     setupFader (masterFader, kParamMaster, "Master volume. Double-click: back to the default. Right-click: MIDI Learn.");
+    setupFader (driveFader, kParamDrive, "Drive: the power amp, before the Leslie. Far left (CLEAN): no saturation at all; then from the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
+    // CLEAN is the stop at the left end of DRIVE (owner, 2026-12-05: no separate button). The two
+    // parameters stay as they were, so projects, automation and MIDI Learn of either keep working.
+    {
+        constexpr float zone = kDriveCleanZone;
+        auto* drv = proc.param (kParamDrive);
+        auto* cln = proc.param (kParamClean);
+        driveFader.zoneEnd = zone;
+        driveFader.getValue = [drv, cln, zone]
+        {
+            if (drv == nullptr || cln == nullptr) return 0.0f;
+            return cln->getValue() > 0.5f ? 0.0f : zone + (1.0f - zone) * drv->getNormalizedValue();
+        };
+        driveFader.setValue = [drv, cln, zone] (float v)
+        {
+            if (drv == nullptr || cln == nullptr) return;
+            const bool clean = v < zone * 0.5f;
+            if (clean != (cln->getValue() > 0.5f)) cln->setValueNotifyingHost (clean ? 1.0f : 0.0f);
+            const float d = clean ? 0.0f : yup::jlimit (0.0f, 1.0f, (v - zone) / (1.0f - zone));
+            if (std::abs (d - drv->getNormalizedValue()) > 1.0e-6f) drv->setValueNotifyingHost (drv->convertToDenormalizedValue (d));
+        };
+        driveFader.onGesture = [drv, cln] (bool begin)
+        {
+            for (auto* q : { drv, cln })
+                if (q != nullptr) { if (begin) q->beginChangeGesture(); else q->endChangeGesture(); }
+        };
+        driveFader.onReset = [this] { proc.setPlain (kParamClean, 0.0f); proc.setPlain (kParamDrive, 0.0f); driveFader.repaint(); };
+    }
 
     bubble.setVisible (false);
     addChildComponent (bubble);
@@ -927,8 +959,8 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     for (auto& t : tabs) if (t->getBounds().contains (p)) return ptr (t->paramID);
     if (expressionFader.getBounds().contains (p)) return ptr (kParamExpression);
     if (masterFader.getBounds().contains (p)) return ptr (kParamMaster);
+    if (driveFader.getBounds().contains (p)) return ptr (kParamDrive);
     if (glideButton.getBounds().contains (p)) return ptr (kParamGlide);
-    if (cleanButton.getBounds().contains (p)) return ptr (kParamClean);
     return nullptr;
 }
 
@@ -1298,6 +1330,10 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = "Tone Color 2 2/3': sounds only while Quint 5 1/3' is on.";
             else if (*d.sub != 0)
                 t->hint = yup::String ("Switches on: ") + d.sub;
+            else if (id == kParamLeslieTrem)
+                t->hint = "Leslie Trem: On runs the fast motor (tremolo), Off the slow one (chorus).";
+            else if (id == kParamLeslieExt)
+                t->hint = "Internal: the organ's own rotating speaker. External: no built-in speaker, for a Leslie of your own.";
         }
         if (t->hint.isNotEmpty())
             t->onHover = [this, raw] (bool in) { hoverChanged (raw, raw->hint, in); };
@@ -1325,8 +1361,9 @@ void LowreyAudioProcessorEditor::buildTabs()
     vibGlide.silk = "VIBRATO - GLIDE";
     vibGlide.groups = { group ("VIBRATO", kRockerTabs, 0, 3, true, false, false), group ("GLIDE", kRockerTabs, 3, kFirstControlRocker, true, false, false) };
     controls.silk = "CONTROLS";
-    controls.groups = { group ("AUTO ORCH. (AOC)", kRockerTabs, kFirstControlRocker, 7, true, false, false),
-                        group ("SWELL TO GREAT - SWELL TREM - CANCEL", kRockerTabs, 7, 11, true, false, false),
+    controls.groups = { group ("LESLIE", kLeslieTabs, 0, kNumLeslieTabs, true, false, false),
+                        group ("AUTO ORCH. (AOC)", kRockerTabs, kFirstControlRocker, 7, true, false, false),
+                        group ("SWELL TO GREAT - TREM - CANCEL", kRockerTabs, 7, 11, true, false, false),
                         group ("VOLUME - TONE", kRockerTabs, 11, kFirstPedalRocker, true, false, false),
                         group ("PEDAL", kRockerTabs, kFirstPedalRocker, kNumRockerTabs, true, false, false) };
 }
@@ -1430,17 +1467,18 @@ void LowreyAudioProcessorEditor::layout()
     lcdArea = box;
     display.setBounds (lcdArea.enlarged (3.0f));
 
-    // brand bar: size, glide switch, expression, clean, master
+    // brand bar: size, glide switch, expression, drive (with its CLEAN stop), master
     auto bar = brandArea.reduced (2.0f, 4.0f);
     bar.removeFromLeft (240);
-    auto right = bar.removeFromRight (676);
-    masterFader.setBounds (right.removeFromRight (120).withSizeKeepingCenter (120, 24));
-    masterLabel = right.removeFromRight (62);
-    right.removeFromRight (16);
-    cleanButton.setBounds (right.removeFromRight (64).withSizeKeepingCenter (64, 30));
+    auto right = bar.removeFromRight (780);
+    masterFader.setBounds (right.removeFromRight (110).withSizeKeepingCenter (110, 24));
+    masterLabel = right.removeFromRight (58);
     right.removeFromRight (12);
-    expressionFader.setBounds (right.removeFromRight (170).withSizeKeepingCenter (170, 24));
-    expressionLabel = right.removeFromRight (90);
+    driveFader.setBounds (right.removeFromRight (110).withSizeKeepingCenter (110, 24));
+    driveLabel = right.removeFromRight (100);
+    right.removeFromRight (8);
+    expressionFader.setBounds (right.removeFromRight (140).withSizeKeepingCenter (140, 24));
+    expressionLabel = right.removeFromRight (86);
     right.removeFromRight (16);
     glideButton.setBounds (right.removeFromRight (78).withSizeKeepingCenter (78, 30));
     right.removeFromRight (12);
@@ -1484,6 +1522,7 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         }
         static const char* lv[] = { "Ped Soft", "Ped Med.", "Ped Full" };
         on.add (lv[yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamPedLevel)))]);
+        if (! isOn (kParamLeslieExt)) on.add (isOn (kParamLeslieTrem) ? "Leslie Int. Fast" : "Leslie Int. Slow");
     }
     return on.isEmpty() ? yup::String ("-") : on.joinIntoString (" . ");
 }
@@ -1581,10 +1620,9 @@ void LowreyAudioProcessorEditor::timerCallback()
     else if (showingLearn) { showLcdMessage ({}); showingLearn = false; }
     if (lcdMessageUntil != 0 && nowMs() > lcdMessageUntil) showLcdMessage ({});
 
-    cleanButton.setLatched (proc.getPlain (kParamClean) > 0.5f);
     for (auto& t : tabs) t->animate (dt);
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
-    for (auto* f : { &expressionFader, &masterFader })
+    for (auto* f : { &expressionFader, &masterFader, &driveFader })
         if (f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) f->repaint();
 
     // the help bubble, after the pointer has rested on a control for a moment
@@ -1622,6 +1660,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     skin::drawEngraved (g, "SSO-25", { brand.getX() + 6.0f, brand.getY(), 150.0f, brand.getHeight() }, skin::sans (20.0f), yup::Justification::centerLeft, 0.42f);
     skin::drawEngraved (g, "derickgtwk", { brand.getX() + 139.0f, brand.getY() + 2.0f, 130.0f, brand.getHeight() }, skin::sans (10.0f, false), yup::Justification::centerLeft, 0.35f);
     skin::drawEngraved (g, "EXPRESSION", expressionLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
+    skin::drawEngraved (g, "CLEAN | DRIVE", driveLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
     skin::drawEngraved (g, "MASTER", masterLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
 
     const auto* metal = haveTextures ? &metalImage : nullptr;

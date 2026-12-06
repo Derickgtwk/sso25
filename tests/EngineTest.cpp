@@ -3,6 +3,7 @@
 // Checks tuning, octave locking, foldback and the cost of full polyphony, then renders demo WAVs.
 
 #include "dsp/LowreyEngine.h"
+#include "leslie/LeslieEngine.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -43,6 +44,21 @@ static void writeWav (const std::string& path, const std::vector<float>& x)
     w32 (16); w16 (1); w16 (1); w32 (sr); w32 (sr * 2); w16 (2); w16 (16);
     std::fwrite ("data", 1, 4, f); w32 (dataBytes);
     for (float s : x) { int v = (int) std::lround (std::clamp (s, -1.0f, 1.0f) * 32767.0f); w16 ((uint16_t) (int16_t) v); }
+    std::fclose (f);
+}
+
+static void writeWavStereo (const std::string& path, const std::vector<float>& l, const std::vector<float>& r)
+{
+    FILE* f = std::fopen (path.c_str(), "wb");
+    if (! f) { std::printf ("cannot write %s\n", path.c_str()); return; }
+    const uint32_t n = (uint32_t) l.size(), sr = (uint32_t) SR, dataBytes = n * 4;
+    auto w32 = [&] (uint32_t v) { std::fwrite (&v, 4, 1, f); };
+    auto w16 = [&] (uint16_t v) { std::fwrite (&v, 2, 1, f); };
+    std::fwrite ("RIFF", 1, 4, f); w32 (36 + dataBytes); std::fwrite ("WAVEfmt ", 1, 8, f);
+    w32 (16); w16 (1); w16 (2); w32 (sr); w32 (sr * 4); w16 (4); w16 (16);
+    std::fwrite ("data", 1, 4, f); w32 (dataBytes);
+    auto q = [] (float s) { return (uint16_t) (int16_t) (int) std::lround (std::clamp (s, -1.0f, 1.0f) * 32767.0f); };
+    for (uint32_t i = 0; i < n; ++i) { w16 (q (l[i])); w16 (q (r[i])); }
     std::fclose (f);
 }
 
@@ -115,18 +131,19 @@ int main (int argc, char** argv)
         CHECK (std::abs (levelDb) < 0.5, "V1 tones have the same RMS as the divider tones (%+.2f dB)", levelDb);
         const double r4 = amp (dv, 4 * c6) / amp (dv, c6);
         std::printf ("info: divider C6 h4/h1 %.3f\n", r4);
-        CHECK (r2 > 0.06 && r2 < 0.10 && r4 > 0.07 && r4 < 0.13, "dividers: even harmonics of the owner's shape (h2 about -22 dB, h4 about -20 dB)");
+        // DSO scope capture of a 1st divider (2026-12-06): h2 -17, h4 -20 dB
+        CHECK (r2 > 0.10 && r2 < 0.16 && r4 > 0.08 && r4 < 0.15, "dividers: even harmonics of the measured 1st divider (h2 about -18 dB, h4 about -18 dB)");
         CHECK (r3 > 0.2, "dividers keep strong odd harmonics");
         double mean = 0; for (float v : dv) mean += v; mean /= (double) dv.size();
         CHECK (std::fabs (mean) < 0.002, "divider wave has no DC (mean %.4f)", mean);
 
-        // inherited asymmetry: C2 is the fifth divider, more symmetric than C6 but not square
+        // the asymmetry does not fade down the chain (DSO 3rd divider: h2 -18, h3 -10, h4 -19 dB)
         const double c2 = 65.406;
         const double b2 = amp (bass, 2 * c2) / amp (bass, c2), b3 = amp (bass, 3 * c2) / amp (bass, c2), b4 = amp (bass, 4 * c2) / amp (bass, c2);
         std::printf ("info: divider C2 h2/h1 %.3f, h3/h1 %.3f, h4/h1 %.3f\n", b2, b3, b4);
-        CHECK (b2 < 0.6 * r2 && b4 < 0.6 * r4, "lower dividers inherit less asymmetry: C2 has weaker even harmonics than C6");
-        CHECK (b2 > 0.02 && b4 > 0.02, "C2 keeps even harmonics (h2 about -30 dB; the old square divider had -44 dB)");
-        CHECK (b3 > 3.0 * std::max (b2, b4) && r3 > 2.0 * std::max (r2, r4), "the third harmonic stays in front of the second and fourth");
+        CHECK (b2 > 0.08 && b2 < 0.16 && b4 > 0.08 && b4 < 0.16, "lower dividers keep the measured asymmetry: C2 h2 and h4 about -19 dB");
+        CHECK (b3 > 0.25, "C2 keeps a strong third harmonic (about -10 dB)");
+        CHECK (b3 > 2.0 * std::max (b2, b4) && r3 > 1.5 * std::max (r2, r4), "the third harmonic stays in front of the second and fourth");
         const size_t whole = (size_t) std::lround (65.0 * SR / c2); // 65 whole cycles, so a part cycle does not count as DC
         double bmean = 0; for (size_t i = 0; i < whole; ++i) bmean += bass[i]; bmean /= (double) whole;
         CHECK (std::fabs (bmean) < 0.002, "C2 divider wave has no DC (mean %.4f)", bmean);
@@ -346,8 +363,8 @@ int main (int argc, char** argv)
             y.assign (x.begin() + 4800, x.end());
             const double top2 = amp (2 * 1046.5) / amp (1046.5);
             std::printf ("info: Great Trombone 8' on C6: h2/h1 %.4f\n", top2);
-            // what is left there is the even harmonic of the divider's slow rise (0.038 with the 4')
-            CHECK (top2 < 0.03, "Great Trombone 8' has no 4' in groups 6-7 (only 8' on 1200)");
+            // what is left there is the divider's own even harmonic through the 1200 filter (about 0.05)
+            CHECK (top2 < 0.07, "Great Trombone 8' has no 4' in groups 6-7 (only 8' on 1200)");
             CHECK (kVoices[kVoiceGreatBase + 6].comps[2].foot == F4 && kVoices[kVoiceGreatBase + 6].comps[2].groups == Grps (1, 5),
                    "Great Trombone 8': the 4' collector is wired to groups 1-5 only");
         }
@@ -384,7 +401,7 @@ int main (int argc, char** argv)
             };
             const double cl = h2h1 (kVoiceGreatBase + 4), eh = h2h1 (kVoiceGreatBase + 8);
             std::printf ("info: Great Clarinet h2/h1 %.3f, English Horn h2/h1 %.3f\n", cl, eh);
-            CHECK (cl < 0.1 && eh > 0.1, "Great Clarinet 8' has no 4' content, English Horn has (chart note 3)");
+            CHECK (cl < 0.2 && eh > 0.3, "Great Clarinet 8' has no 4' content, English Horn has (chart note 3)");
         }
 
         // Harpsichord = String 8' routing + medium sustain from its effect tab
@@ -427,9 +444,10 @@ int main (int argc, char** argv)
         // the attack tube makes a new note grow from nothing
         Settings slow; slow.attackSlow = true;
         const std::vector<Step> one { { 0.0, 40, true } };
-        const double a10 = levelAt (slow, one, 40, 0.010), a150 = levelAt (slow, one, 40, 0.15), a500 = levelAt (slow, one, 40, 0.5);
-        std::printf ("info: Slow attack, one note: %.1f dB at 10 ms, %.1f dB at 150 ms, %.1f dB at 500 ms\n", dB (a10), dB (a150), dB (a500));
-        CHECK (a10 < 0.05 && a150 > 0.2 && a150 < 0.8 && a500 > 0.8, "Slow attack swells a new note in over a few tenths of a second");
+        // Heritage Dwg. 6A values (82K, grid back to -7.3 V): about 0.1 s, as in the Heritage demo recording
+        const double a10 = levelAt (slow, one, 40, 0.010), a50 = levelAt (slow, one, 40, 0.05), a150 = levelAt (slow, one, 40, 0.15);
+        std::printf ("info: Slow attack, one note: %.1f dB at 10 ms, %.1f dB at 50 ms, %.1f dB at 150 ms\n", dB (a10), dB (a50), dB (a150));
+        CHECK (a10 < 0.35 && a50 > 0.1 && a50 < 0.8 && a150 > 0.9, "Slow attack swells a new note in over about 0.1 s");
         const double n10 = levelAt (Settings {}, one, 40, 0.010);
         CHECK (n10 > 0.85, "Normal attack is full within 10 ms (%.2f)", n10);
 
@@ -595,6 +613,255 @@ int main (int argc, char** argv)
         size_t p = 0; auto run = [&] (double sec) { size_t n = (size_t) (sec * SR); e.render (out.data() + p, (int) n); p += n; };
         run (0.8); e.setGlideSwitch (true); run (0.6); e.setGlideSwitch (false); run (1.2); e.noteOff (0, 40); e.noteOff (0, 44); run (1.4);
         writeWav (outDir + "/demo4_glide.wav", out);
+    }
+
+    // ---------------------------------------------------------------- power amp (7591 push-pull)
+    {
+        std::printf ("\n-- power amp\n");
+        PowerAmp a; a.prepare (SR);
+        CHECK (std::abs (a.curve (0.01f) - 0.01f) < 1e-5f && std::abs (a.curve (0.2f) - 0.2f) < 0.002f, "unity gain for small signals (0.2 -> %.4f)", a.curve (0.2f));
+        CHECK (std::abs (a.curve (5.0f) - 1.0f / 1.3f) < 1e-4f && std::abs (a.curve (-5.0f) + 1.0f / 1.3f) < 1e-4f, "ceiling %.4f, symmetric (push-pull)", a.curve (5.0f));
+        auto h3 = [&] (float amp)
+        {
+            double c1 = 0, s1 = 0, c3 = 0, s3 = 0; const int N = 4800;
+            for (int i = 0; i < N; ++i)
+            {
+                const double ph = 2 * 3.14159265358979 * 10 * i / N; const float y = a.curve (amp * (float) std::sin (ph));
+                c1 += y * std::cos (ph); s1 += y * std::sin (ph); c3 += y * std::cos (3 * ph); s3 += y * std::sin (3 * ph);
+            }
+            return 20 * std::log10 (std::hypot (c3, s3) / std::hypot (c1, s1));
+        };
+        CHECK (h3 (0.5f) < -45.0 && h3 (0.7f) < -35.0 && h3 (1.2f) > -20.0, "feedback: 3rd harmonic %.0f dB at 0.5, %.0f dB at 0.7, %.0f dB clipping at 1.2", h3 (0.5f), h3 (0.7f), h3 (1.2f));
+        // supply sag: a long loud passage lowers the ceiling, and it comes back
+        a.reset();
+        float pk = 0;
+        for (int i = 0; i < (int) SR; ++i) { const float y = a.process (3.0f * (float) std::sin (2 * 3.14159265358979 * 200.0 * i / SR)); if (i > (int) SR / 2) pk = std::max (pk, y); }
+        CHECK (pk < 0.97f / 1.3f && pk > 0.88f / 1.3f, "sag: ceiling under full load %.3f (idle %.3f)", pk, 1.0f / 1.3f);
+    }
+
+    // ---------------------------------------------------------------- power amp drive
+    {
+        std::printf ("\n-- power amp drive\n");
+        auto render = [] (float driveDb, bool clean)
+        {
+            Engine e; e.prepare (SR); Settings s;
+            s.voice[kVoiceSwellBase + 5] = 1; s.voice[kVoiceSwellBase + 6] = 1; s.voice[kVoiceGreatBase + 1] = 1;
+            s.brillianceFull = true; s.driveDb = driveDb; s.clean = clean; s.master = 1.0f;
+            e.setSettings (s); e.reset();
+            for (int k : { 28, 32, 35, 40 }) e.noteOn (0, k);
+            for (int k : { 16, 19 }) e.noteOn (1, k);
+            std::vector<float> y ((size_t) SR); e.render (y.data(), (int) y.size());
+            return y;
+        };
+        auto crest = [] (const std::vector<float>& y)
+        {
+            double a = 0; float pk = 0;
+            for (size_t i = y.size() / 2; i < y.size(); ++i) { a += (double) y[i] * y[i]; pk = std::max (pk, std::abs (y[i])); }
+            return 20.0 * std::log10 (pk / std::sqrt (a / (double) (y.size() / 2)));
+        };
+        const auto d0 = render (0, false), d18 = render (18, false), c18 = render (18, true), c0 = render (0, true);
+        bool same = true; for (size_t i = 0; i < c0.size(); ++i) same = same && c0[i] == c18[i];
+        CHECK (same, "Clean ignores Drive");
+        CHECK (crest (d18) < crest (d0) - 1.0, "Drive +18 dB flattens the peaks: crest %.1f dB -> %.1f dB", crest (d0), crest (d18));
+    }
+
+    // ---------------------------------------------------------------- built-in rotating speaker
+    {
+        std::printf ("\n-- built-in Leslie (Leslie Trem, Leslie Int./Ext.)\n");
+        auto sine = [] (double hz, double sec, float amp)
+        {
+            std::vector<float> x ((size_t) (sec * SR));
+            for (size_t i = 0; i < x.size(); ++i) x[i] = amp * (float) std::sin (2.0 * 3.14159265358979 * hz * (double) i / SR);
+            return x;
+        };
+        auto run = [] (leslie::LeslieEngine& rs, const std::vector<float>& x, std::vector<float>& l, std::vector<float>& r)
+        {
+            l.assign (x.size(), 0.0f); r.assign (x.size(), 0.0f);
+            rs.process (x.data(), l.data(), r.data(), (int) x.size());
+        };
+        // level envelope in 5 ms windows, from 'from' seconds on
+        auto envelope = [] (const std::vector<float>& y, double from)
+        {
+            std::vector<float> env;
+            const size_t w = (size_t) (0.005 * SR);
+            for (size_t i = (size_t) (from * SR); i + w <= y.size(); i += w)
+            {
+                double a = 0; for (size_t k = 0; k < w; ++k) a += (double) y[i + k] * y[i + k];
+                env.push_back ((float) std::sqrt (a / (double) w));
+            }
+            return env;
+        };
+        auto modRate = [] (const std::vector<float>& env, double want)   // envelope period by autocorrelation
+        {
+            double m = 0; for (float v : env) m += v; m /= (double) env.size();
+            const int lo = (int) (0.6 / want / 0.005), hi = (int) (1.4 / want / 0.005);
+            int best = lo; double bestC = -1e30;
+            for (int lag = lo; lag <= hi; ++lag)
+            {
+                double c = 0; int n = 0;
+                for (size_t i = 0; i + (size_t) lag < env.size(); ++i, ++n) c += (env[i] - m) * (env[i + (size_t) lag] - m);
+                c /= std::max (1, n);
+                if (c > bestC) { bestC = c; best = lag; }
+            }
+            return 1.0 / (best * 0.005);
+        };
+        auto depthDb = [] (const std::vector<float>& env)
+        {
+            float lo = 1e9f, hi = 0; for (float v : env) { lo = std::min (lo, v); hi = std::max (hi, v); }
+            return 20.0 * std::log10 (hi / std::max (lo, 1e-9f));
+        };
+
+        leslie::LeslieEngine rs; std::vector<float> l, r;
+
+        // External: the output is the organ's own output, sample for sample
+        rs.setInternal (false); rs.setFast (true); rs.prepare (SR);
+        auto x = sine (523.25, 1.0, 0.5f);
+        run (rs, x, l, r);
+        bool same = true; for (size_t i = 0; i < x.size(); ++i) same = same && l[i] == x[i] && r[i] == x[i];
+        CHECK (same, "External: left and right are the dry output, bit for bit");
+
+        // Internal, slow (chorus) and fast (tremolo): the treble swirls at the rotor speed
+        for (bool fast : { false, true })
+        {
+            rs.setInternal (true); rs.setFast (fast); rs.prepare (SR);
+            x = sine (3000.0, fast ? 3.0 : 9.0, 0.3f);
+            run (rs, x, l, r);
+            const auto env = envelope (l, 1.0);
+            const double want = fast ? leslie::LeslieEngine::kFastHz : leslie::LeslieEngine::kSlowHz;
+            const double rate = modRate (env, want);
+            CHECK (std::abs (rate - want) < want * 0.08, "%s: 3 kHz swirls at %.2f Hz (rotor %.2f Hz)", fast ? "Fast" : "Slow", rate, want);
+            // a pure sine through several paths of the console dips deep where they cancel
+            CHECK (depthDb (env) > 6.0 && depthDb (env) < 60.0, "%s: 3 kHz level swing %.1f dB", fast ? "Fast" : "Slow", depthDb (env));
+        }
+
+        // the bass stays on the still woofer
+        rs.setInternal (true); rs.setFast (true); rs.prepare (SR);
+        x = sine (80.0, 3.0, 0.3f);
+        run (rs, x, l, r);
+        {
+            std::vector<float> env;
+            const size_t w = (size_t) (SR / 80.0) * 2;
+            for (size_t i = (size_t) SR; i + w <= l.size(); i += w)
+            { double a = 0; for (size_t k = 0; k < w; ++k) a += (double) l[i + k] * l[i + k]; env.push_back ((float) std::sqrt (a / (double) w)); }
+            // the first-order series crossover (DSO Dwg. 7B) leaves a little bass on the rotor
+            CHECK (depthDb (env) < 1.0, "80 Hz on the woofer: level swing %.2f dB", depthDb (env));
+        }
+
+        // the speakers' own curves (Jensen C8R on the rotor, 12" woofer): level of steady sines,
+        // averaged over many turns of the fast rotor, against the dry level
+        {
+            auto levelDb = [&] (double hz)
+            {
+                rs.setInternal (true); rs.setFast (true); rs.prepare (SR);
+                auto s0 = sine (hz, 3.0, 0.2f); run (rs, s0, l, r);
+                double a = 0, b = 0;
+                for (size_t i = (size_t) SR; i < s0.size(); ++i) { a += (double) s0[i] * s0[i]; b += 0.5 * ((double) l[i] * l[i] + (double) r[i] * r[i]); }
+                return 10.0 * std::log10 (b / a);
+            };
+            const double d33 = levelDb (32.7), d90 = levelDb (90), d250 = levelDb (250), d1k = levelDb (1000), d3k = levelDb (3000), d12k = levelDb (12000);
+            std::printf ("      speaker curve: 33 Hz %+.1f  90 Hz %+.1f  250 Hz %+.1f  1 kHz %+.1f  3 kHz %+.1f  12 kHz %+.1f dB\n", d33, d90, d250, d1k, d3k, d12k);
+            CHECK (d33 < -10.0 && d33 > -24.0, "10\" stationary, open back: pedal C 32.7 Hz at %+.1f dB", d33);
+            CHECK (d90 > -1.5 && d90 < 4.0, "10\" resonance near 100 Hz holds up 90 Hz: %+.1f dB", d90);
+            // through the drum the bright beam reaches a microphone only part of each turn, so on
+            // average, and through the foam drum, the treble sits a few dB under the mids (dark, as
+            // the owner asked), without losing it (and the drum cavity lifts ~700 Hz)
+            CHECK (d3k < d1k - 3.0 && d3k > d1k - 10.0, "drum: 3 kHz %.1f dB under 1 kHz, averaged over the turn", d1k - d3k);
+            CHECK (d12k < -15.0, "C8R top: 12 kHz at %+.1f dB", d12k);
+            CHECK (std::abs (d250) < 3.0, "woofer mid-bass: 250 Hz at %+.1f dB", d250);
+        }
+
+        // Doppler on the fast rotor: the pitch of 3 kHz moves about +-30 cents on the direct path;
+        // the walls' paths, each with its own Doppler, push the sum's momentary pitch a little further
+        {
+            double maxC = 0, minC = 0;
+            const size_t from = (size_t) SR;
+            std::vector<double> zc;
+            x = sine (3000.0, 3.0, 0.3f); run (rs, x, l, r);
+            for (size_t i = from + 1; i < l.size(); ++i)
+                if (l[i - 1] < 0 && l[i] >= 0) zc.push_back ((double) (i - 1) + (-l[i - 1]) / (l[i] - l[i - 1]));
+            const size_t span = 30; // periods per estimate (10 ms)
+            for (size_t k = span; k < zc.size(); k += 5)
+            {
+                const double f = span * SR / (zc[k] - zc[k - span]);
+                const double c = 1200.0 * std::log2 (f / 3000.0);
+                maxC = std::max (maxC, c); minC = std::min (minC, c);
+            }
+            CHECK (maxC > 8 && maxC < 60 && minC < -8 && minC > -60, "Fast: Doppler swing %+.0f / %+.0f cents", maxC, minC);
+        }
+
+        // run-up and run-down between the two motors
+        {
+            rs.setInternal (true); rs.setFast (false); rs.prepare (SR);
+            std::vector<float> z ((size_t) SR / 100, 0.0f), zl (z.size()), zr (z.size());
+            rs.setFast (true);
+            double t90 = -1;
+            for (int b = 0; b < 1500 && t90 < 0; ++b)
+            {
+                rs.process (z.data(), zl.data(), zr.data(), (int) z.size());
+                if (rs.rotorHz() >= leslie::LeslieEngine::kSlowHz + 0.9 * (leslie::LeslieEngine::kFastHz - leslie::LeslieEngine::kSlowHz)) t90 = (b + 1) * 0.01;
+            }
+            CHECK (t90 > 0.8 && t90 < 1.5, "Slow -> Fast: 90%% of the fast speed after %.2f s (settles in ~1.5 s)", t90);
+            rs.setFast (false);
+            double t90d = -1;
+            for (int b = 0; b < 1500 && t90d < 0; ++b)
+            {
+                rs.process (z.data(), zl.data(), zr.data(), (int) z.size());
+                if (rs.rotorHz() <= leslie::LeslieEngine::kFastHz - 0.9 * (leslie::LeslieEngine::kFastHz - leslie::LeslieEngine::kSlowHz)) t90d = (b + 1) * 0.01;
+            }
+            CHECK (t90d > t90 && t90d < 7.5, "Fast -> Slow: 90%% of the way down after %.2f s", t90d);
+        }
+
+        // overall level: noise through the speaker comes out at about the dry level
+        {
+            rs.setInternal (true); rs.setFast (false); rs.prepare (SR);
+            std::vector<float> n ((size_t) (4.0 * SR));
+            uint32_t seed = 1;
+            float z = 0; // noise darkened above 1 kHz, about the spectrum of a full registration
+            for (auto& v : n) { seed = seed * 1664525u + 1013904223u; z += 0.123f * (0.6f * ((float) (seed >> 8) / 8388608.0f - 1.0f) - z); v = z; }
+            run (rs, n, l, r);
+            double a = 0, b = 0, c = 0;
+            for (size_t i = (size_t) SR; i < n.size(); ++i) { a += (double) n[i] * n[i]; b += (double) l[i] * l[i]; c += (double) r[i] * r[i]; }
+            const double dl = 10 * std::log10 (b / a), dr = 10 * std::log10 (c / a);
+            CHECK (std::abs (dl) < 1.5 && std::abs (dr) < 1.5, "organ-like noise level through the speaker: L %+.2f dB, R %+.2f dB", dl, dr);
+        }
+
+        // switching Internal <-> External fades (no step)
+        {
+            rs.setInternal (false); rs.setFast (false); rs.prepare (SR);
+            x = sine (1000.0, 0.5, 0.5f);
+            std::vector<float> a (x.size()), b (x.size());
+            rs.process (x.data(), a.data(), b.data(), 12000);
+            rs.setInternal (true);
+            rs.process (x.data() + 12000, a.data() + 12000, b.data() + 12000, (int) x.size() - 12000);
+            float jump = 0; for (size_t i = 11990; i < 12100; ++i) jump = std::max (jump, std::abs ((a[i] - a[i - 1]) - (x[i] - x[i - 1])));
+            CHECK (jump < 0.02f, "External -> Internal fades in (largest extra step %.4f)", jump);
+        }
+
+        // demos: the same full registration dry, through the slow rotor, and slow -> fast -> slow
+        {
+            Engine e; e.prepare (SR); Settings s;
+            s.voice[0] = 0; s.voice[kVoiceSwellBase + 5] = 1; s.voice[kVoiceSwellBase + 12] = 1; s.voice[kVoiceSwellBase + 6] = 1;
+            s.voice[kVoiceGreatBase + 1] = 1; s.vibOn = false; s.brillianceFull = true; s.pedBourdon = true;
+            e.setSettings (s);
+            std::vector<Ev> ev;
+            chord (ev, 0.2, 3.0, 1, { 16, 19, 24 }); chord (ev, 0.2, 3.0, 2, { 0 }); chord (ev, 0.2, 1.6, 0, { 40, 43 }); chord (ev, 1.6, 3.0, 0, { 45, 48 });
+            chord (ev, 3.0, 6.0, 1, { 17, 21, 24 }); chord (ev, 3.0, 6.0, 2, { 5 }); chord (ev, 3.0, 4.5, 0, { 45, 48 }); chord (ev, 4.5, 6.0, 0, { 41, 45 });
+            chord (ev, 6.0, 9.0, 1, { 19, 23, 26 }); chord (ev, 6.0, 9.0, 2, { 7 }); chord (ev, 6.0, 9.0, 0, { 43, 47, 50 });
+            sortEv (ev);
+            const auto dry = renderScore (e, ev, 10.0);
+            writeWavStereo (outDir + "/leslie_externa.wav", dry, dry);
+            rs.setInternal (true); rs.setFast (false); rs.prepare (SR);
+            run (rs, dry, l, r);
+            writeWavStereo (outDir + "/leslie_embutido_lento.wav", l, r);
+            rs.prepare (SR);
+            const size_t sw1 = (size_t) (3.0 * SR), sw2 = (size_t) (6.5 * SR);
+            rs.process (dry.data(), l.data(), r.data(), (int) sw1);
+            rs.setFast (true);
+            rs.process (dry.data() + sw1, l.data() + sw1, r.data() + sw1, (int) (sw2 - sw1));
+            rs.setFast (false);
+            rs.process (dry.data() + sw2, l.data() + sw2, r.data() + sw2, (int) (dry.size() - sw2));
+            writeWavStereo (outDir + "/leslie_embutido_lento_rapido_lento.wav", l, r);
+        }
     }
 
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", failures, failures == 1 ? "" : "s");

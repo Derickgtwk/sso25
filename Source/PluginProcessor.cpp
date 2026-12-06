@@ -86,6 +86,10 @@ void LowreyAudioProcessor::addParameters()
     add (plain (kParamTune, "Tuning (cents)", -50.0f, 50.0f, 0.0f), "Global");
     add (choice (kParamMidiLayout, "MIDI Layout", { "Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", "One channel, split at C4" }, 0), "Global");
     add (choice (kParamClean, "Clean (no saturation)", { "Off", "On" }, 0), "Global");
+    // added in 1.2.0, after every 1.0/1.1 parameter so none of those changes its place
+    add (tab (kLeslieTabs[0], ""), "Leslie");
+    add (choice (kParamLeslieExt, prettyName (kLeslieTabs[1]), { kLeslieTabs[1].up, kLeslieTabs[1].dn }, 1), "Leslie");
+    add (plain (kParamDrive, "Power Amp Drive (dB)", 0.0f, 24.0f, 0.0f), "Global");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -142,6 +146,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pedLevel = P (kParamPedLevel);      ap.glide = P (kParamGlide);           ap.expression = P (kParamExpression);
     ap.master = P (kParamMaster);          ap.tune = P (kParamTune);             ap.midiLayout = P (kParamMidiLayout);
     ap.clean = P (kParamClean);
+    ap.leslieTrem = P (kParamLeslieTrem); ap.leslieExt = P (kParamLeslieExt); ap.drive = P (kParamDrive);
 
     for (auto& m : midiMap) m = -1;
     for (auto& n : uiNotes) n = 0;
@@ -162,6 +167,11 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 {
     engine.prepare (spec.sampleRate);
     mono.assign ((size_t) yup::jmax (64, spec.maxBlockSize), 0.0f);
+    left.assign (mono.size(), 0.0f);
+    right.assign (mono.size(), 0.0f);
+    leslie.setInternal (! on (ap.leslieExt));
+    leslie.setFast (on (ap.leslieTrem));
+    leslie.prepare (spec.sampleRate);
     Settings s; buildSettings (s); engine.setSettings (s);
 }
 
@@ -185,6 +195,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.tuneCents = val (ap.tune);
     s.master = val (ap.master);
     s.clean = on (ap.clean);
+    s.driveDb = val (ap.drive);
 }
 
 // ------------------------------------------------------------------------- MIDI learn
@@ -325,6 +336,8 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (mono.empty()) { buffer.clear(); return; } // not prepared yet
 
     Settings s; buildSettings (s); engine.setSettings (s);
+    leslie.setInternal (! on (ap.leslieExt));
+    leslie.setFast (on (ap.leslieTrem));
 
     const int layout = on (ap.midiLayout) ? 1 : 0;
     if (layout != lastMidiLayout) { if (lastMidiLayout >= 0) engine.allNotesOff(); lastMidiLayout = layout; }
@@ -353,8 +366,10 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
         {
             const int n = yup::jmin (end - pos, (int) mono.size());
             engine.render (mono.data(), n);
+            // the built-in rotating speaker (Leslie Int.); on External it passes the organ through
+            leslie.process (mono.data(), left.data(), right.data(), n);
             for (int c = 0; c < buffer.getNumChannels(); ++c)
-                buffer.copyFrom (c, pos, mono.data(), n);
+                buffer.copyFrom (c, pos, (c % 2) == 0 ? left.data() : right.data(), n);
             pos += n;
         }
     };
@@ -389,6 +404,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto& t : kGreatTabs)  a.add (t.id);
         for (auto& t : kRockerTabs) if (pedalLevelOfTab (t.id) < 0) a.add (t.id);
         a.add (kParamPedLevel);
+        for (auto& t : kLeslieTabs) a.add (t.id);
         return a;
     }();
     return ids;
@@ -426,8 +442,11 @@ bool LowreyAudioProcessor::isPresetModified() const
     const auto now = captureRegistration();
     for (auto& [id, v] : now)
     {
+        // a tab the preset does not hold (saved before it existed) loads at its default
         const auto it = current.values.find (id);
-        if (it == current.values.end() || std::abs (it->second - v) > 1.0e-4f) return true;
+        const auto* p = param (id);
+        const float was = it != current.values.end() ? it->second : (p != nullptr ? p->getDefaultValue() : v);
+        if (std::abs (was - v) > 1.0e-4f) return true;
     }
     return false;
 }
@@ -522,8 +541,9 @@ bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Re
     out.clear();
     if (! prog.isChunk)
     {
-        if (prog.params.size() != paramList.size()) { error = "the preset has " + yup::String ((int) prog.params.size()) + " parameters, not " + yup::String ((int) paramList.size()); return false; }
-        for (size_t i = 0; i < paramList.size(); ++i)
+        // a program saved by an older version has fewer parameters: new ones are only ever added at the end
+        if (prog.params.empty() || prog.params.size() > paramList.size()) { error = "the preset has " + yup::String ((int) prog.params.size()) + " parameters, not " + yup::String ((int) paramList.size()); return false; }
+        for (size_t i = 0; i < prog.params.size(); ++i)
             if (auto* p = paramList[i].get(); p != nullptr && ids.contains (p->getID()))
                 out[p->getID()] = p->convertToDenormalizedValue (yup::jlimit (0.0f, 1.0f, prog.params[i]));
         return true;
@@ -662,9 +682,19 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
     auto state = yup::parseXML (text);
     if (state == nullptr || ! state->hasTagName ("LowreyState")) return yup::Result::fail ("not an SSO-25 state");
 
+    // a parameter the state does not hold (saved before it existed) goes to its default, so an old
+    // project sounds as it did even when loaded into an instance where it was changed
+    std::vector<bool> seen (paramList.size(), false);
     for (auto* e : state->getChildWithTagNameIterator ("PARAM"))
-        if (auto* p = param (e->getStringAttribute ("id")))
-            p->setValue ((float) e->getDoubleAttribute ("value", p->getDefaultValue()));
+    {
+        const int i = paramIndex (e->getStringAttribute ("id"));
+        if (i < 0) continue;
+        auto* p = paramList[(size_t) i].get();
+        p->setValue ((float) e->getDoubleAttribute ("value", p->getDefaultValue()));
+        seen[(size_t) i] = true;
+    }
+    for (size_t i = 0; i < paramList.size(); ++i)
+        if (! seen[i]) paramList[i]->setValue (paramList[i]->getDefaultValue());
 
     clearMidiMap(); // the learned controls belong to the project: a state without them has none
     if (auto* map = state->getChildByName ("MidiMap"))

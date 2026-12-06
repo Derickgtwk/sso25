@@ -7,6 +7,7 @@
 #include "TabDefs.h"
 #include "FxpFile.h"
 #include "dsp/LowreyEngine.h"
+#include "leslie/LeslieEngine.h"
 
 namespace lowrey
 {
@@ -67,7 +68,7 @@ public:
     // ---------------------------------------------------------------- presets
     using Registration = std::map<yup::String, float>; // parameter ID -> plain value
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
-    static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6;
+    static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1;   // + Lucy in the Sky (1.2.0)
 
     const std::vector<PresetEntry>& getPresetList() const noexcept { return presetList; }
     void refreshPresetList();
@@ -128,7 +129,8 @@ private:
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
 
     lowrey::Engine engine;
-    std::vector<float> mono;
+    lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
+    std::vector<float> mono, left, right;
 
     std::vector<yup::AudioParameter::Ptr> paramList;
     std::map<yup::String, int> paramIndexById;
@@ -141,7 +143,8 @@ private:
                             *glideVibrato {}, *glideAuto {}, *aocOn {}, *aocFull {}, *s2gOn {}, *s2gFull {},
                             *swellTrem {}, *swellCancel {}, *swellVolFull {}, *greatVolFull {}, *organVolSolo {},
                             *brillianceFull {}, *pedBourdon {}, *pedStringBass {}, *pedSustOn {}, *pedSustLong {},
-                            *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {}, *clean {};
+                            *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {}, *clean {},
+                            *leslieTrem {}, *leslieExt {}, *drive {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }
