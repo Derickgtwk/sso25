@@ -294,12 +294,12 @@ void LowreyAudioProcessor::loadFactoryPresets()
     // and Neil Aspinall heard "a celeste"). The Festival has the same four effect tabs, each with the
     // keying printed on it. Owner's registration (2026-12-06): only Harpsichord and Music Box of
     // the effect tabs, plus Piccolo 2', vibrato fast and light; lower Viola 8', Trombone 8',
-    // English Horn 8' and Solo with Accomp. The pedal is my choice. The Leslie stays off
+    // English Horn 8' and Accomp on Med. The pedal is my choice. The Leslie stays off
     // (External), as the owner asked.
     make ("Lucy in the Sky", "",
           { { "fx_harpsichord", 1 }, { "fx_musicbox", 1 }, { "sw_piccolo2", 1 },
             { "vib_on", 1 }, { "vib_fast", 1 },
-            { "gr_viola8", 1 }, { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 }, { "gr_solo8", 1 }, { "gr_accomp8", 1 },
+            { "gr_viola8", 1 }, { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 }, { "gr_accomp8", 2 },
             { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
     jassert (n == kNumFactoryPresets);
 }

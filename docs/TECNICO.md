@@ -286,7 +286,7 @@ com o novo.
     harpsichord, vibraharp, guitar e "music box" juntas (Mal Evans e Neil Aspinall falam num som
     "como uma celesta"). Registração do dono (2026-12-06): dos efeitos só Harpsichord e Music Box,
     mais Piccolo 2' e vibrato rápido e leve; no manual inferior Viola 8', Trombone 8', English Horn 8'
-    e Solo com Accomp (Soft). Bourdon 16' suave no pedal é escolha minha; o Leslie fica desligado
+    e Accomp no Med. Bourdon 16' suave no pedal é escolha minha; o Leslie fica desligado
     (External), pedido do dono.
 
 ## MIDI
