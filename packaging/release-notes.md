@@ -1,7 +1,7 @@
-O **SSO-25** 1.2.0, plugin de órgão gratuito que recria o Lowrey Festival, o órgão doméstico americano
+O **SSO-25** 0.8.0, plugin de órgão gratuito que recria o Lowrey Festival, o órgão doméstico americano
 dos anos 60 de dois teclados e pedaleira.
 
-## O que mudou
+## O que mudou desde a versão anterior
 
 - **Leslie embutido.** Dois rocker tabs novos, LESLIE e LESLIE TREM, à esquerda da faixa Controls,
   como na fileira STEREO do Festival:
@@ -15,7 +15,7 @@ dos anos 60 de dois teclados e pedaleira.
 - **Amplificador de potência modelado**: o par de válvulas 7591 em push-pull com realimentação
   negativa (cerca de 20 dB, calculada do esquema do Heritage), no lugar da saturação genérica. Fica limpo até perto do
   máximo e então corta, e a fonte cede um pouco quando você toca forte. Registros cheios soam um
-  pouco mais limpos e cerca de 1 dB mais altos que na 1.1.
+  pouco mais limpos e cerca de 1 dB mais altos que antes.
 - **Divisores como no osciloscópio**: a forma de onda dos divisores segue capturas de um Heritage.
   Do 3º divisor para baixo eles têm tanto harmônico par quanto o 1º, então as oitavas médias e
   graves ficam um pouco mais encorpadas.

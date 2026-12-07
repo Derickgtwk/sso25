@@ -97,7 +97,7 @@ com o novo.
   dono). Sem vibrato ele chega a 90 cents em uns 32 ms.
 - Saída: tabs de volume, Brilliance, pedal de expressão com o reforço de graves, saturação suave do
   amplificador valvulado. O extremo esquerdo do fader CLEAN | DRIVE (antes da marca, 12% do
-  curso; até a 1.1 era um botão CLEAN) desliga essa saturação (troca sem clique); o parâmetro "clean"
+  curso; antes era um botão CLEAN) desliga essa saturação (troca sem clique); o parâmetro "clean"
   continua existindo, então projetos, automação e MIDI Learn antigos seguem funcionando. Sem ela o volume no máximo passa de 0 dBFS: com as duas mãos e o pedal no Init o pico
   chega a +2,5 dBFS com o MASTER no padrão (0,7) e +5,5 dBFS no máximo, então baixe o MASTER
   (perto de 0,35–0,4) ou o fader da DAW.
@@ -117,7 +117,7 @@ com o novo.
   externo. Interpretação: no plugin só existem esses dois tabs (pedido do dono, 2026-12-05), então
   o órgão inteiro vai para o Leslie (não há Main/Leslie Swell e Great nem Add Main to Leslie), e
   Leslie Trem Off é o motor lento (no órgão o lento só gira com Main Chorus Reverb ligado). External
-  = a saída sem o alto-falante, igual à da 1.1.0. Escolhidos de ouvido, no jeito de um Leslie 16
+  = a saída sem o alto-falante, igual à da versão sem Leslie. Escolhidos de ouvido, no jeito de um Leslie 16
   (um só rotor para médios e agudos, sem corneta, graves parados): divisor do Dwg. 7B do Heritage: em série, 50 µF
   sobre o 10" (5 Ω) e a bobina P-8721 sobre o 8", 1ª ordem em ~640 Hz (a bobina não tem valor
   impresso; 2 mH, o valor que dá os mesmos 640 Hz com o 8" de 8 Ω do par principal 12" + 8", que
@@ -157,7 +157,7 @@ com o novo.
   no plugin. DRIVE (0 a +24 dB, parâmetro global, fora dos presets) empurra esse amplificador: a
   entrada sobe com o Drive e a saída desce metade dele, então o som limpo sobe e os picos achatam.
   CLEAN (o extremo esquerdo do fader) ignora o Drive.
-- O amplificador de potência (`Source/dsp/PowerAmp.h`, desde a 1.2.0; antes era um tanh genérico):
+- O amplificador de potência (`Source/dsp/PowerAmp.h`, desde a 0.8.0; antes era um tanh genérico):
   par de 7591 em push-pull, polarização de -19 V (manual) e corte perto de -33 V (7591 com ~390 V
   de placa), corrente de cada válvula na potência 3/2 da grade, a grade não passa de 0 V (é onde
   satura), realimentação negativa de ~20 dB do secundário do transformador (a quantidade não vem
@@ -165,7 +165,7 @@ com o novo.
   desacoplamento da 12AX7, placa de 220K, cathodyne, 7591 levadas à potência máxima com mais ou
   menos a tensão de polarização: ganho de malha ~10. Até 2026-12-06 era 12 dB, palpite meu) resolvida exatamente numa tabela, e queda do B+ do dobrador
   de tensão (até 8%, desce em 10 ms e volta em 200 ms). Ganho 1 para sinal pequeno e o mesmo teto
-  do tanh antigo. Diferença para a 1.1: registros fracos quase iguais (diferença a -45 dB);
+  do tanh antigo. Diferença para a versão anterior: registros fracos quase iguais (diferença a -45 dB);
   registros cheios ficam mais limpos até perto do teto e uns 1 dB mais altos, e o corte no teto é
   mais duro.
 - Os parâmetros Leslie vêm depois de todos os outros e o Leslie começa em External: projetos e
