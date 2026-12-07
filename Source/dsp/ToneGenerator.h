@@ -33,13 +33,15 @@
 //    almost symmetric, but the rounded rise gives it even harmonics, with the third harmonic
 //    well in front of the second and fourth. Each stage falls on the fall of the stage that
 //    drives it, so the octaves lock on their sharp edges.
-//    The asymmetry is inherited (owner, 2026-12-02). The first divider, driven by the V1 pulse,
-//    has the owner's shape (low until kRiseStart, rise over kRiseWidth: h2 22 dB below the
-//    fundamental, h3 12 dB, h4 20 dB). Half of that asymmetry is the flip-flop's own and every
-//    stage has it; the other half comes from the pulse that drives it and halves at each stage
-//    down, as a fixed delay becomes a smaller part of a longer cycle. So the lower octaves are
-//    more symmetric, down to h2 about 30 dB below the fundamental at C2 (the earlier, almost
-//    square divider had 44 dB there).
+//    The asymmetry does not fade down the chain. Scope captures of a Lowrey DSO (Heritage),
+//    sent by the owner on 2026-12-06 (A family), show it: the 1st divider (880 Hz) has h2 17 dB
+//    under the fundamental, h3 13 dB, h4 20 dB; the 3rd divider (220 Hz, two captures) h2 18 dB,
+//    h3 10 dB, h4 19 dB, with sharp edges: its plate goes up early, almost in one step. Each
+//    stage's shape is fitted to those numbers: stage 1 a slow rise (starts at 0.38 of the cycle,
+//    lasts 0.22), stage 3 and below an early, almost sharp one (0.455, 0.02), stage 2 halfway.
+//    The 4th and 5th dividers were not measured: they take the 3rd's shape. (Until 2026-12-06
+//    half of the first stage's asymmetry was inherited and halved per stage, so C2 had h2 30 dB
+//    down; the captures show no such fading.)
 //
 // All 65 tones run all the time; keys and tabs only switch and filter them. Every voice is made
 // from these raw tones and the filters: there is no other waveform (owner, 2026-12-02).
@@ -76,12 +78,10 @@ public:
     // fourth up the harmonics are 22 dB down or more.
     static constexpr double kV1ConductionDeg = 155.0;
 
-    // Divider wave of the first stage, in parts of its cycle counted from the fall (owner's reference shape)
-    static constexpr double kRiseStart = 0.40; // low until here
-    static constexpr double kRiseWidth = 0.23; // then a quarter-sine rise to the top, which lasts to the next fall
-    // Part of that asymmetry (early start of the rise, and its length) that every flip-flop has of its
-    // own. The rest is inherited from the stage above and halves at each stage down.
-    static constexpr double kOwnAsymmetry = 0.5;
+    // Divider waves fitted to the DSO scope captures, in parts of the cycle counted from the fall:
+    // low until riseStart, then a quarter-sine rise over riseWidth to a top that lasts to the next fall.
+    static constexpr double kStage1Start = 0.380, kStage1Width = 0.22;  // 1st divider: h2 -18, h3 -12, h4 -18 dB
+    static constexpr double kStage3Start = 0.455, kStage3Width = 0.02;  // 3rd and below: h2 -19, h3 -10, h4 -19 dB
 
     ToneGenerator()
     {
@@ -180,18 +180,15 @@ private:
         return (float) (v - capMean);
     }
 
-    // Shape of divider stage n (1 = first divider). The asymmetry, counted as the scale a of the
-    // first stage's early start (0.5 - kRiseStart) and rise length, is kOwnAsymmetry plus an
-    // inherited part that halves per stage: a = 1, 0.75, 0.625, 0.5625, 0.53... The rise start
-    // and length shrink together, so the half-height crossing stays near the middle of the cycle.
+    // Shape of divider stage n (1 = first divider): see the header. Stage 2 lies halfway between
+    // the two measured shapes.
     struct DividerShape { double riseStart, riseWidth, riseSlope, mean; };
     static constexpr int kMaxStage = 8; // the pedal dividers count one stage further than the generator (C1 = stage 6)
     static constexpr DividerShape dividerShape (int n) noexcept
     {
-        double inherited = 1.0 - kOwnAsymmetry;
-        for (int i = 1; i < n; ++i) inherited *= 0.5;
-        const double a = kOwnAsymmetry + inherited;
-        const double s = 0.5 - (0.5 - kRiseStart) * a, w = kRiseWidth * a;
+        const double k = n <= 1 ? 0.0 : n == 2 ? 0.5 : 1.0;
+        const double s = kStage1Start + (kStage3Start - kStage1Start) * k;
+        const double w = kStage1Width + (kStage3Width - kStage1Width) * k;
         // slope step at the start of the rise, per unit of phase: 2 x (pi/2) / width; mean of the wave
         return { s, w, kPi / w, -s + (1.0 - s - w) + w * (4.0 / kPi - 1.0) };
     }

@@ -19,11 +19,14 @@ com o novo.
   muda a forma de onda. Os divisores são um
   flip-flop Eccles-Jordan imperfeito: descida rápida, um trecho embaixo, depois uma subida lenta
   e arredondada (um quarto de seno) até o topo plano. Essa subida lhes dá harmônicos pares, com o
-  3º harmônico sempre à frente do 2º e do 4º. A assimetria é herdada: o 1º divisor, acionado pelo
-  pulso do V1, tem a forma da imagem do Serum (40 % do ciclo embaixo, subida em 23 %; 2º a -22 dB,
-  3º a -12 dB, 4º a -20 dB). Metade dessa assimetria é do próprio flip-flop; a outra metade vem do
-  estágio de cima e cai pela metade a cada estágio. As oitavas graves ficam mais simétricas, até o
-  2º harmônico a cerca de -30 dB em C2 (o divisor quase quadrado antigo tinha -44 dB).
+  3º harmônico sempre à frente do 2º e do 4º. A assimetria não diminui ao longo da cadeia: capturas
+  de osciloscópio de um Lowrey DSO (Heritage), enviadas pelo dono em 2026-12-06 (família do Lá),
+  dão no 1º divisor (880 Hz) 2º a -17 dB, 3º a -13, 4º a -20, e no 3º divisor (220 Hz, duas
+  capturas) 2º a -18, 3º a -10, 4º a -19, com bordas quase retas. Forma de cada estágio ajustada a
+  esses números: 1º divisor com subida lenta (começa em 38 % do ciclo, dura 22 %), do 3º para baixo
+  uma subida adiantada e quase reta (45,5 %, 2 %), o 2º no meio. O 4º e o 5º não foram medidos e
+  usam a forma do 3º. (Até 2026-12-06 metade da assimetria era herdada e caía pela metade a cada
+  estágio, com o 2º harmônico a -30 dB em C2.)
   Anti-aliasing PolyBLEP/BLAMP.
   Cada divisor é um bit de um contador e desce junto com o estágio que o aciona, então todas as
   oitavas ficam travadas no mestre.
@@ -53,9 +56,11 @@ com o novo.
       buss e duas barras (C1..E2 e F2..C6), cada uma por 10K. Cada tecla tem o capacitor de sustain
       (.22 MFD) atrás do contato: ao tocar, ele divide carga com a barra e puxa um pouco de corrente,
       então as notas presas dão uma pequena baixa quando outra tecla entra;
-    - Attack Slow: o pulso da nova tecla (pino 9 do pac) passa pelo diodo para a grade do V67A
-      (.022 µF e 5.6M, 123 ms). O tubo conduz e derruba todo o barramento pelo 330K, que sobe de
-      novo conforme a grade descarrega. Isso vale para todas as teclas presas, como diz o manual;
+    - Attack Slow (circuito do Heritage DSO, Dwg. 6A, a partir do serial 381200; o Festival e o
+      Heritage antigo usam 330K e grade a ~-4 V): o pulso da nova tecla (pino 9 do pac) passa pelo
+      diodo para a grade do V55B (.022 µF e 5.6M, 123 ms), que repousa a -7,3 V (divisor 1M/390K
+      do -26 V de bias, catodo aterrado). O tubo conduz e derruba todo o barramento pelo 82K, que
+      sobe de novo conforme a grade descarrega (subida de ~85 ms, como na gravação do Heritage). Isso vale para todas as teclas presas, como diz o manual;
     - cada ponto: linha da tecla, pac 270K/.01 µF (2,7 ms) e neons. O tom só passa acima da tensão
       em que o neon deixa de passar tom (7% da linha, medido em gravações de um órgão real), o que
       dá a subida macia do Attack Normal e o fim do Sustain: o tom cai junto com a tensão e só nos
@@ -91,12 +96,80 @@ com o novo.
   suave, sem degrau: a afinação segue a linha com mais um atraso de 12 ms (de ouvido, pedido do
   dono). Sem vibrato ele chega a 90 cents em uns 32 ms.
 - Saída: tabs de volume, Brilliance, pedal de expressão com o reforço de graves, saturação suave do
-  amplificador valvulado. O botão CLEAN, ao lado do EXPRESSION, desliga essa saturação (troca sem
-  clique). Sem ela o volume no máximo passa de 0 dBFS: com as duas mãos e o pedal no Init o pico
+  amplificador valvulado. O extremo esquerdo do fader CLEAN | DRIVE (antes da marca, 12% do
+  curso; até a 1.1 era um botão CLEAN) desliga essa saturação (troca sem clique); o parâmetro "clean"
+  continua existindo, então projetos, automação e MIDI Learn antigos seguem funcionando. Sem ela o volume no máximo passa de 0 dBFS: com as duas mãos e o pedal no Init o pico
   chega a +2,5 dBFS com o MASTER no padrão (0,7) e +5,5 dBFS no máximo, então baixe o MASTER
   (perto de 0,35–0,4) ou o fader da DAW.
 
 ## Onde é interpretação minha
+
+- Leslie embutido (Leslie Trem e Leslie Int./Ext.). É um motor separado do órgão, na pasta
+  `Source/leslie/` (pedido do dono): `LeslieEngine.h` (rotor, console, microfones),
+  `LeslieSpeakers.h` (C8R, 10" parado, divisor) e `LeslieFilters.h` (filtros próprios). Ele lê a saída mono
+  do órgão e escreve esquerda/direita; não usa nada de `Source/dsp` e o órgão não usa nada dele. Em
+  External a saída é a do órgão, bit a bit. Do manual de
+  serviço (pp. 318-324, Dwg. 7/7A/7B) e do manual do dono: o amplificador Leslie alimenta um falante
+  parado e um médio giratório por um divisor de frequências. O manual do Festival quase sempre diz
+  12" parado + 10" Leslie, mas o Heritage (DSO, Dwg. 7B e o texto), uma passagem do próprio manual
+  do Festival e as unidades vistas (Jensen C8R) dão 10" parado + 8" Leslie: o plugin segue estes; dois motores, o lento (chorus) e o rápido
+  (Leslie Trem On); Leslie Int./Ext. em External manda o sinal Leslie para a tomada do gabinete
+  externo. Interpretação: no plugin só existem esses dois tabs (pedido do dono, 2026-12-05), então
+  o órgão inteiro vai para o Leslie (não há Main/Leslie Swell e Great nem Add Main to Leslie), e
+  Leslie Trem Off é o motor lento (no órgão o lento só gira com Main Chorus Reverb ligado). External
+  = a saída sem o alto-falante, igual à da 1.1.0. Escolhidos de ouvido, no jeito de um Leslie 16
+  (um só rotor para médios e agudos, sem corneta, graves parados): divisor do Dwg. 7B do Heritage: em série, 50 µF
+  sobre o 10" (5 Ω) e a bobina P-8721 sobre o 8", 1ª ordem em ~640 Hz (a bobina não tem valor
+  impresso; 2 mH, o valor que dá os mesmos 640 Hz com o 8" de 8 Ω do par principal 12" + 8", que
+  usa as mesmas peças). Até 2026-12-06 era um LR4 em 200 Hz, palpite meu; velocidades e partida do Leslie 16 / Fender Vibratone (sem dados do 10L-2S, a unidade
+  do Festival): ~40 e ~340 rpm, que o dono, depois de testar o plugin, subiu para 360 rpm (6 Hz) no rápido e ~42 rpm no lento, na mesma proporção; a frenagem do rápido ao lento leva 6-8 s como no Leslie 16 (constante de 2,5 s), e a
+  aceleração do lento ao rápido assenta em ~1,5 s (constante de 0,5 s, pedido do dono);
+  raio 16 cm (Doppler de uns ±30 centésimos no rápido); microfones a 75 cm do eixo, em campo próximo:
+  nível e Doppler seguem a distância real até a janela (como o whirl do setBfree, a partir de Smith et
+  al., DAFx-02), então cada passagem pela grade é um inchaço curto e a volta por trás uma queda longa;
+  diretividade (-1,9 dB e passa-baixas de
+  6 kHz a 1,2 kHz quando a boca do rotor se afasta; o dono achou -6 dB fraco e -18 dB exagerado, que
+  escondia o Doppler); o console como caixa com uma só saída, a grade lateral: além do som direto,
+  quatro caminhos por paredes (fundo, painel da frente, divisória interna, chão/tampo), cada um de
+  outra direção, com o seu próprio Doppler, atraso (0,7-2,9 ms) e mais escuro quanto mais longe, o
+  que dá o pente/chorus que se move (o dono achou o Leslie "sem vida" com um só reflexo); motores
+  imperfeitos: o tambor gira ±1,5% mais rápido de um lado da volta (desbalanceio) e a velocidade
+  oscila ±1,2% algumas vezes por segundo (sempre a mesma sequência, para o resultado ser repetível);
+  e dois microfones quase no mesmo ângulo (±10°),
+  os dois na grade de ripas da lateral do console, o único lugar por onde se ouve o rotor (foto do
+  dono): o giro é sobretudo pulsação de volume e timbre, com pouco movimento estéreo.
+- Os falantes do Leslie embutido (só em Internal). Rotor: Jensen C8R de 8" (dados publicados no
+  eixo, baffle IEC: fs 125 Hz, Qts 1,86, faixa 80 Hz a 8 kHz). O cone toca para dentro do tambor
+  giratório (como num Leslie 16) e o defletor inclinado vira o feixe do eixo para a janela; então o
+  que gira é o feixe, e o microfone nunca ouve o cone de frente: corte ressonante em 125 Hz,
+  a presença do cone não chega ao microfone: a espuma do tambor a absorve (-3 dB perto de 2,8 kHz) e
+  os agudos caem a partir de ~4 kHz (2 polos em 4,2 kHz, mais um em 5,5 kHz; o dono achou o 8" aberto
+  demais para um falante dentro de um rotor), cavidade do tambor em ~700 Hz, o cone carregado pelo
+  tambor fechado (+1,5 dB perto de 420 Hz, um pouco "caixa"), e com a janela virada para longe só a
+  irradiação lateral do cone (um cone de 8" já é direcional acima de ~660 Hz), escura (1,2 kHz). Falante parado de 10" (P-6807, 5 Ω; o
+  desenho não dá o fabricante; antes era um 12" Jensen P12Q), no console de fundo aberto: corte
+  ressonante de 2 polos em ~100 Hz com Q 1,2 (estimativa minha; o Dó grave da pedaleira, 32,7 Hz,
+  sai uns 19 dB mais baixo, e o grave da pedaleira se ouve pelos harmônicos) e o limite do cone em 4 kHz. São curvas minhas a partir desses dados, não medições de um Festival.
+- Amplificador de potência e saída externa: pelo manual de serviço (p. 321-322, item II.A e III.B),
+  o sinal Leslie passa pelo amplificador Leslie (12AX7 + par de 7591 em push-pull) e só depois, já
+  na saída do transformador, chega ao Sw. 6, que escolhe entre o alto-falante embutido e o pino 6
+  da tomada 18 do gabinete externo. Então a saturação do amplificador vale também em External, como
+  no plugin. DRIVE (0 a +24 dB, parâmetro global, fora dos presets) empurra esse amplificador: a
+  entrada sobe com o Drive e a saída desce metade dele, então o som limpo sobe e os picos achatam.
+  CLEAN (o extremo esquerdo do fader) ignora o Drive.
+- O amplificador de potência (`Source/dsp/PowerAmp.h`, desde a 1.2.0; antes era um tanh genérico):
+  par de 7591 em push-pull, polarização de -19 V (manual) e corte perto de -33 V (7591 com ~390 V
+  de placa), corrente de cada válvula na potência 3/2 da grade, a grade não passa de 0 V (é onde
+  satura), realimentação negativa de ~20 dB do secundário do transformador (a quantidade não vem
+  impressa; calculada do Dwg. 7A do Heritage: 18K com 82 pF do secundário direto no catodo sem
+  desacoplamento da 12AX7, placa de 220K, cathodyne, 7591 levadas à potência máxima com mais ou
+  menos a tensão de polarização: ganho de malha ~10. Até 2026-12-06 era 12 dB, palpite meu) resolvida exatamente numa tabela, e queda do B+ do dobrador
+  de tensão (até 8%, desce em 10 ms e volta em 200 ms). Ganho 1 para sinal pequeno e o mesmo teto
+  do tanh antigo. Diferença para a 1.1: registros fracos quase iguais (diferença a -45 dB);
+  registros cheios ficam mais limpos até perto do teto e uns 1 dB mais altos, e o corte no teto é
+  mais duro.
+- Os parâmetros Leslie vêm depois de todos os outros e o Leslie começa em External: projetos e
+  presets de antes abrem com o mesmo som (um parâmetro que o estado salvo não tem volta ao padrão).
 
 - Tabela de vozes do manual (Dwg. 1, Fig. B): Trumpet, Oboe, Sax, Trombone 16', Cello, Strings,
   Clarinet e as flautas do Swell seguem a tabela. No Great seguem a tabela Melodia, Diapason, Viola,
@@ -120,9 +193,9 @@ com o novo.
 - O Festival não tem memórias de registração: o manual e as fotos não mostram nenhum pistão de
   preset. O bloco PRESETS é um acréscimo do plugin e segue o modelo da maioria dos plugins:
   - O visor mostra o nome do preset atual, com `*` quando algum tab mudou depois de carregar ou
-    salvar, e à direita onde ele está na lista (FACTORY 3/63, USER 66/68).
+    salvar, e à direita onde ele está na lista (FACTORY 3/64, USER 67/69).
   - ◄ e ► passam para o preset anterior ou o seguinte (também as setas do teclado). A lista dá a
-    volta: primeiro os 63 de fábrica, depois os do usuário.
+    volta: primeiro os 64 de fábrica, depois os do usuário.
   - O plugin abre no Init: no Swell Flute 16', Flute 8', Piccolo 2', Quint 5 1/3' e Tone Color;
     no Great Melodia 8' e Flute 4'; Swell Volume e Great Volume Full, Organ Volume Solo e
     Brilliance Full. O resto fica desligado.
@@ -203,6 +276,18 @@ com o novo.
       for Two), I Wish I Didn't Love You So (Trombone 16', como Trombone), One Dozen Roses (como
       Orchestra Bells), Tangerine (quase Trumpet), Beyond the Blue Horizon (To Each His Own sem o
       manual inferior) e Twilight on the Trail (o mesmo Swell do Banjo).
+  - Todos os presets que vêm de livros (Fun with the Lowrey Organ, Additional Special Effects, Sing
+    Along with Mitch, Music of Hawaii, Melody Masterpieces, Famous Song Hits) tocam pelo Leslie
+    embutido no lento (Leslie Int., Leslie Trem Off), pedido do dono (2026-12-05). Os 8 primeiros e
+    os meus (Hawaiian, Home Organ Styles) ficam como estavam.
+  - O último, "Lucy in the Sky", fica junto dos 8 primeiros no BROWSE (pedido do dono, 2026-12-05);
+    vai no fim da lista para os outros não mudarem de número. A introdução foi tocada por Paul
+    McCartney num Lowrey DSO Heritage Deluxe; segundo Andy Babiuk (Beatles Gear), com as vozes
+    harpsichord, vibraharp, guitar e "music box" juntas (Mal Evans e Neil Aspinall falam num som
+    "como uma celesta"). Registração do dono (2026-12-06): dos efeitos só Harpsichord e Music Box,
+    mais Piccolo 2' e vibrato rápido e leve; no manual inferior Viola 8', Trombone 8', English Horn 8'
+    e Accomp no Med. Bourdon 16' suave no pedal é escolha minha; o Leslie fica desligado
+    (External), pedido do dono.
 
 ## MIDI
 
@@ -211,8 +296,8 @@ com o novo.
 - Layout alternativo (parâmetro "MIDI Layout"): um canal, abaixo de C2 vai para o pedal,
   C2..B3 para o Great, de C4 para cima para o Swell.
 - CC 11 = expressão, CC 64 = chave do Glide, CC 121 zera os dois, CC 120/123 soltam todas as notas.
-  Program Change n = preset n da lista (0..62 = fábrica, 63 em diante = presets do usuário).
-- **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, no CLEAN, em EXPRESSION ou em MASTER, depois
+  Program Change n = preset n da lista (0..63 = fábrica, 64 em diante = presets do usuário).
+- **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, em CLEAN | DRIVE (aprende o Drive), em EXPRESSION ou em MASTER, depois
   "MIDI Learn" e mexa num controle ou aperte uma tecla. Vale qualquer CC (0..119) ou nota, em
   qualquer canal; o visor mostra o que foi ligado. Um controle aprendido manda no lugar do uso
   padrão (um CC 11 aprendido deixa de ser a expressão; uma nota aprendida deixa de tocar).
@@ -246,7 +331,7 @@ com o novo.
 - Tamanho: arraste o canto inferior direito, ou use o botão SIZE (75% a 250%, ou "Fit to screen").
   A proporção é fixa e o tamanho fica salvo no projeto.
 - Duplo clique em EXPRESSION volta para o máximo; em MASTER, para o padrão.
-- CLEAN liga e desliga a saturação; aceso (letreiro âmbar, botão afundado) = sem saturação.
+- CLEAN | DRIVE: o extremo esquerdo, antes da marca, desliga a saturação; o resto do curso é o Drive (0 a +24 dB). Duplo clique volta ao amplificador normal (Drive 0).
 - Botão direito (Ctrl-clique no Mac) num tab ou controle abre o MIDI Learn e o menu da DAW, sem
   mexer no tab.
 - Visual: madeira gerada por ruído (veio reto de teca, poros) com cera: o friso de cima reflete a
@@ -255,7 +340,8 @@ com o novo.
   cinza-azulado largo e uniforme, escuro na ponta esquerda e mais fraco na direita, que mostra a
   textura fina da pintura; e parafusos. Tabs de
   plástico que inclinam quando ligados, letreiro em Liberation Sans (licença OFL,
-  `Resources/fonts/OFL.txt`). Os rocker tabs (Vibrato - Glide e Controls) são o mesmo tablete
+  `Resources/fonts/OFL.txt`). Os rocker tabs (Vibrato - Glide e Controls, com LESLIE à esquerda,
+  como a fileira STEREO do console) são o mesmo tablete
   fino e brilhante dos tabs, só que mais curto e articulado no meio: sempre há uma ponta afundada,
   mais estreita e na sombra, e a outra fica para fora e mostra a borda do plástico.
 

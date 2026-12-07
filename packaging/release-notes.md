@@ -1,17 +1,32 @@
-O **SSO-25** 1.1.0, plugin de órgão gratuito que recria o Lowrey Festival, o órgão doméstico americano
+O **SSO-25** 1.2.0, plugin de órgão gratuito que recria o Lowrey Festival, o órgão doméstico americano
 dos anos 60 de dois teclados e pedaleira.
 
 ## O que mudou
 
-- A interface agora é desenhada pela placa de vídeo. O painel fica mais leve e mais fluido, e o
-  redimensionamento pelo canto acompanha o mouse sem pular ao soltar.
-- Os tabs se movem de uma posição para a outra em vez de trocar de repente.
-- O menu Size só oferece os tamanhos que cabem na sua tela.
-- O som é o mesmo da 1.0.0: o motor do órgão não mudou.
-- Projetos e presets salvos com a 1.0.0 abrem nesta versão, com a automação nos mesmos controles.
-  Basta instalar por cima da 1.0.0.
-- O desenvolvedor aparece como derickgtwk na lista de plugins da DAW (antes era Lowrey Project).
-  Peça para a DAW procurar plugins de novo depois de instalar.
+- **Leslie embutido.** Dois rocker tabs novos, LESLIE e LESLIE TREM, à esquerda da faixa Controls,
+  como na fileira STEREO do Festival:
+  - LESLIE **Internal** toca pelo alto-falante giratório do próprio órgão: um rotor só para médios
+    e agudos, com o grave parado num woofer, no jeito de um Leslie 16. O som dos falantes também
+    está lá: o Jensen C8R de 8" no rotor e um 10" parado no console de fundo aberto, com o divisor
+    de frequências do esquema do Heritage. **External** tira esse
+    alto-falante, para você usar o seu Leslie (plugin ou gabinete de verdade).
+  - LESLIE TREM **Off** gira devagar (chorus), **On** gira rápido (tremolo), com o tempo de
+    partida e de parada do rotor.
+- **Amplificador de potência modelado**: o par de válvulas 7591 em push-pull com realimentação
+  negativa (cerca de 20 dB, calculada do esquema do Heritage), no lugar da saturação genérica. Fica limpo até perto do
+  máximo e então corta, e a fonte cede um pouco quando você toca forte. Registros cheios soam um
+  pouco mais limpos e cerca de 1 dB mais altos que na 1.1.
+- **Divisores como no osciloscópio**: a forma de onda dos divisores segue capturas de um Heritage.
+  Do 3º divisor para baixo eles têm tanto harmônico par quanto o 1º, então as oitavas médias e
+  graves ficam um pouco mais encorpadas.
+- **Ataque lento mais rápido**, com os valores do esquema do Heritage (Dwg. 6A): a nota cresce em
+  cerca de 0,1 s, como numa gravação de demonstração do Heritage, em vez de 0,2 s. Cada tecla nova
+  ainda faz o acorde segurado baixar e voltar, como diz o manual, só que menos fundo.
+- **CLEAN | DRIVE**, um fader só no lugar do botão CLEAN: no extremo esquerdo o amplificador não satura
+  (o antigo CLEAN); logo depois da marca é o amplificador normal (o padrão), e daí para a direita ele
+  distorce cada vez mais, antes do Leslie, como no órgão. Projetos com CLEAN ligado abrem com o fader
+  no extremo esquerdo.
+- Projetos e presets salvos antes abrem com o Leslie em External.
 
 ## Downloads
 
@@ -33,7 +48,7 @@ Cada pacote traz o plugin em **VST3** e em **CLAP**, e um LEIA-ME com as pastas 
 - AOC (Automatic Orchestra Control), que preenche a harmonia por baixo da melodia a partir do acorde
   da mão esquerda.
 - Pedaleira com Bourdon e String Bass.
-- 63 presets de fábrica, muitos dos livros de registração da época, e presets do usuário.
+- 64 presets de fábrica, muitos dos livros de registração da época, e presets do usuário.
 - MIDI Learn com o botão direito e painel redimensionável.
 
 ## Instalação

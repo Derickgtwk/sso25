@@ -14,6 +14,12 @@ void LowreyAudioProcessor::loadFactoryPresets()
         f.folder = folder;
         f.values.clear();
         for (auto& [id, v] : vals) f.values[id] = v;
+        // owner, 2026-12-05: every preset taken from a Lowrey method book or songbook plays
+        // through the built-in Leslie, turning slow (Leslie Int., Leslie Trem Off)
+        static const char* const books[] = { "Fun with the Lowrey Organ", "Additional Special Effects", "Sing Along with Mitch",
+                                             "Music of Hawaii", "Melody Masterpieces", "Famous Song Hits" };
+        for (auto* b : books)
+            if (f.folder == b) { f.values[kParamLeslieExt] = 0.0f; f.values[kParamLeslieTrem] = 0.0f; }
     };
     // The Festival has no memory pistons, so these first 8 do not come from Lowrey literature. They
     // are starting points; the user saves their own registrations as .fxp files.
@@ -281,6 +287,20 @@ void LowreyAudioProcessor::loadFactoryPresets()
     make ("Out of Nowhere", famous, // p. 16
           { { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "gr_solo8", 1 }, { "gr_melodia8", 1 }, { "organ_vol_solo", 1 },
             { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 }, { "vib_on", 1 } });
+    // Owner asked 2026-12-05 for a "Lucy in the Sky" preset among the plain ones. It goes last so
+    // the presets before it keep their numbers (projects and MIDI Program Change). The intro was
+    // played by Paul McCartney on a Lowrey DSO Heritage Deluxe; Andy Babiuk (Beatles Gear) gives the
+    // sound as the organ's harpsichord, vibraharp, guitar and "music box" voices together (Mal Evans
+    // and Neil Aspinall heard "a celeste"). The Festival has the same four effect tabs, each with the
+    // keying printed on it. Owner's registration (2026-12-06): only Harpsichord and Music Box of
+    // the effect tabs, plus Piccolo 2', vibrato fast and light; lower Viola 8', Trombone 8',
+    // English Horn 8' and Accomp on Med. The pedal is my choice. The Leslie stays off
+    // (External), as the owner asked.
+    make ("Lucy in the Sky", "",
+          { { "fx_harpsichord", 1 }, { "fx_musicbox", 1 }, { "sw_piccolo2", 1 },
+            { "vib_on", 1 }, { "vib_fast", 1 },
+            { "gr_viola8", 1 }, { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 }, { "gr_accomp8", 2 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
     jassert (n == kNumFactoryPresets);
 }
 
