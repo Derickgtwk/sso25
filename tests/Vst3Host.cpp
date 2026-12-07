@@ -27,6 +27,7 @@
  #include <unistd.h>
 #endif
 #include <chrono>
+#include <thread>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -40,6 +41,9 @@ DEF_CLASS_IID (IComponent) DEF_CLASS_IID (IAudioProcessor) DEF_CLASS_IID (IEditC
 DEF_CLASS_IID (IEventList) DEF_CLASS_IID (IParameterChanges) DEF_CLASS_IID (IParamValueQueue) DEF_CLASS_IID (IComponentHandler)
 DEF_CLASS_IID (IConnectionPoint) DEF_CLASS_IID (IMessage) DEF_CLASS_IID (IAttributeList) DEF_CLASS_IID (IMidiMapping)
 }
+#ifndef _WIN32
+namespace Linux { DEF_CLASS_IID (IRunLoop) }
+#endif
 DEF_CLASS_IID (IPlugView) DEF_CLASS_IID (IPlugFrame) DEF_CLASS_IID (IPluginBase) DEF_CLASS_IID (IPluginFactory) DEF_CLASS_IID (IBStream) DEF_CLASS_IID (FUnknown)
 }
 
@@ -88,6 +92,34 @@ struct Msg : IMessage
     int refs = 1;
     uint32 PLUGIN_API addRef() override { return ++refs; } uint32 PLUGIN_API release() override { if (--refs == 0) { delete this; return 0; } return refs; }
 };
+#ifndef _WIN32
+// The host's run loop (Linux): plugins service their message thread from its timers.
+struct RunLoop : Linux::IRunLoop
+{
+    std::vector<Linux::ITimerHandler*> timers;
+    tresult PLUGIN_API registerEventHandler (Linux::IEventHandler*, Linux::FileDescriptor) override { return kResultOk; }
+    tresult PLUGIN_API unregisterEventHandler (Linux::IEventHandler*) override { return kResultOk; }
+    tresult PLUGIN_API registerTimer (Linux::ITimerHandler* h, Linux::TimerInterval) override { timers.push_back (h); return kResultOk; }
+    tresult PLUGIN_API unregisterTimer (Linux::ITimerHandler* h) override { timers.erase (std::remove (timers.begin(), timers.end(), h), timers.end()); return kResultOk; }
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (iid, Linux::IRunLoop::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
+        *obj = nullptr; return kNoInterface;
+    }
+    NOREF
+} runLoop;
+#endif
+
+// What a DAW's message loop does between audio blocks.
+static void pumpMessages()
+{
+#ifdef _WIN32
+    MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); }
+#else
+    for (auto* t : std::vector<Linux::ITimerHandler*> (runLoop.timers)) t->onTimer();
+#endif
+}
+
 struct Host : IHostApplication
 {
     tresult PLUGIN_API getName (String128 name) override { const char* n = "bench"; for (int i = 0; i < 6; ++i) name[i] = n[i]; return kResultOk; }
@@ -100,6 +132,9 @@ struct Host : IHostApplication
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
     {
         if (FUnknownPrivate::iidEqual (iid, IHostApplication::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
+#ifndef _WIN32
+        if (FUnknownPrivate::iidEqual (iid, Linux::IRunLoop::iid)) { *obj = &runLoop; return kResultOk; }
+#endif
         *obj = nullptr; return kNoInterface;
     }
     NOREF
@@ -108,7 +143,8 @@ struct Host : IHostApplication
 struct Handler : IComponentHandler
 {
     tresult PLUGIN_API beginEdit (ParamID) override { return kResultOk; }
-    tresult PLUGIN_API performEdit (ParamID, ParamValue) override { return kResultOk; }
+    std::vector<ParamID> edits; // what the plugin told the host it changed
+    tresult PLUGIN_API performEdit (ParamID id, ParamValue) override { edits.push_back (id); return kResultOk; }
     tresult PLUGIN_API endEdit (ParamID) override { return kResultOk; }
     tresult PLUGIN_API restartComponent (int32) override { return kResultOk; }
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
@@ -679,6 +715,11 @@ int main (int argc, char** argv)
             sendCc (0, 20, 127);
             const double after = trom >= 0 && p.ctrl ? p.ctrl->getParamNormalized ((ParamID) trom) : -1;
             check (before < 0.5 && after > 0.5, "a MIDI-learned CC switches its tab (value before, after)", before, after);
+            // the DAW must hear of it (its display, automation recording): the plugin tells it from its message thread
+            handler.edits.clear();
+            for (int i = 0; i < 40; ++i) { pumpMessages(); p.block(); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+            const auto told = std::count (handler.edits.begin(), handler.edits.end(), (ParamID) trom);
+            check (told > 0, "the DAW is told about a MIDI-learned change (performEdit calls)", (double) told);
         }
 
         // panic: CC 123 releases held notes

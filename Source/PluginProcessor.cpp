@@ -156,11 +156,17 @@ LowreyAudioProcessor::LowreyAudioProcessor()
         if (auto* p = param (id)) p->setValue (v);
     current.values = captureRegistration();
     refreshPresetList();
+    jassert (getNumParams() <= kMaxLearnParams);
+    startTimerHz (30);
 }
 
 LowreyAudioProcessor::~LowreyAudioProcessor()
 {
+    stopTimer();
     cancelPendingUpdate();
+    for (int i = 0; i < kMaxLearnParams; ++i)
+        if (learnGestureUntil[(size_t) i] != 0.0)
+            if (auto* p = paramAt (i)) p->endChangeGesture();
 }
 
 void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
@@ -257,7 +263,36 @@ bool LowreyAudioProcessor::applyLearned (int key, int value, bool isCc, bool not
 
     if (stepped) norm = (float) yup::roundToInt (norm * (float) (steps - 1)) / (float) (steps - 1);
     p->setNormalizedValue (norm);
+    if (const int i = map & 0xffff; i < kMaxLearnParams)
+        learnedMoved[(size_t) (i >> 5)].fetch_or (1u << (i & 31)); // the message thread tells the host
     return true;
+}
+
+// A learned control changed a parameter on the audio thread, where the host cannot be told. Here,
+// on the message thread, the host gets the new value inside a gesture, as if the control on screen
+// had been moved: the DAW shows it, records it as automation, and does not send its own older value
+// back while the control keeps moving. The gesture ends 300 ms after the last move.
+void LowreyAudioProcessor::timerCallback()
+{
+    const double now = yup::Time::getMillisecondCounterHiRes();
+    for (int w = 0; w < kMaxLearnParams / 32; ++w)
+        for (yup::uint32 bits = learnedMoved[(size_t) w].exchange (0); bits != 0; bits &= bits - 1)
+        {
+            int b = 0;
+            while (((bits >> b) & 1u) == 0) ++b;
+            const int i = w * 32 + b;
+            auto* p = paramAt (i);
+            if (p == nullptr) continue;
+            if (learnGestureUntil[(size_t) i] == 0.0) p->beginChangeGesture();
+            learnGestureUntil[(size_t) i] = now + 300.0;
+            p->setValueNotifyingHost (p->getValue());
+        }
+    for (int i = 0; i < kMaxLearnParams; ++i)
+        if (learnGestureUntil[(size_t) i] != 0.0 && now >= learnGestureUntil[(size_t) i])
+        {
+            learnGestureUntil[(size_t) i] = 0.0;
+            if (auto* p = paramAt (i)) p->endChangeGesture();
+        }
 }
 
 void LowreyAudioProcessor::queueUiNote (int division, int key, bool isOn) noexcept
@@ -720,6 +755,8 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
             if (pr->hasAttribute (id)) current.values[id] = (float) pr->getDoubleAttribute (id);
     }
     else setCurrent ("Init", -1, {});
+    // the host shows (and in CLAP keeps its own copy of) every value: it must read them all again
+    updateHostDisplay (ChangeDetails().withParameterValuesChanged (true));
     return yup::Result::ok();
 }
 
