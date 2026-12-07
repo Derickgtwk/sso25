@@ -1,10 +1,10 @@
-O **SSO-25** 0.8.0, plugin de órgão gratuito que recria o Lowrey Festival, o órgão doméstico americano
+O **SSO-25** 0.8.0, plugin de órgão gratuito que recria o Lowrey Lincolnwood, o órgão doméstico americano
 dos anos 60 de dois teclados e pedaleira.
 
 ## O que mudou desde a versão anterior
 
 - **Leslie embutido.** Dois rocker tabs novos, LESLIE e LESLIE TREM, à esquerda da faixa Controls,
-  como na fileira STEREO do Festival:
+  como na fileira STEREO do Lincolnwood:
   - LESLIE **Internal** toca pelo alto-falante giratório do próprio órgão: um rotor só para médios
     e agudos, com o grave parado num woofer, no jeito de um Leslie 16. O som dos falantes também
     está lá: o Jensen C8R de 8" no rotor e um 10" parado no console de fundo aberto, com o divisor
@@ -40,7 +40,7 @@ Cada pacote traz o plugin em **VST3** e em **CLAP**, e um LEIA-ME com as pastas 
 
 ## O que tem nele
 
-- O painel completo do Festival: flautas, cordas, palhetas e metais nos dois teclados, e os efeitos
+- O painel completo do Lincolnwood: flautas, cordas, palhetas e metais nos dois teclados, e os efeitos
   Chimes, Vibra-Harp, Guitar, Music Box, Accordion e Harpsichord.
 - Polifonia ilimitada: como no órgão de verdade, todas as notas estão sempre soando e os tabs só
   escolhem o que você ouve.

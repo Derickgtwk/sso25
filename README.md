@@ -1,94 +1,97 @@
 # SSO-25
 
-**Um órgão doméstico americano dos anos 60, de dois teclados e pedaleira, dentro da sua DAW.**
+**A 1960s American home organ, with two keyboards and pedals, inside your DAW.**
 
-O SSO-25 é um plugin de órgão gratuito, em VST3 e CLAP, para Windows, macOS e Linux. Ele recria
-o Lowrey Festival, um órgão eletrônico valvulado muito comum nas salas de estar dos Estados Unidos
-naquela época. O som foi construído a partir do manual de serviço original e conferido com
-gravações de órgãos de verdade.
+SSO-25 is a free organ plugin, in VST3 and CLAP, for Windows, macOS and Linux. It recreates the
+Lowrey Lincolnwood, a tube electronic organ found in countless American living rooms at the time.
+The sound was built from the original service manual and checked against recordings of real
+organs.
 
-![O painel do SSO-25](docs/sso-25.png)
+![The SSO-25 panel](docs/sso-25.png)
 
-**[Baixar a versão mais recente](https://github.com/Derickgtwk/sso25/releases/latest)**
+**[Download the latest version](https://github.com/Derickgtwk/sso25/releases/latest)**
 
-## O que ele tem
+## What it has
 
-- **O painel completo do Festival**: os tabs do teclado de cima (Swell) e do de baixo (Great),
-  com flautas, cordas, palhetas e metais, mais os efeitos especiais: Chimes, Vibra-Harp, Guitar,
-  Music Box, Accordion e Harpsichord.
-- **Um órgão de verdade por dentro**: como no original, todas as notas estão sempre soando, e
-  os tabs só escolhem e filtram o que você ouve. Por isso não há limite de notas: você pode
-  segurar os dois teclados inteiros com tudo ligado.
-- **O jeito Lowrey de tocar**: sustain que deixa as notas morrendo depois de soltar a tecla,
-  ataque lento, vibrato e o Glide, a nota que escorrega para baixo e volta, a marca registrada
-  desses órgãos.
-- **AOC (Automatic Orchestra Control)**: você toca a melodia em cima e o acorde embaixo, e o órgão
-  preenche a harmonia por baixo de cada nota da melodia, como uma pequena orquestra.
-- **Pedaleira** com Bourdon e String Bass, para os graves.
-- **O Leslie embutido do Festival**: o tab LESLIE escolhe entre o alto-falante giratório do
-  próprio órgão (Internal) e a saída sem ele (External), para usar o seu Leslie, em plugin ou de
-  verdade. LESLIE TREM troca o giro lento (chorus) pelo rápido (tremolo). DRIVE leva o amplificador à
-  distorção, antes do Leslie.
-- **64 presets de fábrica**, muitos deles tirados dos livros de registração da época, e os seus
-  próprios presets, que podem ser organizados em pastas.
-- **MIDI Learn** em qualquer tab ou controle, com um clique do botão direito.
-- **Painel redimensionável**, de 75% a 250%.
+- **The full Lincolnwood panel**: the tabs of the upper (Swell) and lower (Great) keyboards, with
+  flutes, strings, reeds and brass, plus the special effects: Chimes, Vibra-Harp, Guitar,
+  Music Box, Accordion and Harpsichord.
+- **A real organ inside**: as in the original, every note is always sounding, and the tabs only
+  choose and filter what you hear. That is why there is no note limit: you can hold down both
+  keyboards end to end with everything on.
+- **The Lowrey way of playing**: sustain that lets notes die away after you release the key,
+  slow attack, vibrato and the Glide, the note that slides down and comes back, the trademark of
+  these organs.
+- **AOC (Automatic Orchestra Control)**: you play the melody on top and the chord below, and the
+  organ fills in the harmony under each melody note, like a small orchestra.
+- **Pedalboard** with Bourdon and String Bass, for the low end.
+- **The Lincolnwood's built-in Leslie**: the LESLIE tab chooses between the organ's own rotating
+  speaker (Internal) and the output without it (External), so you can use your own Leslie, plugin
+  or real. LESLIE TREM switches the slow spin (chorus) to the fast one (tremolo). DRIVE pushes the
+  amplifier into distortion, before the Leslie.
+- **64 factory presets**, many of them taken from the registration books of the era, plus your
+  own presets, which can be organized in folders.
+- **MIDI Learn** on any tab or control, with a right click.
+- **Resizable panel**, from 75% to 250%.
 
-## Instalação
+## Installation
 
-Baixe o arquivo do seu sistema na [página de versões](https://github.com/Derickgtwk/sso25/releases/latest),
-descompacte e copie o plugin para a pasta abaixo. Depois peça para a sua DAW procurar plugins novos.
+Download the file for your system from the [releases page](https://github.com/Derickgtwk/sso25/releases/latest),
+unzip it and copy the plugin to the folder below. Then ask your DAW to scan for new plugins.
 
-| Sistema | VST3 | CLAP |
+| System | VST3 | CLAP |
 |---|---|---|
 | Windows | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
 | macOS | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
 | Linux | `~/.vst3` | `~/.clap` |
 
-**No Mac**, o plugin não é assinado pela Apple, então o macOS pode dizer que ele "está danificado".
-Depois de copiar, abra o Terminal e rode:
+**On a Mac**, the plugin is not signed by Apple, so macOS may say it "is damaged". After copying,
+open Terminal and run:
 
 ```
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Library/Audio/Plug-Ins/CLAP/SSO-25.clap
 ```
 
-**No Windows**, o SmartScreen pode avisar na primeira vez. É só confirmar.
+**On Windows**, SmartScreen may warn you the first time. Just confirm.
 
-## Como tocar
+## How to play
 
-- **Três canais MIDI**: canal 1 toca o teclado de cima (Swell), canal 2 o de baixo (Great) e canal 3
-  a pedaleira. Se você tem um teclado só, troque o parâmetro "MIDI Layout" para dividir o teclado:
-  pedal embaixo, Great no meio e Swell em cima.
-- **Pedal de expressão**: CC 11. **Glide**: CC 64, o pedal de sustain do seu teclado MIDI, ou o
-  botão GLIDE do painel.
-- **Presets**: as setas trocam de preset, o BROWSE abre a lista, e SAVE e LOAD guardam e abrem os
-  seus. Eles ficam na pasta `Documentos/Lowrey Festival/Presets`.
-- **MIDI Learn**: clique com o botão direito num tab ou controle, escolha "MIDI Learn" e mexa no
-  botão ou aperte a tecla que quer usar.
-- **CLEAN | DRIVE**: no extremo esquerdo (CLEAN) o amplificador não satura nada; logo depois da marca é o amplificador normal, e daí para a direita ele distorce cada vez mais.
+- **Three MIDI channels**: channel 1 plays the upper keyboard (Swell), channel 2 the lower one
+  (Great) and channel 3 the pedals. If you have a single keyboard, change the "MIDI Layout"
+  parameter to split it: pedal at the bottom, Great in the middle and Swell on top.
+- **Expression pedal**: CC 11. **Glide**: CC 64, the sustain pedal of your MIDI keyboard, or the
+  GLIDE button on the panel.
+- **Presets**: the arrows step through presets, BROWSE opens the list, and SAVE and LOAD store and
+  open your own. They live in the folder `Documents/Lowrey Festival/Presets` (the folder name is
+  kept from earlier versions so your saved presets keep working).
+- **MIDI Learn**: right-click a tab or control, choose "MIDI Learn" and move the knob or press the
+  key you want to use.
+- **CLEAN | DRIVE**: at the far left (CLEAN) the amplifier doesn't saturate at all; just past the
+  mark is the normal amplifier, and from there to the right it distorts more and more.
 
-## Para quem quer os detalhes
+## For those who want the details
 
-Como cada parte do órgão foi modelada, o que veio do manual e o que é interpretação, a lista
-completa dos presets e de onde eles vieram: [notas técnicas](docs/TECNICO.md).
+How each part of the organ was modelled, what came from the manual and what is interpretation, and
+the full list of presets and where they came from: [technical notes](docs/TECNICO.md) (in
+Portuguese).
 
-Para compilar (CMake 3.31 ou mais novo):
+To build (CMake 3.31 or newer):
 
 ```
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --target sso25_vst3_plugin sso25_clap_plugin
 ```
 
-O CMake baixa o [YUP](https://github.com/kunitoki/yup) e o que ele usa sozinho. No Linux são precisos
-os pacotes listados nas notas técnicas.
+CMake downloads [YUP](https://github.com/kunitoki/yup) and what it needs by itself. On Linux you need
+the packages listed in the technical notes.
 
-## Licença e créditos
+## License and credits
 
-Por derickgtwk. O código deste repositório é de domínio público ([Unlicense](LICENSE)).
+By derickgtwk. The code in this repository is in the public domain ([Unlicense](LICENSE)).
 
-Os plugins compilados também incluem o [YUP](https://github.com/kunitoki/yup) (licença ISC), com o
-renderizador [Rive](https://rive.app) (MIT) e o SDL (zlib), o SDK VST3 da Steinberg, o SDK do CLAP
-(MIT) e as fontes Liberation (licença OFL).
+The built plugins also include [YUP](https://github.com/kunitoki/yup) (ISC license), with the
+[Rive](https://rive.app) renderer (MIT) and SDL (zlib), Steinberg's VST3 SDK, the CLAP SDK
+(MIT) and the Liberation fonts (OFL license).
 
-O SSO-25 é um projeto independente, sem ligação com a Lowrey. Os nomes Lowrey e Festival pertencem
-aos seus donos e aparecem aqui só para dizer qual órgão o plugin recria.
+SSO-25 is an independent project, not affiliated with Lowrey. The names Lowrey and Lincolnwood
+belong to their owners and appear here only to say which organ the plugin recreates.

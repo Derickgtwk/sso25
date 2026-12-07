@@ -176,7 +176,7 @@ yup_audio_plugin (
     PLUGIN_VENDOR "derickgtwk"
     PLUGIN_EMAIL ""
     PLUGIN_VERSION "${target_version}"
-    PLUGIN_DESCRIPTION "Lowrey Festival spinet organ"
+    PLUGIN_DESCRIPTION "Lowrey Lincolnwood spinet organ"
     PLUGIN_URL "https://github.com/Derickgtwk/sso25"
     PLUGIN_IS_SYNTH ON
     PLUGIN_IS_MONO OFF
