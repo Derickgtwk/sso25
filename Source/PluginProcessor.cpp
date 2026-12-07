@@ -86,7 +86,7 @@ void LowreyAudioProcessor::addParameters()
     add (plain (kParamTune, "Tuning (cents)", -50.0f, 50.0f, 0.0f), "Global");
     add (choice (kParamMidiLayout, "MIDI Layout", { "Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", "One channel, split at C4" }, 0), "Global");
     add (choice (kParamClean, "Clean (no saturation)", { "Off", "On" }, 0), "Global");
-    // added in 1.2.0, after every 1.0/1.1 parameter so none of those changes its place
+    // added in 0.8.0 (once called 1.2.0), after every 1.0/1.1 parameter so none of those changes its place
     add (tab (kLeslieTabs[0], ""), "Leslie");
     add (choice (kParamLeslieExt, prettyName (kLeslieTabs[1]), { kLeslieTabs[1].up, kLeslieTabs[1].dn }, 1), "Leslie");
     add (plain (kParamDrive, "Power Amp Drive (dB)", 0.0f, 24.0f, 0.0f), "Global");
