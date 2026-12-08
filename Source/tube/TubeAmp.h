@@ -7,10 +7,14 @@
 // organ the pre-amp sits inside the console, before Brilliance and the expression shoe, and the
 // power amp after them, so the organ calls it at three points of its signal, once per sample and
 // in this order:
-//      manuals (x)  the manuals' sum after the volume tabs: Drive gain, then the pre-amp
-//      pedal (p)    the pedal, which skips the pre-amp but follows Drive (keeps the balance)
-//      power (x)    after Brilliance and the expression shoe: the power amp, then the output
-//                   comes down by half the Drive (in dB)
+//      manuals (x)  the manuals' sum after the volume tabs: Drive gain, the pre-amp, then down
+//                   by half the Drive (in dB): the power tubes get only half of it
+//      pedal (p)    the pedal, which skips the pre-amp but follows the same net gain
+//      power (x)    after Brilliance and the expression shoe: the power amp
+// So Drive pushes the pre-amp tube by its full amount and the power tubes by half, and the clean
+// part of the sound gets louder by half the Drive (owner, 2026-12-08: the pre-amp tube should be
+// what Drive mostly plays; before, the whole Drive reached the power tubes too and they clipped
+// first, so the pre-amp tube hardly mattered).
 // manuals() advances the Drive and Clean glides; pedal() and power() use that sample's values.
 //
 // Drive is a control of the plugin, not of the organ: gain at the pre-amp's grid, 0..+24 dB.
@@ -41,6 +45,7 @@ public:
         cleanMix = clean ? 1.0f : 0.0f;
         drive = driveTarget;
         dIn = 1.0f + (drive - 1.0f) * (1.0f - cleanMix);
+        dOut = 1.0f / std::sqrt (dIn);
     }
 
     void setDriveDb (float dB) noexcept { driveTarget = std::pow (10.0f, dB * 0.05f); }
@@ -77,16 +82,17 @@ public:
         cleanMix += ((clean ? 1.0f : 0.0f) - cleanMix) * cSlow;
         drive += (driveTarget - drive) * cSlow;
         dIn = 1.0f + (drive - 1.0f) * (1.0f - cleanMix);
+        dOut = 1.0f / std::sqrt (dIn);
         x *= dIn;
         if (cleanMix < 1.0f)
         {
             const float pre = preamp.process (x);
             x = pre + (x - pre) * cleanMix;
         }
-        return x;
+        return x * dOut;
     }
 
-    inline float pedal (float p) const noexcept { return p * dIn; }
+    inline float pedal (float p) const noexcept { return p * dIn * dOut; }
 
     inline float power (float x) noexcept
     {
@@ -95,7 +101,6 @@ public:
             const float sat = amp.process (x);
             x = sat + (x - sat) * cleanMix;
         }
-        if (dIn != 1.0f) x /= std::sqrt (dIn);
         return x;
     }
 
@@ -104,6 +109,6 @@ private:
     PowerAmp amp;
     int oversampling = kDefaultAmpOversampling, preTube = 0, powerTube = 0;
     bool clean = false;
-    float cSlow = 1.0f, cleanMix = 0.0f, drive = 1.0f, driveTarget = 1.0f, dIn = 1.0f;
+    float cSlow = 1.0f, cleanMix = 0.0f, drive = 1.0f, driveTarget = 1.0f, dIn = 1.0f, dOut = 1.0f;
 };
 } // namespace lowrey::tube
