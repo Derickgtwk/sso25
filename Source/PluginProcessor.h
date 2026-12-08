@@ -78,7 +78,7 @@ public:
     void initPreset();
     static const Registration& initRegistration();
     bool loadPreset (int listIndex);
-    void stepPreset (int delta);
+    bool stepPreset (int delta, yup::String& error); // skips user presets that cannot be read
     bool savePresetFile (const yup::File& file, yup::String& error);
     bool loadPresetFile (const yup::File& file, yup::String& error);
     bool deleteUserPreset (const yup::File& file);

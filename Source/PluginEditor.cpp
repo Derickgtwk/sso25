@@ -822,7 +822,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     prevButton.onHover   = hoverFor (prevButton, "Previous preset (left arrow key).");
     nextButton.onHover   = hoverFor (nextButton, "Next preset (right arrow key).");
     browseButton.onHover = hoverFor (browseButton, "Preset list: factory and user presets, Init, Save As, Delete, presets folder. Clicking the display opens it too.");
-    saveButton.onHover   = hoverFor (saveButton, "Save the tabs into the current user preset (.fxp). A factory preset asks for a new file name.");
+    saveButton.onHover   = hoverFor (saveButton, "Save the tabs as a preset (.fxp): a window always asks you where and under what name.");
     loadButton.onHover   = hoverFor (loadButton, "Load a preset file (.fxp) from any folder.");
     for (auto* b : { &prevButton, &nextButton, &browseButton, &saveButton, &loadButton }) surface.addAndMakeVisible (*b);
 
@@ -1125,8 +1125,11 @@ void LowreyAudioProcessorEditor::releaseKeyboardNotes()
 
 void LowreyAudioProcessorEditor::stepPreset (int delta)
 {
-    proc.stepPreset (delta);
-    showLcdMessage ({});
+    proc.refreshPresetList(); // files may have been added or removed outside the plugin
+    yup::String error;
+    const bool ok = proc.stepPreset (delta, error);
+    showLcdMessage (error.isEmpty() ? yup::String() : "SKIPPED " + error, 4000);
+    if (! ok && error.isNotEmpty()) showLcdMessage ("NOT DONE: " + error, 5000);
     timerCallback();
 }
 
@@ -1191,51 +1194,76 @@ void LowreyAudioProcessorEditor::showPresetMenu (bool fromButton)
 
     m.separator();
     const bool isUser = proc.getPresetFile().existsAsFile();
-    m.item (isUser ? "Save \"" + proc.getPresetName() + "\"" : yup::String ("Save..."), true, false, [this] { saveCurrentPreset(); });
     m.item ("Save As...", true, false, [this] { savePresetAs(); });
     m.item ("Load from File...", true, false, [this] { loadPresetFromFile(); });
     m.item (isUser ? "Delete \"" + proc.getPresetName() + "\"..." : yup::String ("Delete"), isUser, false, [this] { deleteCurrentPreset(); });
     m.separator();
     m.item ("Open Presets Folder", true, false, [this]
     {
+        // the folder is made only here, when asked for, or when a preset is saved into it
         const auto folder = proc.getUserPresetFolder();
-        folder.createDirectory();
+        if (! folder.isDirectory() && ! folder.createDirectory()) { presetDone (false, {}, "cannot make " + folder.getFullPathName()); return; }
         folder.startAsProcess();
     });
     showMenu (m);
 }
 
+// Saving never picks a place by itself (a Cubase user on macOS found a preset written into Cubase's
+// Auto Saves folder): SAVE always opens the system's save window, in front of the plugin, starting
+// in the user preset folder (or where the current user preset is) with the preset's name typed in.
+// Only the place the user confirms there is written, and the full path is shown afterwards.
 void LowreyAudioProcessorEditor::saveCurrentPreset()
 {
-    const auto f = proc.getPresetFile();
-    if (! f.existsAsFile()) { savePresetAs(); return; }
-    yup::String error;
-    const bool ok = proc.savePresetFile (f, error);
-    presetDone (ok, "SAVED " + f.getFileNameWithoutExtension(), error);
+    savePresetAs();
 }
 
 void LowreyAudioProcessorEditor::savePresetAs()
 {
     const auto folder = proc.getUserPresetFolder();
-    folder.createDirectory();
-    const auto start = proc.getPresetFile().existsAsFile() ? proc.getPresetFile()
-                                                            : folder.getChildFile (yup::File::createLegalFileName (proc.getPresetName()) + ".fxp");
+    const auto current = proc.getPresetFile();
+    // the user preset folder is made so that the window can open in it (presets saved elsewhere
+    // are not in the preset menu); if the user cancels and it is still empty, it goes away again
+    auto madeTop = folder; // the outermost folder that this call makes, to take away again on cancel
+    while (madeTop.getParentDirectory() != madeTop && ! madeTop.getParentDirectory().exists()) madeTop = madeTop.getParentDirectory();
+    const bool madeFolder = ! current.existsAsFile() && ! folder.isDirectory() && folder.createDirectory();
+    const auto name = yup::File::createLegalFileName (proc.getPresetName()).trim();
+    const auto start = current.existsAsFile() ? current
+                     : folder.isDirectory()   ? folder.getChildFile ((name.isEmpty() ? yup::String ("Preset") : name) + ".fxp")
+                                              : yup::File::getSpecialLocation (yup::File::userDocumentsDirectory);
     chooser = yup::FileChooser::create ("Save preset", start, "*.fxp");
     yup::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
-    chooser->browseForFileToSave ([safe] (bool success, const yup::Array<yup::File>& results)
+    chooser->browseForFileToSave ([safe, folder, madeTop, madeFolder] (bool success, const yup::Array<yup::File>& results)
     {
-        if (safe == nullptr || ! success || results.isEmpty()) return;
-        const auto f = results.getFirst();
+        if (! success || results.isEmpty() || results.getFirst() == yup::File())
+        {
+            if (madeFolder)
+                for (auto f = folder; f.isDirectory() && f.getNumberOfChildFiles (yup::File::findFilesAndDirectories) == 0; f = f.getParentDirectory())
+                {
+                    f.deleteFile();
+                    if (f == madeTop) break;
+                }
+            return;
+        }
+        if (safe == nullptr) return;
+        const auto f = results.getFirst().withFileExtension ("fxp");
         yup::String error;
         const bool ok = safe->proc.savePresetFile (f, error);
         safe->presetDone (ok, "SAVED " + f.getFileNameWithoutExtension(), error);
+        if (ok) safe->showNotice ("Saved to:\n" + f.getFullPathName()
+                                  + (f.isAChildOf (safe->proc.getUserPresetFolder()) ? yup::String()
+                                     : yup::String ("\n(outside the presets folder, so it is not in the preset list: LOAD opens it)")), 8000);
     }, true);
 }
 
 void LowreyAudioProcessorEditor::loadPresetFromFile()
 {
+    // where the current user preset is (also a folder it was loaded from before), else the presets folder
     const auto folder = proc.getUserPresetFolder();
-    chooser = yup::FileChooser::create ("Load preset", folder.isDirectory() ? folder : yup::File(), "*.fxp");
+    const auto current = proc.getPresetFile().getParentDirectory();
+    const auto start = proc.getPresetFile().existsAsFile() ? current
+                     : folder.isDirectory() ? folder
+                                            : yup::File::getSpecialLocation (yup::File::userDocumentsDirectory);
+    chooser = yup::FileChooser::create ("Load preset", start, "*.fxp");
     yup::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
     chooser->browseForFileToOpen ([safe] (bool success, const yup::Array<yup::File>& results)
     {
@@ -1545,6 +1573,29 @@ yup::StringArray LowreyAudioProcessorEditor::lcdText() const
     return lines;
 }
 
+void LowreyAudioProcessorEditor::showNotice (const yup::String& text, int forMs)
+{
+    noticeText = text;
+    noticeUntil = nowMs() + (yup::uint32) forMs;
+    if (hovered == nullptr) placeBubble (display, noticeText);
+}
+
+void LowreyAudioProcessorEditor::placeBubble (const yup::Component& anchor, const yup::String& text)
+{
+    const float s = getScale();
+    const auto b = anchor.getBounds();
+    const float w = 300.0f, h = 30.0f + 16.0f * std::floor (skin::textWidth (text, skin::sans (13.0f, false)) / 270.0f)
+                                      + 16.0f * (float) text.retainCharacters ("\n").length();
+    float x = (b.getCenterX() + 18.0f) * s, yy = (b.getBottom() + 4.0f) * s;
+    if (x + w > getWidth()) x = (b.getCenterX() - 18.0f) * s - w;
+    if (yy + h > getHeight()) yy = b.getY() * s - h - 4.0f;
+    bubble.textToShow = text;
+    bubble.setBounds (yup::jmax (0.0f, x), yup::jmax (0.0f, yy), w, h);
+    bubble.setVisible (true);
+    bubble.toFront (false);
+    bubble.repaint();
+}
+
 void LowreyAudioProcessorEditor::hoverChanged (yup::Component* c, const yup::String& text, bool entered)
 {
     if (entered) { hovered = c; hoveredText = text; hoverSince = nowMs(); }
@@ -1626,19 +1677,19 @@ void LowreyAudioProcessorEditor::timerCallback()
         if (f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) f->repaint();
 
     // the help bubble, after the pointer has rested on a control for a moment
-    if (hovered != nullptr && ! bubble.isVisible() && nowMs() - hoverSince > 900)
+    if (hovered != nullptr && (! bubble.isVisible() || bubble.textToShow == noticeText) && nowMs() - hoverSince > 900)
+        placeBubble (*hovered, hoveredText);
+    // a notice (where a preset was saved) stays a few seconds under the display
+    if (noticeUntil != 0)
     {
-        const float s = getScale();
-        const auto b = hovered->getBounds();
-        const float w = 300.0f, h = 30.0f + 16.0f * std::floor (skin::textWidth (hoveredText, skin::sans (13.0f, false)) / 270.0f);
-        float x = (b.getCenterX() + 18.0f) * s, yy = (b.getBottom() + 4.0f) * s;
-        if (x + w > getWidth()) x = (b.getCenterX() - 18.0f) * s - w;
-        if (yy + h > getHeight()) yy = b.getY() * s - h - 4.0f;
-        bubble.textToShow = hoveredText;
-        bubble.setBounds (yup::jmax (0.0f, x), yup::jmax (0.0f, yy), w, h);
-        bubble.setVisible (true);
-        bubble.toFront (false);
-        bubble.repaint();
+        if (nowMs() > noticeUntil)
+        {
+            noticeUntil = 0;
+            if (bubble.textToShow == noticeText) bubble.setVisible (false);
+            noticeText = {};
+        }
+        else if (hovered == nullptr && ! bubble.isVisible())
+            placeBubble (display, noticeText);
     }
 
     auto text = lcdText();

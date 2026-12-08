@@ -558,12 +558,22 @@ bool LowreyAudioProcessor::loadPreset (int listIndex)
     return loadPresetFile (e.file, error);
 }
 
-void LowreyAudioProcessor::stepPreset (int delta)
+bool LowreyAudioProcessor::stepPreset (int delta, yup::String& error)
 {
     const int n = (int) presetList.size();
-    if (n == 0) return;
+    if (n == 0) return false;
     const int i = getPresetIndex();
-    loadPreset (i < 0 ? (delta > 0 ? 0 : n - 1) : ((i + delta) % n + n) % n);
+    int next = i < 0 ? (delta > 0 ? 0 : n - 1) : ((i + delta) % n + n) % n;
+    // a user preset that cannot be read (moved, damaged) is skipped: the arrows got stuck on it
+    for (int tries = 0; tries < n; ++tries, next = ((next + delta) % n + n) % n)
+    {
+        const auto& e = presetList[(size_t) next];
+        if (e.factory >= 0) { loadPreset (next); return true; }
+        yup::String why;
+        if (loadPresetFile (e.file, why)) return true;
+        if (error.isEmpty()) error = e.name + ": " + why;
+    }
+    return false;
 }
 
 // The chunk of our .fxp files is XML with one PARAM per tab, the same as the JUCE version writes:
