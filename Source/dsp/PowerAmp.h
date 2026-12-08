@@ -28,9 +28,10 @@
 //  - supply sag: hard playing pulls the doubler's B+ down, which lowers the ceiling by up to 8%
 //    (fast to drop, slow to recover).
 //  - the manuals' pre-amps (ManualPreamp below) are where Drive pushes first; see there.
-//  - the nonlinear parts run oversampled (4x at 44.1/48 kHz, 2x at 88.2/96 kHz): the harmonics
-//    the clipping makes above the Nyquist frequency used to fold back into the audio band as
-//    tones that are not harmonics of the notes (the "cracked" sound at high Drive).
+//  - the nonlinear parts run oversampled: 4x at 44.1/48 kHz by default, Off/2x/8x/16x in the
+//    right-click menu (less at higher host rates): the harmonics the clipping makes above the
+//    Nyquist frequency used to fold back into the audio band as tones that are not harmonics of
+//    the notes (the "cracked" sound at high Drive).
 // Calibrated so a small signal passes at unity gain and the ceiling equals that of the generic
 // tanh it replaces (1/1.3), so registrations keep their level.
 
@@ -78,18 +79,27 @@ struct ChebyLP
     struct Sec { float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0; } sec[kSections];
 };
 
-// Runs a memoryless function oversampled: 4x at 44.1/48 kHz, 2x at 88.2/96 kHz, as is above that.
+// Runs a function oversampled. The factor is chosen by the user (right-click menu: Off, 2x, 4x,
+// 8x, 16x; 4x by default) for 44.1/48 kHz; at higher host rates it comes down in proportion
+// (4x at 48 kHz = 2x at 96 kHz), never under 1.
 struct Oversampler
 {
-    void prepare (double sr)
+    static int factorFor (int factorAt48k, double sr) noexcept
     {
-        os = sr < 60000.0 ? 4 : (sr < 120000.0 ? 2 : 1);
+        int os = factorAt48k < 1 ? 1 : factorAt48k;
+        for (double r = sr; r > 60000.0 && os > 1; r *= 0.5) os /= 2;
+        return os;
+    }
+    void prepare (double sr, int factorAt48k)
+    {
+        os = factorFor (factorAt48k, sr);
         if (os > 1)
         {
             const double fc = std::fmin (0.45 * sr, 20000.0);
             up.design (fc, sr * os, 0.1);
             down.design (fc, sr * os, 0.1);
         }
+        reset();
     }
     void reset() { up.reset(); down.reset(); }
     double rate (double sr) const { return sr * os; }
@@ -108,6 +118,67 @@ struct Oversampler
     ChebyLP up, down;
 };
 
+// A tube stage (its curve and state) run through an Oversampler, whose factor can change while
+// audio runs: the stage starts on a second lane at the new factor, with the state of the first,
+// and the two crossfade over 10 ms (the new lane's filters settle within that), so the switch
+// does not click. Nothing is allocated.
+template <typename Stage>
+class Oversampled
+{
+public:
+    void prepare (double sampleRate, int factorAt48k)
+    {
+        sr = sampleRate;
+        fadeLen = (int) (0.010 * sr);
+        lane[0].os.prepare (sr, factorAt48k);
+        lane[0].st.setRate (lane[0].os.rate (sr));
+        lane[0].st.reset();
+        active = 0; fade = 0; factor = pending = factorAt48k;
+    }
+    void reset() { for (auto& l : lane) { l.os.reset(); l.st.reset(); } fade = 0; }
+
+    // audio thread: change the factor (a change asked during a crossfade waits for its end)
+    void setFactor (int factorAt48k) noexcept { pending = factorAt48k; }
+
+    inline float process (float x) noexcept
+    {
+        if (fade == 0 && pending != factor)
+        {
+            if (Oversampler::factorFor (pending, sr) == lane[active].os.os) factor = pending;   // same rate here
+            else
+            {
+                auto& from = lane[active];
+                auto& to = lane[1 - active];
+                to.os.prepare (sr, pending);
+                to.st = from.st;
+                to.st.setRate (to.os.rate (sr));
+                factor = pending;
+                active = 1 - active;
+                fade = fadeLen;
+            }
+        }
+        auto& l = lane[active];
+        const float y = l.os.process (x, [&l] (float v) { return l.st (v); });
+        if (fade == 0) return y;
+        auto& o = lane[1 - active];
+        const float yOld = o.os.process (x, [&o] (float v) { return o.st (v); });
+        const float t = (float) fade / (float) fadeLen;
+        --fade;
+        return y + (yOld - y) * t;
+    }
+
+    const Stage& stage() const noexcept { return lane[active].st; }
+    int rateFactor() const noexcept { return lane[active].os.os; }
+
+private:
+    struct Lane { Oversampler os; Stage st; };
+    Lane lane[2];
+    double sr = 48000.0;
+    int active = 0, fade = 0, fadeLen = 480, factor = 4, pending = 4;
+};
+
+inline constexpr int kDefaultAmpOversampling = 4;
+
 // The manuals' pre-amps: V72A (upper) and V77A (lower), each half a 12AX7 (Festival p. 318; type
 // from the Heritage Dwg. 7A, V53A/V59A there), right after the tone filters, 100K plate load and no
 // local feedback: of the tubes between the generator and the power amp, the only ones that can be
@@ -124,13 +195,10 @@ public:
     static constexpr float kGain = 0.8f;   // where in its curve the plugin's 1.0 sits
     static constexpr float kBias = 0.1f;   // asymmetry
 
-    void prepare (double sr) { os.prepare (sr); coupling.setLP (8.0, os.rate (sr)); reset(); }
-    void reset() { os.reset(); coupling.reset(); }
-
-    inline float process (float x) noexcept
-    {
-        return os.process (x, [this] (float u) { return coupling.hp (curve (u * kGain)) * (1.0f / kGain); });
-    }
+    void prepare (double sr, int factorAt48k = kDefaultAmpOversampling) { tube.prepare (sr, factorAt48k); }
+    void reset() { tube.reset(); }
+    void setOversampling (int factorAt48k) noexcept { tube.setFactor (factorAt48k); }
+    inline float process (float x) noexcept { return tube.process (x); }
 
     // the static curve (unity slope at rest, no coupling capacitor), for tests
     static float curve (float u) noexcept
@@ -140,8 +208,14 @@ public:
     }
 
 private:
-    Oversampler os;
-    OnePole coupling;
+    struct Stage
+    {
+        OnePole coupling;
+        void setRate (double fs) { const float z = coupling.z; coupling.setLP (8.0, fs); coupling.z = z; }
+        void reset() { coupling.reset(); }
+        inline float operator() (float u) noexcept { return coupling.hp (curve (u * kGain)) * (1.0f / kGain); }
+    };
+    Oversampled<Stage> tube;
 };
 
 class PowerAmp
@@ -154,31 +228,15 @@ public:
     static constexpr float  kCeiling   = 1.0f / 1.3f;
     static constexpr float  kSag       = 0.08f;
 
-    void prepare (double sr)
-    {
-        (void) shared();
-        os.prepare (sr);
-        cSagDown = tauCoef (0.010, os.rate (sr));
-        cSagUp   = tauCoef (0.200, os.rate (sr));
-        reset();
-    }
-    void reset() { sag = 0.0f; os.reset(); }
+    void prepare (double sr, int factorAt48k = kDefaultAmpOversampling) { (void) shared(); tubes.prepare (sr, factorAt48k); }
+    void reset() { tubes.reset(); }
+    void setOversampling (int factorAt48k) noexcept { tubes.setFactor (factorAt48k); }
 
     // one sample through the amp, oversampled (input and output in the plugin's own scale)
-    inline float process (float x) noexcept
-    {
-        return os.process (x, [this] (float v)
-        {
-            const float s = 1.0f - kSag * sag;
-            const float y = s * curve (v / s);
-            const float e = std::abs (y) * (1.0f / kCeiling);
-            sag += (e - sag) * (e > sag ? cSagDown : cSagUp);
-            return y;
-        });
-    }
+    inline float process (float x) noexcept { return tubes.process (x); }
 
     // the static curve (no sag), for tests
-    float curve (float x) const noexcept
+    static float curve (float x) noexcept
     {
         const Table& t0 = shared();
         const auto& table = t0.v;
@@ -243,7 +301,21 @@ private:
         return out;
     }
 
-    Oversampler os;
-    float sag = 0.0f, cSagDown = 1.0f, cSagUp = 1.0f;
+    // the push-pull pair with the supply sag (at the oversampled rate)
+    struct Stage
+    {
+        float sag = 0.0f, cSagDown = 1.0f, cSagUp = 1.0f;
+        void setRate (double fs) { cSagDown = tauCoef (0.010, fs); cSagUp = tauCoef (0.200, fs); }
+        void reset() { sag = 0.0f; }
+        inline float operator() (float v) noexcept
+        {
+            const float s = 1.0f - kSag * sag;
+            const float y = s * curve (v / s);
+            const float e = std::abs (y) * (1.0f / kCeiling);
+            sag += (e - sag) * (e > sag ? cSagDown : cSagUp);
+            return y;
+        }
+    };
+    Oversampled<Stage> tubes;
 };
 } // namespace lowrey

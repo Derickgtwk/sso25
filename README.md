@@ -70,6 +70,9 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Libra
   key you want to use.
 - **CLEAN | DRIVE**: at the far left (CLEAN) the amplifier doesn't saturate at all; just past the
   mark is the normal amplifier, and from there to the right it distorts more and more.
+- **Amp oversampling**: right-click the panel (outside the tabs) > Sound > Amp oversampling. Off,
+  2x, 4x (default), 8x or 16x: higher is smoother in the highs when Drive distorts, and uses more
+  CPU. Saved with the project, not in presets.
 
 ## For those who want the details
 

@@ -98,6 +98,11 @@ public:
     float getUiScale() const noexcept   { return uiScale.load(); }
     void setUiScale (float s) noexcept  { uiScale = s; }
 
+    // Oversampling of the tube stages (Drive): 1 (off), 2, 4, 8 or 16 at 44.1/48 kHz. A setting of
+    // the instance, saved with the project, not a parameter and not in presets.
+    int getAmpOversampling() const noexcept   { return ampOversampling.load(); }
+    void setAmpOversampling (int f) noexcept;
+
     // ---------------------------------------------------------------- MIDI learn
     static constexpr int kMidiKeys = 16 * 256; // (channel - 1) * 256 + (note ? 128 : 0) + number
     static int midiKey (int channel, bool note, int number) noexcept { return (channel - 1) * 256 + (note ? 128 : 0) + number; }
@@ -158,6 +163,7 @@ private:
     Current current;
     std::atomic<int> pendingProgram { -1 };
     std::atomic<float> uiScale { 0.0f };
+    std::atomic<int> ampOversampling { lowrey::kDefaultAmpOversampling };
 
     static constexpr int kToggleFlag = 0x10000;
     std::array<std::atomic<int>, kMidiKeys> midiMap;

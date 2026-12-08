@@ -1054,6 +1054,20 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
 
     m.separator();
     m.header ("Right-click a tab or a control to learn a MIDI CC or note for it");
+
+    // Oversampling of the tube stages (owner, 2026-12-08: a choice, only in this menu). The CPU
+    // figures are the tube stages alone, measured on one core at 48 kHz (2026-12-08); the whole
+    // plugin takes about 6.5% more. Higher host rates use proportionally less.
+    m.separator();
+    m.header ("Sound");
+    const int os = proc.getAmpOversampling();
+    auto osMenu = m.sub();
+    osMenu.header ("Less aliasing in Drive, more CPU");
+    struct Choice { int f; const char* label; };
+    for (auto c : { Choice { 1, "Off (~0.2% CPU, rough highs)" }, Choice { 2, "2x (~0.7% CPU)" }, Choice { 4, "4x (default, ~1.3% CPU)" },
+                    Choice { 8, "8x (~2.2% CPU)" }, Choice { 16, "16x (~4.5% CPU)" } })
+        osMenu.item (c.label, true, os == c.f, [this, f = c.f] { proc.setAmpOversampling (f); });
+    m.addSub ("Amp oversampling: " + (os == 1 ? yup::String ("Off") : yup::String (os) + "x"), osMenu);
     showMenu (m);
 }
 

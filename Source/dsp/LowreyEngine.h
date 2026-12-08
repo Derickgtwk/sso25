@@ -104,8 +104,8 @@ public:
     {
         sr = sampleRate;
         gen.prepare (sr);
-        amp.prepare (sr);
-        preamp.prepare (sr);
+        amp.prepare (sr, ampOversampling);
+        preamp.prepare (sr, ampOversampling);
         for (auto& c : chassis) c.prepare (sr);
         // the two doubler coils stay tuned (resonant); one pair of stages per V1 master tone
         for (int m = 0; m < 12; ++m)
@@ -247,6 +247,15 @@ public:
     {
         if (on && ! glideSwitch) glideDrive = 1.0f; // AUTO: the 10 MFD glide capacitor starts charging
         glideSwitch = on;
+    }
+
+    // Oversampling of the two tube stages (right-click menu: 1, 2, 4, 8, 16 at 44.1/48 kHz). Call from
+    // the audio thread (or before prepare); a change crossfades in 10 ms.
+    void setAmpOversampling (int factor) noexcept
+    {
+        ampOversampling = factor;
+        amp.setOversampling (factor);
+        preamp.setOversampling (factor);
     }
 
     void setExpression (float e) { expressionTarget = std::clamp (e, 0.0f, 1.0f); }
@@ -839,6 +848,7 @@ private:
     float drive = 1.0f, driveTarget = 1.0f;
     PowerAmp amp;
     ManualPreamp preamp;
+    int ampOversampling = kDefaultAmpOversampling;
     float swellGain = 1.0f, greatGain = 1.0f, masterGain = 0.7f, pedLevelGain = 0.7f; // smoothed volume tabs and master
     static constexpr float kPedLevels[3] = { 0.45f, 0.7f, 1.0f }; // Pedal Volume Soft / Med. / Full
     float expression = 1.0f, expressionTarget = 1.0f;

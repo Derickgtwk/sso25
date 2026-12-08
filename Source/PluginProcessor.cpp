@@ -169,8 +169,16 @@ LowreyAudioProcessor::~LowreyAudioProcessor()
             if (auto* p = paramAt (i)) p->endChangeGesture();
 }
 
+void LowreyAudioProcessor::setAmpOversampling (int f) noexcept
+{
+    int v = 1;
+    while (v < f && v < 16) v *= 2;   // 1, 2, 4, 8, 16
+    ampOversampling = v;
+}
+
 void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 {
+    engine.setAmpOversampling (ampOversampling.load());
     engine.prepare (spec.sampleRate);
     mono.assign ((size_t) yup::jmax (64, spec.maxBlockSize), 0.0f);
     left.assign (mono.size(), 0.0f);
@@ -371,6 +379,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (mono.empty()) { buffer.clear(); return; } // not prepared yet
 
     Settings s; buildSettings (s); engine.setSettings (s);
+    engine.setAmpOversampling (ampOversampling.load());
     leslie.setInternal (! on (ap.leslieExt));
     leslie.setFast (on (ap.leslieTrem));
 
@@ -693,6 +702,7 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
         e->setAttribute ("value", (double) v);
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
+    state.setAttribute ("ampOversampling", ampOversampling.load());
 
     auto* map = state.createNewChildElement ("MidiMap");
     for (int key : getMidiKeys())
@@ -751,6 +761,8 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         }
     if (state->hasAttribute ("uiScale"))
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
+    // projects saved before the setting existed get the default (4x), like new ones
+    setAmpOversampling (state->getIntAttribute ("ampOversampling", lowrey::kDefaultAmpOversampling));
 
     if (auto* pr = state->getChildByName ("CurrentPreset"))
     {

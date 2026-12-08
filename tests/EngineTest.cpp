@@ -665,6 +665,42 @@ int main (int argc, char** argv)
         bool same = true; for (size_t i = 0; i < c0.size(); ++i) same = same && c0[i] == c18[i];
         CHECK (same, "Clean ignores Drive");
         CHECK (crest (d18) < crest (d0) - 1.0, "Drive +18 dB flattens the peaks: crest %.1f dB -> %.1f dB", crest (d0), crest (d18));
+        // changing the oversampling while it plays crossfades: no click. Off (1x) has sharper
+        // steps of its own, so the yardstick is the largest step of any setting playing steadily.
+        {
+            auto make = [] (Engine& e, int f)
+            {
+                Settings s;
+                s.voice[kVoiceSwellBase + 5] = 1; s.voice[kVoiceSwellBase + 6] = 1; s.voice[kVoiceGreatBase + 1] = 1;
+                s.brillianceFull = true; s.driveDb = 12.0f; s.master = 1.0f;
+                e.setAmpOversampling (f); e.prepare (SR); e.setSettings (s); e.reset();
+                for (int k : { 28, 32, 35, 40 }) e.noteOn (0, k);
+            };
+            std::vector<float> y ((size_t) (0.1 * SR));
+            float steady = 0, switching = 0;
+            for (int f : { 1, 2, 4, 8, 16 })
+            {
+                Engine e; make (e, f);
+                e.render (y.data(), (int) y.size());
+                for (int rep = 0; rep < 8; ++rep)   // as long as the switching run below
+                {
+                    const float last = y.back();
+                    e.render (y.data(), (int) y.size());
+                    steady = std::max (steady, std::abs (y[0] - last));
+                    for (size_t i = 1; i < y.size(); ++i) steady = std::max (steady, std::abs (y[i] - y[i - 1]));
+                }
+            }
+            Engine e; make (e, 4);
+            e.render (y.data(), (int) y.size());
+            float prev = y.back();
+            for (int f : { 16, 1, 8, 2, 4, 1, 4 })
+            {
+                e.setAmpOversampling (f);
+                e.render (y.data(), (int) y.size());
+                for (float v : y) { switching = std::max (switching, std::abs (v - prev)); prev = v; }
+            }
+            CHECK (switching <= steady * 1.02f, "oversampling switch without a click: largest step %.4f (steady, any setting %.4f)", switching, steady);
+        }
     }
 
     // ---------------------------------------------------------------- built-in rotating speaker
