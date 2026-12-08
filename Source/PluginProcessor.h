@@ -6,6 +6,7 @@
 #include <vector>
 #include "TabDefs.h"
 #include "FxpFile.h"
+#include "UserSettings.h"
 #include "dsp/LowreyEngine.h"
 #include "leslie/LeslieEngine.h"
 
@@ -67,7 +68,15 @@ public:
     void setPlain (const yup::String& id, float plain);          // message thread: as one gesture, the host is told
 
     // ---------------------------------------------------------------- presets
-    using Registration = std::map<yup::String, float>; // parameter ID -> plain value
+    // A preset's registration: parameter ID -> plain value, and two entries that are not
+    // parameters, the tubes (kPresetPreampTube, kPresetPowerTube: index into the TubeAmp's lists).
+    // A preset without the tubes (every factory preset, every preset saved before 2026-12-08) has
+    // the organ's own, 12AX7 and 7591, as it sounded when it was made. The MIDI keyboard layout
+    // (kParamMidiLayout) is held by the presets saved since then, but a preset without it leaves
+    // the layout as it is: it is how the user's keyboards are wired, not part of the sound.
+    using Registration = std::map<yup::String, float>;
+    static constexpr const char* kPresetPreampTube = "preampTube";
+    static constexpr const char* kPresetPowerTube  = "powerTube";
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1;   // + Lucy in the Sky (0.8.0)
 
@@ -99,12 +108,13 @@ public:
     void setUiScale (float s) noexcept  { uiScale = s; }
 
     // Oversampling of the tube stages (Drive): 1 (off), 2, 4, 8 or 16 at 44.1/48 kHz. A setting of
-    // the instance, saved with the project, not a parameter and not in presets.
-    int getAmpOversampling() const noexcept   { return ampOversampling.load(); }
-    void setAmpOversampling (int f) noexcept;
+    // the user (owner, 2026-12-08): the same in every instance and project on this computer, kept
+    // in UserSettings' file until the user changes it; not in projects, not in presets.
+    int getAmpOversampling() const            { return lowrey::UserSettings::getAmpOversampling(); }
+    void setAmpOversampling (int f)           { lowrey::UserSettings::setAmpOversampling (f); }
 
-    // The tubes (owner, 2026-12-08), same kind of setting: index into the TubeAmp's lists,
-    // 0 = the organ's own (12AX7 pre-amp, 7591 pair). Saved by name.
+    // The tubes (owner, 2026-12-08): index into the TubeAmp's lists, 0 = the organ's own (12AX7
+    // pre-amp, 7591 pair). Not parameters; saved with the project and in presets, by name.
     int getPreampTube() const noexcept { return preampTube.load(); }
     int getPowerTube() const noexcept  { return powerTube.load(); }
     void setPreampTube (int i) noexcept { preampTube = yup::jlimit (0, lowrey::tube::TubeAmp::numPreampTubes() - 1, i); }
@@ -138,7 +148,7 @@ private:
     void handleMidi (const yup::MidiMessage& m);
     void handleAsyncUpdate() override;
     bool registrationFromProgram (const fxp::Program&, Registration&, yup::String& error) const;
-    void setCurrent (const yup::String& name, int factoryIndex, const yup::File& file);
+    void setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout = true);
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
     void timerCallback() override; // tells the host about the parameters MIDI learn moved
 
@@ -171,7 +181,6 @@ private:
     Current current;
     std::atomic<int> pendingProgram { -1 };
     std::atomic<float> uiScale { 0.0f };
-    std::atomic<int> ampOversampling { lowrey::tube::kDefaultAmpOversampling };
     std::atomic<int> preampTube { 0 }, powerTube { 0 };
 
     static constexpr int kToggleFlag = 0x10000;
@@ -193,6 +202,7 @@ private:
     float ccExpression = 1.0f;
     bool ccGlide = false;
     int lastMidiLayout = -1;
+    int settingsPoll = 0;   // timer ticks until the user settings file is looked at again
 
     YUP_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LowreyAudioProcessor)
 };
