@@ -509,7 +509,9 @@ int main (int argc, char** argv)
         }
         std::printf ("info: 31 keys, 6 tabs: peak %.3f clean, %.3f with saturation\n", peakClean, peakSat);
         CHECK (err < 1.0e-4 * peakClean, "Clean output is linear: two registrations add up (max error %.2g of a %.1f peak)", err, peakClean);
-        CHECK (peakSat < 1.0 / 1.3 + 1.0e-4 && peakClean > peakSat * 1.1, "the saturation limits the peak; Clean does not");
+        // the oversampler band-limits the flattened peaks back to the audio band: they ring a little over
+        // the ceiling (about +0.05 dB), as any band-limited clip does
+        CHECK (peakSat < 1.01 / 1.3 && peakClean > peakSat * 1.1, "the saturation limits the peak; Clean does not");
     }
 
     // ------------------------------------------------ switches that change a gain while notes sound
@@ -618,7 +620,7 @@ int main (int argc, char** argv)
     // ---------------------------------------------------------------- power amp (7591 push-pull)
     {
         std::printf ("\n-- power amp\n");
-        PowerAmp a; a.prepare (SR);
+        tube::PowerAmp a; a.prepare (SR);
         CHECK (std::abs (a.curve (0.01f) - 0.01f) < 1e-5f && std::abs (a.curve (0.2f) - 0.2f) < 0.002f, "unity gain for small signals (0.2 -> %.4f)", a.curve (0.2f));
         CHECK (std::abs (a.curve (5.0f) - 1.0f / 1.3f) < 1e-4f && std::abs (a.curve (-5.0f) + 1.0f / 1.3f) < 1e-4f, "ceiling %.4f, symmetric (push-pull)", a.curve (5.0f));
         auto h3 = [&] (float amp)
@@ -663,6 +665,51 @@ int main (int argc, char** argv)
         bool same = true; for (size_t i = 0; i < c0.size(); ++i) same = same && c0[i] == c18[i];
         CHECK (same, "Clean ignores Drive");
         CHECK (crest (d18) < crest (d0) - 1.0, "Drive +18 dB flattens the peaks: crest %.1f dB -> %.1f dB", crest (d0), crest (d18));
+        // changing the oversampling while it plays crossfades: no click. Off (1x) has sharper
+        // steps of its own, so the yardstick is the largest step of any setting playing steadily.
+        {
+            auto make = [] (Engine& e, int f)
+            {
+                Settings s;
+                s.voice[kVoiceSwellBase + 5] = 1; s.voice[kVoiceSwellBase + 6] = 1; s.voice[kVoiceGreatBase + 1] = 1;
+                s.brillianceFull = true; s.driveDb = 12.0f; s.master = 1.0f;
+                e.setAmpOversampling (f); e.prepare (SR); e.setSettings (s); e.reset();
+                for (int k : { 28, 32, 35, 40 }) e.noteOn (0, k);
+            };
+            std::vector<float> y ((size_t) (0.1 * SR));
+            float steady = 0, switching = 0;
+            for (int f : { 1, 2, 4, 8, 16 })
+            {
+                Engine e; make (e, f);
+                e.render (y.data(), (int) y.size());
+                for (int rep = 0; rep < 8; ++rep)   // as long as the switching run below
+                {
+                    const float last = y.back();
+                    e.render (y.data(), (int) y.size());
+                    steady = std::max (steady, std::abs (y[0] - last));
+                    for (size_t i = 1; i < y.size(); ++i) steady = std::max (steady, std::abs (y[i] - y[i - 1]));
+                }
+            }
+            Engine e; make (e, 4);
+            e.render (y.data(), (int) y.size());
+            float prev = y.back();
+            for (int f : { 16, 1, 8, 2, 4, 1, 4 })
+            {
+                e.setAmpOversampling (f);
+                e.render (y.data(), (int) y.size());
+                for (float v : y) { switching = std::max (switching, std::abs (v - prev)); prev = v; }
+            }
+            CHECK (switching <= steady * 1.02f, "oversampling switch without a click: largest step %.4f (steady, any setting %.4f)", switching, steady);
+            // changing the tubes while it plays crossfades the same way
+            float tubeSwitch = 0;
+            for (int t = 0; t < 8; ++t)
+            {
+                e.setTubes ((t * 3) % tube::TubeAmp::numPreampTubes(), t % tube::TubeAmp::numPowerTubes());
+                e.render (y.data(), (int) y.size());
+                for (float v : y) { tubeSwitch = std::max (tubeSwitch, std::abs (v - prev)); prev = v; }
+            }
+            CHECK (tubeSwitch <= steady * 1.02f, "tube switch without a click: largest step %.4f", tubeSwitch);
+        }
     }
 
     // ---------------------------------------------------------------- built-in rotating speaker

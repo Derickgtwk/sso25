@@ -98,6 +98,18 @@ public:
     float getUiScale() const noexcept   { return uiScale.load(); }
     void setUiScale (float s) noexcept  { uiScale = s; }
 
+    // Oversampling of the tube stages (Drive): 1 (off), 2, 4, 8 or 16 at 44.1/48 kHz. A setting of
+    // the instance, saved with the project, not a parameter and not in presets.
+    int getAmpOversampling() const noexcept   { return ampOversampling.load(); }
+    void setAmpOversampling (int f) noexcept;
+
+    // The tubes (owner, 2026-12-08), same kind of setting: index into the TubeAmp's lists,
+    // 0 = the organ's own (12AX7 pre-amp, 7591 pair). Saved by name.
+    int getPreampTube() const noexcept { return preampTube.load(); }
+    int getPowerTube() const noexcept  { return powerTube.load(); }
+    void setPreampTube (int i) noexcept { preampTube = yup::jlimit (0, lowrey::tube::TubeAmp::numPreampTubes() - 1, i); }
+    void setPowerTube (int i) noexcept  { powerTube = yup::jlimit (0, lowrey::tube::TubeAmp::numPowerTubes() - 1, i); }
+
     // ---------------------------------------------------------------- MIDI learn
     static constexpr int kMidiKeys = 16 * 256; // (channel - 1) * 256 + (note ? 128 : 0) + number
     static int midiKey (int channel, bool note, int number) noexcept { return (channel - 1) * 256 + (note ? 128 : 0) + number; }
@@ -130,7 +142,8 @@ private:
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
     void timerCallback() override; // tells the host about the parameters MIDI learn moved
 
-    lowrey::Engine engine;
+    lowrey::Engine engine;                 // the organ
+    lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive, Clean)
     lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
     std::vector<float> mono, left, right;
 
@@ -158,6 +171,8 @@ private:
     Current current;
     std::atomic<int> pendingProgram { -1 };
     std::atomic<float> uiScale { 0.0f };
+    std::atomic<int> ampOversampling { lowrey::tube::kDefaultAmpOversampling };
+    std::atomic<int> preampTube { 0 }, powerTube { 0 };
 
     static constexpr int kToggleFlag = 0x10000;
     std::array<std::atomic<int>, kMidiKeys> midiMap;

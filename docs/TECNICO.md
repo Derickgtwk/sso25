@@ -104,6 +104,32 @@ com o novo.
 
 ## Onde é interpretação minha
 
+- Três DSPs separados (dono, 2026-12-08): o órgão (`Source/dsp/`), a distorção valvulada
+  (`Source/tube/`: `TubeAmp.h` com Drive, Clean e oversampling, `TubeStages.h` com o pré-amp 12AX7
+  e as 7591, `TubeFilters.h` com filtros próprios) e o Leslie (`Source/leslie/`). `tube/` e
+  `leslie/` não usam nada de `dsp/` nem um do outro. O processador tem um de cada. Como no órgão o
+  pré-amp fica dentro do console (antes do Brilliance e da sapata) e o amplificador no fim, o órgão
+  chama o TubeAmp em três pontos por amostra: `manuals()`, `pedal()` e `power()`. A ordem e o som
+  são os mesmos de antes da separação (36 renders hasheados, bit a bit iguais). O pré-amp recebe um
+  `TriodeModel`.
+- Escolha de válvulas (dono, 2026-12-08), no menu do botão direito do painel (Sound), salva no
+  projeto por nome (preampTube, powerTube; projeto antigo abre com as do órgão), fora dos presets.
+  O Drive mantém o curso; a válvula muda só o caráter (nível compensado). Troca com áudio rodando
+  cruza em 10 ms. Pré-amp: 12AX7 (padrão, o modelo tanh de antes, bit a bit), 5751, 12AT7,
+  12AY7, 12AU7, 6SN7 (datasheet Tung-Sol do dono) e 300B (datasheet Western Electric do dono):
+  estágio de catodo comum resolvido pela lei 3/2 com µ e ponto de operação do datasheet, carga de
+  100K (300B: 5K, 400 V), grade recebendo os mesmos volts da 12AX7 (1,2 V por unidade do plugin);
+  a 300B ganha +6 dB na grade para chegar a um crunch leve no Drive máximo (pedido do dono; fiel,
+  ela quase não distorceria). Divisão do Drive (decisão do dono, 2026-12-08): o pré-amp recebe o
+  Drive inteiro e a saída dele já desce metade do Drive (em dB), então as válvulas de potência
+  recebem só metade; antes recebiam tudo e cortavam primeiro, e a válvula de pré-amp mal importava.
+  Limite: acordes cheios do Init já encostam no teto da potência em Drive 0, então nos acordes a
+  válvula de pré-amp muda mais a cor que a quantidade; no Drive +24 as de potência sobem 12 dB e
+  saturam com qualquer pré-amp. Conferência: a 300B do modelo dá H2 -25/H3 -32 dB a 300 V/-61 V/2400
+  Ω, o datasheet -26/-37. Potência: 7591 (padrão, bit a bit), 6L6GC, EL34, 6V6GT, no mesmo
+  push-pull com a mesma realimentação; muda o corte em relação à polarização (crossover) e a folga
+  (raiz da potência push-pull contra os 36 W da 7591: 6V6 satura ~4 dB antes, 6L6GC ~2 dB depois).
+  CPU: igual à de antes (tabelas montadas uma vez ao carregar).
 - Leslie embutido (Leslie Trem e Leslie Int./Ext.). É um motor separado do órgão, na pasta
   `Source/leslie/` (pedido do dono): `LeslieEngine.h` (rotor, console, microfones),
   `LeslieSpeakers.h` (C8R, 10" parado, divisor) e `LeslieFilters.h` (filtros próprios). Ele lê a saída mono
@@ -155,9 +181,10 @@ com o novo.
   na saída do transformador, chega ao Sw. 6, que escolhe entre o alto-falante embutido e o pino 6
   da tomada 18 do gabinete externo. Então a saturação do amplificador vale também em External, como
   no plugin. DRIVE (0 a +24 dB, parâmetro global, fora dos presets) empurra esse amplificador: a
-  entrada sobe com o Drive e a saída desce metade dele, então o som limpo sobe e os picos achatam.
+  entrada sobe com o Drive e desce metade dele logo após o pré-amp (as válvulas de potência
+  recebem metade), então o som limpo sobe e os picos achatam.
   CLEAN (o extremo esquerdo do fader) ignora o Drive.
-- O amplificador de potência (`Source/dsp/PowerAmp.h`, desde a 0.8.0; antes era um tanh genérico):
+- O amplificador de potência (`Source/tube/TubeStages.h`, antes `Source/dsp/PowerAmp.h`, desde a 0.8.0; antes era um tanh genérico):
   par de 7591 em push-pull, polarização de -19 V (manual) e corte perto de -33 V (7591 com ~390 V
   de placa), corrente de cada válvula na potência 3/2 da grade, a grade não passa de 0 V (é onde
   satura), realimentação negativa de ~20 dB do secundário do transformador (a quantidade não vem
@@ -168,6 +195,33 @@ com o novo.
   do tanh antigo. Diferença para a versão anterior: registros fracos quase iguais (diferença a -45 dB);
   registros cheios ficam mais limpos até perto do teto e uns 1 dB mais altos, e o corte no teto é
   mais duro.
+- Saturação mais suave e mais fiel (2026-12-08, o dono achou o Drive áspero: "vai rapidamente
+  pegando aqueles harmônicos agudos que racham o som"). Causas, medidas com senoide: (1) com 20 dB
+  de realimentação e o joelho da corrente de grade em 80% da polarização, o amplificador ficava
+  limpo até o teto e depois plano, um corte duro (de Drive +3 para +6 dB o 9º harmônico saltava de
+  -89 para -40 dB); (2) sem sobreamostragem, os harmônicos acima de 24 kHz dobravam de volta como
+  tons que não são harmônicos da nota (Drive +24 numa nota de 2 kHz: -20 dB do sinal era aliasing).
+  Agora:
+  - a corrente de grade começa a carregar a cathodyne em 30% da polarização e grampeia aos poucos
+    (impedância de saída alta da cathodyne, grade por capacitor e resistor de grade);
+  - corte da 7591 em ~-24 V (era -33 V, palpite sem datasheet): pelo datasheet (classe A1: tela
+    300 V, grade -10 V, 60 mA, 10 mA/V, mu 16,8) e a lei 3/2, o corte fica 9 V abaixo de -10 V com
+    300 V de tela, ~-24 V com os ~390-415 V do Lowrey. Com -19 V de polarização é classe AB perto
+    de B: um pouco de distorção de cruzamento, que a realimentação quase apaga (THD -57 dB a 0,2);
+  - o Drive é ganho na grade dos pré-amps dos manuais (V72A/V77A, ½ 12AX7 cada, placa de 100K, sem
+    realimentação local: Festival p. 318, tipo no Dwg. 7A do Heritage, V53A/V59A). São os únicos
+    estágios entre o gerador e o amplificador que podem saturar: o switching pre-amp V68 tem 680K
+    da placa para a grade contra 470K na entrada (ganho ~1,4, linear). O órgão tem um por manual; o
+    plugin roda um só na soma dos manuais (dono: sem um por manual, para não pesar), depois das
+    chaves de volume (no órgão vêm antes). A pedaleira não passa por ele (entra no switching
+    pre-amp), mas sobe junto com o Drive para manter o equilíbrio. Curva: tanh com pequeno
+    deslocamento (lado da corrente de grade mais duro: um pouco de 2º harmônico) e o capacitor de
+    acoplamento;
+  - as duas partes não lineares rodam sobreamostradas (4x em 44,1/48 kHz, 2x em 88,2/96 kHz,
+    Chebyshev ordem 10). Aliasing cai para ~-80 dB.
+  CPU (motor inteiro, registro cheio, 48 kHz): 6,3-6,5% de um núcleo antes, ~7,5% agora.
+  Registros cheios já passam do teto em Drive 0 (o acorde de teste fica ~5 dB acima), então com
+  Drive alto a onda continua quase quadrada.
 - Os parâmetros Leslie vêm depois de todos os outros e o Leslie começa em External: projetos e
   presets de antes abrem com o mesmo som (um parâmetro que o estado salvo não tem volta ao padrão).
 
@@ -319,6 +373,13 @@ com o novo.
     YUP não roda a thread de mensagens no CLAP; o mesmo vale para o Program Change.)
   - Os controles aprendidos ficam salvos no projeto da DAW. Botão direito no painel (fora dos
     tabs) lista todos, esquece um ou todos, e troca o layout dos canais.
+  - No mesmo menu, Sound > Amp oversampling (dono, 2026-12-08): Off, 2x, 4x (padrão), 8x, 16x
+    para os dois estágios valvulados (pré-amp dos manuais e 7591), a 44,1/48 kHz (em 96 kHz a
+    metade, nunca menos de 1x). Não é parâmetro nem vai nos presets: fica no estado do projeto
+    (atributo ampOversampling; projetos antigos abrem em 4x). A troca com áudio rodando cruza as
+    duas versões em 10 ms (sem clique, sem alocar). CPU só dos estágios, 48 kHz, um núcleo:
+    Off ~0,2%, 2x ~0,7%, 4x ~1,3%, 8x ~2,2%, 16x ~4,5%. Aliasing abaixo de 16 kHz numa nota de
+    3,5 kHz com Drive alto: -34, -45, -65, -92, -100 dB.
 - VST3: as DAWs (FL Studio, Cubase, Live...) não mandam CC a um plugin VST3, só a parâmetros que
   ele indica (IMidiMapping). Desde a 1.1.x cada CC de cada canal tem um parâmetro oculto, como o
   JUCE fazia na 1.0.0 (mesmos IDs), e volta a ser MIDI no plugin (cmake/sso25_vst3_midi_cc.inl,

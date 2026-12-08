@@ -169,9 +169,20 @@ LowreyAudioProcessor::~LowreyAudioProcessor()
             if (auto* p = paramAt (i)) p->endChangeGesture();
 }
 
+void LowreyAudioProcessor::setAmpOversampling (int f) noexcept
+{
+    int v = 1;
+    while (v < f && v < 16) v *= 2;   // 1, 2, 4, 8, 16
+    ampOversampling = v;
+}
+
 void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 {
     engine.prepare (spec.sampleRate);
+    tube.setOversampling (ampOversampling.load());
+    tube.setPreampTube (preampTube.load());
+    tube.setPowerTube (powerTube.load());
+    tube.prepare (spec.sampleRate);   // Drive and Clean start where they were, then glide to the parameters
     mono.assign ((size_t) yup::jmax (64, spec.maxBlockSize), 0.0f);
     left.assign (mono.size(), 0.0f);
     right.assign (mono.size(), 0.0f);
@@ -371,6 +382,11 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (mono.empty()) { buffer.clear(); return; } // not prepared yet
 
     Settings s; buildSettings (s); engine.setSettings (s);
+    tube.setDriveDb (s.driveDb);
+    tube.setClean (s.clean);
+    tube.setOversampling (ampOversampling.load());
+    tube.setPreampTube (preampTube.load());
+    tube.setPowerTube (powerTube.load());
     leslie.setInternal (! on (ap.leslieExt));
     leslie.setFast (on (ap.leslieTrem));
 
@@ -400,7 +416,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
         while (pos < end)
         {
             const int n = yup::jmin (end - pos, (int) mono.size());
-            engine.render (mono.data(), n);
+            engine.render (mono.data(), n, tube);   // the organ, with the tube stages at their places
             // the built-in rotating speaker (Leslie Int.); on External it passes the organ through
             leslie.process (mono.data(), left.data(), right.data(), n);
             for (int c = 0; c < buffer.getNumChannels(); ++c)
@@ -693,6 +709,9 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
         e->setAttribute ("value", (double) v);
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
+    state.setAttribute ("ampOversampling", ampOversampling.load());
+    state.setAttribute ("preampTube", lowrey::tube::TubeAmp::preampTubeName (preampTube.load()));
+    state.setAttribute ("powerTube", lowrey::tube::TubeAmp::powerTubeName (powerTube.load()));
 
     auto* map = state.createNewChildElement ("MidiMap");
     for (int key : getMidiKeys())
@@ -751,6 +770,18 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         }
     if (state->hasAttribute ("uiScale"))
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
+    // projects saved before the setting existed get the default (4x), like new ones
+    setAmpOversampling (state->getIntAttribute ("ampOversampling", lowrey::tube::kDefaultAmpOversampling));
+    // tubes by name; a project without them (or with a name this version does not know) gets the organ's own
+    {
+        using lowrey::tube::TubeAmp;
+        const auto pre = state->getStringAttribute ("preampTube"), pow = state->getStringAttribute ("powerTube");
+        int a = 0, b = 0;
+        for (int i = 0; i < TubeAmp::numPreampTubes(); ++i) if (pre == TubeAmp::preampTubeName (i)) a = i;
+        for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)  if (pow == TubeAmp::powerTubeName (i)) b = i;
+        setPreampTube (a);
+        setPowerTube (b);
+    }
 
     if (auto* pr = state->getChildByName ("CurrentPreset"))
     {
