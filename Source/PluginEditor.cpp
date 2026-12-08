@@ -1079,7 +1079,8 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         { "300B", "late, a light crunch at full Drive" } };
     static constexpr TubeNote powNotes[] = {
         { "7591", "the organ's, default" }, { "6L6GC", "about 2 dB more headroom" }, { "EL34", "near class B, more crossover" },
-        { "6V6GT", "small: clips about 4 dB sooner" } };
+        { "6V6GT", "small: clips about 4 dB sooner" }, { "KT66", "closer to class A, a little sooner" },
+        { "KT88", "big: about 4 dB more headroom" } };
     const int pre = proc.getPreampTube(), pow = proc.getPowerTube();
     auto preMenu = m.sub();
     for (int i = 0; i < TubeAmp::numPreampTubes(); ++i)
