@@ -120,7 +120,12 @@ com o novo.
   estágio de catodo comum resolvido pela lei 3/2 com µ e ponto de operação do datasheet, carga de
   100K (300B: 5K, 400 V), grade recebendo os mesmos volts da 12AX7 (1,2 V por unidade do plugin);
   a 300B ganha +6 dB na grade para chegar a um crunch leve no Drive máximo (pedido do dono; fiel,
-  ela quase não distorceria). Conferência: a 300B do modelo dá H2 -25/H3 -32 dB a 300 V/-61 V/2400
+  ela quase não distorceria). Divisão do Drive (decisão do dono, 2026-12-08): o pré-amp recebe o
+  Drive inteiro e a saída dele já desce metade do Drive (em dB), então as válvulas de potência
+  recebem só metade; antes recebiam tudo e cortavam primeiro, e a válvula de pré-amp mal importava.
+  Limite: acordes cheios do Init já encostam no teto da potência em Drive 0, então nos acordes a
+  válvula de pré-amp muda mais a cor que a quantidade; no Drive +24 as de potência sobem 12 dB e
+  saturam com qualquer pré-amp. Conferência: a 300B do modelo dá H2 -25/H3 -32 dB a 300 V/-61 V/2400
   Ω, o datasheet -26/-37. Potência: 7591 (padrão, bit a bit), 6L6GC, EL34, 6V6GT, no mesmo
   push-pull com a mesma realimentação; muda o corte em relação à polarização (crossover) e a folga
   (raiz da potência push-pull contra os 36 W da 7591: 6V6 satura ~4 dB antes, 6L6GC ~2 dB depois).
@@ -176,7 +181,8 @@ com o novo.
   na saída do transformador, chega ao Sw. 6, que escolhe entre o alto-falante embutido e o pino 6
   da tomada 18 do gabinete externo. Então a saturação do amplificador vale também em External, como
   no plugin. DRIVE (0 a +24 dB, parâmetro global, fora dos presets) empurra esse amplificador: a
-  entrada sobe com o Drive e a saída desce metade dele, então o som limpo sobe e os picos achatam.
+  entrada sobe com o Drive e desce metade dele logo após o pré-amp (as válvulas de potência
+  recebem metade), então o som limpo sobe e os picos achatam.
   CLEAN (o extremo esquerdo do fader) ignora o Drive.
 - O amplificador de potência (`Source/tube/TubeStages.h`, antes `Source/dsp/PowerAmp.h`, desde a 0.8.0; antes era um tanh genérico):
   par de 7591 em push-pull, polarização de -19 V (manual) e corte perto de -33 V (7591 com ~390 V
