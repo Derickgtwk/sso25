@@ -533,8 +533,8 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
 
 void Piston::mouseDown (const yup::MouseEvent& e)
 {
-    menuClick = onMenu != nullptr && isMenuClick (e);
-    if (menuClick) { onMenu(); return; }
+    menuClick = isMenuClick (e);
+    if (menuClick) { if (onMenu) onMenu(); return; } // a right-click never presses a button
     down = true;
     if (onPress) onPress();
     repaint();
@@ -791,7 +791,8 @@ void LowreyAudioProcessorEditor::showMenu (Menu& m)
     yup::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
     m.menu->show ([safe] (int id)
     {
-        if (safe == nullptr || id <= 0) return;
+        if (safe == nullptr) return;
+        if (id <= 0) { safe->menuClosedAt = yup::Time::getMillisecondCounterHiRes(); return; }
         const auto it = safe->menuActions.find (id);
         if (it == safe->menuActions.end()) return;
         auto fn = it->second; // a menu action may open another menu, which clears the map
@@ -799,9 +800,61 @@ void LowreyAudioProcessorEditor::showMenu (Menu& m)
     });
 }
 
+bool LowreyAudioProcessorEditor::isMenuShowing()
+{
+    for (int i = 0; i < getNumChildComponents(); ++i)
+        if (auto* pm = dynamic_cast<yup::PopupMenu*> (getChildComponent (i)); pm != nullptr && pm->isBeingShown())
+            return true;
+    return false;
+}
+
+bool LowreyAudioProcessorEditor::isInMenu (yup::Component& root, yup::Point<float> position)
+{
+    for (auto* c = root.findComponentAt (position); c != nullptr; c = c->getParentComponent())
+        if (auto* pm = dynamic_cast<yup::PopupMenu*> (c); pm != nullptr && pm->isBeingShown())
+            return true;
+    return false;
+}
+
+bool LowreyAudioProcessorEditor::MenuClickGuard::mouseEventFiltered (InputEventType type, yup::Component& root, const yup::MouseEvent& e)
+{
+    if (&root != owner.getTopLevelComponent()) return false; // another window, or another instance's
+    using T = InputEventType;
+    if (type == T::mouseDown)
+    {
+        swallowing = false; // a release we never saw (outside the window) must not eat this press
+        if (owner.isMenuShowing())
+        {
+            if (owner.isInMenu (root, e.getPosition())) return false;
+            yup::PopupMenu::dismissAllPopups();
+            owner.menuClosedAt = -1.0e9;
+            swallowing = true;
+            return true;
+        }
+        // YUP's own listener sees the press first and has already closed the menu: same press
+        if (yup::Time::getMillisecondCounterHiRes() - owner.menuClosedAt < 150.0)
+        {
+            owner.menuClosedAt = -1.0e9;
+            swallowing = true;
+            return true;
+        }
+        return false;
+    }
+    if (type == T::mouseUp && swallowing) { swallowing = false; return true; }
+    if (type == T::mouseMove) swallowing = false; // moving with no button down: the press is over
+    return type == T::mouseDrag && swallowing;
+}
+
+bool LowreyAudioProcessorEditor::MenuClickGuard::mouseWheelFiltered (yup::Component& root, const yup::MouseEvent& e, const yup::MouseWheelData&)
+{
+    // the wheel over a menu scrolls it; elsewhere it must not move a fader hidden by the menu
+    return &root == owner.getTopLevelComponent() && owner.isMenuShowing() && ! owner.isInMenu (root, e.getPosition());
+}
+
 LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     : proc (p)
 {
+    yup::Desktop::getInstance()->addInputFilter (&menuGuard);
     setOpaque (true);
     setWantsKeyboardFocus (true);
     addAndMakeVisible (surface);
@@ -893,6 +946,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
 
 LowreyAudioProcessorEditor::~LowreyAudioProcessorEditor()
 {
+    yup::Desktop::getInstance()->removeInputFilter (&menuGuard);
     releaseKeyboardNotes();
     stopTimer();
     skin::Textures::get().release();   // the last window to close stops the texture thread

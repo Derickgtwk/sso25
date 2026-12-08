@@ -191,6 +191,21 @@ private:
     std::map<int, std::function<void()>> menuActions;
     int nextMenuId = 1;
 
+    // While a menu is open, a press outside it only closes the menu: it must not also reach the
+    // tab, fader or button under the pointer (YUP closes the menu and then delivers the press).
+    struct MenuClickGuard : public yup::DesktopInputFilter
+    {
+        explicit MenuClickGuard (LowreyAudioProcessorEditor& e) : owner (e) {}
+        bool mouseEventFiltered (InputEventType type, yup::Component& root, const yup::MouseEvent& e) override;
+        bool mouseWheelFiltered (yup::Component& root, const yup::MouseEvent& e, const yup::MouseWheelData&) override;
+        LowreyAudioProcessorEditor& owner;
+        bool swallowing = false; // the press was eaten: so are its drags and its release
+    };
+    MenuClickGuard menuGuard { *this };
+    double menuClosedAt = -1.0e9; // when a menu last closed without a choice (ms, hi-res counter)
+    bool isMenuShowing();
+    bool isInMenu (yup::Component& root, yup::Point<float> position);
+
     void timerCallback() override;
     void paintBackground (yup::Graphics&);
     void paintDisplay (yup::Graphics&);
