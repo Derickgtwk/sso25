@@ -641,6 +641,33 @@ int main (int argc, char** argv)
         CHECK (pk < 0.97f / 1.3f && pk > 0.88f / 1.3f, "sag: ceiling under full load %.3f (idle %.3f)", pk, 1.0f / 1.3f);
     }
 
+    // ---------------------------------------------------------------- pre-amp tubes: same headroom
+    {
+        std::printf ("\n-- pre-amp tubes\n");
+        const auto* m = tube::triodeModels();
+        auto through = [] (const tube::TriodeModel& t)
+        {
+            return [&t] (double u)
+            {
+                if (t.table == nullptr) return (double) (tube::ManualPreamp::curve ((float) u * t.gain, t) / t.gain);
+                return (double) ((*t.table) ((float) u * t.inScale) * t.outScale);
+            };
+        };
+        const double ref = tube::headroomOf (through (m[0]));
+        CHECK (std::abs (ref - 1.554) < 0.01, "12AX7 (unchanged) reaches 10%% THD at %.3f", ref);
+        double worst = 0; const char* worstName = "";
+        for (int i = 1; i < tube::kNumTriodes; ++i)
+        {
+            const double dB = std::abs (20.0 * std::log10 (tube::headroomOf (through (m[i])) / ref));
+            if (dB > worst) { worst = dB; worstName = m[i].name; }
+        }
+        CHECK (worst < 0.1, "every pre-amp tube reaches 10%% THD at the 12AX7's level (worst %s, %.3f dB off)", worstName, worst);
+        // each keeps its own curve: cleaner than the 12AX7 well below that level
+        bool cleaner = true;
+        for (int i = 1; i < tube::kNumTriodes; ++i) cleaner = cleaner && tube::sineThd (through (m[i]), 0.5) < 0.5 * tube::sineThd (through (m[0]), 0.5);
+        CHECK (cleaner, "below it the others stay cleaner than the 12AX7 (their own curves)");
+    }
+
     // ---------------------------------------------------------------- power amp drive
     {
         std::printf ("\n-- power amp drive\n");
