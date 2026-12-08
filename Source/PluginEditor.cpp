@@ -1064,7 +1064,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     auto osMenu = m.sub();
     osMenu.header ("Less aliasing in Drive, more CPU");
     struct Choice { int f; const char* label; };
-    for (auto c : { Choice { 1, "Off (~0.2% CPU, rough highs)" }, Choice { 2, "2x (~0.7% CPU)" }, Choice { 4, "4x (default, ~1.3% CPU)" },
+    for (auto c : { Choice { 1, "Off (default, ~0.2% CPU, rough highs)" }, Choice { 2, "2x (~0.7% CPU)" }, Choice { 4, "4x (~1.3% CPU)" },
                     Choice { 8, "8x (~2.2% CPU)" }, Choice { 16, "16x (~4.5% CPU)" } })
         osMenu.item (c.label, true, os == c.f, [this, f = c.f] { proc.setAmpOversampling (f); });
     m.addSub ("Amp oversampling: " + (os == 1 ? yup::String ("Off") : yup::String (os) + "x"), osMenu);
