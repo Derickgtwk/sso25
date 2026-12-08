@@ -342,8 +342,9 @@ private:
 //    from its data sheet's class A point (cut-off = Vg - 1.5 Ia / gm with the 3/2 law, scaled to
 //    the push-pull screen voltage) and its push-pull AB1 bias;
 //  - its headroom: the ceiling scales with the square root of its push-pull power against the
-//    7591's 36 W, so a 6V6 clips about 4 dB sooner and a 6L6GC about 2 dB later (the clean part
-//    stays at the same level, the peaks are allowed higher or lower).
+//    7591's 36 W, so a 6V6 clips about 4 dB sooner and a KT66 about 0.8 dB sooner, a 6L6GC about
+//    2 dB and a KT88 about 4.4 dB later (the clean part stays at the same level, the peaks are
+//    allowed higher or lower).
 struct PowerTubeSpec { const char* name; double cutoff; float headroom; };
 inline constexpr PowerTubeSpec kPowerTubeSpecs[] = {
     // 7591: -19 V bias, cut-off ~-24 V (see the top). 36 W.
@@ -357,6 +358,15 @@ inline constexpr PowerTubeSpec kPowerTubeSpecs[] = {
     // 6V6GT (RCA): class A 250 V, -12.5 V, 45 mA, 4.1 mA/V -> cut-off -29 V at 250 V, -33 V at 285 V;
     // push-pull AB1 285 V, -19 V, 14 W.
     { "6V6GT", 0.74, 0.62f },
+    // KT66 (GEC/M-O Valve brief data): 250 V, -15 V, 85 mA (JJ data sheet; GEC prints only gm
+    // 7 mA/V) -> cut-off -33 V at 250 V, ~-39.5 V at 300 V of screen (mu g1g2 taken as 8, the
+    // 6L6 family; GEC prints none); its only tetrode push-pull AB1: 415/300 V, -27 V, 30 W
+    // (the closest to the Lowrey's own 390-415 V B+).
+    { "KT66",  0.46, 0.91f },
+    // KT88 (GEC/M-O Valve brief data): 250 V, -15 V, 140 mA, 11.5 mA/V, mu g1g2 8 -> cut-off
+    // -33 V at 250 V, -39.5 V at 300 V of screen; push-pull AB1 tetrode fixed bias 560/300 V,
+    // -34 V, 100 W.
+    { "KT88",  0.16, 1.67f },
 };
 inline constexpr int kNumPowerTubes = (int) (sizeof (kPowerTubeSpecs) / sizeof (PowerTubeSpec));
 

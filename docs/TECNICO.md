@@ -126,9 +126,9 @@ com o novo.
   Limite: acordes cheios do Init já encostam no teto da potência em Drive 0, então nos acordes a
   válvula de pré-amp muda mais a cor que a quantidade; no Drive +24 as de potência sobem 12 dB e
   saturam com qualquer pré-amp. Conferência: a 300B do modelo dá H2 -25/H3 -32 dB a 300 V/-61 V/2400
-  Ω, o datasheet -26/-37. Potência: 7591 (padrão, bit a bit), 6L6GC, EL34, 6V6GT, no mesmo
+  Ω, o datasheet -26/-37. Potência: 7591 (padrão, bit a bit), 6L6GC, EL34, 6V6GT, KT66, KT88 (folhas GEC/M-O Valve), no mesmo
   push-pull com a mesma realimentação; muda o corte em relação à polarização (crossover) e a folga
-  (raiz da potência push-pull contra os 36 W da 7591: 6V6 satura ~4 dB antes, 6L6GC ~2 dB depois).
+  (raiz da potência push-pull contra os 36 W da 7591: 6V6 satura ~4 dB antes, KT66 ~0,8 dB antes, 6L6GC ~2 dB depois, KT88 ~4,4 dB depois).
   CPU: igual à de antes (tabelas montadas uma vez ao carregar).
 - Leslie embutido (Leslie Trem e Leslie Int./Ext.). É um motor separado do órgão, na pasta
   `Source/leslie/` (pedido do dono): `LeslieEngine.h` (rotor, console, microfones),
