@@ -509,7 +509,9 @@ int main (int argc, char** argv)
         }
         std::printf ("info: 31 keys, 6 tabs: peak %.3f clean, %.3f with saturation\n", peakClean, peakSat);
         CHECK (err < 1.0e-4 * peakClean, "Clean output is linear: two registrations add up (max error %.2g of a %.1f peak)", err, peakClean);
-        CHECK (peakSat < 1.0 / 1.3 + 1.0e-4 && peakClean > peakSat * 1.1, "the saturation limits the peak; Clean does not");
+        // the oversampler band-limits the flattened peaks back to the audio band: they ring a little over
+        // the ceiling (about +0.05 dB), as any band-limited clip does
+        CHECK (peakSat < 1.01 / 1.3 && peakClean > peakSat * 1.1, "the saturation limits the peak; Clean does not");
     }
 
     // ------------------------------------------------ switches that change a gain while notes sound

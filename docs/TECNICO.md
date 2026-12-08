@@ -168,6 +168,22 @@ com o novo.
   do tanh antigo. Diferença para a versão anterior: registros fracos quase iguais (diferença a -45 dB);
   registros cheios ficam mais limpos até perto do teto e uns 1 dB mais altos, e o corte no teto é
   mais duro.
+- Saturação mais suave (2026-12-08, o dono achou o Drive áspero: "vai rapidamente pegando aqueles
+  harmônicos agudos que racham o som"). Duas causas, medidas com senoide: (1) com 20 dB de
+  realimentação e o joelho da corrente de grade em 80% da polarização, o amplificador ficava limpo
+  até o teto e depois plano, um corte duro: de 3 para 6 dB de Drive o 9º harmônico saltava de
+  -89 para -40 dB; (2) sem sobreamostragem, os harmônicos acima de 24 kHz dobravam de volta como
+  tons que não são harmônicos da nota (com Drive +24 numa nota de 2 kHz, -20 dB do sinal era
+  aliasing). Agora: a corrente de grade começa a carregar a cathodyne em 30% da polarização e
+  grampeia aos poucos (a cathodyne tem impedância de saída alta e a grade vem por capacitor e
+  resistor de grade, então o grampo não é instantâneo); o Drive passa antes por um estágio de
+  triodo 12AX7 (lado da corrente de grade mais duro que o do corte: um pouco de 2º harmônico) e
+  pelo capacitor de acoplamento; e a parte não linear roda sobreamostrada (4x em 44,1/48 kHz,
+  2x em 88,2/96 kHz, filtros Chebyshev de ordem 10). Com Drive +9 o 9º harmônico fica em -59 dB
+  (era -35) e o aliasing cai para uns -80 dB. Em Drive 0 o nível fica ~0,5 dB mais baixo e
+  aparece um 2º harmônico a ~-35 dB. Custo: ~0,2 µs por amostra. Registros cheios já passam do
+  teto em Drive 0 (o acorde de teste fica ~5 dB acima), então com Drive alto a onda continua
+  quase quadrada: o que sobra de brilho aí é do próprio corte, não do aliasing.
 - Os parâmetros Leslie vêm depois de todos os outros e o Leslie começa em External: projetos e
   presets de antes abrem com o mesmo som (um parâmetro que o estado salvo não tem volta ao padrão).
 

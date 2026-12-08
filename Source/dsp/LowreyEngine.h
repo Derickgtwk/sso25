@@ -420,13 +420,13 @@ public:
             // power amp: the 7591 push-pull with its feedback (dsp/PowerAmp.h). Clean switches it
             // off, crossfading so the switch does not click.
             cleanMix += ((settings.clean ? 1.0f : 0.0f) - cleanMix) * cSlow;
-            // Drive pushes the grids harder; the output comes down by half of it (in dB), so the
-            // clean part of the sound gets louder by half the drive while the peaks flatten. At
-            // 0 dB it is the amp as built. Clean ignores it (no saturation, no drive).
+            // Drive pushes the drive stage and the grids harder; the output comes down by half of it
+            // (in dB), so the clean part of the sound gets louder by half the drive while the peaks
+            // round off. Clean ignores it (no saturation, no drive).
             drive += (driveTarget - drive) * cSlow;
             if (cleanMix < 1.0f)
             {
-                const float sat = drive == 1.0f ? amp.process (x) : amp.process (x * drive) / std::sqrt (drive);
+                const float sat = amp.process (x, drive);
                 x = sat + (x - sat) * cleanMix;
             }
             out[n] = x * masterGain;
