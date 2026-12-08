@@ -94,6 +94,8 @@ if (YUP_DIR)
 else()
     set (sso25_yup_src "${yup_SOURCE_DIR}")
 endif()
+include (cmake/sso25_file_chooser.cmake) # the save window opens where SSO-25 asks, in front
+
 set (sso25_vst3w "${sso25_yup_src}/modules/yup_audio_plugin_client/vst3/yup_audio_plugin_client_VST3.cpp")
 file (READ "${sso25_vst3w}" sso25_vst3w_src)
 if (NOT sso25_vst3w_src MATCHES "SSO25_JUCE_CLASS_IDS")

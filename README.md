@@ -62,8 +62,10 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Libra
 - **Expression pedal**: CC 11. **Glide**: CC 64, the sustain pedal of your MIDI keyboard, or the
   GLIDE button on the panel.
 - **Presets**: the arrows step through presets, BROWSE opens the list, and SAVE and LOAD store and
-  open your own. They live in the folder `Documents/Lowrey Festival/Presets` (the folder name is
-  kept from earlier versions so your saved presets keep working).
+  open your own. SAVE always opens your system's save window, so you choose the folder and name
+  yourself; it starts in `Documents/Lowrey Festival/Presets`, the folder the preset list reads (the
+  folder name is kept from earlier versions so your saved presets keep working). After saving, the
+  full path of the file is shown under the display.
 - **MIDI Learn**: right-click a tab or control, choose "MIDI Learn" and move the knob or press the
   key you want to use.
 - **CLEAN | DRIVE**: at the far left (CLEAN) the amplifier doesn't saturate at all; just past the

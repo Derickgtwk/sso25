@@ -200,9 +200,18 @@ com o novo.
     no Great Melodia 8' e Flute 4'; Swell Volume e Great Volume Full, Organ Volume Solo e
     Brilliance Full. O resto fica desligado.
   - BROWSE (ou um clique no visor) abre a lista: Init, os presets de fábrica (os do livro e os
-    extras em submenus), os do usuário (cada subpasta vira um submenu), Save, Save As, Load from File,
+    extras em submenus), os do usuário (cada subpasta vira um submenu), Save As, Load from File,
     Delete (manda para a lixeira) e Open Presets Folder.
-  - SAVE grava os tabs no preset do usuário atual; num preset de fábrica ou no Init, pede um nome.
+  - SAVE nunca escolhe sozinho onde gravar: sempre abre a janela de salvar do sistema, na frente
+    da janela do plugin, começando na pasta do preset do usuário atual (com o nome dele) ou na
+    pasta de presets (com o nome do preset). Só grava onde o usuário confirmar ali, e mostra o
+    caminho completo num balão sob o visor. A pasta de presets só é criada quando o usuário
+    salva (se ele cancelar e ela ficou vazia, é apagada) ou pede Open Presets Folder.
+    Motivo: no Cubase 15 (macOS) a janela de salvar abria atrás do plugin e na pasta Auto Saves do
+    Cubase, porque o YUP não dava pasta ao painel quando o arquivo sugerido ainda não existia.
+    `cmake/sso25_file_chooser.cmake` corrige o FileChooser do YUP (Mac, Windows e Linux): abre na
+    pasta pedida, com o nome preenchido, acima das janelas do host (Mac: nível de painel modal;
+    Windows: dono = janela ativa, extensão .fxp padrão para o aviso de sobrescrever).
     LOAD abre um arquivo de qualquer pasta.
   - Os arquivos são .fxp (programa VST 2, tipo `FPCh`), na pasta `Documentos/Lowrey Festival/Presets`
     (a pasta manteve o nome antigo do plugin para não perder os presets já salvos).

@@ -211,6 +211,8 @@ private:
     void showLcdMessage (const yup::String& text, int forMs = 0);
     void stepPreset (int delta);
     void hoverChanged (yup::Component* c, const yup::String& text, bool entered);
+    void showNotice (const yup::String& text, int forMs);
+    void placeBubble (const yup::Component& anchor, const yup::String& text);
     float defaultScale() const;
 
     LowreyAudioProcessor& proc;
@@ -250,6 +252,8 @@ private:
     yup::Component* hovered = nullptr;
     yup::String hoveredText;
     yup::uint32 hoverSince = 0;
+    yup::String noticeText;
+    yup::uint32 noticeUntil = 0;
 
     int sweep = -1;
     bool sweepRockers = false;
