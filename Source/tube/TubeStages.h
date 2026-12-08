@@ -121,41 +121,47 @@ struct Oversampler
     ChebyLP up, down;
 };
 
-// A tube stage (its curve and state) run through an Oversampler, whose factor can change while
-// audio runs: the stage starts on a second lane at the new factor, with the state of the first,
-// and the two crossfade over 10 ms (the new lane's filters settle within that), so the switch
-// does not click. Nothing is allocated.
+// A tube stage (its curve and state) run through an Oversampler, whose factor or tube model can
+// change while audio runs: the stage starts on a second lane with the new settings and the state
+// of the first, and the two crossfade over 10 ms (the new lane's filters settle within that), so
+// the switch does not click. Nothing is allocated. Stage::Model is the tube model it runs.
 template <typename Stage>
 class Oversampled
 {
 public:
-    void prepare (double sampleRate, int factorAt48k)
+    using Model = typename Stage::Model;
+
+    void prepare (double sampleRate, int factorAt48k, const Model* m)
     {
         sr = sampleRate;
         fadeLen = (int) (0.010 * sr);
         lane[0].os.prepare (sr, factorAt48k);
+        lane[0].st.model = m;
         lane[0].st.setRate (lane[0].os.rate (sr));
         lane[0].st.reset();
-        active = 0; fade = 0; factor = pending = factorAt48k;
+        active = 0; fade = 0; factor = pending = factorAt48k; model = pendingModel = m;
     }
     void reset() { for (auto& l : lane) { l.os.reset(); l.st.reset(); } fade = 0; }
 
-    // audio thread: change the factor (a change asked during a crossfade waits for its end)
+    // audio thread (a change asked during a crossfade waits for its end)
     void setFactor (int factorAt48k) noexcept { pending = factorAt48k; }
+    void setModel (const Model* m) noexcept   { pendingModel = m; }
 
     inline float process (float x) noexcept
     {
-        if (fade == 0 && pending != factor)
+        if (fade == 0 && (pending != factor || pendingModel != model))
         {
-            if (Oversampler::factorFor (pending, sr) == lane[active].os.os) factor = pending;   // same rate here
+            if (pendingModel == model && Oversampler::factorFor (pending, sr) == lane[active].os.os) factor = pending;   // same rate here
             else
             {
                 auto& from = lane[active];
                 auto& to = lane[1 - active];
                 to.os.prepare (sr, pending);
                 to.st = from.st;
+                to.st.model = pendingModel;
                 to.st.setRate (to.os.rate (sr));
                 factor = pending;
+                model = pendingModel;
                 active = 1 - active;
                 fade = fadeLen;
             }
@@ -170,29 +176,40 @@ public:
         return y + (yOld - y) * t;
     }
 
-    const Stage& stage() const noexcept { return lane[active].st; }
-    int rateFactor() const noexcept { return lane[active].os.os; }
-
 private:
     struct Lane { Oversampler os; Stage st; };
     Lane lane[2];
     double sr = 48000.0;
     int active = 0, fade = 0, fadeLen = 480, factor = 4, pending = 4;
+    const Model* model = nullptr;
+    const Model* pendingModel = nullptr;
 };
 
 inline constexpr int kDefaultAmpOversampling = 4;
 
-// A triode for the pre-amp stage. Today only the 12AX7 of the organ; the stage takes any model
-// (owner's idea, 2026-12-08: choosing the tube of this single stage), so another triode is a new
-// entry here and nothing else in the DSP changes.
-struct TriodeModel
+// A transfer curve kept as a table over [lo, hi], read with linear interpolation (ends held).
+struct CurveTable
 {
-    const char* name;
-    float gain;   // where in its curve the plugin's 1.0 sits (more gain: distorts earlier)
-    float bias;   // asymmetry: grid-current side harder than the cut-off side (2nd harmonic)
+    std::vector<float> v;
+    float lo = -1.0f, hi = 1.0f, scale = 1.0f;
+    template <typename F> void build (double from, double to, int n, F&& f)
+    {
+        lo = (float) from; hi = (float) to; scale = (float) (n - 1) / (hi - lo);
+        v.resize ((size_t) n);
+        for (int i = 0; i < n; ++i) v[(size_t) i] = (float) f (from + (to - from) * i / (n - 1));
+    }
+    inline float operator() (float x) const noexcept
+    {
+        if (x <= lo) return v.front();
+        if (x >= hi) return v.back();
+        const float f = (x - lo) * scale;
+        const int i = (int) f;
+        const float t = f - (float) i;
+        return v[(size_t) i] + (v[(size_t) i + 1] - v[(size_t) i]) * t;
+    }
 };
-inline constexpr TriodeModel kTriode12AX7 { "12AX7", 0.8f, 0.1f };
 
+// ------------------------------------------------------------------------- the pre-amp's triode
 // The manuals' pre-amps: V72A (upper) and V77A (lower), each half a 12AX7 (Festival p. 318; type
 // from the Heritage Dwg. 7A, V53A/V59A there), right after the tone filters, 100K plate load and no
 // local feedback: of the tubes between the generator and the power amp, the only ones that can be
@@ -200,19 +217,100 @@ inline constexpr TriodeModel kTriode12AX7 { "12AX7", 0.8f, 0.1f };
 // against 470K in: gain ~1.4 and very linear). The organ has two, one per manual; the plugin runs
 // one on the sum of the manuals (owner, 2026-12-08: no stage per manual, keep it light). Pedal
 // does not go through them (it enters at the switching pre-amp). Drive is gain at their grid.
-// Curve: tanh with a small offset (the grid-current side harder than the cut-off side: some 2nd
-// harmonic), then the coupling capacitor (.01 into 470K, but the asymmetry's DC is what matters:
-// 8 Hz). Unity gain for small signals, in the plugin's scale.
+//
+// The tube is a choice (owner, 2026-12-08: right-click menu; Drive keeps its travel, the tube
+// decides how it sounds; level compensated, so only the character changes).
+//  - 12AX7, the organ's: tanh with a small offset (the grid-current side harder than the cut-off
+//    side: some 2nd harmonic), as before the choice existed (bit for bit).
+//  - the others: a common-cathode stage solved from the data sheet: plate current
+//    K (Vp + mu Vg)^1.5, K from the data sheet's operating point, on its load line (B+ through
+//    the plate load), grid current rounding the grid off past 0 V. The grid gets the same volts
+//    as the 12AX7's (1.0 of the plugin = 1.2 V: the 12AX7 reaches 0 V at its 1.5 V bias), so a
+//    tube with more headroom distorts later. Output scaled back to unity gain.
+//  - 300B: a power triode (Western Electric data sheet: mu 3.85, 300 V, -61 V, 60 mA). Faithful,
+//    it would hardly distort within Drive's +24 dB (61 V of headroom); the owner wants it slow but
+//    reaching a light crunch at full Drive, so its grid gets 6 dB more than the others (trim).
+// Then the coupling capacitor (the asymmetry's DC: 8 Hz). Unity gain for small signals.
+struct TriodeModel
+{
+    const char* name;
+    float gain = 0.8f, bias = 0.1f;          // tanh model (12AX7)
+    const CurveTable* table = nullptr;       // data-sheet model: grid volts -> normalised output
+    float inScale = 1.0f, outScale = 1.0f;   // plugin -> grid volts, and back
+};
+
+struct TriodeSpec { const char* name; double mu, vpDs, vgDs, ipDs, bPlus, rLoad, bias; float trim; };
+
+// Data-sheet points (plate V, grid V, plate mA) and the stage they sit in. Small triodes: the
+// organ's 100K plate load from about 250 V, at their own usual bias. Sources: 6SN7GT Tung-Sol
+// (owner's upload), 300B Western Electric (owner's upload); 12AT7, 12AU7, 12AY7 and 5751 from the
+// RCA/GE data sheets as commonly published.
+inline constexpr TriodeSpec kTriodeSpecs[] = {
+    { "5751",  70.0, 250.0,  -3.0, 0.0010, 250.0, 100e3,  -2.0, 1.0f },
+    { "12AT7", 60.0, 250.0,  -2.0, 0.0100, 250.0, 100e3,  -1.5, 1.0f },
+    { "12AY7", 40.0, 250.0,  -4.0, 0.0030, 250.0, 100e3,  -3.0, 1.0f },
+    { "12AU7", 17.0, 250.0,  -8.5, 0.0105, 250.0, 100e3,  -6.0, 1.0f },
+    { "6SN7",  20.0, 250.0,  -8.0, 0.0090, 250.0, 100e3,  -6.0, 1.0f },
+    { "300B",   3.85, 300.0, -61.0, 0.0600, 400.0,  5e3,  -61.0, 2.0f },
+};
+inline constexpr int kNumTriodes = 1 + (int) (sizeof (kTriodeSpecs) / sizeof (TriodeSpec));
+inline constexpr float kGridVoltsPerUnit = 1.2f;   // 0.8 (the 12AX7's gain) x its 1.5 V bias
+
+// All the pre-amp tubes, index 0 = 12AX7 (default). Built once, on first use (a few ms): call
+// it once off the audio thread (prepare does).
+inline const TriodeModel* triodeModels()
+{
+    struct Holder { std::vector<CurveTable> tables; std::vector<TriodeModel> models; };
+    static const Holder h = []
+    {
+        Holder out;
+        out.tables.resize (kNumTriodes - 1);
+        out.models.push_back (TriodeModel { "12AX7" });
+        for (int i = 0; i < kNumTriodes - 1; ++i)
+        {
+            const TriodeSpec& t = kTriodeSpecs[i];
+            const double K = t.ipDs / std::pow (t.vpDs + t.mu * t.vgDs, 1.5);
+            const double b = std::abs (t.bias), w = 0.15 * b;
+            auto plate = [&] (double v)   // grid swing (V, from the bias) -> plate voltage
+            {
+                double g = t.bias + v;
+                if (g > 0.0) g = w * std::tanh (g / w);   // grid current
+                double lo = 0.0, hi = t.bPlus / t.rLoad;
+                for (int it = 0; it < 60; ++it)
+                {
+                    const double ip = 0.5 * (lo + hi), e = t.bPlus - ip * t.rLoad + t.mu * g;
+                    if (K * (e > 0.0 ? e * std::sqrt (e) : 0.0) - ip > 0.0) lo = ip; else hi = ip;
+                }
+                return t.bPlus - 0.5 * (lo + hi) * t.rLoad;
+            };
+            const double vp0 = plate (0.0), d = 1e-3 * b;
+            const double gain = (plate (-d) - plate (d)) / (2.0 * d);   // inverting stage
+            out.tables[(size_t) i].build (-12.0 * b, 4.0 * b, 8192, [&] (double v) { return (vp0 - plate (v)) / gain; });
+            TriodeModel m { t.name };
+            m.table = &out.tables[(size_t) i];
+            m.inScale = kGridVoltsPerUnit * t.trim;
+            m.outScale = 1.0f / m.inScale;
+            out.models.push_back (m);
+        }
+        return out;
+    }();
+    return h.models.data();
+}
+
 class ManualPreamp
 {
 public:
-    void prepare (double sr, int factorAt48k = kDefaultAmpOversampling) { tube.prepare (sr, factorAt48k); }
-    void reset() { tube.reset(); }
-    void setOversampling (int factorAt48k) noexcept { tube.setFactor (factorAt48k); }
-    inline float process (float x) noexcept { return tube.process (x); }
+    void prepare (double sr, int factorAt48k = kDefaultAmpOversampling, int tube = 0)
+    {
+        tube_.prepare (sr, factorAt48k, triodeModels() + tube);
+    }
+    void reset() { tube_.reset(); }
+    void setOversampling (int factorAt48k) noexcept { tube_.setFactor (factorAt48k); }
+    void setTube (int index) noexcept { tube_.setModel (triodeModels() + index); }
+    inline float process (float x) noexcept { return tube_.process (x); }
 
-    // the static curve (unity slope at rest, no coupling capacitor), for tests
-    static float curve (float u, const TriodeModel& m = kTriode12AX7) noexcept
+    // the 12AX7's static curve (unity slope at rest, no coupling capacitor), for tests
+    static float curve (float u, const TriodeModel& m = TriodeModel { "12AX7" }) noexcept
     {
         const float t = std::tanh (m.bias);
         return (std::tanh (u + m.bias) - t) / (1.0f - t * t);
@@ -221,36 +319,81 @@ public:
 private:
     struct Stage
     {
-        const TriodeModel* model = &kTriode12AX7;
+        using Model = TriodeModel;
+        const Model* model = nullptr;
         OnePole coupling;
         void setRate (double fs) { const float z = coupling.z; coupling.setLP (8.0, fs); coupling.z = z; }
         void reset() { coupling.reset(); }
-        inline float operator() (float u) noexcept { return coupling.hp (curve (u * model->gain, *model)) * (1.0f / model->gain); }
+        inline float operator() (float u) noexcept
+        {
+            if (model->table == nullptr)
+                return coupling.hp (curve (u * model->gain, *model)) * (1.0f / model->gain);
+            return coupling.hp ((*model->table) (u * model->inScale)) * model->outScale;
+        }
     };
-    Oversampled<Stage> tube;
+    Oversampled<Stage> tube_;
 };
+
+// --------------------------------------------------------------------------- the power tubes
+// The push-pull pair, its feedback and supply as described at the top. The tubes are a choice
+// (owner, 2026-12-08), in the same circuit; level compensated (unity small-signal gain). What
+// changes with the tube:
+//  - where it sits between cut-off and its bias (class AB closer to A or to B: the crossover),
+//    from its data sheet's class A point (cut-off = Vg - 1.5 Ia / gm with the 3/2 law, scaled to
+//    the push-pull screen voltage) and its push-pull AB1 bias;
+//  - its headroom: the ceiling scales with the square root of its push-pull power against the
+//    7591's 36 W, so a 6V6 clips about 4 dB sooner and a 6L6GC about 2 dB later (the clean part
+//    stays at the same level, the peaks are allowed higher or lower).
+struct PowerTubeSpec { const char* name; double cutoff; float headroom; };
+inline constexpr PowerTubeSpec kPowerTubeSpecs[] = {
+    // 7591: -19 V bias, cut-off ~-24 V (see the top). 36 W.
+    { "7591",  0.26, 1.0f },
+    // 6L6GC: class A 250 V, -14 V, 72 mA, 6 mA/V -> cut-off -32 V at 250 V of screen, -51 V at 400 V;
+    // push-pull AB1 450/400 V, -37 V, 55 W.
+    { "6L6GC", 0.38, 1.24f },
+    // EL34 (Philips): class A 250 V, -13.5 V, 100 mA, 11 mA/V, mu g2g1 11 -> cut-off ~-34 V at
+    // 375 V of screen; fixed bias push-pull -32 V, ~40 W (close to class B).
+    { "EL34",  0.07, 1.05f },
+    // 6V6GT (RCA): class A 250 V, -12.5 V, 45 mA, 4.1 mA/V -> cut-off -29 V at 250 V, -33 V at 285 V;
+    // push-pull AB1 285 V, -19 V, 14 W.
+    { "6V6GT", 0.74, 0.62f },
+};
+inline constexpr int kNumPowerTubes = (int) (sizeof (kPowerTubeSpecs) / sizeof (PowerTubeSpec));
 
 class PowerAmp
 {
 public:
-    static constexpr double kCutoff    = 0.26;  // tube cut-off below the bias point, in units of the bias (-24 V vs -19 V)
     static constexpr double kGridKnee  = 0.3;   // grid current starts loading the driver here (1 = 0 V)
     static constexpr double kGridWidth = 0.7;   // ...and has clamped the grid by about knee + width
     static constexpr double kFeedback  = 10.0;  // loop gain A*beta*f'(0): ~21 dB of feedback (DSO Dwg. 7A)
     static constexpr float  kCeiling   = 1.0f / 1.3f;
     static constexpr float  kSag       = 0.08f;
 
-    void prepare (double sr, int factorAt48k = kDefaultAmpOversampling) { (void) shared(); tubes.prepare (sr, factorAt48k); }
+    struct Model { const char* name; float headroom; std::vector<float> v; float range = 1.0f, scaleIn = 1.0f; };
+
+    // All the power tubes, index 0 = 7591 (default). Built once, on first use (about 5 ms each).
+    static const Model* models()
+    {
+        static const std::vector<Model> m = []
+        {
+            std::vector<Model> out;
+            for (auto& t : kPowerTubeSpecs) out.push_back (build (t));
+            return out;
+        }();
+        return m.data();
+    }
+
+    void prepare (double sr, int factorAt48k = kDefaultAmpOversampling, int tube = 0) { tubes.prepare (sr, factorAt48k, models() + tube); }
     void reset() { tubes.reset(); }
     void setOversampling (int factorAt48k) noexcept { tubes.setFactor (factorAt48k); }
+    void setTube (int index) noexcept { tubes.setModel (models() + index); }
 
     // one sample through the amp, oversampled (input and output in the plugin's own scale)
     inline float process (float x) noexcept { return tubes.process (x); }
 
-    // the static curve (no sag), for tests
-    static float curve (float x) noexcept
+    // the static curve (no sag) of a tube, 7591 by default, for tests
+    static float curve (float x, const Model& t0 = models()[0]) noexcept
     {
-        const Table& t0 = shared();
         const auto& table = t0.v;
         const float p = x * t0.scaleIn;
         const float a = std::abs (p);
@@ -265,32 +408,24 @@ public:
 private:
     static constexpr int kTable = 4096;
 
-    // grid swing g -> output of the push-pull pair (open loop, raw units)
+    // grid swing g -> output of the push-pull pair (open loop, raw units), cut-off c below the bias
     static double grid (double g)
     {
         if (g <= kGridKnee) return g;
         return kGridKnee + kGridWidth * std::tanh ((g - kGridKnee) / kGridWidth);
     }
-    static double tube (double g) { const double v = grid (g) + kCutoff; return v > 0.0 ? v * std::sqrt (v) : 0.0; }
-    static double stage (double g) { return tube (g) - tube (-g); }
+    static double tube (double g, double c) { const double v = grid (g) + c; return v > 0.0 ? v * std::sqrt (v) : 0.0; }
+    static double stage (double g, double c) { return tube (g, c) - tube (-g, c); }
 
-    struct Table { std::vector<float> v; float range = 1.0f, scaleIn = 1.0f; };
-
-    // the same curve for every instance: built once (about 5 ms), on first use
-    static const Table& shared()
+    static Model build (const PowerTubeSpec& spec)
     {
-        static const Table t = build();
-        return t;
-    }
-
-    static Table build()
-    {
-        Table out;
+        Model out { spec.name, spec.headroom, {} };
+        const double c = spec.cutoff;
         auto& table = out.v;
         float& range = out.range;
-        const double slope = 3.0 * std::sqrt (kCutoff);        // stage'(0)
+        const double slope = 3.0 * std::sqrt (c);              // stage'(0)
         const double A = kFeedback / slope;                    // with beta = 1
-        const double yMax = stage (50.0);
+        const double yMax = stage (50.0, c);
         // closed loop: y = stage (A (x - y)); y rises with x, find it by bisection
         auto solve = [&] (double x)
         {
@@ -298,7 +433,7 @@ private:
             for (int it = 0; it < 60; ++it)
             {
                 const double m = 0.5 * (lo + hi);
-                if (m - stage (A * (x - m)) < 0.0) lo = m; else hi = m;
+                if (m - stage (A * (x - m), c) < 0.0) lo = m; else hi = m;
             }
             return 0.5 * (lo + hi);
         };
@@ -316,14 +451,16 @@ private:
     // the push-pull pair with the supply sag (at the oversampled rate)
     struct Stage
     {
+        using Model = PowerAmp::Model;
+        const Model* model = nullptr;
         float sag = 0.0f, cSagDown = 1.0f, cSagUp = 1.0f;
         void setRate (double fs) { cSagDown = tauCoef (0.010, fs); cSagUp = tauCoef (0.200, fs); }
         void reset() { sag = 0.0f; }
         inline float operator() (float v) noexcept
         {
-            const float s = 1.0f - kSag * sag;
-            const float y = s * curve (v / s);
-            const float e = std::abs (y) * (1.0f / kCeiling);
+            const float s = (1.0f - kSag * sag) * model->headroom;
+            const float y = s * curve (v / s, *model);
+            const float e = std::abs (y) * (1.0f / (kCeiling * model->headroom));
             sag += (e - sag) * (e > sag ? cSagDown : cSagUp);
             return y;
         }

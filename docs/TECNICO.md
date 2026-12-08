@@ -111,7 +111,20 @@ com o novo.
   pré-amp fica dentro do console (antes do Brilliance e da sapata) e o amplificador no fim, o órgão
   chama o TubeAmp em três pontos por amostra: `manuals()`, `pedal()` e `power()`. A ordem e o som
   são os mesmos de antes da separação (36 renders hasheados, bit a bit iguais). O pré-amp recebe um
-  `TriodeModel` (hoje só o 12AX7), para um dia escolher a válvula.
+  `TriodeModel`.
+- Escolha de válvulas (dono, 2026-12-08), no menu do botão direito do painel (Sound), salva no
+  projeto por nome (preampTube, powerTube; projeto antigo abre com as do órgão), fora dos presets.
+  O Drive mantém o curso; a válvula muda só o caráter (nível compensado). Troca com áudio rodando
+  cruza em 10 ms. Pré-amp: 12AX7 (padrão, o modelo tanh de antes, bit a bit), 5751, 12AT7,
+  12AY7, 12AU7, 6SN7 (datasheet Tung-Sol do dono) e 300B (datasheet Western Electric do dono):
+  estágio de catodo comum resolvido pela lei 3/2 com µ e ponto de operação do datasheet, carga de
+  100K (300B: 5K, 400 V), grade recebendo os mesmos volts da 12AX7 (1,2 V por unidade do plugin);
+  a 300B ganha +6 dB na grade para chegar a um crunch leve no Drive máximo (pedido do dono; fiel,
+  ela quase não distorceria). Conferência: a 300B do modelo dá H2 -25/H3 -32 dB a 300 V/-61 V/2400
+  Ω, o datasheet -26/-37. Potência: 7591 (padrão, bit a bit), 6L6GC, EL34, 6V6GT, no mesmo
+  push-pull com a mesma realimentação; muda o corte em relação à polarização (crossover) e a folga
+  (raiz da potência push-pull contra os 36 W da 7591: 6V6 satura ~4 dB antes, 6L6GC ~2 dB depois).
+  CPU: igual à de antes (tabelas montadas uma vez ao carregar).
 - Leslie embutido (Leslie Trem e Leslie Int./Ext.). É um motor separado do órgão, na pasta
   `Source/leslie/` (pedido do dono): `LeslieEngine.h` (rotor, console, microfones),
   `LeslieSpeakers.h` (C8R, 10" parado, divisor) e `LeslieFilters.h` (filtros próprios). Ele lê a saída mono

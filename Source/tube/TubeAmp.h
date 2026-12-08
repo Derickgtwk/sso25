@@ -28,8 +28,8 @@ public:
     void prepare (double sampleRate)
     {
         cSlow = tauCoef (0.030, sampleRate);
-        preamp.prepare (sampleRate, oversampling);
-        amp.prepare (sampleRate, oversampling);
+        preamp.prepare (sampleRate, oversampling, preTube);
+        amp.prepare (sampleRate, oversampling, powerTube);
         reset();
     }
 
@@ -54,6 +54,23 @@ public:
         preamp.setOversampling (factorAt48k);
         amp.setOversampling (factorAt48k);
     }
+
+    // The tubes (owner, 2026-12-08): index into preampTubeName() / powerTubeName(); 0 = the organ's
+    // own (12AX7, 7591). Audio thread or before prepare; a change crossfades in 10 ms.
+    void setPreampTube (int index) noexcept
+    {
+        preTube = index < 0 || index >= kNumTriodes ? 0 : index;
+        preamp.setTube (preTube);
+    }
+    void setPowerTube (int index) noexcept
+    {
+        powerTube = index < 0 || index >= kNumPowerTubes ? 0 : index;
+        amp.setTube (powerTube);
+    }
+    static int numPreampTubes() noexcept { return kNumTriodes; }
+    static int numPowerTubes() noexcept  { return kNumPowerTubes; }
+    static const char* preampTubeName (int i) noexcept { return i <= 0 || i >= kNumTriodes ? "12AX7" : kTriodeSpecs[i - 1].name; }
+    static const char* powerTubeName (int i) noexcept  { return i <= 0 || i >= kNumPowerTubes ? "7591" : kPowerTubeSpecs[i].name; }
 
     inline float manuals (float x) noexcept
     {
@@ -85,7 +102,7 @@ public:
 private:
     ManualPreamp preamp;
     PowerAmp amp;
-    int oversampling = kDefaultAmpOversampling;
+    int oversampling = kDefaultAmpOversampling, preTube = 0, powerTube = 0;
     bool clean = false;
     float cSlow = 1.0f, cleanMix = 0.0f, drive = 1.0f, driveTarget = 1.0f, dIn = 1.0f;
 };

@@ -180,6 +180,8 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 {
     engine.prepare (spec.sampleRate);
     tube.setOversampling (ampOversampling.load());
+    tube.setPreampTube (preampTube.load());
+    tube.setPowerTube (powerTube.load());
     tube.prepare (spec.sampleRate);   // Drive and Clean start where they were, then glide to the parameters
     mono.assign ((size_t) yup::jmax (64, spec.maxBlockSize), 0.0f);
     left.assign (mono.size(), 0.0f);
@@ -383,6 +385,8 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     tube.setDriveDb (s.driveDb);
     tube.setClean (s.clean);
     tube.setOversampling (ampOversampling.load());
+    tube.setPreampTube (preampTube.load());
+    tube.setPowerTube (powerTube.load());
     leslie.setInternal (! on (ap.leslieExt));
     leslie.setFast (on (ap.leslieTrem));
 
@@ -706,6 +710,8 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
     state.setAttribute ("ampOversampling", ampOversampling.load());
+    state.setAttribute ("preampTube", lowrey::tube::TubeAmp::preampTubeName (preampTube.load()));
+    state.setAttribute ("powerTube", lowrey::tube::TubeAmp::powerTubeName (powerTube.load()));
 
     auto* map = state.createNewChildElement ("MidiMap");
     for (int key : getMidiKeys())
@@ -766,6 +772,16 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
     // projects saved before the setting existed get the default (4x), like new ones
     setAmpOversampling (state->getIntAttribute ("ampOversampling", lowrey::tube::kDefaultAmpOversampling));
+    // tubes by name; a project without them (or with a name this version does not know) gets the organ's own
+    {
+        using lowrey::tube::TubeAmp;
+        const auto pre = state->getStringAttribute ("preampTube"), pow = state->getStringAttribute ("powerTube");
+        int a = 0, b = 0;
+        for (int i = 0; i < TubeAmp::numPreampTubes(); ++i) if (pre == TubeAmp::preampTubeName (i)) a = i;
+        for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)  if (pow == TubeAmp::powerTubeName (i)) b = i;
+        setPreampTube (a);
+        setPowerTube (b);
+    }
 
     if (auto* pr = state->getChildByName ("CurrentPreset"))
     {

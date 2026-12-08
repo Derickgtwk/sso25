@@ -1068,6 +1068,35 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
                     Choice { 8, "8x (~2.2% CPU)" }, Choice { 16, "16x (~4.5% CPU)" } })
         osMenu.item (c.label, true, os == c.f, [this, f = c.f] { proc.setAmpOversampling (f); });
     m.addSub ("Amp oversampling: " + (os == 1 ? yup::String ("Off") : yup::String (os) + "x"), osMenu);
+
+    // the tubes (owner, 2026-12-08): Drive keeps its travel, the tube decides how it sounds; the
+    // level is matched, so only the character changes
+    using lowrey::tube::TubeAmp;
+    struct TubeNote { const char* name; const char* note; };
+    static constexpr TubeNote preNotes[] = {
+        { "12AX7", "the organ's, default" }, { "5751", "a little later, more 2nd harmonic" }, { "12AT7", "harder attack" },
+        { "12AY7", "cleaner, softer" }, { "12AU7", "barely distorts, the power tubes do" }, { "6SN7", "barely distorts, round" },
+        { "300B", "late, a light crunch at full Drive" } };
+    static constexpr TubeNote powNotes[] = {
+        { "7591", "the organ's, default" }, { "6L6GC", "about 2 dB more headroom" }, { "EL34", "near class B, more crossover" },
+        { "6V6GT", "small: clips about 4 dB sooner" } };
+    const int pre = proc.getPreampTube(), pow = proc.getPowerTube();
+    auto preMenu = m.sub();
+    for (int i = 0; i < TubeAmp::numPreampTubes(); ++i)
+    {
+        yup::String label (TubeAmp::preampTubeName (i));
+        for (auto& n : preNotes) if (label == n.name) label = label + "  (" + n.note + ")";
+        preMenu.item (label, true, pre == i, [this, i] { proc.setPreampTube (i); });
+    }
+    m.addSub (yup::String ("Pre-amp tube: ") + TubeAmp::preampTubeName (pre), preMenu);
+    auto powMenu = m.sub();
+    for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)
+    {
+        yup::String label (TubeAmp::powerTubeName (i));
+        for (auto& n : powNotes) if (label == n.name) label = label + "  (" + n.note + ")";
+        powMenu.item (label, true, pow == i, [this, i] { proc.setPowerTube (i); });
+    }
+    m.addSub (yup::String ("Power tubes: ") + TubeAmp::powerTubeName (pow), powMenu);
     showMenu (m);
 }
 

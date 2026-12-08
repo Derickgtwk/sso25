@@ -700,6 +700,15 @@ int main (int argc, char** argv)
                 for (float v : y) { switching = std::max (switching, std::abs (v - prev)); prev = v; }
             }
             CHECK (switching <= steady * 1.02f, "oversampling switch without a click: largest step %.4f (steady, any setting %.4f)", switching, steady);
+            // changing the tubes while it plays crossfades the same way
+            float tubeSwitch = 0;
+            for (int t = 0; t < 8; ++t)
+            {
+                e.setTubes ((t * 3) % tube::TubeAmp::numPreampTubes(), t % tube::TubeAmp::numPowerTubes());
+                e.render (y.data(), (int) y.size());
+                for (float v : y) { tubeSwitch = std::max (tubeSwitch, std::abs (v - prev)); prev = v; }
+            }
+            CHECK (tubeSwitch <= steady * 1.02f, "tube switch without a click: largest step %.4f", tubeSwitch);
         }
     }
 
