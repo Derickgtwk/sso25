@@ -1125,8 +1125,11 @@ void LowreyAudioProcessorEditor::releaseKeyboardNotes()
 
 void LowreyAudioProcessorEditor::stepPreset (int delta)
 {
-    proc.stepPreset (delta);
-    showLcdMessage ({});
+    proc.refreshPresetList(); // files may have been added or removed outside the plugin
+    yup::String error;
+    const bool ok = proc.stepPreset (delta, error);
+    showLcdMessage (error.isEmpty() ? yup::String() : "SKIPPED " + error, 4000);
+    if (! ok && error.isNotEmpty()) showLcdMessage ("NOT DONE: " + error, 5000);
     timerCallback();
 }
 
@@ -1246,14 +1249,21 @@ void LowreyAudioProcessorEditor::savePresetAs()
         yup::String error;
         const bool ok = safe->proc.savePresetFile (f, error);
         safe->presetDone (ok, "SAVED " + f.getFileNameWithoutExtension(), error);
-        if (ok) safe->showNotice ("Saved to:\n" + f.getFullPathName(), 8000);
+        if (ok) safe->showNotice ("Saved to:\n" + f.getFullPathName()
+                                  + (f.isAChildOf (safe->proc.getUserPresetFolder()) ? yup::String()
+                                     : yup::String ("\n(outside the presets folder, so it is not in the preset list: LOAD opens it)")), 8000);
     }, true);
 }
 
 void LowreyAudioProcessorEditor::loadPresetFromFile()
 {
+    // where the current user preset is (also a folder it was loaded from before), else the presets folder
     const auto folder = proc.getUserPresetFolder();
-    chooser = yup::FileChooser::create ("Load preset", folder.isDirectory() ? folder : yup::File(), "*.fxp");
+    const auto current = proc.getPresetFile().getParentDirectory();
+    const auto start = proc.getPresetFile().existsAsFile() ? current
+                     : folder.isDirectory() ? folder
+                                            : yup::File::getSpecialLocation (yup::File::userDocumentsDirectory);
+    chooser = yup::FileChooser::create ("Load preset", start, "*.fxp");
     yup::Component::SafePointer<LowreyAudioProcessorEditor> safe (this);
     chooser->browseForFileToOpen ([safe] (bool success, const yup::Array<yup::File>& results)
     {
