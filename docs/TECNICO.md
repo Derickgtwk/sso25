@@ -217,8 +217,8 @@ com o novo.
     pre-amp), mas sobe junto com o Drive para manter o equilíbrio. Curva: tanh com pequeno
     deslocamento (lado da corrente de grade mais duro: um pouco de 2º harmônico) e o capacitor de
     acoplamento;
-  - as duas partes não lineares rodam sobreamostradas (4x em 44,1/48 kHz, 2x em 88,2/96 kHz,
-    Chebyshev ordem 10). Aliasing cai para ~-80 dB.
+  - as duas partes não lineares podem rodar sobreamostradas (padrão Off; 4x em 44,1/48 kHz = 2x em 88,2/96 kHz,
+    Chebyshev ordem 10). Com 4x o aliasing cai para ~-80 dB.
   CPU (motor inteiro, registro cheio, 48 kHz): 6,3-6,5% de um núcleo antes, ~7,5% agora.
   Registros cheios já passam do teto em Drive 0 (o acorde de teste fica ~5 dB acima), então com
   Drive alto a onda continua quase quadrada.
@@ -373,10 +373,10 @@ com o novo.
     YUP não roda a thread de mensagens no CLAP; o mesmo vale para o Program Change.)
   - Os controles aprendidos ficam salvos no projeto da DAW. Botão direito no painel (fora dos
     tabs) lista todos, esquece um ou todos, e troca o layout dos canais.
-  - No mesmo menu, Sound > Amp oversampling (dono, 2026-12-08): Off, 2x, 4x (padrão), 8x, 16x
+  - No mesmo menu, Sound > Amp oversampling (dono, 2026-12-08): Off (padrão desde 2026-12-08), 2x, 4x, 8x, 16x
     para os dois estágios valvulados (pré-amp dos manuais e 7591), a 44,1/48 kHz (em 96 kHz a
     metade, nunca menos de 1x). Não é parâmetro nem vai nos presets: fica no estado do projeto
-    (atributo ampOversampling; projetos antigos abrem em 4x). A troca com áudio rodando cruza as
+    (atributo ampOversampling; projetos sem o atributo abrem em Off; os salvos com outra escolha a mantêm). A troca com áudio rodando cruza as
     duas versões em 10 ms (sem clique, sem alocar). CPU só dos estágios, 48 kHz, um núcleo:
     Off ~0,2%, 2x ~0,7%, 4x ~1,3%, 8x ~2,2%, 16x ~4,5%. Aliasing abaixo de 16 kHz numa nota de
     3,5 kHz com Drive alto: -34, -45, -65, -92, -100 dB.

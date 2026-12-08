@@ -770,7 +770,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         }
     if (state->hasAttribute ("uiScale"))
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
-    // projects saved before the setting existed get the default (4x), like new ones
+    // projects saved before the setting existed get the default (Off), as they sounded then
     setAmpOversampling (state->getIntAttribute ("ampOversampling", lowrey::tube::kDefaultAmpOversampling));
     // tubes by name; a project without them (or with a name this version does not know) gets the organ's own
     {

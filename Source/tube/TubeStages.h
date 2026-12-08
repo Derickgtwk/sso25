@@ -31,8 +31,8 @@
 //  - supply sag: hard playing pulls the doubler's B+ down, which lowers the ceiling by up to 8%
 //    (fast to drop, slow to recover).
 //  - the manuals' pre-amps (ManualPreamp below) are where Drive pushes first; see there.
-//  - the nonlinear parts run oversampled: 4x at 44.1/48 kHz by default, Off/2x/8x/16x in the
-//    right-click menu (less at higher host rates): the harmonics the clipping makes above the
+//  - the nonlinear parts can run oversampled: Off by default (owner, 2026-12-08), 2x/4x/8x/16x in
+//    the right-click menu (less at higher host rates): the harmonics the clipping makes above the
 //    Nyquist frequency used to fold back into the audio band as tones that are not harmonics of
 //    the notes (the "cracked" sound at high Drive).
 // Calibrated so a small signal passes at unity gain and the ceiling equals that of the generic
@@ -83,7 +83,7 @@ struct ChebyLP
 };
 
 // Runs a function oversampled. The factor is chosen by the user (right-click menu: Off, 2x, 4x,
-// 8x, 16x; 4x by default) for 44.1/48 kHz; at higher host rates it comes down in proportion
+// 8x, 16x; Off by default) for 44.1/48 kHz; at higher host rates it comes down in proportion
 // (4x at 48 kHz = 2x at 96 kHz), never under 1.
 struct Oversampler
 {
@@ -185,7 +185,7 @@ private:
     const Model* pendingModel = nullptr;
 };
 
-inline constexpr int kDefaultAmpOversampling = 4;
+inline constexpr int kDefaultAmpOversampling = 1;   // Off by default (owner, 2026-12-08)
 
 // A transfer curve kept as a table over [lo, hi], read with linear interpolation (ends held).
 struct CurveTable
