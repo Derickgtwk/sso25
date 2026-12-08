@@ -5,11 +5,15 @@
 // supply, B+ about 390 V from a voltage doubler (two 150 uF capacitors).
 //
 // Model:
-//  - each 7591 passes a current that follows a 3/2 power of its grid voltage above cut-off. With
-//    -19 V bias and cut-off near -33 V (7591 at ~390 V plate, ~300 V screen), in units of the bias the
-//    grid of one tube sits at -1 + g and the other at -1 - g; a tube's current is (g + 0.75)^1.5
-//    and the output is the difference of the two (class AB: both conduct near zero, one cuts off
-//    on large swings, which leaves a little crossover bend).
+//  - each 7591 passes a current that follows a 3/2 power of its grid voltage above cut-off. Cut-off
+//    from the data sheet (class A1: 300 V screen, -10 V grid, 60 mA, 10 mA/V; with the 3/2 law that
+//    puts cut-off 1.5 * 60 / 10 = 9 V below -10 V, about -19 V at 300 V of screen, and it moves with
+//    the screen voltage, mu 16.8): about -24 V with the ~390-415 V screens of the Lowrey (Heritage
+//    Dwg. 7A prints 415 V). With the -19 V bias, in units of the bias the grid of one tube sits at
+//    -1 + g and the other at -1 - g; a tube's current is (g + 0.26)^1.5 and the output is the
+//    difference of the two: class AB close to B (both conduct only near zero, so there is a
+//    crossover bend that the feedback mostly straightens). Until 2026-12-08 cut-off was a guess,
+//    -33 V (0.75), without the data sheet.
 //  - the driver cannot take a grid above 0 V (grid current). The 12AX7 cathodyne has a high output
 //    impedance and the grid is fed through a coupling capacitor and grid leak, so grid current
 //    does not clamp at once: it loads the driver more and more from 30% of the bias on. (Until
@@ -23,11 +27,8 @@
 //    into a table (the loop has no memory).
 //  - supply sag: hard playing pulls the doubler's B+ down, which lowers the ceiling by up to 8%
 //    (fast to drop, slow to recover).
-//  - Drive (owner's control, 0..+24 dB) is gain ahead of the amp: a triode stage (12AX7 half,
-//    grid-current side harder than the cut-off side, so it adds a little 2nd harmonic) that
-//    rounds the peaks progressively before the power stage gets them, then its coupling
-//    capacitor (DC from the asymmetry). The output comes down by half the drive (in dB).
-//  - the nonlinear part runs oversampled (4x at 44.1/48 kHz, 2x at 88.2/96 kHz): the harmonics
+//  - the manuals' pre-amps (ManualPreamp below) are where Drive pushes first; see there.
+//  - the nonlinear parts run oversampled (4x at 44.1/48 kHz, 2x at 88.2/96 kHz): the harmonics
 //    the clipping makes above the Nyquist frequency used to fold back into the audio band as
 //    tones that are not harmonics of the notes (the "cracked" sound at high Drive).
 // Calibrated so a small signal passes at unity gain and the ceiling equals that of the generic
@@ -77,53 +78,106 @@ struct ChebyLP
     struct Sec { float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0; } sec[kSections];
 };
 
+// Runs a memoryless function oversampled: 4x at 44.1/48 kHz, 2x at 88.2/96 kHz, as is above that.
+struct Oversampler
+{
+    void prepare (double sr)
+    {
+        os = sr < 60000.0 ? 4 : (sr < 120000.0 ? 2 : 1);
+        if (os > 1)
+        {
+            const double fc = std::fmin (0.45 * sr, 20000.0);
+            up.design (fc, sr * os, 0.1);
+            down.design (fc, sr * os, 0.1);
+        }
+    }
+    void reset() { up.reset(); down.reset(); }
+    double rate (double sr) const { return sr * os; }
+
+    template <typename F>
+    inline float process (float x, F&& f) noexcept
+    {
+        if (os == 1) return f (x);
+        float y = 0.0f;
+        for (int k = 0; k < os; ++k)
+            y = down.process (f (up.process (k == 0 ? x * (float) os : 0.0f)));   // zero-stuffed, then filtered
+        return y;
+    }
+
+    int os = 1;
+    ChebyLP up, down;
+};
+
+// The manuals' pre-amps: V72A (upper) and V77A (lower), each half a 12AX7 (Festival p. 318; type
+// from the Heritage Dwg. 7A, V53A/V59A there), right after the tone filters, 100K plate load and no
+// local feedback: of the tubes between the generator and the power amp, the only ones that can be
+// pushed into distortion (the switching pre-amp after them, V68, has 680K from plate to grid
+// against 470K in: gain ~1.4 and very linear). The organ has two, one per manual; the plugin runs
+// one on the sum of the manuals (owner, 2026-12-08: no stage per manual, keep it light). Pedal
+// does not go through them (it enters at the switching pre-amp). Drive is gain at their grid.
+// Curve: tanh with a small offset (the grid-current side harder than the cut-off side: some 2nd
+// harmonic), then the coupling capacitor (.01 into 470K, but the asymmetry's DC is what matters:
+// 8 Hz). Unity gain for small signals, in the plugin's scale.
+class ManualPreamp
+{
+public:
+    static constexpr float kGain = 0.8f;   // where in its curve the plugin's 1.0 sits
+    static constexpr float kBias = 0.1f;   // asymmetry
+
+    void prepare (double sr) { os.prepare (sr); coupling.setLP (8.0, os.rate (sr)); reset(); }
+    void reset() { os.reset(); coupling.reset(); }
+
+    inline float process (float x) noexcept
+    {
+        return os.process (x, [this] (float u) { return coupling.hp (curve (u * kGain)) * (1.0f / kGain); });
+    }
+
+    // the static curve (unity slope at rest, no coupling capacitor), for tests
+    static float curve (float u) noexcept
+    {
+        const float t = std::tanh (kBias);
+        return (std::tanh (u + kBias) - t) / (1.0f - t * t);
+    }
+
+private:
+    Oversampler os;
+    OnePole coupling;
+};
+
 class PowerAmp
 {
 public:
-    static constexpr double kCutoff    = 0.75;  // tube cut-off below the bias point, in units of the bias
+    static constexpr double kCutoff    = 0.26;  // tube cut-off below the bias point, in units of the bias (-24 V vs -19 V)
     static constexpr double kGridKnee  = 0.3;   // grid current starts loading the driver here (1 = 0 V)
     static constexpr double kGridWidth = 0.7;   // ...and has clamped the grid by about knee + width
     static constexpr double kFeedback  = 10.0;  // loop gain A*beta*f'(0): ~21 dB of feedback (DSO Dwg. 7A)
     static constexpr float  kCeiling   = 1.0f / 1.3f;
     static constexpr float  kSag       = 0.08f;
-    static constexpr float  kPreGain   = 0.8f;  // drive stage: where in its curve the plugin's 1.0 sits
-    static constexpr float  kPreBias   = 0.1f;  // its asymmetry (grid-current side vs cut-off side)
 
     void prepare (double sr)
     {
         (void) shared();
-        os = sr < 60000.0 ? 4 : (sr < 120000.0 ? 2 : 1);
-        const double fs = sr * os;
-        if (os > 1)
-        {
-            const double fc = std::fmin (0.45 * sr, 20000.0);
-            up.design (fc, fs, 0.1);
-            down.design (fc, fs, 0.1);
-        }
-        cSagDown = tauCoef (0.010, fs);
-        cSagUp   = tauCoef (0.200, fs);
-        coupling.setLP (8.0, fs);
+        os.prepare (sr);
+        cSagDown = tauCoef (0.010, os.rate (sr));
+        cSagUp   = tauCoef (0.200, os.rate (sr));
         reset();
     }
-    void reset() { sag = 0.0f; up.reset(); down.reset(); coupling.reset(); }
+    void reset() { sag = 0.0f; os.reset(); }
 
-    // one sample through the drive stage and the amp, 'drive' as a gain (1 = 0 dB): input and
-    // output in the plugin's own scale
-    inline float process (float x, float drive = 1.0f) noexcept
+    // one sample through the amp, oversampled (input and output in the plugin's own scale)
+    inline float process (float x) noexcept
     {
-        const float gIn = drive * kPreGain;
-        const float gOut = 1.0f / std::sqrt (drive);
-        if (os == 1) return gOut * nonlinear (x * gIn);
-        float y = 0.0f;
-        for (int k = 0; k < os; ++k)
+        return os.process (x, [this] (float v)
         {
-            const float u = up.process (k == 0 ? x * (float) os : 0.0f);   // zero-stuffed, then filtered
-            y = down.process (nonlinear (u * gIn));
-        }
-        return gOut * y;
+            const float s = 1.0f - kSag * sag;
+            const float y = s * curve (v / s);
+            const float e = std::abs (y) * (1.0f / kCeiling);
+            sag += (e - sag) * (e > sag ? cSagDown : cSagUp);
+            return y;
+        });
     }
 
-    // the static curve of the power stage alone (no drive stage, no sag), for tests
+    // the static curve (no sag), for tests
     float curve (float x) const noexcept
     {
         const Table& t0 = shared();
@@ -138,27 +192,8 @@ public:
         return std::copysign (v, x);
     }
 
-    // the drive stage's curve (unity slope at rest, before its coupling capacitor), for tests
-    static float preStage (float u) noexcept
-    {
-        return (std::tanh (u + kPreBias) - std::tanh (kPreBias)) / preSlope();
-    }
-
 private:
     static constexpr int kTable = 4096;
-
-    static float preSlope() noexcept { const float t = std::tanh (kPreBias); return 1.0f - t * t; }
-
-    // drive stage -> coupling capacitor -> power stage with sag (at the oversampled rate)
-    inline float nonlinear (float u) noexcept
-    {
-        const float v = coupling.hp (preStage (u)) * (1.0f / kPreGain);   // back to the plugin's scale
-        const float s = 1.0f - kSag * sag;
-        const float y = s * curve (v / s);
-        const float e = std::abs (y) * (1.0f / kCeiling);
-        sag += (e - sag) * (e > sag ? cSagDown : cSagUp);
-        return y;
-    }
 
     // grid swing g -> output of the push-pull pair (open loop, raw units)
     static double grid (double g)
@@ -208,9 +243,7 @@ private:
         return out;
     }
 
-    int os = 1;
-    ChebyLP up, down;
-    OnePole coupling;
+    Oversampler os;
     float sag = 0.0f, cSagDown = 1.0f, cSagUp = 1.0f;
 };
 } // namespace lowrey

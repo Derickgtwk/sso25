@@ -14,7 +14,7 @@
 //   quality control chassis, one per manual: flute group filters, 8 triode tone filters,
 //   string doubler amp. Tabs only set routing gains into this fixed network.
 //        v
-//   volume tabs -> Brilliance -> expression shoe (with bass boost) -> power amp
+//   volume tabs -> manuals' pre-amp (12AX7, Drive) + pedal -> Brilliance -> expression shoe (with bass boost) -> power amp
 //
 //   Pedal: monophonic, lowest note priority, drive taken from the generator and counted
 //   down by its own dividers (V81..V83), 150 cycle filter.
@@ -105,6 +105,7 @@ public:
         sr = sampleRate;
         gen.prepare (sr);
         amp.prepare (sr);
+        preamp.prepare (sr);
         for (auto& c : chassis) c.prepare (sr);
         // the two doubler coils stay tuned (resonant); one pair of stages per V1 master tone
         for (int m = 0; m < 12; ++m)
@@ -156,6 +157,7 @@ public:
     {
         gen.reset();
         amp.reset();
+        preamp.reset();
         std::memset (upperHeld, 0, sizeof (upperHeld));
         std::memset (lowerHeld, 0, sizeof (lowerHeld));
         std::memset (pedalHeld, 0, sizeof (pedalHeld));
@@ -405,7 +407,23 @@ public:
             swellGain += ((settings.swellVolFull ? 1.0f : 0.6f) * organVol - swellGain) * cSmooth;
             greatGain += ((settings.greatVolFull ? 1.0f : 0.6f) * organVol - greatGain) * cSmooth;
             masterGain += (settings.master - masterGain) * cSmooth;
-            float x = upperOut * swellGain + lowerOut * greatGain + pedalOut;
+            // Drive (owner's control, not on the organ) is gain at the grids of the manuals'
+            // pre-amps; everything after them gets the louder signal, the pedal too so the balance
+            // holds, and the output comes down by half of it (in dB): the clean part of the sound
+            // gets louder by half the drive while the peaks round off. Clean ignores it and passes
+            // both tube stages by, crossfading so the switch does not click.
+            cleanMix += ((settings.clean ? 1.0f : 0.0f) - cleanMix) * cSlow;
+            drive += (driveTarget - drive) * cSlow;
+            const float dIn = 1.0f + (drive - 1.0f) * (1.0f - cleanMix);
+            float x = (upperOut * swellGain + lowerOut * greatGain) * dIn;
+            // the manuals' pre-amps (one stage on their sum, dsp/PowerAmp.h). On the organ they
+            // come before the volume tabs; here after, so one stage serves both manuals.
+            if (cleanMix < 1.0f)
+            {
+                const float pre = preamp.process (x);
+                x = pre + (x - pre) * cleanMix;
+            }
+            x += pedalOut * dIn;
 
             brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
             const float dark = brillianceLP.lp (x);
@@ -417,18 +435,13 @@ public:
             x *= eGain;
 
             x = dcHP.hp (x);
-            // power amp: the 7591 push-pull with its feedback (dsp/PowerAmp.h). Clean switches it
-            // off, crossfading so the switch does not click.
-            cleanMix += ((settings.clean ? 1.0f : 0.0f) - cleanMix) * cSlow;
-            // Drive pushes the drive stage and the grids harder; the output comes down by half of it
-            // (in dB), so the clean part of the sound gets louder by half the drive while the peaks
-            // round off. Clean ignores it (no saturation, no drive).
-            drive += (driveTarget - drive) * cSlow;
+            // power amp: the 7591 push-pull with its feedback (dsp/PowerAmp.h)
             if (cleanMix < 1.0f)
             {
-                const float sat = amp.process (x, drive);
+                const float sat = amp.process (x);
                 x = sat + (x - sat) * cleanMix;
             }
+            if (dIn != 1.0f) x /= std::sqrt (dIn);
             out[n] = x * masterGain;
         }
     }
@@ -825,6 +838,7 @@ private:
     float cleanMix = 0.0f;
     float drive = 1.0f, driveTarget = 1.0f;
     PowerAmp amp;
+    ManualPreamp preamp;
     float swellGain = 1.0f, greatGain = 1.0f, masterGain = 0.7f, pedLevelGain = 0.7f; // smoothed volume tabs and master
     static constexpr float kPedLevels[3] = { 0.45f, 0.7f, 1.0f }; // Pedal Volume Soft / Med. / Full
     float expression = 1.0f, expressionTarget = 1.0f;

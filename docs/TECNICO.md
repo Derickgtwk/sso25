@@ -168,22 +168,33 @@ com o novo.
   do tanh antigo. Diferença para a versão anterior: registros fracos quase iguais (diferença a -45 dB);
   registros cheios ficam mais limpos até perto do teto e uns 1 dB mais altos, e o corte no teto é
   mais duro.
-- Saturação mais suave (2026-12-08, o dono achou o Drive áspero: "vai rapidamente pegando aqueles
-  harmônicos agudos que racham o som"). Duas causas, medidas com senoide: (1) com 20 dB de
-  realimentação e o joelho da corrente de grade em 80% da polarização, o amplificador ficava limpo
-  até o teto e depois plano, um corte duro: de 3 para 6 dB de Drive o 9º harmônico saltava de
-  -89 para -40 dB; (2) sem sobreamostragem, os harmônicos acima de 24 kHz dobravam de volta como
-  tons que não são harmônicos da nota (com Drive +24 numa nota de 2 kHz, -20 dB do sinal era
-  aliasing). Agora: a corrente de grade começa a carregar a cathodyne em 30% da polarização e
-  grampeia aos poucos (a cathodyne tem impedância de saída alta e a grade vem por capacitor e
-  resistor de grade, então o grampo não é instantâneo); o Drive passa antes por um estágio de
-  triodo 12AX7 (lado da corrente de grade mais duro que o do corte: um pouco de 2º harmônico) e
-  pelo capacitor de acoplamento; e a parte não linear roda sobreamostrada (4x em 44,1/48 kHz,
-  2x em 88,2/96 kHz, filtros Chebyshev de ordem 10). Com Drive +9 o 9º harmônico fica em -59 dB
-  (era -35) e o aliasing cai para uns -80 dB. Em Drive 0 o nível fica ~0,5 dB mais baixo e
-  aparece um 2º harmônico a ~-35 dB. Custo: ~0,2 µs por amostra. Registros cheios já passam do
-  teto em Drive 0 (o acorde de teste fica ~5 dB acima), então com Drive alto a onda continua
-  quase quadrada: o que sobra de brilho aí é do próprio corte, não do aliasing.
+- Saturação mais suave e mais fiel (2026-12-08, o dono achou o Drive áspero: "vai rapidamente
+  pegando aqueles harmônicos agudos que racham o som"). Causas, medidas com senoide: (1) com 20 dB
+  de realimentação e o joelho da corrente de grade em 80% da polarização, o amplificador ficava
+  limpo até o teto e depois plano, um corte duro (de Drive +3 para +6 dB o 9º harmônico saltava de
+  -89 para -40 dB); (2) sem sobreamostragem, os harmônicos acima de 24 kHz dobravam de volta como
+  tons que não são harmônicos da nota (Drive +24 numa nota de 2 kHz: -20 dB do sinal era aliasing).
+  Agora:
+  - a corrente de grade começa a carregar a cathodyne em 30% da polarização e grampeia aos poucos
+    (impedância de saída alta da cathodyne, grade por capacitor e resistor de grade);
+  - corte da 7591 em ~-24 V (era -33 V, palpite sem datasheet): pelo datasheet (classe A1: tela
+    300 V, grade -10 V, 60 mA, 10 mA/V, mu 16,8) e a lei 3/2, o corte fica 9 V abaixo de -10 V com
+    300 V de tela, ~-24 V com os ~390-415 V do Lowrey. Com -19 V de polarização é classe AB perto
+    de B: um pouco de distorção de cruzamento, que a realimentação quase apaga (THD -57 dB a 0,2);
+  - o Drive é ganho na grade dos pré-amps dos manuais (V72A/V77A, ½ 12AX7 cada, placa de 100K, sem
+    realimentação local: Festival p. 318, tipo no Dwg. 7A do Heritage, V53A/V59A). São os únicos
+    estágios entre o gerador e o amplificador que podem saturar: o switching pre-amp V68 tem 680K
+    da placa para a grade contra 470K na entrada (ganho ~1,4, linear). O órgão tem um por manual; o
+    plugin roda um só na soma dos manuais (dono: sem um por manual, para não pesar), depois das
+    chaves de volume (no órgão vêm antes). A pedaleira não passa por ele (entra no switching
+    pre-amp), mas sobe junto com o Drive para manter o equilíbrio. Curva: tanh com pequeno
+    deslocamento (lado da corrente de grade mais duro: um pouco de 2º harmônico) e o capacitor de
+    acoplamento;
+  - as duas partes não lineares rodam sobreamostradas (4x em 44,1/48 kHz, 2x em 88,2/96 kHz,
+    Chebyshev ordem 10). Aliasing cai para ~-80 dB.
+  CPU (motor inteiro, registro cheio, 48 kHz): 6,3-6,5% de um núcleo antes, ~7,5% agora.
+  Registros cheios já passam do teto em Drive 0 (o acorde de teste fica ~5 dB acima), então com
+  Drive alto a onda continua quase quadrada.
 - Os parâmetros Leslie vêm depois de todos os outros e o Leslie começa em External: projetos e
   presets de antes abrem com o mesmo som (um parâmetro que o estado salvo não tem volta ao padrão).
 
