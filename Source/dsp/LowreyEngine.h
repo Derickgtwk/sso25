@@ -24,7 +24,7 @@
 
 #include "ToneGenerator.h"
 #include "Filters.h"
-#include "PowerAmp.h"
+#include "../tube/TubeAmp.h"
 #include "Voicing.h"
 #include "FluteGroups.h"
 #include <algorithm>
@@ -104,8 +104,7 @@ public:
     {
         sr = sampleRate;
         gen.prepare (sr);
-        amp.prepare (sr, ampOversampling);
-        preamp.prepare (sr, ampOversampling);
+        ownTube.prepare (sr);
         for (auto& c : chassis) c.prepare (sr);
         // the two doubler coils stay tuned (resonant); one pair of stages per V1 master tone
         for (int m = 0; m < 12; ++m)
@@ -156,8 +155,6 @@ public:
     void reset()
     {
         gen.reset();
-        amp.reset();
-        preamp.reset();
         std::memset (upperHeld, 0, sizeof (upperHeld));
         std::memset (lowerHeld, 0, sizeof (lowerHeld));
         std::memset (pedalHeld, 0, sizeof (pedalHeld));
@@ -177,8 +174,9 @@ public:
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
-        cleanMix = settings.clean ? 1.0f : 0.0f;
-        drive = driveTarget = std::pow (10.0f, settings.driveDb * 0.05f);
+        ownTube.setClean (settings.clean);
+        ownTube.setDriveDb (settings.driveDb);
+        ownTube.reset();
         swellGain = (settings.swellVolFull ? 1.0f : 0.6f) * (settings.organVolSolo ? 1.0f : 0.7f);
         greatGain = (settings.greatVolFull ? 1.0f : 0.6f) * (settings.organVolSolo ? 1.0f : 0.7f);
         masterGain = settings.master;
@@ -195,7 +193,8 @@ public:
                                 || (s.voice[kVoiceChimes] > 0) != (settings.voice[kVoiceChimes] > 0);
         const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
         settings = s;
-        driveTarget = std::pow (10.0f, s.driveDb * 0.05f);
+        ownTube.setDriveDb (s.driveDb);
+        ownTube.setClean (s.clean);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -249,19 +248,18 @@ public:
         glideSwitch = on;
     }
 
-    // Oversampling of the two tube stages (right-click menu: 1, 2, 4, 8, 16 at 44.1/48 kHz). Call from
-    // the audio thread (or before prepare); a change crossfades in 10 ms.
-    void setAmpOversampling (int factor) noexcept
-    {
-        ampOversampling = factor;
-        amp.setOversampling (factor);
-        preamp.setOversampling (factor);
-    }
+    // The engine's own tube stages (tube/TubeAmp.h), used by render (out, n): Drive and Clean come
+    // from the Settings, the oversampling from here. The plugin passes its own TubeAmp instead.
+    void setAmpOversampling (int factor) noexcept { ownTube.setOversampling (factor); }
 
     void setExpression (float e) { expressionTarget = std::clamp (e, 0.0f, 1.0f); }
 
     // Mono render; the caller copies to as many channels as it likes.
-    void render (float* out, int numSamples)
+    void render (float* out, int numSamples) { render (out, numSamples, ownTube); }
+
+    // The organ, with the tube stages (Drive, Clean, oversampling: tube/TubeAmp.h) at their places
+    // in the console: the manuals' pre-amp before Brilliance, the power amp at the end.
+    void render (float* out, int numSamples, tube::TubeAmp& tube)
     {
         if (firingDirty) updateFiring();
 
@@ -416,23 +414,10 @@ public:
             swellGain += ((settings.swellVolFull ? 1.0f : 0.6f) * organVol - swellGain) * cSmooth;
             greatGain += ((settings.greatVolFull ? 1.0f : 0.6f) * organVol - greatGain) * cSmooth;
             masterGain += (settings.master - masterGain) * cSmooth;
-            // Drive (owner's control, not on the organ) is gain at the grids of the manuals'
-            // pre-amps; everything after them gets the louder signal, the pedal too so the balance
-            // holds, and the output comes down by half of it (in dB): the clean part of the sound
-            // gets louder by half the drive while the peaks round off. Clean ignores it and passes
-            // both tube stages by, crossfading so the switch does not click.
-            cleanMix += ((settings.clean ? 1.0f : 0.0f) - cleanMix) * cSlow;
-            drive += (driveTarget - drive) * cSlow;
-            const float dIn = 1.0f + (drive - 1.0f) * (1.0f - cleanMix);
-            float x = (upperOut * swellGain + lowerOut * greatGain) * dIn;
-            // the manuals' pre-amps (one stage on their sum, dsp/PowerAmp.h). On the organ they
-            // come before the volume tabs; here after, so one stage serves both manuals.
-            if (cleanMix < 1.0f)
-            {
-                const float pre = preamp.process (x);
-                x = pre + (x - pre) * cleanMix;
-            }
-            x += pedalOut * dIn;
+            // the manuals' pre-amp (one stage on their sum; on the organ, one per manual before the
+            // volume tabs), with Drive at its grid; the pedal joins after it
+            float x = tube.manuals (upperOut * swellGain + lowerOut * greatGain);
+            x += tube.pedal (pedalOut);
 
             brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
             const float dark = brillianceLP.lp (x);
@@ -444,13 +429,8 @@ public:
             x *= eGain;
 
             x = dcHP.hp (x);
-            // power amp: the 7591 push-pull with its feedback (dsp/PowerAmp.h)
-            if (cleanMix < 1.0f)
-            {
-                const float sat = amp.process (x);
-                x = sat + (x - sat) * cleanMix;
-            }
-            if (dIn != 1.0f) x /= std::sqrt (dIn);
+            // power amp: the 7591 push-pull with its feedback; the output comes down by half the Drive
+            x = tube.power (x);
             out[n] = x * masterGain;
         }
     }
@@ -844,11 +824,7 @@ private:
 
     OnePole brillianceLP, bassLP, dcHP;
     float brillianceMix = 0.0f;
-    float cleanMix = 0.0f;
-    float drive = 1.0f, driveTarget = 1.0f;
-    PowerAmp amp;
-    ManualPreamp preamp;
-    int ampOversampling = kDefaultAmpOversampling;
+    tube::TubeAmp ownTube;
     float swellGain = 1.0f, greatGain = 1.0f, masterGain = 0.7f, pedLevelGain = 0.7f; // smoothed volume tabs and master
     static constexpr float kPedLevels[3] = { 0.45f, 0.7f, 1.0f }; // Pedal Volume Soft / Med. / Full
     float expression = 1.0f, expressionTarget = 1.0f;

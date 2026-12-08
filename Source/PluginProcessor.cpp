@@ -178,8 +178,9 @@ void LowreyAudioProcessor::setAmpOversampling (int f) noexcept
 
 void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 {
-    engine.setAmpOversampling (ampOversampling.load());
     engine.prepare (spec.sampleRate);
+    tube.setOversampling (ampOversampling.load());
+    tube.prepare (spec.sampleRate);   // Drive and Clean start where they were, then glide to the parameters
     mono.assign ((size_t) yup::jmax (64, spec.maxBlockSize), 0.0f);
     left.assign (mono.size(), 0.0f);
     right.assign (mono.size(), 0.0f);
@@ -379,7 +380,9 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (mono.empty()) { buffer.clear(); return; } // not prepared yet
 
     Settings s; buildSettings (s); engine.setSettings (s);
-    engine.setAmpOversampling (ampOversampling.load());
+    tube.setDriveDb (s.driveDb);
+    tube.setClean (s.clean);
+    tube.setOversampling (ampOversampling.load());
     leslie.setInternal (! on (ap.leslieExt));
     leslie.setFast (on (ap.leslieTrem));
 
@@ -409,7 +412,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
         while (pos < end)
         {
             const int n = yup::jmin (end - pos, (int) mono.size());
-            engine.render (mono.data(), n);
+            engine.render (mono.data(), n, tube);   // the organ, with the tube stages at their places
             // the built-in rotating speaker (Leslie Int.); on External it passes the organ through
             leslie.process (mono.data(), left.data(), right.data(), n);
             for (int c = 0; c < buffer.getNumChannels(); ++c)
@@ -762,7 +765,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
     if (state->hasAttribute ("uiScale"))
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
     // projects saved before the setting existed get the default (4x), like new ones
-    setAmpOversampling (state->getIntAttribute ("ampOversampling", lowrey::kDefaultAmpOversampling));
+    setAmpOversampling (state->getIntAttribute ("ampOversampling", lowrey::tube::kDefaultAmpOversampling));
 
     if (auto* pr = state->getChildByName ("CurrentPreset"))
     {

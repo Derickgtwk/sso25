@@ -104,6 +104,14 @@ com o novo.
 
 ## Onde é interpretação minha
 
+- Três DSPs separados (dono, 2026-12-08): o órgão (`Source/dsp/`), a distorção valvulada
+  (`Source/tube/`: `TubeAmp.h` com Drive, Clean e oversampling, `TubeStages.h` com o pré-amp 12AX7
+  e as 7591, `TubeFilters.h` com filtros próprios) e o Leslie (`Source/leslie/`). `tube/` e
+  `leslie/` não usam nada de `dsp/` nem um do outro. O processador tem um de cada. Como no órgão o
+  pré-amp fica dentro do console (antes do Brilliance e da sapata) e o amplificador no fim, o órgão
+  chama o TubeAmp em três pontos por amostra: `manuals()`, `pedal()` e `power()`. A ordem e o som
+  são os mesmos de antes da separação (36 renders hasheados, bit a bit iguais). O pré-amp recebe um
+  `TriodeModel` (hoje só o 12AX7), para um dia escolher a válvula.
 - Leslie embutido (Leslie Trem e Leslie Int./Ext.). É um motor separado do órgão, na pasta
   `Source/leslie/` (pedido do dono): `LeslieEngine.h` (rotor, console, microfones),
   `LeslieSpeakers.h` (C8R, 10" parado, divisor) e `LeslieFilters.h` (filtros próprios). Ele lê a saída mono
@@ -157,7 +165,7 @@ com o novo.
   no plugin. DRIVE (0 a +24 dB, parâmetro global, fora dos presets) empurra esse amplificador: a
   entrada sobe com o Drive e a saída desce metade dele, então o som limpo sobe e os picos achatam.
   CLEAN (o extremo esquerdo do fader) ignora o Drive.
-- O amplificador de potência (`Source/dsp/PowerAmp.h`, desde a 0.8.0; antes era um tanh genérico):
+- O amplificador de potência (`Source/tube/TubeStages.h`, antes `Source/dsp/PowerAmp.h`, desde a 0.8.0; antes era um tanh genérico):
   par de 7591 em push-pull, polarização de -19 V (manual) e corte perto de -33 V (7591 com ~390 V
   de placa), corrente de cada válvula na potência 3/2 da grade, a grade não passa de 0 V (é onde
   satura), realimentação negativa de ~20 dB do secundário do transformador (a quantidade não vem

@@ -1,4 +1,7 @@
 #pragma once
+// Tube stages of the SSO-25: the manuals' pre-amp (12AX7) and the power amplifier (7591
+// push-pull), each run oversampled. Used through TubeAmp.h.
+//
 // The power amplifier (Dwg. 7/7A; service manual p. 320): a 12AX7 voltage amplifier / phase
 // inverter driving two 7591 in push-pull, 36 W, negative feedback from the output transformer's
 // secondary to the voltage amplifier's cathode, the 7591 biased at about -19 V from the -31 V
@@ -35,11 +38,11 @@
 // Calibrated so a small signal passes at unity gain and the ceiling equals that of the generic
 // tanh it replaces (1/1.3), so registrations keep their level.
 
-#include "Filters.h"
+#include "TubeFilters.h"
 #include <cmath>
 #include <vector>
 
-namespace lowrey
+namespace lowrey::tube
 {
 // Chebyshev type I low-pass as a cascade of biquads (transposed direct form II), designed on
 // the fly for any sample rate: the anti-imaging / anti-aliasing filter of the oversampler.
@@ -179,6 +182,17 @@ private:
 
 inline constexpr int kDefaultAmpOversampling = 4;
 
+// A triode for the pre-amp stage. Today only the 12AX7 of the organ; the stage takes any model
+// (owner's idea, 2026-12-08: choosing the tube of this single stage), so another triode is a new
+// entry here and nothing else in the DSP changes.
+struct TriodeModel
+{
+    const char* name;
+    float gain;   // where in its curve the plugin's 1.0 sits (more gain: distorts earlier)
+    float bias;   // asymmetry: grid-current side harder than the cut-off side (2nd harmonic)
+};
+inline constexpr TriodeModel kTriode12AX7 { "12AX7", 0.8f, 0.1f };
+
 // The manuals' pre-amps: V72A (upper) and V77A (lower), each half a 12AX7 (Festival p. 318; type
 // from the Heritage Dwg. 7A, V53A/V59A there), right after the tone filters, 100K plate load and no
 // local feedback: of the tubes between the generator and the power amp, the only ones that can be
@@ -192,28 +206,26 @@ inline constexpr int kDefaultAmpOversampling = 4;
 class ManualPreamp
 {
 public:
-    static constexpr float kGain = 0.8f;   // where in its curve the plugin's 1.0 sits
-    static constexpr float kBias = 0.1f;   // asymmetry
-
     void prepare (double sr, int factorAt48k = kDefaultAmpOversampling) { tube.prepare (sr, factorAt48k); }
     void reset() { tube.reset(); }
     void setOversampling (int factorAt48k) noexcept { tube.setFactor (factorAt48k); }
     inline float process (float x) noexcept { return tube.process (x); }
 
     // the static curve (unity slope at rest, no coupling capacitor), for tests
-    static float curve (float u) noexcept
+    static float curve (float u, const TriodeModel& m = kTriode12AX7) noexcept
     {
-        const float t = std::tanh (kBias);
-        return (std::tanh (u + kBias) - t) / (1.0f - t * t);
+        const float t = std::tanh (m.bias);
+        return (std::tanh (u + m.bias) - t) / (1.0f - t * t);
     }
 
 private:
     struct Stage
     {
+        const TriodeModel* model = &kTriode12AX7;
         OnePole coupling;
         void setRate (double fs) { const float z = coupling.z; coupling.setLP (8.0, fs); coupling.z = z; }
         void reset() { coupling.reset(); }
-        inline float operator() (float u) noexcept { return coupling.hp (curve (u * kGain)) * (1.0f / kGain); }
+        inline float operator() (float u) noexcept { return coupling.hp (curve (u * model->gain, *model)) * (1.0f / model->gain); }
     };
     Oversampled<Stage> tube;
 };
@@ -318,4 +330,4 @@ private:
     };
     Oversampled<Stage> tubes;
 };
-} // namespace lowrey
+} // namespace lowrey::tube

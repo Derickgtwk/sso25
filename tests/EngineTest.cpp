@@ -620,7 +620,7 @@ int main (int argc, char** argv)
     // ---------------------------------------------------------------- power amp (7591 push-pull)
     {
         std::printf ("\n-- power amp\n");
-        PowerAmp a; a.prepare (SR);
+        tube::PowerAmp a; a.prepare (SR);
         CHECK (std::abs (a.curve (0.01f) - 0.01f) < 1e-5f && std::abs (a.curve (0.2f) - 0.2f) < 0.002f, "unity gain for small signals (0.2 -> %.4f)", a.curve (0.2f));
         CHECK (std::abs (a.curve (5.0f) - 1.0f / 1.3f) < 1e-4f && std::abs (a.curve (-5.0f) + 1.0f / 1.3f) < 1e-4f, "ceiling %.4f, symmetric (push-pull)", a.curve (5.0f));
         auto h3 = [&] (float amp)

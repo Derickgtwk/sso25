@@ -135,7 +135,8 @@ private:
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
     void timerCallback() override; // tells the host about the parameters MIDI learn moved
 
-    lowrey::Engine engine;
+    lowrey::Engine engine;                 // the organ
+    lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive, Clean)
     lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
     std::vector<float> mono, left, right;
 
@@ -163,7 +164,7 @@ private:
     Current current;
     std::atomic<int> pendingProgram { -1 };
     std::atomic<float> uiScale { 0.0f };
-    std::atomic<int> ampOversampling { lowrey::kDefaultAmpOversampling };
+    std::atomic<int> ampOversampling { lowrey::tube::kDefaultAmpOversampling };
 
     static constexpr int kToggleFlag = 0x10000;
     std::array<std::atomic<int>, kMidiKeys> midiMap;
