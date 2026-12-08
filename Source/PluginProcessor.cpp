@@ -150,11 +150,13 @@ LowreyAudioProcessor::LowreyAudioProcessor()
 
     for (auto& m : midiMap) m = -1;
     for (auto& n : uiNotes) n = 0;
+    lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
     loadFactoryPresets();
     // a new instance starts on Init; a saved project or preset replaces it in loadStateFromMemory
     for (auto& [id, v] : initRegistration())
         if (auto* p = param (id)) p->setValue (v);
     current.values = captureRegistration();
+    current.values.erase (kParamMidiLayout);   // Init leaves the keyboard layout as it is
     refreshPresetList();
     jassert (getNumParams() <= kMaxLearnParams);
     startTimerHz (30);
@@ -169,17 +171,10 @@ LowreyAudioProcessor::~LowreyAudioProcessor()
             if (auto* p = paramAt (i)) p->endChangeGesture();
 }
 
-void LowreyAudioProcessor::setAmpOversampling (int f) noexcept
-{
-    int v = 1;
-    while (v < f && v < 16) v *= 2;   // 1, 2, 4, 8, 16
-    ampOversampling = v;
-}
-
 void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 {
     engine.prepare (spec.sampleRate);
-    tube.setOversampling (ampOversampling.load());
+    tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
     tube.setPowerTube (powerTube.load());
     tube.prepare (spec.sampleRate);   // Drive and Clean start where they were, then glide to the parameters
@@ -285,6 +280,9 @@ bool LowreyAudioProcessor::applyLearned (int key, int value, bool isCc, bool not
 // back while the control keeps moving. The gesture ends 300 ms after the last move.
 void LowreyAudioProcessor::timerCallback()
 {
+    // another process's instance may have changed the user's settings (every 2 s is enough)
+    if (--settingsPoll <= 0) { settingsPoll = 60; lowrey::UserSettings::poll(); }
+
     const double now = yup::Time::getMillisecondCounterHiRes();
     for (int w = 0; w < kMaxLearnParams / 32; ++w)
         for (yup::uint32 bits = learnedMoved[(size_t) w].exchange (0); bits != 0; bits &= bits - 1)
@@ -384,7 +382,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     Settings s; buildSettings (s); engine.setSettings (s);
     tube.setDriveDb (s.driveDb);
     tube.setClean (s.clean);
-    tube.setOversampling (ampOversampling.load());
+    tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
     tube.setPowerTube (powerTube.load());
     leslie.setInternal (! on (ap.leslieExt));
@@ -466,9 +464,14 @@ LowreyAudioProcessor::Registration LowreyAudioProcessor::captureRegistration() c
     Registration r;
     for (auto& id : registrationParamIDs())
         if (auto* p = param (id)) r[id] = p->getValue();
+    r[kPresetPreampTube] = (float) getPreampTube();
+    r[kPresetPowerTube] = (float) getPowerTube();
+    if (auto* p = param (kParamMidiLayout)) r[kParamMidiLayout] = p->getValue();
     return r;
 }
 
+// Message thread. The tubes change on the audio thread with a 10 ms crossfade (TubeAmp), as from
+// the menu, so a preset with other tubes does not click.
 void LowreyAudioProcessor::applyRegistration (const Registration& values)
 {
     for (auto& id : registrationParamIDs())
@@ -477,14 +480,24 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
             const auto it = values.find (id);
             setPlain (id, it != values.end() ? it->second : p->getDefaultValue());
         }
+    auto index = [&values] (const char* key)
+    {
+        const auto it = values.find (key);
+        return it != values.end() ? (int) std::lround (it->second) : 0;   // none: the organ's own
+    };
+    setPreampTube (index (kPresetPreampTube));
+    setPowerTube (index (kPresetPowerTube));
+    if (const auto it = values.find (kParamMidiLayout); it != values.end())   // none: as it is
+        setPlain (kParamMidiLayout, it->second);
 }
 
-void LowreyAudioProcessor::setCurrent (const yup::String& name, int factoryIndex, const yup::File& file)
+void LowreyAudioProcessor::setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout)
 {
     current.name = name;
     current.factory = factoryIndex;
     current.file = file;
     current.values = captureRegistration();
+    if (! holdsLayout) current.values.erase (kParamMidiLayout);   // the preset left the layout as it was
     updateHostDisplay (ChangeDetails().withProgramChanged (true));
 }
 
@@ -493,10 +506,12 @@ bool LowreyAudioProcessor::isPresetModified() const
     const auto now = captureRegistration();
     for (auto& [id, v] : now)
     {
-        // a tab the preset does not hold (saved before it existed) loads at its default
+        // a tab the preset does not hold (saved before it existed) loads at its default, the tubes
+        // at the organ's own; the keyboard layout stays as it was, so it is not a change
         const auto it = current.values.find (id);
         const auto* p = param (id);
-        const float was = it != current.values.end() ? it->second : (p != nullptr ? p->getDefaultValue() : v);
+        const float was = it != current.values.end() ? it->second
+                        : (id == kParamMidiLayout ? v : (p != nullptr ? p->getDefaultValue() : 0.0f));
         if (std::abs (was - v) > 1.0e-4f) return true;
     }
     return false;
@@ -557,7 +572,7 @@ const LowreyAudioProcessor::Registration& LowreyAudioProcessor::initRegistration
 void LowreyAudioProcessor::initPreset()
 {
     applyRegistration (initRegistration());
-    setCurrent ("Init", -1, {});
+    setCurrent ("Init", -1, {}, false);
 }
 
 bool LowreyAudioProcessor::loadPreset (int listIndex)
@@ -567,7 +582,7 @@ bool LowreyAudioProcessor::loadPreset (int listIndex)
     if (e.factory >= 0)
     {
         applyRegistration (factory[(size_t) e.factory].values);
-        setCurrent (e.name, e.factory, {});
+        setCurrent (e.name, e.factory, {}, false);
         return true;
     }
     yup::String error;
@@ -593,8 +608,10 @@ bool LowreyAudioProcessor::stepPreset (int delta, yup::String& error)
 }
 
 // The chunk of our .fxp files is XML with one PARAM per tab, the same as the JUCE version writes:
-//   <LowreyPreset name="..."><PARAM id="sw_flute8" value="1"/> ... </LowreyPreset>
-// so presets saved by either version load in the other. A float program ('FxCk') is read too.
+//   <LowreyPreset name="..." preampTube="12AX7" powerTube="7591"><PARAM id="sw_flute8" value="1"/> ... </LowreyPreset>
+// so presets saved by either version load in the other (the JUCE version skips what it does not
+// know: the tubes, by name, and the keyboard layout, a PARAM). A float program ('FxCk') is read
+// too; it has neither the tubes nor (as it holds every parameter) a layout to take.
 bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Registration& out, yup::String& error) const
 {
     if (prog.fxId != kFxId) { error = "this preset belongs to another plugin"; return false; }
@@ -614,9 +631,14 @@ bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Re
     for (auto* e : xml->getChildWithTagNameIterator ("PARAM"))
     {
         const auto id = e->getStringAttribute ("id");
-        if (ids.contains (id) && e->hasAttribute ("value")) out[id] = (float) e->getDoubleAttribute ("value");
+        if ((ids.contains (id) || id == kParamMidiLayout) && e->hasAttribute ("value")) out[id] = (float) e->getDoubleAttribute ("value");
     }
     if (out.empty()) { error = "the preset holds no tabs"; return false; }
+    // a tube this version does not know is left out, so the organ's own is used
+    using lowrey::tube::TubeAmp;
+    const auto pre = xml->getStringAttribute (kPresetPreampTube), pow = xml->getStringAttribute (kPresetPowerTube);
+    for (int i = 0; i < TubeAmp::numPreampTubes(); ++i) if (pre == TubeAmp::preampTubeName (i)) out[kPresetPreampTube] = (float) i;
+    for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)  if (pow == TubeAmp::powerTubeName (i)) out[kPresetPowerTube] = (float) i;
     return true;
 }
 
@@ -628,7 +650,7 @@ bool LowreyAudioProcessor::loadPresetFile (const yup::File& file, yup::String& e
     Registration r;
     if (! fxp::read (data, prog, error) || ! registrationFromProgram (prog, r, error)) return false;
     applyRegistration (r);
-    setCurrent (file.getFileNameWithoutExtension(), -1, file);
+    setCurrent (file.getFileNameWithoutExtension(), -1, file, r.count (kParamMidiLayout) > 0);
     return true;
 }
 
@@ -642,8 +664,11 @@ bool LowreyAudioProcessor::savePresetFile (const yup::File& target, yup::String&
     xml.setAttribute ("name", name);
     xml.setAttribute ("plugin", YupPlugin_Name);
     xml.setAttribute ("format", 1);
+    xml.setAttribute (kPresetPreampTube, lowrey::tube::TubeAmp::preampTubeName (getPreampTube()));
+    xml.setAttribute (kPresetPowerTube, lowrey::tube::TubeAmp::powerTubeName (getPowerTube()));
     for (auto& [id, v] : captureRegistration())
     {
+        if (id == kPresetPreampTube || id == kPresetPowerTube) continue;   // by name, above
         auto* e = xml.createNewChildElement ("PARAM");
         e->setAttribute ("id", id);
         e->setAttribute ("value", (double) v);
@@ -709,7 +734,6 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
         e->setAttribute ("value", (double) v);
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
-    state.setAttribute ("ampOversampling", ampOversampling.load());
     state.setAttribute ("preampTube", lowrey::tube::TubeAmp::preampTubeName (preampTube.load()));
     state.setAttribute ("powerTube", lowrey::tube::TubeAmp::powerTubeName (powerTube.load()));
 
@@ -770,8 +794,11 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         }
     if (state->hasAttribute ("uiScale"))
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
-    // projects saved before the setting existed get the default (Off), as they sounded then
-    setAmpOversampling (state->getIntAttribute ("ampOversampling", lowrey::tube::kDefaultAmpOversampling));
+    // The oversampling is the user's now, not the project's (UserSettings). A project saved before
+    // that holds its own: the first one opened on a computer without user settings hands it over,
+    // so whoever had chosen one keeps it; after that the user's setting wins.
+    if (state->hasAttribute ("ampOversampling"))
+        lowrey::UserSettings::adoptFromOldProject (state->getIntAttribute ("ampOversampling"));
     // tubes by name; a project without them (or with a name this version does not know) gets the organ's own
     {
         using lowrey::tube::TubeAmp;
@@ -795,7 +822,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         for (auto& id : registrationParamIDs())
             if (pr->hasAttribute (id)) current.values[id] = (float) pr->getDoubleAttribute (id);
     }
-    else setCurrent ("Init", -1, {});
+    else setCurrent ("Init", -1, {}, false);
     // the host shows (and in CLAP keeps its own copy of) every value: it must read them all again
     updateHostDisplay (ChangeDetails().withParameterValuesChanged (true));
     return yup::Result::ok();

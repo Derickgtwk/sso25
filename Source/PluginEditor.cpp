@@ -1035,6 +1035,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
 
     const int layoutChoice = yup::roundToInt (proc.getPlain (kParamMidiLayout));
     auto layoutMenu = m.sub();
+    layoutMenu.header ("Saved in presets (one without it leaves it as it is)");
     layoutMenu.item ("Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", true, layoutChoice == 0, [this] { proc.setPlain (kParamMidiLayout, 0.0f); });
     layoutMenu.item ("One channel, split at C4 (pedal below C2)", true, layoutChoice == 1, [this] { proc.setPlain (kParamMidiLayout, 1.0f); });
     m.addSub ("Keyboard layout", layoutMenu);
@@ -1063,6 +1064,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     const int os = proc.getAmpOversampling();
     auto osMenu = m.sub();
     osMenu.header ("Less aliasing in Drive, more CPU");
+    osMenu.header ("Your setting: every project on this computer, not in presets");
     struct Choice { int f; const char* label; };
     for (auto c : { Choice { 1, "Off (default, ~0.2% CPU, rough highs)" }, Choice { 2, "2x (~0.7% CPU)" }, Choice { 4, "4x (~1.3% CPU)" },
                     Choice { 8, "8x (~2.2% CPU)" }, Choice { 16, "16x (~4.5% CPU)" } })
@@ -1083,6 +1085,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         { "KT88", "big: about 4 dB more headroom" } };
     const int pre = proc.getPreampTube(), pow = proc.getPowerTube();
     auto preMenu = m.sub();
+    preMenu.header ("Saved in presets");
     for (int i = 0; i < TubeAmp::numPreampTubes(); ++i)
     {
         yup::String label (TubeAmp::preampTubeName (i));
@@ -1091,6 +1094,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     }
     m.addSub (yup::String ("Pre-amp tube: ") + TubeAmp::preampTubeName (pre), preMenu);
     auto powMenu = m.sub();
+    powMenu.header ("Saved in presets");
     for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)
     {
         yup::String label (TubeAmp::powerTubeName (i));
