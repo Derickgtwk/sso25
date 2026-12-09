@@ -387,34 +387,30 @@ private:
 //  - where it sits between cut-off and its bias (class AB closer to A or to B: the crossover),
 //    from its data sheet's class A point (cut-off = Vg - 1.5 Ia / gm with the 3/2 law, scaled to
 //    the push-pull screen voltage) and its push-pull AB1 bias;
-//  - its headroom: the ceiling scales with the square root of its push-pull power against the
-//    7591's 36 W, so a 6V6 clips about 4 dB sooner and a KT66 about 0.8 dB sooner, a 6L6GC about
-//    2 dB and a KT88 about 4.4 dB later (the clean part stays at the same level, the peaks are
-//    allowed higher or lower).
+//  - its headroom: the ceiling scales with the square root of its data sheet push-pull power
+//    against the 7591's own data sheet 45 W (450/400 V, -21 V, 6.6k; owner, 2026-12-09: sheet
+//    against sheet; the 36 W of the Festival manual is the 7591 in the organ's lower B+), so a
+//    6L6GC clips about 0.9 dB and a KT88 about 3.5 dB later (the clean part stays at the same
+//    level, the peaks are allowed higher).
+// Only the tubes with more headroom than the 7591 are kept (owner, 2026-12-09): EL34, 6V6GT and
+// KT66 sounded nearly the same as the 7591 or clipped at or before it, so they were taken out.
 struct PowerTubeSpec { const char* name; double cutoff; float headroom; };
 inline constexpr PowerTubeSpec kPowerTubeSpecs[] = {
-    // 7591: -19 V bias, cut-off ~-24 V (see the top). 36 W.
+    // 7591: -19 V bias, cut-off ~-24 V (see the top). 36 W in the organ, 45 W on its data sheet.
     { "7591",  0.26, 1.0f },
     // 6L6GC: class A 250 V, -14 V, 72 mA, 6 mA/V -> cut-off -32 V at 250 V of screen, -51 V at 400 V;
     // push-pull AB1 450/400 V, -37 V, 55 W.
-    { "6L6GC", 0.38, 1.24f },
-    // EL34 (Philips): class A 250 V, -13.5 V, 100 mA, 11 mA/V, mu g2g1 11 -> cut-off ~-34 V at
-    // 375 V of screen; fixed bias push-pull -32 V, ~40 W (close to class B).
-    { "EL34",  0.07, 1.05f },
-    // 6V6GT (RCA): class A 250 V, -12.5 V, 45 mA, 4.1 mA/V -> cut-off -29 V at 250 V, -33 V at 285 V;
-    // push-pull AB1 285 V, -19 V, 14 W.
-    { "6V6GT", 0.74, 0.62f },
-    // KT66 (GEC/M-O Valve brief data): 250 V, -15 V, 85 mA (JJ data sheet; GEC prints only gm
-    // 7 mA/V) -> cut-off -33 V at 250 V, ~-39.5 V at 300 V of screen (mu g1g2 taken as 8, the
-    // 6L6 family; GEC prints none); its only tetrode push-pull AB1: 415/300 V, -27 V, 30 W
-    // (the closest to the Lowrey's own 390-415 V B+).
-    { "KT66",  0.46, 0.91f },
+    { "6L6GC", 0.38, 1.11f },   // sqrt (55 / 45)
     // KT88 (GEC/M-O Valve brief data): 250 V, -15 V, 140 mA, 11.5 mA/V, mu g1g2 8 -> cut-off
     // -33 V at 250 V, -39.5 V at 300 V of screen; push-pull AB1 tetrode fixed bias 560/300 V,
     // -34 V, 100 W.
-    { "KT88",  0.16, 1.67f },
+    { "KT88",  0.16, 1.49f },   // sqrt (100 / 45)
 };
 inline constexpr int kNumPowerTubes = (int) (sizeof (kPowerTubeSpecs) / sizeof (PowerTubeSpec));
+// Tubes taken out (2026-12-09) -> the organ's own 7591, for presets and projects that saved them:
+// none had more headroom than the 7591, and the 7591 is also the closest one left to each.
+struct PowerTubeAlias { const char* removed; const char* now; };
+inline constexpr PowerTubeAlias kRemovedPowerTubes[] = { { "EL34", "7591" }, { "6V6GT", "7591" }, { "KT66", "7591" } };
 
 class PowerAmp
 {

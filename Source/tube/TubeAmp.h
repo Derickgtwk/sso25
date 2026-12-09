@@ -85,6 +85,13 @@ public:
         return -1;
     }
     static const char* powerTubeName (int i) noexcept  { return i <= 0 || i >= kNumPowerTubes ? "7591" : kPowerTubeSpecs[i].name; }
+    // The same for the power tubes (the removed ones give the 7591).
+    static int powerTubeIndex (const char* name) noexcept
+    {
+        for (auto& r : kRemovedPowerTubes) if (std::strcmp (name, r.removed) == 0) name = r.now;
+        for (int i = 0; i < kNumPowerTubes; ++i) if (std::strcmp (name, powerTubeName (i)) == 0) return i;
+        return -1;
+    }
 
     inline float manuals (float x) noexcept
     {
