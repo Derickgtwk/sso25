@@ -379,7 +379,7 @@ int main (int argc, char** argv)
         printf ("cycles %d first_ms %.1f median_ms %.1f max_ms %.1f rss_after2_mb %.1f rss_end_mb %.1f\n", n, t[0], s[s.size() / 2], s.back(), rss0, rssMB());
         return 0;
     }
-    if (mode == "render" && argc > 4) gBuses = std::max (1, std::min (2, atoi (argv[4])));
+    if (mode == "render" && argc > 3) gBuses = std::max (1, std::min (2, atoi (argv[3])));
     Plug p;
     auto t0 = Clock::now();
     if (! p.open (argv[1])) return 2;
@@ -541,13 +541,13 @@ int main (int argc, char** argv)
         p.close();
         return n >= 1 ? 0 : 1;
     }
-    if (mode == "render" && argc > 5)
+    if (mode == "render" && argc > 4)
     {
         // render <buses 1|2> <out.raw> [Title=normalized ...]: a fixed phrase on all three divisions
         // (6 s), every bus's two channels interleaved as raw float32 at 48 kHz. Used to check that a
         // change leaves the sound bit for bit as it was, and for the Line mode demos.
         Changes set;
-        for (int i = 6; i < argc; ++i)
+        for (int i = 5; i < argc; ++i)
         {
             const std::string a = argv[i];
             const auto eq = a.rfind ('=');
@@ -558,10 +558,11 @@ int main (int argc, char** argv)
             if (! found) { printf ("no parameter %s\n", a.substr (0, eq).c_str()); return 4; }
         }
         p.block (nullptr, &set);
-        FILE* f = fopen (argv[5], "wb");
+        FILE* f = fopen (argv[4], "wb");
         if (! f) return 5;
         const int blocks = (int) (6.0 * SR / BS);
         std::vector<float> frame;
+        double processMs = 0.0;
         for (int b = 0; b < blocks; ++b)
         {
             Events ev;
@@ -575,7 +576,9 @@ int main (int argc, char** argv)
                 if (b > 0 && sec - 1 < 4) { for (int k : sw[sec - 1]) ev.note (false, 0, k); for (int k : gr[sec - 1]) ev.note (false, 1, k); ev.note (false, 2, pd[sec - 1]); }
                 if (sec < 4) { for (int k : sw[sec]) ev.note (true, 0, k); for (int k : gr[sec]) ev.note (true, 1, k); ev.note (true, 2, pd[sec]); }
             }
+            const auto t = Clock::now();
             p.block (&ev);
+            processMs += ms (t, Clock::now());
             frame.clear();
             for (int i = 0; i < BS; ++i)
             {
@@ -585,6 +588,7 @@ int main (int argc, char** argv)
             fwrite (frame.data(), sizeof (float), frame.size(), f);
         }
         fclose (f);
+        printf ("process_ms %.1f for %.1f s of audio (%.2f%% of real time)\n", processMs, blocks * BS / SR, processMs / (blocks * BS / SR * 10.0));
         p.close();
         return 0;
     }

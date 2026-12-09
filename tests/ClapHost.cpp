@@ -55,12 +55,15 @@ struct Plug
 {
     const clap_plugin* p = nullptr; const clap_plugin_params* params = nullptr; const clap_plugin_state* state = nullptr;
     std::vector<float> L = std::vector<float> (BS), R = std::vector<float> (BS);
+    std::vector<float> L2 = std::vector<float> (BS), R2 = std::vector<float> (BS);   // second output port (Great in Line mode)
+    uint32_t ports = 1;                                                               // output ports given to process
     float block (EvList* e = nullptr)
     {
         EvList none; if (! e) e = &none;
         float* ch[2] = { L.data(), R.data() };
-        clap_audio_buffer out {}; out.data32 = ch; out.channel_count = 2;
-        clap_process pr {}; pr.steady_time = -1; pr.frames_count = BS; pr.audio_outputs = &out; pr.audio_outputs_count = 1;
+        float* ch2[2] = { L2.data(), R2.data() };
+        clap_audio_buffer out[2] {}; out[0].data32 = ch; out[0].channel_count = 2; out[1].data32 = ch2; out[1].channel_count = 2;
+        clap_process pr {}; pr.steady_time = -1; pr.frames_count = BS; pr.audio_outputs = out; pr.audio_outputs_count = ports;
         pr.in_events = &e->in; pr.out_events = &outEv;
         p->process (p, &pr);
         float pk = 0; for (float v : L) pk = std::max (pk, std::fabs (v)); return pk;
@@ -82,6 +85,17 @@ int main (int argc, char** argv)
     q.p->init (q.p);
     q.params = (const clap_plugin_params*) q.p->get_extension (q.p, CLAP_EXT_PARAMS);
     q.state = (const clap_plugin_state*) q.p->get_extension (q.p, CLAP_EXT_STATE);
+    // the output ports (owner, 2026-12-09: Line mode puts each manual on its own output)
+    if (auto* ap = (const clap_plugin_audio_ports*) q.p->get_extension (q.p, CLAP_EXT_AUDIO_PORTS))
+    {
+        q.ports = ap->count (q.p, false);
+        for (uint32_t i = 0; i < q.ports; ++i)
+        {
+            clap_audio_port_info in {}; ap->get (q.p, i, false, &in);
+            printf ("output port %u: %s, %u channels%s\n", i, in.name, in.channel_count, (in.flags & CLAP_AUDIO_PORT_IS_MAIN) ? ", main" : "");
+        }
+    }
+    q.ports = std::min<uint32_t> (q.ports, 2);
     q.p->activate (q.p, SR, 1, BS); q.p->start_processing (q.p);
     int fails = 0;
     auto check = [&] (bool ok, const char* what, double a = 0, double b = 0) { printf ("%s %s (%.4g, %.4g)\n", ok ? "ok:  " : "FAIL:", what, a, b); if (! ok) ++fails; };
@@ -145,6 +159,29 @@ int main (int argc, char** argv)
         float pk = 0; for (int b = 0; b < 200; ++b) pk = std::max (pk, q.block());
         check (byp != CLAP_INVALID_ID && bp == 0.0f, "bypassed: silence", bp);
         check (pk < 1e-3f, "notes released while bypassed do not stick", pk);
+    }
+    // Leslie rocker on Line: Swell on the main output, Great on the second; External: all on the main
+    {
+        printf ("output ports given to process: %u\n", q.ports);
+        check (q.ports == 2, "two output ports (main / Swell, Great (Line))", (double) q.ports);
+        const clap_id les = q.idOf ("Leslie (Internal/External/Line)");
+        auto rmsOf = [&] (std::vector<float>& v) { double e = 0; for (float x : v) e += (double) x * x; return std::sqrt (e / BS); };
+        auto play = [&] (int ch, double& main, double& aux)
+        {
+            EvList a, b; for (int k : { 60, 64, 67 }) { a.note (true, ch, k); b.note (false, ch, k); }
+            q.block (&a); main = aux = 0;
+            for (int i = 0; i < 60; ++i) { q.block(); main += rmsOf (q.L); aux += rmsOf (q.L2); }
+            q.block (&b); q.rms (300);
+        };
+        double m = 0, x = 0;
+        // one tab on each manual (the state loaded above left the registration at its defaults)
+        EvList l; l.param (les, 2.0); l.param (q.idOf ("Swell Flute 8'"), 1.0); l.param (q.idOf ("Great Diapason 8'"), 1.0);
+        q.block (&l); q.rms (20);
+        check (std::lround (q.value (les)) == 2, "Leslie rocker takes the third value, Line", q.value (les));
+        play (0, m, x); check (m > 1e-3 && x < 1e-6, "Line: the Swell plays on the main output only", m, x);
+        play (1, m, x); check (x > 1e-3 && m < 1e-6, "Line: the Great plays on the second output only", m, x);
+        EvList e; e.param (les, 1.0); q.block (&e); q.rms (20);
+        play (1, m, x); check (m > 1e-3 && x == 0.0, "External: the Great on the main output, the second silent", m, x);
     }
     // program change
     {
