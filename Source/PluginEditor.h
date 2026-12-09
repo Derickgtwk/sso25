@@ -41,6 +41,7 @@ public:
     // lower third of the tablet); pressY() is that place, 0 top .. 1 bottom.
     bool threeWay = false;
     float pressY() const noexcept { return lastPressY; }
+    float pressPixelY() const noexcept { return lastPressPixelY; } // where the press landed, in the tab's own pixels
     yup::String paramID;                   // the parameter this tab drives
     yup::String hint;                      // help text
 
@@ -64,7 +65,7 @@ private:
 
     const lowrey::TabDef& def;
     bool rocker, effect, great, menuClick = false, hover = false;
-    float age = 0.0f, lastPressY = 0.5f;
+    float age = 0.0f, lastPressY = 0.5f, lastPressPixelY = 0.0f;
     int shownMode = -99, fromMode = -99;
     float progress = 1.0f;                // 0..1 from fromMode to shownMode
 };

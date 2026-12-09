@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <iterator>
+#include <memory>
 
 using namespace lowrey;
 namespace sc = skin::colours;
@@ -121,19 +122,21 @@ void TabButton::mouseDown (const yup::MouseEvent& e)
 {
     menuClick = isMenuClick (e);
     lastPressY = getHeight() > 0.0f ? yup::jlimit (0.0f, 1.0f, e.getPosition().getY() / getHeight()) : 0.5f;
+    lastPressPixelY = e.getPosition().getY();
     if (menuClick) { if (onMenu) onMenu(); }
     else if (onPress) onPress();
 }
 
 // Resting positions. Stop tablets: -1 level (off); 2 on: tipped down, the lower end swings in
 // while the top stays put; 0 upper end in, 1 lower end in (two-word tabs, which rock about the
-// middle). Rockers: 0 upper end in, 1 lower end in.
+// middle). Rockers: 0 upper end in, 1 lower end in. Accomp 8' tips down from its top hinge like
+// the other stop tabs, in two steps: 3 half way (Soft), 4 all the way (Med.).
 int TabButton::modeForState (int state) const
 {
     if (rocker && threeWay) return yup::jlimit (0, 2, state);
     if (rocker) return state > 0 ? 1 : 0;
     const bool two = *def.up != 0;
-    if (isAccompTab (def.id)) return state == 0 ? -1 : state - 1;
+    if (isAccompTab (def.id)) return state == 0 ? -1 : (state == 1 ? 3 : 4);
     if (two) return state > 0 ? 1 : 0;
     return state > 0 ? 2 : -1;
 }
@@ -151,6 +154,8 @@ TabButton::Pose TabButton::poseFor (int mode) const
                  p.bandCentre = 0.14f; p.glint = 0.3f; p.shadowLift = 0.0f; p.label = 2; break;
         case 0:  p.insetTop = w * 0.06f; p.dropTop = h * 0.03f; p.shadeTop = 0.55f; p.shadeTopTo = 0.50f;
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
+        case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Accomp Soft: half way down
+        case 4:  p = poseFor (2); p.label = 2; break;                           // Accomp Med.: all the way down
         default: break;
     }
     return p;
@@ -1449,8 +1454,29 @@ void LowreyAudioProcessorEditor::buildTabs()
         if (isAccompTab (d.id))
         {
             t->getState = [this, id] { return (int) std::lround (proc.getPlain (id)); };
-            t->onPress  = [this, id] { proc.setPlain (id, (float) (((int) std::lround (proc.getPlain (id)) + 1) % 3)); };
-            t->hint = "Accomp 8': click cycles Off, Soft, Med.";
+            // Two levels of descent (owner, 2026-12-09): half way down Soft, all the way down Med.,
+            // up Off. A click steps one level down and from Med. back up to Off; dragging the
+            // tablet down or up moves it level by level and it settles on the nearest one.
+            auto from = std::make_shared<int> (-1);
+            t->onPress  = [this, id, from]
+            {
+                *from = yup::jlimit (0, 2, (int) std::lround (proc.getPlain (id)));
+                proc.setPlain (id, (float) ((*from + 1) % 3));
+            };
+            t->onDrag = [this, id, raw, from] (const yup::MouseEvent& e)
+            {
+                if (*from < 0) return;
+                if (! yup::Desktop::getInstance()->isMouseButtonDown()) { *from = -1; return; }
+                const float dy = e.getPosition().getY() - raw->pressPixelY();
+                const float threshold = 5.0f, step = yup::jmax (8.0f, raw->getHeight() * 0.22f);
+                if (std::abs (dy) < threshold) return;    // still a click
+                const int levels = 1 + (int) ((std::abs (dy) - threshold) / step);
+                const int to = yup::jlimit (0, 2, *from + (dy > 0.0f ? levels : -levels));
+                if ((int) std::lround (proc.getPlain (id)) != to) proc.setPlain (id, (float) to);
+            };
+            t->onRelease = [from] { *from = -1; };
+            t->hint = "Accomp 8': two levels down. Half way Soft, all the way Med., up Off. "
+                      "Click to go one level down (from Med. back to Off) or drag the tab down or up.";
         }
         else if (pedalLevel >= 0)
         {
