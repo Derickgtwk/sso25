@@ -252,7 +252,9 @@ com o novo.
   C1..C4 do Great formam o acorde; cada tecla presa do Swell entre C3 e C6 ganha as notas do acorde
   que ficam de 3 a 11 semitons abaixo dela (pontos F2..A5), pelo sistema 8'-4'-2'. A mesma nota e
   as duas logo abaixo da melodia ficam de fora. Soft 330 V, Full 430 V. (Nomes do manual.)
-- Accomp 8' (Soft/Med.) virou um tab de três estados: Off, Soft, Med.
+- Accomp 8' (Soft/Med.) virou um tab de três estados: Off, Soft, Med. Desde dez. 2026 desce em
+  dois níveis como os outros tabs (meia descida Soft, descida total Med.); clique avança um nível,
+  arrastar para baixo/cima encaixa no nível mais próximo.
 - Pedal Soft/Med./Full está como seletor de três posições.
 - O Festival não tem memórias de registração: o manual e as fotos não mostram nenhum pistão de
   preset. O bloco PRESETS é um acréscimo do plugin e segue o modelo da maioria dos plugins:
