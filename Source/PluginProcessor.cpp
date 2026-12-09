@@ -638,7 +638,7 @@ bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Re
     using lowrey::tube::TubeAmp;
     const auto pre = xml->getStringAttribute (kPresetPreampTube), pow = xml->getStringAttribute (kPresetPowerTube);
     if (const int i = TubeAmp::preampTubeIndex (pre.toRawUTF8()); i >= 0) out[kPresetPreampTube] = (float) i;   // removed: the closest
-    for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)  if (pow == TubeAmp::powerTubeName (i)) out[kPresetPowerTube] = (float) i;
+    if (const int i = TubeAmp::powerTubeIndex (pow.toRawUTF8()); i >= 0) out[kPresetPowerTube] = (float) i;   // removed: the 7591
     return true;
 }
 
@@ -732,6 +732,10 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
         auto* e = pr->createNewChildElement ("PARAM");
         e->setAttribute ("id", id);
         e->setAttribute ("value", (double) v);
+        // the tubes also by name: their indices change when a tube is taken out
+        using lowrey::tube::TubeAmp;
+        if (id == kPresetPreampTube) e->setAttribute ("name", TubeAmp::preampTubeName ((int) std::lround (v)));
+        if (id == kPresetPowerTube)  e->setAttribute ("name", TubeAmp::powerTubeName ((int) std::lround (v)));
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
     state.setAttribute ("preampTube", lowrey::tube::TubeAmp::preampTubeName (preampTube.load()));
@@ -805,7 +809,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         const auto pre = state->getStringAttribute ("preampTube"), pow = state->getStringAttribute ("powerTube");
         int a = 0, b = 0;
         if (const int i = TubeAmp::preampTubeIndex (pre.toRawUTF8()); i >= 0) a = i;   // removed: the closest
-        for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)  if (pow == TubeAmp::powerTubeName (i)) b = i;
+        if (const int i = TubeAmp::powerTubeIndex (pow.toRawUTF8()); i >= 0) b = i;   // removed: the 7591
         setPreampTube (a);
         setPowerTube (b);
     }
@@ -817,7 +821,24 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         current.file = pr->hasAttribute ("file") ? yup::File (pr->getStringAttribute ("file")) : yup::File();
         current.values.clear();
         for (auto* e : pr->getChildWithTagNameIterator ("PARAM"))
-            current.values[e->getStringAttribute ("id")] = (float) e->getDoubleAttribute ("value");
+        {
+            const auto id = e->getStringAttribute ("id");
+            current.values[id] = (float) e->getDoubleAttribute ("value");
+            // The preset's tubes (for its "modified" mark) by name; a project saved before the names
+            // holds indices into the lists as they were until 2026-12-09.
+            using lowrey::tube::TubeAmp;
+            static constexpr const char* oldPre[] = { "12AX7", "5751", "12AT7", "12AY7", "12AU7", "6SN7", "300B" };
+            static constexpr const char* oldPow[] = { "7591", "6L6GC", "EL34", "6V6GT", "KT66", "KT88" };
+            const bool isPre = id == kPresetPreampTube, isPow = id == kPresetPowerTube;
+            if (isPre || isPow)
+            {
+                const int old = yup::jlimit (0, isPre ? 6 : 5, (int) std::lround (e->getDoubleAttribute ("value")));
+                const auto name = e->hasAttribute ("name") ? e->getStringAttribute ("name")
+                                                           : yup::String (isPre ? oldPre[old] : oldPow[old]);
+                const int i = isPre ? TubeAmp::preampTubeIndex (name.toRawUTF8()) : TubeAmp::powerTubeIndex (name.toRawUTF8());
+                current.values[id] = (float) yup::jmax (0, i);
+            }
+        }
         // 1.0.0 kept the preset's tabs as attributes of CurrentPreset
         for (auto& id : registrationParamIDs())
             if (pr->hasAttribute (id)) current.values[id] = (float) pr->getDoubleAttribute (id);

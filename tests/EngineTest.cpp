@@ -692,6 +692,15 @@ int main (int argc, char** argv)
         bool same = true; for (size_t i = 0; i < c0.size(); ++i) same = same && c0[i] == c18[i];
         CHECK (same, "Clean ignores Drive");
         CHECK (crest (d18) < crest (d0) - 1.0, "Drive +18 dB flattens the peaks: crest %.1f dB -> %.1f dB", crest (d0), crest (d18));
+        // power tubes left (owner, 2026-12-09): only those with more headroom than the 7591; the
+        // removed ones, saved in old presets or projects, open as the 7591
+        {
+            using tube::TubeAmp;
+            CHECK (TubeAmp::numPowerTubes() == 3 && TubeAmp::powerTubeIndex ("7591") == 0 && TubeAmp::powerTubeIndex ("6L6GC") == 1
+                   && TubeAmp::powerTubeIndex ("KT88") == 2, "power tubes: 7591, 6L6GC, KT88");
+            CHECK (TubeAmp::powerTubeIndex ("EL34") == 0 && TubeAmp::powerTubeIndex ("6V6GT") == 0 && TubeAmp::powerTubeIndex ("KT66") == 0
+                   && TubeAmp::powerTubeIndex ("nope") == -1, "removed power tubes (EL34, 6V6GT, KT66) load as the 7591");
+        }
         // changing the oversampling while it plays crossfades: no click. Off (1x) has sharper
         // steps of its own, so the yardstick is the largest step of any setting playing steadily.
         {
