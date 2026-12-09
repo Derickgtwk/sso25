@@ -256,17 +256,19 @@ struct TriodeSpec { const char* name; double mu, vpDs, vgDs, ipDs, bPlus, rLoad,
 
 // Data-sheet points (plate V, grid V, plate mA) and the stage they sit in. Small triodes: the
 // organ's 100K plate load from about 250 V, at their own usual bias. Sources: 6SN7GT Tung-Sol
-// (owner's upload), 300B Western Electric (owner's upload); 12AT7, 12AU7, 12AY7 and 5751 from the
-// RCA/GE data sheets as commonly published.
+// (owner's upload), 300B Western Electric (owner's upload); 12AT7 from the RCA/GE data sheets as
+// commonly published. Owner (2026-12-09): only these four (with the 12AX7); the 5751, 12AY7 and
+// 12AU7 were taken out, as they sounded too close to the 300B, 6SN7 and 12AT7 (see
+// kRemovedTriodes for where saved ones go).
 inline constexpr TriodeSpec kTriodeSpecs[] = {
-    { "5751",  70.0, 250.0,  -3.0, 0.0010, 250.0, 100e3,  -2.0 },
     { "12AT7", 60.0, 250.0,  -2.0, 0.0100, 250.0, 100e3,  -1.5 },
-    { "12AY7", 40.0, 250.0,  -4.0, 0.0030, 250.0, 100e3,  -3.0 },
-    { "12AU7", 17.0, 250.0,  -8.5, 0.0105, 250.0, 100e3,  -6.0 },
     { "6SN7",  20.0, 250.0,  -8.0, 0.0090, 250.0, 100e3,  -6.0 },
     { "300B",   3.85, 300.0, -61.0, 0.0600, 400.0,  5e3,  -61.0 },
 };
 inline constexpr int kNumTriodes = 1 + (int) (sizeof (kTriodeSpecs) / sizeof (TriodeSpec));
+// Tubes taken out (2026-12-09) -> the closest one left, for presets and projects that saved them.
+struct TriodeAlias { const char* removed; const char* now; };
+inline constexpr TriodeAlias kRemovedTriodes[] = { { "5751", "300B" }, { "12AY7", "6SN7" }, { "12AU7", "12AT7" } };
 inline constexpr double kHeadroomThd = 0.1;   // the level where the tubes are matched: 10% THD
 
 // Total harmonic distortion of a sine of amplitude a through a static curve f (DC left out).

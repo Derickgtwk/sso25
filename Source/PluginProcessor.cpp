@@ -637,7 +637,7 @@ bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Re
     // a tube this version does not know is left out, so the organ's own is used
     using lowrey::tube::TubeAmp;
     const auto pre = xml->getStringAttribute (kPresetPreampTube), pow = xml->getStringAttribute (kPresetPowerTube);
-    for (int i = 0; i < TubeAmp::numPreampTubes(); ++i) if (pre == TubeAmp::preampTubeName (i)) out[kPresetPreampTube] = (float) i;
+    if (const int i = TubeAmp::preampTubeIndex (pre.toRawUTF8()); i >= 0) out[kPresetPreampTube] = (float) i;   // removed: the closest
     for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)  if (pow == TubeAmp::powerTubeName (i)) out[kPresetPowerTube] = (float) i;
     return true;
 }
@@ -804,7 +804,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         using lowrey::tube::TubeAmp;
         const auto pre = state->getStringAttribute ("preampTube"), pow = state->getStringAttribute ("powerTube");
         int a = 0, b = 0;
-        for (int i = 0; i < TubeAmp::numPreampTubes(); ++i) if (pre == TubeAmp::preampTubeName (i)) a = i;
+        if (const int i = TubeAmp::preampTubeIndex (pre.toRawUTF8()); i >= 0) a = i;   // removed: the closest
         for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)  if (pow == TubeAmp::powerTubeName (i)) b = i;
         setPreampTube (a);
         setPowerTube (b);

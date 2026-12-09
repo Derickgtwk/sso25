@@ -23,6 +23,7 @@
 #include "TubeFilters.h"
 #include "TubeStages.h"
 #include <cmath>
+#include <cstring>
 
 namespace lowrey::tube
 {
@@ -75,6 +76,14 @@ public:
     static int numPreampTubes() noexcept { return kNumTriodes; }
     static int numPowerTubes() noexcept  { return kNumPowerTubes; }
     static const char* preampTubeName (int i) noexcept { return i <= 0 || i >= kNumTriodes ? "12AX7" : kTriodeSpecs[i - 1].name; }
+    // A saved pre-amp tube name -> its index; a removed tube gives the closest one left, an
+    // unknown name -1.
+    static int preampTubeIndex (const char* name) noexcept
+    {
+        for (auto& r : kRemovedTriodes) if (std::strcmp (name, r.removed) == 0) name = r.now;
+        for (int i = 0; i < kNumTriodes; ++i) if (std::strcmp (name, preampTubeName (i)) == 0) return i;
+        return -1;
+    }
     static const char* powerTubeName (int i) noexcept  { return i <= 0 || i >= kNumPowerTubes ? "7591" : kPowerTubeSpecs[i].name; }
 
     inline float manuals (float x) noexcept
