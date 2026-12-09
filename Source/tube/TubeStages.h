@@ -224,12 +224,18 @@ struct CurveTable
 //    side: some 2nd harmonic), as before the choice existed (bit for bit).
 //  - the others: a common-cathode stage solved from the data sheet: plate current
 //    K (Vp + mu Vg)^1.5, K from the data sheet's operating point, on its load line (B+ through
-//    the plate load), grid current rounding the grid off past 0 V. The grid gets the same volts
-//    as the 12AX7's (1.0 of the plugin = 1.2 V: the 12AX7 reaches 0 V at its 1.5 V bias), so a
-//    tube with more headroom distorts later. Output scaled back to unity gain.
-//  - 300B: a power triode (Western Electric data sheet: mu 3.85, 300 V, -61 V, 60 mA). Faithful,
-//    it would hardly distort within Drive's +24 dB (61 V of headroom); the owner wants it slow but
-//    reaching a light crunch at full Drive, so its grid gets 6 dB more than the others (trim).
+//    the plate load), grid current rounding the grid off past 0 V. Output scaled back to unity
+//    gain.
+//  - same headroom as the 12AX7 (owner, 2026-12-08: with the grid driven by the same volts, the
+//    tubes with a larger bias stayed clean over most of Drive's travel, up to 23 dB later than the
+//    12AX7, so their distortion could not be explored). Each tube's grid is scaled so that a sine
+//    reaches 10% THD (-20 dB, where the crunch is plainly heard) at the same level as through the
+//    12AX7, worked out from its own curve when the tables are built. The curve itself is the
+//    tube's: the 12AX7 bends early and gently, the others stay cleaner below that point and bend
+//    harder past it, each with its own share of 2nd and 3rd harmonics.
+//  - 300B: a power triode (Western Electric data sheet: mu 3.85, 300 V, -61 V, 60 mA); matched
+//    like the others. (Until 2026-12-08 every grid got the 12AX7's volts and the 300B 6 dB more:
+//    it only reached a light crunch at full Drive.)
 // Then the coupling capacitor (the asymmetry's DC: 8 Hz). Unity gain for small signals.
 struct TriodeModel
 {
@@ -239,22 +245,57 @@ struct TriodeModel
     float inScale = 1.0f, outScale = 1.0f;   // plugin -> grid volts, and back
 };
 
-struct TriodeSpec { const char* name; double mu, vpDs, vgDs, ipDs, bPlus, rLoad, bias; float trim; };
+// The 12AX7's static curve: unity slope at rest, no coupling capacitor (u is at the tanh's scale).
+inline float tanhTriode (float u, const TriodeModel& m) noexcept
+{
+    const float t = std::tanh (m.bias);
+    return (std::tanh (u + m.bias) - t) / (1.0f - t * t);
+}
+
+struct TriodeSpec { const char* name; double mu, vpDs, vgDs, ipDs, bPlus, rLoad, bias; };
 
 // Data-sheet points (plate V, grid V, plate mA) and the stage they sit in. Small triodes: the
 // organ's 100K plate load from about 250 V, at their own usual bias. Sources: 6SN7GT Tung-Sol
 // (owner's upload), 300B Western Electric (owner's upload); 12AT7, 12AU7, 12AY7 and 5751 from the
 // RCA/GE data sheets as commonly published.
 inline constexpr TriodeSpec kTriodeSpecs[] = {
-    { "5751",  70.0, 250.0,  -3.0, 0.0010, 250.0, 100e3,  -2.0, 1.0f },
-    { "12AT7", 60.0, 250.0,  -2.0, 0.0100, 250.0, 100e3,  -1.5, 1.0f },
-    { "12AY7", 40.0, 250.0,  -4.0, 0.0030, 250.0, 100e3,  -3.0, 1.0f },
-    { "12AU7", 17.0, 250.0,  -8.5, 0.0105, 250.0, 100e3,  -6.0, 1.0f },
-    { "6SN7",  20.0, 250.0,  -8.0, 0.0090, 250.0, 100e3,  -6.0, 1.0f },
-    { "300B",   3.85, 300.0, -61.0, 0.0600, 400.0,  5e3,  -61.0, 2.0f },
+    { "5751",  70.0, 250.0,  -3.0, 0.0010, 250.0, 100e3,  -2.0 },
+    { "12AT7", 60.0, 250.0,  -2.0, 0.0100, 250.0, 100e3,  -1.5 },
+    { "12AY7", 40.0, 250.0,  -4.0, 0.0030, 250.0, 100e3,  -3.0 },
+    { "12AU7", 17.0, 250.0,  -8.5, 0.0105, 250.0, 100e3,  -6.0 },
+    { "6SN7",  20.0, 250.0,  -8.0, 0.0090, 250.0, 100e3,  -6.0 },
+    { "300B",   3.85, 300.0, -61.0, 0.0600, 400.0,  5e3,  -61.0 },
 };
 inline constexpr int kNumTriodes = 1 + (int) (sizeof (kTriodeSpecs) / sizeof (TriodeSpec));
-inline constexpr float kGridVoltsPerUnit = 1.2f;   // 0.8 (the 12AX7's gain) x its 1.5 V bias
+inline constexpr double kHeadroomThd = 0.1;   // the level where the tubes are matched: 10% THD
+
+// Total harmonic distortion of a sine of amplitude a through a static curve f (DC left out).
+template <typename F>
+inline double sineThd (F&& f, double a)
+{
+    constexpr int n = 2048;
+    double sum = 0.0, sum2 = 0.0, c1 = 0.0, s1 = 0.0;
+    for (int i = 0; i < n; ++i)
+    {
+        const double ph = 2.0 * 3.14159265358979 * (i + 0.5) / n, y = f (a * std::sin (ph));
+        sum += y; sum2 += y * y; c1 += y * std::cos (ph); s1 += y * std::sin (ph);
+    }
+    const double total = sum2 / n - (sum / n) * (sum / n), fund = 2.0 * (c1 * c1 + s1 * s1) / ((double) n * n);
+    return std::sqrt (std::fmax (0.0, total - fund) / fund);
+}
+
+// The sine amplitude at which f reaches kHeadroomThd (THD rises with the level).
+template <typename F>
+inline double headroomOf (F&& f)
+{
+    double lo = 1e-3, hi = 1e3;
+    for (int it = 0; it < 50; ++it)
+    {
+        const double a = std::sqrt (lo * hi);
+        if (sineThd (f, a) < kHeadroomThd) lo = a; else hi = a;
+    }
+    return std::sqrt (lo * hi);
+}
 
 // All the pre-amp tubes, index 0 = 12AX7 (default). Built once, on first use (a few ms): call
 // it once off the audio thread (prepare does).
@@ -266,6 +307,8 @@ inline const TriodeModel* triodeModels()
         Holder out;
         out.tables.resize (kNumTriodes - 1);
         out.models.push_back (TriodeModel { "12AX7" });
+        const TriodeModel ax7 = out.models[0];
+        const double ref = headroomOf ([&ax7] (double u) { return (double) (tanhTriode ((float) u * ax7.gain, ax7) / ax7.gain); });
         for (int i = 0; i < kNumTriodes - 1; ++i)
         {
             const TriodeSpec& t = kTriodeSpecs[i];
@@ -288,7 +331,9 @@ inline const TriodeModel* triodeModels()
             out.tables[(size_t) i].build (-12.0 * b, 4.0 * b, 8192, [&] (double v) { return (vp0 - plate (v)) / gain; });
             TriodeModel m { t.name };
             m.table = &out.tables[(size_t) i];
-            m.inScale = kGridVoltsPerUnit * t.trim;
+            // grid volts per unit of the plugin: the same headroom as the 12AX7 (see above)
+            const auto& table = *m.table;
+            m.inScale = (float) (headroomOf ([&table] (double v) { return (double) table ((float) v); }) / ref);
             m.outScale = 1.0f / m.inScale;
             out.models.push_back (m);
         }
@@ -312,8 +357,7 @@ public:
     // the 12AX7's static curve (unity slope at rest, no coupling capacitor), for tests
     static float curve (float u, const TriodeModel& m = TriodeModel { "12AX7" }) noexcept
     {
-        const float t = std::tanh (m.bias);
-        return (std::tanh (u + m.bias) - t) / (1.0f - t * t);
+        return tanhTriode (u, m);
     }
 
 private:

@@ -118,9 +118,13 @@ com o novo.
   cruza em 10 ms. Pré-amp: 12AX7 (padrão, o modelo tanh de antes, bit a bit), 5751, 12AT7,
   12AY7, 12AU7, 6SN7 (datasheet Tung-Sol do dono) e 300B (datasheet Western Electric do dono):
   estágio de catodo comum resolvido pela lei 3/2 com µ e ponto de operação do datasheet, carga de
-  100K (300B: 5K, 400 V), grade recebendo os mesmos volts da 12AX7 (1,2 V por unidade do plugin);
-  a 300B ganha +6 dB na grade para chegar a um crunch leve no Drive máximo (pedido do dono; fiel,
-  ela quase não distorceria). Divisão do Drive (decisão do dono, 2026-12-08): o pré-amp recebe o
+  100K (300B: 5K, 400 V). Mesmo headroom da 12AX7 (pedido do dono, 2026-12-08): a grade de cada
+  uma é escalada para que uma senoide chegue a 10% de THD (-20 dB) no mesmo nível que pela 12AX7
+  (1,554), calculado da própria curva ao montar as tabelas. Antes a grade recebia os mesmos volts
+  da 12AX7 (1,2 V por unidade) e a 300B +6 dB, e as de polarização maior saturavam até 23 dB depois
+  (12AU7/6SN7 ~+14 dB, 300B ~+23 dB), fora do curso do Drive. A curva continua a de cada válvula:
+  abaixo desse ponto as outras são mais limpas que a 12AX7 (que dobra cedo e suave) e acima dobram
+  mais firme, cada uma com sua proporção de 2º e 3º harmônicos. Divisão do Drive (decisão do dono, 2026-12-08): o pré-amp recebe o
   Drive inteiro e a saída dele já desce metade do Drive (em dB), então as válvulas de potência
   recebem só metade; antes recebiam tudo e cortavam primeiro, e a válvula de pré-amp mal importava.
   Limite: acordes cheios do Init já encostam no teto da potência em Drive 0, então nos acordes a

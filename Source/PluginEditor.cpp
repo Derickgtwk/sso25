@@ -1126,13 +1126,14 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     m.addSub ("Amp oversampling: " + (os == 1 ? yup::String ("Off") : yup::String (os) + "x"), osMenu);
 
     // the tubes (owner, 2026-12-08): Drive keeps its travel, the tube decides how it sounds; the
-    // level is matched, so only the character changes
+    // level is matched, and the pre-amp tubes all saturate at the 12AX7's point, so only the
+    // character changes
     using lowrey::tube::TubeAmp;
     struct TubeNote { const char* name; const char* note; };
     static constexpr TubeNote preNotes[] = {
-        { "12AX7", "the organ's, default" }, { "5751", "a little later, more 2nd harmonic" }, { "12AT7", "harder attack" },
-        { "12AY7", "cleaner, softer" }, { "12AU7", "barely distorts, the power tubes do" }, { "6SN7", "barely distorts, round" },
-        { "300B", "late, a light crunch at full Drive" } };
+        { "12AX7", "the organ's, default" }, { "5751", "more 2nd harmonic" }, { "12AT7", "harder attack" },
+        { "12AY7", "clean, then a firm bend" }, { "12AU7", "clean, then bites, little 2nd" }, { "6SN7", "round, little 2nd" },
+        { "300B", "warm, the most 2nd harmonic" } };
     static constexpr TubeNote powNotes[] = {
         { "7591", "the organ's, default" }, { "6L6GC", "about 2 dB more headroom" }, { "EL34", "near class B, more crossover" },
         { "6V6GT", "small: clips about 4 dB sooner" }, { "KT66", "closer to class A, a little sooner" },
