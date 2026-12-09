@@ -35,6 +35,12 @@ namespace lowrey
 {
 inline constexpr int kNumKeys = 61;
 inline constexpr int kNumPedals = 25;
+// The console's amplifier input (2026-12-09): Brilliance Normal with the expression shoe open, and
+// the manuals' coupling into the switching pre-amp (.01 into 492K: 32.4 Hz; 680K with .02 in the
+// pre-amp's feedback: 11.7 Hz), as a shelf of 11.7/32.4 at the bottom.
+inline constexpr double kBrillianceHz = 3000.0;
+inline constexpr double kManualCouplingHz = 1.0 / (2.0 * 3.14159265358979 * 492.0e3 * 0.01e-6);
+inline constexpr float  kManualCouplingCut = (float) (1.0 - (1.0 / (2.0 * 3.14159265358979 * 680.0e3 * 0.02e-6)) / kManualCouplingHz);
 
 // Where a footage on a key takes its tone from.
 //  - In range: the bank tone key + offset (8' always is: the bank covers C2..E7).
@@ -91,7 +97,6 @@ struct Settings
     int pedLevel = 1; // 0 soft, 1 med, 2 full
     float tuneCents = 0.0f;
     float master = 0.7f;
-    bool clean = false; // power amp without saturation (owner, 2026-12-03)
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
 };
 
@@ -103,6 +108,7 @@ public:
     void prepare (double sampleRate)
     {
         sr = sampleRate;
+        twoPiOverSr = (float) (2.0 * 3.14159265358979 / sr);
         gen.prepare (sr);
         ownTube.prepare (sr);
         for (auto& c : chassis) c.prepare (sr);
@@ -116,7 +122,9 @@ public:
         pedBourdonLP1.set (150.0, 0.7, sr); pedBourdonLP2.set (150.0, 0.6, sr);
         pedStringLP.set (700.0, 0.9, sr);
         pedHP.setLP (25.0, sr);
-        brillianceLP.setLP (3000.0, sr);
+        brillianceLP.setLP (kBrillianceHz, sr);
+        brillianceA = brillianceLP.a;
+        manualCouplingLP.setLP (kManualCouplingHz, sr);
         bassLP.setLP (180.0, sr);
         dcHP.setLP (12.0, sr);
         lineBrillianceLP.setLP (3000.0, sr);
@@ -175,10 +183,9 @@ public:
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
-        brillianceLP.reset(); bassLP.reset(); dcHP.reset();
+        brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
         lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
-        ownTube.setClean (settings.clean);
         ownTube.setDriveDb (settings.driveDb);
         ownTube.reset();
         swellGain = (settings.swellVolFull ? 1.0f : 0.6f) * (settings.organVolSolo ? 1.0f : 0.7f);
@@ -198,7 +205,6 @@ public:
         const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
         settings = s;
         ownTube.setDriveDb (s.driveDb);
-        ownTube.setClean (s.clean);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -439,6 +445,7 @@ public:
                     v += eLP.lp (v) * (1.0f - expression) * 1.2f;
                     return dc.hp (v * eGain) * masterGain;
                 };
+                brillianceLP.a = brillianceA;
                 out[n] = line (upperOut * swellGain + ped, brillianceLP, bassLP, dcHP);
                 lineGreat[n] = line (lowerOut * greatGain + ped, lineBrillianceLP, lineBassLP, lineDcHP);
                 continue;
@@ -446,15 +453,26 @@ public:
 
             // the manuals' pre-amp (one stage on their sum; on the organ, one per manual before the
             // volume tabs), with Drive at its grid; the pedal joins after it
-            float x = tube.manuals (upperOut * swellGain + lowerOut * greatGain);
+            float x = upperOut * swellGain + lowerOut * greatGain;
+            // the manuals' coupling into the switching pre-amp (Festival p. 319, DSO Dwg. 7A): .01 into
+            // 470K + 22K, and the pre-amp's 680K feedback through .02: a bass shelf, down 0.8 dB at
+            // 65 Hz and 2.4 dB at 33 Hz (the pedal comes in straight through its 470K)
+            x -= manualCouplingLP.lp (x) * kManualCouplingCut;
+            x = tube.manuals (x);
             x += tube.pedal (pedalOut);
-
-            brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
-            const float dark = brillianceLP.lp (x);
-            x = dark + (x - dark) * brillianceMix;
 
             expression += (expressionTarget - expression) * cSlow;
             const float eGain = 0.05f + 0.95f * std::pow (expression, 1.7f);
+
+            // Brilliance Normal: 270K in series with the expression shoe, a variable capacitor that
+            // makes a capacitive divider with the grid's capacitors; the 270K sees about the two in
+            // series, which is the grid's capacitance times the divider ratio, so the corner rises as
+            // the shoe closes: 3 kHz with the shoe open, ~10x higher near closed (softer = brighter).
+            brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
+            brillianceLP.a = 1.0f - std::exp (-twoPiOverSr * (float) kBrillianceHz / eGain);
+            const float dark = brillianceLP.lp (x);
+            x = dark + (x - dark) * brillianceMix;
+
             x += bassLP.lp (x) * (1.0f - expression) * 1.2f; // bass boost network of the expression shoe
             x *= eGain;
 
@@ -824,6 +842,7 @@ private:
     const KeyMapTable keyMap;
 
     double sr = 48000.0;
+    float twoPiOverSr = 0.0f;
     ToneGenerator gen;
     Settings settings;
     Chassis chassis[2];
@@ -852,7 +871,8 @@ private:
     SVF pedBourdonLP1, pedBourdonLP2, pedStringLP;
     OnePole pedHP;
 
-    OnePole brillianceLP, bassLP, dcHP;
+    OnePole brillianceLP, bassLP, dcHP, manualCouplingLP;
+    float brillianceA = 0.0f;   // the fixed 3 kHz of the line outputs
     OnePole lineBrillianceLP, lineBassLP, lineDcHP;   // the Great's own, in Line mode
     static constexpr float kLinePedal = 0.70710678f;  // -3 dB: the pedal goes to both lines
     float brillianceMix = 0.0f;

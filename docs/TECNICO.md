@@ -96,16 +96,25 @@ com o novo.
   suave, sem degrau: a afinação segue a linha com mais um atraso de 12 ms (de ouvido, pedido do
   dono). Sem vibrato ele chega a 90 cents em uns 32 ms.
 - Saída: tabs de volume, Brilliance, pedal de expressão com o reforço de graves, saturação suave do
-  amplificador valvulado. O extremo esquerdo do fader CLEAN | DRIVE (antes da marca, 12% do
-  curso; antes era um botão CLEAN) desliga essa saturação (troca sem clique); o parâmetro "clean"
-  continua existindo, então projetos, automação e MIDI Learn antigos seguem funcionando. Sem ela o volume no máximo passa de 0 dBFS: com as duas mãos e o pedal no Init o pico
-  chega a +2,5 dBFS com o MASTER no padrão (0,7) e +5,5 dBFS no máximo, então baixe o MASTER
-  (perto de 0,35–0,4) ou o fader da DAW.
+  amplificador valvulado. Não existe mais CLEAN (dono, 2026-12-09): em Internal e External o
+  sinal sai do Power para um alto-falante, então as válvulas estão sempre no som; o sinal limpo é
+  o LINE do rocker do Leslie. O fader DRIVE começa no amplificador como ele é (0 dB). O parâmetro
+  "clean" continua registrado, sem efeito, para projetos e automações antigos abrirem sem erro.
+- Entrada do amplificador (DSO Dwg. 7A, Festival p. 319): os manuais entram no pré-amp comutador
+  por .01 µF + 470K + 22K, com 680K + .02 na realimentação dele: uma prateleira de graves (-0,8 dB
+  em 65 Hz, -2,4 dB em 33 Hz; a pedaleira entra direto pelo seu 470K). Brilliance Normal é 270K em
+  série com a sapata (capacitor variável) num divisor capacitivo: o corte sobe quando a sapata
+  fecha (3 kHz aberta; com a sapata em 0,05 do ganho, 60 kHz): tocar baixo soa mais brilhante.
+- O Power é uma malha de realimentação com resposta em frequência (2026-12-09): degrau de
+  150 pF + 12K na placa do amplificador de tensão (5,1 kHz / 88 kHz), acoplamento .047 µF em 20 Hz,
+  transformador de saída em 20 Hz (indutância não impressa: estimativa minha). Plano em sinal
+  pequeno, mas o grave profundo e os agudos distorcem antes que os médios (a realimentação é mais
+  fraca ali). Resolvida exatamente a cada amostra (Newton na tabela do par push-pull).
 
 ## Onde é interpretação minha
 
 - Três DSPs separados (dono, 2026-12-08): o órgão (`Source/dsp/`), a distorção valvulada
-  (`Source/tube/`: `TubeAmp.h` com Drive, Clean e oversampling, `TubeStages.h` com o pré-amp 12AX7
+  (`Source/tube/`: `TubeAmp.h` com Drive e oversampling, `TubeStages.h` com o pré-amp 12AX7
   e as 7591, `TubeFilters.h` com filtros próprios) e o Leslie (`Source/leslie/`). `tube/` e
   `leslie/` não usam nada de `dsp/` nem um do outro. O processador tem um de cada. Como no órgão o
   pré-amp fica dentro do console (antes do Brilliance e da sapata) e o amplificador no fim, o órgão
@@ -193,7 +202,6 @@ com o novo.
   no plugin. DRIVE (0 a +24 dB, parâmetro global, fora dos presets) empurra esse amplificador: a
   entrada sobe com o Drive e desce metade dele logo após o pré-amp (as válvulas de potência
   recebem metade), então o som limpo sobe e os picos achatam.
-  CLEAN (o extremo esquerdo do fader) ignora o Drive.
 - O amplificador de potência (`Source/tube/TubeStages.h`, antes `Source/dsp/PowerAmp.h`, desde a 0.8.0; antes era um tanh genérico):
   par de 7591 em push-pull, polarização de -19 V (manual) e corte perto de -33 V (7591 com ~390 V
   de placa), corrente de cada válvula na potência 3/2 da grade, a grade não passa de 0 V (é onde
@@ -284,7 +292,7 @@ com o novo.
     O bloco de dados é um XML legível com um `PARAM` por tab. O plugin também lê .fxp do tipo
     `FxCk` (um valor por parâmetro) e recusa presets de outro plugin e bancos (.fxb).
   - Um preset guarda a registração: todos os tabs, rockers e o volume do pedal. Glide, expressão,
-    master, CLEAN, afinação, layout MIDI e MIDI Learn ficam de fora (são do projeto).
+    master, Drive, afinação, layout MIDI e MIDI Learn ficam de fora (são do projeto).
   - Os presets de fábrica são a lista de programas da DAW. O projeto da DAW guarda qual preset
     está em uso e se ele foi alterado.
   - Os 8 primeiros (Flutes a Chimes) são sugestões minhas, não vêm da Lowrey.
@@ -372,7 +380,7 @@ com o novo.
   C2..B3 para o Great, de C4 para cima para o Swell.
 - CC 11 = expressão, CC 64 = chave do Glide, CC 121 zera os dois, CC 120/123 soltam todas as notas.
   Program Change n = preset n da lista (0..63 = fábrica, 64 em diante = presets do usuário).
-- **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, em CLEAN | DRIVE (aprende o Drive), em EXPRESSION ou em MASTER, depois
+- **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, em DRIVE, em EXPRESSION ou em MASTER, depois
   "MIDI Learn" e mexa num controle ou aperte uma tecla. Vale qualquer CC (0..119) ou nota, em
   qualquer canal; o visor mostra o que foi ligado. Um controle aprendido manda no lugar do uso
   padrão (um CC 11 aprendido deixa de ser a expressão; uma nota aprendida deixa de tocar).
@@ -413,7 +421,7 @@ com o novo.
 - Tamanho: arraste o canto inferior direito, ou use o botão SIZE (75% a 250%, ou "Fit to screen").
   A proporção é fixa e o tamanho fica salvo no projeto.
 - Duplo clique em EXPRESSION volta para o máximo; em MASTER, para o padrão.
-- CLEAN | DRIVE: o extremo esquerdo, antes da marca, desliga a saturação; o resto do curso é o Drive (0 a +24 dB). Duplo clique volta ao amplificador normal (Drive 0).
+- DRIVE: do amplificador como ele é (0 dB, à esquerda) até distorção pesada (+24 dB). Duplo clique volta ao 0 dB. Desligado no LINE.
 - Botão direito (Ctrl-clique no Mac) num tab ou controle abre o MIDI Learn e o menu da DAW, sem
   mexer no tab.
 - Visual: madeira gerada por ruído (veio reto de teca, poros) com cera: o friso de cima reflete a

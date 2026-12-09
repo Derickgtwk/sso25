@@ -139,9 +139,8 @@ inline constexpr const char* kParamGlide      = "glide";       // momentary glid
 inline constexpr const char* kParamExpression = "expression";  // swell shoe (also CC11)
 inline constexpr const char* kParamMaster     = "master";
 inline constexpr const char* kParamTune       = "tune";        // cents
-inline constexpr const char* kParamClean      = "clean";       // power amp saturation off
+inline constexpr const char* kParamClean      = "clean";       // no longer used (2026-12-09); kept so old states load
 inline constexpr const char* kParamDrive      = "drive";       // power amp drive, dB (0.8.0)
-inline constexpr float       kDriveCleanZone  = 0.12f;         // the DRIVE fader's CLEAN stop: the first 12% of its travel
 inline constexpr const char* kParamMidiLayout = "midi_layout"; // choice
 
 // ---------------------------------------------------------------- tabs that are not plain switches

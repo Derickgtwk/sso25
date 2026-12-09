@@ -153,7 +153,7 @@ private:
     void timerCallback() override; // tells the host about the parameters MIDI learn moved
 
     lowrey::Engine engine;                 // the organ
-    lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive, Clean)
+    lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive)
     lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
     std::vector<float> mono, left, right, lineGreat;
 

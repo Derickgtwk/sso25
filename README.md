@@ -68,8 +68,9 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Libra
   full path of the file is shown under the display.
 - **MIDI Learn**: right-click a tab or control, choose "MIDI Learn" and move the knob or press the
   key you want to use.
-- **CLEAN | DRIVE**: at the far left (CLEAN) the amplifier doesn't saturate at all; just past the
-  mark is the normal amplifier, and from there to the right it distorts more and more.
+- **DRIVE**: at the far left is the organ's own tube amplifier as it is; to the right it distorts
+  more and more. There is no clean setting on Internal/External (the amp always drives a speaker);
+  the Leslie rocker's LINE position is the clean signal, and there DRIVE is off.
 - **Amp oversampling**: right-click the panel (outside the tabs) > Sound > Amp oversampling. Off
   (default), 2x, 4x, 8x or 16x: higher is smoother in the highs when Drive distorts, and uses more
   CPU. Saved with the project, not in presets.

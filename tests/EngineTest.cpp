@@ -488,32 +488,6 @@ int main (int argc, char** argv)
         }
     }
 
-    // ------------------------------------------------ Clean: the power amp without saturation
-    {
-        auto render = [] (std::initializer_list<int> voices, bool clean)
-        {
-            Engine e; e.prepare (SR); Settings st; for (int v : voices) st.voice[v] = 1.0f;
-            st.clean = clean; st.master = 1.0f; e.setSettings (st);
-            for (int k = 0; k < 61; k += 2) e.noteOn (Engine::kUpper, k);
-            std::vector<float> x ((size_t) (0.5 * SR)); e.render (x.data(), (int) x.size());
-            return x;
-        };
-        const auto a = render ({ 2, 8, 10 }, true), b = render ({ 5, 6, 12 }, true), ab = render ({ 2, 8, 10, 5, 6, 12 }, true);
-        const auto abSat = render ({ 2, 8, 10, 5, 6, 12 }, false);
-        double err = 0, peakClean = 0, peakSat = 0;
-        for (size_t i = (size_t) (0.25 * SR); i < ab.size(); ++i) // after the switch's crossfade from the default
-        {
-            err = std::max (err, (double) std::fabs (ab[i] - (a[i] + b[i])));
-            peakClean = std::max (peakClean, (double) std::fabs (ab[i]));
-            peakSat = std::max (peakSat, (double) std::fabs (abSat[i]));
-        }
-        std::printf ("info: 31 keys, 6 tabs: peak %.3f clean, %.3f with saturation\n", peakClean, peakSat);
-        CHECK (err < 1.0e-4 * peakClean, "Clean output is linear: two registrations add up (max error %.2g of a %.1f peak)", err, peakClean);
-        // the oversampler band-limits the flattened peaks back to the audio band: they ring a little over
-        // the ceiling (about +0.05 dB), as any band-limited clip does
-        CHECK (peakSat < 1.01 / 1.3 && peakClean > peakSat * 1.1, "the saturation limits the peak; Clean does not");
-    }
-
     // ------------------------------------------------ switches that change a gain while notes sound
     // The volume tabs, Pedal Volume, the pedal tabs and the master (automation, a MIDI knob) must not
     // click: the peak of the second difference right after the switch stays below the steady one.
@@ -635,10 +609,30 @@ int main (int argc, char** argv)
         };
         CHECK (h3 (0.5f) < -45.0 && h3 (0.7f) < -35.0 && h3 (1.2f) > -20.0, "feedback: 3rd harmonic %.0f dB at 0.5, %.0f dB at 0.7, %.0f dB clipping at 1.2", h3 (0.5f), h3 (0.7f), h3 (1.2f));
         // supply sag: a long loud passage lowers the ceiling, and it comes back
+        // (at 1 kHz: a low note's flat tops are tilted by the output transformer's high-pass)
         a.reset();
         float pk = 0;
-        for (int i = 0; i < (int) SR; ++i) { const float y = a.process (3.0f * (float) std::sin (2 * 3.14159265358979 * 200.0 * i / SR)); if (i > (int) SR / 2) pk = std::max (pk, y); }
+        for (int i = 0; i < (int) SR; ++i) { const float y = a.process (3.0f * (float) std::sin (2 * 3.14159265358979 * 1000.0 * i / SR)); if (i > (int) SR / 2) pk = std::max (pk, y); }
         CHECK (pk < 0.97f / 1.3f && pk > 0.88f / 1.3f, "sag: ceiling under full load %.3f (idle %.3f)", pk, 1.0f / 1.3f);
+        // the loop's frequency response (2026-12-09): flat for a small signal, but the feedback is weaker
+        // in the deep bass and the treble, so there the same level has more harmonics
+        auto tone = [&] (double f, float amp, double& h3)
+        {
+            tube::PowerAmp p; p.prepare (SR, 4); const int N = (int) SR;
+            double c1 = 0, s1 = 0, c3 = 0, s3 = 0;
+            for (int i = 0; i < N; ++i)
+            {
+                const double ph = 2 * 3.14159265358979 * f * i / SR; const float y = p.process (amp * (float) std::sin (ph));
+                if (i >= N / 2) { c1 += y * std::cos (ph); s1 += y * std::sin (ph); c3 += y * std::cos (3 * ph); s3 += y * std::sin (3 * ph); }
+            }
+            h3 = 20 * std::log10 (std::hypot (c3, s3) / std::hypot (c1, s1));
+            return 20 * std::log10 (2 * std::hypot (c1, s1) / (N / 2) / amp);
+        };
+        double hx, hBass, hMid, hTreble;
+        const double g33 = tone (33, 0.05f, hx), g1k = tone (1000, 0.05f, hx), g10k = tone (10000, 0.05f, hx);
+        tone (33, 0.7f, hBass); tone (1000, 0.7f, hMid); tone (6000, 0.7f, hTreble);
+        CHECK (std::abs (g1k) < 0.1 && std::abs (g33) < 0.5 && std::abs (g10k) < 0.5, "small signal flat: %+.2f dB at 33 Hz, %+.2f at 1 kHz, %+.2f at 10 kHz", g33, g1k, g10k);
+        CHECK (hBass > hMid + 6 && hTreble > hMid + 6, "3rd harmonic at 0.7: %.0f dB at 33 Hz, %.0f at 1 kHz, %.0f at 6 kHz", hBass, hMid, hTreble);
     }
 
     // ---------------------------------------------------------------- pre-amp tubes: same headroom
@@ -671,11 +665,11 @@ int main (int argc, char** argv)
     // ---------------------------------------------------------------- power amp drive
     {
         std::printf ("\n-- power amp drive\n");
-        auto render = [] (float driveDb, bool clean)
+        auto render = [] (float driveDb)
         {
             Engine e; e.prepare (SR); Settings s;
             s.voice[kVoiceSwellBase + 5] = 1; s.voice[kVoiceSwellBase + 6] = 1; s.voice[kVoiceGreatBase + 1] = 1;
-            s.brillianceFull = true; s.driveDb = driveDb; s.clean = clean; s.master = 1.0f;
+            s.brillianceFull = true; s.driveDb = driveDb; s.master = 1.0f;
             e.setSettings (s); e.reset();
             for (int k : { 28, 32, 35, 40 }) e.noteOn (0, k);
             for (int k : { 16, 19 }) e.noteOn (1, k);
@@ -688,9 +682,7 @@ int main (int argc, char** argv)
             for (size_t i = y.size() / 2; i < y.size(); ++i) { a += (double) y[i] * y[i]; pk = std::max (pk, std::abs (y[i])); }
             return 20.0 * std::log10 (pk / std::sqrt (a / (double) (y.size() / 2)));
         };
-        const auto d0 = render (0, false), d18 = render (18, false), c18 = render (18, true), c0 = render (0, true);
-        bool same = true; for (size_t i = 0; i < c0.size(); ++i) same = same && c0[i] == c18[i];
-        CHECK (same, "Clean ignores Drive");
+        const auto d0 = render (0), d18 = render (18);
         CHECK (crest (d18) < crest (d0) - 1.0, "Drive +18 dB flattens the peaks: crest %.1f dB -> %.1f dB", crest (d0), crest (d18));
         // power tubes left (owner, 2026-12-09): only those with more headroom than the 7591; the
         // removed ones, saved in old presets or projects, open as the 7591

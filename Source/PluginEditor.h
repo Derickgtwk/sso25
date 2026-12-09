@@ -106,7 +106,6 @@ public:
     std::function<void()> onMenu, onReset;
     std::function<void (bool)> onHover;
     yup::String hint;
-    float zoneEnd = 0.0f;                         // a stop at the low end of the travel (DRIVE: CLEAN), 0 = none
     std::function<bool()> isDisabled;             // true: drawn faded and not moved by the mouse (DRIVE in LINE)
     bool lastDisabled = false;                    // as painted last
 
