@@ -119,6 +119,9 @@ public:
         brillianceLP.setLP (3000.0, sr);
         bassLP.setLP (180.0, sr);
         dcHP.setLP (12.0, sr);
+        lineBrillianceLP.setLP (3000.0, sr);
+        lineBassLP.setLP (180.0, sr);
+        lineDcHP.setLP (12.0, sr);
 
         cDirectAtk = tauCoef (0.0010, sr);
         cDirectRel = tauCoef (0.0040, sr);
@@ -173,6 +176,7 @@ public:
         vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset();
+        lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
         ownTube.setClean (settings.clean);
         ownTube.setDriveDb (settings.driveDb);
@@ -260,7 +264,14 @@ public:
 
     // The organ, with the tube stages (Drive, Clean, oversampling: tube/TubeAmp.h) at their places
     // in the console: the manuals' pre-amp before Brilliance, the power amp at the end.
-    void render (float* out, int numSamples, tube::TubeAmp& tube)
+    //
+    // Line mode (lineGreat != nullptr; owner, 2026-12-09): the manuals come out apart, as line
+    // signals. 'out' gets the Swell (upper chassis) and 'lineGreat' the Great (lower chassis); the
+    // pedal goes to both at -3 dB (on the organ it feeds both amplifiers straight, so the two
+    // together are about as loud as before). A line output has no Drive: neither the pre-amp nor
+    // the power amp are on it (owner: "no modo linha não tem drive"). Brilliance, the expression
+    // shoe and the master act on each line the same way. Without lineGreat nothing changes.
+    void render (float* out, int numSamples, tube::TubeAmp& tube, float* lineGreat = nullptr)
     {
         if (firingDirty) updateFiring();
 
@@ -415,6 +426,24 @@ public:
             swellGain += ((settings.swellVolFull ? 1.0f : 0.6f) * organVol - swellGain) * cSmooth;
             greatGain += ((settings.greatVolFull ? 1.0f : 0.6f) * organVol - greatGain) * cSmooth;
             masterGain += (settings.master - masterGain) * cSmooth;
+            if (lineGreat != nullptr)
+            {
+                const float ped = pedalOut * kLinePedal;
+                brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
+                expression += (expressionTarget - expression) * cSlow;
+                const float eGain = 0.05f + 0.95f * std::pow (expression, 1.7f);
+                auto line = [&] (float v, OnePole& bLP, OnePole& eLP, OnePole& dc)
+                {
+                    const float d = bLP.lp (v);
+                    v = d + (v - d) * brillianceMix;
+                    v += eLP.lp (v) * (1.0f - expression) * 1.2f;
+                    return dc.hp (v * eGain) * masterGain;
+                };
+                out[n] = line (upperOut * swellGain + ped, brillianceLP, bassLP, dcHP);
+                lineGreat[n] = line (lowerOut * greatGain + ped, lineBrillianceLP, lineBassLP, lineDcHP);
+                continue;
+            }
+
             // the manuals' pre-amp (one stage on their sum; on the organ, one per manual before the
             // volume tabs), with Drive at its grid; the pedal joins after it
             float x = tube.manuals (upperOut * swellGain + lowerOut * greatGain);
@@ -824,6 +853,8 @@ private:
     OnePole pedHP;
 
     OnePole brillianceLP, bassLP, dcHP;
+    OnePole lineBrillianceLP, lineBassLP, lineDcHP;   // the Great's own, in Line mode
+    static constexpr float kLinePedal = 0.70710678f;  // -3 dB: the pedal goes to both lines
     float brillianceMix = 0.0f;
     tube::TubeAmp ownTube;
     float swellGain = 1.0f, greatGain = 1.0f, masterGain = 0.7f, pedLevelGain = 0.7f; // smoothed volume tabs and master

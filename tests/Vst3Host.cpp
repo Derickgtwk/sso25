@@ -1,6 +1,6 @@
 // A minimal VST3 host for tests: load, play, change registration, recall state, close.
 //   Vst3Host <module binary> <mode> ...   (the binary inside the .vst3 bundle)
-//   modes: params | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize | midi
+//   modes: params | buses | render N F [Title=v ...] | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize | midi
 #include "pluginterfaces/base/ipluginbase.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
@@ -223,6 +223,7 @@ struct Stream : IBStream
 
 static const double SR = 48000.0;
 static const int BS = 256;
+static int gBuses = 1;   // output buses the host connects (render: 2 = main + Great (Line))
 
 struct Plug
 {
@@ -234,6 +235,7 @@ struct Plug
     bool separateCtrl = false;
     IConnectionPoint *a = nullptr, *b = nullptr;
     std::vector<float> L = std::vector<float> (BS), R = std::vector<float> (BS);
+    std::vector<float> L2 = std::vector<float> (BS), R2 = std::vector<float> (BS);   // the second output bus
 
     bool open (const char* path)
     {
@@ -272,9 +274,9 @@ struct Plug
 
     void activate()
     {
-        SpeakerArrangement out = SpeakerArr::kStereo;
-        proc->setBusArrangements (nullptr, 0, &out, 1);
-        comp->activateBus (kAudio, kOutput, 0, true);
+        SpeakerArrangement out[2] = { SpeakerArr::kStereo, SpeakerArr::kStereo };
+        proc->setBusArrangements (nullptr, 0, out, gBuses);
+        for (int i = 0; i < gBuses; ++i) comp->activateBus (kAudio, kOutput, i, true);
         comp->activateBus (kEvent, kInput, 0, true);
         ProcessSetup s { kRealtime, kSample32, BS, SR };
         proc->setupProcessing (s);
@@ -302,10 +304,12 @@ struct Plug
     float block (Events* ev = nullptr, Changes* ch = nullptr)
     {
         float* chans[2] = { L.data(), R.data() };
-        AudioBusBuffers out {}; out.numChannels = 2; out.channelBuffers32 = chans;
+        float* chans2[2] = { L2.data(), R2.data() };
+        AudioBusBuffers out[2] {}; out[0].numChannels = 2; out[0].channelBuffers32 = chans;
+        out[1].numChannels = 2; out[1].channelBuffers32 = chans2;
         ProcessData d {};
         d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = BS;
-        d.numOutputs = 1; d.outputs = &out;
+        d.numOutputs = gBuses; d.outputs = out;
         Events none; Changes noch;
         d.inputEvents = ev ? ev : &none;
         d.inputParameterChanges = ch ? ch : &noch;
@@ -375,6 +379,7 @@ int main (int argc, char** argv)
         printf ("cycles %d first_ms %.1f median_ms %.1f max_ms %.1f rss_after2_mb %.1f rss_end_mb %.1f\n", n, t[0], s[s.size() / 2], s.back(), rss0, rssMB());
         return 0;
     }
+    if (mode == "render" && argc > 3) gBuses = std::max (1, std::min (2, atoi (argv[3])));
     Plug p;
     auto t0 = Clock::now();
     if (! p.open (argv[1])) return 2;
@@ -521,6 +526,72 @@ int main (int argc, char** argv)
         return 0;
     }
 #endif
+    if (mode == "buses")
+    {
+        // the audio outputs the plugin declares (Line mode: main = Swell, second = Great)
+        const int n = p.comp->getBusCount (kAudio, kOutput);
+        printf ("audio outputs %d\n", n);
+        for (int i = 0; i < n; ++i)
+        {
+            BusInfo bi {}; p.comp->getBusInfo (kAudio, kOutput, i, bi);
+            std::string name; for (int k = 0; k < 128 && bi.name[k]; ++k) name += (char) bi.name[k];
+            printf ("  %d %s channels %d %s%s\n", i, name.c_str(), bi.channelCount, bi.busType == kMain ? "main" : "aux",
+                    (bi.flags & BusInfo::kDefaultActive) ? " default-active" : "");
+        }
+        p.close();
+        return n >= 1 ? 0 : 1;
+    }
+    if (mode == "render" && argc > 4)
+    {
+        // render <buses 1|2> <out.raw> [Title=normalized ...]: a fixed phrase on all three divisions
+        // (6 s), every bus's two channels interleaved as raw float32 at 48 kHz. Used to check that a
+        // change leaves the sound bit for bit as it was, and for the Line mode demos.
+        Changes set;
+        for (int i = 5; i < argc; ++i)
+        {
+            const std::string a = argv[i];
+            const auto eq = a.rfind ('=');
+            if (eq == std::string::npos) continue;
+            bool found = false;
+            for (auto& [id, title] : p.params())
+                if (title == a.substr (0, eq)) { set.q.emplace_back (id, atof (a.c_str() + eq + 1)); found = true; }
+            if (! found) { printf ("no parameter %s\n", a.substr (0, eq).c_str()); return 4; }
+        }
+        p.block (nullptr, &set);
+        FILE* f = fopen (argv[4], "wb");
+        if (! f) return 5;
+        const int blocks = (int) (6.0 * SR / BS);
+        std::vector<float> frame;
+        double processMs = 0.0;
+        for (int b = 0; b < blocks; ++b)
+        {
+            Events ev;
+            const int sec = b * BS / (int) SR, prev = (b - 1) * BS / (int) SR;
+            if (b == 0 || sec != prev)
+            {
+                // a chord on each manual and a pedal note per second, then all released at 4 s
+                static const int sw[4][3] = { { 72, 76, 79 }, { 74, 77, 81 }, { 71, 74, 79 }, { 72, 76, 84 } };
+                static const int gr[4][3] = { { 48, 52, 55 }, { 50, 53, 57 }, { 47, 50, 55 }, { 48, 52, 55 } };
+                static const int pd[4] = { 36, 38, 43, 36 };
+                if (b > 0 && sec - 1 < 4) { for (int k : sw[sec - 1]) ev.note (false, 0, k); for (int k : gr[sec - 1]) ev.note (false, 1, k); ev.note (false, 2, pd[sec - 1]); }
+                if (sec < 4) { for (int k : sw[sec]) ev.note (true, 0, k); for (int k : gr[sec]) ev.note (true, 1, k); ev.note (true, 2, pd[sec]); }
+            }
+            const auto t = Clock::now();
+            p.block (&ev);
+            processMs += ms (t, Clock::now());
+            frame.clear();
+            for (int i = 0; i < BS; ++i)
+            {
+                frame.push_back (p.L[(size_t) i]); frame.push_back (p.R[(size_t) i]);
+                if (gBuses > 1) { frame.push_back (p.L2[(size_t) i]); frame.push_back (p.R2[(size_t) i]); }
+            }
+            fwrite (frame.data(), sizeof (float), frame.size(), f);
+        }
+        fclose (f);
+        printf ("process_ms %.1f for %.1f s of audio (%.2f%% of real time)\n", processMs, blocks * BS / SR, processMs / (blocks * BS / SR * 10.0));
+        p.close();
+        return 0;
+    }
     if (mode == "params")
     {
         auto ps = p.params();

@@ -36,6 +36,11 @@ public:
     void jumpToState();
 
     bool isRocker() const noexcept { return rocker; }
+    // A three-position rocker (LESLIE: Internal / External / Line): states 0, 1, 2 rest upper end
+    // in, level, lower end in. A press picks the position by where it lands (upper, middle or
+    // lower third of the tablet); pressY() is that place, 0 top .. 1 bottom.
+    bool threeWay = false;
+    float pressY() const noexcept { return lastPressY; }
     yup::String paramID;                   // the parameter this tab drives
     yup::String hint;                      // help text
 
@@ -54,12 +59,12 @@ private:
     static Pose lerp (const Pose& a, const Pose& b, float t);
     int modeForState (int state) const;
     void paintTablet (yup::Graphics&, const Pose&, bool level);
-    void paintRocker (yup::Graphics&, float pos);   // pos 0: upper end in, 1: lower end in
+    void paintRocker (yup::Graphics&, float pos);   // pos 0: upper end in, 1: lower end in (three-way: 0.5 level)
     void paintLabel (yup::Graphics&, yup::Rectangle<float> face, int state);
 
     const lowrey::TabDef& def;
     bool rocker, effect, great, menuClick = false, hover = false;
-    float age = 0.0f;
+    float age = 0.0f, lastPressY = 0.5f;
     int shownMode = -99, fromMode = -99;
     float progress = 1.0f;                // 0..1 from fromMode to shownMode
 };
@@ -101,6 +106,8 @@ public:
     std::function<void (bool)> onHover;
     yup::String hint;
     float zoneEnd = 0.0f;                         // a stop at the low end of the travel (DRIVE: CLEAN), 0 = none
+    std::function<bool()> isDisabled;             // true: drawn faded and not moved by the mouse (DRIVE in LINE)
+    bool lastDisabled = false;                    // as painted last
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
