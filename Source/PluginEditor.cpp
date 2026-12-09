@@ -758,15 +758,6 @@ void Fader::paint (yup::Graphics& g)
         const float tx = std::floor (b.getX() + b.getWidth() * (float) i / 10.0f) + 0.5f;
         g.strokeLine (tx, cy + 5.0f, tx, cy + (i % 5 == 0 ? 9.0f : 7.0f));
     }
-    if (zoneEnd > 0.0f)
-    {
-        // the stop: a short bar across the groove where the CLEAN end meets the rest of the travel
-        const float zx = std::floor (x0 + (x1 - x0) * zoneEnd) + 0.5f;
-        g.setStrokeColor (sc::engrave.withAlpha (0.85f));
-        g.setStrokeWidth (1.4f);
-        g.strokeLine (zx, cy - 7.0f, zx, cy + 9.0f);
-    }
-
     const R cap (pos - 6.0f, cy - 9.0f, 12.0f, 18.0f);
     yup::Path capPath;
     capPath.addRoundedRectangle (cap, 2.5f);
@@ -942,40 +933,17 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     };
     setupFader (expressionFader, kParamExpression, "Expression (swell shoe). Also MIDI CC 11. Double-click: back to full. Right-click: MIDI Learn.");
     setupFader (masterFader, kParamMaster, "Master volume. Double-click: back to the default. Right-click: MIDI Learn.");
-    setupFader (driveFader, kParamDrive, "Drive: the power amp, before the Leslie (off while the Leslie rocker is on LINE). Far left (CLEAN): no saturation at all; then from the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
-    // CLEAN is the stop at the left end of DRIVE (owner, 2026-12-05: no separate button). The two
-    // parameters stay as they were, so projects, automation and MIDI Learn of either keep working.
+    setupFader (driveFader, kParamDrive, "Drive: the tube amplification, before the Leslie (off while the Leslie rocker is on LINE). From the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
+    // There is no CLEAN any more (owner, 2026-12-09): on Internal and External the signal goes from
+    // the power amp into a speaker, so the tubes are always there; LINE is the clean signal. The
+    // "clean" parameter stays registered (old projects and automation open), but does nothing.
+    driveFader.onReset = [this]
     {
-        constexpr float zone = kDriveCleanZone;
-        auto* drv = proc.param (kParamDrive);
-        auto* cln = proc.param (kParamClean);
-        driveFader.zoneEnd = zone;
-        driveFader.getValue = [drv, cln, zone]
-        {
-            if (drv == nullptr || cln == nullptr) return 0.0f;
-            return cln->getValue() > 0.5f ? 0.0f : zone + (1.0f - zone) * drv->getNormalizedValue();
-        };
-        driveFader.setValue = [drv, cln, zone] (float v)
-        {
-            if (drv == nullptr || cln == nullptr) return;
-            const bool clean = v < zone * 0.5f;
-            if (clean != (cln->getValue() > 0.5f)) cln->setValueNotifyingHost (clean ? 1.0f : 0.0f);
-            const float d = clean ? 0.0f : yup::jlimit (0.0f, 1.0f, (v - zone) / (1.0f - zone));
-            if (std::abs (d - drv->getNormalizedValue()) > 1.0e-6f) drv->setValueNotifyingHost (drv->convertToDenormalizedValue (d));
-        };
-        driveFader.onGesture = [drv, cln] (bool begin)
-        {
-            for (auto* q : { drv, cln })
-                if (q != nullptr) { if (begin) q->beginChangeGesture(); else q->endChangeGesture(); }
-        };
-        driveFader.onReset = [this]
-        {
-            if (driveFader.isDisabled()) return;
-            proc.setPlain (kParamClean, 0.0f); proc.setPlain (kParamDrive, 0.0f); driveFader.repaint();
-        };
-        // a line output has no Drive (owner, 2026-12-09): with the Leslie rocker on LINE the fader rests
-        driveFader.isDisabled = [this] { return (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine; };
-    }
+        if (driveFader.isDisabled()) return;
+        proc.setPlain (kParamDrive, 0.0f); driveFader.repaint();
+    };
+    // a line output has no Drive (owner, 2026-12-09): with the Leslie rocker on LINE the fader rests
+    driveFader.isDisabled = [this] { return (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine; };
 
     bubble.setVisible (false);
     addChildComponent (bubble);
@@ -1677,7 +1645,7 @@ void LowreyAudioProcessorEditor::layout()
     lcdArea = box;
     display.setBounds (lcdArea.enlarged (3.0f));
 
-    // brand bar: size, glide switch, expression, drive (with its CLEAN stop), master
+    // brand bar: size, glide switch, expression, drive, master
     auto bar = brandArea.reduced (2.0f, 4.0f);
     bar.removeFromLeft (240);
     auto right = bar.removeFromRight (780);
@@ -1896,7 +1864,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     skin::drawEngraved (g, "SSO-25", { brand.getX() + 6.0f, brand.getY(), 150.0f, brand.getHeight() }, skin::sans (20.0f), yup::Justification::centerLeft, 0.42f);
     skin::drawEngraved (g, "derickgtwk", { brand.getX() + 139.0f, brand.getY() + 2.0f, 130.0f, brand.getHeight() }, skin::sans (10.0f, false), yup::Justification::centerLeft, 0.35f);
     skin::drawEngraved (g, "EXPRESSION", expressionLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
-    skin::drawEngraved (g, "CLEAN | DRIVE", driveLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
+    skin::drawEngraved (g, "DRIVE", driveLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
     skin::drawEngraved (g, "MASTER", masterLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
 
     const auto* metal = haveTextures ? &metalImage : nullptr;

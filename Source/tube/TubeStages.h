@@ -421,7 +421,13 @@ public:
     static constexpr float  kCeiling   = 1.0f / 1.3f;
     static constexpr float  kSag       = 0.08f;
 
-    struct Model { const char* name; float headroom; std::vector<float> v; float range = 1.0f, scaleIn = 1.0f; };
+    // v: the static closed-loop curve (mid band, for tests and analysis); st: the open-loop
+    // push-pull pair, grid swing -> output (raw units, odd, so kept for g >= 0), with its slope.
+    struct Model
+    {
+        const char* name; float headroom; std::vector<float> v; float range = 1.0f, scaleIn = 1.0f;
+        std::vector<float> st, dst; float gScale = 1.0f, stMax = 1.0f, A = 1.0f, outScale = 1.0f;
+    };
 
     // All the power tubes, index 0 = 7591 (default). Built once, on first use (about 5 ms each).
     static const Model* models()
@@ -459,6 +465,7 @@ public:
 
 private:
     static constexpr int kTable = 4096;
+    static constexpr double kStageMax = 6.0;   // grid swing covered by the open-loop table
 
     // grid swing g -> output of the push-pull pair (open loop, raw units), cut-off c below the bias
     static double grid (double g)
@@ -497,24 +504,113 @@ private:
         for (int i = 0; i < kTable; ++i)
             table[(size_t) i] = (float) (K * solve ((double) range * i / (kTable - 1)));
         out.scaleIn = (float) (1.0 / (K * gain0));             // unity gain for small signals
+        // the open-loop pair for the frequency-dependent loop (Stage): beyond kStageMax the grid
+        // has clamped and the output no longer moves
+        out.st.assign (kTable, 0.0f); out.dst.assign (kTable, 0.0f);
+        out.gScale = (float) ((kTable - 1) / kStageMax);
+        for (int i = 0; i < kTable; ++i) out.st[(size_t) i] = (float) stage (kStageMax * i / (kTable - 1), c);
+        for (int i = 0; i + 1 < kTable; ++i) out.dst[(size_t) i] = (out.st[(size_t) i + 1] - out.st[(size_t) i]) * out.gScale;
+        out.dst[kTable - 1] = 0.0f;
+        out.stMax = out.st[kTable - 1];
+        out.A = (float) A;
+        out.outScale = (float) K;
         return out;
     }
 
-    // the push-pull pair with the supply sag (at the oversampled rate)
+    // The whole amplifier as a feedback loop with its frequency response, run at the oversampled
+    // rate (2026-12-09; owner: with the amp on there should be character that is not distortion,
+    // how bass, middle and treble react, as the Lowrey circuit makes them). Until then it was one
+    // static curve, the same at every frequency. From the DSO Dwg. 7A:
+    //  - voltage amplifier: its plate (220K, with the 12AX7's degenerated rp about 200K) carries
+    //    150 pF + 12K to ground: a step from 5.1 kHz down to 88 kHz (-25 dB) in the open loop, so
+    //    the feedback has less to correct with in the treble (loop gain ~10 in the middle, ~5 at
+    //    10 kHz, ~3 at 20 kHz);
+    //  - the .047 coupling capacitors into 150K + the bias divider: 20 Hz;
+    //  - the output transformer's primary inductance: not printed; taken as 20 Hz (my estimate:
+    //    about 50 H against the 6.6k load and the pentodes' plate resistance; 30 H would give 30 Hz
+    //    and a deep bass that breaks up much sooner);
+    //  - feedback from the secondary, so all of it is inside the loop.
+    // For a small signal the closed loop stays within about 0.5 dB from 25 Hz to 15 kHz (with 4x
+    // oversampling; without it the treble comes down a little sooner: -1.2 dB at 15 kHz) and rises
+    // a few dB below 10 Hz, as such amps do. But the deep bass and the treble distort earlier and
+    // with more harmonics than the middle, because there the feedback is weaker: at 0.7 of the
+    // ceiling the 3rd harmonic is about -37 dB at 200 Hz-1 kHz, -24 dB at 33 Hz, -28 dB at 6 kHz.
+    // With the output transformer's high-pass after the clipping, a hard-driven low note can poke
+    // a little over the static ceiling (the flat top tilts), as on the real amp. The loop is
+    // solved exactly each sample (no delay in the feedback): the filters are trapezoidal one-poles,
+    // whose present output is a straight line of the input, so the grid g solves
+    // g + k * pair (g) = q, found by Newton's method on the tabled pair.
     struct Stage
     {
         using Model = PowerAmp::Model;
+        static constexpr double kLagHz = 5100.0, kLeadHz = 88000.0, kCouplingHz = 20.0, kTransformerHz = 20.0;
         const Model* model = nullptr;
         float sag = 0.0f, cSagDown = 1.0f, cSagUp = 1.0f;
-        void setRate (double fs) { cSagDown = tauCoef (0.010, fs); cSagUp = tauCoef (0.200, fs); }
-        void reset() { sag = 0.0f; }
-        inline float operator() (float v) noexcept
+        float g1 = 0.0f, g2 = 0.0f, g3 = 0.0f, r = (float) (kLagHz / kLeadHz);
+        float s1 = 0.0f, s2 = 0.0f, s3 = 0.0f, gPrev = 0.0f;
+        static float tptG (double fc, double fs)
         {
-            const float s = (1.0f - kSag * sag) * model->headroom;
-            const float y = s * curve (v / s, *model);
-            const float e = std::abs (y) * (1.0f / (kCeiling * model->headroom));
+            const double G = std::tan (3.14159265358979 * std::fmin (fc, 0.49 * fs) / fs);
+            return (float) (G / (1.0 + G));
+        }
+        void setRate (double fs)
+        {
+            cSagDown = tauCoef (0.010, fs); cSagUp = tauCoef (0.200, fs);
+            g1 = tptG (kLagHz, fs); g2 = tptG (kCouplingHz, fs); g3 = tptG (kTransformerHz, fs);
+        }
+        void reset() { sag = 0.0f; s1 = s2 = s3 = gPrev = 0.0f; }
+
+        // the pair (with the sag's scale sc) and its slope
+        inline float pair (float g, float sc, float& slope) const noexcept
+        {
+            const float u = std::abs (g) / sc;
+            const float f = u * model->gScale;
+            if (f >= (float) (kTable - 1)) { slope = 0.0f; return std::copysign (sc * model->stMax, g); }
+            const int i = (int) f;
+            const float t = f - (float) i;
+            slope = model->dst[(size_t) i];
+            return std::copysign (sc * (model->st[(size_t) i] + (model->st[(size_t) i + 1] - model->st[(size_t) i]) * t), g);
+        }
+
+        inline float operator() (float x) noexcept
+        {
+            const Model& m = *model;
+            const float sc = (1.0f - kSag * sag) * m.headroom;
+            const float xr = x * m.scaleIn;
+            // the parts of each filter's output fixed by its past
+            const float h0 = r + (1.0f - r) * g1, h1 = (1.0f - r) * (1.0f - g1) * s1;
+            const float c0 = 1.0f - g2, o0 = 1.0f - g3;
+            const float a = c0 * h0 * m.A;
+            const float k = a * o0;
+            const float q = a * (xr + o0 * s3) + c0 * (h1 - s2);
+            // solve g + k pair(g) = q (increasing in g), from last sample's grid
+            const float span = k * sc * m.stMax;
+            float lo = q - span, hi = q + span, g = std::fmin (hi, std::fmax (lo, gPrev)), p = 0.0f;
+            for (int it = 0; it < 12; ++it)
+            {
+                float d;
+                p = pair (g, sc, d);
+                const float F = g + k * p - q;
+                if (std::abs (F) < 1.0e-7f * (1.0f + std::abs (q))) break;
+                if (F > 0.0f) hi = g; else lo = g;
+                float gn = g - F / (1.0f + k * d);
+                if (! (gn > lo && gn < hi)) gn = 0.5f * (lo + hi);
+                g = gn;
+            }
+            { float unused; p = pair (g, sc, unused); }
+            gPrev = g;   // next sample starts from here
+            // advance the filters with the solved signals
+            const float y = o0 * (p - s3);
+            const float u1 = m.A * (xr - y);
+            { const float v = (u1 - s1) * g1; const float lp = v + s1; s1 = lp + v; }
+            const float w = h0 * u1 + h1;
+            { const float v = (w - s2) * g2; const float lp = v + s2; s2 = lp + v; }
+            { const float v = (p - s3) * g3; const float lp = v + s3; s3 = lp + v; }
+
+            const float out = y * m.outScale;
+            const float e = std::abs (out) * (1.0f / (kCeiling * m.headroom));
             sag += (e - sag) * (e > sag ? cSagDown : cSagUp);
-            return y;
+            return out;
         }
     };
     Oversampled<Stage> tubes;

@@ -104,7 +104,7 @@ void LowreyAudioProcessor::addParameters()
     add (plain (kParamMaster, "Master Volume", 0.0f, 1.0f, 0.7f), "Global");
     add (plain (kParamTune, "Tuning (cents)", -50.0f, 50.0f, 0.0f), "Global");
     add (choice (kParamMidiLayout, "MIDI Layout", { "Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", "One channel, split at C4" }, 0), "Global");
-    add (choice (kParamClean, "Clean (no saturation)", { "Off", "On" }, 0), "Global");
+    add (choice (kParamClean, "Clean (unused)", { "Off", "On" }, 0), "Global");
     // added in 0.8.0 (once called 1.2.0), after every 1.0/1.1 parameter so none of those changes its place
     add (tab (kLeslieTabs[0], ""), "Leslie");
     // Internal / External / Line (Line added 2026-12-09 as a third value after the two old ones,
@@ -198,7 +198,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
     tube.setPowerTube (powerTube.load());
-    tube.prepare (spec.sampleRate);   // Drive and Clean start where they were, then glide to the parameters
+    tube.prepare (spec.sampleRate);   // Drive starts where it was, then glide to the parameters
     mono.assign ((size_t) yup::jmax (64, spec.maxBlockSize), 0.0f);
     left.assign (mono.size(), 0.0f);
     right.assign (mono.size(), 0.0f);
@@ -228,7 +228,6 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.pedLevel = (int) std::lround (val (ap.pedLevel));
     s.tuneCents = val (ap.tune);
     s.master = val (ap.master);
-    s.clean = on (ap.clean);
     s.driveDb = val (ap.drive);
 }
 
@@ -403,7 +402,6 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
 
     Settings s; buildSettings (s); engine.setSettings (s);
     tube.setDriveDb (s.driveDb);
-    tube.setClean (s.clean);
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
     tube.setPowerTube (powerTube.load());
