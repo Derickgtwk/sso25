@@ -109,7 +109,7 @@ yup::uint32 nowMs() { return yup::Time::getMillisecondCounter(); }
 // ===================================================================================== TabButton
 
 TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGreat)
-    : def (d), rocker (isRocker), effect (isEffect), great (isGreat)
+    : def (d), rocker (isRocker || isAccompTab (d.id)), effect (isEffect), great (isGreat)
 {
     setTitle (tabName (d));
     setPaintMargin (3.0f, 3.0f, 3.0f, 6.0f); // room for the soft shadows
@@ -133,7 +133,6 @@ int TabButton::modeForState (int state) const
     if (rocker && threeWay) return yup::jlimit (0, 2, state);
     if (rocker) return state > 0 ? 1 : 0;
     const bool two = *def.up != 0;
-    if (isAccompTab (def.id)) return state == 0 ? -1 : state - 1;
     if (two) return state > 0 ? 1 : 0;
     return state > 0 ? 2 : -1;
 }
@@ -407,14 +406,29 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     if (threeWay)
     {
         // three positions: the three words, top / middle / bottom, the engaged one in full ink
-        // (state 1, 2, 3); no name, the group's engraving says LESLIE
+        // (state 1, 2, 3). LESLIE: no name, the group's engraving says it. Accomp 8' sits among
+        // the stop tabs, so its name and foot are printed between SOFT and OFF.
+        const bool accomp = isAccompTab (def.id);
         const float fsWord = 7.2f;
         const auto wf = skin::sans (fsWord);
         const float hW = fsWord + 3.0f;
         const R top (area.getX(), area.getY() + face.getHeight() * 0.06f, area.getWidth(), hW);
-        const R middle (area.getX(), face.getCenterY() - hW * 0.5f, area.getWidth(), hW);
+        const R middle (area.getX(), face.getCenterY() - hW * 0.5f + (accomp ? face.getHeight() * 0.12f : 0.0f), area.getWidth(), hW);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.07f - hW, area.getWidth(), hW);
-        const char* words[3] = { def.up, def.dn, kLeslieLineLabel };
+        if (accomp)
+        {
+            const float fs = 7.6f, lineH = fs + 1.6f;
+            const auto nf = skin::sans (fs);
+            // above the pivot, clear of the line where the two halves meet
+            float y = yup::jmax (top.getBottom(), face.getCenterY() - 2.0f - 2.0f * lineH);
+            g.setFillColor (ink);
+            for (auto l : { yup::String (def.name).toUpperCase(), yup::String (def.foot) })
+            {
+                skin::text (g, l, nf, { area.getX(), y, area.getWidth(), lineH }, C, 0.04f);
+                y += lineH;
+            }
+        }
+        const char* words[3] = { def.up, accomp ? "Off" : def.dn, accomp ? def.dn : kLeslieLineLabel };
         const R where[3] = { top, middle, bottom };
         for (int i = 0; i < 3; ++i)
         {
@@ -1448,9 +1462,21 @@ void LowreyAudioProcessorEditor::buildTabs()
 
         if (isAccompTab (d.id))
         {
-            t->getState = [this, id] { return (int) std::lround (proc.getPlain (id)); };
-            t->onPress  = [this, id] { proc.setPlain (id, (float) (((int) std::lround (proc.getPlain (id)) + 1) % 3)); };
-            t->hint = "Accomp 8': click cycles Off, Soft, Med.";
+            // a three-position rocker (owner, 2026-12-09), like LESLIE: SOFT with the upper end in,
+            // OFF level in the middle, MED. with the lower end in. The parameter keeps its values
+            // (0 Off, 1 Soft, 2 Med.); only the drawing maps them to the rocker's positions.
+            raw->threeWay = true;
+            t->getState = [this, id]
+            {
+                const int a = yup::jlimit (0, 2, (int) std::lround (proc.getPlain (id)));
+                return a == 1 ? 0 : (a == 0 ? 1 : 2);
+            };
+            t->onPress = [this, id, raw]
+            {
+                const float y = raw->pressY();
+                proc.setPlain (id, y < 1.0f / 3.0f ? 1.0f : (y < 2.0f / 3.0f ? 0.0f : 2.0f));
+            };
+            t->hint = "Accomp 8': click the top, middle or bottom of the rocker. Top: Soft. Middle: Off. Bottom: Med.";
         }
         else if (pedalLevel >= 0)
         {
@@ -1564,7 +1590,7 @@ void LowreyAudioProcessorEditor::layout()
     using namespace dims;
 
     for (auto* s : { &swell, &effects, &great })
-        for (auto& g : s->groups) for (auto* t : g.tabs) t->setSize (yup::Size<float> (stopW, stopH));
+        for (auto& g : s->groups) for (auto* t : g.tabs) t->setSize (yup::Size<float> (stopW, t->isRocker() ? rockH : stopH));
     for (auto* s : { &vibGlide, &controls })
         for (auto& g : s->groups) for (auto* t : g.tabs) t->setSize (yup::Size<float> (rockW, rockH));
 
@@ -1607,10 +1633,12 @@ void LowreyAudioProcessorEditor::layout()
         for (auto& g : s.groups)
         {
             const float gw = groupWidth (g);
-            const float th = g.tabs.front()->getHeight();
+            float th = 0;
+            for (auto* t : g.tabs) th = yup::jmax (th, t->getHeight());
             g.rail = { x, railY, gw, railPadTop + th + railPadBottom };
             float tx = x + railPadX;
-            for (auto* t : g.tabs) { t->setTopLeft ({ tx, railY + railPadTop }); tx += t->getWidth() + railGap; }
+            // a rocker among the stop tabs (Accomp 8') is shorter: it sits in the middle of the rail
+            for (auto* t : g.tabs) { t->setTopLeft ({ tx, railY + railPadTop + std::round ((th - t->getHeight()) * 0.5f) }); tx += t->getWidth() + railGap; }
             x += gw + gap;
         }
     };

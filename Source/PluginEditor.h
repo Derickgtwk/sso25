@@ -16,7 +16,7 @@ class TabButton : public yup::Component
 public:
     TabButton (const lowrey::TabDef& d, bool isRocker, bool isEffect, bool isGreat);
 
-    std::function<int()> getState;         // 0 = up / off, 1 = down / on, 2 = second "on" state (Accomp Med.)
+    std::function<int()> getState;         // 0 = up / off, 1 = down / on, three-position rockers: see threeWay
     std::function<void()> onPress;
     std::function<void (bool)> setOn;      // plain two-state tabs only: lets a sweep set them
     std::function<void (const yup::MouseEvent&)> onDrag;
@@ -36,7 +36,7 @@ public:
     void jumpToState();
 
     bool isRocker() const noexcept { return rocker; }
-    // A three-position rocker (LESLIE: Internal / External / Line): states 0, 1, 2 rest upper end
+    // A three-position rocker (LESLIE: Internal / External / Line; Accomp 8': Soft / Off / Med.): states 0, 1, 2 rest upper end
     // in, level, lower end in. A press picks the position by where it lands (upper, middle or
     // lower third of the tablet); pressY() is that place, 0 top .. 1 bottom.
     bool threeWay = false;
