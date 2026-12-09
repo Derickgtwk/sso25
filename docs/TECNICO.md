@@ -135,7 +135,7 @@ com o novo.
   saturam com qualquer pré-amp. Conferência: a 300B do modelo dá H2 -25/H3 -32 dB a 300 V/-61 V/2400
   Ω, o datasheet -26/-37. Potência: 7591 (padrão, bit a bit), 6L6GC, KT88 (folhas GEC/M-O Valve), no mesmo
   push-pull com a mesma realimentação; muda o corte em relação à polarização (crossover) e a folga
-  (raiz da potência push-pull contra os 36 W da 7591: 6L6GC ~2 dB depois, KT88 ~4,4 dB depois).
+  (raiz da potência push-pull da folha contra os 45 W da folha da 7591, dono 2026-12-09; os 36 W do manual são a 7591 no B+ do órgão: 6L6GC ~0,9 dB depois, KT88 ~3,5 dB depois).
   Só ficam as de mais folga que a 7591 (dono, 2026-12-09): EL34, 6V6GT e KT66 soavam quase iguais
   à 7591 ou saturavam junto ou antes dela (10% de distorção: 6V6GT -2,3 dB, KT66 +1,3, 7591 e EL34
   +2,0, 6L6GC +3,8, KT88 +6,3) e saíram; presets e projetos que as salvaram abrem com a 7591.
