@@ -115,8 +115,11 @@ com o novo.
 - Escolha de válvulas (dono, 2026-12-08), no menu do botão direito do painel (Sound), salva no
   projeto por nome (preampTube, powerTube; projeto antigo abre com as do órgão), fora dos presets.
   O Drive mantém o curso; a válvula muda só o caráter (nível compensado). Troca com áudio rodando
-  cruza em 10 ms. Pré-amp: 12AX7 (padrão, o modelo tanh de antes, bit a bit), 5751, 12AT7,
-  12AY7, 12AU7, 6SN7 (datasheet Tung-Sol do dono) e 300B (datasheet Western Electric do dono):
+  cruza em 10 ms. Pré-amp: 12AX7 (padrão, o modelo tanh de antes, bit a bit), 12AT7,
+  6SN7 (datasheet Tung-Sol do dono) e 300B (datasheet Western Electric do dono). Só essas quatro
+  (dono, 2026-12-09): 5751, 12AY7 e 12AU7 saíram por soarem parecidas demais com 300B, 6SN7 e
+  12AT7; preset ou projeto que tenha salvo uma delas abre com essa vizinha mais próxima
+  (5751→300B, 12AY7→6SN7, 12AU7→12AT7). Modelo:
   estágio de catodo comum resolvido pela lei 3/2 com µ e ponto de operação do datasheet, carga de
   100K (300B: 5K, 400 V). Mesmo headroom da 12AX7 (pedido do dono, 2026-12-08): a grade de cada
   uma é escalada para que uma senoide chegue a 10% de THD (-20 dB) no mesmo nível que pela 12AX7

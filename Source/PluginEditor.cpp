@@ -1131,8 +1131,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     using lowrey::tube::TubeAmp;
     struct TubeNote { const char* name; const char* note; };
     static constexpr TubeNote preNotes[] = {
-        { "12AX7", "the organ's, default" }, { "5751", "more 2nd harmonic" }, { "12AT7", "harder attack" },
-        { "12AY7", "clean, then a firm bend" }, { "12AU7", "clean, then bites, little 2nd" }, { "6SN7", "round, little 2nd" },
+        { "12AX7", "the organ's, default" }, { "12AT7", "harder attack" }, { "6SN7", "round, little 2nd" },
         { "300B", "warm, the most 2nd harmonic" } };
     static constexpr TubeNote powNotes[] = {
         { "7591", "the organ's, default" }, { "6L6GC", "about 2 dB more headroom" }, { "EL34", "near class B, more crossover" },
