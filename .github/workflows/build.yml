@@ -140,6 +140,16 @@ jobs:
           ldd "$SSO25_DEST/Standalone/SSO-25"
           ! ldd "$SSO25_DEST/Standalone/SSO-25" | grep -q 'not found'
 
+      # The app must open and keep running (no sound card on the runner: it opens without audio)
+      - name: Standalone starts
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get install -y xvfb > /dev/null
+          set +e
+          timeout 10 xvfb-run -a "$SSO25_DEST/Standalone/SSO-25"; rc=$?
+          echo "exit code $rc (124 = still running after 10 s)"
+          [[ $rc == 124 ]]
+
       # Load the packaged VST3 the way a DAW does, and play it (Windows and Linux)
       - name: Plugin load test
         if: matrix.name != 'macos'
