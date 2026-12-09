@@ -122,6 +122,10 @@ inline constexpr TabDef kLeslieTabs[] = {
 };
 inline constexpr const char* kParamLeslieTrem = "leslie_trem";
 inline constexpr const char* kParamLeslieExt  = "leslie_ext";
+// leslie_ext is a three-way rocker (2026-12-09): its two printed words (above) and a third value,
+// LINE: each manual on its own output, dry (no Leslie, no Drive).
+inline constexpr const char* kLeslieLineLabel = "Line";
+inline constexpr int kLeslieInternal = 0, kLeslieExternal = 1, kLeslieLine = 2;
 
 inline constexpr int kNumSwellTabs  = (int) (sizeof (kSwellTabs)  / sizeof (TabDef));
 inline constexpr int kNumEffectTabs = (int) (sizeof (kEffectTabs) / sizeof (TabDef));

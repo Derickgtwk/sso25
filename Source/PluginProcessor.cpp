@@ -14,9 +14,28 @@ yup::String prettyName (const TabDef& t)
     return n;
 }
 
+// Two stereo outputs (owner, 2026-12-09): the main one carries the whole organ, as always; the
+// second one is only used when the Leslie rocker is on LINE: then the main output carries the Swell
+// and the second one the Great, each with the pedal (a multi-output instrument, like a drum
+// plugin's: one organ, computed once, two buses). Outside LINE the second output is silent.
 yup::AudioBusLayout makeBusLayout()
 {
-    return yup::AudioBusLayout ({}, { yup::AudioBus ("Output", yup::AudioBus::Type::Audio, yup::AudioBus::Direction::Output, 2) });
+    using B = yup::AudioBus;
+    return yup::AudioBusLayout ({}, { B ("Main / Swell", B::Type::Audio, B::Direction::Output, 2),
+                                      B ("Great (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, true) });
+}
+
+// Writes 'l' and 'r' to the channels of an output bus (left to the even ones, right to the odd).
+// A bus the host left without buffers is skipped.
+void writeBus (const yup::AudioBusBufferView<float>& bus, int pos, const float* l, const float* r, int n)
+{
+    for (int c = 0; c < bus.getNumChannels(); ++c)
+        if (auto* d = bus.getWritePointer (c))
+        {
+            const float* src = (c % 2) == 0 ? l : r;
+            if (src != nullptr) std::memcpy (d + pos, src, sizeof (float) * (size_t) n);
+            else                std::memset (d + pos, 0, sizeof (float) * (size_t) n);
+        }
 }
 } // namespace
 
@@ -88,7 +107,9 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamClean, "Clean (no saturation)", { "Off", "On" }, 0), "Global");
     // added in 0.8.0 (once called 1.2.0), after every 1.0/1.1 parameter so none of those changes its place
     add (tab (kLeslieTabs[0], ""), "Leslie");
-    add (choice (kParamLeslieExt, prettyName (kLeslieTabs[1]), { kLeslieTabs[1].up, kLeslieTabs[1].dn }, 1), "Leslie");
+    // Internal / External / Line (Line added 2026-12-09 as a third value after the two old ones,
+    // so a project or preset saved with Internal (0) or External (1) opens as it was)
+    add (choice (kParamLeslieExt, "Leslie (Internal/External/Line)", { kLeslieTabs[1].up, kLeslieTabs[1].dn, kLeslieLineLabel }, 1), "Leslie");
     add (plain (kParamDrive, "Power Amp Drive (dB)", 0.0f, 24.0f, 0.0f), "Global");
 }
 
@@ -181,7 +202,8 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     mono.assign ((size_t) yup::jmax (64, spec.maxBlockSize), 0.0f);
     left.assign (mono.size(), 0.0f);
     right.assign (mono.size(), 0.0f);
-    leslie.setInternal (! on (ap.leslieExt));
+    lineGreat.assign (mono.size(), 0.0f);
+    leslie.setInternal (leslieMode() == kLeslieInternal);
     leslie.setFast (on (ap.leslieTrem));
     leslie.prepare (spec.sampleRate);
     Settings s; buildSettings (s); engine.setSettings (s);
@@ -385,7 +407,9 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
     tube.setPowerTube (powerTube.load());
-    leslie.setInternal (! on (ap.leslieExt));
+    const int mode = leslieMode();
+    const bool line = mode == kLeslieLine;
+    leslie.setInternal (mode == kLeslieInternal);
     leslie.setFast (on (ap.leslieTrem));
 
     const int layout = on (ap.midiLayout) ? 1 : 0;
@@ -407,6 +431,14 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     };
     applyControls();
 
+    // The outputs: the main bus and, in Line mode, the Great's. Without a second bus from the host
+    // (or one without buffers) Line plays both manuals on the main output, so nothing goes missing.
+    static const yup::AudioBusBufferView<float> noBus;
+    const bool haveBuses = ! context.outputs.empty();
+    const auto& mainBus  = haveBuses ? context.outputs[0] : noBus;
+    const auto& greatBus = context.outputs.size() > 1 ? context.outputs[1] : noBus;
+    const bool greatOut = greatBus.getWritePointer (0) != nullptr;
+
     // Render up to sample 'end' in pieces that fit the mono buffer (nothing is allocated here).
     int pos = 0;
     auto renderTo = [&] (int end)
@@ -414,11 +446,28 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
         while (pos < end)
         {
             const int n = yup::jmin (end - pos, (int) mono.size());
-            engine.render (mono.data(), n, tube);   // the organ, with the tube stages at their places
-            // the built-in rotating speaker (Leslie Int.); on External it passes the organ through
-            leslie.process (mono.data(), left.data(), right.data(), n);
-            for (int c = 0; c < buffer.getNumChannels(); ++c)
-                buffer.copyFrom (c, pos, (c % 2) == 0 ? left.data() : right.data(), n);
+            if (! line)
+            {
+                engine.render (mono.data(), n, tube);   // the organ, with the tube stages at their places
+                // the built-in rotating speaker (Leslie Int.); on External it passes the organ through
+                leslie.process (mono.data(), left.data(), right.data(), n);
+                if (haveBuses) { writeBus (mainBus, pos, left.data(), right.data(), n); writeBus (greatBus, pos, nullptr, nullptr, n); }
+                else
+                    for (int c = 0; c < buffer.getNumChannels(); ++c)
+                        buffer.copyFrom (c, pos, (c % 2) == 0 ? left.data() : right.data(), n);
+            }
+            else
+            {
+                // Line: the Swell (with the pedal) in mono, the Great (with the pedal) in lineGreat;
+                // no Drive and no Leslie on a line output
+                engine.render (mono.data(), n, tube, lineGreat.data());
+                if (greatOut) writeBus (greatBus, pos, lineGreat.data(), lineGreat.data(), n);
+                else for (int i = 0; i < n; ++i) mono[(size_t) i] += lineGreat[(size_t) i];
+                if (haveBuses) writeBus (mainBus, pos, mono.data(), mono.data(), n);
+                else
+                    for (int c = 0; c < buffer.getNumChannels(); ++c)
+                        buffer.copyFrom (c, pos, mono.data(), n);
+            }
             pos += n;
         }
     };
@@ -438,7 +487,11 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
 void LowreyAudioProcessor::processBlockBypassed (yup::AudioProcessContext<float>& context)
 {
     processBlock (context);
-    context.audio.clear();
+    // every bus the host gave buffers to (an inactive one may have none)
+    for (auto& bus : context.outputs)
+        for (int c = 0; c < bus.getNumChannels(); ++c)
+            if (auto* d = bus.getWritePointer (c)) std::memset (d, 0, sizeof (float) * (size_t) context.audio.getNumSamples());
+    if (context.outputs.empty()) context.audio.clear();
 }
 
 // ------------------------------------------------------------------------- presets

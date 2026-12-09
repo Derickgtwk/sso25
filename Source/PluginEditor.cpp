@@ -120,6 +120,7 @@ TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGrea
 void TabButton::mouseDown (const yup::MouseEvent& e)
 {
     menuClick = isMenuClick (e);
+    lastPressY = getHeight() > 0.0f ? yup::jlimit (0.0f, 1.0f, e.getPosition().getY() / getHeight()) : 0.5f;
     if (menuClick) { if (onMenu) onMenu(); }
     else if (onPress) onPress();
 }
@@ -129,6 +130,7 @@ void TabButton::mouseDown (const yup::MouseEvent& e)
 // middle). Rockers: 0 upper end in, 1 lower end in.
 int TabButton::modeForState (int state) const
 {
+    if (rocker && threeWay) return yup::jlimit (0, 2, state);
     if (rocker) return state > 0 ? 1 : 0;
     const bool two = *def.up != 0;
     if (isAccompTab (def.id)) return state == 0 ? -1 : state - 1;
@@ -201,7 +203,8 @@ void TabButton::paint (yup::Graphics& g)
     const float t = progress * progress * (3.0f - 2.0f * progress);
     if (rocker)
     {
-        const float pos = fromMode + ((float) shownMode - (float) fromMode) * t;
+        float pos = fromMode + ((float) shownMode - (float) fromMode) * t;
+        if (threeWay) pos *= 0.5f;   // modes 0, 1, 2 -> upper in, level, lower in
         paintRocker (g, pos);
         return;
     }
@@ -300,12 +303,16 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
     const float r = w * 0.11f;
     const auto c = look.base;
     const auto shade = skin::darker (c, 1.2f);
-    const float u = 1.0f - pos; // how far the upper end is in
+    // how far each end is in: a two-way rocker always has one of them in; a three-way one rests
+    // level in its middle position (both ends out by the same amount)
+    const float ua = threeWay ? yup::jmax (0.0f, 1.0f - 2.0f * pos) : 1.0f - pos;
+    const float la = threeWay ? yup::jmax (0.0f, 2.0f * pos - 1.0f) : pos;
+    const float u = 0.5f + 0.5f * (ua - la); // where the tablet leans: 1 upper end in, 0 lower end in
     const R full (1.0f, 1.5f, w - 2.0f, h - 5.0f);
 
     const float inset = w * 0.055f, sink = h * 0.035f, edge = yup::jmax (2.5f, h * 0.035f);
-    const R face = skin::edges (full.getX(), full.getY() + sink * u, full.getRight(), full.getBottom() - sink * (1.0f - u));
-    const auto shape = tabletPath (face, r, inset * u, inset * (1.0f - u));
+    const R face = skin::edges (full.getX(), full.getY() + sink * ua, full.getRight(), full.getBottom() - sink * la);
+    const auto shape = tabletPath (face, r, inset * ua, inset * la);
 
     // the end that stands out casts its shadow down onto the rail
     skin::softShadow (g, shape, 0.0f, 2.0f + 1.2f * u, 2.6f, 0.26f + 0.12f * u);
@@ -320,16 +327,16 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         const float mid = face.getCenterY();
 
         // the pressed half falls into the shadow inside the console
-        if (u > 0.001f)
+        if (ua > 0.001f)
         {
             const float to = mid + face.getHeight() * 0.04f;
-            g.setFillColorGradient (skin::vgrad (shade.withAlpha (0.62f * u), face.getY(), shade.withAlpha (0.0f), to));
+            g.setFillColorGradient (skin::vgrad (shade.withAlpha (0.62f * ua), face.getY(), shade.withAlpha (0.0f), to));
             g.fillRect (skin::edges (face.getX(), face.getY(), face.getRight(), to));
         }
-        if (u < 0.999f)
+        if (la > 0.001f)
         {
             const float from = mid - face.getHeight() * 0.04f;
-            g.setFillColorGradient (skin::vgrad (shade.withAlpha (0.0f), from, shade.withAlpha (0.62f * (1.0f - u)), face.getBottom()));
+            g.setFillColorGradient (skin::vgrad (shade.withAlpha (0.0f), from, shade.withAlpha (0.62f * la), face.getBottom()));
             g.fillRect (skin::edges (face.getX(), from, face.getRight(), face.getBottom()));
         }
 
@@ -344,8 +351,9 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         g.fillRect ({ face.getX(), mid - 1.5f, face.getWidth(), 1.5f });
 
         // lower end out (upper in): its underside in shade, with a thin glint where it turns
-        if (u > 0.001f)
+        if (ua > 0.001f)
         {
+            const float u = ua;
             const float ly = face.getBottom() - edge;
             g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 2.5f, yup::Colors::white.withAlpha ((0.10f + 0.30f * look.gloss) * u), ly));
             g.fillRect ({ face.getX(), ly - 2.5f, face.getWidth(), 2.5f });
@@ -356,9 +364,9 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
             g.strokeLine (face.getX() + inset + r, face.getY() + 0.6f, face.getRight() - inset - r, face.getY() + 0.6f);
         }
         // upper end out (lower in): the top of the tablet faces the light, a bright rim of plastic
-        if (u < 0.999f)
+        if (la > 0.001f)
         {
-            const float v = 1.0f - u;
+            const float v = la;
             g.setFillColorGradient (skin::vgrad (skin::brighter (c, 0.35f).withAlpha (0.95f * v), face.getY(),
                                                  skin::brighter (c, 0.10f).withAlpha (0.0f), face.getY() + edge + 1.5f));
             g.fillRect (face.withHeight (edge + 1.5f));
@@ -384,7 +392,7 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
     const float sy = face.getHeight() / full.getHeight();
     const float sx = (face.getWidth() - 1.2f * inset) / face.getWidth();
     g.addTransform (yup::AffineTransform::scaling (sx, sy, face.getCenterX(), face.getY() + (face.getBottom() - face.getY()) * u));
-    paintLabel (g, full, u >= 0.5f ? 1 : 2);
+    paintLabel (g, full, threeWay ? (pos < 0.25f ? 1 : (pos > 0.75f ? 3 : 2)) : (u >= 0.5f ? 1 : 2));
 }
 
 // Printed lettering. For tabs that rock, state 1 = upper word engaged, 2 = lower word engaged.
@@ -395,6 +403,26 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     const bool two = *def.up != 0;
     const auto area = face.reduced (2.5f, 0.0f);
     const auto C = yup::Justification::center;
+
+    if (threeWay)
+    {
+        // three positions: the three words, top / middle / bottom, the engaged one in full ink
+        // (state 1, 2, 3); no name, the group's engraving says LESLIE
+        const float fsWord = 7.2f;
+        const auto wf = skin::sans (fsWord);
+        const float hW = fsWord + 3.0f;
+        const R top (area.getX(), area.getY() + face.getHeight() * 0.06f, area.getWidth(), hW);
+        const R middle (area.getX(), face.getCenterY() - hW * 0.5f, area.getWidth(), hW);
+        const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.07f - hW, area.getWidth(), hW);
+        const char* words[3] = { def.up, def.dn, kLeslieLineLabel };
+        const R where[3] = { top, middle, bottom };
+        for (int i = 0; i < 3; ++i)
+        {
+            g.setFillColor (ink.withAlpha (state == i + 1 ? 1.0f : 0.42f));
+            skin::text (g, yup::String (words[i]).toUpperCase(), wf, where[i], C, 0.06f);
+        }
+        return;
+    }
 
     if (two && ! rocker)
     {
@@ -663,6 +691,7 @@ float Fader::valueAt (float x) const
 void Fader::mouseDown (const yup::MouseEvent& e)
 {
     if (isMenuClick (e)) { if (onMenu) onMenu(); return; }
+    if (isDisabled && isDisabled()) return;
     dragging = true;
     if (onGesture) onGesture (true);
     if (setValue) setValue (valueAt (e.getPosition().getX()));
@@ -686,6 +715,7 @@ void Fader::mouseUp (const yup::MouseEvent&)
 bool Fader::mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel)
 {
     if (getValue == nullptr || setValue == nullptr) return false;
+    if (isDisabled && isDisabled()) return false;
     const float d = wheel.getDeltaY() != 0.0f ? wheel.getDeltaY() : wheel.getDeltaX();
     setValue (yup::jlimit (0.0f, 1.0f, getValue() + d * 0.05f));
     repaint();
@@ -699,7 +729,11 @@ void Fader::paint (yup::Graphics& g)
     const float cy = b.getCenterY();
     const float x0 = 6.0f, x1 = b.getWidth() - 6.0f;
     lastDrawn = getValue ? getValue() : 0.0f;
+    lastDisabled = isDisabled && isDisabled();
     const float pos = x0 + (x1 - x0) * lastDrawn;
+    // disabled (DRIVE while the Leslie rocker is on LINE): the whole fader faded into the wood
+    auto fade = g.saveState();
+    if (lastDisabled) g.setOpacity (0.35f);
     const R groove (b.getX(), cy - 3.0f, b.getWidth(), 6.0f);
 
     g.setFillColor (yup::Colors::white.withAlpha (0.25f));
@@ -903,7 +937,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     };
     setupFader (expressionFader, kParamExpression, "Expression (swell shoe). Also MIDI CC 11. Double-click: back to full. Right-click: MIDI Learn.");
     setupFader (masterFader, kParamMaster, "Master volume. Double-click: back to the default. Right-click: MIDI Learn.");
-    setupFader (driveFader, kParamDrive, "Drive: the power amp, before the Leslie. Far left (CLEAN): no saturation at all; then from the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
+    setupFader (driveFader, kParamDrive, "Drive: the power amp, before the Leslie (off while the Leslie rocker is on LINE). Far left (CLEAN): no saturation at all; then from the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
     // CLEAN is the stop at the left end of DRIVE (owner, 2026-12-05: no separate button). The two
     // parameters stay as they were, so projects, automation and MIDI Learn of either keep working.
     {
@@ -929,7 +963,13 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             for (auto* q : { drv, cln })
                 if (q != nullptr) { if (begin) q->beginChangeGesture(); else q->endChangeGesture(); }
         };
-        driveFader.onReset = [this] { proc.setPlain (kParamClean, 0.0f); proc.setPlain (kParamDrive, 0.0f); driveFader.repaint(); };
+        driveFader.onReset = [this]
+        {
+            if (driveFader.isDisabled()) return;
+            proc.setPlain (kParamClean, 0.0f); proc.setPlain (kParamDrive, 0.0f); driveFader.repaint();
+        };
+        // a line output has no Drive (owner, 2026-12-09): with the Leslie rocker on LINE the fader rests
+        driveFader.isDisabled = [this] { return (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine; };
     }
 
     bubble.setVisible (false);
@@ -1452,6 +1492,23 @@ void LowreyAudioProcessorEditor::buildTabs()
                     }
             };
             t->onRelease = [this] { sweep = -1; };
+            if (id == kParamLeslieExt)
+            {
+                // three positions (owner, 2026-12-09): the press picks one by where it lands, and a
+                // sweep across the rockers leaves this one alone
+                raw->threeWay = true;
+                t->getState = [this, id] { return yup::jlimit (0, 2, (int) std::lround (proc.getPlain (id))); };
+                t->setOn = nullptr;
+                t->onPress = [this, id, raw]
+                {
+                    const float y = raw->pressY();
+                    proc.setPlain (id, (float) (y < 1.0f / 3.0f ? kLeslieInternal : (y < 2.0f / 3.0f ? kLeslieExternal : kLeslieLine)));
+                    sweep = -1;
+                };
+                t->hint = "Leslie: click the top, middle or bottom of the rocker. Internal: the organ's own rotating speaker. "
+                          "External: no built-in speaker, for a Leslie of your own. Line: each manual on its own output in the DAW "
+                          "(main output: Swell, second output: Great, the pedal on both), dry: no Leslie and no Drive.";
+            }
 
             if (id.startsWith ("sw_solo") || id.startsWith ("gr_solo"))
                 t->hint = "Solo: no tone of its own. Raises the other tabs of its group by 8 dB.";
@@ -1461,8 +1518,6 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = yup::String ("Switches on: ") + d.sub;
             else if (id == kParamLeslieTrem)
                 t->hint = "Leslie Trem: On runs the fast motor (tremolo), Off the slow one (chorus).";
-            else if (id == kParamLeslieExt)
-                t->hint = "Internal: the organ's own rotating speaker. External: no built-in speaker, for a Leslie of your own.";
         }
         if (t->hint.isNotEmpty())
             t->onHover = [this, raw] (bool in) { hoverChanged (raw, raw->hint, in); };
@@ -1651,7 +1706,9 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         }
         static const char* lv[] = { "Ped Soft", "Ped Med.", "Ped Full" };
         on.add (lv[yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamPedLevel)))]);
-        if (! isOn (kParamLeslieExt)) on.add (isOn (kParamLeslieTrem) ? "Leslie Int. Fast" : "Leslie Int. Slow");
+        const int leslie = (int) std::lround (proc.getPlain (kParamLeslieExt));
+        if (leslie == kLeslieInternal) on.add (isOn (kParamLeslieTrem) ? "Leslie Int. Fast" : "Leslie Int. Slow");
+        else if (leslie == kLeslieLine) on.add ("Line Out");
     }
     return on.isEmpty() ? yup::String ("-") : on.joinIntoString (" . ");
 }
@@ -1775,7 +1832,8 @@ void LowreyAudioProcessorEditor::timerCallback()
     for (auto& t : tabs) t->animate (dt);
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
     for (auto* f : { &expressionFader, &masterFader, &driveFader })
-        if (f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) f->repaint();
+        if ((f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) || (f->isDisabled && f->isDisabled() != f->lastDisabled))
+            f->repaint();
 
     // the help bubble, after the pointer has rested on a control for a moment
     if (hovered != nullptr && (! bubble.isVisible() || bubble.textToShow == noticeText) && nowMs() - hoverSince > 900)

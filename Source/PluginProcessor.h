@@ -155,7 +155,7 @@ private:
     lowrey::Engine engine;                 // the organ
     lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive, Clean)
     lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
-    std::vector<float> mono, left, right;
+    std::vector<float> mono, left, right, lineGreat;
 
     std::vector<yup::AudioParameter::Ptr> paramList;
     std::map<yup::String, int> paramIndexById;
@@ -173,6 +173,7 @@ private:
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }
+    int leslieMode() const noexcept { return yup::jlimit (0, 2, (int) std::lround (val (ap.leslieExt))); }
 
     struct Factory { yup::String name, folder; Registration values; };
     struct Current { yup::String name { "Init" }; int factory = -1; yup::File file; Registration values; };
