@@ -20,13 +20,16 @@ jobs:
         include:
           - os: windows-latest
             name: windows
+            folder: Windows
             zipname: windows-x64
           # Intel runner (the arm64 pool has left jobs unassigned); the build is universal either way
           - os: macos-15-intel
             name: macos
+            folder: macOS
             zipname: macos
           - os: ubuntu-22.04
             name: linux
+            folder: Linux
             zipname: linux-x64
     runs-on: ${{ matrix.os }}
     steps:
@@ -58,8 +61,8 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          targets=(sso25_vst3_plugin sso25_clap_plugin EngineTest)
-          [[ "${{ matrix.name }}" != macos ]] && targets+=(Vst3Host ClapHost)
+          targets=(sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin EngineTest)
+          if [[ "${{ matrix.name }}" == macos ]]; then targets+=(sso25_au_plugin); else targets+=(Vst3Host ClapHost); fi
           cmake --build build --config Release --parallel --target "${targets[@]}"
 
       - name: Engine test
@@ -68,7 +71,10 @@ jobs:
           exe=$(find build -path '*/_deps' -prune -o \( -name EngineTest -o -name EngineTest.exe \) -type f -print | head -1)
           mkdir -p enginetest && "$exe" enginetest
 
-      - name: Package VST3 and CLAP
+      # The zip opens on SSO-25-<version>/<system>/<format>: VST3, CLAP, AU (Mac) and Standalone,
+      # each in its own folder, with a LEIA-ME on top and one in the system folder. The "package"
+      # job below puts the three systems and the source code together in one zip.
+      - name: Package
         shell: bash
         env:
           INPUT_VERSION: ${{ inputs.version }}
@@ -77,39 +83,81 @@ jobs:
           elif [[ -n "$INPUT_VERSION" ]]; then ver="${INPUT_VERSION#v}"
           else ver="dev-${GITHUB_SHA::7}"; fi
           [[ "$ver" =~ ^([0-9]+\.[0-9]+\.[0-9]+|dev-[0-9a-f]+)$ ]] || { echo "invalid version: $ver"; exit 1; }
-          pick() { find build -path build/_deps -prune -o -name "$1" -print | { grep -v '/_deps/' || true; } | head -1; }
-          mkdir -p pkg/SSO-25
-          for b in SSO-25.vst3 SSO-25.clap; do
-            p=$(pick "$b"); [[ -n "$p" ]] || { echo "missing $b"; exit 1; }
-            cp -R "$p" pkg/SSO-25/
-          done
-          cp packaging/LEIA-ME.txt pkg/SSO-25/
-          ls -la pkg/SSO-25
+          find build -path build/_deps -prune -o -name 'SSO-25*' -print | grep -v '/_deps/' | sort
+          # the first match outside _deps and outside another bundle (a .vst3 has SSO-25.* inside)
+          pick() { find build -path build/_deps -prune -o "$@" -print | { grep -v -E '/_deps/|\.(vst3|clap|component|app)/' || true; } | head -1; }
+          root="pkg/SSO-25-$ver"; dest="$root/${{ matrix.folder }}"
+          put() {   # put <folder> <path>
+            [[ -n "$2" && -e "$2" ]] || { echo "missing: $1"; exit 1; }
+            mkdir -p "$dest/$1" && cp -R "$2" "$dest/$1/"
+          }
+          put VST3 "$(pick -name SSO-25.vst3)"
+          put CLAP "$(pick -name SSO-25.clap)"
+          case "${{ matrix.name }}" in
+            windows) put Standalone "$(pick -name SSO-25.exe -type f)" ;;
+            macos)   put Standalone "$(pick -name SSO-25.app -type d)"
+                     put AU "$(pick -name SSO-25.component -type d)" ;;
+            linux)   put Standalone "$(pick -name SSO-25 -type f -perm -u+x)" ;;
+          esac
+          sed "s/@VERSION@/$ver/" packaging/leia-me/LEIA-ME.txt > "$root/LEIA-ME.txt"
+          sed "s/@VERSION@/$ver/" "packaging/leia-me/${{ matrix.folder }}.txt" > "$dest/LEIA-ME.txt"
+          if [[ "${{ matrix.name }}" == windows ]]; then
+            for f in "$root/LEIA-ME.txt" "$dest/LEIA-ME.txt"; do sed -i 's/$/\r/' "$f"; done
+          fi
+          if [[ "${{ matrix.name }}" == macos ]]; then
+            # ad-hoc signature for each bundle (Apple silicon will not load unsigned code)
+            codesign --force --deep -s - "$dest/VST3/SSO-25.vst3" "$dest/CLAP/SSO-25.clap" \
+              "$dest/AU/SSO-25.component" "$dest/Standalone/SSO-25.app"
+          fi
+          find "$root" -maxdepth 3 | sort
           zip="SSO-25-$ver-${{ matrix.zipname }}.zip"
           cd pkg
-          case "${{ matrix.name }}" in
-            macos)
-              # ad-hoc signature for the whole bundle (Apple silicon will not load unsigned code)
-              codesign --force --deep -s - SSO-25/SSO-25.vst3 SSO-25/SSO-25.clap
-              ditto -c -k --keepParent SSO-25 "$zip" ;;
-            windows) 7z a -tzip "$zip" SSO-25 > /dev/null ;;
-            linux) zip -r -y -q "$zip" SSO-25 ;;
-          esac
+          if [[ "${{ matrix.name }}" == windows ]]; then 7z a -tzip "$zip" "SSO-25-$ver" > /dev/null
+          else zip -r -y -q "$zip" "SSO-25-$ver"; fi
           ls -l "$zip"
+          echo "SSO25_ROOT=$root" >> "$GITHUB_ENV"
+          echo "SSO25_DEST=$dest" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
           name: SSO-25-${{ matrix.name }}
           path: pkg/*.zip
 
+      # Logic and GarageBand only load an AU that Apple's validator passes
+      - name: AU validation
+        if: matrix.name == 'macos'
+        shell: bash
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "$SSO25_DEST/AU/SSO-25.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -a | grep -i lwry || true
+          auval -v aumu Lfst Lwry
+
+      - name: Standalone libraries
+        if: matrix.name == 'linux'
+        run: |
+          ldd "$SSO25_DEST/Standalone/SSO-25"
+          ! ldd "$SSO25_DEST/Standalone/SSO-25" | grep -q 'not found'
+
+      # The app must open and keep running (no sound card on the runner: it opens without audio)
+      - name: Standalone starts
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get install -y xvfb > /dev/null
+          set +e
+          timeout 10 xvfb-run -a "$SSO25_DEST/Standalone/SSO-25"; rc=$?
+          echo "exit code $rc (124 = still running after 10 s)"
+          [[ $rc == 124 ]]
+
       # Load the packaged VST3 the way a DAW does, and play it (Windows and Linux)
       - name: Plugin load test
         if: matrix.name != 'macos'
         shell: bash
         run: |
-          find pkg/SSO-25 -maxdepth 4 | sort
+          find "$SSO25_DEST" -maxdepth 4 | sort
           host=$(find build -path build/_deps -prune -o \( -name Vst3Host -o -name Vst3Host.exe \) -type f -print | head -1)
-          mod=$(find pkg/SSO-25/SSO-25.vst3/Contents \( -name 'SSO-25.vst3' -o -name 'SSO-25.so' \) -type f | head -1)
+          mod=$(find "$SSO25_DEST/VST3/SSO-25.vst3/Contents" \( -name 'SSO-25.vst3' -o -name 'SSO-25.so' \) -type f | head -1)
           echo "host: $host  module: $mod"
           if [[ "${{ matrix.name }}" == windows ]]; then
             dumpbin=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -find '**/Hostx64/x64/dumpbin.exe' | head -1 | tr -d '\r')
@@ -118,7 +166,7 @@ jobs:
           for mode in buses params load play state stress midi; do echo "== $mode"; "$host" "$mod" $mode; done
           echo "== CLAP midi"
           claphost=$(find build -path build/_deps -prune -o \( -name ClapHost -o -name ClapHost.exe \) -type f -print | head -1)
-          clapmod=$(find pkg/SSO-25 -maxdepth 1 -name 'SSO-25.clap' | head -1)
+          clapmod="$SSO25_DEST/CLAP/SSO-25.clap"
           "$claphost" "$clapmod"
           if [[ "${{ matrix.name }}" == windows ]]; then
             echo "== editor"; "$host" "$mod" editor 12
@@ -135,15 +183,53 @@ jobs:
             echo "== size menu, host never calls onSize"; NO_ONSIZE=1 SSO25_TEST_SCALE=1.5 "$host" "$mod" resize
           fi
 
-  # A release goes out with the three zips and the text of packaging/release-notes.md (update
-  # that file first) in either of two ways:
+  # One zip with the three systems and the source code of the commit that was built:
+  #   SSO-25-<version>/LEIA-ME.txt, Windows/, macOS/, Linux/, Codigo-fonte/SSO-25-<version>-codigo-fonte.zip
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: SSO-25-*
+          path: parts
+          merge-multiple: true
+
+      - name: Put the systems and the source code together
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then ver="${GITHUB_REF_NAME#v}"
+          elif [[ -n "$INPUT_VERSION" ]]; then ver="${INPUT_VERSION#v}"
+          else ver="dev-${GITHUB_SHA::7}"; fi
+          mkdir -p out
+          for z in parts/*.zip; do unzip -q -o "$z" -d out; done
+          root="out/SSO-25-$ver"
+          for os in Windows macOS Linux; do [[ -d "$root/$os" ]] || { echo "missing: $os"; exit 1; }; done
+          mkdir -p "$root/Codigo-fonte"
+          git archive --format=zip --prefix="SSO-25-$ver-codigo-fonte/" \
+            -o "$root/Codigo-fonte/SSO-25-$ver-codigo-fonte.zip" "$GITHUB_SHA"
+          cd out
+          zip -r -y -q "SSO-25-$ver.zip" "SSO-25-$ver"
+          unzip -l "SSO-25-$ver.zip" | awk '{print $4}' | grep -E '^[^/]+/([^/]+/?|[^/]+/[^/]+/?|[^/]+/[^/]+/[^/]+/?)$' | sort
+          ls -l "SSO-25-$ver.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SSO-25
+          path: out/*.zip
+
+  # A release goes out with the zip of the "package" job and the text of packaging/release-notes.md
+  # (update that file first) in either of two ways:
   # - Actions > Build plugin > Run workflow, with the version filled in (creates the tag v<version>
   #   on the commit that was built);
   # - pushing a version tag (v1.0.0, ...).
-  # If the release already exists, the zips are replaced on it and its text is kept.
+  # If the release already exists, the zip is replaced on it and its text is kept.
   release:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
-    needs: build
+    needs: package
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -152,9 +238,8 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: SSO-25-*
+          name: SSO-25
           path: dist
-          merge-multiple: true
 
       - name: Publish the release
         env:

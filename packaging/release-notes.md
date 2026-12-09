@@ -30,13 +30,20 @@ dos anos 60 de dois teclados e pedaleira.
 
 ## Downloads
 
-Escolha o arquivo do seu sistema em **Assets**, logo abaixo:
+Baixe **`SSO-25-….zip`** em **Assets**, logo abaixo. É um arquivo só para todos os sistemas; ao abrir:
 
-- **Windows** (64 bits): `SSO-25-…-windows-x64.zip`
-- **macOS** (Apple Silicon e Intel): `SSO-25-…-macos.zip`
-- **Linux** (64 bits): `SSO-25-…-linux-x64.zip`
+```
+SSO-25-…/
+  LEIA-ME.txt
+  Windows/   VST3, CLAP, Standalone
+  macOS/     VST3, CLAP, AU, Standalone   (Apple Silicon e Intel)
+  Linux/     VST3, CLAP, Standalone
+  Codigo-fonte/   o código-fonte desta versão, em zip
+```
 
-Cada pacote traz o plugin em **VST3** e em **CLAP**, e um LEIA-ME com as pastas de instalação.
+Cada formato fica na sua pasta, e cada sistema tem um LEIA-ME com onde copiar. **AU** é para Logic Pro
+e GarageBand; **Standalone** é o órgão como programa, sem DAW (escolha saída de áudio e teclado MIDI em
+Settings).
 
 ## O que tem nele
 
@@ -53,14 +60,14 @@ Cada pacote traz o plugin em **VST3** e em **CLAP**, e um LEIA-ME com as pastas 
 
 ## Instalação
 
-Descompacte e copie `SSO-25.vst3` e/ou `SSO-25.clap` para a pasta de plugins do seu sistema
-(a lista está no LEIA-ME e no [README](https://github.com/Derickgtwk/sso25#instalação)).
+Copie o formato que a sua DAW usa para a pasta de plugins do seu sistema (a lista está no LEIA-ME de
+cada sistema e no [README](https://github.com/Derickgtwk/sso25#installation)).
 
-**No Mac**, o plugin não é assinado pela Apple. Se o macOS disser que ele "está danificado", rode no
+**No Mac**, o SSO-25 não é assinado pela Apple. Se o macOS disser que ele "está danificado", rode no
 Terminal depois de copiar:
 
 ```
-xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Library/Audio/Plug-Ins/CLAP/SSO-25.clap
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Library/Audio/Plug-Ins/CLAP/SSO-25.clap ~/Library/Audio/Plug-Ins/Components/SSO-25.component /Applications/SSO-25.app
 ```
 
 **MIDI**: canal 1 = teclado de cima (Swell), canal 2 = teclado de baixo (Great), canal 3 = pedaleira.

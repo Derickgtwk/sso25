@@ -2,7 +2,8 @@
 
 **A 1960s American home organ, with two keyboards and pedals, inside your DAW.**
 
-SSO-25 is a free organ plugin, in VST3 and CLAP, for Windows, macOS and Linux. It recreates the
+SSO-25 is a free organ plugin, in VST3, CLAP and AU (Mac), plus a standalone app, for Windows,
+macOS and Linux. It recreates the
 Lowrey Lincolnwood, a tube electronic organ found in countless American living rooms at the time.
 The sound was built from the original service manual and checked against recordings of real
 organs.
@@ -36,20 +37,25 @@ organs.
 
 ## Installation
 
-Download the file for your system from the [releases page](https://github.com/Derickgtwk/sso25/releases/latest),
-unzip it and copy the plugin to the folder below. Then ask your DAW to scan for new plugins.
+Download `SSO-25-<version>.zip` from the [releases page](https://github.com/Derickgtwk/sso25/releases/latest)
+and unzip it. It opens on one folder per system (**Windows**, **macOS**, **Linux**), and inside each
+one every format has its own folder: **VST3**, **CLAP**, **AU** (Mac only, for Logic and GarageBand)
+and **Standalone** (the organ as an app, no DAW needed). Each system folder has a LEIA-ME with where
+to copy things; the **Codigo-fonte** folder has the source code of that version, zipped.
 
-| System | VST3 | CLAP |
-|---|---|---|
-| Windows | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
-| macOS | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
-| Linux | `~/.vst3` | `~/.clap` |
+Copy the plugin to the folder below, then ask your DAW to scan for new plugins.
 
-**On a Mac**, the plugin is not signed by Apple, so macOS may say it "is damaged". After copying,
+| System | VST3 | CLAP | AU |
+|---|---|---|---|
+| Windows | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` | |
+| macOS | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` | `~/Library/Audio/Plug-Ins/Components` |
+| Linux | `~/.vst3` | `~/.clap` | |
+
+**On a Mac**, SSO-25 is not signed by Apple, so macOS may say it "is damaged". After copying,
 open Terminal and run:
 
 ```
-xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Library/Audio/Plug-Ins/CLAP/SSO-25.clap
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Library/Audio/Plug-Ins/CLAP/SSO-25.clap ~/Library/Audio/Plug-Ins/Components/SSO-25.component /Applications/SSO-25.app
 ```
 
 **On Windows**, SmartScreen may warn you the first time. Just confirm.
@@ -85,7 +91,7 @@ To build (CMake 3.31 or newer):
 
 ```
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --target sso25_vst3_plugin sso25_clap_plugin
+cmake --build build --config Release --target sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin
 ```
 
 CMake downloads [YUP](https://github.com/kunitoki/yup) and what it needs by itself. On Linux you need

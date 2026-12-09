@@ -1,0 +1,7 @@
+SSO-25 @VERSION@ para Linux (x86-64)
+
+VST3        copie a pasta SSO-25.vst3 para  ~/.vst3
+CLAP        copie o arquivo SSO-25.clap para  ~/.clap
+Standalone  rode ./SSO-25 (se não abrir, antes: chmod +x SSO-25)
+
+Depois de copiar o plugin, peça para a DAW procurar plugins novos.
