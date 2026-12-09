@@ -1,0 +1,15 @@
+SSO-25 @VERSION@ para macOS (Apple Silicon e Intel)
+
+VST3        copie SSO-25.vst3 para       ~/Library/Audio/Plug-Ins/VST3
+CLAP        copie SSO-25.clap para       ~/Library/Audio/Plug-Ins/CLAP
+AU          copie SSO-25.component para  ~/Library/Audio/Plug-Ins/Components
+            (Logic Pro e GarageBand usam este)
+Standalone  arraste SSO-25.app para a pasta Aplicativos
+
+A pasta Library fica escondida: no Finder, menu Ir > Ir para a Pasta... e cole o
+caminho acima. Depois de copiar o plugin, peça para a DAW procurar plugins novos.
+
+O SSO-25 não é assinado pela Apple. Se o macOS disser que ele "está danificado" ou
+que não pode ser aberto, abra o Terminal depois de copiar e rode:
+
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Library/Audio/Plug-Ins/CLAP/SSO-25.clap ~/Library/Audio/Plug-Ins/Components/SSO-25.component /Applications/SSO-25.app

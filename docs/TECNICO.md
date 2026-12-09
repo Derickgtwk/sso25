@@ -445,8 +445,8 @@ cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release   # clona o YUP no commit fix
 # ou: cmake -B build -DYUP_DIR=/caminho/do/yup
 cmake --build build --target sso25_vst3_plugin sso25_clap_plugin
 ```
-Também há `sso25_standalone_plugin`, `sso25_lv2_plugin` (Linux) e `sso25_au_plugin` (Mac), que não vão nos
-pacotes de release. No Linux são precisos: ninja-build libasound2-dev libjack-jackd2-dev libcurl4-openssl-dev
+Também há `sso25_standalone_plugin` e `sso25_au_plugin` (Mac), que vão no pacote de release, e
+`sso25_lv2_plugin` (Linux), que não vai. No Linux são precisos: ninja-build libasound2-dev libjack-jackd2-dev libcurl4-openssl-dev
 libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev libxinerama-dev
 libxrandr-dev libxrender-dev libxfixes-dev libxss-dev libxtst-dev libxkbcommon-dev libglu1-mesa-dev
 libegl1-mesa-dev mesa-common-dev; e `-DSDL_KMSDRM=OFF` na configuração.

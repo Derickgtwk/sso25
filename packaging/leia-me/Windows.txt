@@ -1,0 +1,9 @@
+SSO-25 @VERSION@ para Windows (64 bits)
+
+VST3        copie a pasta SSO-25.vst3 para  C:\Program Files\Common Files\VST3
+CLAP        copie o arquivo SSO-25.clap para  C:\Program Files\Common Files\CLAP
+Standalone  SSO-25.exe roda de qualquer pasta, não precisa instalar. Se o Windows
+            avisar que protegeu o computador, clique em "Mais informações" e em
+            "Executar assim mesmo" (o programa não tem assinatura paga).
+
+Depois de copiar o plugin, peça para a DAW procurar plugins novos.
