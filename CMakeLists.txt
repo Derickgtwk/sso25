@@ -8,7 +8,7 @@ cmake_minimum_required (VERSION 3.31)
 # YUP_DIR: a local YUP checkout. Left empty, CMake clones the commit this port was made with.
 
 set (target_name sso25)
-set (target_version "0.8.0")
+set (target_version "0.8.1")
 project (${target_name} VERSION ${target_version})
 if (APPLE)
     enable_language (OBJC OBJCXX)   # YUP's Apple sources are Objective-C++
