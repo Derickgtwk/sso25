@@ -1,32 +1,35 @@
-O **SSO-25** 0.8.0, plugin de órgão gratuito que recria o Lowrey Lincolnwood, o órgão doméstico americano
+O **SSO-25** 0.8.1, plugin de órgão gratuito que recria o Lowrey Lincolnwood, o órgão doméstico americano
 dos anos 60 de dois teclados e pedaleira.
 
-## O que mudou desde a versão anterior
+## O que mudou desde a 0.8.0
 
-- **Leslie embutido.** Dois rocker tabs novos, LESLIE e LESLIE TREM, à esquerda da faixa Controls,
-  como na fileira STEREO do Lincolnwood:
-  - LESLIE **Internal** toca pelo alto-falante giratório do próprio órgão: um rotor só para médios
-    e agudos, com o grave parado num woofer, no jeito de um Leslie 16. O som dos falantes também
-    está lá: o Jensen C8R de 8" no rotor e um 10" parado no console de fundo aberto, com o divisor
-    de frequências do esquema do Heritage. **External** tira esse
-    alto-falante, para você usar o seu Leslie (plugin ou gabinete de verdade).
-  - LESLIE TREM **Off** gira devagar (chorus), **On** gira rápido (tremolo), com o tempo de
-    partida e de parada do rotor.
-- **Amplificador de potência modelado**: o par de válvulas 7591 em push-pull com realimentação
-  negativa (cerca de 20 dB, calculada do esquema do Heritage), no lugar da saturação genérica. Fica limpo até perto do
-  máximo e então corta, e a fonte cede um pouco quando você toca forte. Registros cheios soam um
-  pouco mais limpos e cerca de 1 dB mais altos que antes.
-- **Divisores como no osciloscópio**: a forma de onda dos divisores segue capturas de um Heritage.
-  Do 3º divisor para baixo eles têm tanto harmônico par quanto o 1º, então as oitavas médias e
-  graves ficam um pouco mais encorpadas.
-- **Ataque lento mais rápido**, com os valores do esquema do Heritage (Dwg. 6A): a nota cresce em
-  cerca de 0,1 s, como numa gravação de demonstração do Heritage, em vez de 0,2 s. Cada tecla nova
-  ainda faz o acorde segurado baixar e voltar, como diz o manual, só que menos fundo.
-- **CLEAN | DRIVE**, um fader só no lugar do botão CLEAN: no extremo esquerdo o amplificador não satura
-  (o antigo CLEAN); logo depois da marca é o amplificador normal (o padrão), e daí para a direita ele
-  distorce cada vez mais, antes do Leslie, como no órgão. Projetos com CLEAN ligado abrem com o fader
-  no extremo esquerdo.
-- Projetos e presets salvos antes abrem com o Leslie em External.
+- **LESLIE com três posições: Internal / External / Line.** Clique no terço de cima, do meio ou de baixo
+  do tab. **Line** é a saída de linha do órgão, seca (sem Leslie e sem Drive), com cada parte na sua
+  saída estéreo na DAW: **saída 1 = Swell**, **saída 2 = Great**, **saída 3 = pedaleira**. Se a DAW não
+  ligar a 2ª ou a 3ª saída, o som volta para as que estiverem ligadas. Em Internal e External nada muda:
+  tudo sai pela principal.
+- **Sem CLEAN.** O fader agora é só **DRIVE**: começa no amplificador como ele é (0 dB) e daí para a
+  direita distorce cada vez mais, no pré-amplificador dos teclados, como no órgão. O som limpo é o
+  **Line**. Projetos antigos com CLEAN abrem normalmente.
+- **Saturação mais suave.** O Drive não "racha" mais de repente: as válvulas entram aos poucos, e o corte
+  da 7591 segue a folha de dados.
+- **Resposta de frequência do amplificador do console**, dos esquemas: um leve corte de grave na entrada
+  dos teclados (a pedaleira não muda), o **Brilliance** em Normal fica mais brilhante conforme o pedal de
+  expressão fecha, e o amplificador de potência com a sua realimentação.
+- **Válvulas (botão direito > Sound).** Pré-amp: 12AX7 (padrão), 12AT7, 6SN7 e 300B, todas saturando no
+  mesmo ponto do Drive. Potência: 7591 (padrão), 6L6GC e KT88, as de mais folga que a 7591. Projetos e
+  presets com uma válvula que saiu abrem com a mais parecida.
+- **Presets guardam as válvulas e o layout dos teclados (split).** Presets de fábrica e antigos carregam
+  12AX7/7591 e não mexem no layout.
+- **Oversampling** (botão direito > Sound > Amp oversampling) vira uma configuração do seu computador,
+  igual em todos os projetos, e começa em Off.
+- **Accomp 8'** desce em dois níveis, como os outros tabs do Great: meia descida = Soft, descida total =
+  Med. Um clique desce um nível; depois de Med. volta para Off.
+- **SAVE sempre pergunta onde salvar**, com a janela na frente do plugin, em qualquer sistema. Antes, no
+  Mac, o preset podia ir parar na pasta de autosave da DAW.
+- **Menus**: o clique que fecha um menu não aperta mais o tab ou o fader que está embaixo.
+- **Download novo**: um zip só, com uma pasta por sistema e por formato, e agora com **Standalone**
+  (Windows, macOS e Linux), **AU** no Mac e o código-fonte.
 
 ## Downloads
 
