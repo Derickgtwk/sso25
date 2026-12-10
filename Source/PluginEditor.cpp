@@ -1289,7 +1289,8 @@ void LowreyAudioProcessorEditor::showPresetMenu (bool fromButton)
     }
     for (auto& b : books) m.addSub (b.current ? yup::String::fromUTF8 ("\xe2\x9c\x93 ") + b.name : b.name, b.menu);
 
-    std::map<yup::String, Menu> folders;
+    // user folders in the list's order (by name, case ignored), the order the arrows take too
+    std::vector<std::pair<yup::String, Menu>> folders;
     bool anyUser = false;
     for (int i = 0; i < (int) list.size(); ++i)
     {
@@ -1299,8 +1300,8 @@ void LowreyAudioProcessorEditor::showPresetMenu (bool fromButton)
         if (e.folder.isEmpty()) m.item (e.name, true, i == cur, load (i));
         else
         {
-            if (folders.count (e.folder) == 0) folders.emplace (e.folder, m.sub());
-            folders.at (e.folder).item (e.name, true, i == cur, load (i));
+            if (folders.empty() || folders.back().first != e.folder) folders.emplace_back (e.folder, m.sub());
+            folders.back().second.item (e.name, true, i == cur, load (i));
         }
     }
     for (auto& [name, sub] : folders) m.addSub (name, sub);
@@ -1715,9 +1716,9 @@ yup::StringArray LowreyAudioProcessorEditor::lcdText() const
     if (head.isEmpty())
     {
         head = proc.getPresetName() + (proc.isPresetModified() ? " *" : "");
-        const int i = proc.getPresetIndex();
+        const int i = proc.getPresetIndex(), pos = proc.getMenuPosition();   // numbered in the order BROWSE shows
         const auto& list = proc.getPresetList();
-        if (i >= 0) where = (list[(size_t) i].factory >= 0 ? "FACTORY " : "USER ") + yup::String (i + 1) + "/" + yup::String ((int) list.size());
+        if (i >= 0 && pos >= 0) where = (list[(size_t) i].factory >= 0 ? "FACTORY " : "USER ") + yup::String (pos + 1) + "/" + yup::String ((int) list.size());
         else if (proc.getPresetFile() != yup::File()) where = "FILE";
     }
     lines.add (head);

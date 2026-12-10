@@ -273,9 +273,12 @@ com o novo.
 - O Festival não tem memórias de registração: o manual e as fotos não mostram nenhum pistão de
   preset. O bloco PRESETS é um acréscimo do plugin e segue o modelo da maioria dos plugins:
   - O visor mostra o nome do preset atual, com `*` quando algum tab mudou depois de carregar ou
-    salvar, e à direita onde ele está na lista (FACTORY 3/64, USER 67/69).
-  - ◄ e ► passam para o preset anterior ou o seguinte (também as setas do teclado). A lista dá a
-    volta: primeiro os 64 de fábrica, depois os do usuário.
+    salvar, e à direita onde ele está na lista, contado na ordem do BROWSE (FACTORY 3/75, USER 78/80).
+  - ◄ e ► passam para o preset anterior ou o seguinte (também as setas do teclado), na mesma ordem
+    do BROWSE: os de fábrica sem submenu (os 8 primeiros e Lucy in the Sky), depois cada submenu na
+    ordem do menu, depois os do usuário. A lista dá a volta. (Até 2026-12-10 as setas seguiam o
+    número do preset, e Lucy in the Sky só vinha depois do último livro.) O número do preset para
+    o host e o Program Change não mudou.
   - O plugin abre no Init: no Swell Flute 16', Flute 8', Piccolo 2', Quint 5 1/3' e Tone Color;
     no Great Melodia 8' e Flute 4'; Swell Volume e Great Volume Full, Organ Volume Solo e
     Brilliance Full. O resto fica desligado.
