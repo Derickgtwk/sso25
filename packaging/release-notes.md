@@ -31,23 +31,19 @@ with two keyboards and pedals.
 - **New presets: the "Harry Stoneham" bank** in BROWSE, with 11 registrations (Fly me to the Moon, Hey
   Jude, Norwegian Wood and more). Factory presets go from 64 to 75, and no existing preset changes number.
 - **The ◄ ► arrows** follow the BROWSE order (before, they skipped Lucy in the Sky until the end).
-- **New download**: a single zip, with one folder per system and per format, now including
+- **New download**: one zip per system, with one folder per format and the source code inside, now including
   **Standalone** (Windows, macOS and Linux), **AU** on the Mac, and the source code.
 
 ## Downloads
 
-Download **`SSO-25-….zip`** from **Assets**, just below. It is one file for every system; when you open it:
+Download the zip for your system from **Assets**, just below:
 
-```
-SSO-25-…/
-  README.txt
-  Windows/   VST3, CLAP, Standalone
-  macOS/     VST3, CLAP, AU, Standalone   (Apple Silicon and Intel)
-  Linux/     VST3, CLAP, Standalone
-  Source-code/    the source code of this version, zipped
-```
+- **`SSO-25-…-Windows.zip`**: VST3, CLAP, Standalone
+- **`SSO-25-…-macOS.zip`**: VST3, CLAP, AU, Standalone (Apple Silicon and Intel)
+- **`SSO-25-…-Linux.zip`**: VST3, CLAP, Standalone
 
-Each format is in its own folder, and each system has a README saying where to copy it.
+Each zip has one folder per format, a README.txt saying where to copy each one, and a **Source-code**
+folder with the source code of this version, zipped.
 **AU** is for Logic Pro and GarageBand; **Standalone** is the organ as an app, without a DAW (choose the
 audio output and MIDI keyboard in Settings).
 
@@ -66,7 +62,7 @@ audio output and MIDI keyboard in Settings).
 
 ## Installation
 
-Copy the format your DAW uses to your system's plugin folder (the list is in each system's README.txt and in
+Copy the format your DAW uses to your system's plugin folder (the list is in the README.txt inside the zip and in
 the [README](https://github.com/Derickgtwk/sso25#installation)).
 
 **On the Mac**, SSO-25 is not signed by Apple. If macOS says it "is damaged", run this in Terminal after
