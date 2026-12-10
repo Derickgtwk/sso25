@@ -37,11 +37,11 @@ organs.
 
 ## Installation
 
-Download `SSO-25-<version>.zip` from the [releases page](https://github.com/Derickgtwk/sso25/releases/latest)
-and unzip it. It opens on one folder per system (**Windows**, **macOS**, **Linux**), and inside each
-one every format has its own folder: **VST3**, **CLAP**, **AU** (Mac only, for Logic and GarageBand)
-and **Standalone** (the organ as an app, no DAW needed). Each system folder has a README with where
-to copy things; the **Source-code** folder has the source code of that version, zipped.
+Download the zip for your system from the [releases page](https://github.com/Derickgtwk/sso25/releases/latest):
+`SSO-25-<version>-Windows.zip`, `SSO-25-<version>-macOS.zip` or `SSO-25-<version>-Linux.zip`, and
+unzip it. Inside, every format has its own folder: **VST3**, **CLAP**, **AU** (Mac only, for Logic
+and GarageBand) and **Standalone** (the organ as an app, no DAW needed). The README in the zip says
+where to copy things, and the **Source-code** folder has the source code of that version, zipped.
 
 Copy the plugin to the folder below, then ask your DAW to scan for new plugins.
 

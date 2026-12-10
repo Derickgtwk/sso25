@@ -21,16 +21,13 @@ jobs:
           - os: windows-latest
             name: windows
             folder: Windows
-            zipname: windows-x64
           # Intel runner (the arm64 pool has left jobs unassigned); the build is universal either way
           - os: macos-15-intel
             name: macos
             folder: macOS
-            zipname: macos
           - os: ubuntu-22.04
             name: linux
             folder: Linux
-            zipname: linux-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -71,9 +68,9 @@ jobs:
           exe=$(find build -path '*/_deps' -prune -o \( -name EngineTest -o -name EngineTest.exe \) -type f -print | head -1)
           mkdir -p enginetest && "$exe" enginetest
 
-      # The zip opens on SSO-25-<version>/<system>/<format>: VST3, CLAP, AU (Mac) and Standalone,
-      # each in its own folder, with a README on top and one in the system folder. The "package"
-      # job below puts the three systems and the source code together in one zip.
+      # One zip per system, SSO-25-<version>-<system>.zip, which opens on SSO-25-<version>-<system>/
+      # with a README, one folder per format (VST3, CLAP, AU on the Mac, Standalone) and
+      # Source-code/, the source code of the commit that was built, so every download carries it.
       - name: Package
         shell: bash
         env:
@@ -86,7 +83,7 @@ jobs:
           find build -path build/_deps -prune -o -name 'SSO-25*' -print | grep -v '/_deps/' | sort
           # the first match outside _deps and outside another bundle (a .vst3 has SSO-25.* inside)
           pick() { find build -path build/_deps -prune -o "$@" -print | { grep -v -E '/_deps/|\.(vst3|clap|component|app)/' || true; } | head -1; }
-          root="pkg/SSO-25-$ver"; dest="$root/${{ matrix.folder }}"
+          name="SSO-25-$ver-${{ matrix.folder }}"; dest="pkg/$name"
           put() {   # put <folder> <path>
             [[ -n "$2" && -e "$2" ]] || { echo "missing: $1"; exit 1; }
             mkdir -p "$dest/$1" && cp -R "$2" "$dest/$1/"
@@ -99,23 +96,22 @@ jobs:
                      put AU "$(pick -name SSO-25.component -type d)" ;;
             linux)   put Standalone "$(pick -name SSO-25 -type f -perm -u+x)" ;;
           esac
-          sed "s/@VERSION@/$ver/" packaging/readme/README.txt > "$root/README.txt"
-          sed "s/@VERSION@/$ver/" "packaging/readme/${{ matrix.folder }}.txt" > "$dest/README.txt"
-          if [[ "${{ matrix.name }}" == windows ]]; then
-            for f in "$root/README.txt" "$dest/README.txt"; do sed -i 's/$/\r/' "$f"; done
-          fi
+          # README = this system's install notes, then what every system shares
+          { cat "packaging/readme/${{ matrix.folder }}.txt"; echo; cat packaging/readme/README.txt; } \
+            | sed "s/@VERSION@/$ver/" > "$dest/README.txt"
+          if [[ "${{ matrix.name }}" == windows ]]; then sed -i 's/$/\r/' "$dest/README.txt"; fi
+          mkdir -p "$dest/Source-code"
+          git archive --format=zip --prefix="SSO-25-$ver-source/" -o "$dest/Source-code/SSO-25-$ver-source.zip" HEAD
           if [[ "${{ matrix.name }}" == macos ]]; then
             # ad-hoc signature for each bundle (Apple silicon will not load unsigned code)
             codesign --force --deep -s - "$dest/VST3/SSO-25.vst3" "$dest/CLAP/SSO-25.clap" \
               "$dest/AU/SSO-25.component" "$dest/Standalone/SSO-25.app"
           fi
-          find "$root" -maxdepth 3 | sort
-          zip="SSO-25-$ver-${{ matrix.zipname }}.zip"
+          find "$dest" -maxdepth 2 | sort
           cd pkg
-          if [[ "${{ matrix.name }}" == windows ]]; then 7z a -tzip "$zip" "SSO-25-$ver" > /dev/null
-          else zip -r -y -q "$zip" "SSO-25-$ver"; fi
-          ls -l "$zip"
-          echo "SSO25_ROOT=$root" >> "$GITHUB_ENV"
+          if [[ "${{ matrix.name }}" == windows ]]; then 7z a -tzip "$name.zip" "$name" > /dev/null
+          else zip -r -y -q "$name.zip" "$name"; fi
+          ls -l "$name.zip"
           echo "SSO25_DEST=$dest" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
@@ -183,54 +179,17 @@ jobs:
             echo "== size menu, host never calls onSize"; NO_ONSIZE=1 SSO25_TEST_SCALE=1.5 "$host" "$mod" resize
           fi
 
-  # One zip with the three systems and the source code of the commit that was built:
-  #   SSO-25-<version>/README.txt, Windows/, macOS/, Linux/, Source-code/SSO-25-<version>-source.zip
-  package:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: SSO-25-*
-          path: parts
-          merge-multiple: true
-
-      - name: Put the systems and the source code together
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then ver="${GITHUB_REF_NAME#v}"
-          elif [[ -n "$INPUT_VERSION" ]]; then ver="${INPUT_VERSION#v}"
-          else ver="dev-${GITHUB_SHA::7}"; fi
-          mkdir -p out
-          for z in parts/*.zip; do unzip -q -o "$z" -d out; done
-          root="out/SSO-25-$ver"
-          for os in Windows macOS Linux; do [[ -d "$root/$os" ]] || { echo "missing: $os"; exit 1; }; done
-          mkdir -p "$root/Source-code"
-          git archive --format=zip --prefix="SSO-25-$ver-source/" \
-            -o "$root/Source-code/SSO-25-$ver-source.zip" "$GITHUB_SHA"
-          cd out
-          zip -r -y -q "SSO-25-$ver.zip" "SSO-25-$ver"
-          unzip -l "SSO-25-$ver.zip" | awk '{print $4}' | grep -E '^[^/]+/([^/]+/?|[^/]+/[^/]+/?|[^/]+/[^/]+/[^/]+/?)$' | sort
-          ls -l "SSO-25-$ver.zip"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SSO-25
-          path: out/*.zip
-
-  # A release goes out with the zip of the "package" job and the text of packaging/release-notes.md
+  # A release goes out with the three zips of the build job (one per system, each with the source
+  # code inside; there is no zip with every system) and the text of packaging/release-notes.md
   # (update that file first, and write it in English: everything public on GitHub is in English)
   # in either of two ways:
   # - Actions > Build plugin > Run workflow, with the version filled in (creates the tag v<version>
   #   on the commit that was built);
   # - pushing a version tag (v1.0.0, ...).
-  # If the release already exists, the zip is replaced on it and its text is kept.
+  # If the release already exists, the zips are replaced on it and its text is kept.
   release:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
-    needs: package
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -239,8 +198,9 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: SSO-25
+          pattern: SSO-25-*
           path: dist
+          merge-multiple: true
 
       - name: Publish the release
         env:
