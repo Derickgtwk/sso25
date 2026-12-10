@@ -28,6 +28,9 @@ dos anos 60 de dois teclados e pedaleira.
 - **SAVE sempre pergunta onde salvar**, com a janela na frente do plugin, em qualquer sistema. Antes, no
   Mac, o preset podia ir parar na pasta de autosave da DAW.
 - **Menus**: o clique que fecha um menu não aperta mais o tab ou o fader que está embaixo.
+- **Presets novos: banco "Harry Stoneham"** no BROWSE, com 11 registrações (Fly me to the Moon, Hey Jude,
+  Norwegian Wood e outras). Os presets de fábrica vão de 64 para 75, e nenhum antigo muda de número.
+- **Setas ◄ ►** seguem a ordem do BROWSE (antes pulavam o Lucy in the Sky até o fim).
 - **Download novo**: um zip só, com uma pasta por sistema e por formato, e agora com **Standalone**
   (Windows, macOS e Linux), **AU** no Mac e o código-fonte.
 
@@ -58,7 +61,7 @@ Settings).
 - AOC (Automatic Orchestra Control), que preenche a harmonia por baixo da melodia a partir do acorde
   da mão esquerda.
 - Pedaleira com Bourdon e String Bass.
-- 64 presets de fábrica, muitos dos livros de registração da época, e presets do usuário.
+- 75 presets de fábrica, muitos dos livros de registração da época, e presets do usuário.
 - MIDI Learn com o botão direito e painel redimensionável.
 
 ## Instalação
