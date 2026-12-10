@@ -31,7 +31,7 @@ with two keyboards and pedals.
 - **New presets: the "Harry Stoneham" bank** in BROWSE, with 11 registrations (Fly me to the Moon, Hey
   Jude, Norwegian Wood and more). Factory presets go from 64 to 75, and no existing preset changes number.
 - **The ◄ ► arrows** follow the BROWSE order (before, they skipped Lucy in the Sky until the end).
-- **New download**: one zip per system, with one folder per format and the source code inside, now including
+- **New download**: one zip per system, with one folder per format, now including
   **Standalone** (Windows, macOS and Linux), **AU** on the Mac, and the source code.
 
 ## Downloads
