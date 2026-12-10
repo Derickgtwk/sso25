@@ -222,7 +222,8 @@ jobs:
           path: out/*.zip
 
   # A release goes out with the zip of the "package" job and the text of packaging/release-notes.md
-  # (update that file first) in either of two ways:
+  # (update that file first, and write it in English: everything public on GitHub is in English)
+  # in either of two ways:
   # - Actions > Build plugin > Run workflow, with the version filled in (creates the tag v<version>
   #   on the commit that was built);
   # - pushing a version tag (v1.0.0, ...).
