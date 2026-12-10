@@ -1,79 +1,79 @@
-O **SSO-25** 0.8.1, plugin de órgão gratuito que recria o Lowrey Lincolnwood, o órgão doméstico americano
-dos anos 60 de dois teclados e pedaleira.
+**SSO-25** 0.8.1, a free organ plugin that recreates the Lowrey Lincolnwood, the 1960s American home organ
+with two keyboards and pedals.
 
-## O que mudou desde a 0.8.0
+## What's new since 0.8.0
 
-- **LESLIE com três posições: Internal / External / Line.** Clique no terço de cima, do meio ou de baixo
-  do tab. **Line** é a saída de linha do órgão, seca (sem Leslie e sem Drive), com cada parte na sua
-  saída estéreo na DAW: **saída 1 = Swell**, **saída 2 = Great**, **saída 3 = pedaleira**. Se a DAW não
-  ligar a 2ª ou a 3ª saída, o som volta para as que estiverem ligadas. Em Internal e External nada muda:
-  tudo sai pela principal.
-- **Sem CLEAN.** O fader agora é só **DRIVE**: começa no amplificador como ele é (0 dB) e daí para a
-  direita distorce cada vez mais, no pré-amplificador dos teclados, como no órgão. O som limpo é o
-  **Line**. Projetos antigos com CLEAN abrem normalmente.
-- **Saturação mais suave.** O Drive não "racha" mais de repente: as válvulas entram aos poucos, e o corte
-  da 7591 segue a folha de dados.
-- **Resposta de frequência do amplificador do console**, dos esquemas: um leve corte de grave na entrada
-  dos teclados (a pedaleira não muda), o **Brilliance** em Normal fica mais brilhante conforme o pedal de
-  expressão fecha, e o amplificador de potência com a sua realimentação.
-- **Válvulas (botão direito > Sound).** Pré-amp: 12AX7 (padrão), 12AT7, 6SN7 e 300B, todas saturando no
-  mesmo ponto do Drive. Potência: 7591 (padrão), 6L6GC e KT88, as de mais folga que a 7591. Projetos e
-  presets com uma válvula que saiu abrem com a mais parecida.
-- **Presets guardam as válvulas e o layout dos teclados (split).** Presets de fábrica e antigos carregam
-  12AX7/7591 e não mexem no layout.
-- **Oversampling** (botão direito > Sound > Amp oversampling) vira uma configuração do seu computador,
-  igual em todos os projetos, e começa em Off.
-- **Accomp 8'** desce em dois níveis, como os outros tabs do Great: meia descida = Soft, descida total =
-  Med. Um clique desce um nível; depois de Med. volta para Off.
-- **SAVE sempre pergunta onde salvar**, com a janela na frente do plugin, em qualquer sistema. Antes, no
-  Mac, o preset podia ir parar na pasta de autosave da DAW.
-- **Menus**: o clique que fecha um menu não aperta mais o tab ou o fader que está embaixo.
-- **Presets novos: banco "Harry Stoneham"** no BROWSE, com 11 registrações (Fly me to the Moon, Hey Jude,
-  Norwegian Wood e outras). Os presets de fábrica vão de 64 para 75, e nenhum antigo muda de número.
-- **Setas ◄ ►** seguem a ordem do BROWSE (antes pulavam o Lucy in the Sky até o fim).
-- **Download novo**: um zip só, com uma pasta por sistema e por formato, e agora com **Standalone**
-  (Windows, macOS e Linux), **AU** no Mac e o código-fonte.
+- **LESLIE now has three positions: Internal / External / Line.** Click the top, middle or bottom third
+  of the tab. **Line** is the organ's dry line output (no Leslie, no Drive), with each part on its own
+  stereo output in the DAW: **output 1 = Swell**, **output 2 = Great**, **output 3 = pedals**. If the DAW
+  doesn't connect the 2nd or 3rd output, that sound falls back to the outputs that are connected. Internal
+  and External work as before: everything comes out of the main output.
+- **No more CLEAN.** The fader is now just **DRIVE**: it starts at the amplifier as it is (0 dB) and
+  distorts more and more as you move it right, in the keyboards' pre-amplifier, as in the organ. For the
+  clean sound, use **Line**. Old projects that used CLEAN open normally.
+- **Smoother saturation.** Drive no longer "cracks" all of a sudden: the tubes come in gradually, and the
+  7591's clipping follows its datasheet.
+- **Frequency response of the console amplifier**, taken from the schematics: a slight bass cut at the
+  keyboards' input (the pedals are unchanged), **Brilliance** in Normal gets brighter as the expression
+  pedal closes, and the power amplifier with its feedback loop.
+- **Tubes (right click > Sound).** Pre-amp: 12AX7 (default), 12AT7, 6SN7 and 300B, all saturating at the
+  same point of the Drive. Power: 7591 (default), 6L6GC and KT88, the ones with more headroom than the
+  7591. Projects and presets with a tube that was removed open with the closest one.
+- **Presets store the tubes and the keyboard layout (split).** Factory and older presets load 12AX7/7591
+  and leave the layout alone.
+- **Oversampling** (right click > Sound > Amp oversampling) is now a setting of your computer, the same in
+  every project, and starts Off.
+- **Accomp 8'** goes down in two steps, like the other Great tabs: half way = Soft, all the way = Med. Each
+  click goes down one step; after Med. it goes back to Off.
+- **SAVE always asks where to save**, with the window in front of the plugin, on every system. Before, on
+  the Mac, a preset could end up in the DAW's autosave folder.
+- **Menus**: the click that closes a menu no longer presses the tab or fader underneath it.
+- **New presets: the "Harry Stoneham" bank** in BROWSE, with 11 registrations (Fly me to the Moon, Hey
+  Jude, Norwegian Wood and more). Factory presets go from 64 to 75, and no existing preset changes number.
+- **The ◄ ► arrows** follow the BROWSE order (before, they skipped Lucy in the Sky until the end).
+- **New download**: a single zip, with one folder per system and per format, now including
+  **Standalone** (Windows, macOS and Linux), **AU** on the Mac, and the source code.
 
 ## Downloads
 
-Baixe **`SSO-25-….zip`** em **Assets**, logo abaixo. É um arquivo só para todos os sistemas; ao abrir:
+Download **`SSO-25-….zip`** from **Assets**, just below. It is one file for every system; when you open it:
 
 ```
 SSO-25-…/
-  LEIA-ME.txt
+  README.txt
   Windows/   VST3, CLAP, Standalone
-  macOS/     VST3, CLAP, AU, Standalone   (Apple Silicon e Intel)
+  macOS/     VST3, CLAP, AU, Standalone   (Apple Silicon and Intel)
   Linux/     VST3, CLAP, Standalone
-  Codigo-fonte/   o código-fonte desta versão, em zip
+  Source-code/    the source code of this version, zipped
 ```
 
-Cada formato fica na sua pasta, e cada sistema tem um LEIA-ME com onde copiar. **AU** é para Logic Pro
-e GarageBand; **Standalone** é o órgão como programa, sem DAW (escolha saída de áudio e teclado MIDI em
-Settings).
+Each format is in its own folder, and each system has a README saying where to copy it.
+**AU** is for Logic Pro and GarageBand; **Standalone** is the organ as an app, without a DAW (choose the
+audio output and MIDI keyboard in Settings).
 
-## O que tem nele
+## What's inside
 
-- O painel completo do Lincolnwood: flautas, cordas, palhetas e metais nos dois teclados, e os efeitos
-  Chimes, Vibra-Harp, Guitar, Music Box, Accordion e Harpsichord.
-- Polifonia ilimitada: como no órgão de verdade, todas as notas estão sempre soando e os tabs só
-  escolhem o que você ouve.
-- Sustain, ataque lento, vibrato e o Glide, a nota que escorrega e volta.
-- AOC (Automatic Orchestra Control), que preenche a harmonia por baixo da melodia a partir do acorde
-  da mão esquerda.
-- Pedaleira com Bourdon e String Bass.
-- 75 presets de fábrica, muitos dos livros de registração da época, e presets do usuário.
-- MIDI Learn com o botão direito e painel redimensionável.
+- The full Lincolnwood panel: flutes, strings, reeds and brass on both keyboards, and the Chimes,
+  Vibra-Harp, Guitar, Music Box, Accordion and Harpsichord effects.
+- Unlimited polyphony: as in the real organ, every note is always sounding and the tabs only choose
+  what you hear.
+- Sustain, slow attack, vibrato and the Glide, the note that slides down and comes back.
+- AOC (Automatic Orchestra Control), which fills in the harmony under the melody from the left-hand
+  chord.
+- Pedals with Bourdon and String Bass.
+- 75 factory presets, many from the registration books of the era, plus your own presets.
+- MIDI Learn with a right click, and a resizable panel.
 
-## Instalação
+## Installation
 
-Copie o formato que a sua DAW usa para a pasta de plugins do seu sistema (a lista está no LEIA-ME de
-cada sistema e no [README](https://github.com/Derickgtwk/sso25#installation)).
+Copy the format your DAW uses to your system's plugin folder (the list is in each system's README.txt and in
+the [README](https://github.com/Derickgtwk/sso25#installation)).
 
-**No Mac**, o SSO-25 não é assinado pela Apple. Se o macOS disser que ele "está danificado", rode no
-Terminal depois de copiar:
+**On the Mac**, SSO-25 is not signed by Apple. If macOS says it "is damaged", run this in Terminal after
+copying:
 
 ```
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Library/Audio/Plug-Ins/CLAP/SSO-25.clap ~/Library/Audio/Plug-Ins/Components/SSO-25.component /Applications/SSO-25.app
 ```
 
-**MIDI**: canal 1 = teclado de cima (Swell), canal 2 = teclado de baixo (Great), canal 3 = pedaleira.
+**MIDI**: channel 1 = upper keyboard (Swell), channel 2 = lower keyboard (Great), channel 3 = pedals.

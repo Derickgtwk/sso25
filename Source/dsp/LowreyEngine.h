@@ -279,9 +279,9 @@ public:
     // signals. 'out' gets the Swell (upper chassis) and 'lineGreat' the Great (lower chassis); the
     // pedal goes to both at -3 dB (on the organ it feeds both amplifiers straight, so the two
     // together are about as loud as before). A line output has no Drive: neither the pre-amp nor
-    // the power amp are on it (owner: "no modo linha não tem drive"). Brilliance, the expression
+    // the power amp are on it (owner: "line mode has no drive"). Brilliance, the expression
     // shoe and the master act on each line the same way. Without lineGreat nothing changes.
-    // With linePedal too (owner, 2026-12-10: "uma saída individual" for the pedal) the pedal leaves
+    // With linePedal too (owner, 2026-12-10: "an individual output" for the pedal) the pedal leaves
     // both manual lines and comes out alone on linePedal, at full level (as it sits in the whole
     // organ), through the same Brilliance / shoe / master chain with filters of its own.
     void render (float* out, int numSamples, tube::TubeAmp& tube, float* lineGreat = nullptr, float* linePedal = nullptr)

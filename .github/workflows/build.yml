@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Versão para lançar (ex.: 1.0.0). Em branco, só compila.'
+        description: 'Version to release (e.g. 1.0.0). Leave blank to just build.'
         required: false
         default: ''
 
@@ -72,7 +72,7 @@ jobs:
           mkdir -p enginetest && "$exe" enginetest
 
       # The zip opens on SSO-25-<version>/<system>/<format>: VST3, CLAP, AU (Mac) and Standalone,
-      # each in its own folder, with a LEIA-ME on top and one in the system folder. The "package"
+      # each in its own folder, with a README on top and one in the system folder. The "package"
       # job below puts the three systems and the source code together in one zip.
       - name: Package
         shell: bash
@@ -99,10 +99,10 @@ jobs:
                      put AU "$(pick -name SSO-25.component -type d)" ;;
             linux)   put Standalone "$(pick -name SSO-25 -type f -perm -u+x)" ;;
           esac
-          sed "s/@VERSION@/$ver/" packaging/leia-me/LEIA-ME.txt > "$root/LEIA-ME.txt"
-          sed "s/@VERSION@/$ver/" "packaging/leia-me/${{ matrix.folder }}.txt" > "$dest/LEIA-ME.txt"
+          sed "s/@VERSION@/$ver/" packaging/readme/README.txt > "$root/README.txt"
+          sed "s/@VERSION@/$ver/" "packaging/readme/${{ matrix.folder }}.txt" > "$dest/README.txt"
           if [[ "${{ matrix.name }}" == windows ]]; then
-            for f in "$root/LEIA-ME.txt" "$dest/LEIA-ME.txt"; do sed -i 's/$/\r/' "$f"; done
+            for f in "$root/README.txt" "$dest/README.txt"; do sed -i 's/$/\r/' "$f"; done
           fi
           if [[ "${{ matrix.name }}" == macos ]]; then
             # ad-hoc signature for each bundle (Apple silicon will not load unsigned code)
@@ -184,7 +184,7 @@ jobs:
           fi
 
   # One zip with the three systems and the source code of the commit that was built:
-  #   SSO-25-<version>/LEIA-ME.txt, Windows/, macOS/, Linux/, Codigo-fonte/SSO-25-<version>-codigo-fonte.zip
+  #   SSO-25-<version>/README.txt, Windows/, macOS/, Linux/, Source-code/SSO-25-<version>-source.zip
   package:
     needs: build
     runs-on: ubuntu-latest
@@ -208,9 +208,9 @@ jobs:
           for z in parts/*.zip; do unzip -q -o "$z" -d out; done
           root="out/SSO-25-$ver"
           for os in Windows macOS Linux; do [[ -d "$root/$os" ]] || { echo "missing: $os"; exit 1; }; done
-          mkdir -p "$root/Codigo-fonte"
-          git archive --format=zip --prefix="SSO-25-$ver-codigo-fonte/" \
-            -o "$root/Codigo-fonte/SSO-25-$ver-codigo-fonte.zip" "$GITHUB_SHA"
+          mkdir -p "$root/Source-code"
+          git archive --format=zip --prefix="SSO-25-$ver-source/" \
+            -o "$root/Source-code/SSO-25-$ver-source.zip" "$GITHUB_SHA"
           cd out
           zip -r -y -q "SSO-25-$ver.zip" "SSO-25-$ver"
           unzip -l "SSO-25-$ver.zip" | awk '{print $4}' | grep -E '^[^/]+/([^/]+/?|[^/]+/[^/]+/?|[^/]+/[^/]+/[^/]+/?)$' | sort
@@ -222,7 +222,8 @@ jobs:
           path: out/*.zip
 
   # A release goes out with the zip of the "package" job and the text of packaging/release-notes.md
-  # (update that file first) in either of two ways:
+  # (update that file first, and write it in English: everything public on GitHub is in English)
+  # in either of two ways:
   # - Actions > Build plugin > Run workflow, with the version filled in (creates the tag v<version>
   #   on the commit that was built);
   # - pushing a version tag (v1.0.0, ...).
