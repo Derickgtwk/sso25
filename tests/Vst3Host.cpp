@@ -223,7 +223,7 @@ struct Stream : IBStream
 
 static const double SR = 48000.0;
 static const int BS = 256;
-static int gBuses = 1;   // output buses the host connects (render: 2 = main + Great (Line))
+static int gBuses = 1;   // output buses the host connects (render: 2 = main + Great (Line), 3 = + Pedal (Line))
 
 struct Plug
 {
@@ -236,6 +236,7 @@ struct Plug
     IConnectionPoint *a = nullptr, *b = nullptr;
     std::vector<float> L = std::vector<float> (BS), R = std::vector<float> (BS);
     std::vector<float> L2 = std::vector<float> (BS), R2 = std::vector<float> (BS);   // the second output bus
+    std::vector<float> L3 = std::vector<float> (BS), R3 = std::vector<float> (BS);   // the third output bus
 
     bool open (const char* path)
     {
@@ -274,7 +275,7 @@ struct Plug
 
     void activate()
     {
-        SpeakerArrangement out[2] = { SpeakerArr::kStereo, SpeakerArr::kStereo };
+        SpeakerArrangement out[3] = { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo };
         proc->setBusArrangements (nullptr, 0, out, gBuses);
         for (int i = 0; i < gBuses; ++i) comp->activateBus (kAudio, kOutput, i, true);
         comp->activateBus (kEvent, kInput, 0, true);
@@ -305,8 +306,10 @@ struct Plug
     {
         float* chans[2] = { L.data(), R.data() };
         float* chans2[2] = { L2.data(), R2.data() };
-        AudioBusBuffers out[2] {}; out[0].numChannels = 2; out[0].channelBuffers32 = chans;
+        float* chans3[2] = { L3.data(), R3.data() };
+        AudioBusBuffers out[3] {}; out[0].numChannels = 2; out[0].channelBuffers32 = chans;
         out[1].numChannels = 2; out[1].channelBuffers32 = chans2;
+        out[2].numChannels = 2; out[2].channelBuffers32 = chans3;
         ProcessData d {};
         d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = BS;
         d.numOutputs = gBuses; d.outputs = out;
@@ -379,7 +382,7 @@ int main (int argc, char** argv)
         printf ("cycles %d first_ms %.1f median_ms %.1f max_ms %.1f rss_after2_mb %.1f rss_end_mb %.1f\n", n, t[0], s[s.size() / 2], s.back(), rss0, rssMB());
         return 0;
     }
-    if (mode == "render" && argc > 3) gBuses = std::max (1, std::min (2, atoi (argv[3])));
+    if (mode == "render" && argc > 3) gBuses = std::max (1, std::min (3, atoi (argv[3])));
     Plug p;
     auto t0 = Clock::now();
     if (! p.open (argv[1])) return 2;
@@ -528,7 +531,7 @@ int main (int argc, char** argv)
 #endif
     if (mode == "buses")
     {
-        // the audio outputs the plugin declares (Line mode: main = Swell, second = Great)
+        // the audio outputs the plugin declares (Line mode: main = Swell, second = Great, third = pedal)
         const int n = p.comp->getBusCount (kAudio, kOutput);
         printf ("audio outputs %d\n", n);
         for (int i = 0; i < n; ++i)
@@ -543,7 +546,7 @@ int main (int argc, char** argv)
     }
     if (mode == "render" && argc > 4)
     {
-        // render <buses 1|2> <out.raw> [Title=normalized ...]: a fixed phrase on all three divisions
+        // render <buses 1|2|3> <out.raw> [Title=normalized ...]: a fixed phrase on all three divisions
         // (6 s), every bus's two channels interleaved as raw float32 at 48 kHz. Used to check that a
         // change leaves the sound bit for bit as it was, and for the Line mode demos.
         Changes set;
@@ -584,6 +587,7 @@ int main (int argc, char** argv)
             {
                 frame.push_back (p.L[(size_t) i]); frame.push_back (p.R[(size_t) i]);
                 if (gBuses > 1) { frame.push_back (p.L2[(size_t) i]); frame.push_back (p.R2[(size_t) i]); }
+                if (gBuses > 2) { frame.push_back (p.L3[(size_t) i]); frame.push_back (p.R3[(size_t) i]); }
             }
             fwrite (frame.data(), sizeof (float), frame.size(), f);
         }

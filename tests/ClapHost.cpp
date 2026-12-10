@@ -56,13 +56,16 @@ struct Plug
     const clap_plugin* p = nullptr; const clap_plugin_params* params = nullptr; const clap_plugin_state* state = nullptr;
     std::vector<float> L = std::vector<float> (BS), R = std::vector<float> (BS);
     std::vector<float> L2 = std::vector<float> (BS), R2 = std::vector<float> (BS);   // second output port (Great in Line mode)
+    std::vector<float> L3 = std::vector<float> (BS), R3 = std::vector<float> (BS);   // third output port (pedal in Line mode)
     uint32_t ports = 1;                                                               // output ports given to process
     float block (EvList* e = nullptr)
     {
         EvList none; if (! e) e = &none;
         float* ch[2] = { L.data(), R.data() };
         float* ch2[2] = { L2.data(), R2.data() };
-        clap_audio_buffer out[2] {}; out[0].data32 = ch; out[0].channel_count = 2; out[1].data32 = ch2; out[1].channel_count = 2;
+        float* ch3[2] = { L3.data(), R3.data() };
+        clap_audio_buffer out[3] {}; out[0].data32 = ch; out[0].channel_count = 2; out[1].data32 = ch2; out[1].channel_count = 2;
+        out[2].data32 = ch3; out[2].channel_count = 2;
         clap_process pr {}; pr.steady_time = -1; pr.frames_count = BS; pr.audio_outputs = out; pr.audio_outputs_count = ports;
         pr.in_events = &e->in; pr.out_events = &outEv;
         p->process (p, &pr);
@@ -95,10 +98,10 @@ int main (int argc, char** argv)
             printf ("output port %u: %s, %u channels%s\n", i, in.name, in.channel_count, (in.flags & CLAP_AUDIO_PORT_IS_MAIN) ? ", main" : "");
         }
     }
-    q.ports = std::min<uint32_t> (q.ports, 2);
+    q.ports = std::min<uint32_t> (q.ports, 3);
     q.p->activate (q.p, SR, 1, BS); q.p->start_processing (q.p);
     int fails = 0;
-    auto check = [&] (bool ok, const char* what, double a = 0, double b = 0) { printf ("%s %s (%.4g, %.4g)\n", ok ? "ok:  " : "FAIL:", what, a, b); if (! ok) ++fails; };
+    auto check = [&] (bool ok, const char* what, double a = 0, double b = 0, double c = 0) { printf ("%s %s (%.4g, %.4g, %.4g)\n", ok ? "ok:  " : "FAIL:", what, a, b, c); if (! ok) ++fails; };
 
     EvList on, off;
     for (int k : { 60, 64, 67, 72, 76 }) { on.note (true, 0, k); off.note (false, 0, k); }
@@ -160,28 +163,41 @@ int main (int argc, char** argv)
         check (byp != CLAP_INVALID_ID && bp == 0.0f, "bypassed: silence", bp);
         check (pk < 1e-3f, "notes released while bypassed do not stick", pk);
     }
-    // Leslie rocker on Line: Swell on the main output, Great on the second; External: all on the main
+    // Leslie rocker on Line: Swell on the main output, Great on the second, pedal on the third;
+    // External: all on the main. Then a host that gives only two ports: the pedal on both manual lines.
     {
         printf ("output ports given to process: %u\n", q.ports);
-        check (q.ports == 2, "two output ports (main / Swell, Great (Line))", (double) q.ports);
+        check (q.ports == 3, "three output ports (main / Swell, Great (Line), Pedal (Line))", (double) q.ports);
         const clap_id les = q.idOf ("Leslie (Internal/External/Line)");
         auto rmsOf = [&] (std::vector<float>& v) { double e = 0; for (float x : v) e += (double) x * x; return std::sqrt (e / BS); };
-        auto play = [&] (int ch, double& main, double& aux)
+        auto play = [&] (int ch, double& main, double& aux, double& ped)
         {
-            EvList a, b; for (int k : { 60, 64, 67 }) { a.note (true, ch, k); b.note (false, ch, k); }
-            q.block (&a); main = aux = 0;
-            for (int i = 0; i < 60; ++i) { q.block(); main += rmsOf (q.L); aux += rmsOf (q.L2); }
+            const std::vector<int> keys = ch == 2 ? std::vector<int> { 36 } : std::vector<int> { 60, 64, 67 };
+            EvList a, b; for (int k : keys) { a.note (true, ch, k); b.note (false, ch, k); }
+            q.block (&a); main = aux = ped = 0;
+            for (int i = 0; i < 60; ++i) { q.block(); main += rmsOf (q.L); aux += rmsOf (q.L2); ped += rmsOf (q.L3); }
             q.block (&b); q.rms (300);
         };
-        double m = 0, x = 0;
-        // one tab on each manual (the state loaded above left the registration at its defaults)
+        double m = 0, x = 0, pd = 0;
+        // one tab on each division (the state loaded above left the registration at its defaults)
         EvList l; l.param (les, 2.0); l.param (q.idOf ("Swell Flute 8'"), 1.0); l.param (q.idOf ("Great Diapason 8'"), 1.0);
+        l.param (q.idOf ("Pedal Bourdon 16'"), 1.0); l.param (q.idOf ("Pedal Volume"), 1.0);
         q.block (&l); q.rms (20);
         check (std::lround (q.value (les)) == 2, "Leslie rocker takes the third value, Line", q.value (les));
-        play (0, m, x); check (m > 1e-3 && x < 1e-6, "Line: the Swell plays on the main output only", m, x);
-        play (1, m, x); check (x > 1e-3 && m < 1e-6, "Line: the Great plays on the second output only", m, x);
+        play (0, m, x, pd); check (m > 1e-3 && x < 1e-6 && pd < 1e-6, "Line: the Swell plays on the main output only", m, x, pd);
+        play (1, m, x, pd); check (x > 1e-3 && m < 1e-6 && pd < 1e-6, "Line: the Great plays on the second output only", m, x, pd);
+        play (2, m, x, pd); check (pd > 1e-3 && m < 1e-6 && x < 1e-6, "Line: the pedal plays on the third output only", m, x, pd);
+        const double pedAlone = pd;
         EvList e; e.param (les, 1.0); q.block (&e); q.rms (20);
-        play (1, m, x); check (m > 1e-3 && x == 0.0, "External: the Great on the main output, the second silent", m, x);
+        play (1, m, x, pd); check (m > 1e-3 && x == 0.0 && pd == 0.0, "External: the Great on the main output, the others silent", m, x, pd);
+        play (2, m, x, pd); check (m > 1e-3 && x == 0.0 && pd == 0.0, "External: the pedal on the main output, the others silent", m, x, pd);
+        // a host that leaves the pedal port out: the pedal goes back on the two manual lines at -3 dB
+        EvList l2; l2.param (les, 2.0); q.block (&l2); q.rms (20);
+        q.ports = 2;
+        play (2, m, x, pd);
+        check (m > 1e-3 && x > 1e-3 && std::fabs (m / pedAlone - 0.7071) < 0.02 && std::fabs (x / pedAlone - 0.7071) < 0.02,
+               "Line with two ports: the pedal on both manual lines at -3 dB", m / pedAlone, x / pedAlone);
+        q.ports = 3;
     }
     // program change
     {

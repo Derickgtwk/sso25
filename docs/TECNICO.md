@@ -100,6 +100,12 @@ com o novo.
   sinal sai do Power para um alto-falante, então as válvulas estão sempre no som; o sinal limpo é
   o LINE do rocker do Leslie. O fader DRIVE começa no amplificador como ele é (0 dB). O parâmetro
   "clean" continua registrado, sem efeito, para projetos e automações antigos abrirem sem erro.
+- Saídas no DAW (LINE): três saídas estéreo, como um plugin de bateria. A principal leva o Swell, a
+  segunda ("Great (Line)") o Great e a terceira ("Pedal (Line)", dono, 2026-12-10) só a pedaleira,
+  no mesmo nível em que ela entra no órgão inteiro, com Brilliance, expressão e master como as
+  outras. Se o DAW não liga a terceira, o pedal volta para as duas primeiras a -3 dB cada; se não
+  liga a segunda, o Great soma na principal. Em Internal e External só a principal toca: o pedal
+  e os manuais passam juntos pelo amplificador e pelo Leslie.
 - Entrada do amplificador (DSO Dwg. 7A, Festival p. 319): os manuais entram no pré-amp comutador
   por .01 µF + 470K + 22K, com 680K + .02 na realimentação dele: uma prateleira de graves (-0,8 dB
   em 65 Hz, -2,4 dB em 33 Hz; a pedaleira entra direto pelo seu 470K). Brilliance Normal é 270K em

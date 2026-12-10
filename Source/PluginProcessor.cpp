@@ -18,11 +18,15 @@ yup::String prettyName (const TabDef& t)
 // second one is only used when the Leslie rocker is on LINE: then the main output carries the Swell
 // and the second one the Great, each with the pedal (a multi-output instrument, like a drum
 // plugin's: one organ, computed once, two buses). Outside LINE the second output is silent.
+// A third stereo output (owner, 2026-12-10) carries the pedal alone in LINE; then the pedal leaves
+// the other two. A host that does not give the third one buffers keeps the pedal mixed into the
+// manual lines as before. Outside LINE it is silent too: the pedal plays in the whole organ.
 yup::AudioBusLayout makeBusLayout()
 {
     using B = yup::AudioBus;
     return yup::AudioBusLayout ({}, { B ("Main / Swell", B::Type::Audio, B::Direction::Output, 2),
-                                      B ("Great (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, true) });
+                                      B ("Great (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, true),
+                                      B ("Pedal (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, true) });
 }
 
 // Writes 'l' and 'r' to the channels of an output bus (left to the even ones, right to the odd).
@@ -203,6 +207,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     left.assign (mono.size(), 0.0f);
     right.assign (mono.size(), 0.0f);
     lineGreat.assign (mono.size(), 0.0f);
+    linePedal.assign (mono.size(), 0.0f);
     leslie.setInternal (leslieMode() == kLeslieInternal);
     leslie.setFast (on (ap.leslieTrem));
     leslie.prepare (spec.sampleRate);
@@ -435,7 +440,9 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     const bool haveBuses = ! context.outputs.empty();
     const auto& mainBus  = haveBuses ? context.outputs[0] : noBus;
     const auto& greatBus = context.outputs.size() > 1 ? context.outputs[1] : noBus;
+    const auto& pedalBus = context.outputs.size() > 2 ? context.outputs[2] : noBus;
     const bool greatOut = greatBus.getWritePointer (0) != nullptr;
+    const bool pedalOut = pedalBus.getWritePointer (0) != nullptr;
 
     // Render up to sample 'end' in pieces that fit the mono buffer (nothing is allocated here).
     int pos = 0;
@@ -449,16 +456,22 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
                 engine.render (mono.data(), n, tube);   // the organ, with the tube stages at their places
                 // the built-in rotating speaker (Leslie Int.); on External it passes the organ through
                 leslie.process (mono.data(), left.data(), right.data(), n);
-                if (haveBuses) { writeBus (mainBus, pos, left.data(), right.data(), n); writeBus (greatBus, pos, nullptr, nullptr, n); }
+                if (haveBuses)
+                {
+                    writeBus (mainBus, pos, left.data(), right.data(), n);
+                    writeBus (greatBus, pos, nullptr, nullptr, n);
+                    writeBus (pedalBus, pos, nullptr, nullptr, n);
+                }
                 else
                     for (int c = 0; c < buffer.getNumChannels(); ++c)
                         buffer.copyFrom (c, pos, (c % 2) == 0 ? left.data() : right.data(), n);
             }
             else
             {
-                // Line: the Swell (with the pedal) in mono, the Great (with the pedal) in lineGreat;
-                // no Drive and no Leslie on a line output
-                engine.render (mono.data(), n, tube, lineGreat.data());
+                // Line: the Swell in mono, the Great in lineGreat, the pedal in linePedal when its
+                // output is there (else on the two manual lines); no Drive and no Leslie on a line
+                engine.render (mono.data(), n, tube, lineGreat.data(), pedalOut ? linePedal.data() : nullptr);
+                if (pedalOut) writeBus (pedalBus, pos, linePedal.data(), linePedal.data(), n);
                 if (greatOut) writeBus (greatBus, pos, lineGreat.data(), lineGreat.data(), n);
                 else for (int i = 0; i < n; ++i) mono[(size_t) i] += lineGreat[(size_t) i];
                 if (haveBuses) writeBus (mainBus, pos, mono.data(), mono.data(), n);
