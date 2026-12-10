@@ -78,9 +78,12 @@ public:
     static constexpr const char* kPresetPreampTube = "preampTube";
     static constexpr const char* kPresetPowerTube  = "powerTube";
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
-    static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1;   // + Lucy in the Sky (0.8.0)
+    static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11;   // + Lucy in the Sky (0.8.0), + Harry Stoneham
 
     const std::vector<PresetEntry>& getPresetList() const noexcept { return presetList; }
+    // the list's indices in the order BROWSE shows them (the arrows walk this order); the list
+    // itself stays in factory-number order, which hosts and MIDI Program Change use
+    const std::vector<int>& getMenuOrder() const noexcept { return menuOrder; }
     void refreshPresetList();
     yup::File getUserPresetFolder() const;
 
@@ -88,6 +91,7 @@ public:
     static const Registration& initRegistration();
     bool loadPreset (int listIndex);
     bool stepPreset (int delta, yup::String& error); // skips user presets that cannot be read
+    int getMenuPosition() const;                     // the current preset's place in getMenuOrder(), or -1
     bool savePresetFile (const yup::File& file, yup::String& error);
     bool loadPresetFile (const yup::File& file, yup::String& error);
     bool deleteUserPreset (const yup::File& file);
@@ -141,6 +145,8 @@ public:
     void queueUiNote (int division, int key, bool on) noexcept;
 
 private:
+    void fillPresetList();
+    void makeMenuOrder();
     void addParameters();
     static yup::uint32 juceHostParameterID (const yup::String& id);
     void loadFactoryPresets();
@@ -179,6 +185,7 @@ private:
     struct Current { yup::String name { "Init" }; int factory = -1; yup::File file; Registration values; };
     std::array<Factory, kNumFactoryPresets> factory;
     std::vector<PresetEntry> presetList;
+    std::vector<int> menuOrder;
     Current current;
     std::atomic<int> pendingProgram { -1 };
     std::atomic<float> uiScale { 0.0f };

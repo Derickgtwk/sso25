@@ -273,9 +273,12 @@ com o novo.
 - O Festival não tem memórias de registração: o manual e as fotos não mostram nenhum pistão de
   preset. O bloco PRESETS é um acréscimo do plugin e segue o modelo da maioria dos plugins:
   - O visor mostra o nome do preset atual, com `*` quando algum tab mudou depois de carregar ou
-    salvar, e à direita onde ele está na lista (FACTORY 3/64, USER 67/69).
-  - ◄ e ► passam para o preset anterior ou o seguinte (também as setas do teclado). A lista dá a
-    volta: primeiro os 64 de fábrica, depois os do usuário.
+    salvar, e à direita onde ele está na lista, contado na ordem do BROWSE (FACTORY 3/75, USER 78/80).
+  - ◄ e ► passam para o preset anterior ou o seguinte (também as setas do teclado), na mesma ordem
+    do BROWSE: os de fábrica sem submenu (os 8 primeiros e Lucy in the Sky), depois cada submenu na
+    ordem do menu, depois os do usuário. A lista dá a volta. (Até 2026-12-10 as setas seguiam o
+    número do preset, e Lucy in the Sky só vinha depois do último livro.) O número do preset para
+    o host e o Program Change não mudou.
   - O plugin abre no Init: no Swell Flute 16', Flute 8', Piccolo 2', Quint 5 1/3' e Tone Color;
     no Great Melodia 8' e Flute 4'; Swell Volume e Great Volume Full, Organ Volume Solo e
     Brilliance Full. O resto fica desligado.
@@ -377,6 +380,12 @@ com o novo.
     mais Piccolo 2' e vibrato rápido e leve; no manual inferior Viola 8', Trombone 8', English Horn 8'
     e Accomp no Med. Bourdon 16' suave no pedal é escolha minha; o Leslie fica desligado
     (External), pedido do dono.
+  - Os 11 últimos (submenu "Harry Stoneham", pedido do dono, 2026-12-10) são presets que um amigo do
+    dono fez no SSO-25, no estilo do organista inglês Harry Stoneham, e salvou em .fxp: Call me, Fly me
+    to the Moon, Hangover Square, Here, there & everywhere, Hey Jude, Hold Fire, Lonesome Road,
+    Michaels Theme, Move In, Norwegian Wood e What Now, My love, todos com " HS" no nome. Copiados
+    tab a tab dos arquivos; como não guardam válvulas nem layout MIDI, tocam com 12AX7/7591 e não
+    mexem no layout.
 
 ## MIDI
 
@@ -385,7 +394,7 @@ com o novo.
 - Layout alternativo (parâmetro "MIDI Layout"): um canal, abaixo de C2 vai para o pedal,
   C2..B3 para o Great, de C4 para cima para o Swell.
 - CC 11 = expressão, CC 64 = chave do Glide, CC 121 zera os dois, CC 120/123 soltam todas as notas.
-  Program Change n = preset n da lista (0..63 = fábrica, 64 em diante = presets do usuário).
+  Program Change n = preset n da lista (0..74 = fábrica, 75 em diante = presets do usuário).
 - **MIDI Learn**: botão direito num tab, num rocker, no GLIDE, em DRIVE, em EXPRESSION ou em MASTER, depois
   "MIDI Learn" e mexa num controle ou aperte uma tecla. Vale qualquer CC (0..119) ou nota, em
   qualquer canal; o visor mostra o que foi ligado. Um controle aprendido manda no lugar do uso

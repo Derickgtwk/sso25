@@ -589,6 +589,12 @@ yup::File LowreyAudioProcessor::getUserPresetFolder() const
 
 void LowreyAudioProcessor::refreshPresetList()
 {
+    fillPresetList();
+    makeMenuOrder();
+}
+
+void LowreyAudioProcessor::fillPresetList()
+{
     presetList.clear();
     for (int i = 0; i < kNumFactoryPresets; ++i)
         presetList.push_back ({ factory[(size_t) i].name, i, {}, factory[(size_t) i].folder });
@@ -609,6 +615,33 @@ void LowreyAudioProcessor::refreshPresetList()
         return c != 0 ? c < 0 : a.name.compareNatural (b.name) < 0;
     });
     presetList.insert (presetList.end(), user.begin(), user.end());
+}
+
+// BROWSE shows the factory presets without a folder first (Lucy in the Sky, the last of them, right
+// after the first 8), then one submenu per folder in the order the folders first appear; the user
+// presets after them, already sorted that way (no folder first, then by folder). The arrows follow
+// this order, so Lucy in the Sky comes after Chimes, not after the last book (owner, 2026-12-10).
+void LowreyAudioProcessor::makeMenuOrder()
+{
+    menuOrder.clear();
+    const int n = (int) presetList.size();
+    for (int i = 0; i < n; ++i)
+        if (presetList[(size_t) i].factory >= 0 && presetList[(size_t) i].folder.isEmpty()) menuOrder.push_back (i);
+    yup::StringArray folders;
+    for (int i = 0; i < n; ++i)
+        if (presetList[(size_t) i].factory >= 0 && presetList[(size_t) i].folder.isNotEmpty()) folders.addIfNotAlreadyThere (presetList[(size_t) i].folder);
+    for (auto& f : folders)
+        for (int i = 0; i < n; ++i)
+            if (presetList[(size_t) i].factory >= 0 && presetList[(size_t) i].folder == f) menuOrder.push_back (i);
+    for (int i = 0; i < n; ++i)
+        if (presetList[(size_t) i].factory < 0) menuOrder.push_back (i);
+}
+
+int LowreyAudioProcessor::getMenuPosition() const
+{
+    const int i = getPresetIndex();
+    const auto it = std::find (menuOrder.begin(), menuOrder.end(), i);
+    return i >= 0 && it != menuOrder.end() ? (int) (it - menuOrder.begin()) : -1;
 }
 
 int LowreyAudioProcessor::getPresetIndex() const
@@ -655,15 +688,17 @@ bool LowreyAudioProcessor::loadPreset (int listIndex)
 
 bool LowreyAudioProcessor::stepPreset (int delta, yup::String& error)
 {
-    const int n = (int) presetList.size();
+    // in the order BROWSE shows them (getMenuOrder), not the factory numbers
+    const int n = (int) menuOrder.size();
     if (n == 0) return false;
-    const int i = getPresetIndex();
+    const int i = getMenuPosition();
     int next = i < 0 ? (delta > 0 ? 0 : n - 1) : ((i + delta) % n + n) % n;
     // a user preset that cannot be read (moved, damaged) is skipped: the arrows got stuck on it
     for (int tries = 0; tries < n; ++tries, next = ((next + delta) % n + n) % n)
     {
-        const auto& e = presetList[(size_t) next];
-        if (e.factory >= 0) { loadPreset (next); return true; }
+        const int li = menuOrder[(size_t) next];
+        const auto& e = presetList[(size_t) li];
+        if (e.factory >= 0) { loadPreset (li); return true; }
         yup::String why;
         if (loadPresetFile (e.file, why)) return true;
         if (error.isEmpty()) error = e.name + ": " + why;
