@@ -301,6 +301,64 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { "vib_on", 1 }, { "vib_fast", 1 },
             { "gr_viola8", 1 }, { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 }, { "gr_accomp8", 2 },
             { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
+    // "Harry Stoneham" (owner, 2026-12-10): eleven presets a friend of the owner made on the SSO-25
+    // and saved as .fxp files, after the British organist Harry Stoneham (Move In, Michael's Theme,
+    // the Parkinson show band). Copied tab by tab from the files (every value that is not the tab's
+    // default; Leslie and Pedal Volume written out, since theirs are External and Med.). The files
+    // hold no tubes and no MIDI layout, so these play through the organ's own tubes (12AX7 / 7591)
+    // and leave the layout as it is. Names as in the files, " HS" on all of them (two lacked it
+    // inside the file). After Lucy in the Sky, so no older preset changes its number.
+    const char* hs = "Harry Stoneham";
+    make ("Call me HS", hs,
+          { { "brilliance_full", 1 }, { "gr_melodia8", 1 }, { "gr_solo8", 1 }, { kParamLeslieExt, 0 },
+            { kParamPedLevel, 0 }, { "ped_stringbass8", 1 }, { "ped_sust_on", 1 }, { "sw_clarinet8", 1 },
+            { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 }, { "sw_solo8", 1 } });
+    make ("Fly me to the Moon HS", hs,
+          { { "brilliance_full", 1 }, { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "gr_solo8", 1 },
+            { kParamLeslieExt, 0 }, { kParamPedLevel, 0 }, { "ped_stringbass8", 1 }, { "ped_sust_on", 1 },
+            { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 }, { "sw_quint513", 1 }, { "sw_solo4", 1 },
+            { "sw_solo8", 1 }, { "sw_tonecolor", 1 }, { "sw_trumpet8", 1 } });
+    make ("Hangover Square HS", hs,
+          { { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "gr_solo8", 1 }, { kParamPedLevel, 0 },
+            { "ped_stringbass8", 1 }, { "ped_sust_long", 1 }, { "sw_clarinet8", 1 }, { "sw_flute4", 1 },
+            { "sw_flute8", 1 }, { "sw_trombone16", 1 } });
+    make ("Here, there & everywhere HS", hs,
+          { { "brilliance_full", 1 }, { "fx_sust_on", 1 }, { "gr_melodia8", 1 }, { "gr_solo8", 1 },
+            { kParamLeslieExt, 0 }, { kParamPedLevel, 0 }, { "ped_stringbass8", 1 }, { "ped_sust_on", 1 },
+            { "sw_cello16", 1 }, { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_solo8", 1 }, { "sw_string8", 1 } });
+    make ("Hey Jude HS", hs,
+          { { "brilliance_full", 1 }, { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "gr_solo8", 1 },
+            { kParamLeslieExt, 0 }, { kParamPedLevel, 0 }, { "ped_stringbass8", 1 }, { "ped_sust_on", 1 },
+            { "sw_clarinet8", 1 }, { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 }, { "sw_quint513", 1 },
+            { "sw_solo513", 1 }, { "sw_trombone16", 1 }, { "sw_trumpet8", 1 } });
+    make ("Hold Fire HS", hs,
+          { { "brilliance_full", 1 }, { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "gr_solo8", 1 },
+            { kParamLeslieExt, 0 }, { kParamPedLevel, 0 }, { "ped_stringbass8", 1 }, { "ped_sust_on", 1 },
+            { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 }, { "sw_oboe8", 1 }, { "sw_solo513", 1 } });
+    make ("Lonesome Road HS", hs,
+          { { "brilliance_full", 1 }, { "fx_sust_on", 1 }, { "gr_diapason8", 1 }, { "gr_melodia8", 1 },
+            { "gr_solo8", 1 }, { kParamLeslieExt, 0 }, { kParamPedLevel, 0 }, { "ped_stringbass8", 1 },
+            { "ped_sust_on", 1 }, { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 }, { "sw_solo16", 1 },
+            { "sw_solo4", 1 }, { "sw_solo8", 1 }, { "sw_trumpet8", 1 } });
+    make ("Michaels Theme HS", hs,
+          { { "brilliance_full", 1 }, { "gr_melodia8", 1 }, { "gr_solo8", 1 }, { kParamPedLevel, 0 },
+            { "ped_stringbass8", 1 }, { "ped_sust_on", 1 }, { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 },
+            { "sw_quint513", 1 }, { "sw_solo513", 1 }, { "sw_tonecolor", 1 }, { "sw_trombone16", 1 }, { "vib_on", 1 } });
+    make ("Move In HS", hs,
+          { { "brilliance_full", 1 }, { "gr_melodia8", 1 }, { "gr_solo8", 1 }, { kParamPedLevel, 0 },
+            { "ped_stringbass8", 1 }, { "ped_sust_on", 1 }, { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 },
+            { "sw_quint513", 1 }, { "sw_solo16", 1 }, { "sw_solo4", 1 }, { "sw_solo8", 1 }, { "sw_tonecolor", 1 },
+            { "vib_on", 1 } });
+    make ("Norwegian Wood HS", hs,
+          { { "brilliance_full", 1 }, { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "gr_solo8", 1 },
+            { kParamLeslieExt, 0 }, { kParamPedLevel, 0 }, { "ped_stringbass8", 1 }, { "ped_sust_on", 1 },
+            { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 }, { "sw_solo16", 1 }, { "sw_solo513", 1 },
+            { "sw_string8", 1 } });
+    make ("What Now, My love HS", hs,
+          { { "brilliance_full", 1 }, { "fx_sust_on", 1 }, { "gr_diapason8", 1 }, { "gr_melodia8", 1 },
+            { "gr_solo8", 1 }, { kParamLeslieExt, 0 }, { kParamPedLevel, 0 }, { "ped_stringbass8", 1 },
+            { "ped_sust_on", 1 }, { "sw_flute16", 1 }, { "sw_solo16", 1 }, { "sw_solo4", 1 }, { "sw_tonecolor", 1 },
+            { "sw_trombone16", 1 } });
     jassert (n == kNumFactoryPresets);
 }
 

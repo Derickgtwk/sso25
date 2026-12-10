@@ -78,7 +78,7 @@ public:
     static constexpr const char* kPresetPreampTube = "preampTube";
     static constexpr const char* kPresetPowerTube  = "powerTube";
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
-    static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1;   // + Lucy in the Sky (0.8.0)
+    static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11;   // + Lucy in the Sky (0.8.0), + Harry Stoneham
 
     const std::vector<PresetEntry>& getPresetList() const noexcept { return presetList; }
     void refreshPresetList();
