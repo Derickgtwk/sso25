@@ -84,8 +84,7 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Libra
 ## For those who want the details
 
 How each part of the organ was modelled, what came from the manual and what is interpretation, and
-the full list of presets and where they came from: [technical notes](docs/TECNICO.md) (in
-Portuguese).
+the full list of presets and where they came from: [technical notes](docs/TECHNICAL.md).
 
 To build (CMake 3.31 or newer):
 

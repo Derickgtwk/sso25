@@ -1,0 +1,510 @@
+# SSO-25: technical notes
+
+How the plugin models the Lowrey Festival organ (SSO-25 / FLO / CHO), following the architecture of
+the service manual, and where it is interpretation. To install and play, see the [README](../README.md).
+
+Up to the version called "Lowrey Festival" the file was `Lowrey Festival.vst3`: delete the old one
+when installing the new one. The plugin's IDs did not change, so projects saved with the old name
+open with the new one.
+
+## Architecture (what is faithful to the organ)
+
+- **Tone generator**: 12 master oscillators (V1, Hartley) and a chain of flip-flop dividers
+  (Eccles-Jordan). The C to E families have 6 stages and F to B have 5, as in the organ, so the bank
+  has **65 raw tones** (C2 65.4 Hz to E7 2637 Hz), **always sounding**. The V1s (F6..E7) give a
+  rounded pulse, with more even harmonics than the dividers. The 6KM8 is a triple-plate tetrode with
+  a diode, wired as an electron-coupled class C oscillator, so the plate current is a 155° "cosine
+  cap" per cycle (generator schematic, Drawing 2A). The 155° angle is an estimate: the drawing does
+  not give the operating point. The V1 has the same level (RMS) as the dividers and only changes the
+  waveform. The dividers are an imperfect Eccles-Jordan flip-flop: a fast fall, a stretch at the
+  bottom, then a slow, rounded rise (a quarter sine) up to the flat top. That rise gives them even
+  harmonics, with the 3rd harmonic always ahead of the 2nd and the 4th. The asymmetry does not
+  shrink along the chain: oscilloscope captures of a Lowrey DSO (Heritage), sent by the owner on
+  2026-12-06 (A family), give at the 1st divider (880 Hz) 2nd at -17 dB, 3rd at -13, 4th at -20, and
+  at the 3rd divider (220 Hz, two captures) 2nd at -18, 3rd at -10, 4th at -19, with nearly straight
+  edges. Shape of each stage fitted to those numbers: 1st divider with a slow rise (starts at 38% of
+  the cycle, lasts 22%), from the 3rd down an early, nearly straight rise (45.5%, 2%), the 2nd in
+  between. The 4th and 5th were not measured and use the shape of the 3rd. (Until 2026-12-06 half of
+  the asymmetry was inherited and halved at each stage, with the 2nd harmonic at -30 dB at C2.)
+  PolyBLEP/BLAMP anti-aliasing.
+  Each divider is one bit of a counter and falls together with the stage that drives it, so all
+  octaves stay locked to the master.
+- **Keys and tabs only do keying and filtering**. Nothing is allocated per note or per tab, so
+  polyphony is unlimited: the 61 keys of both manuals with every tab on cost the same.
+- **Footages**: key k plays tone `k + offset` of the bank (16' = -12, 4' = +12, 2' = +24,
+  5 1/3' = +7). Tone Color (the 2 2/3' tab) has the same pitch as the Quint, +7; only the filters
+  change. **8' never folds back** (C2..C7 fits in the bank).
+- **No voice has a waveform of its own**: every component takes the raw tone (the divider's square
+  or the V1's pulse at the top). The timbre of each tab comes only from the footages it takes and the
+  filters they go through.
+  - 16': the lowest octave (C2..B2) repeats an octave up.
+  - 4' and 2' above E7: **foldback from F with the doubler coils (DBLR)**. The tone comes from the
+    V1 of the same note an octave down, and the 3400 or 4800 Hz coil cuts the fundamental so the
+    2nd harmonic sounds. 4': F6..C7 on the 3400 coil. 2': F5..A#5 on the 3400, B5..E6 on the 4800,
+    and F6..C7 repeats F5..C6 (two repeats from F), all on the 3400. This follows the manual (Lowrey
+    names F4/F5..C6). What comes out of the coil is a tone like any other: it goes through the flute
+    group and the tab's filters, with no separate path.
+  - Mutations above E7: repeat an octave down.
+- **Two keying systems**, as in the organ:
+  - direct contacts: Swell 16', 5 1/3', 2 2/3' and Great 8', 4';
+  - neon and capacitor "firing": Swell 8'-4'-2'. This is what gives Sustain (Med./Long), slow
+    Attack, Swell Trem and Swell Cancel. Swell to Great, Chimes and AOC fire those same points from
+    other keys, with their own supplies (330/430 V), so Swell Cancel and Swell Trem do not affect
+    them. The model (Dwg. 6, text of pp. 311/315):
+    - key buss: B+ 330 V through the 22K with 2 MFD (plate of the cancel/trem tube), .02 on the buss
+      and two bars (C1..E2 and F2..C6), each through 10K. Each key has its sustain capacitor
+      (.22 MFD) behind the contact: when played, it shares charge with the bar and draws a little
+      current, so held notes dip slightly when another key comes in;
+    - Attack Slow (Heritage DSO circuit, Dwg. 6A, from serial 381200; the Festival and the early
+      Heritage use 330K and the grid at ~-4 V): the new key's pulse (pin 9 of the pac) goes through
+      the diode to the grid of V55B (.022 µF and 5.6M, 123 ms), which rests at -7.3 V (1M/390K
+      divider from the -26 V bias, cathode grounded). The tube conducts and pulls the whole buss
+      down through the 82K, which rises again as the grid discharges (~85 ms rise, as in the
+      Heritage recording). This applies to all held keys, as the manual says;
+    - each point: key line, 270K/.01 µF pac (2.7 ms) and neons. The tone only passes above the
+      voltage at which the neon stops passing tone (7% of the line, measured on recordings of a real
+      organ), which gives the soft rise of Attack Normal and the end of Sustain: the tone falls with
+      the voltage and only drops fast in the last dB, when the neon goes out;
+    - released note: the line discharges on its own into the sustain capacitor and is not affected
+      by the buss, so new keys do not cut the sustain of others. The manual gives no times; from the
+      owner's recordings, the note dies about 0.65 s (Med.) and 2.4 s (Long) after the key is
+      released.
+- **Flutes by key group** (`Source/dsp/FluteGroups.h`): each footage has its collector groups
+  (16': 5 groups; 8'/4'/2': 7; 5 1/3' and 2 2/3': 9, the 9th only on the 2 2/3'), and each group
+  feeds a fixed 2-pole RC low-pass, with no resonance. In the organ the flute groups go into the same
+  triode filters as the other voices (Dwg. 5), so flute and reed stay in phase and add up. Each
+  group's gain keeps the volume it had with the earlier 4-pole filters. The cutoffs come from the
+  212..4800 Hz ladder: the 4' is one ladder octave above the 8', the 2' one above the 4' and the
+  2 2/3' one above the 5 1/3' (the top group of the 2' and the 9th of the 2 2/3' go back to 3400 by
+  design). The editable "Flute Groups" table generates that file.
+- **Quality control chassis** (one per manual): the flute filters above, the 8 triode filters
+  (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, non-resonant RC) and the "string doubler"
+  amplifier. Only the DBLR coils are tuned.
+  Each tab only defines routing gains into this network (`Source/dsp/Voicing.h`).
+- **Solo tabs** have no sound of their own: each one raises the tab family of its group by 8 dB
+  (Swell 16', 8', 4', 2', mutations; Great 8', 4'). **Tone Color** only sounds with Quint 5 1/3' on.
+- **Special Effects**: each effect tab switches on its routing and also the circuit printed on the
+  tab (Accordion: slow attack; Harpsichord: medium sustain; Vibra-Harp and Guitar: slow, heavy
+  vibrato with long sustain; Music Box and Chimes: long sustain). Accordion and Harpsichord have the
+  same routing as String 8' (8' and 4' collectors into the string amp); what changes is that keying.
+- **Pedal**: 25 pedals, monophonic with lowest-note priority, its own dividers (V81..V83) from the
+  generator, 150 Hz filter, Bourdon 16' and String Bass 8'.
+- **Vibrato and Glide** modulate only the master oscillators; everything derived from them follows.
+- Glide follows drawing 6: the switch pulls the vibrato line. In CONT mode the pitch returns with a
+  0.25 s time constant if vibrato is on (the vibrato's 10 µF capacitor stays on the line) and almost
+  instantly if it is off. In AUTO mode the return starts right away, with the glide's 10 µF
+  capacitor charging (0.35 s), even with the switch held. Glide always starts smoothly, with no
+  step: the pitch follows the line with an extra 12 ms lag (by ear, owner's request). Without
+  vibrato it reaches 90 cents in about 32 ms.
+- Output: volume tabs, Brilliance, expression pedal with the bass boost, soft saturation of the tube
+  amplifier. There is no CLEAN any more (owner, 2026-12-09): in Internal and External the signal
+  leaves the Power amp for a speaker, so the tubes are always in the sound; the clean signal is the
+  LINE position of the Leslie rocker. The DRIVE fader starts at the amplifier as it is (0 dB). The
+  "clean" parameter is still registered, with no effect, so old projects and automation open
+  without errors.
+- DAW outputs (LINE): three stereo outputs, like a drum plugin. The main one carries the Swell, the
+  second ("Great (Line)") the Great and the third ("Pedal (Line)", owner, 2026-12-10) only the
+  pedals, at the same level they have in the whole organ, with Brilliance, expression and master
+  like the others. If the DAW doesn't connect the third, the pedal goes back to the first two at
+  -3 dB each; if it doesn't connect the second, the Great is added to the main one. In Internal and
+  External only the main output plays: pedal and manuals go together through the amplifier and the
+  Leslie.
+- Amplifier input (DSO Dwg. 7A, Festival p. 319): the manuals enter the switching pre-amp through
+  .01 µF + 470K + 22K, with 680K + .02 in its feedback: a bass shelf (-0.8 dB at 65 Hz, -2.4 dB at
+  33 Hz; the pedals enter directly through their 470K). Brilliance Normal is 270K in series with the
+  shoe (variable capacitor) in a capacitive divider: the cutoff rises as the shoe closes (3 kHz
+  open; with the shoe at 0.05 of the gain, 60 kHz): playing soft sounds brighter.
+- The Power amp is a feedback loop with a frequency response (2026-12-09): a 150 pF + 12K step at
+  the voltage amplifier's plate (5.1 kHz / 88 kHz), .047 µF coupling at 20 Hz, output transformer at
+  20 Hz (inductance not printed: my estimate). Flat at small signal, but deep bass and treble
+  distort before the mids (the feedback is weaker there). Solved exactly at each sample (Newton on
+  the table of the push-pull pair).
+
+## Where it is my interpretation
+
+- Three separate DSPs (owner, 2026-12-08): the organ (`Source/dsp/`), the tube distortion
+  (`Source/tube/`: `TubeAmp.h` with Drive and oversampling, `TubeStages.h` with the 12AX7 pre-amp
+  and the 7591s, `TubeFilters.h` with its own filters) and the Leslie (`Source/leslie/`). `tube/`
+  and `leslie/` use nothing from `dsp/` nor from each other. The processor has one of each. As in
+  the organ the pre-amp sits inside the console (before Brilliance and the shoe) and the amplifier
+  at the end, the organ calls the TubeAmp at three points per sample: `manuals()`, `pedal()` and
+  `power()`. Order and sound are the same as before the split (36 hashed renders, bit for bit
+  identical). The pre-amp receives a `TriodeModel`.
+- Tube choice (owner, 2026-12-08), in the panel's right-click menu (Sound), saved in the project by
+  name (preampTube, powerTube; an old project opens with the organ's own), and also in presets
+  (since 0.8.1). Drive keeps its travel; the tube only changes the character (level compensated).
+  Switching with audio running crossfades in 10 ms. Pre-amp: 12AX7 (default, the earlier tanh
+  model, bit for bit), 12AT7, 6SN7 (owner's Tung-Sol datasheet) and 300B (owner's Western Electric
+  datasheet). Only these four (owner, 2026-12-09): 5751, 12AY7 and 12AU7 were removed for sounding
+  too close to 300B, 6SN7 and 12AT7; a preset or project that saved one of them opens with that
+  closest neighbour (5751→300B, 12AY7→6SN7, 12AU7→12AT7). Model: common-cathode stage solved by the
+  3/2 law with the datasheet's µ and operating point, 100K load (300B: 5K, 400 V). Same headroom as
+  the 12AX7 (owner's request, 2026-12-08): each tube's grid is scaled so that a sine reaches 10% THD
+  (-20 dB) at the same level as through the 12AX7 (1.554), computed from the tube's own curve when
+  the tables are built. Before, the grid got the same volts as the 12AX7 (1.2 V per unit) and the
+  300B +6 dB, and the ones with larger bias saturated up to 23 dB later (12AU7/6SN7 ~+14 dB, 300B
+  ~+23 dB), outside the Drive's travel. The curve is still each tube's own: below that point the
+  others are cleaner than the 12AX7 (which bends early and softly) and above it they bend harder,
+  each with its own ratio of 2nd and 3rd harmonics. Drive split (owner's decision, 2026-12-08): the
+  pre-amp gets the whole Drive and its output already drops half of the Drive (in dB), so the power
+  tubes get only half; before, they got all of it and clipped first, and the pre-amp tube hardly
+  mattered. Limit: full chords of Init already touch the power ceiling at Drive 0, so on chords the
+  pre-amp tube changes the colour more than the amount; at Drive +24 the power tubes rise 12 dB and
+  saturate with any pre-amp. Check: the model's 300B gives H2 -25/H3 -32 dB at 300 V/-61 V/2400 Ω,
+  the datasheet -26/-37. Power: 7591 (default, bit for bit), 6L6GC, KT88 (GEC/M-O Valve sheets), in
+  the same push-pull with the same feedback; what changes is the cutoff relative to the bias
+  (crossover) and the headroom (square root of the sheet's push-pull power against the 45 W of the
+  7591 sheet, owner 2026-12-09; the manual's 36 W is the 7591 at the organ's B+: 6L6GC ~0.9 dB
+  later, KT88 ~3.5 dB later). Only those with more headroom than the 7591 were kept (owner,
+  2026-12-09): EL34, 6V6GT and KT66 sounded almost the same as the 7591 or saturated together with
+  or before it (10% distortion: 6V6GT -2.3 dB, KT66 +1.3, 7591 and EL34 +2.0, 6L6GC +3.8, KT88
+  +6.3) and were removed; presets and projects that saved them open with the 7591. CPU: same as
+  before (tables built once at load).
+- Built-in Leslie (Leslie Trem and Leslie Int./Ext.). It is an engine separate from the organ, in
+  the `Source/leslie/` folder (owner's request): `LeslieEngine.h` (rotor, console, microphones),
+  `LeslieSpeakers.h` (C8R, stationary 10", crossover) and `LeslieFilters.h` (its own filters). It
+  reads the organ's mono output and writes left/right; it uses nothing from `Source/dsp` and the
+  organ uses nothing from it. In External the output is the organ's, bit for bit. From the service
+  manual (pp. 318-324, Dwg. 7/7A/7B) and the owner's manual: the Leslie amplifier feeds a stationary
+  speaker and a rotating mid speaker through a crossover. The Festival manual nearly always says
+  12" stationary + 10" Leslie, but the Heritage (DSO, Dwg. 7B and the text), one passage of the
+  Festival manual itself and the units seen (Jensen C8R) give 10" stationary + 8" Leslie: the plugin
+  follows these; two motors, slow (chorus) and fast (Leslie Trem On); Leslie Int./Ext. in External
+  sends the Leslie signal to the external cabinet socket. Interpretation: the plugin only has those
+  two tabs (owner's request, 2026-12-05), so the whole organ goes to the Leslie (there is no
+  Main/Leslie Swell and Great nor Add Main to Leslie), and Leslie Trem Off is the slow motor (in the
+  organ the slow one only turns with Main Chorus Reverb on). External = the output without the
+  speaker, the same as the version without Leslie. Chosen by ear, in the manner of a Leslie 16 (a
+  single rotor for mids and treble, no horn, stationary bass): crossover from the Heritage Dwg. 7B:
+  in series, 50 µF across the 10" (5 Ω) and the P-8721 coil across the 8", 1st order at ~640 Hz
+  (the coil has no printed value; 2 mH, the value that gives the same 640 Hz with the 8 Ω 8" of the
+  main 12" + 8" pair, which uses the same parts). Until 2026-12-06 it was an LR4 at 200 Hz, my
+  guess. Speeds and start-up from the Leslie 16 / Fender Vibratone (no data on the 10L-2S, the
+  Festival's unit): ~40 and ~340 rpm, which the owner, after testing the plugin, raised to 360 rpm
+  (6 Hz) for fast and ~42 rpm for slow, in the same proportion; braking from fast to slow takes 6-8 s
+  as on the Leslie 16 (2.5 s time constant), and acceleration from slow to fast settles in ~1.5 s
+  (0.5 s time constant, owner's request); radius 16 cm (Doppler of about ±30 cents on fast);
+  microphones 75 cm from the axis, in the near field: level and Doppler follow the real distance to
+  the window (like setBfree's whirl, after Smith et al., DAFx-02), so each pass by the grille is a
+  short swell and the way round the back a long dip; directivity (-1.9 dB and a low-pass from 6 kHz
+  to 1.2 kHz as the rotor's mouth turns away; the owner found -6 dB weak and -18 dB overdone, as it
+  hid the Doppler); the console as a box with a single outlet, the side grille: besides the direct
+  sound, four paths off walls (back, front panel, inner partition, floor/top), each from another
+  direction, with its own Doppler, delay (0.7-2.9 ms) and darker the farther it is, which gives the
+  moving comb/chorus (the owner found the Leslie "lifeless" with a single reflection); imperfect
+  motors: the drum turns ±1.5% faster on one side of the turn (imbalance) and the speed wobbles
+  ±1.2% a few times per second (always the same sequence, so the result is repeatable); and two
+  microphones at almost the same angle (±10°), both at the slatted grille on the side of the
+  console, the only place where the rotor can be heard (owner's photo): the rotation is mostly a
+  pulsing of volume and timbre, with little stereo movement.
+- The speakers of the built-in Leslie (Internal only). Rotor: Jensen C8R 8" (published on-axis
+  data, IEC baffle: fs 125 Hz, Qts 1.86, range 80 Hz to 8 kHz). The cone fires into the rotating
+  drum (as in a Leslie 16) and the slanted deflector turns the beam from the axis to the window; so
+  what rotates is the beam, and the microphone never hears the cone head-on: resonant cut at
+  125 Hz, the cone's presence does not reach the microphone: the drum's foam absorbs it (-3 dB near
+  2.8 kHz) and the treble falls from ~4 kHz (2 poles at 4.2 kHz, plus one at 5.5 kHz; the owner
+  found the 8" too open for a speaker inside a rotor), drum cavity at ~700 Hz, the cone loaded by
+  the closed drum (+1.5 dB near 420 Hz, a little "boxy"), and with the window turned away only the
+  cone's side radiation (an 8" cone is already directional above ~660 Hz), dark (1.2 kHz).
+  Stationary 10" speaker (P-6807, 5 Ω; the drawing does not give the maker; it used to be a 12"
+  Jensen P12Q), in the open-back console: 2-pole resonant cut at ~100 Hz with Q 1.2 (my estimate;
+  the low C of the pedals, 32.7 Hz, comes out about 19 dB lower, and the pedal bass is heard through
+  its harmonics) and the cone's limit at 4 kHz. These are my curves from that data, not measurements
+  of a Festival.
+- Power amplifier and external output: per the service manual (pp. 321-322, items II.A and III.B),
+  the Leslie signal goes through the Leslie amplifier (12AX7 + a push-pull pair of 7591s) and only
+  then, already at the transformer output, reaches Sw. 6, which chooses between the built-in speaker
+  and pin 6 of socket 18 of the external cabinet. So the amplifier's saturation also applies in
+  External, as in the plugin. DRIVE (0 to +24 dB, global parameter, not in presets) pushes this
+  amplifier: the input rises with Drive and drops half of it right after the pre-amp (the power
+  tubes get half), so the clean sound gets louder and the peaks flatten.
+- The power amplifier (`Source/tube/TubeStages.h`, formerly `Source/dsp/PowerAmp.h`, since 0.8.0;
+  before that a generic tanh): push-pull pair of 7591s, -19 V bias (manual) and cutoff near -33 V
+  (7591 with ~390 V on the plate), each tube's current as the 3/2 power of the grid, the grid does
+  not go above 0 V (that is where it saturates), ~20 dB of negative feedback from the transformer
+  secondary (the amount is not printed; computed from the Heritage Dwg. 7A: 18K with 82 pF from the
+  secondary straight to the unbypassed cathode of the 12AX7, 220K plate, cathodyne, 7591s driven to
+  full power with roughly the bias voltage: loop gain ~10. Until 2026-12-06 it was 12 dB, my guess)
+  solved exactly in a table, and sag of the voltage doubler's B+ (up to 8%, falls in 10 ms and
+  recovers in 200 ms). Gain 1 for small signals and the same ceiling as the old tanh. Difference
+  from the previous version: soft registrations almost the same (difference at -45 dB); full
+  registrations stay cleaner up to near the ceiling and about 1 dB louder, and the clipping at the
+  ceiling is harder.
+- Smoother, more faithful saturation (2026-12-08, the owner found the Drive harsh: "it quickly
+  picks up those high harmonics that crack the sound"). Causes, measured with a sine: (1) with
+  20 dB of feedback and the grid current knee at 80% of the bias, the amplifier stayed clean up to
+  the ceiling and then went flat, a hard clip (from Drive +3 to +6 dB the 9th harmonic jumped from
+  -89 to -40 dB); (2) without oversampling, harmonics above 24 kHz folded back as tones that are not
+  harmonics of the note (Drive +24 on a 2 kHz note: -20 dB of the signal was aliasing). Now:
+  - grid current starts loading the cathodyne at 30% of the bias and clamps gradually (high output
+    impedance of the cathodyne, grid through a capacitor and grid resistor);
+  - 7591 cutoff at ~-24 V (it was -33 V, a guess without a datasheet): from the datasheet (class A1:
+    screen 300 V, grid -10 V, 60 mA, 10 mA/V, mu 16.8) and the 3/2 law, the cutoff is 9 V below
+    -10 V with 300 V on the screen, ~-24 V with the Lowrey's ~390-415 V. With -19 V of bias it is
+    class AB close to B: a little crossover distortion, which the feedback nearly erases (THD -57 dB
+    at 0.2);
+  - Drive is gain at the grid of the manuals' pre-amps (V72A/V77A, ½ 12AX7 each, 100K plate, no
+    local feedback: Festival p. 318, type in the Heritage Dwg. 7A, V53A/V59A). They are the only
+    stages between the generator and the amplifier that can saturate: the V68 switching pre-amp has
+    680K from plate to grid against 470K at the input (gain ~1.4, linear). The organ has one per
+    manual; the plugin runs a single one on the sum of the manuals (owner: not one per manual, to
+    keep it light), after the volume switches (in the organ they come before). The pedals do not go
+    through it (they enter the switching pre-amp), but rise with the Drive to keep the balance.
+    Curve: tanh with a small offset (the grid current side harder: a little 2nd harmonic) and the
+    coupling capacitor;
+  - both nonlinear parts can run oversampled (default Off; 4x at 44.1/48 kHz = 2x at 88.2/96 kHz,
+    order 10 Chebyshev). With 4x the aliasing drops to ~-80 dB.
+  CPU (whole engine, full registration, 48 kHz): 6.3-6.5% of one core before, ~7.5% now.
+  Full registrations already pass the ceiling at Drive 0 (the test chord is ~5 dB above), so with
+  high Drive the wave stays almost square.
+- The Leslie parameters come after all the others and the Leslie starts in External: earlier
+  projects and presets open with the same sound (a parameter missing from the saved state goes back
+  to its default).
+
+- Voice chart of the manual (Dwg. 1, Fig. B): Trumpet, Oboe, Sax, Trombone 16', Cello, Strings,
+  Clarinet and the Swell flutes follow the chart. On the Great, Melodia, Diapason, Viola, Cornet,
+  Trombone, French Horn, Flute 4' and String 4' follow it (some tabs only switch certain key groups,
+  like Trombone 8': groups 1–5 with the 8' at 850 and the 4' at 600, groups 6–7 only with the 8' at
+  1200), and so do Clarinet (8' at 1200), English Horn and Vox Humana. Those two have the same row in
+  the chart (4' and 8' at 1700), so they sound the same. The Great's Accomp and all gains are still
+  by ear. Editable table: "Lowrey Tab Voicing".
+- "Vib S-H" on the effect tabs was read as vibrato Slow + Heavy. When the panel's sustain and an
+  effect's sustain are on together, the longer one wins.
+- The bank now has 65 tones, like the real generator, so the foldback lands on F.
+- Foldback of the mutations (5 1/3', 2 2/3') in the treble is a simple repeat; the manual shows no
+  DBLR on them.
+- AOC follows drawing 4 of the manual (Automatic Orchestra) and the text of the DSO/DSL manual: the
+  Great keys C1..C4 form the chord; each held Swell key between C3 and C6 gets the chord notes that
+  lie 3 to 11 semitones below it (points F2..A5), through the 8'-4'-2' system. The same note and the
+  two just below the melody are left out. Soft 330 V, Full 430 V. (Manual's note names.)
+- Accomp 8' (Soft/Med.) became a three-state tab: Off, Soft, Med. Since Dec. 2026 it goes down in
+  two steps like the other tabs (half way Soft, all the way Med.); a click moves one step, dragging
+  down/up snaps to the nearest step.
+- Pedal Soft/Med./Full is a three-position selector.
+- The Festival has no registration memories: neither the manual nor the photos show any preset
+  piston. The PRESETS block is an addition of the plugin and follows the model of most plugins:
+  - The display shows the current preset's name, with `*` when a tab changed after loading or
+    saving, and on the right its place in the list, counted in BROWSE order (FACTORY 3/75,
+    USER 78/80).
+  - ◄ and ► go to the previous or next preset (also the keyboard arrows), in the same order as
+    BROWSE: factory presets without a submenu (the first 8 and Lucy in the Sky), then each submenu in
+    menu order, then the user presets. The list wraps around. (Until 2026-12-10 the arrows followed
+    the preset number, and Lucy in the Sky only came after the last book.) The preset number for the
+    host and Program Change did not change.
+  - The plugin opens on Init: on the Swell Flute 16', Flute 8', Piccolo 2', Quint 5 1/3' and Tone
+    Color; on the Great Melodia 8' and Flute 4'; Swell Volume and Great Volume Full, Organ Volume
+    Solo and Brilliance Full. Everything else is off.
+  - BROWSE (or a click on the display) opens the list: Init, the factory presets (the book ones and
+    the extras in submenus), the user presets (each subfolder becomes a submenu), Save As, Load from
+    File, Delete (moves to the trash) and Open Presets Folder.
+  - SAVE never chooses where to save on its own: it always opens the system's save dialog, in front
+    of the plugin window, starting in the folder of the current user preset (with its name) or in
+    the presets folder (with the preset's name). It only saves where the user confirms there, and
+    shows the full path in a balloon under the display. The presets folder is only created when the
+    user saves (if they cancel and it was left empty, it is deleted) or asks for Open Presets
+    Folder. Reason: in Cubase 15 (macOS) the save dialog opened behind the plugin and in Cubase's
+    Auto Saves folder, because YUP gave the panel no folder when the suggested file did not exist
+    yet. `cmake/sso25_file_chooser.cmake` fixes YUP's FileChooser (Mac, Windows and Linux): it opens
+    in the requested folder, with the name filled in, above the host's windows (Mac: modal panel
+    level; Windows: owner = active window, default .fxp extension for the overwrite warning).
+    LOAD opens a file from any folder.
+  - The files are .fxp (VST 2 program, type `FPCh`), in the `Documents/Lowrey Festival/Presets`
+    folder (the folder kept the plugin's old name so presets already saved are not lost). The data
+    chunk is readable XML with one `PARAM` per tab. The plugin also reads .fxp of type `FxCk` (one
+    value per parameter) and refuses presets from other plugins and banks (.fxb).
+  - A preset stores the registration: every tab, rocker and the pedal volume, plus the tubes and
+    the MIDI layout (since 0.8.1). Glide, expression, master, Drive, tuning and MIDI Learn are left
+    out (they belong to the project).
+  - The factory presets are the DAW's program list. The DAW project stores which preset is in use
+    and whether it was changed.
+  - The first 8 (Flutes to Chimes) are my suggestions, they do not come from Lowrey.
+  - The next 29 come from the book "Fun with the Lowrey Organ" (Barron Smith, Pointer System, around
+    1960):
+    - submenu "Fun with the Lowrey Organ": the book's 23 featured voices (Clarinet, Flute, String,
+      Trombone, Trumpet, Cello, Diapason, Saxophone, Oboe, French Horn, Music Box, Guitar,
+      Harpsichord, Accordion, Chimes, Celesta, Banjo, Orchestra Bells, Singing Strings, Harp,
+      Theatre Organ, Oriental, Calliope);
+    - submenu "Additional Special Effects": Steel Guitar, Gypsy Cymbalum, Marimba, Oriental Bells,
+      Piano Effect and Echo Chamber.
+  - The book gives each registration for three older models (Holiday, Heritage, Lincolnwood). I used
+    the Lincolnwood column, the Festival's predecessor, with almost the same tabs; the Heritage one
+    only where the Lincolnwood asks for a tab the Festival doesn't have (Diapason and Orchestra
+    Bells). Substitutions: lower-manual Geigen 8' becomes Diapason 8' (the Heritage uses Diapason in
+    the same places), lower String 8' becomes Viola 8', Pedal 16'/8' becomes Bourdon 16'/String
+    Bass 8', Organ Volume Full becomes Solo, 8'-4' Upper to Lower becomes Swell to Great. Staccato
+    (on Calliope) does not exist on the Festival and was left out. The book also asks for a way of
+    playing: Calliope with GLIDE held the whole song, Music Box and Chimes an octave up, Diapason and
+    French Horn with both hands on the lower manual.
+  - David Carr Glover's course (Book One) only has beginner combinations (Solo 8' with Clarinet,
+    Trumpet or Flute; Melodia, Trombone or French Horn below), which the book above already covers,
+    so none became a preset.
+  - The next 8 are mine again, in the spirit of the songbooks of the era (Mark Laub's, including the
+    Hawaiian one, are not on the internet, so nothing here comes from them). Each one uses a Festival
+    feature the book presets don't use:
+    - submenu "Hawaiian": Hawaiian Steel (Glide Auto: press GLIDE as the note starts and it slides up
+      to pitch), Ukulele Strum (fast Swell Trem, no pitch vibrato, like strumming) and Hawaiian Vibes
+      (Vibra-Harp with Flute 4');
+    - submenu "Home Organ Styles": Moonlight Reeds (AOC: clarinet ahead of the saxes, with the
+      left-hand chord), Musette (Accordion with fast, light vibrato), Flute, Delayed Vibrato (Glide
+      Vibrato + Auto: press GLIDE with the note, it starts straight and the vibrato comes after),
+      Bagpipes (hold an A and E drone below and on the pedals) and Full Organ (everything full, with
+      the volume tabs at maximum).
+    - GLIDE is the panel button or CC 64 (the MIDI keyboard's sustain pedal).
+  - The next 8 come from "Sing Along with Mitch at the Lowrey Organ" (Remick Music, 1961; arrangements
+    by Jimmy Carroll, registrations by Mark Laub), submenu "Sing Along with Mitch". Each song has a
+    FESTIVAL-CORONATION column, so these are Laub's own registrations for this organ, tab by tab:
+    Carolina in the Morning, Till We Meet Again, Pretty Baby, If You Were the Only Girl, Don't Fence
+    Me In, Sweet Adeline, My Buddy and When Irish Eyes Are Smiling.
+    - The column also mentions three tabs only the Coronation has (Geigen 8' on the Swell, Twelfth
+      2-2/3' and Swell to Pedal); Festival owners skip those, and so do the presets.
+    - The pedal's "Sustain on Medium/Long" is the Festival's own Pedal Sust. rocker; My Buddy's
+      "Sustain on Full" was read as Long.
+    - Of the 12 songs, 4 repeat another registration, the same or nearly, and were left out: Let the
+      Rest of the World Go By (same as Till We Meet Again), By the Light of the Silvery Moon and
+      There's a Long, Long Trail (nearly If You Were the Only Girl), She Wore a Yellow Ribbon (nearly
+      Sweet Adeline).
+  - The next 4 come from "Music of Hawaii for Lowrey Organs" (Boston Music Co., 1961), submenu
+    "Music of Hawaii", also from the Lincolnwood-Festival-Coronation column: Hawaiian Guitar (the
+    basic registration the book gives for every song: Guitar on the Swell, Swell Volume Full) and the
+    three other Hawaiian combinations on page V (Hawaiian Guitar & Strings, Hawaiian Flutes,
+    Hawaiian Guitar 4').
+  - The next 6 come from two books with Holiday, Heritage and Lincolnwood columns (photos of pages),
+    read from the Lincolnwood column with the same substitutions as "Fun with the Lowrey Organ":
+    - submenu "Melody Masterpieces" (arrangements by Mark Laub, Elkan-Vogel, 1959): Melodie
+      (Tchaikovsky), Polonaise (Chopin) and Clair de Lune (Debussy);
+    - submenu "Famous Song Hits" (Famous Song Hits for the Lowrey Organ, Album One): Cocktails for
+      Two, To Each His Own and Out of Nowhere.
+    - Of the 16 pages, 10 repeat a preset that already exists, the same or nearly, and were left out:
+      Theme from Unfinished Symphony (strings, like Singing Strings), Polovetzian Dances (Flute 16'
+      and 4', like Out of Nowhere), Blue Hawaii (Guitar, like Guitar (Aloha Oe) and Hawaiian Guitar),
+      June in January (Solo 8' and Flute 8' on top, like Clair de Lune), Penthouse Serenade (nearly
+      Cocktails for Two), I Wish I Didn't Love You So (Trombone 16', like Trombone), One Dozen Roses
+      (like Orchestra Bells), Tangerine (nearly Trumpet), Beyond the Blue Horizon (To Each His Own
+      without the lower manual) and Twilight on the Trail (the same Swell as Banjo).
+  - All presets that come from books (Fun with the Lowrey Organ, Additional Special Effects, Sing
+    Along with Mitch, Music of Hawaii, Melody Masterpieces, Famous Song Hits) play through the
+    built-in Leslie on slow (Leslie Int., Leslie Trem Off), owner's request (2026-12-05). The first 8
+    and mine (Hawaiian, Home Organ Styles) stay as they were.
+  - The next one, "Lucy in the Sky", sits with the first 8 in BROWSE (owner's request, 2026-12-05);
+    it goes at the end of the list so the others keep their numbers. The intro was played by Paul
+    McCartney on a Lowrey DSO Heritage Deluxe; according to Andy Babiuk (Beatles Gear), with the
+    harpsichord, vibraharp, guitar and "music box" voices together (Mal Evans and Neil Aspinall
+    speak of a sound "like a celeste"). Owner's registration (2026-12-06): of the effects only
+    Harpsichord and Music Box, plus Piccolo 2' and fast, light vibrato; on the lower manual Viola 8',
+    Trombone 8', English Horn 8' and Accomp on Med. A soft Bourdon 16' on the pedals is my choice;
+    the Leslie is off (External), owner's request.
+  - The last 11 (submenu "Harry Stoneham", owner's request, 2026-12-10) are presets a friend of the
+    owner made in SSO-25, in the style of the English organist Harry Stoneham, and saved as .fxp:
+    Call me, Fly me to the Moon, Hangover Square, Here, there & everywhere, Hey Jude, Hold Fire,
+    Lonesome Road, Michaels Theme, Move In, Norwegian Wood and What Now, My love, all with " HS" in
+    the name. Copied tab by tab from the files; since they store neither tubes nor MIDI layout, they
+    play with 12AX7/7591 and leave the layout alone.
+
+## MIDI
+
+- Default layout: channel 1 = Swell, channel 2 = Great, channel 3 = Pedal. Notes 36..96 = the 61
+  keys; pedal: note 36 = low C (sounds 32.7 Hz at 16').
+- Alternative layout ("MIDI Layout" parameter): one channel, below C2 goes to the pedal, C2..B3 to
+  the Great, from C4 up to the Swell.
+- CC 11 = expression, CC 64 = Glide switch, CC 121 resets both, CC 120/123 release all notes.
+  Program Change n = preset n of the list (0..74 = factory, 75 and up = user presets).
+- **MIDI Learn**: right click on a tab, a rocker, GLIDE, DRIVE, EXPRESSION or MASTER, then
+  "MIDI Learn" and move a control or press a key. Any CC (0..119) or note works, on any channel; the
+  display shows what was linked. A learned control takes over from the default use (a learned CC 11
+  stops being expression; a learned note stops playing).
+  - Switch mode (default for CCs): 64 and up turns on, below turns off; on selectors and volumes the
+    CC picks the value. Toggle mode (default for notes, good for pedals and pads): each hit flips the
+    tab or moves to the next position. Each control's mode changes in the same menu.
+  - A learned control tells the DAW (as if the on-screen control had been moved): it shows the new
+    value and can record it as automation. While it moves, and for 300 ms after, the DAW does not send
+    its own value over it. (On Linux this only happens with the plugin window open: without it YUP
+    does not run the message thread in CLAP; the same goes for Program Change.)
+  - Learned controls are saved in the DAW project. Right click on the panel (outside the tabs) lists
+    them all, forgets one or all, and switches the channel layout.
+  - In the same menu, Sound > Amp oversampling (owner, 2026-12-08): Off (default since 2026-12-08),
+    2x, 4x, 8x, 16x for both tube stages (manuals' pre-amp and 7591), at 44.1/48 kHz (at 96 kHz
+    half, never less than 1x). It is not a parameter and is not in presets: since 0.8.1 it is a
+    setting of the computer, the same in every project. Switching with audio running crossfades the
+    two versions in 10 ms (no click, no allocation). CPU of the stages alone, 48 kHz, one core:
+    Off ~0.2%, 2x ~0.7%, 4x ~1.3%, 8x ~2.2%, 16x ~4.5%. Aliasing below 16 kHz on a 3.5 kHz note with
+    high Drive: -34, -45, -65, -92, -100 dB.
+- VST3: DAWs (FL Studio, Cubase, Live...) do not send CCs to a VST3 plugin, only to parameters it
+  points out (IMidiMapping). Since 1.1.x each CC of each channel has a hidden parameter, as JUCE did
+  in 1.0.0 (same IDs), which turns back into MIDI in the plugin (cmake/sso25_vst3_midi_cc.inl,
+  applied to YUP's wrapper by CMakeLists.txt). In CLAP, MIDI arrives directly.
+- DAW bypass: the organ goes silent but keeps reading MIDI, so a key released during bypass does not
+  get stuck when bypass is turned off. The `Vst3Host <module> midi` test checks all of this.
+- In the DAW: parameters come in groups (Swell, Special Effects, Great, Vibrato - Glide, Controls,
+  Pedal, Global), and the rockers show their own names as values (Light/Heavy, Slow/Fast...). In
+  VST3 DAWs that offer it (Cubase, Studio One, Reaper and others), right click also shows the DAW's
+  own menu for the parameter (automation etc.), and the DAW knows which parameter is under the mouse.
+
+## Panel (live use)
+
+- Tabs respond on click (not on release). Click a tab and drag over its neighbours: they all take
+  the same position as the first (switches several on or off at once).
+- Keyboard, with the plugin window focused: the left and right arrows change preset, Ctrl/Cmd + and
+  - change the size. Some DAWs keep the keyboard for themselves.
+- Size: drag the bottom right corner, or use the SIZE button (75% to 250%, or "Fit to screen"). The
+  aspect ratio is fixed and the size is saved in the project.
+- Double click on EXPRESSION goes back to maximum; on MASTER, to the default.
+- DRIVE: from the amplifier as it is (0 dB, on the left) to heavy distortion (+24 dB). Double click
+  goes back to 0 dB. Off in LINE.
+- Right click (Ctrl-click on the Mac) on a tab or control opens MIDI Learn and the DAW menu, without
+  moving the tab.
+- Look: wood generated from noise (straight teak grain, pores) with wax: the top trim reflects the
+  light and two windows, the edges and the bevel around the panels also catch shine and the pores
+  stay matte. The black metal panels have a satin finish: the window becomes a wide, even
+  blue-grey sheen, dark at the left end and fainter on the right, showing the paint's fine texture;
+  and screws. Plastic tabs that tilt when on, lettering in Liberation Sans (OFL licence,
+  `Resources/fonts/OFL.txt`). The rocker tabs (Vibrato - Glide and Controls, with LESLIE on the
+  left, like the console's STEREO row) are the same thin, glossy tablet as the tabs, only shorter
+  and hinged in the middle: one end is always pressed in, narrower and in shadow, and the other sticks
+  out and shows the plastic's edge.
+
+## Building
+
+Since 1.1.0 the plugin uses [YUP](https://github.com/kunitoki/yup) (before it was JUCE 8). The
+interface is drawn by the GPU (Direct3D on Windows, Metal on the Mac, OpenGL on Linux).
+
+```
+cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release   # clones YUP at the commit pinned in CMakeLists.txt
+# or: cmake -B build -DYUP_DIR=/path/to/yup
+cmake --build build --target sso25_vst3_plugin sso25_clap_plugin
+```
+There are also `sso25_standalone_plugin` and `sso25_au_plugin` (Mac), which go in the release
+package, and `sso25_lv2_plugin` (Linux), which doesn't. On Linux you need: ninja-build
+libasound2-dev libjack-jackd2-dev libcurl4-openssl-dev libfreetype6-dev libx11-dev libxcomposite-dev
+libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev libxfixes-dev
+libxss-dev libxtst-dev libxkbcommon-dev libglu1-mesa-dev libegl1-mesa-dev mesa-common-dev; and
+`-DSDL_KMSDRM=OFF` when configuring.
+
+CMake adjusts two things in the downloaded YUP code:
+- the VST3 class IDs become those of 1.0.0 (JUCE, manufacturer Lwry, plugin Lfst), and the parameter
+  numbers are the ones JUCE gave (hash of the ID). State saved by 1.0.0 is read. So a project made
+  with 1.0.0 opens with this version, with automation on the same controls. The CLAP id is still
+  `com.derickgtwk.sso25`.
+- on Windows, compiled Direct3D shaders are cached (`cmake/rive_d3d_shader_cache.inl`, in
+  `%LOCALAPPDATA%\SSO-25\ShaderCache`), so they are not compiled again every time the DAW loads the
+  plugin.
+
+Tests:
+- `EngineTest` (offline, no framework): tuning, octave locking, foldback and cost at full polyphony,
+  and it renders demo WAVs: `cmake --build build --target EngineTest && ./build/EngineTest .`
+- `Vst3Host` (Windows and Linux): loads the packaged VST3 like a DAW and runs the `params`, `load`,
+  `play`, `state` and `stress` modes; on Windows it also opens and closes the window 12 times with
+  held notes (`editor`), measures the shaders and tests the Size menu (`resize`).
+
+## Files
+
+- `Source/dsp/ToneGenerator.h`: master oscillators (V1) and dividers, 65 tones.
+- `Source/dsp/LowreyEngine.h`: foldback/DBLR map, keying, collectors, chassis, pedal, vibrato/glide,
+  output.
+- `Source/dsp/Voicing.h`: what each tab connects to what.
+- `Source/dsp/FluteGroups.h`: key groups and flute filters, per footage.
+- `Source/TabDefs.h`: every tab on the panel (parameter ids).
+- `Source/PluginProcessor.*`: parameters, MIDI, presets (list, .fxp files).
+- `Source/FxpFile.h`: reading and writing .fxp (VST 2 program).
+- `Source/PluginEditor.*`: GUI from sketch B v3 (tabs, presets, layout, size, shortcuts).
+- `Source/FactoryPresets.cpp`: the factory presets.
+- `Source/Skin.*`: embedded fonts, waxed wood texture, satin metal, panels, screws, control drawing.

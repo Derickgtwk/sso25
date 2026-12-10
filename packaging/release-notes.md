@@ -40,14 +40,14 @@ Download **`SSO-25-….zip`** from **Assets**, just below. It is one file for ev
 
 ```
 SSO-25-…/
-  LEIA-ME.txt
+  README.txt
   Windows/   VST3, CLAP, Standalone
   macOS/     VST3, CLAP, AU, Standalone   (Apple Silicon and Intel)
   Linux/     VST3, CLAP, Standalone
-  Codigo-fonte/   the source code of this version, zipped
+  Source-code/    the source code of this version, zipped
 ```
 
-Each format is in its own folder, and each system has a LEIA-ME (read-me) file saying where to copy it.
+Each format is in its own folder, and each system has a README saying where to copy it.
 **AU** is for Logic Pro and GarageBand; **Standalone** is the organ as an app, without a DAW (choose the
 audio output and MIDI keyboard in Settings).
 
@@ -66,7 +66,7 @@ audio output and MIDI keyboard in Settings).
 
 ## Installation
 
-Copy the format your DAW uses to your system's plugin folder (the list is in each system's LEIA-ME and in
+Copy the format your DAW uses to your system's plugin folder (the list is in each system's README.txt and in
 the [README](https://github.com/Derickgtwk/sso25#installation)).
 
 **On the Mac**, SSO-25 is not signed by Apple. If macOS says it "is damaged", run this in Terminal after

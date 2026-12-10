@@ -13,7 +13,7 @@ Use the format your DAW supports (or more than one). Each system folder has a
 README with the folders to copy the plugin to.
 
 Source-code
-  The SSO-25 source code of this version, zipped. How to build it: docs/TECNICO.md inside it.
+  The SSO-25 source code of this version, zipped. How to build it: docs/TECHNICAL.md inside it.
 
 MIDI: channel 1 = upper keyboard (Swell), channel 2 = lower keyboard (Great),
 channel 3 = pedals. CC 11 = expression, CC 64 = Glide.
