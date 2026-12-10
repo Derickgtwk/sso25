@@ -1501,7 +1501,8 @@ void LowreyAudioProcessorEditor::buildTabs()
                 };
                 t->hint = "Leslie: click the top, middle or bottom of the rocker. Internal: the organ's own rotating speaker. "
                           "External: no built-in speaker, for a Leslie of your own. Line: each manual on its own output in the DAW "
-                          "(main output: Swell, second output: Great, the pedal on both), dry: no Leslie and no Drive.";
+                          "(main output: Swell, second output: Great, third output: the pedal; if the DAW leaves the third one off, "
+                          "the pedal plays on the other two), dry: no Leslie and no Drive.";
             }
 
             if (id.startsWith ("sw_solo") || id.startsWith ("gr_solo"))

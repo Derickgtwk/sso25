@@ -155,7 +155,7 @@ private:
     lowrey::Engine engine;                 // the organ
     lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive)
     lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
-    std::vector<float> mono, left, right, lineGreat;
+    std::vector<float> mono, left, right, lineGreat, linePedal;
 
     std::vector<yup::AudioParameter::Ptr> paramList;
     std::map<yup::String, int> paramIndexById;

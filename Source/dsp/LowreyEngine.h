@@ -130,6 +130,9 @@ public:
         lineBrillianceLP.setLP (3000.0, sr);
         lineBassLP.setLP (180.0, sr);
         lineDcHP.setLP (12.0, sr);
+        linePedalBrillianceLP.setLP (3000.0, sr);
+        linePedalBassLP.setLP (180.0, sr);
+        linePedalDcHP.setLP (12.0, sr);
 
         cDirectAtk = tauCoef (0.0010, sr);
         cDirectRel = tauCoef (0.0040, sr);
@@ -185,6 +188,7 @@ public:
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
         lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
+        linePedalBrillianceLP.reset(); linePedalBassLP.reset(); linePedalDcHP.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
         ownTube.setDriveDb (settings.driveDb);
         ownTube.reset();
@@ -277,7 +281,10 @@ public:
     // together are about as loud as before). A line output has no Drive: neither the pre-amp nor
     // the power amp are on it (owner: "no modo linha não tem drive"). Brilliance, the expression
     // shoe and the master act on each line the same way. Without lineGreat nothing changes.
-    void render (float* out, int numSamples, tube::TubeAmp& tube, float* lineGreat = nullptr)
+    // With linePedal too (owner, 2026-12-10: "uma saída individual" for the pedal) the pedal leaves
+    // both manual lines and comes out alone on linePedal, at full level (as it sits in the whole
+    // organ), through the same Brilliance / shoe / master chain with filters of its own.
+    void render (float* out, int numSamples, tube::TubeAmp& tube, float* lineGreat = nullptr, float* linePedal = nullptr)
     {
         if (firingDirty) updateFiring();
 
@@ -434,7 +441,7 @@ public:
             masterGain += (settings.master - masterGain) * cSmooth;
             if (lineGreat != nullptr)
             {
-                const float ped = pedalOut * kLinePedal;
+                const float ped = linePedal != nullptr ? 0.0f : pedalOut * kLinePedal;
                 brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
                 expression += (expressionTarget - expression) * cSlow;
                 const float eGain = 0.05f + 0.95f * std::pow (expression, 1.7f);
@@ -448,6 +455,8 @@ public:
                 brillianceLP.a = brillianceA;
                 out[n] = line (upperOut * swellGain + ped, brillianceLP, bassLP, dcHP);
                 lineGreat[n] = line (lowerOut * greatGain + ped, lineBrillianceLP, lineBassLP, lineDcHP);
+                if (linePedal != nullptr)
+                    linePedal[n] = line (pedalOut, linePedalBrillianceLP, linePedalBassLP, linePedalDcHP);
                 continue;
             }
 
@@ -874,6 +883,7 @@ private:
     OnePole brillianceLP, bassLP, dcHP, manualCouplingLP;
     float brillianceA = 0.0f;   // the fixed 3 kHz of the line outputs
     OnePole lineBrillianceLP, lineBassLP, lineDcHP;   // the Great's own, in Line mode
+    OnePole linePedalBrillianceLP, linePedalBassLP, linePedalDcHP;   // the pedal's own, on its Line output
     static constexpr float kLinePedal = 0.70710678f;  // -3 dB: the pedal goes to both lines
     float brillianceMix = 0.0f;
     tube::TubeAmp ownTube;
