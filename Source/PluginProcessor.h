@@ -162,6 +162,9 @@ private:
     lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive)
     lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
     std::vector<float> mono, left, right, lineGreat, linePedal;
+    // sample rates the organ runs at (outside them it stays silent), and the work buffers' length
+    static constexpr double kMinSampleRate = 8000.0, kMaxSampleRate = 1536000.0;
+    static constexpr int kMaxChunk = 4096;
 
     std::vector<yup::AudioParameter::Ptr> paramList;
     std::map<yup::String, int> paramIndexById;

@@ -2,6 +2,7 @@
 // interfaces a DAW uses (notes, note-on velocity 0, CC 11, CC 123, a MIDI-learned CC, bypass).
 //   ClapHost <path of SSO-25.clap>      exits 2 when a check fails
 //   ClapHost <path of SSO-25.clap> gui  the plugin window, opened as a DAW opens it
+//   ClapHost <path of SSO-25.clap> hostfuzz  odd hosts and broken projects; a crash is a crash in the DAW
 #include <clap/clap.h>
 #ifdef _WIN32
  #define NOMINMAX
@@ -164,6 +165,175 @@ int main (int argc, char** argv)
         const int r = guiTest (q.p);
         q.p->destroy (q.p); entry->deinit();
         return r;
+    }
+    if (argc > 2 && std::string (argv[2]) == "hostfuzz")
+    {
+        // What odd DAWs and broken projects can hand a CLAP plugin, each case announced before it
+        // runs (a crash names its case): odd sample rates and frame counts, blocks longer than
+        // announced, ports with fewer, more or no channels or buffers, events out of range,
+        // garbage states. The output must stay finite. A crash here is a crash in the DAW.
+        int bad = 0, cases = 0;
+        auto say = [] (const std::string& s) { printf ("case: %s\n", s.c_str()); fflush (stdout); };
+        static std::vector<float> big[8];
+        for (auto& v : big) v.assign (1 << 16, 0.0f);
+        auto proc = [&] (const clap_plugin* pl, const std::vector<int>& chans, uint32_t frames, EvList* e)
+        {
+            // chans[b] = channels of port b (-1: no buffers, -2: null channel pointers)
+            static float* ptrs[8][8];
+            clap_audio_buffer out[8] {};
+            for (size_t b = 0; b < chans.size(); ++b)
+            {
+                const int c = chans[b];
+                for (int k = 0; k < 8; ++k) ptrs[b][k] = c == -2 ? nullptr : big[(b * 2 + (size_t) k) % 8].data();
+                out[b].channel_count = (uint32_t) (c < 0 ? 2 : c);
+                out[b].data32 = c == -1 ? nullptr : ptrs[b];
+            }
+            EvList none; if (! e) e = &none;
+            clap_process pr {}; pr.steady_time = -1; pr.frames_count = frames; pr.audio_outputs = chans.empty() ? nullptr : out;
+            pr.audio_outputs_count = (uint32_t) chans.size(); pr.in_events = &e->in; pr.out_events = &outEv;
+            pl->process (pl, &pr);
+            ++cases;
+            for (auto& v : big) for (uint32_t i = 0; i < std::min<uint32_t> (frames, 1 << 16); ++i) if (! std::isfinite (v[i])) { printf ("  FAIL: non-finite output\n"); ++bad; return; }
+        };
+        auto make = [&] { auto* pl = fac->create_plugin (fac, &host, fac->get_plugin_descriptor (fac, 0)->id); pl->init (pl); return pl; };
+        auto lineEv = [&] (const clap_plugin* pl, double v, EvList& e)
+        {
+            auto* prm = (const clap_plugin_params*) pl->get_extension (pl, CLAP_EXT_PARAMS);
+            for (uint32_t i = 0; i < prm->count (pl); ++i)
+            { clap_param_info in {}; prm->get_info (pl, i, &in); std::string n = in.name;
+              if (n.find ("Leslie") != std::string::npos && n.find ("Ext") != std::string::npos) e.param (in.id, v * in.max_value); }
+        };
+        auto chordEv = [] (EvList& e, bool on) { for (int k : { 60, 64, 67, 72 }) e.note (on, 0, k); for (int k : { 48, 52 }) e.note (on, 1, k); e.note (on, 2, 36); };
+
+        // 1. processing before activation (a broken host), then odd rates and frame counts
+        {
+            say ("process before activate");
+            auto* pl = make(); EvList on; chordEv (on, true);
+            proc (pl, { 2, 2, 2 }, 256, &on);
+            pl->destroy (pl);
+        }
+        const double rates[] = { 0.0, -1.0, std::nan (""), 1.0, 8000.0, 22050.0, 44100.0, 96000.0, 192000.0, 384000.0, 768000.0, 1.0e7 };
+        const uint32_t maxFrames[] = { 0, 1, 64, 8192, 1u << 20, 0xffffffffu };
+        for (double sr : rates)
+            for (uint32_t mf : maxFrames)
+            {
+                if (! (sr > 1000.0 && sr < 1.0e6) && mf != 64) continue;
+                say ("activate at " + std::to_string (sr) + " Hz, max frames " + std::to_string (mf));
+                auto* pl = make();
+                const bool ok = pl->activate (pl, sr, 1, mf);
+                printf ("  activate %d\n", (int) ok);
+                if (ok)
+                {
+                    pl->start_processing (pl);
+                    EvList on; chordEv (on, true);
+                    for (uint32_t n : { 0u, 1u, 3u, 256u, 4096u, 65536u }) { proc (pl, { 2, 2, 2 }, n, &on); on.ev.clear(); }
+                    EvList line; lineEv (pl, 1.0, line);
+                    for (uint32_t n : { 1u, 333u, 65536u }) proc (pl, { 2, 2, 2 }, n, &line);
+                    pl->stop_processing (pl); pl->deactivate (pl);
+                }
+                pl->destroy (pl);
+            }
+        // 2. ports as hosts may hand them over, normal and Line, playing and bypassed
+        auto* pl = make();
+        pl->activate (pl, 48000.0, 1, 512); pl->start_processing (pl);
+        {
+            EvList on; chordEv (on, true); proc (pl, { 2, 2, 2 }, 256, &on);
+            struct B { const char* name; std::vector<int> ch; };
+            const B bs[] = { { "stereo x3", { 2, 2, 2 } }, { "mono main", { 1, 2, 2 } }, { "mono everything", { 1, 1, 1 } },
+                             { "main without buffers", { -1, 2, 2 } }, { "main null channels", { -2, 2, 2 } }, { "main zero channels", { 0, 2, 2 } },
+                             { "aux 8 channels", { 2, 8, 8 } }, { "two ports", { 2, 2 } }, { "one port", { 2 } }, { "no ports", {} },
+                             { "four ports", { 2, 2, 2, 2 } }, { "aux without buffers", { 2, -1, -1 } }, { "aux null channels", { 2, -2, -2 } },
+                             { "pedal only", { 2, -1, 2 } } };
+            auto* prm = (const clap_plugin_params*) pl->get_extension (pl, CLAP_EXT_PARAMS);
+            clap_id bypassId = CLAP_INVALID_ID;
+            for (uint32_t i = 0; i < prm->count (pl); ++i) { clap_param_info in {}; prm->get_info (pl, i, &in); if (in.flags & CLAP_PARAM_IS_BYPASS) bypassId = in.id; }
+            for (int line = 0; line < 2; ++line)
+                for (int bypass = 0; bypass < 2; ++bypass)
+                {
+                    EvList c; lineEv (pl, line ? 1.0 : 0.5, c); if (bypassId != CLAP_INVALID_ID) c.param (bypassId, bypass);
+                    proc (pl, { 2, 2, 2 }, 64, &c);
+                    for (auto& b : bs)
+                        for (uint32_t n : { 0u, 1u, 256u, 2048u })
+                        {
+                            say (std::string (line ? "Line" : "normal") + (bypass ? ", bypassed, " : ", ") + b.name + ", " + std::to_string (n) + " frames");
+                            proc (pl, b.ch, n, nullptr);
+                        }
+                }
+            EvList c; lineEv (pl, 0.5, c); if (bypassId != CLAP_INVALID_ID) c.param (bypassId, 0); proc (pl, { 2, 2, 2 }, 64, &c);
+        }
+        // 3. events out of range
+        {
+            say ("events out of range");
+            EvList ev;
+            for (int ch : { -1, 0, 2, 15, 16, 200 })
+                for (int key : { -1, 0, 60, 127, 128, 999 })
+                {
+                    clap_event_note e {}; e.header = { sizeof e, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_ON, 0 };
+                    e.note_id = -1; e.port_index = (int16_t) (ch == 200 ? 77 : 0); e.channel = (int16_t) ch; e.key = (int16_t) key; e.velocity = ch == 15 ? std::nan ("") : 9.0;
+                    ev.add (e); e.header.type = CLAP_EVENT_NOTE_OFF; ev.add (e); e.header.type = CLAP_EVENT_NOTE_CHOKE; ev.add (e);
+                }
+            for (int s : { 0x80, 0x90, 0xB0, 0xC0, 0xE0, 0xF0, 0xF7, 0xFF, 0x00, 0x7F }) ev.midi ((uint8_t) s, 0xFF, 0xFF);
+            clap_event_midi_sysex sx {}; sx.header = { sizeof sx, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI_SYSEX, 0 };
+            static uint8_t big70k[70000]; big70k[0] = 0xF0;
+            sx.buffer = nullptr; sx.size = 100; ev.add (sx); sx.buffer = big70k; sx.size = 0; ev.add (sx); sx.size = sizeof big70k; ev.add (sx);
+            clap_event_midi2 m2 {}; m2.header = { sizeof m2, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI2, 0 }; m2.data[0] = 0xffffffffu; ev.add (m2);
+            clap_event_note_expression ne {}; ne.header = { sizeof ne, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_EXPRESSION, 0 };
+            ne.expression_id = 99; ne.note_id = 5; ne.key = -1; ne.channel = -1; ne.value = 1e300; ev.add (ne);
+            auto* prm = (const clap_plugin_params*) pl->get_extension (pl, CLAP_EXT_PARAMS);
+            for (uint32_t i = 0; i < prm->count (pl); ++i) { clap_param_info in {}; prm->get_info (pl, i, &in); ev.param (in.id, i % 3 == 0 ? std::nan ("") : i % 3 == 1 ? -1e9 : 1e9); }
+            ev.param (0xfffffff0u, 0.5);
+            clap_event_param_mod pm {}; pm.header = { sizeof pm, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_MOD, 0 }; pm.param_id = 0xfffffff0u; pm.amount = std::nan (""); ev.add (pm);
+            for (auto& raw : ev.ev) ((clap_event_header*) raw.data())->time = (uint32_t) (raw.size() * 7919u) % 100000u;   // many past the block
+            clap_event_header alien { sizeof (clap_event_header), 3, 0xbeef, 0x7fff, 0 }; ev.add (alien);
+            proc (pl, { 2, 2, 2 }, 256, &ev);
+            for (int i = 0; i < 20; ++i) proc (pl, { 2, 2, 2 }, 256, nullptr);
+            // the same events, in time order (as the CLAP rules ask)
+            std::stable_sort (ev.ev.begin(), ev.ev.end(), [] (auto& a, auto& b) { return ((clap_event_header*) a.data())->time < ((clap_event_header*) b.data())->time; });
+            proc (pl, { 2, 2, 2 }, 256, &ev);
+            EvList calm; for (uint32_t i = 0; i < prm->count (pl); ++i) { clap_param_info in {}; prm->get_info (pl, i, &in); calm.param (in.id, in.default_value); }
+            proc (pl, { 2, 2, 2 }, 256, &calm);
+        }
+        // 4. states: empty, garbage, truncated and damaged real ones
+        {
+            say ("states");
+            auto* st = (const clap_plugin_state*) pl->get_extension (pl, CLAP_EXT_STATE);
+            std::string real;
+            clap_ostream os { &real, [] (const clap_ostream* s, const void* b, uint64_t n) -> int64_t { ((std::string*) s->ctx)->append ((const char*) b, n); return (int64_t) n; } };
+            st->save (pl, &os);
+            auto load = [&] (const std::string& d, bool failing = false)
+            {
+                struct In { const std::string* s; size_t pos = 0; bool fail; } in { &d, 0, failing };
+                clap_istream is { &in, [] (const clap_istream* s, void* buf, uint64_t n) -> int64_t
+                    { auto* i = (In*) s->ctx; if (i->fail && i->pos > 0) return -1; n = std::min<uint64_t> (n, i->s->size() - i->pos); memcpy (buf, i->s->data() + i->pos, n); i->pos += n; return (int64_t) n; } };
+                pl->stop_processing (pl); st->load (pl, &is); pl->on_main_thread (pl); pl->start_processing (pl);
+                proc (pl, { 2, 2, 2 }, 128, nullptr);
+            };
+            load ("");
+            unsigned seed = 3; auto rnd = [&seed] { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+            for (int i = 0; i < 300; ++i) { std::string d (rnd() % 5000, '\0'); for (auto& b : d) b = (char) rnd(); load (d); }
+            for (size_t n = 0; n < real.size(); n += std::max<size_t> (1, real.size() / 200)) load (real.substr (0, n));
+            for (int i = 0; i < 300; ++i) { auto d = real; for (int k = 0; k < 8; ++k) d[rnd() % d.size()] = (char) rnd(); load (d); }
+            load (real, true);
+            std::string deep; for (int i = 0; i < 20000; ++i) deep += "<a>"; load (deep);
+            load (real);
+        }
+        // 5. deactivate and activate again at other rates while notes are held (an audio device change)
+        {
+            say ("re-activation with new sample rates while playing");
+            EvList on; chordEv (on, true); proc (pl, { 2, 2, 2 }, 256, &on);
+            const double rs[] = { 44100.0, 96000.0, 22050.0, 192000.0, 48000.0 };
+            for (int i = 0; i < 40; ++i)
+            {
+                pl->stop_processing (pl); pl->deactivate (pl);
+                pl->activate (pl, rs[i % 5], 1, 32u << (i % 8)); pl->start_processing (pl);
+                EvList c; lineEv (pl, (i % 3) * 0.5, c);
+                proc (pl, { 2, 2, 2 }, 32u << (i % 8), &c);
+            }
+        }
+        pl->stop_processing (pl); pl->deactivate (pl); pl->destroy (pl);
+        q.p->destroy (q.p); entry->deinit();
+        printf ("hostfuzz cases %d failures %d\n", cases, bad);
+        return bad == 0 ? 0 : 2;
     }
     q.p->activate (q.p, SR, 1, BS); q.p->start_processing (q.p);
     int fails = 0;

@@ -12,6 +12,30 @@ Fixes for two problems reported with 0.8.1:
   and 3) without any audio buffers when nothing is routed from them, and SSO-25 crashed on them. It now
   plays on the outputs that are there, in VST3 and CLAP.
 
+And from a robustness check of every way a DAW can hand audio to SSO-25 (thousands of unusual cases:
+output layouts, block sizes, sample rates, MIDI, damaged projects), two more crashes fixed and one
+risk removed:
+
+- A DAW that starts the plugin before telling it the sample rate (or gives it 0) crashed; SSO-25 now
+  stays silent until it gets a real sample rate.
+- A MIDI System Exclusive message without data, sent to the VST3, crashed the DAW.
+- A DAW announcing an absurdly large block size made SSO-25 try to reserve memory for all of it; it
+  now works in pieces of a fixed size, whatever the DAW announces.
+
+**Line** mode (Leslie rocker down):
+
+- **The Great and pedal outputs now start switched off** in the VST3, as on most multi-output
+  instruments: the DAW shows one stereo output, and the other two when you switch them on (in Cubase,
+  *Activate Outputs*; in Ableton, choose them as the input of an audio track). Until then Line plays the
+  whole organ, dry, on the main output, so nothing goes silent for lack of routing. Projects that already
+  used outputs 2 and 3 may need them switched on again.
+
+- Where only the main output is there (Audio Unit, Standalone, or a DAW that does not hand over outputs
+  2 and 3), Line plays the whole organ on the main output, and the pedal was 3 dB too loud there. It now
+  sits at its normal level.
+- The **Standalone** app always plays Line on its main output: with a two-channel sound card, the Great and
+  the pedals went to channels that do not exist and could not be heard.
+
 ## Downloads
 
 Download the zip for your system from **Assets**, just below:

@@ -1,6 +1,6 @@
 // A minimal VST3 host for tests: load, play, change registration, recall state, close.
 //   Vst3Host <module binary> <mode> ...   (the binary inside the .vst3 bundle)
-//   modes: params | buses | render N F [Title=v ...] | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize | midi
+//   modes: params | buses | render N F [Title=v ...] | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize | midi | hostbuses | hostfuzz
 #include "pluginterfaces/base/ipluginbase.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
@@ -382,6 +382,220 @@ int main (int argc, char** argv)
         printf ("cycles %d first_ms %.1f median_ms %.1f max_ms %.1f rss_after2_mb %.1f rss_end_mb %.1f\n", n, t[0], s[s.size() / 2], s.back(), rss0, rssMB());
         return 0;
     }
+    if (mode == "hostfuzz")
+    {
+        // What odd DAWs and broken projects can hand a plugin, case by case, each one announced
+        // before it runs (a crash names its case). Layout requests the plugin may refuse, buses
+        // with fewer, more or no channels, blocks of 0, 1 or far more samples than prepared, odd
+        // sample rates and block sizes, activation without setup, events out of range, garbage
+        // states. Output must stay finite. A crash here is a crash in the DAW.
+        int bad = 0, cases = 0;
+        auto say = [] (const std::string& s) { printf ("case: %s\n", s.c_str()); fflush (stdout); };
+        static std::vector<float> big[8];
+        for (auto& v : big) v.assign (1 << 16, 0.0f);
+        auto finiteAll = [] (int n) { for (auto& v : big) for (int i = 0; i < n && i < (int) v.size(); ++i) if (! std::isfinite (v[(size_t) i])) return false; return true; };
+        auto proc = [&] (Plug& q, const std::vector<int>& chans, bool nullMain, int numSamples, Events* ev, Changes* ch)
+        {
+            // chans[b] = channels of bus b (-1: no buffers at all, -2: null channel pointers)
+            static float* ptrs[8][8];
+            AudioBusBuffers out[8] {};
+            int used = 0;
+            for (size_t b = 0; b < chans.size(); ++b)
+            {
+                const int c = chans[b];
+                out[b].numChannels = c < 0 ? 2 : c;
+                for (int k = 0; k < 8; ++k) ptrs[b][k] = c == -2 ? nullptr : big[(size_t) ((used + k) % 8)].data();
+                out[b].channelBuffers32 = (c == -1 || (b == 0 && nullMain)) ? nullptr : ptrs[b];
+                used += std::max (0, c);
+            }
+            ProcessData d {};
+            d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = numSamples;
+            d.numOutputs = (int32) chans.size(); d.outputs = chans.empty() ? nullptr : out;
+            Events none; Changes noch;
+            d.inputEvents = ev ? ev : &none; d.inputParameterChanges = ch ? ch : &noch;
+            const auto r = q.proc->process (d);
+            ++cases;
+            if (! finiteAll (std::min (numSamples, 1 << 16))) { printf ("  FAIL: non-finite output\n"); ++bad; }
+            return r;
+        };
+        auto idOf = [] (Plug& q, const std::string& t) { for (auto& [id, title] : q.params()) if (title == t) return (int64) id; return (int64) -1; };
+        auto lineChange = [&] (Plug& q, double v)
+        {
+            Changes c;
+            for (auto& [id, title] : q.params()) if (title.find ("Leslie") != std::string::npos && title.find ("Ext") != std::string::npos) c.q.emplace_back (id, v);
+            return c;
+        };
+        auto setup = [] (Plug& q, double sr, int32 maxBlock)
+        {
+            ProcessSetup s { kRealtime, kSample32, maxBlock, sr };
+            const auto r1 = q.proc->setupProcessing (s);
+            const auto r2 = q.comp->setActive (true);
+            const auto r3 = q.proc->setProcessing (true);
+            printf ("  setup %d active %d processing %d\n", (int) r1, (int) r2, (int) r3);
+        };
+        auto unsetup = [] (Plug& q) { q.proc->setProcessing (false); q.comp->setActive (false); };
+
+        // 1. lifecycle out of order
+        {
+            say ("process before setupProcessing/setActive");
+            Plug q; if (! q.open (argv[1])) return 2;
+            Events on; chord (on, true);
+            proc (q, { 2, 2, 2 }, false, 256, &on, nullptr);
+            say ("setActive without setupProcessing, then process");
+            q.comp->setActive (true); q.proc->setProcessing (true);
+            proc (q, { 2, 2, 2 }, false, 256, &on, nullptr);
+            unsetup (q); q.close();
+        }
+        // 2. sample rates and block sizes as hosts (and broken hosts) declare them
+        {
+            const double rates[] = { 0.0, -48000.0, std::nan (""), 1.0, 8000.0, 11025.0, 22050.0, 44100.0, 96000.0, 192000.0, 384000.0, 768000.0, 1.0e7 };
+            const int32 blocks[] = { 0, 1, 64, 8192, 1 << 20, 0x7fffffff };
+            for (double sr : rates)
+                for (int32 mb : blocks)
+                {
+                    if (! (sr > 1000.0 && sr < 1.0e6) && mb != 64) continue; // odd rates with one block size
+                    say ("sample rate " + std::to_string (sr) + ", max block " + std::to_string (mb));
+                    Plug q; if (! q.open (argv[1])) return 2;
+                    SpeakerArrangement arr[3] = { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo };
+                    q.proc->setBusArrangements (nullptr, 0, arr, 3);
+                    setup (q, sr, mb);
+                    Events on; chord (on, true);
+                    auto full = fullRegistration (q, 1.0);
+                    for (int n : { 1, 3, 256, 4096, 65536 }) { proc (q, { 2, 2, 2 }, false, n, &on, &full); on.ev.clear(); }
+                    auto line = lineChange (q, 1.0);
+                    for (int n : { 1, 333, 65536 }) proc (q, { 2, 2, 2 }, false, n, nullptr, &line);
+                    unsetup (q); q.close();
+                }
+        }
+        // 3. bus layouts the plugin may refuse, and buffers that do not match what was agreed
+        Plug q; if (! q.open (argv[1])) return 2;
+        {
+            say ("setBusArrangements variants");
+            struct V { const char* name; std::vector<SpeakerArrangement> a; };
+            const V vs[] = { { "mono main", { SpeakerArr::kMono, SpeakerArr::kStereo, SpeakerArr::kStereo } },
+                             { "mono aux", { SpeakerArr::kStereo, SpeakerArr::kMono, SpeakerArr::kMono } },
+                             { "all mono", { SpeakerArr::kMono, SpeakerArr::kMono, SpeakerArr::kMono } },
+                             { "5.1 main", { SpeakerArr::k51, SpeakerArr::kStereo, SpeakerArr::kStereo } },
+                             { "empty aux", { SpeakerArr::kStereo, SpeakerArr::kEmpty, SpeakerArr::kEmpty } },
+                             { "one bus", { SpeakerArr::kStereo } },
+                             { "two buses", { SpeakerArr::kStereo, SpeakerArr::kStereo } },
+                             { "four buses", { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo } },
+                             { "stereo x3", { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo } } };
+            for (auto& v : vs)
+            {
+                auto a = v.a;
+                const auto r = q.proc->setBusArrangements (nullptr, 0, a.data(), (int32) a.size());
+                SpeakerArrangement got[3] {};
+                for (int b = 0; b < 3; ++b) q.proc->getBusArrangement (kOutput, b, got[b]);
+                printf ("  %s: %s, now %d/%d/%d channels\n", v.name, r == kResultOk ? "accepted" : "refused",
+                        SpeakerArr::getChannelCount (got[0]), SpeakerArr::getChannelCount (got[1]), SpeakerArr::getChannelCount (got[2]));
+            }
+            for (int b = 0; b < 3; ++b) q.comp->activateBus (kAudio, kOutput, b, true);
+            q.comp->activateBus (kEvent, kInput, 0, true);
+            setup (q, 48000.0, 512);
+        }
+        {
+            Events on; chord (on, true);
+            auto full = fullRegistration (q, 1.0);
+            proc (q, { 2, 2, 2 }, false, 256, &on, &full);
+            struct B { const char* name; std::vector<int> ch; bool nullMain; };
+            const B bs[] = { { "stereo x3", { 2, 2, 2 }, false }, { "mono main", { 1, 2, 2 }, false }, { "mono everything", { 1, 1, 1 }, false },
+                             { "main without buffers", { -1, 2, 2 }, false }, { "main null channels", { -2, 2, 2 }, false },
+                             { "main zero channels", { 0, 2, 2 }, false }, { "aux mono", { 2, 1, 1 }, false }, { "aux 8 channels", { 2, 8, 8 }, false },
+                             { "main 6 channels (5.1)", { 6, 2, 2 }, false }, { "two buses", { 2, 2 }, false }, { "one bus", { 2 }, false },
+                             { "no buses", {}, false }, { "four buses", { 2, 2, 2, 2 }, false }, { "eight buses", { 2, 2, 2, 2, 2, 2, 2, 2 }, false },
+                             { "aux without buffers", { 2, -1, -1 }, false }, { "aux null channels", { 2, -2, -2 }, false },
+                             { "great only, pedal missing", { 2, 2, -1 }, false }, { "pedal only, great missing", { 2, -1, 2 }, false } };
+            for (int line = 0; line < 2; ++line)
+                for (int bypass = 0; bypass < 2; ++bypass)
+                {
+                    auto c = lineChange (q, line ? 1.0 : 0.5);
+                    if (auto by = idOf (q, "Bypass"); by >= 0) c.q.emplace_back ((ParamID) by, bypass ? 1.0 : 0.0);
+                    proc (q, { 2, 2, 2 }, false, 64, nullptr, &c);
+                    for (auto& b : bs)
+                        for (int n : { 0, 1, 256, 2048 })
+                        {
+                            say (std::string (line ? "Line" : "normal") + (bypass ? ", bypassed, " : ", ") + b.name + ", " + std::to_string (n) + " samples");
+                            proc (q, b.ch, b.nullMain, n, nullptr, nullptr);
+                        }
+                }
+            // the buses come and go every block (a DAW routing outputs while playing), Line on and off
+            say ("buses and Line flipping every block");
+            unsigned seed = 7; auto rnd = [&seed] { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+            for (int i = 0; i < 3000; ++i)
+            {
+                std::vector<int> ch; const int nb = (int) (rnd() % 4);
+                for (int b = 0; b < nb; ++b) { const int r = (int) (rnd() % 6); ch.push_back (r == 0 ? -1 : r == 1 ? -2 : r == 2 ? 1 : 2); }
+                auto c = lineChange (q, (rnd() % 3) * 0.5);
+                Events ev; if (i % 40 == 0) chord (ev, true); if (i % 40 == 20) chord (ev, false);
+                proc (q, ch, false, (int) (rnd() % 1500), &ev, &c);
+            }
+        }
+        // 4. events out of range
+        {
+            say ("events out of range");
+            Events ev;
+            for (int off : { -1000, -1, 0, 255, 256, 100000 })
+                for (int ch : { -1, 0, 2, 15, 16, 127 })
+                    for (int pitch : { -1, 0, 60, 127, 128, 1000 }) { ev.note (true, ch, pitch, off); ev.note (false, ch, pitch, off); }
+            Event sx {}; sx.type = Event::kDataEvent; sx.data.type = DataEvent::kMidiSysEx;
+            static uint8 sysex[70000]; sysex[0] = 0xf0; sysex[sizeof sysex - 1] = 0xf7;
+            sx.data.bytes = sysex; sx.data.size = sizeof sysex; ev.ev.push_back (sx);
+            sx.data.bytes = sysex; sx.data.size = 0; ev.ev.push_back (sx);
+            sx.data.bytes = nullptr; sx.data.size = 0; ev.ev.push_back (sx);
+            Event pp {}; pp.type = Event::kPolyPressureEvent; pp.polyPressure.channel = 99; pp.polyPressure.pitch = 300; pp.polyPressure.pressure = 7.0f; ev.ev.push_back (pp);
+            Event ne {}; ne.type = Event::kNoteExpressionValueEvent; ne.noteExpressionValue.noteId = 12345; ne.noteExpressionValue.typeId = 99; ne.noteExpressionValue.value = 1e30; ev.ev.push_back (ne);
+            for (int i = 0; i < 4000; ++i) ev.note (i % 2 == 0, i % 3, 36 + i % 61, i % 256);   // a dense block
+            Changes c;
+            for (auto& [id, title] : q.params()) c.q.emplace_back (id, (id % 3) == 0 ? std::nan ("") : (id % 3) == 1 ? -5.0 : 7.0);
+            c.q.emplace_back (0xffffffffu, 0.5); c.q.emplace_back (0x6d636dffu, 0.5);
+            proc (q, { 2, 2, 2 }, false, 256, &ev, &c);
+            for (int i = 0; i < 20; ++i) proc (q, { 2, 2, 2 }, false, 256, nullptr, nullptr);
+            Changes reset = fullRegistration (q, 0.0); proc (q, { 2, 2, 2 }, false, 256, nullptr, &reset);
+        }
+        // 5. states: empty, garbage, truncated and damaged real ones
+        {
+            say ("states");
+            Stream real; q.comp->getState (&real);
+            auto load = [&] (const std::vector<char>& d)
+            {
+                Stream s; s.d = d; q.comp->setState (&s);
+                if (q.ctrl) { s.pos = 0; q.ctrl->setComponentState (&s); }
+                proc (q, { 2, 2, 2 }, false, 128, nullptr, nullptr);
+            };
+            load ({});
+            unsigned seed = 3; auto rnd = [&seed] { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+            for (int i = 0; i < 300; ++i) { std::vector<char> d (rnd() % 5000); for (auto& b : d) b = (char) rnd(); load (d); }
+            for (size_t n = 0; n < real.d.size(); n += std::max<size_t> (1, real.d.size() / 200)) load (std::vector<char> (real.d.begin(), real.d.begin() + (long) n));
+            for (int i = 0; i < 300; ++i) { auto d = real.d; for (int k = 0; k < 8; ++k) d[rnd() % d.size()] = (char) rnd(); load (d); }
+            #define S(x) std::string (x, sizeof (x) - 1)
+            const std::string odd[] = { S ("VC2!"), S ("VC2!\xff\xff\xff\x7f"), S ("VC2!\x10\x00\x00\x00<LowreyState"), S ("<LowreyState>"),
+                                        S ("<LowreyState><MidiMap><Map key=\"999999\" param=\"x\"/><Map key=\"-5\" param=\"sw_trombone16\"/></MidiMap></LowreyState>"),
+                                        S ("<LowreyState Preamp=\"999\" Power=\"-3\" Program=\"100000\" CurrentPreset=\"-1\"/>"),
+                                        S ("<LowreyState><PARAM id=\"master\" value=\"nan\"/><PARAM id=\"tune\" value=\"1e308\"/><PARAM id=\"leslie_ext\" value=\"-7\"/></LowreyState>") };
+            #undef S
+            for (auto& s : odd) load (std::vector<char> (s.begin(), s.end()));
+            std::string deep; for (int i = 0; i < 20000; ++i) deep += "<a>"; load (std::vector<char> (deep.begin(), deep.end()));
+            load (real.d);
+        }
+        // 6. activation toggled with new rates while notes are held, as a DAW changing its audio device
+        {
+            say ("re-activation with new sample rates while playing");
+            Events on; chord (on, true);
+            proc (q, { 2, 2, 2 }, false, 256, &on, nullptr);
+            const double rates[] = { 44100.0, 96000.0, 22050.0, 192000.0, 48000.0 };
+            for (int i = 0; i < 40; ++i)
+            {
+                unsetup (q);
+                setup (q, rates[i % 5], (int32) (32 << (i % 8)));
+                auto c = lineChange (q, (i % 3) * 0.5);
+                proc (q, { 2, 2, 2 }, false, 32 << (i % 8), nullptr, &c);
+            }
+        }
+        unsetup (q); q.close();
+        printf ("hostfuzz cases %d failures %d\n", cases, bad);
+        return bad == 0 ? 0 : 2;
+    }
     if (mode == "render" && argc > 3) gBuses = std::max (1, std::min (3, atoi (argv[3])));
     Plug p;
     auto t0 = Clock::now();
@@ -615,11 +829,13 @@ int main (int argc, char** argv)
         p.block (&on, &full);
         float* chans[2] = { p.L.data(), p.R.data() };
         float* nulls[2] = { nullptr, nullptr };
-        const char* names[] = { "no buffers", "zero channels", "null channel pointers", "main bus only", "flush (no audio)" };
+        const char* names[] = { "no buffers", "zero channels", "null channel pointers", "main bus only", "flush (no audio)", "switched off, with buffers" };
+        float* aux2[2] = { p.L2.data(), p.R2.data() };
+        float* aux3[2] = { p.L3.data(), p.R3.data() };
         int bad = 0;
         for (int line = 0; line < 2; ++line)
             for (int bypass = 0; bypass < 2; ++bypass)
-                for (int v = 0; v < 5; ++v)
+                for (int v = 0; v < 6; ++v)
                 {
                     Changes c;
                     if (lineId) c.q.emplace_back (lineId, line ? 1.0 : 0.0);
@@ -629,8 +845,9 @@ int main (int argc, char** argv)
                     for (int b = 1; b < 3; ++b)
                     {
                         out[b].numChannels = v == 1 ? 0 : 2;
-                        out[b].channelBuffers32 = v == 2 ? nulls : nullptr;
+                        out[b].channelBuffers32 = v == 2 ? nulls : v == 5 ? (b == 1 ? aux2 : aux3) : nullptr;
                     }
+                    if (v == 5) for (auto* x : { &p.L2, &p.R2, &p.L3, &p.R3 }) std::fill (x->begin(), x->end(), 0.25f);
                     ProcessData d {};
                     d.processMode = kRealtime; d.symbolicSampleSize = kSample32;
                     d.numSamples = v == 4 ? 0 : BS;
@@ -643,6 +860,13 @@ int main (int argc, char** argv)
                     float pk = 0; bool finite = true;
                     for (int i = 0; i < BS; ++i) { pk = std::max (pk, std::fabs (p.L[(size_t) i])); finite = finite && std::isfinite (p.L[(size_t) i]); }
                     if (! finite) ++bad;
+                    if (v == 5)
+                    {
+                        // a switched-off output is not played on, and what the host left in it is cleared
+                        float aux = 0; for (auto* x : { &p.L2, &p.R2, &p.L3, &p.R3 }) for (float s : *x) aux = std::max (aux, std::fabs (s));
+                        if (aux != 0.0f) { printf ("FAIL: switched-off outputs hold %.3f\n", aux); ++bad; }
+                        if (! bypass && pk == 0.0f) { printf ("FAIL: main output silent\n"); ++bad; }
+                    }
                     printf ("%s, %s, %s: ok, peak %.3f\n", line ? "Line" : "normal", bypass ? "bypassed" : "playing", names[v], pk);
                 }
         p.close();

@@ -21,12 +21,14 @@ yup::String prettyName (const TabDef& t)
 // A third stereo output (owner, 2026-12-10) carries the pedal alone in LINE; then the pedal leaves
 // the other two. A host that does not give the third one buffers keeps the pedal mixed into the
 // manual lines as before. Outside LINE it is silent too: the pedal plays in the whole organ.
+// The Great and Pedal outputs start switched off (owner, 2026-12-11): the DAW shows one stereo
+// output until the user switches the others on; until then Line plays everything on the main one.
 yup::AudioBusLayout makeBusLayout()
 {
     using B = yup::AudioBus;
     return yup::AudioBusLayout ({}, { B ("Main / Swell", B::Type::Audio, B::Direction::Output, 2),
-                                      B ("Great (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, true),
-                                      B ("Pedal (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, true) });
+                                      B ("Great (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, false),
+                                      B ("Pedal (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, false) });
 }
 
 // Writes 'l' and 'r' to the channels of an output bus (left to the even ones, right to the odd).
@@ -198,12 +200,23 @@ LowreyAudioProcessor::~LowreyAudioProcessor()
 
 void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 {
+    // A host that activates the plugin before telling it the sample rate (or tells it 0, or
+    // nonsense) gets silence until it prepares it properly: the filters and the Leslie's delay
+    // lines computed for such a rate read outside their memory and crashed the DAW.
+    if (! (spec.sampleRate >= kMinSampleRate && spec.sampleRate <= kMaxSampleRate))
+    {
+        mono.clear(); left.clear(); right.clear(); lineGreat.clear(); linePedal.clear();
+        return;
+    }
     engine.prepare (spec.sampleRate);
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
     tube.setPowerTube (powerTube.load());
     tube.prepare (spec.sampleRate);   // Drive starts where it was, then glide to the parameters
-    mono.assign ((size_t) yup::jmax (64, spec.maxBlockSize), 0.0f);
+    // The work buffers hold at most kMaxChunk samples: longer blocks are rendered in pieces, so
+    // a host that announces an enormous (or garbage) block size costs no memory and cannot make
+    // this allocation fail.
+    mono.assign ((size_t) yup::jlimit (64, kMaxChunk, spec.maxBlockSize), 0.0f);
     left.assign (mono.size(), 0.0f);
     right.assign (mono.size(), 0.0f);
     lineGreat.assign (mono.size(), 0.0f);
@@ -441,8 +454,11 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     const auto& mainBus  = haveBuses ? context.outputs[0] : noBus;
     const auto& greatBus = context.outputs.size() > 1 ? context.outputs[1] : noBus;
     const auto& pedalBus = context.outputs.size() > 2 ? context.outputs[2] : noBus;
-    const bool greatOut = greatBus.getWritePointer (0) != nullptr;
-    const bool pedalOut = pedalBus.getWritePointer (0) != nullptr;
+    // The standalone app plays on the computer's sound card, almost always two channels: there the
+    // Great and pedal outputs would go nowhere, so Line keeps the whole organ on the main output.
+    const bool separateOuts = getWrapperType() != yup::AudioPluginWrapperType::standalone;
+    const bool greatOut = separateOuts && greatBus.getWritePointer (0) != nullptr;
+    const bool pedalOut = separateOuts && pedalBus.getWritePointer (0) != nullptr;
 
     // Render up to sample 'end' in pieces that fit the mono buffer (nothing is allocated here).
     int pos = 0;
@@ -470,10 +486,19 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
             {
                 // Line: the Swell in mono, the Great in lineGreat, the pedal in linePedal when its
                 // output is there (else on the two manual lines); no Drive and no Leslie on a line
-                engine.render (mono.data(), n, tube, lineGreat.data(), pedalOut ? linePedal.data() : nullptr);
+                // (with neither of the other outputs, everything is summed on the main one: the pedal
+                // is then taken apart and added once, not at -3 dB on both manual lines, which
+                // summed would make it 3 dB louder than outside Line)
+                const bool pedalApart = pedalOut || ! greatOut;
+                engine.render (mono.data(), n, tube, lineGreat.data(), pedalApart ? linePedal.data() : nullptr);
                 if (pedalOut) writeBus (pedalBus, pos, linePedal.data(), linePedal.data(), n);
+                else          writeBus (pedalBus, pos, nullptr, nullptr, n);
                 if (greatOut) writeBus (greatBus, pos, lineGreat.data(), lineGreat.data(), n);
-                else for (int i = 0; i < n; ++i) mono[(size_t) i] += lineGreat[(size_t) i];
+                else
+                {
+                    writeBus (greatBus, pos, nullptr, nullptr, n);
+                    for (int i = 0; i < n; ++i) mono[(size_t) i] += lineGreat[(size_t) i] + (pedalOut ? 0.0f : linePedal[(size_t) i]);
+                }
                 if (haveBuses) writeBus (mainBus, pos, mono.data(), mono.data(), n);
                 else
                     for (int c = 0; c < buffer.getNumChannels(); ++c)
