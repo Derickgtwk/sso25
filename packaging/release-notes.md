@@ -1,10 +1,18 @@
-**SSO-25** 0.8.3, a free organ plugin that recreates the Lowrey Lincolnwood, the 1960s American home organ
+**SSO-25** 0.8.4, a free organ plugin that recreates the Lowrey Lincolnwood, the 1960s American home organ
 with two keyboards and pedals.
 
 ## What's new since 0.8.2
 
-Fixes for a problem reported with 0.8.2:
+Fixes for problems reported with 0.8.2:
 
+- **Windows: the plugin window no longer closes the DAW on graphics cards without Direct3D 11.1**
+  (a likely cause of the crash reported in Ableton Live 12 on Windows 10). The plugin window asked Windows only for a Direct3D 11.1 device and, without one,
+  closed the whole DAW. It now uses Direct3D 11.1 or 11.0 on the graphics card, then Windows' own
+  software renderer, and if even that is missing it leaves the window empty instead of closing the DAW.
+- **Windows: a log for crash reports.** SSO-25 now keeps a short log in
+  `%LOCALAPPDATA%\SSO-25\SSO-25-log.txt` (paste that into the Explorer address bar): the DAW and
+  format that loaded it, the sample rate, the plugin window opening and closing, the graphics card it
+  got, and any graphics error. If your DAW closes, please attach this file to your report.
 - **CLAP: the plugin window can be resized.** Dragging the DAW's window frame, choosing a size in
   the **SIZE** menu, or dragging the panel's lower right corner made the window jump back to its old
   size (or shrink to almost nothing): after every change the DAW made, the plugin asked straight back

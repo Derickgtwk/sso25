@@ -187,6 +187,13 @@ jobs:
           fi
           if [[ "${{ matrix.name }}" == windows ]]; then
             echo "== editor"; "$host" "$mod" editor 12
+            # a graphics card without Direct3D 11.1 (Ableton Live 12, Windows 10, 0.8.2): the window must
+            # still draw, through Direct3D 11.0 or WARP, and the log must say which one it got
+            echo "== editor on WARP"; SSO25_D3D=warp "$host" "$mod" editor 2
+            echo "== editor on Direct3D 11.0 only"; SSO25_D3D=warp11_0 "$host" "$mod" editor 2
+            echo "== SSO-25 log"; cat "$LOCALAPPDATA/SSO-25/SSO-25-log.txt"
+            grep -q "WARP (software), Direct3D 11.0" "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" || { echo "no Direct3D 11.0 window in the log"; exit 1; }
+            grep -q "VST3 loaded by" "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" || { echo "the plugin wrote no start line"; exit 1; }
             echo "== shaders, first start"; rm -rf "$LOCALAPPDATA/SSO-25/ShaderCache"
             SSO25_SHADER_LOG=1 "$host" "$mod" editor 2 2>&1 | grep -E "^SSO25 shader|^editor" | awk '/^SSO25/{n[$4]++; t[$4]+=$5} /^editor/{print} END{for(k in n) printf "%s: %d shaders, %.0f ms\n", k, n[k], t[k]}' || echo "(failed)"
             echo "== shaders, next start"

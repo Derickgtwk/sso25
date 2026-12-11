@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "DiagLog.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cmath>
@@ -884,6 +885,7 @@ bool LowreyAudioProcessorEditor::MenuClickGuard::mouseWheelFiltered (yup::Compon
 LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     : proc (p)
 {
+    lowrey::diagLog ("plugin window: opening");
     yup::Desktop::getInstance()->addInputFilter (&menuGuard);
     setOpaque (true);
     setWantsKeyboardFocus (true);
@@ -959,6 +961,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
 
 LowreyAudioProcessorEditor::~LowreyAudioProcessorEditor()
 {
+    lowrey::diagLog ("plugin window: closing");
     yup::Desktop::getInstance()->removeInputFilter (&menuGuard);
     releaseKeyboardNotes();
     stopTimer();

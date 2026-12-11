@@ -8,7 +8,7 @@ cmake_minimum_required (VERSION 3.31)
 # YUP_DIR: a local YUP checkout. Left empty, CMake clones the commit this port was made with.
 
 set (target_name sso25)
-set (target_version "0.8.3")
+set (target_version "0.8.4")
 project (${target_name} VERSION ${target_version})
 if (APPLE)
     enable_language (OBJC OBJCXX)   # YUP's Apple sources are Objective-C++
@@ -96,6 +96,9 @@ else()
 endif()
 include (cmake/sso25_file_chooser.cmake) # the save window opens where SSO-25 asks, in front
 include (cmake/sso25_host_fixes.cmake)  # CLAP window size, hosts that give outputs without buffers
+if (WIN32)
+    include (cmake/sso25_windows_graphics.cmake)  # Direct3D device fallback + log (Ableton, Windows 10)
+endif()
 
 set (sso25_vst3w "${sso25_yup_src}/modules/yup_audio_plugin_client/vst3/yup_audio_plugin_client_VST3.cpp")
 file (READ "${sso25_vst3w}" sso25_vst3w_src)
@@ -204,7 +207,8 @@ target_sources (${target_name}_shared PRIVATE
     Source/PluginProcessor.cpp
     Source/FactoryPresets.cpp
     Source/PluginEditor.cpp
-    Source/Skin.cpp)
+    Source/Skin.cpp
+    Source/DiagLog.cpp)
 target_include_directories (${target_name}_shared PRIVATE Source)
 target_include_directories (${target_name}_shared PRIVATE ${CMAKE_BINARY_DIR}/assets)
 add_dependencies (${target_name}_shared sso25_assets)
