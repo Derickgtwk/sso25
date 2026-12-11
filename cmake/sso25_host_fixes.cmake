@@ -91,6 +91,27 @@ sso25_patch ("${sso25_sdlw}" "SSO25_X11_PARENT_GONE"
     "#if YUP_LINUX // SSO25_X11_PARENT_GONE\nnamespace\n{\nstd::atomic<::Display*> sso25PluginDisplay { nullptr };\nXErrorHandler sso25HostErrorHandler = nullptr;\n\nint sso25X11ErrorFilter (::Display* display, XErrorEvent* error)\n{\n    // the plugin's own connection: a window of ours whose parent the host destroyed\n    if (display == sso25PluginDisplay.load())\n        return 0;\n    return sso25HostErrorHandler != nullptr ? sso25HostErrorHandler (display, error) : 0;\n}\n\nvoid sso25FilterPluginX11Errors (SDL_Window* window)\n{\n    auto* display = window != nullptr ? (::Display*) SDL_GetPointerProperty (SDL_GetWindowProperties (window), SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr) : nullptr;\n    if (display == nullptr || sso25PluginDisplay.exchange (display) == display)\n        return;\n    auto previous = XSetErrorHandler (sso25X11ErrorFilter);\n    if (previous != sso25X11ErrorFilter)\n        sso25HostErrorHandler = previous;\n}\n} // namespace\n#endif\n\nSDLComponentNative::SDLComponentNative (Component& component,"
     "    // Start the rendering\n    startRendering();\n"
     "#if YUP_LINUX\n    if (parentWindow != nullptr)\n        sso25FilterPluginX11Errors (window); // SSO25_X11_PARENT_GONE\n#endif\n\n    // Start the rendering\n    startRendering();\n")
+# CLAP window that could not be resized (user report on 0.8.2): the host resized the plugin window
+# (set_size while its frame was dragged, or after the plugin asked with request_resize), and the
+# plugin asked straight back for an older size, so the window jumped back or shrank to 1 x 1. Only the
+# plugin sizes a window embedded in a host window; the size events the window system sends for it
+# afterwards are echoes of those changes, often of an older one (X11 and Windows deliver them late,
+# the first one is for the 1 x 1 the window is created at). They put that old size back on the editor,
+# which then told the host. An embedded window now keeps the size the plugin gave it (ClapZoo
+# gui-resize).
+sso25_patch ("${sso25_sdlw}" "SSO25_EMBEDDED_RESIZE_ECHO"
+    "    if (context == nullptr)\n        return;\n\n    component.internalResized (width, height);\n"
+    "    if (context == nullptr)\n        return;\n\n    // SSO25_EMBEDDED_RESIZE_ECHO: only the plugin sizes an embedded window, this is an echo of its own change\n    if (parentAttachment != nullptr)\n    {\n        repaint();\n        return;\n    }\n\n    component.internalResized (width, height);\n"
+    # the size SDL reports lags behind the last one asked for: after asking A then B then A again
+    # quickly, it may still say A and the last change was skipped (the window stayed one step behind)
+    "    if (auto currentSize = getSize(); currentSize != newSize)\n    {\n        YUP_MODULE_DBG (GUI_WINDOWING, \"SDL: setSize \""
+    "    if (auto currentSize = getSize(); currentSize != newSize || parentAttachment != nullptr)\n    {\n        YUP_MODULE_DBG (GUI_WINDOWING, \"SDL: setSize \"")
+
+# The mark SDL reads for the Linux embedded window position fix in sso25_patch_sdl() below.
+sso25_patch ("${sso25_sdlw}" "SSO25_X11_EMBEDDED_POS"
+    "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n"
+    "        SDL_SetBooleanProperty (SDL_GetWindowProperties (window), \"sso25.embedded\", true); // SSO25_X11_EMBEDDED_POS\n        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n")
+
 # ... and SDL, hiding or destroying a window X11 no longer has, took the failed size query for a
 # window still on screen and waited for ever for the X server to say it was hidden.
 # SDL is only fetched when the plugin targets are made (yup_audio_plugin), after this file:
@@ -106,6 +127,22 @@ function (sso25_patch_sdl)
     sso25_patch ("${sso25_sdl_x11w}" "SSO25_X11_PARENT_GONE"
         "    X11_XGetWindowAttributes(videodata->display, data->xwindow, &attr);\n    if (attr.map_state != IsUnmapped) {"
         "    if (!X11_XGetWindowAttributes(videodata->display, data->xwindow, &attr)) { // SSO25_X11_PARENT_GONE\n        return false; // the window is gone (its parent was destroyed)\n    }\n    if (attr.map_state != IsUnmapped) {")
+    # Linux: the plugin window sat away from the top left corner of the DAW's window (in Xvfb, 1279,799
+    # inside it: mostly out of sight, and the resize corner unreachable). SDL keeps window positions
+    # relative to the screen, and on showing or resizing a fixed-size window it moves the X window
+    # back to that position; for a window embedded in a host window, X takes it as relative to the
+    # host's window. A window YUP embeds in a host window (marked "sso25.embedded", see below) is now
+    # never moved by SDL: it stays where it was put, at the host window's top left corner (ClapZoo
+    # gui-resize, Vst3Zoo editor-resize). Top-level windows (standalone, menus) are not touched.
+    sso25_patch ("${sso25_sdl_x11w}" "SSO25_X11_EMBEDDED_POS"
+        "void X11_UpdateWindowPosition(SDL_Window *window, bool use_current_position)\n{"
+        "// SSO25_X11_EMBEDDED_POS: a window inside another application's window (a plugin in a DAW), marked by YUP\nstatic bool SSO25_IsEmbedded(SDL_Window *window)\n{\n    return SDL_GetBooleanProperty(SDL_GetWindowProperties(window), \"sso25.embedded\", false);\n}\n\nvoid X11_UpdateWindowPosition(SDL_Window *window, bool use_current_position)\n{"
+        "    } else {\n        data->pending_operation |= X11_PENDING_OP_MOVE;\n        X11_XMoveWindow(display, data->xwindow, data->expected.x, data->expected.y);\n    }"
+        "    } else if (!SSO25_IsEmbedded(window)) {\n        data->pending_operation |= X11_PENDING_OP_MOVE;\n        X11_XMoveWindow(display, data->xwindow, data->expected.x, data->expected.y);\n    }"
+        "            X11_XMoveWindow(display, data->xwindow, dest_x, dest_y);\n            X11_XRaiseWindow(display, data->xwindow);"
+        "            if (!SSO25_IsEmbedded(window)) {\n                X11_XMoveWindow(display, data->xwindow, dest_x, dest_y);\n            }\n            X11_XRaiseWindow(display, data->xwindow);"
+        "        data->pending_position = false;\n        X11_XMoveWindow(display, data->xwindow, x, y);"
+        "        data->pending_position = false;\n        if (!SSO25_IsEmbedded(window)) {\n            X11_XMoveWindow(display, data->xwindow, x, y);\n        }")
 endfunction()
 
 # Linux, CLAP: with two or more SSO-25 in a project, deleting the first one froze the others

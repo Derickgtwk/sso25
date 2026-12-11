@@ -8,7 +8,7 @@ cmake_minimum_required (VERSION 3.31)
 # YUP_DIR: a local YUP checkout. Left empty, CMake clones the commit this port was made with.
 
 set (target_name sso25)
-set (target_version "0.8.2")
+set (target_version "0.8.3")
 project (${target_name} VERSION ${target_version})
 if (APPLE)
     enable_language (OBJC OBJCXX)   # YUP's Apple sources are Objective-C++
@@ -261,6 +261,6 @@ if (EXISTS "${CMAKE_BINARY_DIR}/externals/clap/include/clap/clap.h" AND NOT APPL
     target_compile_features (ClapZoo PRIVATE cxx_std_17)
     if (UNIX)
         find_package (Threads REQUIRED)
-        target_link_libraries (ClapZoo PRIVATE ${CMAKE_DL_LIBS} X11::X11 Threads::Threads)
+        target_link_libraries (ClapZoo PRIVATE ${CMAKE_DL_LIBS} X11::X11 X11::Xtst Threads::Threads)   # XTest drags the resize corner
     endif()
 endif()
