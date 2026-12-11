@@ -15,11 +15,12 @@ void LowreyAudioProcessor::loadFactoryPresets()
         f.values.clear();
         for (auto& [id, v] : vals) f.values[id] = v;
         // owner, 2026-12-05: every preset taken from a Lowrey method book or songbook plays
-        // through the built-in Leslie, turning slow (Leslie Int., Leslie Trem Off)
+        // through the built-in Leslie (Leslie Int.); since 2026-12-11 (owner) with the rotor
+        // stopped (Leslie Trem STOP), so the speaker is heard without the rotation
         static const char* const books[] = { "Fun with the Lowrey Organ", "Additional Special Effects", "Sing Along with Mitch",
                                              "Music of Hawaii", "Melody Masterpieces", "Famous Song Hits" };
         for (auto* b : books)
-            if (f.folder == b) { f.values[kParamLeslieExt] = 0.0f; f.values[kParamLeslieTrem] = 0.0f; }
+            if (f.folder == b) { f.values[kParamLeslieExt] = (float) kLeslieInternal; f.values[kParamLeslieTrem] = (float) kLeslieStop; }
     };
     // The Festival has no memory pistons, so these first 8 do not come from Lowrey literature. They
     // are starting points; the user saves their own registrations as .fxp files.
@@ -294,13 +295,16 @@ void LowreyAudioProcessor::loadFactoryPresets()
     // and Neil Aspinall heard "a celeste"). The Festival has the same four effect tabs, each with the
     // keying printed on it. Owner's registration (2026-12-06): only Harpsichord and Music Box of
     // the effect tabs, plus Piccolo 2', vibrato fast and light; lower Viola 8', Trombone 8',
-    // English Horn 8' and Accomp on Med. The pedal is my choice. The Leslie stays off
-    // (External), as the owner asked.
+    // English Horn 8' and Accomp on Med. The pedal is my choice. The Leslie was off
+    // (External) until 2026-12-11, when the owner asked for the built-in speaker (Leslie Int.)
+    // with the Lucy speaker, the only preset that has it, and the rotor stopped (Leslie Trem STOP).
     make ("Lucy in the Sky", "",
           { { "fx_harpsichord", 1 }, { "fx_musicbox", 1 }, { "sw_piccolo2", 1 },
             { "vib_on", 1 }, { "vib_fast", 1 },
             { "gr_viola8", 1 }, { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 }, { "gr_accomp8", 2 },
-            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieStop },
+            { kPresetSpeaker, (float) lowrey::leslie::Speakers::Lucy } });
     // "Harry Stoneham" (owner, 2026-12-10): eleven presets a friend of the owner made on the SSO-25
     // and saved as .fxp files, after the British organist Harry Stoneham (Move In, Michael's Theme,
     // the Parkinson show band). Copied tab by tab from the files (every value that is not the tab's

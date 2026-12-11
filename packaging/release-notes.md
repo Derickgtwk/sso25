@@ -49,6 +49,12 @@ Fixes for problems reported with 0.8.2:
   and Leslie External and Line do not use either.
 - The choice is saved with the project and in presets. Projects and presets saved without it open
   with Jensen legacy, so they sound exactly as before.
+- **Factory presets on the built-in speaker, rotor stopped.** "Lucy in the Sky" and the 47 presets
+  taken from the Lowrey method books and songbooks (Fun with the Lowrey Organ, Additional Special
+  Effects, Sing Along with Mitch, Music of Hawaii, Melody Masterpieces, Famous Song Hits) now play
+  through Leslie Internal with **LESLIE TREM on STOP**, so you hear the speaker without the rotation.
+  "Lucy in the Sky" is the only preset that uses the Lucy speaker; the book presets use Jensen
+  legacy. Projects that used these presets keep the settings they were saved with.
 
 ## Downloads
 
