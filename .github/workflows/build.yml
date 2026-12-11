@@ -59,7 +59,7 @@ jobs:
         shell: bash
         run: |
           targets=(sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin EngineTest)
-          if [[ "${{ matrix.name }}" == macos ]]; then targets+=(sso25_au_plugin); else targets+=(Vst3Host ClapHost); fi
+          if [[ "${{ matrix.name }}" == macos ]]; then targets+=(sso25_au_plugin); else targets+=(Vst3Host ClapHost Vst3Zoo ClapZoo); fi
           cmake --build build --config Release --parallel --target "${targets[@]}"
 
       - name: Engine test
@@ -172,6 +172,19 @@ jobs:
           # the plugin window, opened as a DAW opens it, must fill the size it asks for (0.8.1: 0 x 0)
           echo "== CLAP window"
           if [[ "${{ matrix.name }}" == linux ]]; then xvfb-run -a "$claphost" "$clapmod" gui; else "$claphost" "$clapmod" gui; fi
+          # generated hosts that overlap their calls as DAWs do (threads, many instances, the plugin
+          # window, teardown orders, DAW habits); each prints PASS or FAIL, a crash names its host
+          zoo() { if [[ "${{ matrix.name }}" == linux ]]; then xvfb-run -a "$@"; else "$@"; fi; }
+          echo "== VST3 host zoo"
+          zoo "$(find build -path build/_deps -prune -o \( -name Vst3Zoo -o -name Vst3Zoo.exe \) -type f -print | head -1)" "$mod" all 1 | grep -E '^(PASS|FAIL|zoo:)|FAIL in'
+          echo "== CLAP host zoo"
+          zoo "$(find build -path build/_deps -prune -o \( -name ClapZoo -o -name ClapZoo.exe \) -type f -print | head -1)" "$clapmod" all 1 | grep -E '^(PASS|FAIL|zoo:)|FAIL in'
+          if [[ "${{ matrix.name }}" == linux ]]; then
+            echo "== Standalone used, resized, two copies, closed"
+            sudo apt-get install -y xdotool > /dev/null
+            gcc -O1 -o sendclose tests/sendclose.c -lX11
+            xvfb-run -a tests/standalone_stress.sh "$SSO25_DEST/Standalone/SSO-25" ./sendclose
+          fi
           if [[ "${{ matrix.name }}" == windows ]]; then
             echo "== editor"; "$host" "$mod" editor 12
             echo "== shaders, first start"; rm -rf "$LOCALAPPDATA/SSO-25/ShaderCache"
