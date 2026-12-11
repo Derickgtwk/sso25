@@ -180,6 +180,12 @@ jobs:
           echo "== CLAP host zoo"
           zoo "$(find build -path build/_deps -prune -o \( -name ClapZoo -o -name ClapZoo.exe \) -type f -print | head -1)" "$clapmod" all 1 | grep -E '^(PASS|FAIL|zoo:)|FAIL in'
           if [[ "${{ matrix.name }}" == linux ]]; then
+            # the plugin window resized on a HiDPI screen (200%), by a queuing and a Bitwig-like host
+            echo "== CLAP window resized at 200%"
+            for host in gui-resize gui-resize-sync; do
+              ZOO_GUI_SCALE=2 SDL_VIDEO_X11_SCALING_FACTOR=2 xvfb-run -a -s "-screen 0 3840x2400x24" \
+                "$(find build -path build/_deps -prune -o -name ClapZoo -type f -print | head -1)" "$clapmod" $host 1 | grep -E '^(PASS|FAIL)|FAIL in'
+            done
             echo "== Standalone used, resized, two copies, closed"
             sudo apt-get install -y xdotool > /dev/null
             gcc -O1 -o sendclose tests/sendclose.c -lX11
