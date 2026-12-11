@@ -33,22 +33,26 @@
 // against the plugin's String 8' playing the same line. That record is mono, has a 7 Hz,
 // +-4 cent vibrato and no rotor AM (under 0.5 dB at the vibrato rate), and is far brighter than
 // any registration: its harmonics peak at 1.5-3 kHz, ~12 dB over the fundamentals, and fall
-// steeply past 5-6 kHz (-20 dB at 10 kHz). Most of that is the voice, the tape and the studio,
-// so only what a speaker can plausibly do was taken (least-squares fit, 250 Hz - 12.5 kHz, of the
-// rotor and 10" curves on top of the crossover and the turning drum, capped at +9 / -4 dB):
-//   * the C8R's paper-cone presence heard through the window: +9 dB at 3.2 kHz, broad (Q 0.5),
-//     in place of the foam drum's -3 dB;
-//   * no boxy drum: -4 dB at 470 Hz (Q 0.6) in place of +1.5 dB at 420 and +2.5 dB at 700 Hz;
-//   * the cone's top: an edge at 5.5 kHz (2 poles, Q 1.4), then two more poles at 13.7 kHz, in
-//     place of 4.2 kHz + 5.5 kHz (with the drum's darkening the sum falls ~9 dB by 8 kHz and
-//     ~19 dB by 10 kHz, like the record);
-//   * the 10" 4 dB quieter and its top at 1.5 kHz;
-//   * both 1.5 dB down, so a full registration comes out near Festival's level (the line of the
-//     record then sits ~1.5 dB under it).
-// Even so the record stays ~+8..+12 dB brighter at 2-2.5 kHz and ~-10 dB lower at 300-600 Hz
-// than String 8' through it: that part is not the speaker.
-// The cone's fs (HP 125 Hz Q 1.2), the 10"'s 100 Hz roll-off and the crossover stay as they
-// are, and so does all of the rotation (LeslieEngine).
+// steeply past 5-6 kHz (-20 dB at 10 kHz).
+// The first fit (PR #76) took only what looked plausible for a speaker (capped at +9 / -4 dB).
+// Refit the same day, at the owner's request, to follow the record itself: its resonance and its
+// lack of bass. Source: the owner's "Lucy in the Sky" registration (Harpsichord, Music Box,
+// Piccolo 2', fast light vibrato) playing the record's own line (pitch-tracked), long-term
+// spectrum of the loud frames of three stretches (0-40, 40-100, 100-160 s), both levelled on
+// 300-850 Hz. Against PR #76 the record wanted +8 dB at 1.6 kHz, +11 at 2 kHz, +13 at 2.5 kHz,
+// +9 at 3.2 kHz, +4 at 4-5 kHz and a gentler top (+8..+15 dB at 6.3-10 kHz). Least-squares fit of
+// the speaker filters (with what the turning drum does measured on noise), 300 Hz - 10 kHz:
+//   * the rotor: HP at 250 Hz (Q 0.53) in place of the C8R's 125 Hz, a resonance of +18 dB at
+//     2.57 kHz (Q 0.83), a hollow of -8 dB at 790 Hz (Q 1.4), its top a small bump then a cliff
+//     at 8 kHz (2 poles, Q 1.9) and two more poles at 13.7 kHz;
+//   * the 10" 12 dB down, its top at 1.35 kHz;
+//   * both 7.4 dB down, so organ-like noise comes out at the dry level (same as Festival).
+// Residue against the record: within +-2 dB from 315 Hz to 10 kHz (but +4 at 2.5 kHz in the
+// intro). Under 300 Hz the record's line has no notes (only a few low ones, 20-30 dB down), so
+// the low end follows the owner's "little bass" rather than a measurement: 250 Hz sits ~28 dB
+// under 3 kHz, 90 Hz ~20 dB under the old curve.
+// The 10"'s 100 Hz roll-off and the crossover stay as they are, and so does all of the
+// rotation (LeslieEngine).
 
 #include "LeslieFilters.h"
 
@@ -63,7 +67,7 @@ public:
     static constexpr double kCrossoverHz = 1.0 / (2.0 * 3.14159265358979 * kR10 * kC);   // ~640 Hz
 
     enum Voicing { Festival = 0, Lucy = 1 };
-    static constexpr float kLucyTrim = 0.84139514f;  // -1.5 dB: the presence makes full registrations louder
+    static constexpr float kLucyTrim = 0.42657952f;  // -7.4 dB: the resonance makes full registrations louder
     // may change while playing: new coefficients, the filters keep their state
     void setVoicing (int v) noexcept
     {
@@ -88,20 +92,22 @@ public:
         const double A0 = kR10 * kR8, A1 = kL * (kR10 + kR8), A2 = kL * kR8 * kR10 * kC;
         xLP.setAnalog (kR10 * kR8, kR10 * kL, 0.0, A0, A1, A2, kCrossoverHz, sr);
         xHP.setAnalog (0.0, kL * kR8, kL * kR8 * kR10 * kC, A0, A1, A2, kCrossoverHz, sr);
-        rotorEq[0].set (Biquad::HP,   125.0, 1.2, 0.0, sr);   // C8R: fs, high Qts
         if (voicing == Lucy)
         {
-            rotorEq[1].set (Biquad::Peak, 3200.0, 0.5, 9.0, sr);  // the cone's presence, through the window
-            rotorEq[2].set (Biquad::LP,   5500.0, 1.4, 0.0, sr);  // the cone's top: an edge, then a cliff
+            // refit 2026-12-11 (owner: "more faithful to the sample", its resonance and its lack of bass)
+            rotorEq[0].set (Biquad::HP,   250.0, 0.53, 0.0, sr);   // the cone in the drum: little below the window's range
+            rotorEq[1].set (Biquad::Peak, 2570.0, 0.83, 18.0, sr); // the resonance through the window
+            rotorEq[2].set (Biquad::LP,   8000.0, 1.9, 0.0, sr);   // the cone's top: a small bump, then the cliff
             rotorEq[3].set (Biquad::LP,   13700.0, 0.7071, 0.0, sr);
-            rotorEq[4].set (Biquad::Peak, 470.0, 0.6, -4.0, sr);  // no boxy drum
-            rotorTop.a = 1.0f;                                     // (no extra pole)
+            rotorEq[4].set (Biquad::Peak, 790.0, 1.4, -8.0, sr);   // hollow under the resonance
+            rotorTop.a = 1.0f;                                      // (no extra pole)
             wooferEq.set (Biquad::HP, 100.0, 1.2, 0.0, sr);
-            wooferTop.setLP (1500.0, sr);
-            wooferGain = 0.63095734f;                              // -4 dB
+            wooferTop.setLP (1350.0, sr);
+            wooferGain = 0.25118864f;                               // -12 dB: little bass
             return;
         }
         wooferGain = 1.0f;
+        rotorEq[0].set (Biquad::HP,   125.0, 1.2, 0.0, sr);   // C8R: fs, high Qts
         rotorEq[1].set (Biquad::Peak, 2800.0, 0.9, -3.0, sr); // presence soaked up by the foam drum
         rotorEq[2].set (Biquad::LP,   4200.0, 0.8, 0.0, sr);  // top of the cone, through the drum
         rotorEq[3].set (Biquad::Peak, 700.0, 2.0, 2.5, sr);   // the drum's cavity
