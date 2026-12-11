@@ -47,6 +47,12 @@ order), three more fixes:
 - The **Standalone** app always plays Line on its main output: with a two-channel sound card, the Great and
   the pedals went to channels that do not exist and could not be heard.
 
+Sound:
+
+- **Pedal String Bass 8'** now plays only the 8' pedal pitch, as in the organ's pedal keyboard drawing
+  (service manual, Dwg. 8/8A). Before, it also added half of a 4' on top. On its own it is about 1 dB
+  softer and a little darker; with Bourdon and a manual playing, the difference is about 0.2 dB.
+
 ## Downloads
 
 Download the zip for your system from **Assets**, just below:
