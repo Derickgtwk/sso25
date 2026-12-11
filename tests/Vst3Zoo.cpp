@@ -502,6 +502,78 @@ static bool hostEditorX11()
     return ! bad && runLoop.offThread == 0;
 }
 
+// The editor resized as a musician does it (user report on 0.8.2, CLAP: "shows but can't be
+// resized"; the window code is shared with VST3): the host's frame dragged (checkSizeConstraint +
+// onSize), and the plugin's own Size choice (resizeView; the host's window follows, then onSize).
+// The plugin's X window must stay at the host window's top left corner and match its size.
+struct ResizeFrame : Frame
+{
+    Window host = 0;
+    tresult PLUGIN_API resizeView (IPlugView* v, ViewRect* r) override
+    { ++resizes; XResizeWindow (dpy(), host, (unsigned) std::max (1, r->getWidth()), (unsigned) std::max (1, r->getHeight())); XSync (dpy(), False); return v->onSize (r); }
+};
+
+static bool hostEditorResize()
+{
+    const char* H = "editor-resize";
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    bool ok = true;
+    auto check = [&] (const char* what, IPlugView* v, Window host, int beforeW, bool mustChange) {
+        XWindowAttributes hw {}; XGetWindowAttributes (dpy(), host, &hw);
+        Window root, parent, *kids = nullptr; unsigned n = 0; int cw = 0, chh = 0, cx = -1, cy = -1;
+        XQueryTree (dpy(), host, &root, &parent, &kids, &n);
+        for (unsigned i = 0; i < n; ++i) { XWindowAttributes at {}; XGetWindowAttributes (dpy(), kids[i], &at); if (at.map_state == IsViewable) { cw = at.width; chh = at.height; cx = at.x; cy = at.y; } }
+        if (kids) XFree (kids);
+        ViewRect r {}; v->getSize (&r);
+        printf ("  %-26s host window %dx%d, plugin window %dx%d at %d,%d, getSize %dx%d\n", what, hw.width, hw.height, cw, chh, cx, cy, r.getWidth(), r.getHeight()); fflush (stdout);
+        if (cx != 0 || cy != 0) { fail (H, std::string (what) + ": the plugin window is not at the host window's top left corner"); ok = false; }
+        if (std::abs (cw - hw.width) > 2 || std::abs (chh - hw.height) > 2 || std::abs (r.getWidth() - cw) > 2 || std::abs (r.getHeight() - chh) > 2)
+        { fail (H, std::string (what) + ": the host window, the plugin window and getSize disagree"); ok = false; }
+        if (mustChange && std::abs (cw - beforeW) <= 2) { fail (H, std::string (what) + ": the plugin window did not change size"); ok = false; }
+        return cw;
+    };
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        if (pass == 1) setenv ("SSO25_TEST_SCALE", "1.25", 1);   // the Size menu picks 125% a moment after opening
+        Plug p; if (! p.open (gPath)) return false;
+        prepare (p);
+        IPlugView* v = p.ctrl->createView (ViewType::kEditor);
+        if (! v) { fail (H, "no editor"); p.close(); return false; }
+        ViewRect r {}; v->getSize (&r);
+        Win w (r.getWidth(), r.getHeight());
+        ResizeFrame frame; frame.host = w.w; v->setFrame (&frame);
+        v->attached ((void*) w.w, kPlatformTypeX11EmbedWindowID);
+        if (pass == 0)
+        {
+            pumpUi (300);
+            int cw = check ("opened", v, w.w, 0, false);
+            for (int k = 0; k < 2; ++k)
+            {
+                const double target = k == 0 ? 1.4 : 0.8;
+                for (int step = 1; step <= 10; ++step)
+                {
+                    const double f = 1.0 + (target - 1.0) * step / 10.0;
+                    ViewRect nr { 0, 0, (int32) (r.getWidth() * f), (int32) (r.getHeight() * f) + step * 3 };
+                    v->checkSizeConstraint (&nr); XResizeWindow (dpy(), w.w, (unsigned) nr.getWidth(), (unsigned) nr.getHeight()); XSync (dpy(), False); v->onSize (&nr);
+                    pumpUi (20);
+                }
+                pumpUi (600);
+                cw = check (k == 0 ? "host frame dragged bigger" : "host frame dragged smaller", v, w.w, cw, true);
+            }
+        }
+        else
+        {
+            pumpUi (3000);
+            printf ("  Size menu: resizeView %d\n", frame.resizes);
+            check ("Size menu 125%", v, w.w, r.getWidth(), true);
+            unsetenv ("SSO25_TEST_SCALE");
+        }
+        v->removed(); v->setFrame (nullptr); v->release(); pumpUi (20);
+        p.close();
+    }
+    return ok;
+}
+
 // The host's window goes away before the plugin is told (removed() after the parent X window was
 // destroyed): a DAW closing a floating plugin window from the window manager. The VST3 rules want
 // removed() first; X11 then has destroyed the plugin's own window with its parent.
@@ -737,6 +809,7 @@ static void addHosts()
         { "fl-like", "a different block size every call, one sample over the max, state read constantly", hostFlLike },
 #ifndef _WIN32
         { "editor-x11", "editor opened/closed/resized/scaled while playing, two editors at once", hostEditorX11 },
+        { "editor-resize", "editor resized by the host's frame and by the plugin's Size choice", hostEditorResize },
         { "teardown-orders", "every order VST3 allows for closing the plugin with its editor open, then invalid ones", hostTeardownOrders },
         { "first-instance-deleted", "two instances, the first deleted: the second keeps its run loop timer (Linux)", hostFirstInstanceDeleted },
         { "editor-parent-gone", "(invalid) the host destroys its window before removed()", hostEditorParentGone },
