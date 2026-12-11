@@ -8,7 +8,7 @@ cmake_minimum_required (VERSION 3.31)
 # YUP_DIR: a local YUP checkout. Left empty, CMake clones the commit this port was made with.
 
 set (target_name sso25)
-set (target_version "0.8.1")
+set (target_version "0.8.2")
 project (${target_name} VERSION ${target_version})
 if (APPLE)
     enable_language (OBJC OBJCXX)   # YUP's Apple sources are Objective-C++
@@ -95,6 +95,7 @@ else()
     set (sso25_yup_src "${yup_SOURCE_DIR}")
 endif()
 include (cmake/sso25_file_chooser.cmake) # the save window opens where SSO-25 asks, in front
+include (cmake/sso25_host_fixes.cmake)  # CLAP window size, hosts that give outputs without buffers
 
 set (sso25_vst3w "${sso25_yup_src}/modules/yup_audio_plugin_client/vst3/yup_audio_plugin_client_VST3.cpp")
 file (READ "${sso25_vst3w}" sso25_vst3w_src)
@@ -239,6 +240,7 @@ if (EXISTS "${CMAKE_BINARY_DIR}/externals/clap/include/clap/clap.h" AND NOT APPL
     target_include_directories (ClapHost PRIVATE "${CMAKE_BINARY_DIR}/externals/clap/include")
     target_compile_features (ClapHost PRIVATE cxx_std_17)
     if (UNIX)
-        target_link_libraries (ClapHost PRIVATE ${CMAKE_DL_LIBS})
+        find_package (X11 REQUIRED)   # the "gui" mode opens the plugin window in an X11 window
+        target_link_libraries (ClapHost PRIVATE ${CMAKE_DL_LIBS} X11::X11)
     endif()
 endif()
