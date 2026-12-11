@@ -829,11 +829,13 @@ int main (int argc, char** argv)
         p.block (&on, &full);
         float* chans[2] = { p.L.data(), p.R.data() };
         float* nulls[2] = { nullptr, nullptr };
-        const char* names[] = { "no buffers", "zero channels", "null channel pointers", "main bus only", "flush (no audio)" };
+        const char* names[] = { "no buffers", "zero channels", "null channel pointers", "main bus only", "flush (no audio)", "switched off, with buffers" };
+        float* aux2[2] = { p.L2.data(), p.R2.data() };
+        float* aux3[2] = { p.L3.data(), p.R3.data() };
         int bad = 0;
         for (int line = 0; line < 2; ++line)
             for (int bypass = 0; bypass < 2; ++bypass)
-                for (int v = 0; v < 5; ++v)
+                for (int v = 0; v < 6; ++v)
                 {
                     Changes c;
                     if (lineId) c.q.emplace_back (lineId, line ? 1.0 : 0.0);
@@ -843,8 +845,9 @@ int main (int argc, char** argv)
                     for (int b = 1; b < 3; ++b)
                     {
                         out[b].numChannels = v == 1 ? 0 : 2;
-                        out[b].channelBuffers32 = v == 2 ? nulls : nullptr;
+                        out[b].channelBuffers32 = v == 2 ? nulls : v == 5 ? (b == 1 ? aux2 : aux3) : nullptr;
                     }
+                    if (v == 5) for (auto* x : { &p.L2, &p.R2, &p.L3, &p.R3 }) std::fill (x->begin(), x->end(), 0.25f);
                     ProcessData d {};
                     d.processMode = kRealtime; d.symbolicSampleSize = kSample32;
                     d.numSamples = v == 4 ? 0 : BS;
@@ -857,6 +860,13 @@ int main (int argc, char** argv)
                     float pk = 0; bool finite = true;
                     for (int i = 0; i < BS; ++i) { pk = std::max (pk, std::fabs (p.L[(size_t) i])); finite = finite && std::isfinite (p.L[(size_t) i]); }
                     if (! finite) ++bad;
+                    if (v == 5)
+                    {
+                        // a switched-off output is not played on, and what the host left in it is cleared
+                        float aux = 0; for (auto* x : { &p.L2, &p.R2, &p.L3, &p.R3 }) for (float s : *x) aux = std::max (aux, std::fabs (s));
+                        if (aux != 0.0f) { printf ("FAIL: switched-off outputs hold %.3f\n", aux); ++bad; }
+                        if (! bypass && pk == 0.0f) { printf ("FAIL: main output silent\n"); ++bad; }
+                    }
                     printf ("%s, %s, %s: ok, peak %.3f\n", line ? "Line" : "normal", bypass ? "bypassed" : "playing", names[v], pk);
                 }
         p.close();

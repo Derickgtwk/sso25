@@ -21,12 +21,14 @@ yup::String prettyName (const TabDef& t)
 // A third stereo output (owner, 2026-12-10) carries the pedal alone in LINE; then the pedal leaves
 // the other two. A host that does not give the third one buffers keeps the pedal mixed into the
 // manual lines as before. Outside LINE it is silent too: the pedal plays in the whole organ.
+// The Great and Pedal outputs start switched off (owner, 2026-12-11): the DAW shows one stereo
+// output until the user switches the others on; until then Line plays everything on the main one.
 yup::AudioBusLayout makeBusLayout()
 {
     using B = yup::AudioBus;
     return yup::AudioBusLayout ({}, { B ("Main / Swell", B::Type::Audio, B::Direction::Output, 2),
-                                      B ("Great (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, true),
-                                      B ("Pedal (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, true) });
+                                      B ("Great (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, false),
+                                      B ("Pedal (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, false) });
 }
 
 // Writes 'l' and 'r' to the channels of an output bus (left to the even ones, right to the odd).

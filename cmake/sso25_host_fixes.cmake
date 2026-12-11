@@ -54,3 +54,11 @@ sso25_patch ("${sso25_clapw}" "SSO25_NULL_BUSES"
 sso25_patch ("${sso25_vst3w}" "SSO25_EMPTY_SYSEX"
     "                        if (e.data.type == Vst::DataEvent::kMidiSysEx)\n                            midiBuffer.addEvent"
     "                        if (e.data.type == Vst::DataEvent::kMidiSysEx && e.data.bytes != nullptr && e.data.size > 0) // SSO25_EMPTY_SYSEX\n                            midiBuffer.addEvent")
+
+# The Great and pedal outputs start switched off (owner, 2026-12-11), as on most multi-output
+# instruments: the DAW makes one stereo channel, and the others when the user switches them on. A
+# host may still hand over buffers for a switched-off output; SSO-25 then gets no channels for it
+# (so Line keeps those manuals on the main output, nothing goes silent) and the buffers are cleared.
+sso25_patch ("${sso25_vst3w}" "SSO25_INACTIVE_BUSES"
+    "    AudioBusBufferView<FloatType> buildVST3OutputBusView (const Vst::ProcessData& data, int32 busIdx)\n    {\n        const auto& outBus = data.outputs[busIdx];\n"
+    "    AudioBusBufferView<FloatType> buildVST3OutputBusView (const Vst::ProcessData& data, int32 busIdx)\n    {\n        const auto& outBus = data.outputs[busIdx];\n\n        // SSO25_INACTIVE_BUSES\n        if (busIdx > 0 && busIdx < static_cast<int32> (audioOutputs.size()) && ! audioOutputs[static_cast<size_t> (busIdx)]->isActive())\n        {\n            for (int32 ch = 0; outBus.numChannels > 0 && ch < outBus.numChannels; ++ch)\n            {\n                if constexpr (std::is_same_v<FloatType, double>)\n                {\n                    if (outBus.channelBuffers64 != nullptr && outBus.channelBuffers64[ch] != nullptr)\n                        std::memset (outBus.channelBuffers64[ch], 0, sizeof (double) * static_cast<size_t> (data.numSamples));\n                }\n                else if (outBus.channelBuffers32 != nullptr && outBus.channelBuffers32[ch] != nullptr)\n                    std::memset (outBus.channelBuffers32[ch], 0, sizeof (float) * static_cast<size_t> (data.numSamples));\n            }\n            return { nullptr, static_cast<int> (outBus.numChannels), processor->getBusLayout().getAudioBusRole (busIdx, false) };\n        }\n")

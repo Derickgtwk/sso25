@@ -22,7 +22,13 @@ risk removed:
 - A DAW announcing an absurdly large block size made SSO-25 try to reserve memory for all of it; it
   now works in pieces of a fixed size, whatever the DAW announces.
 
-Two fixes in **Line** mode (Leslie rocker down):
+**Line** mode (Leslie rocker down):
+
+- **The Great and pedal outputs now start switched off** in the VST3, as on most multi-output
+  instruments: the DAW shows one stereo output, and the other two when you switch them on (in Cubase,
+  *Activate Outputs*; in Ableton, choose them as the input of an audio track). Until then Line plays the
+  whole organ, dry, on the main output, so nothing goes silent for lack of routing. Projects that already
+  used outputs 2 and 3 may need them switched on again.
 
 - Where only the main output is there (Audio Unit, Standalone, or a DAW that does not hand over outputs
   2 and 3), Line plays the whole organ on the main output, and the pedal was 3 dB too loud there. It now
