@@ -2,6 +2,9 @@
 #include <cstring>
 #include "PluginEditor.h"
 
+static_assert (lowrey::kLeslieSlow == lowrey::leslie::LeslieEngine::Slow && lowrey::kLeslieFast == lowrey::leslie::LeslieEngine::Fast
+               && lowrey::kLeslieStop == lowrey::leslie::LeslieEngine::Stop, "Leslie Trem values = the engine's speeds");
+
 using namespace lowrey;
 
 namespace
@@ -112,7 +115,32 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamMidiLayout, "MIDI Layout", { "Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", "One channel, split at C4" }, 0), "Global");
     add (choice (kParamClean, "Clean (unused)", { "Off", "On" }, 0), "Global");
     // added in 0.8.0 (once called 1.2.0), after every 1.0/1.1 parameter so none of those changes its place
-    add (tab (kLeslieTabs[0], ""), "Leslie");
+    {
+        // Leslie Trem: Slow / Fast as before (values 0 and 1), Stop added as 2 (2026-12-11). The host
+        // sees the three in the rocker's order, Slow, Stop, Fast (normalized 0, 0.5, 1): automation
+        // recorded with the old Off/On (0 and 1) still means Slow and Fast, and a CC sweeps
+        // Slow -> Stop -> Fast. The plain values stay those saved projects and presets hold.
+        using Range = yup::NormalisableRange<float>;
+        Range range (0.0f, 2.0f,
+                     [] (float, float, float norm) { return norm < 0.25f ? (float) kLeslieSlow : (norm > 0.75f ? (float) kLeslieFast : (float) kLeslieStop); },
+                     [] (float, float, float v)    { const int i = yup::jlimit (0, 2, (int) std::lround (v));
+                                                     return i == kLeslieSlow ? 0.0f : (i == kLeslieFast ? 1.0f : 0.5f); },
+                     [] (float, float, float v)    { return (float) yup::jlimit (0, 2, (int) std::lround (v)); });
+        range.interval = 1.0f;   // three steps
+        const yup::StringArray names { "Slow", "Fast", "Stop" };   // by value
+        add (yup::AudioParameterBuilder {}
+                 .withID (kParamLeslieTrem).withName ("Leslie Trem (Slow/Stop/Fast)")
+                 .withRange (range).withDefault ((float) kLeslieSlow).withStepped (true).withEnum (true)
+                 .withValueToString ([names] (float v) { return names[yup::jlimit (0, 2, yup::roundToInt (v))]; })
+                 .withStringToValue ([names] (const yup::String& s)
+                 {
+                     const auto t = s.trim();
+                     if (t.equalsIgnoreCase ("On")) return (float) kLeslieFast;   // the old names
+                     if (t.equalsIgnoreCase ("Off")) return (float) kLeslieSlow;
+                     return (float) yup::jmax (0, names.indexOf (t, true));
+                 }),
+             "Leslie");
+    }
     // Internal / External / Line (Line added 2026-12-09 as a third value after the two old ones,
     // so a project or preset saved with Internal (0) or External (1) opens as it was)
     add (choice (kParamLeslieExt, "Leslie (Internal/External/Line)", { kLeslieTabs[1].up, kLeslieTabs[1].dn, kLeslieLineLabel }, 1), "Leslie");
@@ -222,7 +250,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     lineGreat.assign (mono.size(), 0.0f);
     linePedal.assign (mono.size(), 0.0f);
     leslie.setInternal (leslieMode() == kLeslieInternal);
-    leslie.setFast (on (ap.leslieTrem));
+    leslie.setSpeed (leslieSpeed());
     leslie.prepare (spec.sampleRate);
     Settings s; buildSettings (s); engine.setSettings (s);
 }
@@ -426,7 +454,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     const int mode = leslieMode();
     const bool line = mode == kLeslieLine;
     leslie.setInternal (mode == kLeslieInternal);
-    leslie.setFast (on (ap.leslieTrem));
+    leslie.setSpeed (leslieSpeed());
 
     const int layout = on (ap.midiLayout) ? 1 : 0;
     if (layout != lastMidiLayout) { if (lastMidiLayout >= 0) engine.allNotesOff(); lastMidiLayout = layout; }

@@ -13,6 +13,9 @@
 //    still and fires into a belt-driven rotor (curved baffle). No horn, no bass rotor: in use it
 //    behaves like a Leslie 16.
 //  - two AC motors: the slow one (chorus) and the fast one (tremolo). LESLIE TREM picks the fast.
+//    The plugin's LESLIE TREM rocker has a third position in the middle, STOP (owner, 2026-12-11):
+//    both motors off. The drum coasts down as it does from fast to slow and comes to rest with its
+//    window facing the grille (see Speed::Stop below).
 //  - LESLIE INT./EXT. sends the Leslie signal to the socket of an external Leslie cabinet instead
 //    of the built-in speakers. Here External means: the organ's output without this engine.
 //
@@ -68,6 +71,15 @@ public:
     static constexpr double kWobble      = 0.015;  // drum imbalance, once per turn
     static constexpr double kDrift       = 0.012;  // motor speed drift
     static constexpr float  kMakeup      = 1.02f;  // rotor band level matched to the dry band
+    // STOP: the drum coasts (kRunDownTau) until it turns no faster than the slow motor, then runs out
+    // its last turn at an even deceleration that ends with the window facing the grille (angle 0,
+    // the brightest and fullest place: a stopped Leslie is wanted for its plain, open sound, and a
+    // drum stopping at random would give each stop another tone). It always turns at least
+    // kParkMinTurn more, so the last stretch is never abrupt: from the slow speed it rests within
+    // 0.7-3.5 s; from fast about 5 s more of coasting first, 6-9 s in all, like the real wind-down.
+    static constexpr double kParkMinTurn = 0.25;   // of a turn
+
+    enum Speed { Slow = 0, Fast = 1, Stop = 2 };   // the LESLIE TREM parameter's values
 
     // the paths out of the grille: direction from the rotor (0 = the grille), extra travel, level,
     // what the wall leaves of the treble
@@ -113,14 +125,17 @@ public:
         for (auto& m : dir) for (auto& z : m) z = 0.0f;
         pos = 0;
         angle = 0.0;
-        speedHz = fast ? kFastHz : kSlowHz;
+        speedHz = speed == Fast ? kFastHz : (speed == Slow ? kSlowHz : 0.0);
+        parking = false; parkLeft = parkDecel = 0.0;   // stopped: at rest facing the grille (angle 0)
         mix = internal ? 1.0f : 0.0f;
         rng = 0x2545F491u; drift = driftTarget = 0.0; driftCount = 0;
     }
 
     void setInternal (bool on) noexcept { internal = on; }
-    void setFast (bool on) noexcept     { fast = on; }
+    void setSpeed (int s) noexcept      { speed = s == Fast ? Fast : (s == Stop ? Stop : Slow); }
+    void setFast (bool on) noexcept     { setSpeed (on ? Fast : Slow); }
     double rotorHz() const noexcept     { return speedHz; }   // the motor's speed, without the wobble
+    double rotorAngle() const noexcept  { return angle; }     // rad, 0 = the window facing the grille
     float internalMix() const noexcept  { return mix; }
 
     // in -> left/right. While External (and after its crossfade) the output is the input itself.
@@ -134,16 +149,42 @@ public:
         const double toSamples = sr / kSoundSpeed;
         const double nearest = kMicDist - kRadius;                 // m
         const double wooferDelay = kBaseDelay * sr + kRadius * toSamples;
-        const double speedTarget = fast ? kFastHz : kSlowHz;
+        const bool stop = speed == Stop;
+        const double speedTarget = speed == Fast ? kFastHz : (stop ? 0.0 : kSlowHz);
         const double c = speedTarget > speedHz ? cUp : cDown;
+        if (! stop) parking = false;   // a motor is on again: it takes the drum from where it is
 
         for (int i = 0; i < n; ++i)
         {
             const float x = in[i];
-            speedHz += (speedTarget - speedHz) * c;
             if (--driftCount <= 0) { driftCount = driftEvery; driftTarget = kDrift * (2.0 * random() - 1.0); }
             drift += (driftTarget - drift) * cDrift;
-            angle += 2.0 * kPi * speedHz * (1.0 + kWobble * std::sin (angle) + drift) / sr;
+            if (stop && ! parking && speedHz <= kSlowHz)
+            {
+                // the last turn: from the speed it has now to rest at angle 0, evenly slowing
+                const double turns = 1.0 - angle / (2.0 * kPi);   // to the next pass of the grille
+                parkLeft = turns < kParkMinTurn ? turns + 1.0 : turns;
+                parkDecel = speedHz * speedHz / (2.0 * parkLeft);   // turns/s^2
+                parking = speedHz > 0.0;
+                if (! parking) angle = 0.0;
+            }
+            if (parking)
+            {
+                // even deceleration, by the distance left (so it lands exactly): v = sqrt (2 a s)
+                speedHz = std::sqrt (2.0 * parkDecel * parkLeft);
+                const double step = std::fmin (parkLeft, speedHz / sr);
+                parkLeft -= step;
+                angle += 2.0 * kPi * step;
+                if (parkLeft <= 1.0e-9)
+                {
+                    parking = false; parkLeft = 0.0; speedHz = 0.0; angle = 0.0;
+                }
+            }
+            else
+            {
+                speedHz += (speedTarget - speedHz) * c;
+                angle += 2.0 * kPi * speedHz * (1.0 + kWobble * std::sin (angle) + drift) / sr;
+            }
             if (angle >= 2.0 * kPi) angle -= 2.0 * kPi;
 
             float rot, woof;
@@ -231,7 +272,9 @@ private:
     int driftEvery = 1, driftCount = 0;
     uint32_t rng = 0x2545F491u;
     double angle = 0.0, speedHz = kSlowHz;
+    double parkLeft = 0.0, parkDecel = 0.0;   // STOP's last turn: turns to go, deceleration
     float mix = 0.0f;
-    bool internal = false, fast = false;
+    int speed = Slow;
+    bool internal = false, parking = false;
 };
 } // namespace lowrey::leslie

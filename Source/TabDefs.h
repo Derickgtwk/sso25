@@ -126,6 +126,12 @@ inline constexpr const char* kParamLeslieExt  = "leslie_ext";
 // LINE: each manual on its own output, dry (no Leslie, no Drive).
 inline constexpr const char* kLeslieLineLabel = "Line";
 inline constexpr int kLeslieInternal = 0, kLeslieExternal = 1, kLeslieLine = 2;
+// leslie_trem is a three-way rocker too (2026-12-11, owner): SLOW at the top (the old Off), STOP in
+// the middle (both motors off: the drum coasts to rest), FAST at the bottom (the old On). Its values
+// keep the old ones, 0 Slow and 1 Fast, and STOP is added after them as 2, so projects and presets
+// saved with Off/On open as they were; the host sees them in the rocker's order (see addParameters).
+inline constexpr int kLeslieSlow = 0, kLeslieFast = 1, kLeslieStop = 2;
+inline constexpr const char* kLeslieTremWords[3] = { "Slow", "Stop", "Fast" };   // top, middle, bottom
 
 inline constexpr int kNumSwellTabs  = (int) (sizeof (kSwellTabs)  / sizeof (TabDef));
 inline constexpr int kNumEffectTabs = (int) (sizeof (kEffectTabs) / sizeof (TabDef));
