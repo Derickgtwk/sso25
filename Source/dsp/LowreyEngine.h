@@ -818,16 +818,18 @@ private:
         }
 
         // Pedal C = 32.7 Hz at 16'. The 16' and 8' signals come from the pedal dividers,
-        // which count a generator tone further down.
+        // which count a generator tone further down (Dwg. 8/8A: C1-B1 take 8' from V82 and 16' from
+        // V83, C2-C3 take 8' from V81 and 16' from V82), so the 16' never folds back.
         const int midi16 = 24 + pedTone;
         const float s16 = gen.squareForMidi (midi16);
         const float s8  = gen.squareForMidi (midi16 + 12);
-        const float s4  = gen.squareForMidi (midi16 + 24);
 
         float y = 0.0f;
         const float bIn = settings.pedBourdon ? s16 * pedEnv : 0.0f;
         y += pedBourdonLP2.lp (pedBourdonLP1.lp (bIn)) * 1.4f;
-        const float sIn = settings.pedStringBass ? (s8 + 0.5f * s4) * pedEnv : 0.0f;
+        // String Bass 8' takes only the 8' pedal output (Dwg. 8A); it used to add half of a 4',
+        // which the drawing does not have.
+        const float sIn = settings.pedStringBass ? s8 * pedEnv : 0.0f;
         y += pedStringLP.lp (sIn) * 0.55f;
 
         pedLevelGain += (kPedLevels[std::clamp (settings.pedLevel, 0, 2)] - pedLevelGain) * cSmooth;
