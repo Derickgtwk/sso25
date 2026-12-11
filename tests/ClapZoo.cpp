@@ -4,6 +4,7 @@
 // rates, ports, events and bad states one call at a time; this covers calls that overlap.
 //
 //   ClapZoo <path of SSO-25.clap> list | all [secs] | <host> [secs]
+//   ZOO_GUI_SCALE=2 (with SDL_VIDEO_X11_SCALING_FACTOR=2 on Linux): gui-resize hosts call set_scale with it
 //
 // A host prints "PASS <host>" or "FAIL <host>: why". Hosts marked "(invalid)" break the CLAP rules
 // on purpose: a failure there is the host's fault, but tells how forgiving the plugin is.
@@ -91,9 +92,15 @@ static clap_host_posix_fd_support hostFd {
 #endif
 // The sizes the plugin asked for with gui.request_resize (thread-safe in CLAP), for gui-resize
 static std::mutex gResizeLock; static std::vector<std::pair<uint32_t, uint32_t>> gResizeRequests;
+// gui-resize-sync: the host resizes its window and calls set_size from inside request_resize (Bitwig-like)
+static std::function<void (uint32_t, uint32_t)> gResizeNow; static std::atomic<int> gResizedNow { 0 };
 static clap_host_gui hostGuiExt {
     [] (const clap_host*) { mainOnly ("gui.resize_hints_changed"); },
-    [] (const clap_host*, uint32_t w, uint32_t h) { std::lock_guard<std::mutex> l (gResizeLock); gResizeRequests.push_back ({ w, h }); return true; },
+    [] (const clap_host*, uint32_t w, uint32_t h)
+    {
+        if (gResizeNow && onMain()) { ++gResizedNow; gResizeNow (w, h); return true; }
+        std::lock_guard<std::mutex> l (gResizeLock); gResizeRequests.push_back ({ w, h }); return true;
+    },
     [] (const clap_host*) { mainOnly ("gui.request_show"); return true; },
     [] (const clap_host*) { mainOnly ("gui.request_hide"); return true; },
     [] (const clap_host*, bool) { mainOnly ("gui.closed"); } };
@@ -565,13 +572,16 @@ static bool closeTo (int a, int b) { return std::abs (a - b) <= 2; }
 static int followRequests (Inst& in, HostWin x)
 {
     const auto requests = takeResizeRequests();
-    if (requests.empty()) return 0;
+    const int now = gResizedNow.exchange (0);
+    if (requests.empty()) return now;
     const auto [w, h] = requests.back();
     if (getenv ("ZOO_VERBOSE")) printf ("    request_resize %ux%u (%d asked)\n", w, h, (int) requests.size());
     resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h);
-    return (int) requests.size();
+    return (int) requests.size() + now;
 }
 
+static double gGuiScale = getenv ("ZOO_GUI_SCALE") ? atof (getenv ("ZOO_GUI_SCALE")) : 1.0;
+static bool gSyncResize = false;
 static bool hostGuiResize()
 {
     const char* H = "gui-resize";
@@ -582,6 +592,7 @@ static bool hostGuiResize()
     const char* api = CLAP_WINDOW_API_WIN32;
 #endif
     bool ok = true;
+    double openScale = 0.0;   // the panel's size when it opens, relative to its base size
     auto check = [&] (const char* what, Inst& in, HostWin x, Sz before, bool mustChange) {
         uint32_t gw = 0, gh = 0; in.gui->get_size (in.p, &gw, &gh);
         const Sz host = hostSize (x), plug = childSize (x);
@@ -604,13 +615,15 @@ static bool hostGuiResize()
     {
         Inst in; if (! in.open()) return false;
         if (! in.gui || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
-        in.gui->set_scale (in.p, 1.0);
+        in.gui->set_scale (in.p, gGuiScale);
         uint32_t w0 = 0, h0 = 0; in.gui->get_size (in.p, &w0, &h0);
         clap_gui_resize_hints hints {}; const bool hasHints = in.gui->get_resize_hints (in.p, &hints);
         printf ("  get_size %ux%u, can_resize %d, hints %d (h %d, v %d, aspect %d %u:%u)\n", w0, h0, (int) in.gui->can_resize (in.p), (int) hasHints,
                 (int) hints.can_resize_horizontally, (int) hints.can_resize_vertically, (int) hints.preserve_aspect_ratio, hints.aspect_ratio_width, hints.aspect_ratio_height);
         if (! in.gui->can_resize (in.p)) { fail (H, "can_resize is false"); ok = false; }
+        if (hasHints && hints.aspect_ratio_width > 0) openScale = w0 / gGuiScale / hints.aspect_ratio_width;
         HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (api, x);
+        if (gSyncResize) gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pump (in, x, 300);
         Sz s = check ("opened", in, x, {}, false);
         for (int pass = 0; pass < 2; ++pass)
@@ -626,25 +639,28 @@ static bool hostGuiResize()
             pump (in, x, 600);   // the mouse let go: the plugin may snap to its shape and ask for it
             s = check (pass == 0 ? "host frame dragged bigger" : "host frame dragged smaller", in, x, s, true);
         }
-        in.gui->hide (in.p); in.gui->destroy (in.p); destroyHostWin (x); pumpUi ({ &in }, 20); in.close();
+        gResizeNow = nullptr; in.gui->hide (in.p); in.gui->destroy (in.p); destroyHostWin (x); pumpUi ({ &in }, 20); in.close();
     }
 #ifndef _WIN32
     // 2. the plugin's Size choice (SSO25_TEST_SCALE picks a size a moment after the window opens;
     //    not on Windows, where the plugin has its own copy of the environment, read when it is loaded)
     {
-        setenv ("SSO25_TEST_SCALE", "1.25", 1);
+        // a size other than the one it opens at (that depends on the screen)
+        const char* pick = std::fabs (openScale - 1.25) < 0.05 ? "1.5" : "1.25";
+        setenv ("SSO25_TEST_SCALE", pick, 1);
         Inst in; if (! in.open()) return false;
-        in.gui->create (in.p, api, false); in.gui->set_scale (in.p, 1.0);
+        in.gui->create (in.p, api, false); in.gui->set_scale (in.p, gGuiScale);
         uint32_t w0 = 0, h0 = 0; in.gui->get_size (in.p, &w0, &h0);
         HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (api, x);
+        if (gSyncResize) gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
         takeResizeRequests();
         int requests = 0; auto t0 = Clock::now();
         while (ms (t0, Clock::now()) < 3000) { requests += followRequests (in, x); pumpUi ({ &in }, 10); }
         printf ("  Size menu: %d resize requests\n", requests);
         if (requests == 0) { fail (H, "Size menu: the plugin never asked the host to resize (gui.request_resize)"); ok = false; }
-        check ("Size menu 125%", in, x, { (int) w0, (int) h0 }, true);
-        in.gui->hide (in.p); in.gui->destroy (in.p); destroyHostWin (x); pumpUi ({ &in }, 20); in.close();
+        check (std::fabs (openScale - 1.25) < 0.05 ? "Size menu 150%" : "Size menu 125%", in, x, { (int) w0, (int) h0 }, true);
+        gResizeNow = nullptr; in.gui->hide (in.p); in.gui->destroy (in.p); destroyHostWin (x); pumpUi ({ &in }, 20); in.close();
         unsetenv ("SSO25_TEST_SCALE");
     }
     // 3. the plugin's resize corner dragged with the mouse
@@ -654,10 +670,11 @@ static bool hostGuiResize()
         else
         {
             Inst in; if (! in.open()) return false;
-            in.gui->create (in.p, api, false); in.gui->set_scale (in.p, 1.0);
+            in.gui->create (in.p, api, false); in.gui->set_scale (in.p, gGuiScale);
             uint32_t w0 = 0, h0 = 0; in.gui->get_size (in.p, &w0, &h0);
             HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (api, x);
-            in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pump (in, x, 1000);
+            if (gSyncResize) gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pump (in, x, 1000);
             takeResizeRequests();
             int px = (int) w0 - 4, py = (int) h0 - 4, requests = 0;
             for (int i = 0; i <= 10; ++i) { XTestFakeMotionEvent (dpy(), -1, px - 100 + i * 10, py - 100 + i * 10, 0); XSync (dpy(), False); pump (in, x, 30); }   // the pointer comes in
@@ -668,7 +685,7 @@ static bool hostGuiResize()
             printf ("  corner drag: %d resize requests\n", requests);
             if (requests == 0) { fail (H, "corner drag: the plugin never asked the host to resize (gui.request_resize)"); ok = false; }
             check ("corner dragged", in, x, { (int) w0, (int) h0 }, true);
-            in.gui->hide (in.p); in.gui->destroy (in.p); destroyHostWin (x); pumpUi ({ &in }, 20); in.close();
+            gResizeNow = nullptr; in.gui->hide (in.p); in.gui->destroy (in.p); destroyHostWin (x); pumpUi ({ &in }, 20); in.close();
         }
     }
 #endif
@@ -812,6 +829,7 @@ static std::vector<HostDef> gHosts = {
     { "clap-events", "note ids, expressions, chokes, MIDI 1/2, sysex, param mod, odd transports", hostClapEvents },
     { "gui", "window created/shown/hidden/resized/scaled/destroyed while playing, two windows", hostGui },
     { "gui-resize", "window resized by the host's frame, the plugin's Size choice and its resize corner", hostGuiResize },
+    { "gui-resize-sync", "gui-resize with a host that resizes and calls set_size inside request_resize (Bitwig-like)", [] { gSyncResize = true; return hostGuiResize(); } },
 #ifndef _WIN32
     { "first-instance-deleted", "two instances, the first deleted: the second must keep its host timer (Linux)", hostFirstInstanceDeleted },
 #endif
