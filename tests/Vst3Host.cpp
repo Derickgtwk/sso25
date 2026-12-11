@@ -28,6 +28,7 @@
 #endif
 #include <chrono>
 #include <thread>
+#include <mutex>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -97,10 +98,13 @@ struct Msg : IMessage
 struct RunLoop : Linux::IRunLoop
 {
     std::vector<Linux::ITimerHandler*> timers;
-    tresult PLUGIN_API registerEventHandler (Linux::IEventHandler*, Linux::FileDescriptor) override { return kResultOk; }
+    std::thread::id uiThread = std::this_thread::get_id();   // the run loop belongs to the host's UI thread
+    int offThread = 0;                                        // calls from any other thread (a plugin bug)
+    void checkThread (const char* what) { if (std::this_thread::get_id() != uiThread) { ++offThread; printf ("HOST CHECK: %s called off the UI thread\n", what); fflush (stdout); } }
+    tresult PLUGIN_API registerEventHandler (Linux::IEventHandler*, Linux::FileDescriptor) override { checkThread ("registerEventHandler"); return kResultOk; }
     tresult PLUGIN_API unregisterEventHandler (Linux::IEventHandler*) override { return kResultOk; }
-    tresult PLUGIN_API registerTimer (Linux::ITimerHandler* h, Linux::TimerInterval) override { timers.push_back (h); return kResultOk; }
-    tresult PLUGIN_API unregisterTimer (Linux::ITimerHandler* h) override { timers.erase (std::remove (timers.begin(), timers.end(), h), timers.end()); return kResultOk; }
+    tresult PLUGIN_API registerTimer (Linux::ITimerHandler* h, Linux::TimerInterval) override { checkThread ("registerTimer"); timers.push_back (h); return kResultOk; }
+    tresult PLUGIN_API unregisterTimer (Linux::ITimerHandler* h) override { checkThread ("unregisterTimer"); timers.erase (std::remove (timers.begin(), timers.end(), h), timers.end()); return kResultOk; }
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
     {
         if (FUnknownPrivate::iidEqual (iid, Linux::IRunLoop::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
@@ -144,7 +148,8 @@ struct Handler : IComponentHandler
 {
     tresult PLUGIN_API beginEdit (ParamID) override { return kResultOk; }
     std::vector<ParamID> edits; // what the plugin told the host it changed
-    tresult PLUGIN_API performEdit (ParamID id, ParamValue) override { edits.push_back (id); return kResultOk; }
+    std::mutex m;
+    tresult PLUGIN_API performEdit (ParamID id, ParamValue) override { std::lock_guard<std::mutex> l (m); edits.push_back (id); return kResultOk; }
     tresult PLUGIN_API endEdit (ParamID) override { return kResultOk; }
     tresult PLUGIN_API restartComponent (int32) override { return kResultOk; }
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
@@ -209,7 +214,7 @@ struct Changes : IParameterChanges
 struct Stream : IBStream
 {
     std::vector<char> d; int64 pos = 0;
-    tresult PLUGIN_API read (void* b, int32 n, int32* r) override { n = (int32) std::min<int64> (n, (int64) d.size() - pos); memcpy (b, d.data() + pos, (size_t) n); pos += n; if (r) *r = n; return kResultOk; }
+    tresult PLUGIN_API read (void* b, int32 n, int32* r) override { n = (int32) std::max<int64> (0, std::min<int64> (n, (int64) d.size() - pos)); if (n > 0) memcpy (b, d.data() + pos, (size_t) n); pos += n; if (r) *r = n; return kResultOk; }
     tresult PLUGIN_API write (void* b, int32 n, int32* w) override { if (pos + n > (int64) d.size()) d.resize ((size_t) (pos + n)); memcpy (d.data() + pos, b, (size_t) n); pos += n; if (w) *w = n; return kResultOk; }
     tresult PLUGIN_API seek (int64 p, int32 mode, int64* r) override { pos = mode == kIBSeekSet ? p : mode == kIBSeekCur ? pos + p : (int64) d.size() + p; if (r) *r = pos; return kResultOk; }
     tresult PLUGIN_API tell (int64* p) override { *p = pos; return kResultOk; }
@@ -227,6 +232,8 @@ static int gBuses = 1;   // output buses the host connects (render: 2 = main + G
 
 struct Plug
 {
+    static std::mutex& moduleLock() { static std::mutex m; return m; }
+    static int& moduleUsers() { static int n = 0; return n; }
     void* lib = nullptr;
     IPluginFactory* f = nullptr;
     IComponent* comp = nullptr;
@@ -242,8 +249,15 @@ struct Plug
     {
         lib = dlopen (path, RTLD_NOW | RTLD_LOCAL);
         if (! lib) { printf ("dlopen: %s\n", dlerror()); return false; }
-        if (auto entry = (bool (*)(void*)) dlsym (lib, "ModuleEntry")) { if (! entry (lib)) printf ("ModuleEntry returned false\n"); }
-        if (auto init = (bool (*)()) dlsym (lib, "InitDll")) { if (! init()) printf ("InitDll returned false\n"); }
+        {
+            // a DAW enters the module once, however many instances it makes (tests/Vst3Zoo.cpp makes several)
+            std::lock_guard<std::mutex> l (moduleLock());
+            if (moduleUsers()++ == 0)
+            {
+                if (auto entry = (bool (*)(void*)) dlsym (lib, "ModuleEntry")) { if (! entry (lib)) printf ("ModuleEntry returned false\n"); }
+                if (auto init = (bool (*)()) dlsym (lib, "InitDll")) { if (! init()) printf ("InitDll returned false\n"); }
+            }
+        }
         auto gf = (IPluginFactory* (*)()) dlsym (lib, "GetPluginFactory");
         if (! gf) { printf ("no GetPluginFactory export\n"); return false; }
         f = gf();
@@ -296,8 +310,14 @@ struct Plug
         if (proc) proc->release();
         if (comp) { comp->terminate(); comp->release(); }
         if (f) f->release();
-        if (auto exit = (bool (*)()) dlsym (lib, "ModuleExit")) exit();
-        if (auto exit = (bool (*)()) dlsym (lib, "ExitDll")) exit();
+        {
+            std::lock_guard<std::mutex> l (moduleLock());
+            if (--moduleUsers() == 0)
+            {
+                if (auto exit = (bool (*)()) dlsym (lib, "ModuleExit")) exit();
+                if (auto exit = (bool (*)()) dlsym (lib, "ExitDll")) exit();
+            }
+        }
         dlclose (lib);
     }
 
@@ -353,6 +373,7 @@ static void chord (Events& e, bool on)
     e.note (on, 2, 36);                                       // Pedal (ch 3)
 }
 
+#ifndef SSO25_HOST_NO_MAIN   // tests/Vst3Zoo.cpp reuses this host without its main
 int main (int argc, char** argv)
 {
     if (argc < 3) return 1;
@@ -1130,3 +1151,4 @@ int main (int argc, char** argv)
     }
     return 1;
 }
+#endif

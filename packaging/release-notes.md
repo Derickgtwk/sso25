@@ -22,6 +22,17 @@ risk removed:
 - A DAW announcing an absurdly large block size made SSO-25 try to reserve memory for all of it; it
   now works in pieces of a fixed size, whatever the DAW announces.
 
+And from test hosts made to behave like DAWs do when things happen at the same time (playing while
+projects load and save, many instances, the plugin window opened and closed, plugins removed in every
+order), three more fixes:
+
+- **VST3:** a DAW that lets go of the plugin window after the plugin itself could freeze. The window now
+  lets go of the plugin first.
+- **Linux, VST3 and CLAP:** a DAW that closes its own window before telling SSO-25 to close its panel
+  closed altogether. SSO-25 now survives its window disappearing.
+- **Linux, CLAP:** with two or more SSO-25 in a project, removing the first one froze the others (the panel
+  stopped redrawing; program changes, MIDI learn and presets stopped working). Fixed.
+
 **Line** mode (Leslie rocker down):
 
 - **The Great and pedal outputs now start switched off** in the VST3, as on most multi-output
