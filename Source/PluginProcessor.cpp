@@ -177,7 +177,6 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.leslieTrem = P (kParamLeslieTrem); ap.leslieExt = P (kParamLeslieExt); ap.drive = P (kParamDrive);
 
     for (auto& m : midiMap) m = -1;
-    for (auto& n : uiNotes) n = 0;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
     loadFactoryPresets();
     // a new instance starts on Init; a saved project or preset replaces it in loadStateFromMemory
@@ -362,9 +361,7 @@ void LowreyAudioProcessor::timerCallback()
 
 void LowreyAudioProcessor::queueUiNote (int division, int key, bool isOn) noexcept
 {
-    const int w = uiNoteWrite.load();
-    uiNotes[(size_t) (w % kUiNotes)] = 1 + ((division << 16) | ((isOn ? 1 : 0) << 15) | ((key & 0xff) << 1));
-    uiNoteWrite = w + 1;
+    uiNotes.push (division, key, isOn);   // when full, the audio thread releases the editor's notes
 }
 
 void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
@@ -449,13 +446,8 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (layout != lastMidiLayout) { if (lastMidiLayout >= 0) engine.allNotesOff(); lastMidiLayout = layout; }
 
     // notes played on the computer keyboard in the editor
-    for (const int w = uiNoteWrite.load(); uiNoteRead != w; ++uiNoteRead)
-    {
-        const int v = uiNotes[(size_t) (uiNoteRead % kUiNotes)].load() - 1;
-        if (v < 0) continue;
-        const int division = v >> 16, key = (v >> 1) & 0xff;
-        if (((v >> 15) & 1) != 0) engine.noteOn (division, key); else engine.noteOff (division, key);
-    }
+    uiNotes.drain ([this] (int division, int key) { engine.noteOn (division, key); },
+                   [this] (int division, int key) { engine.noteOff (division, key); });
 
     auto applyControls = [&]
     {

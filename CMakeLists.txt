@@ -224,6 +224,8 @@ endforeach()
 add_executable (EngineTest tests/EngineTest.cpp)
 target_include_directories (EngineTest PRIVATE Source)
 target_compile_features (EngineTest PRIVATE cxx_std_17)
+find_package (Threads REQUIRED)   # the editor note queue test runs a producer thread
+target_link_libraries (EngineTest PRIVATE Threads::Threads)
 
 # A minimal VST3 host that loads the built plugin and plays it (tests the binary as a DAW would load it).
 include (FetchContent)

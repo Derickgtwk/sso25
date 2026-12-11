@@ -163,6 +163,13 @@ jobs:
           # odd hosts and broken projects (layouts, rates, block sizes, events, states): the last
           # lines name the case if it crashes; a crash here is a crash in the DAW
           echo "== hostfuzz"; "$host" "$mod" hostfuzz | tail -n 5
+          # projects saved by older releases (1.0.0 on JUCE, 0.8.1) must open with the values they held
+          py=$(command -v python3 || command -v python)
+          for st in tests/states/*.vst3state; do
+            echo "== old project: $(basename "$st")"
+            "$host" "$mod" loadstate "$st" > loaded.txt
+            "$py" tests/states/compare.py "${st%.vst3state}.expected" loaded.txt
+          done
           echo "== CLAP midi"
           claphost=$(find build -path build/_deps -prune -o \( -name ClapHost -o -name ClapHost.exe \) -type f -print | head -1)
           clapmod="$SSO25_DEST/CLAP/SSO-25.clap"
