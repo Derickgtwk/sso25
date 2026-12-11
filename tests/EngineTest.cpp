@@ -886,6 +886,47 @@ int main (int argc, char** argv)
             CHECK (t90d > t90 && t90d < 7.5, "Fast -> Slow: 90%% of the way down after %.2f s", t90d);
         }
 
+        // STOP (2026-12-11): from fast and from slow the drum coasts and comes to rest facing the
+        // grille, smoothly (no jump in angle or speed), and a motor takes it up again
+        {
+            using LE = leslie::LeslieEngine;
+            std::vector<float> z ((size_t) SR / 100, 0.0f), zl (z.size()), zr (z.size());
+            for (int from = 0; from < 2; ++from)
+            {
+                rs.setInternal (true); rs.setSpeed (from == 0 ? LE::Fast : LE::Slow); rs.prepare (SR);
+                for (int b = 0; b < 37; ++b) rs.process (z.data(), zl.data(), zr.data(), (int) z.size());   // somewhere in a turn
+                rs.setSpeed (LE::Stop);
+                double tStop = -1, maxRise = 0, prev = rs.rotorHz();
+                for (int b = 0; b < 2000 && tStop < 0; ++b)
+                {
+                    for (size_t i = 0; i < z.size(); i += 48)
+                        rs.process (z.data(), zl.data(), zr.data(), 48);
+                    maxRise = std::max (maxRise, rs.rotorHz() - prev);
+                    prev = rs.rotorHz();
+                    if (rs.rotorHz() == 0.0) tStop = (b + 1) * 0.01;
+                }
+                const double a = rs.rotorAngle();
+                CHECK (tStop > (from == 0 ? 5.0 : 0.5) && tStop < (from == 0 ? 10.0 : 4.0) && maxRise <= 1.0e-9 && (a < 1.0e-6 || a > 2.0 * 3.14159265 - 1.0e-6),
+                       "%s -> Stop: at rest after %.2f s, angle %.6f rad (facing the grille), never speeds up on the way", from == 0 ? "Fast" : "Slow", tStop, a);
+            }
+            // at rest: a steady sine comes out steady (no rotation left)
+            x = sine (1000.0, 1.0, 0.5f);
+            std::vector<float> a (x.size()), b (x.size());
+            rs.process (x.data(), a.data(), b.data(), (int) x.size());
+            float lo = 1e9f, hi = 0;
+            for (size_t i = (size_t) (0.5 * SR); i + 48 < x.size(); i += 48)
+            {
+                float pk = 0; for (size_t j = i; j < i + 48; ++j) pk = std::max (pk, std::abs (a[j]));
+                lo = std::min (lo, pk); hi = std::max (hi, pk);
+            }
+            CHECK (hi - lo < 0.01f * hi, "Stop: still drum, steady 1 kHz (%.4f .. %.4f)", lo, hi);
+            rs.setSpeed (LE::Slow);
+            for (int b = 0; b < 300; ++b) rs.process (z.data(), zl.data(), zr.data(), (int) z.size());
+            CHECK (std::abs (rs.rotorHz() - LE::kSlowHz) < 0.01, "Stop -> Slow: back to %.3f Hz", rs.rotorHz());
+            rs.setSpeed (LE::Stop); rs.prepare (SR);
+            CHECK (rs.rotorHz() == 0.0 && rs.rotorAngle() == 0.0, "prepared on Stop: at rest facing the grille");
+        }
+
         // overall level: noise through the speaker comes out at about the dry level
         {
             rs.setInternal (true); rs.setFast (false); rs.prepare (SR);
@@ -936,6 +977,26 @@ int main (int argc, char** argv)
             rs.setFast (false);
             rs.process (dry.data() + sw2, l.data() + sw2, r.data() + sw2, (int) (dry.size() - sw2));
             writeWavStereo (outDir + "/leslie_embutido_lento_rapido_lento.wav", l, r);
+            // STOP in the middle: fast, stop at 2 s (coasts about 7 s and rests), fast again at 11.5 s
+            std::vector<float> held;
+            {
+                std::vector<Ev> ev2;
+                chord (ev2, 0.2, 14.0, 1, { 17, 21, 24 }); chord (ev2, 0.2, 14.0, 2, { 5 }); chord (ev2, 0.2, 14.0, 0, { 41, 45, 48 });
+                sortEv (ev2);
+                held = renderScore (e, ev2, 15.0);
+            }
+            l.assign (held.size(), 0.0f); r.assign (held.size(), 0.0f);
+            for (int mode = 0; mode < 2; ++mode)
+            {
+                rs.setInternal (true); rs.setSpeed (leslie::LeslieEngine::Fast); rs.prepare (SR);
+                const size_t a1 = (size_t) (2.0 * SR), a2 = (size_t) (11.5 * SR);
+                rs.process (held.data(), l.data(), r.data(), (int) a1);
+                rs.setSpeed (mode == 0 ? leslie::LeslieEngine::Slow : leslie::LeslieEngine::Stop);
+                rs.process (held.data() + a1, l.data() + a1, r.data() + a1, (int) (a2 - a1));
+                rs.setSpeed (leslie::LeslieEngine::Fast);
+                rs.process (held.data() + a2, l.data() + a2, r.data() + a2, (int) (held.size() - a2));
+                writeWavStereo (outDir + (mode == 0 ? "/stop_antes_rapido_lento_rapido.wav" : "/stop_depois_rapido_parado_rapido.wav"), l, r);
+            }
         }
     }
 

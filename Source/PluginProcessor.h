@@ -184,6 +184,7 @@ private:
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }
     int leslieMode() const noexcept { return yup::jlimit (0, 2, (int) std::lround (val (ap.leslieExt))); }
+    int leslieSpeed() const noexcept { return yup::jlimit (0, 2, (int) std::lround (val (ap.leslieTrem))); }   // kLeslieSlow/Fast/Stop
 
     struct Factory { yup::String name, folder; Registration values; };
     struct Current { yup::String name { "Init" }; int factory = -1; yup::File file; Registration values; };

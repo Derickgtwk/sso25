@@ -22,6 +22,16 @@ Fixes for problems reported with 0.8.2:
   could be pushed far into it, mostly out of sight, with the resize corner out of reach. It now fills
   the window from its top left corner.
 
+## New: Leslie speed with three positions
+
+- **LESLIE TREM is now a three-position rocker: SLOW, STOP, FAST.** Click its top, middle or bottom.
+  In the middle (STOP) both motors are off: the rotor coasts down, as it does from fast to slow, and
+  comes to rest with its opening facing the grille, so a stopped Leslie always sounds the same (open
+  and steady, no chorus). From slow it rests within 0.7 to 3.5 seconds, from fast in about 6 to 9.
+  Projects and presets saved with Off/On open exactly as before, and automation recorded with the old
+  two positions still means slow and fast; in the DAW the parameter now has three steps (Slow, Stop,
+  Fast), and a learned MIDI control sweeps through all three.
+
 ## Downloads
 
 Download the zip for your system from **Assets**, just below:

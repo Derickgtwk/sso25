@@ -183,7 +183,15 @@ open with the new one.
   Festival's unit): ~40 and ~340 rpm, which the owner, after testing the plugin, raised to 360 rpm
   (6 Hz) for fast and ~42 rpm for slow, in the same proportion; braking from fast to slow takes 6-8 s
   as on the Leslie 16 (2.5 s time constant), and acceleration from slow to fast settles in ~1.5 s
-  (0.5 s time constant, owner's request); radius 16 cm (Doppler of about ±30 cents on fast);
+  (0.5 s time constant, owner's request). STOP (owner's request, 2026-12-11): Leslie Trem became a
+  three-position rocker, SLOW / STOP / FAST, the middle one with both motors off. The drum coasts
+  as from fast to slow (2.5 s time constant) until it turns no faster than the slow motor, then runs
+  out its last turn (at least a quarter of one) at an even deceleration that leaves the window
+  facing the grille, the brightest and fullest place (my choice: a drum stopping wherever it happens
+  to be would give each stop another tone). From slow it rests in 0.7-3.5 s, from fast in about
+  6-9 s; speed and angle never jump. Values: 0 Slow and 1 Fast as before, Stop added as 2, so old
+  projects and presets open as they were; the host sees them in the rocker's order (normalized 0,
+  0.5, 1), so automation recorded with Off/On still means slow/fast. Radius 16 cm (Doppler of about ±30 cents on fast);
   microphones 75 cm from the axis, in the near field: level and Doppler follow the real distance to
   the window (like setBfree's whirl, after Smith et al., DAFx-02), so each pass by the grille is a
   short swell and the way round the back a long dip; directivity (-1.9 dB and a low-pass from 6 kHz
@@ -435,7 +443,7 @@ open with the new one.
 - DAW bypass: the organ goes silent but keeps reading MIDI, so a key released during bypass does not
   get stuck when bypass is turned off. The `Vst3Host <module> midi` test checks all of this.
 - In the DAW: parameters come in groups (Swell, Special Effects, Great, Vibrato - Glide, Controls,
-  Pedal, Global), and the rockers show their own names as values (Light/Heavy, Slow/Fast...). In
+  Pedal, Global), and the rockers show their own names as values (Light/Heavy, Slow/Stop/Fast...). In
   VST3 DAWs that offer it (Cubase, Studio One, Reaper and others), right click also shows the DAW's
   own menu for the parameter (automation etc.), and the DAW knows which parameter is under the mouse.
 

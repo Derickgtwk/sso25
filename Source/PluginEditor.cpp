@@ -421,6 +421,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const R middle (area.getX(), face.getCenterY() - hW * 0.5f, area.getWidth(), hW);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.07f - hW, area.getWidth(), hW);
         const char* words[3] = { def.up, def.dn, kLeslieLineLabel };
+        if (threeWords != nullptr) for (int i = 0; i < 3; ++i) words[i] = threeWords[i];
         const R where[3] = { top, middle, bottom };
         for (int i = 0; i < 3; ++i)
         {
@@ -1509,14 +1510,35 @@ void LowreyAudioProcessorEditor::buildTabs()
                           "the pedal plays on the other two), dry: no Leslie and no Drive.";
             }
 
+            else if (id == kParamLeslieTrem)
+            {
+                // three positions (owner, 2026-12-11): SLOW top, STOP middle, FAST bottom. The values
+                // are 0 Slow, 1 Fast, 2 Stop (Stop came last, for old projects), so the rocker's
+                // positions map onto them.
+                raw->threeWay = true;
+                raw->threeWords = kLeslieTremWords;
+                t->getState = [this, id]
+                {
+                    const int v = yup::jlimit (0, 2, (int) std::lround (proc.getPlain (id)));
+                    return v == kLeslieSlow ? 0 : (v == kLeslieStop ? 1 : 2);
+                };
+                t->setOn = nullptr;
+                t->onPress = [this, id, raw]
+                {
+                    const float y = raw->pressY();
+                    proc.setPlain (id, (float) (y < 1.0f / 3.0f ? kLeslieSlow : (y < 2.0f / 3.0f ? kLeslieStop : kLeslieFast)));
+                    sweep = -1;
+                };
+                t->hint = "Leslie speed: click the top, middle or bottom of the rocker. Slow: the slow motor (chorus). "
+                          "Stop: both motors off, the rotor coasts to a halt facing the grille. Fast: the fast motor (tremolo).";
+            }
+
             if (id.startsWith ("sw_solo") || id.startsWith ("gr_solo"))
                 t->hint = "Solo: no tone of its own. Raises the other tabs of its group by 8 dB.";
             else if (id == "sw_tonecolor")
                 t->hint = "Tone Color 2 2/3': sounds only while Quint 5 1/3' is on.";
             else if (*d.sub != 0)
                 t->hint = yup::String ("Switches on: ") + d.sub;
-            else if (id == kParamLeslieTrem)
-                t->hint = "Leslie Trem: On runs the fast motor (tremolo), Off the slow one (chorus).";
         }
         if (t->hint.isNotEmpty())
             t->onHover = [this, raw] (bool in) { hoverChanged (raw, raw->hint, in); };
@@ -1706,7 +1728,11 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         static const char* lv[] = { "Ped Soft", "Ped Med.", "Ped Full" };
         on.add (lv[yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamPedLevel)))]);
         const int leslie = (int) std::lround (proc.getPlain (kParamLeslieExt));
-        if (leslie == kLeslieInternal) on.add (isOn (kParamLeslieTrem) ? "Leslie Int. Fast" : "Leslie Int. Slow");
+        if (leslie == kLeslieInternal)
+        {
+            const int speed = (int) std::lround (proc.getPlain (kParamLeslieTrem));
+            on.add (speed == kLeslieFast ? "Leslie Int. Fast" : (speed == kLeslieStop ? "Leslie Int. Stop" : "Leslie Int. Slow"));
+        }
         else if (leslie == kLeslieLine) on.add ("Line Out");
     }
     return on.isEmpty() ? yup::String ("-") : on.joinIntoString (" . ");
