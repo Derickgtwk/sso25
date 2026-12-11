@@ -1,0 +1,49 @@
+# SSO-25: fixes to YUP's CLAP and VST3 wrappers for problems reported by users of 0.8.1
+# (included by CMakeLists.txt; sso25_yup_src is the YUP checkout). Each patch looks for the exact
+# YUP code it changes and stops the configure when that code is not there any more.
+
+function (sso25_patch file marker)
+    file (READ "${file}" src)
+    if (src MATCHES "${marker}")
+        return()
+    endif()
+    math (EXPR last "${ARGC} - 1")
+    foreach (i RANGE 2 ${last} 2)
+        math (EXPR j "${i} + 1")
+        set (old "${ARGV${i}}")
+        set (new "${ARGV${j}}")
+        string (FIND "${src}" "${old}" at)
+        if (at EQUAL -1)
+            message (FATAL_ERROR "SSO-25: YUP changed, the ${marker} patch of ${file} could not be applied:\n${old}")
+        endif()
+        string (REPLACE "${old}" "${new}" src "${src}")
+    endforeach()
+    file (WRITE "${file}" "${src}")
+endfunction()
+
+set (sso25_clapw "${sso25_yup_src}/modules/yup_audio_plugin_client/clap/yup_audio_plugin_client_CLAP.cpp")
+set (sso25_vst3w "${sso25_yup_src}/modules/yup_audio_plugin_client/vst3/yup_audio_plugin_client_VST3.cpp")
+
+# CLAP had no plugin window: YUP's CLAP wrapper sized the editor inside it but never itself, so the
+# window it put in the DAW's window stayed 0 x 0 (1 x 1 on screen) unless the host happened to call
+# set_size. The wrapper now takes the editor's size when it is made, as the VST3 wrapper does.
+sso25_patch ("${sso25_clapw}" "SSO25_CLAP_EDITOR_SIZE"
+    "        processorEditor->setSize (processorEditor->getConstrainedSize (processorEditor->getInitialSize()).to<float>());\n        addAndMakeVisible (*processorEditor);\n"
+    "        processorEditor->setSize (processorEditor->getConstrainedSize (processorEditor->getInitialSize()).to<float>());\n        setSize (processorEditor->getBounds().getSize()); // SSO25_CLAP_EDITOR_SIZE\n        addAndMakeVisible (*processorEditor);\n")
+
+# Crash of the whole DAW (reported in Ableton Live): a host may hand over an output bus it has
+# switched off (the Great and Pedal Line outputs, when nothing is routed from them) without
+# buffers. Both wrappers read the channels of every bus into one list without looking, and read
+# through the null pointer. Buses and channels without buffers are now left out of that list;
+# SSO-25 already skips them in its own per-bus outputs.
+sso25_patch ("${sso25_vst3w}" "SSO25_NULL_BUSES"
+    "                    for (int32 ch = 0; ch < data.outputs[busIdx].numChannels; ++ch)\n                        outputChannelsDouble.push_back (reinterpret_cast<double*> (data.outputs[busIdx].channelBuffers64[mapOutputChannel (data, busIdx, ch)]));\n"
+    "                    for (int32 ch = 0; data.outputs[busIdx].channelBuffers64 != nullptr && ch < data.outputs[busIdx].numChannels; ++ch) // SSO25_NULL_BUSES\n                        if (auto* channel = data.outputs[busIdx].channelBuffers64[mapOutputChannel (data, busIdx, ch)])\n                            outputChannelsDouble.push_back (reinterpret_cast<double*> (channel));\n"
+    "                    for (int32 ch = 0; ch < data.outputs[busIdx].numChannels; ++ch)\n                        outputChannelsFloat.push_back (reinterpret_cast<float*> (data.outputs[busIdx].channelBuffers32[mapOutputChannel (data, busIdx, ch)]));\n"
+    "                    for (int32 ch = 0; data.outputs[busIdx].channelBuffers32 != nullptr && ch < data.outputs[busIdx].numChannels; ++ch)\n                        if (auto* channel = data.outputs[busIdx].channelBuffers32[mapOutputChannel (data, busIdx, ch)])\n                            outputChannelsFloat.push_back (reinterpret_cast<float*> (channel));\n")
+
+sso25_patch ("${sso25_clapw}" "SSO25_NULL_BUSES"
+    "                for (uint32_t ch = 0; ch < process->audio_outputs[busIdx].channel_count; ++ch)\n                    wrapper->outputChannelsDouble.push_back (process->audio_outputs[busIdx].data64[ch]);\n"
+    "                for (uint32_t ch = 0; process->audio_outputs[busIdx].data64 != nullptr && ch < process->audio_outputs[busIdx].channel_count; ++ch) // SSO25_NULL_BUSES\n                    if (auto* channel = process->audio_outputs[busIdx].data64[ch])\n                        wrapper->outputChannelsDouble.push_back (channel);\n"
+    "                for (uint32_t ch = 0; ch < process->audio_outputs[busIdx].channel_count; ++ch)\n                    wrapper->outputChannelsFloat.push_back (process->audio_outputs[busIdx].data32[ch]);\n"
+    "                for (uint32_t ch = 0; process->audio_outputs[busIdx].data32 != nullptr && ch < process->audio_outputs[busIdx].channel_count; ++ch)\n                    if (auto* channel = process->audio_outputs[busIdx].data32[ch])\n                        wrapper->outputChannelsFloat.push_back (channel);\n")

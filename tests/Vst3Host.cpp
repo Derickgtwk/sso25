@@ -596,6 +596,59 @@ int main (int argc, char** argv)
         p.close();
         return 0;
     }
+    if (mode == "hostbuses")
+    {
+        // Buses as hosts really hand them over (Ableton Live among them): the Great and pedal
+        // outputs switched off, then given without buffers, with zero channels, with null channel
+        // pointers, or left out; a parameter flush with no audio. Each in normal and Line mode,
+        // playing and bypassed. A crash here is a crash in the DAW.
+        p.comp->activateBus (kAudio, kOutput, 1, false);
+        p.comp->activateBus (kAudio, kOutput, 2, false);
+        ParamID lineId = 0, bypassId = 0;
+        for (auto& [id, title] : p.params())
+        {
+            if (title.find ("Leslie") != std::string::npos && title.find ("Ext") != std::string::npos) lineId = id;
+            if (title == "Bypass") bypassId = id;
+        }
+        Events on; chord (on, true);
+        auto full = fullRegistration (p, 1.0);
+        p.block (&on, &full);
+        float* chans[2] = { p.L.data(), p.R.data() };
+        float* nulls[2] = { nullptr, nullptr };
+        const char* names[] = { "no buffers", "zero channels", "null channel pointers", "main bus only", "flush (no audio)" };
+        int bad = 0;
+        for (int line = 0; line < 2; ++line)
+            for (int bypass = 0; bypass < 2; ++bypass)
+                for (int v = 0; v < 5; ++v)
+                {
+                    Changes c;
+                    if (lineId) c.q.emplace_back (lineId, line ? 1.0 : 0.0);
+                    if (bypassId) c.q.emplace_back (bypassId, bypass ? 1.0 : 0.0);
+                    AudioBusBuffers out[3] {};
+                    out[0].numChannels = 2; out[0].channelBuffers32 = chans;
+                    for (int b = 1; b < 3; ++b)
+                    {
+                        out[b].numChannels = v == 1 ? 0 : 2;
+                        out[b].channelBuffers32 = v == 2 ? nulls : nullptr;
+                    }
+                    ProcessData d {};
+                    d.processMode = kRealtime; d.symbolicSampleSize = kSample32;
+                    d.numSamples = v == 4 ? 0 : BS;
+                    d.numOutputs = v == 4 ? 0 : v == 3 ? 1 : 3;
+                    d.outputs = v == 4 ? nullptr : out;
+                    Events none;
+                    d.inputEvents = &none; d.inputParameterChanges = &c;
+                    for (int i = 0; i < 4; ++i)
+                        if (p.proc->process (d) != kResultOk) { printf ("process failed: %s\n", names[v]); ++bad; break; }
+                    float pk = 0; bool finite = true;
+                    for (int i = 0; i < BS; ++i) { pk = std::max (pk, std::fabs (p.L[(size_t) i])); finite = finite && std::isfinite (p.L[(size_t) i]); }
+                    if (! finite) ++bad;
+                    printf ("%s, %s, %s: ok, peak %.3f\n", line ? "Line" : "normal", bypass ? "bypassed" : "playing", names[v], pk);
+                }
+        p.close();
+        printf ("hostbuses_failures %d\n", bad);
+        return bad == 0 ? 0 : 2;
+    }
     if (mode == "params")
     {
         auto ps = p.params();

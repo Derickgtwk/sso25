@@ -1,6 +1,7 @@
 // A minimal CLAP host for tests: what a musician does with MIDI while playing, through the CLAP
 // interfaces a DAW uses (notes, note-on velocity 0, CC 11, CC 123, a MIDI-learned CC, bypass).
 //   ClapHost <path of SSO-25.clap>      exits 2 when a check fails
+//   ClapHost <path of SSO-25.clap> gui  the plugin window, opened as a DAW opens it
 #include <clap/clap.h>
 #ifdef _WIN32
  #define NOMINMAX
@@ -11,6 +12,7 @@
  #define RTLD_NOW 0
 #else
  #include <dlfcn.h>
+ #include <X11/Xlib.h>
 #endif
 #include <cmath>
 #include <cstdio>
@@ -77,6 +79,64 @@ struct Plug
     double value (clap_id id) { double v = -1; params->get_value (p, id, &v); return v; }
 };
 
+// The plugin window as a DAW opens it (create, scale, size, parent, show): the plugin's window must
+// fill the size it asked for. Released 0.8.1 put a window of 0 x 0 there: "the CLAP has no GUI".
+static int guiTest (const clap_plugin* p)
+{
+    auto* gui = (const clap_plugin_gui*) p->get_extension (p, CLAP_EXT_GUI);
+#ifdef _WIN32
+    const char* api = CLAP_WINDOW_API_WIN32;
+#else
+    const char* api = CLAP_WINDOW_API_X11;
+#endif
+    if (! gui || ! gui->is_api_supported (p, api, false)) { printf ("FAIL: no %s GUI\n", api); return 2; }
+    if (! gui->create (p, api, false)) { printf ("FAIL: gui create\n"); return 2; }
+    gui->set_scale (p, 1.0);
+    uint32_t w = 0, h = 0;
+    gui->get_size (p, &w, &h);
+    printf ("get_size %ux%u, can_resize %d\n", w, h, (int) gui->can_resize (p));
+    int cw = -1, ch = -1, children = 0;
+#ifdef _WIN32
+    WNDCLASSA wc {}; wc.lpfnWndProc = DefWindowProcA; wc.hInstance = GetModuleHandleA (nullptr); wc.lpszClassName = "ClapHostWnd";
+    RegisterClassA (&wc);
+    RECT r { 0, 0, (LONG) w, (LONG) h }; AdjustWindowRect (&r, WS_OVERLAPPEDWINDOW, FALSE);
+    HWND wnd = CreateWindowA ("ClapHostWnd", "host", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, r.right - r.left, r.bottom - r.top, nullptr, nullptr, wc.hInstance, nullptr);
+    clap_window win { api, {} }; win.win32 = wnd;
+    if (! gui->set_parent (p, &win)) { printf ("FAIL: set_parent\n"); return 2; }
+    gui->show (p);
+    for (int i = 0; i < 50; ++i) { MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); } p->on_main_thread (p); Sleep (10); }
+    for (HWND c = GetWindow (wnd, GW_CHILD); c; c = GetWindow (c, GW_HWNDNEXT))
+    {
+        RECT cr {}; GetClientRect (c, &cr); ++children;
+        printf ("plugin window %dx%d visible %d\n", (int) (cr.right - cr.left), (int) (cr.bottom - cr.top), (int) IsWindowVisible (c));
+        if (IsWindowVisible (c)) { cw = cr.right - cr.left; ch = cr.bottom - cr.top; }
+    }
+#else
+    Display* dpy = XOpenDisplay (nullptr);
+    if (! dpy) { printf ("info: no X display, GUI test skipped\n"); gui->destroy (p); return 0; }
+    Window wnd = XCreateSimpleWindow (dpy, DefaultRootWindow (dpy), 0, 0, w ? w : 1, h ? h : 1, 0, 0, 0);
+    XMapWindow (dpy, wnd); XSync (dpy, False);
+    clap_window win { api, {} }; win.x11 = wnd;
+    if (! gui->set_parent (p, &win)) { printf ("FAIL: set_parent\n"); return 2; }
+    gui->show (p);
+    for (int i = 0; i < 50; ++i) { p->on_main_thread (p); XSync (dpy, False); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+    Window root, parent, *kids = nullptr; unsigned n = 0;
+    XQueryTree (dpy, wnd, &root, &parent, &kids, &n);
+    for (unsigned i = 0; i < n; ++i)
+    {
+        XWindowAttributes at {}; XGetWindowAttributes (dpy, kids[i], &at); ++children;
+        printf ("plugin window %dx%d mapped %d\n", at.width, at.height, (int) (at.map_state == IsViewable));
+        if (at.map_state == IsViewable) { cw = at.width; ch = at.height; }
+    }
+    if (kids) XFree (kids);
+#endif
+    gui->hide (p);
+    gui->destroy (p);
+    const bool ok = w > 100 && h > 100 && std::abs (cw - (int) w) <= 2 && std::abs (ch - (int) h) <= 2;
+    printf ("%s the plugin window fills the size it asked for (%u x %u, window %d x %d, %d child windows)\n", ok ? "ok:  " : "FAIL:", w, h, cw, ch, children);
+    return ok ? 0 : 2;
+}
+
 int main (int argc, char** argv)
 {
     if (argc < 2) return 1;
@@ -99,6 +159,12 @@ int main (int argc, char** argv)
         }
     }
     q.ports = std::min<uint32_t> (q.ports, 3);
+    if (argc > 2 && std::string (argv[2]) == "gui")
+    {
+        const int r = guiTest (q.p);
+        q.p->destroy (q.p); entry->deinit();
+        return r;
+    }
     q.p->activate (q.p, SR, 1, BS); q.p->start_processing (q.p);
     int fails = 0;
     auto check = [&] (bool ok, const char* what, double a = 0, double b = 0, double c = 0) { printf ("%s %s (%.4g, %.4g, %.4g)\n", ok ? "ok:  " : "FAIL:", what, a, b, c); if (! ok) ++fails; };
@@ -198,6 +264,26 @@ int main (int argc, char** argv)
         check (m > 1e-3 && x > 1e-3 && std::fabs (m / pedAlone - 0.7071) < 0.02 && std::fabs (x / pedAlone - 0.7071) < 0.02,
                "Line with two ports: the pedal on both manual lines at -3 dB", m / pedAlone, x / pedAlone);
         q.ports = 3;
+    }
+    // a host that gives the extra ports without buffers (they are off in its routing)
+    {
+        EvList l; l.param (q.idOf ("Leslie (Internal/External/Line)"), 2.0); q.block (&l);
+        float* ch[2] = { q.L.data(), q.R.data() };
+        for (int lineMode = 0; lineMode < 2; ++lineMode)
+        {
+            EvList m; m.param (q.idOf ("Leslie (Internal/External/Line)"), lineMode ? 2.0 : 1.0);
+            for (int k : { 60, 48, 36 }) m.note (true, k == 60 ? 0 : k == 48 ? 1 : 2, k);
+            clap_audio_buffer out[3] {}; out[0].data32 = ch; out[0].channel_count = 2;
+            out[1].channel_count = 2; out[2].channel_count = 2;   // data32 left null
+            clap_process pr {}; pr.steady_time = -1; pr.frames_count = BS; pr.audio_outputs = out; pr.audio_outputs_count = 3;
+            pr.in_events = &m.in; pr.out_events = &outEv;
+            q.p->process (q.p, &pr);
+            EvList none; pr.in_events = &none.in;
+            for (int i = 0; i < 20; ++i) q.p->process (q.p, &pr);
+            float pk = 0; for (float v : q.L) pk = std::max (pk, std::fabs (v));
+            check (std::isfinite (pk), lineMode ? "Line, extra ports without buffers: no crash" : "External, extra ports without buffers: no crash", pk);
+            EvList offs; for (int k : { 60, 48, 36 }) offs.note (false, k == 60 ? 0 : k == 48 ? 1 : 2, k); q.block (&offs); q.rms (300);
+        }
     }
     // program change
     {
