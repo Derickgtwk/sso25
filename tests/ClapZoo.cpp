@@ -529,7 +529,13 @@ using HostWin = HWND;
 static HostWin makeHostWin (uint32_t w, uint32_t h)
 {
     static bool registered = false;
-    WNDCLASSA wc {}; wc.lpfnWndProc = DefWindowProcA; wc.hInstance = GetModuleHandleA (nullptr); wc.lpszClassName = "ClapZooResize";
+    // a DAW's plugin window may be larger than the screen (Windows otherwise caps it at the screen size)
+    WNDCLASSA wc {}; wc.hInstance = GetModuleHandleA (nullptr); wc.lpszClassName = "ClapZooResize";
+    wc.lpfnWndProc = [] (HWND w, UINT m, WPARAM wp, LPARAM lp) -> LRESULT
+    {
+        if (m == WM_GETMINMAXINFO) { auto* mm = (MINMAXINFO*) lp; mm->ptMaxTrackSize = { 30000, 30000 }; mm->ptMaxSize = { 30000, 30000 }; return 0; }
+        return DefWindowProcA (w, m, wp, lp);
+    };
     if (! registered) { RegisterClassA (&wc); registered = true; }
     RECT r { 0, 0, (LONG) w, (LONG) h }; AdjustWindowRect (&r, WS_OVERLAPPEDWINDOW, FALSE);
     return CreateWindowA ("ClapZooResize", "host", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, r.right - r.left, r.bottom - r.top, nullptr, nullptr, wc.hInstance, nullptr);
@@ -583,7 +589,12 @@ static bool hostGuiResize()
         const bool changed = ! closeTo (plug.w, before.w) || ! closeTo (plug.h, before.h);
         printf ("  %-34s host window %dx%d, plugin window %dx%d at %d,%d, get_size %ux%u\n", what, host.w, host.h, plug.w, plug.h, plug.x, plug.y, gw, gh); fflush (stdout);
         if (plug.x != 0 || plug.y != 0) { fail (H, std::string (what) + ": the plugin window is not at the host window's top left corner"); ok = false; }
-        if (! agree) { fail (H, std::string (what) + ": the host window, the plugin window and get_size disagree"); ok = false; }
+        if (! agree)
+        {
+            fail (H, std::string (what) + ": the host window, the plugin window and get_size disagree (host " + std::to_string (host.w) + "x" + std::to_string (host.h)
+                         + ", plugin " + std::to_string (plug.w) + "x" + std::to_string (plug.h) + ", get_size " + std::to_string (gw) + "x" + std::to_string (gh) + ")");
+            ok = false;
+        }
         if (mustChange && ! changed) { fail (H, std::string (what) + ": the plugin window did not change size"); ok = false; }
         return plug;
     };
