@@ -47,3 +47,10 @@ sso25_patch ("${sso25_clapw}" "SSO25_NULL_BUSES"
     "                for (uint32_t ch = 0; process->audio_outputs[busIdx].data64 != nullptr && ch < process->audio_outputs[busIdx].channel_count; ++ch) // SSO25_NULL_BUSES\n                    if (auto* channel = process->audio_outputs[busIdx].data64[ch])\n                        wrapper->outputChannelsDouble.push_back (channel);\n"
     "                for (uint32_t ch = 0; ch < process->audio_outputs[busIdx].channel_count; ++ch)\n                    wrapper->outputChannelsFloat.push_back (process->audio_outputs[busIdx].data32[ch]);\n"
     "                for (uint32_t ch = 0; process->audio_outputs[busIdx].data32 != nullptr && ch < process->audio_outputs[busIdx].channel_count; ++ch)\n                    if (auto* channel = process->audio_outputs[busIdx].data32[ch])\n                        wrapper->outputChannelsFloat.push_back (channel);\n")
+
+# Crash of the whole DAW on a MIDI system exclusive event without data (VST3): the wrapper handed
+# the host's pointer to the MIDI buffer without looking, which read the first byte through it.
+# Found with the Vst3Host hostfuzz test. Empty SysEx events are now skipped.
+sso25_patch ("${sso25_vst3w}" "SSO25_EMPTY_SYSEX"
+    "                        if (e.data.type == Vst::DataEvent::kMidiSysEx)\n                            midiBuffer.addEvent"
+    "                        if (e.data.type == Vst::DataEvent::kMidiSysEx && e.data.bytes != nullptr && e.data.size > 0) // SSO25_EMPTY_SYSEX\n                            midiBuffer.addEvent")

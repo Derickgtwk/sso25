@@ -160,10 +160,15 @@ jobs:
             "$dumpbin" -nologo -dependents "$mod" || true
           fi
           for mode in buses params load play state stress midi hostbuses; do echo "== $mode"; "$host" "$mod" $mode; done
+          # odd hosts and broken projects (layouts, rates, block sizes, events, states): the last
+          # lines name the case if it crashes; a crash here is a crash in the DAW
+          echo "== hostfuzz"; "$host" "$mod" hostfuzz | tail -n 5
           echo "== CLAP midi"
           claphost=$(find build -path build/_deps -prune -o \( -name ClapHost -o -name ClapHost.exe \) -type f -print | head -1)
           clapmod="$SSO25_DEST/CLAP/SSO-25.clap"
           "$claphost" "$clapmod"
+          echo "== CLAP hostfuzz"
+          "$claphost" "$clapmod" hostfuzz | tail -n 3
           # the plugin window, opened as a DAW opens it, must fill the size it asks for (0.8.1: 0 x 0)
           echo "== CLAP window"
           if [[ "${{ matrix.name }}" == linux ]]; then xvfb-run -a "$claphost" "$clapmod" gui; else "$claphost" "$clapmod" gui; fi

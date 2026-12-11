@@ -200,7 +200,7 @@ struct CurveTable
     }
     inline float operator() (float x) const noexcept
     {
-        if (x <= lo) return v.front();
+        if (! (x > lo)) return v.front();   // NaN too: a table index made from it reads far outside the table
         if (x >= hi) return v.back();
         const float f = (x - lo) * scale;
         const int i = (int) f;
@@ -455,7 +455,7 @@ public:
         const auto& table = t0.v;
         const float p = x * t0.scaleIn;
         const float a = std::abs (p);
-        if (a >= t0.range) return std::copysign (table.back(), x);
+        if (! (a < t0.range)) return a != a ? 0.0f : std::copysign (table.back(), x);
         const float f = a * (float) (kTable - 1) / t0.range;
         const int i = (int) f;
         const float t = f - (float) i;
@@ -565,7 +565,7 @@ private:
         {
             const float u = std::abs (g) / sc;
             const float f = u * model->gScale;
-            if (f >= (float) (kTable - 1)) { slope = 0.0f; return std::copysign (sc * model->stMax, g); }
+            if (! (f < (float) (kTable - 1))) { slope = 0.0f; return f != f ? 0.0f : std::copysign (sc * model->stMax, g); } // NaN: never an index
             const int i = (int) f;
             const float t = f - (float) i;
             slope = model->dst[(size_t) i];
