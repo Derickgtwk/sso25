@@ -666,7 +666,14 @@ int main (int argc, char** argv)
             // each host in a process of its own: a crash names its host, and the others still run
             const std::string cmd = "\"" + std::string (argv[0]) + "\" \"" + argv[1] + "\" " + h.name + " " + std::to_string (gSecs);
             fflush (stdout);
+#ifdef _WIN32
+            // cmd.exe: the program by its full path, and the whole line in one more pair of quotes
+            char self[MAX_PATH] {}; GetModuleFileNameA (nullptr, self, MAX_PATH);
+            const std::string line = "\"\"" + std::string (self) + cmd.substr (cmd.find ('"', 1)) + "\"";
+            const int st = std::system (line.c_str());
+#else
             const int st = std::system (cmd.c_str());
+#endif
 #ifndef _WIN32
             if (WIFSIGNALED (st) || (WIFEXITED (st) && WEXITSTATUS (st) > 128)) { printf ("FAIL %s: crashed\n", h.name); ++failed; }
             else if (! WIFEXITED (st) || WEXITSTATUS (st) != 0) { if (WEXITSTATUS (st) != 1) printf ("FAIL %s: exit code %d\n", h.name, WEXITSTATUS (st)); ++failed; }
