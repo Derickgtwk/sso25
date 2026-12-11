@@ -617,7 +617,7 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     setPreampTube (index (kPresetPreampTube));
     setPowerTube (index (kPresetPowerTube));
     if (const auto it = values.find (kPresetSpeaker); it != values.end()) setLeslieSpeaker ((int) std::lround (it->second));
-    else setLeslieSpeaker (kDefaultSpeaker);   // none: Lucy
+    else setLeslieSpeaker (kDefaultSpeaker);   // none: Jensen legacy
     if (const auto it = values.find (kParamMidiLayout); it != values.end())   // none: as it is
         setPlain (kParamMidiLayout, it->second);
 }
@@ -806,7 +806,7 @@ bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Re
     const auto pre = xml->getStringAttribute (kPresetPreampTube), pow = xml->getStringAttribute (kPresetPowerTube);
     if (const int i = TubeAmp::preampTubeIndex (pre.toRawUTF8()); i >= 0) out[kPresetPreampTube] = (float) i;   // removed: the closest
     if (const int i = TubeAmp::powerTubeIndex (pow.toRawUTF8()); i >= 0) out[kPresetPowerTube] = (float) i;   // removed: the 7591
-    if (const int i = speakerIndex (xml->getStringAttribute (kPresetSpeaker)); i >= 0) out[kPresetSpeaker] = (float) i;   // none: Lucy
+    if (const int i = speakerIndex (xml->getStringAttribute (kPresetSpeaker)); i >= 0) out[kPresetSpeaker] = (float) i;   // none: Jensen legacy
     return true;
 }
 
@@ -984,7 +984,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         setPreampTube (a);
         setPowerTube (b);
     }
-    // the Leslie Internal speaker by name; a project without it (saved before 2026-12-11) gets Lucy
+    // the Leslie Internal speaker by name; a project without it (saved before 2026-12-11) gets Jensen legacy
     {
         const int i = speakerIndex (state->getStringAttribute (kPresetSpeaker));
         setLeslieSpeaker (i >= 0 ? i : kDefaultSpeaker);
