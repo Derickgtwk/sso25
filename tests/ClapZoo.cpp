@@ -636,7 +636,14 @@ static bool hostGuiResize()
                 in.gui->adjust_size (in.p, &w, &h); resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h);
                 pump (in, x, 20);
             }
-            pump (in, x, 600);   // the mouse let go: the plugin may snap to its shape and ask for it
+            // the mouse let go: the plugin snaps to its shape and asks for it (slow on a big software-rendered
+            // screen: wait until the windows agree, at most 5 s)
+            {
+                auto t0 = Clock::now();
+                do { pump (in, x, 100); uint32_t gw = 0, gh = 0; in.gui->get_size (in.p, &gw, &gh); const Sz hs = hostSize (x), ps = childSize (x);
+                     if (ms (t0, Clock::now()) >= 600 && closeTo (hs.w, ps.w) && closeTo (hs.h, ps.h) && closeTo ((int) gw, ps.w) && closeTo ((int) gh, ps.h)) break; }
+                while (ms (t0, Clock::now()) < 5000);
+            }
             s = check (pass == 0 ? "host frame dragged bigger" : "host frame dragged smaller", in, x, s, true);
         }
         gResizeNow = nullptr; in.gui->hide (in.p); in.gui->destroy (in.p); destroyHostWin (x); pumpUi ({ &in }, 20); in.close();
