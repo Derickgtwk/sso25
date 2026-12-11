@@ -297,6 +297,21 @@ int main (int argc, char** argv)
             CHECK (tau > 30.0f && tau < 44.0f, "auto glide starts returning at once (10 MFD x 34.5K = 0.35 s)");
             CHECK (late < 5.0f, "auto glide is back in tune with the switch still held");
         }
+        {   // Glide in the Vibrato position stops V67B, which also feeds the Swell Trem (Dwg. 6, p. 315)
+            auto e = make (true, false);
+            Settings s; s.vibOn = true; s.swellTrem = true; s.glideVibrato = true; e->setSettings (s);
+            e->setGlideSwitch (true); run (*e, 0.15);
+            const float held = e->vibOscAmp();
+            e->setGlideSwitch (false); run (*e, 1.5);
+            const float back = e->vibOscAmp();
+            s.glideVibrato = false; e->setSettings (s);
+            e->setGlideSwitch (true); run (*e, 0.15);
+            const float normal = e->vibOscAmp();
+            std::printf ("info: vibrato oscillator: %.3f with glide (Vibrato), %.3f 1.5 s after, %.3f with glide (Normal)\n", held, back, normal);
+            CHECK (held < 0.01f, "glide in the Vibrato position stops the vibrato oscillator (and the Swell Trem)");
+            CHECK (back > 0.95f, "the vibrato oscillator comes back after the glide");
+            CHECK (normal > 0.99f, "glide in the Normal position leaves the vibrato oscillator running");
+        }
     }
 
     // ------------------------------------------------ owner rules for the tabs (2026-12-01)
