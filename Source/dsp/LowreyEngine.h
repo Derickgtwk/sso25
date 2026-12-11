@@ -144,6 +144,10 @@ public:
         cSmooth    = tauCoef (0.004, sr);
         cSlow      = tauCoef (0.030, sr);
         cVibReturn = tauCoef (0.35, sr);
+        // Glide in the Vibrato position (Dwg. 6, text p. 315) puts B+ on the grid of the vibrato
+        // oscillator V67B through 330K/220K and 3.9M into .039 || 820K, so the oscillator itself
+        // stops: about (3.9M || 820K) x .039 = 26 ms.
+        cOscStop   = tauCoef (0.026, sr);
         // Glide (Dwg. 6): the switch pulls the BLUE vibrato line, which biases the C2 diode of all
         // 12 master oscillators, towards B+ through 10K. The line rests on the 47K/47K divider at
         // the D# generator (23.5K) and holds 0.5 uF at the C# generator, plus the 10 MFD vibrato
@@ -184,7 +188,7 @@ public:
         for (auto& row : coilTone) for (auto& v : row) v = 0.0f;
         pedEnv = 0.0f; pedTone = -1; pedLit = false;
         tremGain = 1.0f; cancelGain = 1.0f;
-        vibPhase = 0.0; vibAmt = 0.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
+        vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
         lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
@@ -312,6 +316,12 @@ public:
             else                       glideDrive = 1.0f;
             const bool glideActive = glideDrive > 0.5f;
 
+            // Glide in the Vibrato position stops V67B itself, and with it the Swell Trem, which is
+            // fed from the V67B plate (Dwg. 6: .1 MFD / 1M / 270K, Swell Trem tab, .047 to V69B).
+            // In the Normal position V67B keeps running: the line is held at B+, the trem goes on.
+            const float oscTarget = (glideActive && settings.glideVibrato) ? 0.0f : 1.0f;
+            oscAmp += (oscTarget - oscAmp) * (oscTarget > oscAmp ? cVibReturn : cOscStop);
+
             const float vibTarget = (settings.vibOn && ! glideActive) ? 1.0f : 0.0f;
             vibAmt += (vibTarget - vibAmt) * (vibTarget > vibAmt ? cVibReturn : cSmooth);
 
@@ -339,7 +349,7 @@ public:
 
             // ---------------- keying: the 8'-4'-2' firing system (neons)
             // Swell Trem and Swell Cancel work on the upper key buss, so only on the keys held on it.
-            tremGain += ((settings.swellTrem ? 1.0f - kTremDepth * (0.5f + 0.5f * vibSin) : 1.0f) - tremGain) * cSmooth;
+            tremGain += ((settings.swellTrem ? 1.0f - kTremDepth * oscAmp * (0.5f + 0.5f * vibSin) : 1.0f) - tremGain) * cSmooth;
             cancelGain += ((settings.swellCancel ? 0.0f : 1.0f) - cancelGain) * cSmooth;
             tickFiringSupply (keyCap);
             const float busGain = tremGain * cancelGain;
@@ -495,6 +505,7 @@ public:
     // --------------------------------------------------------------- test hooks
     float firingLevel (int key) const { return point[key].amp; }
     float glideCents() const { return glideSoft * 100.0f; } // how far the glide has pulled the pitch down
+    float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:
     struct Proj { float sq = 0; float grp[kMaxFluteGroups] {}; };
@@ -873,6 +884,7 @@ private:
 
     float tremGain = 1.0f, cancelGain = 1.0f;
     double vibPhase = 0.0;
+    float oscAmp = 1.0f; // V67B running (1) or stopped by the glide in the Vibrato position (0)
     float vibAmt = 0.0f, glideAmt = 0.0f, glideDrive = 0.0f, glideSoft = 0.0f;
     bool glideSwitch = false;
 
@@ -894,7 +906,7 @@ private:
     float expression = 1.0f, expressionTarget = 1.0f;
 
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;
-    float cVibReturn = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cGlideSoft = 0, cPedAtk = 0, cPedRel = 0;
+    float cVibReturn = 0, cOscStop = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cGlideSoft = 0, cPedAtk = 0, cPedRel = 0;
     float cSusDecay = 0, cPedSusDecay = 0;
 };
 } // namespace lowrey

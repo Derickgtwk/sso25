@@ -1,9 +1,13 @@
 // Offline test of the Lowrey engine (no JUCE needed):
-//   g++ -O2 -std=c++17 -I../Source tests/EngineTest.cpp -o engine_test && ./engine_test out_dir
+//   g++ -O2 -std=c++17 -pthread -ISource tests/EngineTest.cpp -o engine_test && ./engine_test out_dir
 // Checks tuning, octave locking, foldback and the cost of full polyphony, then renders demo WAVs.
 
 #include "dsp/LowreyEngine.h"
 #include "leslie/LeslieEngine.h"
+#include "UiNoteQueue.h"
+#include <atomic>
+#include <random>
+#include <thread>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -296,6 +300,21 @@ int main (int argc, char** argv)
             CHECK (early > 80.0f, "auto glide drops at once");
             CHECK (tau > 30.0f && tau < 44.0f, "auto glide starts returning at once (10 MFD x 34.5K = 0.35 s)");
             CHECK (late < 5.0f, "auto glide is back in tune with the switch still held");
+        }
+        {   // Glide in the Vibrato position stops V67B, which also feeds the Swell Trem (Dwg. 6, p. 315)
+            auto e = make (true, false);
+            Settings s; s.vibOn = true; s.swellTrem = true; s.glideVibrato = true; e->setSettings (s);
+            e->setGlideSwitch (true); run (*e, 0.15);
+            const float held = e->vibOscAmp();
+            e->setGlideSwitch (false); run (*e, 1.5);
+            const float back = e->vibOscAmp();
+            s.glideVibrato = false; e->setSettings (s);
+            e->setGlideSwitch (true); run (*e, 0.15);
+            const float normal = e->vibOscAmp();
+            std::printf ("info: vibrato oscillator: %.3f with glide (Vibrato), %.3f 1.5 s after, %.3f with glide (Normal)\n", held, back, normal);
+            CHECK (held < 0.01f, "glide in the Vibrato position stops the vibrato oscillator (and the Swell Trem)");
+            CHECK (back > 0.95f, "the vibrato oscillator comes back after the glide");
+            CHECK (normal > 0.99f, "glide in the Normal position leaves the vibrato oscillator running");
         }
     }
 
@@ -1035,6 +1054,118 @@ int main (int argc, char** argv)
                 writeWavStereo (outDir + (mode == 0 ? "/stop_antes_rapido_lento_rapido.wav" : "/stop_depois_rapido_parado_rapido.wav"), l, r);
             }
         }
+    }
+
+
+    // ------------------------------------------------ editor note queue (standalone computer keyboard)
+    {
+        std::printf ("\n-- editor note queue\n");
+        // order kept
+        {
+            UiNoteQueue q; std::vector<int> got;
+            q.push (0, 10, true); q.push (0, 10, false); q.push (2, 5, true);
+            q.drain ([&] (int d, int k) { got.push_back (d * 1000 + k); }, [&] (int d, int k) { got.push_back (-(d * 1000 + k)); });
+            CHECK (got == std::vector<int> ({ 10, -10, 2005 }), "events come out in order");
+        }
+        // overflow: far more events than fit while the audio thread is not reading (audio stopped);
+        // until 0.8.4 the ring went round over unread events and could leave a note stuck
+        {
+            UiNoteQueue q; bool held[3][128] {}; int refused = 0;
+            for (int i = 0; i < 1000; ++i) { const int k = 24 + i % 13; if (! q.push (0, k, true)) ++refused; if (! q.push (0, k, false)) ++refused; }
+            q.push (0, 30, true);   // refused too: still full
+            q.drain ([&] (int d, int k) { held[d][k] = true; }, [&] (int d, int k) { held[d][k] = false; });
+            int stuck = 0; for (auto& d : held) for (bool h : d) stuck += h ? 1 : 0;
+            CHECK (refused > 0 && stuck == 0, "full queue: %d events refused, %d notes left sounding (0 expected)", refused, stuck);
+            q.push (0, 40, true); int n = 0;
+            q.drain ([&] (int, int k) { n += k == 40 ? 1 : 100; }, [&] (int, int) { n += 100; });
+            CHECK (n == 1, "after an overflow the queue works again");
+        }
+        static std::atomic<int> refusedPush { 0 };
+        #define CHECK_QUIET(cond) do { if (! (cond)) ++refusedPush; } while (0)
+        // a producer thread playing fast against the audio thread reading in blocks: every key
+        // ends where the producer left it
+        {
+            UiNoteQueue q; std::atomic<bool> done { false }; std::atomic<long> taken { 0 }; bool held[3][128] {}; bool want[3][128] {};
+            std::thread producer ([&]
+            {
+                std::mt19937 rng (5);
+                for (long i = 0; i < 200000; ++i)
+                {
+                    const int d = (int) (rng() % 3), k = (int) (rng() % 61); const bool on = ! want[d][k];
+                    while (i - taken.load() >= (long) UiNoteQueue::kSize) std::this_thread::yield();   // never full: no event may be refused here
+                    CHECK_QUIET (q.push (d, k, on));
+                    want[d][k] = on;
+                }
+                done = true;
+            });
+            auto drain = [&]
+            {
+                long n = 0;
+                q.drain ([&] (int d, int k) { held[d][k] = true; ++n; }, [&] (int d, int k) { held[d][k] = false; ++n; });
+                taken += n;   // after drain has given the slots back
+            };
+            while (! done) { drain(); std::this_thread::yield(); }
+            producer.join(); drain();
+            int wrong = 0; for (int d = 0; d < 3; ++d) for (int k = 0; k < 128; ++k) wrong += held[d][k] != want[d][k] ? 1 : 0;
+            CHECK (wrong == 0 && refusedPush == 0 && taken == 200000, "two threads, 200000 events: %d keys in the wrong state, %d refused, %ld taken", wrong, refusedPush.load(), taken.load());
+        }
+    }
+
+    // ------------------------------------------------ sample rates and block sizes
+    // The whole chain (organ, tube stages, Leslie) at the rates hosts use, oversampling off and at
+    // 16x, rendered in blocks of 512, of 1 sample and of random sizes: the output must be the same
+    // sample for sample whatever the blocks, finite, and at the same level at every rate.
+    {
+        std::printf ("\n-- sample rates and block sizes\n");
+        struct Rig { Engine e; tube::TubeAmp t; leslie::LeslieEngine l; };
+        auto render = [] (double sr, int os, int block, unsigned seed, std::vector<float>& outL)
+        {
+            auto g = std::make_unique<Rig>();
+            g->e.prepare (sr); g->t.setOversampling (os); g->t.setDriveDb (24.0f); g->t.prepare (sr);
+            g->l.setInternal (true); g->l.setFast (true); g->l.prepare (sr);
+            Settings s; for (auto& v : s.voice) v = 1.0f;
+            s.vibOn = s.sustOn = s.aocOn = s.pedBourdon = s.pedStringBass = true; s.driveDb = 24.0f;
+            g->e.setSettings (s);
+            const long n = (long) (1.0 * sr), on = (long) (0.05 * sr), off = (long) (0.6 * sr);
+            std::vector<float> m (4096), r ((size_t) n); outL.assign ((size_t) n, 0.0f);
+            std::mt19937 rng (seed); long pos = 0;
+            while (pos < n)
+            {
+                if (pos == on || pos == off)
+                {
+                    for (int k : { 0, 12, 19, 24, 28, 31, 36, 48 }) { if (pos == on) g->e.noteOn (0, k); else g->e.noteOff (0, k); }
+                    if (pos == on) { g->e.noteOn (1, 12); g->e.noteOn (2, 0); } else { g->e.noteOff (1, 12); g->e.noteOff (2, 0); }
+                }
+                long end = std::min (n, pos + (block > 0 ? block : 1 + (long) (rng() % 2048)));
+                if (pos < on && end > on) end = on;
+                if (pos < off && end > off) end = off;
+                const int k = (int) (end - pos);
+                g->e.render (m.data(), k, g->t);
+                g->l.process (m.data(), outL.data() + pos, r.data() + pos, k);
+                pos = end;
+            }
+        };
+        double refRms = 0.0;
+        const double rates[] = { 48000.0, 44100.0, 88200.0, 96000.0, 192000.0 };
+        for (int os : { 1, 16 })
+            for (double sr : rates)
+            {
+                if (os == 16 && sr != 48000.0 && sr != 192000.0) continue;
+                std::vector<float> a, b, c;
+                render (sr, os, 512, 1, a); render (sr, os, 1, 1, b); render (sr, os, 0, 7, c);
+                bool finite = true; float diff = 0.0f; double e = 0.0; long ne = 0;
+                for (size_t i = 0; i < a.size(); ++i)
+                {
+                    finite = finite && std::isfinite (a[i]) && std::isfinite (b[i]) && std::isfinite (c[i]);
+                    diff = std::max ({ diff, std::fabs (a[i] - b[i]), std::fabs (a[i] - c[i]) });
+                    if (i > (size_t) (0.15 * sr) && i < (size_t) (0.55 * sr)) { e += (double) a[i] * a[i]; ++ne; }
+                }
+                const double rms = 10.0 * std::log10 (e / (double) ne + 1e-30);
+                if (refRms == 0.0) refRms = rms;
+                CHECK (finite && diff == 0.0f && std::fabs (rms - refRms) < 0.5,
+                       "%.1f kHz, oversampling %dx: blocks of 512 / 1 / random give the same samples (max diff %.1e), level %+.2f dB against 48 kHz",
+                       sr / 1000.0, os, (double) diff, rms - refRms);
+            }
     }
 
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", failures, failures == 1 ? "" : "s");
