@@ -40,12 +40,15 @@ Fixes for problems reported with 0.8.2:
 
 - **Leslie Internal now has a new speaker sound**, tuned to the organ of "Lucy in the Sky with
   Diamonds" (1967): the long-term spectrum of the isolated organ track was measured and the plugin's
-  8" rotor speaker and 10" stationary speaker were fitted to it. The 8" is more open and present
-  (about +9 dB around 3 kHz, less of the boxy 400-700 Hz), its treble now stops more sharply above
-  5-6 kHz, and the 10" is a little quieter and darker. The rotation (slow, stop, fast, Doppler,
-  tremolo) is unchanged, and so are Leslie External and Line, sample for sample.
-- **Projects and presets that use Leslie Internal will sound brighter than before.** The level stays
-  about the same on full registrations; single lines can come out about 1.5-2 dB quieter.
+  8" rotor speaker and 10" stationary speaker were fitted to it, band by band, until the plugin
+  playing the record's own line matched the record within about 2 dB from 300 Hz to 10 kHz. The
+  speaker now has a strong resonance around 2.5 kHz (about +18 dB), a hollow around 800 Hz and
+  little bass (the 8" barely plays below 250 Hz, the 10" is 12 dB quieter), and its treble falls
+  steeply above 8 kHz. The rotation (slow, stop, fast, Doppler, tremolo) is unchanged, and so are
+  Leslie External and Line, sample for sample.
+- **Projects and presets that use Leslie Internal will sound brighter and thinner than before.** The
+  level stays about the same on full registrations; single lines can come out about 2 dB quieter, and
+  the pedal is much softer through Leslie Internal (use External or Line for full bass).
 
 ## Downloads
 
