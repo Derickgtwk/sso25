@@ -21,6 +21,10 @@ Fixes for problems reported with 0.8.2:
 - **Linux, VST3 and CLAP:** the panel did not sit at the top left corner of the DAW's plugin window. It
   could be pushed far into it, mostly out of sight, with the resize corner out of reach. It now fills
   the window from its top left corner.
+- **Standalone: no stuck note from the computer keyboard.** Notes played on the computer keyboard
+  while the audio was stopped could leave one note sounding once the audio came back. They now wait
+  in a queue that never overwrites what it has not played yet, and if it ever fills up, the notes
+  played from the computer keyboard are released.
 
 ## New: Leslie speed with three positions
 

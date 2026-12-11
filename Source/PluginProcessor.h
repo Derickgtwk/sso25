@@ -6,6 +6,7 @@
 #include <vector>
 #include "TabDefs.h"
 #include "FxpFile.h"
+#include "UiNoteQueue.h"
 #include "UserSettings.h"
 #include "dsp/LowreyEngine.h"
 #include "leslie/LeslieEngine.h"
@@ -206,11 +207,8 @@ private:
     std::array<std::atomic<yup::uint32>, kMaxLearnParams / 32> learnedMoved {};
     std::array<double, kMaxLearnParams> learnGestureUntil {};
 
-    // notes from the editor: a small lock-free ring, read on the audio thread
-    static constexpr int kUiNotes = 256;
-    std::array<std::atomic<int>, kUiNotes> uiNotes;
-    std::atomic<int> uiNoteWrite { 0 };
-    int uiNoteRead = 0;
+    // notes from the editor: a lock-free single-producer queue, read on the audio thread
+    lowrey::UiNoteQueue uiNotes;
 
     float ccExpression = 1.0f;
     bool ccGlide = false;
