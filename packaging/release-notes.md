@@ -46,6 +46,10 @@ Fixes for problems reported with 0.8.2:
   tremolo) is unchanged, and so are Leslie External and Line, sample for sample.
 - **Projects and presets that use Leslie Internal will sound brighter than before.** The level stays
   about the same on full registrations; single lines can come out about 1.5-2 dB quieter.
+- **The old speaker is still there, as "Jensen legacy".** Right-click the panel or the wood and open
+  **Leslie speaker** to choose **Lucy** (the default) or **Jensen legacy** (the darker sound of the
+  earlier versions, unchanged). The choice is saved with the project and in presets; projects and
+  presets saved without it open with Lucy.
 
 ## Downloads
 

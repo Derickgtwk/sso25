@@ -1172,6 +1172,16 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         powMenu.item (label, true, pow == i, [this, i] { proc.setPowerTube (i); });
     }
     m.addSub (yup::String ("Power tubes: ") + TubeAmp::powerTubeName (pow), powMenu);
+
+    // the speaker response of Leslie Internal (owner, 2026-12-11): Lucy (PR #76, default) or the
+    // Festival curves from before it, named "Jensen legacy"
+    using lowrey::leslie::Speakers;
+    const int spk = proc.getLeslieSpeaker();
+    auto spkMenu = m.sub();
+    spkMenu.header ("Leslie Internal only. Saved in presets");
+    spkMenu.item ("Lucy  (default, brighter)", true, spk == Speakers::Lucy, [this] { proc.setLeslieSpeaker (Speakers::Lucy); });
+    spkMenu.item ("Jensen legacy  (darker, the sound before 0.8.4)", true, spk == Speakers::Festival, [this] { proc.setLeslieSpeaker (Speakers::Festival); });
+    m.addSub (yup::String ("Leslie speaker: ") + LowreyAudioProcessor::speakerName (spk), spkMenu);
     showMenu (m);
 }
 

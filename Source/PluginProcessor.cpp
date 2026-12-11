@@ -267,6 +267,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     linePedal.assign (mono.size(), 0.0f);
     leslie.setInternal (leslieMode() == kLeslieInternal);
     leslie.setSpeed (leslieSpeed());
+    leslie.setSpeakerVoicing (leslieSpeaker.load());
     leslie.prepare (spec.sampleRate);
     Settings s; buildSettings (s); engine.setSettings (s);
 }
@@ -469,6 +470,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     const bool line = mode == kLeslieLine;
     leslie.setInternal (mode == kLeslieInternal);
     leslie.setSpeed (leslieSpeed());
+    leslie.setSpeakerVoicing (leslieSpeaker.load());   // new coefficients only when it changed
 
     const int layout = on (ap.midiLayout) ? 1 : 0;
     if (layout != lastMidiLayout) { if (lastMidiLayout >= 0) engine.allNotesOff(); lastMidiLayout = layout; }
@@ -592,6 +594,7 @@ LowreyAudioProcessor::Registration LowreyAudioProcessor::captureRegistration() c
         if (auto* p = param (id)) r[id] = p->getValue();
     r[kPresetPreampTube] = (float) getPreampTube();
     r[kPresetPowerTube] = (float) getPowerTube();
+    r[kPresetSpeaker] = (float) getLeslieSpeaker();
     if (auto* p = param (kParamMidiLayout)) r[kParamMidiLayout] = p->getValue();
     return r;
 }
@@ -613,6 +616,8 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     };
     setPreampTube (index (kPresetPreampTube));
     setPowerTube (index (kPresetPowerTube));
+    if (const auto it = values.find (kPresetSpeaker); it != values.end()) setLeslieSpeaker ((int) std::lround (it->second));
+    else setLeslieSpeaker (kDefaultSpeaker);   // none: Lucy
     if (const auto it = values.find (kParamMidiLayout); it != values.end())   // none: as it is
         setPlain (kParamMidiLayout, it->second);
 }
@@ -637,7 +642,8 @@ bool LowreyAudioProcessor::isPresetModified() const
         const auto it = current.values.find (id);
         const auto* p = param (id);
         const float was = it != current.values.end() ? it->second
-                        : (id == kParamMidiLayout ? v : (p != nullptr ? p->getDefaultValue() : 0.0f));
+                        : (id == kParamMidiLayout ? v : id == kPresetSpeaker ? (float) kDefaultSpeaker
+                                                      : (p != nullptr ? p->getDefaultValue() : 0.0f));
         if (std::abs (was - v) > 1.0e-4f) return true;
     }
     return false;
@@ -800,6 +806,7 @@ bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Re
     const auto pre = xml->getStringAttribute (kPresetPreampTube), pow = xml->getStringAttribute (kPresetPowerTube);
     if (const int i = TubeAmp::preampTubeIndex (pre.toRawUTF8()); i >= 0) out[kPresetPreampTube] = (float) i;   // removed: the closest
     if (const int i = TubeAmp::powerTubeIndex (pow.toRawUTF8()); i >= 0) out[kPresetPowerTube] = (float) i;   // removed: the 7591
+    if (const int i = speakerIndex (xml->getStringAttribute (kPresetSpeaker)); i >= 0) out[kPresetSpeaker] = (float) i;   // none: Lucy
     return true;
 }
 
@@ -827,9 +834,10 @@ bool LowreyAudioProcessor::savePresetFile (const yup::File& target, yup::String&
     xml.setAttribute ("format", 1);
     xml.setAttribute (kPresetPreampTube, lowrey::tube::TubeAmp::preampTubeName (getPreampTube()));
     xml.setAttribute (kPresetPowerTube, lowrey::tube::TubeAmp::powerTubeName (getPowerTube()));
+    xml.setAttribute (kPresetSpeaker, speakerName (getLeslieSpeaker()));
     for (auto& [id, v] : captureRegistration())
     {
-        if (id == kPresetPreampTube || id == kPresetPowerTube) continue;   // by name, above
+        if (id == kPresetPreampTube || id == kPresetPowerTube || id == kPresetSpeaker) continue;   // by name, above
         auto* e = xml.createNewChildElement ("PARAM");
         e->setAttribute ("id", id);
         e->setAttribute ("value", (double) v);
@@ -897,10 +905,12 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
         using lowrey::tube::TubeAmp;
         if (id == kPresetPreampTube) e->setAttribute ("name", TubeAmp::preampTubeName ((int) std::lround (v)));
         if (id == kPresetPowerTube)  e->setAttribute ("name", TubeAmp::powerTubeName ((int) std::lround (v)));
+        if (id == kPresetSpeaker)    e->setAttribute ("name", speakerName ((int) std::lround (v)));
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
     state.setAttribute ("preampTube", lowrey::tube::TubeAmp::preampTubeName (preampTube.load()));
     state.setAttribute ("powerTube", lowrey::tube::TubeAmp::powerTubeName (powerTube.load()));
+    state.setAttribute (kPresetSpeaker, speakerName (leslieSpeaker.load()));
 
     auto* map = state.createNewChildElement ("MidiMap");
     for (int key : getMidiKeys())
@@ -974,6 +984,11 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         setPreampTube (a);
         setPowerTube (b);
     }
+    // the Leslie Internal speaker by name; a project without it (saved before 2026-12-11) gets Lucy
+    {
+        const int i = speakerIndex (state->getStringAttribute (kPresetSpeaker));
+        setLeslieSpeaker (i >= 0 ? i : kDefaultSpeaker);
+    }
 
     if (auto* pr = state->getChildByName ("CurrentPreset"))
     {
@@ -998,6 +1013,11 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
                                                            : yup::String (isPre ? oldPre[old] : oldPow[old]);
                 const int i = isPre ? TubeAmp::preampTubeIndex (name.toRawUTF8()) : TubeAmp::powerTubeIndex (name.toRawUTF8());
                 current.values[id] = (float) yup::jmax (0, i);
+            }
+            if (id == kPresetSpeaker)
+            {
+                const int i = speakerIndex (e->getStringAttribute ("name"));
+                current.values[id] = (float) (i >= 0 ? i : kDefaultSpeaker);
             }
         }
         // 1.0.0 kept the preset's tabs as attributes of CurrentPreset
