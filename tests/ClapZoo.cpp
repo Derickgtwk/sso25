@@ -209,7 +209,10 @@ struct Stream
 {
     std::vector<uint8_t> d; size_t pos = 0;
     clap_ostream os { this, [] (const clap_ostream* s, const void* buf, uint64_t n) -> int64_t { auto* x = (Stream*) s->ctx; x->d.insert (x->d.end(), (const uint8_t*) buf, (const uint8_t*) buf + n); return (int64_t) n; } };
-    clap_istream is { this, [] (const clap_istream* s, void* buf, uint64_t n) -> int64_t { auto* x = (Stream*) s->ctx; n = std::min<uint64_t> (n, x->d.size() - x->pos); memcpy (buf, x->d.data() + x->pos, n); x->pos += n; return (int64_t) n; } };
+    clap_istream is { this, [] (const clap_istream* s, void* buf, uint64_t n) -> int64_t { auto* x = (Stream*) s->ctx; n = std::min<uint64_t> (n, x->d.size() - x->pos); if (n) memcpy (buf, x->d.data() + x->pos, n); x->pos += n; return (int64_t) n; } };
+    // the streams point at the Stream they belong to (a copied Stream must not read the original)
+    const clap_ostream* out() { os.ctx = this; return &os; }
+    const clap_istream* in() { is.ctx = this; return &is; }
 };
 
 // starts the audio thread's work as a CLAP host does: activate on the main thread, then
@@ -262,8 +265,8 @@ static bool hostThreaded()
     timed ([&] {
         switch (r() % 5)
         {
-            case 0: { Stream s; in.state->save (in.p, &s.os); if (saved.size() < 6) saved.push_back (s); break; }
-            case 1: if (! saved.empty()) { auto s = saved[r() % saved.size()]; s.pos = 0; in.state->load (in.p, &s.is); } break;
+            case 0: { Stream s; in.state->save (in.p, s.out()); if (saved.size() < 6) saved.push_back (s); break; }
+            case 1: if (! saved.empty()) { auto s = saved[r() % saved.size()]; s.pos = 0; in.state->load (in.p, s.in()); } break;
             case 2: for (auto id : in.ids) { double v; in.params->get_value (in.p, id, &v); char t[256]; in.params->value_to_text (in.p, id, v, t, sizeof t); } break;
             case 3: for (uint32_t i = 0; i < in.params->count (in.p); ++i) { clap_param_info pi {}; in.params->get_info (in.p, i, &pi); } break;
             case 4: pumpUi ({ &in }, 1); break;
@@ -316,7 +319,7 @@ static bool hostParallel()
                                   in.p->stop_processing (in.p); });
     Rng r (4);
     std::vector<Inst*> all; for (auto& i : ins) all.push_back (&i);
-    timed ([&] { Stream s; auto& a = ins[r() % N]; a.state->save (a.p, &s.os); auto& c = ins[r() % N]; c.state->load (c.p, &s.is); pumpUi (all, 1); });
+    timed ([&] { Stream s; auto& a = ins[r() % N]; a.state->save (a.p, s.out()); auto& c = ins[r() % N]; c.state->load (c.p, s.in()); pumpUi (all, 1); });
     stop = true; for (auto& t : ts) t.join();
     for (auto& i : ins) { i.p->deactivate (i.p); i.close(); }
     if (bad) fail (H, "non-finite or exploding output");
@@ -379,7 +382,7 @@ static bool hostBare()
     activate (in);
     bool bad = false;
     std::thread ([&] { tAudioThread = true; in.p->start_processing (in.p); Bufs b; Rng r (8); for (int i = 0; i < 500; ++i) { playBlock (in, b, r, 256); if (! b.finite (256)) bad = true; } in.p->stop_processing (in.p); }).join();
-    Stream s; in.state->save (in.p, &s.os); s.pos = 0; in.state->load (in.p, &s.is);
+    Stream s; in.state->save (in.p, s.out()); s.pos = 0; in.state->load (in.p, s.in());
     pumpUi ({ &in }, 50);
     in.p->deactivate (in.p); in.close();
     gNoExtensions = false;
@@ -462,7 +465,7 @@ static bool hostGui()
             in.gui->show (in.p); pumpUi ({ &in }, 120);
             if (in.gui->can_resize (in.p)) { uint32_t nw = w * 3 / 2, nh = h * 3 / 2; in.gui->adjust_size (in.p, &nw, &nh); in.gui->set_size (in.p, nw, nh); uint32_t z = 0, zz = 0; in.gui->adjust_size (in.p, &z, &zz); }
             in.gui->hide (in.p); pumpUi ({ &in }, 30); in.gui->show (in.p); pumpUi ({ &in }, 60);
-            { Stream s; in.state->save (in.p, &s.os); s.pos = 0; in.state->load (in.p, &s.is); }
+            { Stream s; in.state->save (in.p, s.out()); s.pos = 0; in.state->load (in.p, s.in()); }
             pumpUi ({ &in }, 60);
             in.gui->hide (in.p); in.gui->destroy (in.p);   // the plugin lets go first, then the host's window goes
         }

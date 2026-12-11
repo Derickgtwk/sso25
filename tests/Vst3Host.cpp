@@ -214,7 +214,7 @@ struct Changes : IParameterChanges
 struct Stream : IBStream
 {
     std::vector<char> d; int64 pos = 0;
-    tresult PLUGIN_API read (void* b, int32 n, int32* r) override { n = (int32) std::min<int64> (n, (int64) d.size() - pos); memcpy (b, d.data() + pos, (size_t) n); pos += n; if (r) *r = n; return kResultOk; }
+    tresult PLUGIN_API read (void* b, int32 n, int32* r) override { n = (int32) std::max<int64> (0, std::min<int64> (n, (int64) d.size() - pos)); if (n > 0) memcpy (b, d.data() + pos, (size_t) n); pos += n; if (r) *r = n; return kResultOk; }
     tresult PLUGIN_API write (void* b, int32 n, int32* w) override { if (pos + n > (int64) d.size()) d.resize ((size_t) (pos + n)); memcpy (d.data() + pos, b, (size_t) n); pos += n; if (w) *w = n; return kResultOk; }
     tresult PLUGIN_API seek (int64 p, int32 mode, int64* r) override { pos = mode == kIBSeekSet ? p : mode == kIBSeekCur ? pos + p : (int64) d.size() + p; if (r) *r = pos; return kResultOk; }
     tresult PLUGIN_API tell (int64* p) override { *p = pos; return kResultOk; }
