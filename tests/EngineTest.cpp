@@ -864,17 +864,18 @@ int main (int argc, char** argv)
             CHECK (d12k < -15.0, "C8R top: 12 kHz at %+.1f dB", d12k);
             CHECK (std::abs (d250) < 3.0, "woofer mid-bass: 250 Hz at %+.1f dB", d250);
 
-            // the default since 2026-12-11, Lucy: an open 8" (presence over the mids even after the
-            // drum), the 10" 4 dB down, the same steep top
+            // the default since 2026-12-11, Lucy (refit to the record the same day): a strong resonance
+            // over the mids, little bass (the rotor cut under 250 Hz, the 10" 12 dB down), a steep top
             voicing = leslie::Speakers::Lucy;
             const double e33 = levelDb (32.7), e90 = levelDb (90), e250 = levelDb (250), e1k = levelDb (1000), e3k = levelDb (3000), e12k = levelDb (12000);
             rs.setSpeakerVoicing (leslie::Speakers::Lucy);
             std::printf ("      Lucy curve:    33 Hz %+.1f  90 Hz %+.1f  250 Hz %+.1f  1 kHz %+.1f  3 kHz %+.1f  12 kHz %+.1f dB\n", e33, e90, e250, e1k, e3k, e12k);
             CHECK (e33 < -12.0, "Lucy: pedal C 32.7 Hz at %+.1f dB", e33);
-            CHECK (e90 > -9.0 && e90 < 0.0, "Lucy: 10\" 4 dB down still holds 90 Hz: %+.1f dB", e90);
-            CHECK (e3k > e1k + 3.0 && e3k < e1k + 12.0, "Lucy: 3 kHz %+.1f dB over 1 kHz (cone presence through the window)", e3k - e1k);
+            CHECK (e90 > -26.0 && e90 < -12.0, "Lucy: little bass, 90 Hz at %+.1f dB", e90);
+            CHECK (e3k > e1k + 10.0 && e3k < e1k + 20.0, "Lucy: 3 kHz %+.1f dB over 1 kHz (the resonance through the window)", e3k - e1k);
             CHECK (e12k < -15.0, "Lucy: C8R top, 12 kHz at %+.1f dB", e12k);
-            CHECK (e250 > -8.0 && e250 < 0.0, "Lucy: 250 Hz at %+.1f dB", e250);
+            CHECK (e250 > -26.0 && e250 < -12.0, "Lucy: little bass, 250 Hz at %+.1f dB", e250);
+            CHECK (e3k > e250 + 20.0, "Lucy: 3 kHz %+.1f dB over 250 Hz (the record's harmonics over its fundamentals)", e3k - e250);
         }
 
         // Doppler on the fast rotor: the pitch of 3 kHz moves about +-30 cents on the direct path;
