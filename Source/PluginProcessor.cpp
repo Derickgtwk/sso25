@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include <cstring>
 #include "PluginEditor.h"
+#include "DiagLog.h"
 
 using namespace lowrey;
 
@@ -187,6 +188,16 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     refreshPresetList();
     jassert (getNumParams() <= kMaxLearnParams);
     startTimerHz (30);
+
+    const char* format = "(no wrapper)";
+    switch (getWrapperType())
+    {
+        case yup::AudioPluginWrapperType::vst3:       format = "VST3"; break;
+        case yup::AudioPluginWrapperType::clap:       format = "CLAP"; break;
+        case yup::AudioPluginWrapperType::standalone: format = "Standalone"; break;
+        default: break;
+    }
+    lowrey::diagLogStart (YupPlugin_Version, format);
 }
 
 LowreyAudioProcessor::~LowreyAudioProcessor()
@@ -200,6 +211,12 @@ LowreyAudioProcessor::~LowreyAudioProcessor()
 
 void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 {
+    if (spec.sampleRate != loggedSampleRate || spec.maxBlockSize != loggedBlockSize)
+    {
+        loggedSampleRate = spec.sampleRate;
+        loggedBlockSize = spec.maxBlockSize;
+        lowrey::diagLog ("prepare: %.0f Hz, up to %d samples per block", (double) spec.sampleRate, spec.maxBlockSize);
+    }
     // A host that activates the plugin before telling it the sample rate (or tells it 0, or
     // nonsense) gets silence until it prepares it properly: the filters and the Leslie's delay
     // lines computed for such a rate read outside their memory and crashed the DAW.
