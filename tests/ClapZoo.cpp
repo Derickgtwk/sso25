@@ -1,0 +1,690 @@
+// A zoo of generated CLAP hosts: SSO-25.clap driven from several threads at once, with many
+// instances, the plugin window coming and going, host extensions present or missing, and the CLAP
+// thread rules checked on every call the plugin makes back into the host. ClapHost hostfuzz covers
+// rates, ports, events and bad states one call at a time; this covers calls that overlap.
+//
+//   ClapZoo <path of SSO-25.clap> list | all [secs] | <host> [secs]
+//
+// A host prints "PASS <host>" or "FAIL <host>: why". Hosts marked "(invalid)" break the CLAP rules
+// on purpose: a failure there is the host's fault, but tells how forgiving the plugin is.
+#include <clap/clap.h>
+#ifdef _WIN32
+ #define NOMINMAX
+ #include <windows.h>
+ static void* dlopen (const char* p, int) { return (void*) LoadLibraryA (p); }
+ static void* dlsym (void* h, const char* n) { return (void*) GetProcAddress ((HMODULE) h, n); }
+ #define RTLD_NOW 0
+#else
+ #include <dlfcn.h>
+ #include <sys/wait.h>
+ #include <X11/Xlib.h>
+#endif
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <random>
+#include <string>
+#include <thread>
+#include <vector>
+#include <algorithm>
+
+using Clock = std::chrono::steady_clock;
+static double ms (Clock::time_point a, Clock::time_point b) { return std::chrono::duration<double, std::milli> (b - a).count(); }
+static double gSecs = 3.0;
+static std::atomic<int> gFailures { 0 };
+static void fail (const char* host, const std::string& why) { ++gFailures; printf ("  FAIL in %s: %s\n", host, why.c_str()); fflush (stdout); }
+
+// ------------------------------------------------------------------------------ the host side
+
+static std::thread::id gMainThread = std::this_thread::get_id();
+static thread_local bool tAudioThread = false;
+static std::atomic<int> gWrongThread { 0 }, gCallbacks { 0 };
+static std::atomic<bool> gNoExtensions { false };   // a bare host: every host extension missing
+static std::mutex gLogLock;
+static void wrongThread (const char* what, const char* where)
+{
+    ++gWrongThread;
+    std::lock_guard<std::mutex> l (gLogLock);
+    printf ("  HOST CHECK: plugin called %s from %s\n", what, where); fflush (stdout);
+}
+static bool onMain() { return std::this_thread::get_id() == gMainThread; }
+static void mainOnly (const char* what) { if (! onMain()) wrongThread (what, tAudioThread ? "the audio thread" : "a non-main thread"); }
+
+struct HostState { std::atomic<bool> callbackRequested { false }, restartRequested { false }; std::atomic<int> rescans { 0 }; };
+
+static clap_host_thread_check threadCheck { [] (const clap_host*) { return onMain(); }, [] (const clap_host*) { return tAudioThread; } };
+static clap_host_params hostParams {
+    [] (const clap_host*, clap_param_rescan_flags) { mainOnly ("params.rescan"); },
+    [] (const clap_host*, clap_id, clap_param_clear_flags) { mainOnly ("params.clear"); },
+    [] (const clap_host*) { /* request_flush: any thread */ } };
+static clap_host_state hostStateExt { [] (const clap_host*) { mainOnly ("state.mark_dirty"); } };
+static clap_host_latency hostLatency { [] (const clap_host*) { mainOnly ("latency.changed"); } };
+static clap_host_audio_ports hostPorts { [] (const clap_host*, uint32_t) { mainOnly ("audio_ports.is_rescan_flag_supported"); return true; },
+                                         [] (const clap_host*, uint32_t) { mainOnly ("audio_ports.rescan"); } };
+static clap_host_note_ports hostNotePorts { [] (const clap_host*) { mainOnly ("note_ports.supported_dialects"); return (uint32_t) (CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI); },
+                                            [] (const clap_host*, uint32_t) { mainOnly ("note_ports.rescan"); } };
+// Timers belong to the instance that registered them (as in Bitwig, Reaper, Ardour): the host
+// calls that instance's on_timer, and forgets its timers when the instance is destroyed.
+struct Timer { clap_id id; uint32_t period; Clock::time_point next; void* owner; };
+static std::vector<Timer> gTimers; static clap_id gNextTimer = 1;
+static std::atomic<int> gTimerCalls { 0 }, gUnknownTimers { 0 };
+static clap_host_timer_support hostTimers {
+    [] (const clap_host* h, uint32_t period, clap_id* id) { mainOnly ("timer_support.register_timer"); *id = gNextTimer++; gTimers.push_back ({ *id, period, Clock::now(), h->host_data }); return true; },
+    [] (const clap_host* h, clap_id id) {
+        mainOnly ("timer_support.unregister_timer");
+        const auto n = gTimers.size();
+        gTimers.erase (std::remove_if (gTimers.begin(), gTimers.end(), [&] (const Timer& t) { return t.id == id && t.owner == h->host_data; }), gTimers.end());
+        if (gTimers.size() == n) { ++gUnknownTimers; printf ("  HOST CHECK: plugin unregistered timer %u it does not own\n", (unsigned) id); }
+        return gTimers.size() != n; } };
+#ifndef _WIN32
+static clap_host_posix_fd_support hostFd {
+    [] (const clap_host*, int, clap_posix_fd_flags_t) { mainOnly ("posix_fd.register_fd"); return true; },
+    [] (const clap_host*, int, clap_posix_fd_flags_t) { mainOnly ("posix_fd.modify_fd"); return true; },
+    [] (const clap_host*, int) { mainOnly ("posix_fd.unregister_fd"); return true; } };
+#endif
+static clap_host_gui hostGuiExt {
+    [] (const clap_host*) { mainOnly ("gui.resize_hints_changed"); },
+    [] (const clap_host*, uint32_t, uint32_t) { mainOnly ("gui.request_resize"); return true; },
+    [] (const clap_host*) { mainOnly ("gui.request_show"); return true; },
+    [] (const clap_host*) { mainOnly ("gui.request_hide"); return true; },
+    [] (const clap_host*, bool) { mainOnly ("gui.closed"); } };
+
+static const void* hostExt (const clap_host*, const char* id)
+{
+    if (gNoExtensions) return nullptr;
+    if (! strcmp (id, CLAP_EXT_THREAD_CHECK)) return &threadCheck;
+    if (! strcmp (id, CLAP_EXT_PARAMS)) return &hostParams;
+    if (! strcmp (id, CLAP_EXT_STATE)) return &hostStateExt;
+    if (! strcmp (id, CLAP_EXT_LATENCY)) return &hostLatency;
+    if (! strcmp (id, CLAP_EXT_AUDIO_PORTS)) return &hostPorts;
+    if (! strcmp (id, CLAP_EXT_NOTE_PORTS)) return &hostNotePorts;
+    if (! strcmp (id, CLAP_EXT_TIMER_SUPPORT)) return &hostTimers;
+    if (! strcmp (id, CLAP_EXT_GUI)) return &hostGuiExt;
+#ifndef _WIN32
+    if (! strcmp (id, CLAP_EXT_POSIX_FD_SUPPORT)) return &hostFd;
+#endif
+    return nullptr;
+}
+
+struct Inst;
+static const clap_plugin_factory* gFactory = nullptr;
+static const char* gPluginId = nullptr;
+
+struct Inst
+{
+    clap_host host {};
+    HostState hs;
+    const clap_plugin* p = nullptr;
+    const clap_plugin_params* params = nullptr;
+    const clap_plugin_state* state = nullptr;
+    const clap_plugin_gui* gui = nullptr;
+    std::vector<clap_id> ids;
+    bool open()
+    {
+        host = { CLAP_VERSION, this, "zoo", "test", "", "1", hostExt,
+                 [] (const clap_host* h) { ((Inst*) h->host_data)->hs.restartRequested = true; },
+                 [] (const clap_host*) {},
+                 [] (const clap_host* h) { ((Inst*) h->host_data)->hs.callbackRequested = true; } };
+        p = gFactory->create_plugin (gFactory, &host, gPluginId);
+        if (! p || ! p->init (p)) { printf ("create/init failed\n"); return false; }
+        params = (const clap_plugin_params*) p->get_extension (p, CLAP_EXT_PARAMS);
+        state = (const clap_plugin_state*) p->get_extension (p, CLAP_EXT_STATE);
+        gui = (const clap_plugin_gui*) p->get_extension (p, CLAP_EXT_GUI);
+        if (params) for (uint32_t i = 0; i < params->count (p); ++i) { clap_param_info in {}; params->get_info (p, i, &in); ids.push_back (in.id); }
+        return true;
+    }
+    // the host forgets the timers of an instance it destroys
+    void close() { if (p) { p->destroy (p); p = nullptr; gTimers.erase (std::remove_if (gTimers.begin(), gTimers.end(), [this] (const Timer& t) { return t.owner == this; }), gTimers.end()); } }
+    int timers() const { return (int) std::count_if (gTimers.begin(), gTimers.end(), [this] (const Timer& t) { return t.owner == this; }); }
+    // what a CLAP host's main loop does: run requested callbacks and timers
+    void service() { if (hs.callbackRequested.exchange (false)) { ++gCallbacks; p->on_main_thread (p); } }
+};
+
+static void pumpTimers()
+{
+    const auto now = Clock::now();
+    for (auto t : std::vector<Timer> (gTimers))
+        if (now >= t.next)
+        {
+            for (auto& x : gTimers) if (x.id == t.id) x.next = now + std::chrono::milliseconds (t.period);
+            auto* in = (Inst*) t.owner;
+            if (auto* ts = (const clap_plugin_timer_support*) in->p->get_extension (in->p, CLAP_EXT_TIMER_SUPPORT)) { ++gTimerCalls; ts->on_timer (in->p, t.id); }
+        }
+}
+
+// ------------------------------------------------------------------------------ events and audio
+
+struct EvList
+{
+    std::vector<std::vector<uint8_t>> ev;
+    clap_input_events in { this, [] (const clap_input_events* l) { return (uint32_t) ((EvList*) l->ctx)->ev.size(); },
+                                 [] (const clap_input_events* l, uint32_t i) { return (const clap_event_header*) ((EvList*) l->ctx)->ev[i].data(); } };
+    template <class T> void add (const T& e) { std::vector<uint8_t> b (sizeof (T)); memcpy (b.data(), &e, sizeof (T)); ev.push_back (b); }
+    void note (bool on, int ch, int key, uint32_t time = 0, int32_t id = -1)
+    {
+        clap_event_note e {}; e.header = { sizeof e, time, CLAP_CORE_EVENT_SPACE_ID, (uint16_t) (on ? CLAP_EVENT_NOTE_ON : CLAP_EVENT_NOTE_OFF), 0 };
+        e.note_id = id; e.port_index = 0; e.channel = (int16_t) ch; e.key = (int16_t) key; e.velocity = 0.8; add (e);
+    }
+    void param (clap_id id, double v, uint32_t time = 0)
+    { clap_event_param_value e {}; e.header = { sizeof e, time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0 }; e.param_id = id; e.note_id = -1; e.port_index = -1; e.channel = -1; e.key = -1; e.value = v; add (e); }
+    void sort() { std::stable_sort (ev.begin(), ev.end(), [] (auto& a, auto& b) { return ((const clap_event_header*) a.data())->time < ((const clap_event_header*) b.data())->time; }); }
+};
+static bool pushOut (const clap_output_events*, const clap_event_header*) { return true; }
+static clap_output_events outEv { nullptr, pushOut };
+
+struct Bufs
+{
+    std::vector<float> c[6];
+    Bufs() { for (auto& v : c) v.assign (16384, 0.0f); }
+    bool finite (uint32_t n) const { for (auto& v : c) for (uint32_t i = 0; i < n; ++i) if (! std::isfinite (v[i]) || std::fabs (v[i]) > 64.0f) return false; return true; }
+};
+
+static void process (Inst& in, Bufs& b, uint32_t n, EvList* ev = nullptr, uint32_t ports = 3, const clap_event_transport* tr = nullptr)
+{
+    float* ch[3][2]; clap_audio_buffer out[3] {};
+    for (int i = 0; i < 3; ++i) { ch[i][0] = b.c[i * 2].data(); ch[i][1] = b.c[i * 2 + 1].data(); out[i].data32 = ch[i]; out[i].channel_count = 2; }
+    EvList none; if (! ev) ev = &none;
+    clap_process pr {}; pr.steady_time = -1; pr.frames_count = n; pr.transport = tr;
+    pr.audio_outputs = out; pr.audio_outputs_count = ports; pr.in_events = &ev->in; pr.out_events = &outEv;
+    in.p->process (in.p, &pr);
+}
+
+using Rng = std::mt19937;
+static void playBlock (Inst& in, Bufs& b, Rng& r, uint32_t n)
+{
+    EvList ev;
+    if (r() % 8 == 0) { const bool on = r() % 2; for (int k = 0; k < 6; ++k) ev.note (on, (int) (r() % 3), 36 + (int) (r() % 61), (uint32_t) (r() % std::max (1u, n))); }
+    if (r() % 4 == 0 && ! in.ids.empty()) for (int k = 0; k < 4; ++k) ev.param (in.ids[r() % in.ids.size()], (r() % 3) * 0.5, (uint32_t) (r() % std::max (1u, n)));
+    ev.sort();
+    process (in, b, n, &ev);
+}
+
+struct Stream
+{
+    std::vector<uint8_t> d; size_t pos = 0;
+    clap_ostream os { this, [] (const clap_ostream* s, const void* buf, uint64_t n) -> int64_t { auto* x = (Stream*) s->ctx; x->d.insert (x->d.end(), (const uint8_t*) buf, (const uint8_t*) buf + n); return (int64_t) n; } };
+    clap_istream is { this, [] (const clap_istream* s, void* buf, uint64_t n) -> int64_t { auto* x = (Stream*) s->ctx; n = std::min<uint64_t> (n, x->d.size() - x->pos); memcpy (buf, x->d.data() + x->pos, n); x->pos += n; return (int64_t) n; } };
+};
+
+// starts the audio thread's work as a CLAP host does: activate on the main thread, then
+// start_processing on the audio thread
+static bool activate (Inst& in, double sr = 48000.0, uint32_t maxFrames = 1024) { return in.p->activate (in.p, sr, 1, maxFrames); }
+
+static bool timed (std::function<void()> step) { auto t0 = Clock::now(); while (ms (t0, Clock::now()) < gSecs * 1000.0) step(); return true; }
+
+#ifndef _WIN32
+static Display* dpy() { static Display* d = XOpenDisplay (nullptr); return d; }
+static void pumpUi (std::vector<Inst*> ins, double msTotal)
+{
+    auto t0 = Clock::now();
+    do { for (auto* i : ins) i->service(); pumpTimers(); if (dpy()) while (XPending (dpy())) { XEvent e; XNextEvent (dpy(), &e); } std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
+    while (ms (t0, Clock::now()) < msTotal);
+}
+struct Win
+{
+    Window w = 0;
+    Win (uint32_t wd, uint32_t ht) { w = XCreateSimpleWindow (dpy(), DefaultRootWindow (dpy()), 0, 0, std::max (1u, wd), std::max (1u, ht), 0, 0, 0); XMapWindow (dpy(), w); XSync (dpy(), False); }
+    ~Win() { XDestroyWindow (dpy(), w); XSync (dpy(), False); }
+};
+#else
+static void pumpUi (std::vector<Inst*> ins, double msTotal)
+{
+    auto t0 = Clock::now();
+    do { for (auto* i : ins) i->service(); pumpTimers(); MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); } Sleep (5); }
+    while (ms (t0, Clock::now()) < msTotal);
+}
+#endif
+
+// ------------------------------------------------------------------------------ the hosts
+
+// Bitwig / Reaper style: the audio thread plays while the main thread saves and loads the state,
+// reads values and texts, and services callbacks and timers. All of it allowed by CLAP.
+static bool hostThreaded()
+{
+    const char* H = "threaded";
+    Inst in; if (! in.open()) return false;
+    activate (in);
+    std::atomic<bool> stop { false }, bad { false };
+    std::thread audio ([&] {
+        tAudioThread = true;
+        in.p->start_processing (in.p);
+        Bufs b; Rng r (1);
+        while (! stop) { const uint32_t n = 64 + r() % 960; playBlock (in, b, r, n); if (! b.finite (n)) bad = true; }
+        in.p->stop_processing (in.p);
+    });
+    Rng r (2); std::vector<Stream> saved;
+    timed ([&] {
+        switch (r() % 5)
+        {
+            case 0: { Stream s; in.state->save (in.p, &s.os); if (saved.size() < 6) saved.push_back (s); break; }
+            case 1: if (! saved.empty()) { auto s = saved[r() % saved.size()]; s.pos = 0; in.state->load (in.p, &s.is); } break;
+            case 2: for (auto id : in.ids) { double v; in.params->get_value (in.p, id, &v); char t[256]; in.params->value_to_text (in.p, id, v, t, sizeof t); } break;
+            case 3: for (uint32_t i = 0; i < in.params->count (in.p); ++i) { clap_param_info pi {}; in.params->get_info (in.p, i, &pi); } break;
+            case 4: pumpUi ({ &in }, 1); break;
+        }
+    });
+    stop = true; audio.join();
+    in.p->deactivate (in.p);
+    pumpUi ({ &in }, 20);
+    in.close();
+    if (bad) fail (H, "non-finite or exploding output");
+    return ! bad;
+}
+
+// Each block on whichever worker thread is free (never two at once), with start/stop_processing
+// on the audio side and the main thread servicing callbacks in between.
+static bool hostWorkerPool()
+{
+    const char* H = "worker-pool";
+    Inst in; if (! in.open()) return false;
+    activate (in);
+    Bufs b; Rng r (3); bool bad = false; int n = 0;
+    timed ([&] {
+        std::thread t ([&] {
+            tAudioThread = true;
+            if (n % 10 == 0) in.p->start_processing (in.p);
+            for (int i = 0; i < 4; ++i) { const uint32_t k = 32 + r() % 992; playBlock (in, b, r, k); if (! b.finite (k)) bad = true; }
+            if (n % 10 == 9) in.p->stop_processing (in.p);
+        });
+        t.join(); ++n; pumpUi ({ &in }, 0);
+    });
+    if (n % 10 != 0) std::thread ([&] { tAudioThread = true; in.p->stop_processing (in.p); }).join();
+    in.p->deactivate (in.p); in.close();
+    if (bad) fail (H, "non-finite or exploding output");
+    printf ("  %d worker threads\n", n);
+    return ! bad;
+}
+
+// A big project: 6 instances on 6 audio threads, states moved between them on the main thread.
+static bool hostParallel()
+{
+    const char* H = "parallel-instances";
+    const int N = 6;
+    std::vector<Inst> ins (N);
+    for (int i = 0; i < N; ++i) { if (! ins[(size_t) i].open()) return false; activate (ins[(size_t) i], 44100.0 + 4800.0 * i, 512); }
+    std::atomic<bool> stop { false }, bad { false };
+    std::vector<std::thread> ts;
+    for (int i = 0; i < N; ++i)
+        ts.emplace_back ([&, i] { tAudioThread = true; auto& in = ins[(size_t) i]; in.p->start_processing (in.p); Bufs b; Rng r ((unsigned) i + 10);
+                                  while (! stop) { const uint32_t n = 16 + r() % 496; playBlock (in, b, r, n); if (! b.finite (n)) bad = true; }
+                                  in.p->stop_processing (in.p); });
+    Rng r (4);
+    std::vector<Inst*> all; for (auto& i : ins) all.push_back (&i);
+    timed ([&] { Stream s; auto& a = ins[r() % N]; a.state->save (a.p, &s.os); auto& c = ins[r() % N]; c.state->load (c.p, &s.is); pumpUi (all, 1); });
+    stop = true; for (auto& t : ts) t.join();
+    for (auto& i : ins) { i.p->deactivate (i.p); i.close(); }
+    if (bad) fail (H, "non-finite or exploding output");
+    return ! bad;
+}
+
+// Projects opened and closed: instances made, played and destroyed while another plays.
+static bool hostChurn()
+{
+    const char* H = "instance-churn";
+    Inst keep; if (! keep.open()) return false;
+    activate (keep);
+    std::atomic<bool> stop { false }, bad { false };
+    std::thread audio ([&] { tAudioThread = true; keep.p->start_processing (keep.p); Bufs b; Rng r (5); while (! stop) { playBlock (keep, b, r, 256); if (! b.finite (256)) bad = true; } keep.p->stop_processing (keep.p); });
+    int made = 0;
+    timed ([&] {
+        Inst q; if (! q.open()) { bad = true; return; }
+        activate (q, 96000.0, 128);
+        std::thread ([&] { tAudioThread = true; q.p->start_processing (q.p); Bufs b; Rng r (6); for (int i = 0; i < 20; ++i) playBlock (q, b, r, 128); q.p->stop_processing (q.p); }).join();
+        q.p->deactivate (q.p); pumpUi ({ &keep, &q }, 2); q.close(); ++made;
+    });
+    stop = true; audio.join(); keep.p->deactivate (keep.p); keep.close();
+    if (bad) fail (H, "an instance failed or played garbage");
+    printf ("  %d instances made and destroyed\n", made);
+    return ! bad;
+}
+
+// Sample rate and block size changes as a DAW changing its audio device: deactivate, activate at
+// the new settings, with the audio thread stopped in between, notes held across.
+static bool hostReactivation()
+{
+    const char* H = "reactivation";
+    Inst in; if (! in.open()) return false;
+    const double rates[] = { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0, 22050.0 };
+    bool bad = false; Rng r (7);
+    for (int i = 0; i < 60; ++i)
+    {
+        const uint32_t mf = 16u << (i % 9);
+        if (! activate (in, rates[i % 6], mf)) { fail (H, "activate refused"); break; }
+        std::thread ([&] {
+            tAudioThread = true; in.p->start_processing (in.p); Bufs b;
+            EvList on; if (i == 0) { for (int k : { 60, 64, 67 }) on.note (true, 0, k); } process (in, b, std::min (mf, 256u), &on);
+            for (int k = 0; k < 30; ++k) { const uint32_t n = 1 + r() % mf; playBlock (in, b, r, n); if (! b.finite (n)) bad = true; }
+            in.p->stop_processing (in.p);
+        }).join();
+        in.p->deactivate (in.p);
+        pumpUi ({ &in }, 0);
+    }
+    in.close();
+    if (bad) fail (H, "non-finite output");
+    return ! bad;
+}
+
+// A bare host: no host extension at all (no thread check, no timers, no params, no GUI support).
+static bool hostBare()
+{
+    const char* H = "bare-host";
+    gNoExtensions = true;
+    Inst in; if (! in.open()) return false;
+    activate (in);
+    bool bad = false;
+    std::thread ([&] { tAudioThread = true; in.p->start_processing (in.p); Bufs b; Rng r (8); for (int i = 0; i < 500; ++i) { playBlock (in, b, r, 256); if (! b.finite (256)) bad = true; } in.p->stop_processing (in.p); }).join();
+    Stream s; in.state->save (in.p, &s.os); s.pos = 0; in.state->load (in.p, &s.is);
+    pumpUi ({ &in }, 50);
+    in.p->deactivate (in.p); in.close();
+    gNoExtensions = false;
+    if (bad) fail (H, "non-finite output");
+    return ! bad;
+}
+
+// Notes the CLAP way: note ids, note expressions, chokes, MIDI 1 and MIDI 2 events, sysex,
+// parameter modulation, transports with odd tempo, all at sample positions inside the block.
+static bool hostClapEvents()
+{
+    const char* H = "clap-events";
+    Inst in; if (! in.open()) return false;
+    activate (in);
+    bool bad = false;
+    std::thread ([&] {
+        tAudioThread = true; in.p->start_processing (in.p); Bufs b; Rng r (9);
+        for (int blk = 0; blk < 600; ++blk)
+        {
+            EvList ev;
+            for (int k = 0; k < 12; ++k)
+            {
+                const uint32_t t = r() % 512;
+                switch (r() % 8)
+                {
+                    case 0: ev.note (true, (int) (r() % 17) - 1, (int) (r() % 130) - 1, t, (int32_t) (r() % 1000) - 1); break;
+                    case 1: ev.note (false, -1, -1, t, -1); break;   // wildcard note off
+                    case 2: { clap_event_note_expression e {}; e.header = { sizeof e, t, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_EXPRESSION, 0 }; e.expression_id = (clap_note_expression) (r() % 9); e.note_id = -1; e.port_index = 0; e.channel = 0; e.key = 60; e.value = (r() % 2) ? 1e9 : -3; ev.add (e); break; }
+                    case 3: { clap_event_note e {}; e.header = { sizeof e, t, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_CHOKE, 0 }; e.note_id = -1; e.port_index = -1; e.channel = -1; e.key = -1; ev.add (e); break; }
+                    case 4: { clap_event_midi e {}; e.header = { sizeof e, t, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0 }; e.port_index = (uint16_t) (r() % 3); e.data[0] = (uint8_t) r(); e.data[1] = (uint8_t) r(); e.data[2] = (uint8_t) r(); ev.add (e); break; }
+                    case 5: { clap_event_midi2 e {}; e.header = { sizeof e, t, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI2, 0 }; for (auto& d : e.data) d = (uint32_t) r(); ev.add (e); break; }
+                    case 6: { static uint8_t sx[3] = { 0xf0, 0x01, 0xf7 }; clap_event_midi_sysex e {}; e.header = { sizeof e, t, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI_SYSEX, 0 }; e.buffer = (r() % 2) ? sx : nullptr; e.size = (r() % 2) ? 3 : 0; ev.add (e); break; }
+                    case 7: { clap_event_param_mod e {}; e.header = { sizeof e, t, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_MOD, 0 }; e.param_id = in.ids[r() % in.ids.size()]; e.note_id = -1; e.port_index = -1; e.channel = -1; e.key = -1; e.amount = (r() % 2) ? 1e6 : -1e6; ev.add (e); break; }
+                }
+            }
+            ev.sort();
+            clap_event_transport tr {}; tr.header = { sizeof tr, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_TRANSPORT, 0 };
+            tr.flags = (uint32_t) r(); tr.tempo = blk % 3 == 0 ? 0.0 : blk % 3 == 1 ? -1.0 : std::nan (""); tr.tsig_denom = 0;
+            process (in, b, 512, &ev, 3, blk % 2 ? &tr : nullptr);
+            if (! b.finite (512)) bad = true;
+        }
+        in.p->stop_processing (in.p);
+    }).join();
+    in.p->deactivate (in.p); in.close();
+    if (bad) fail (H, "non-finite output");
+    return ! bad;
+}
+
+// The plugin window as Bitwig / Reaper / Ardour handle it: created, parented, shown, hidden,
+// resized and scaled, destroyed, again and again while playing; two windows at once; a floating
+// window request; and set_parent on a window that is then destroyed before gui.destroy.
+static bool hostGui()
+{
+    const char* H = "gui";
+#ifndef _WIN32
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    const char* api = CLAP_WINDOW_API_X11;
+#else
+    const char* api = CLAP_WINDOW_API_WIN32;
+#endif
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.gui->is_api_supported (in.p, api, false)) { fail (H, "no embedded GUI"); in.close(); return false; }
+    activate (in);
+    std::atomic<bool> stop { false }, bad { false };
+    std::thread audio ([&] { tAudioThread = true; in.p->start_processing (in.p); Bufs b; Rng r (10); while (! stop) { playBlock (in, b, r, 256); if (! b.finite (256)) bad = true; std::this_thread::sleep_for (std::chrono::milliseconds (1)); } in.p->stop_processing (in.p); });
+    int opened = 0;
+    printf ("  floating window supported: %d\n", (int) in.gui->is_api_supported (in.p, api, true));
+#ifndef _WIN32
+    auto t0 = Clock::now();
+    while (ms (t0, Clock::now()) < gSecs * 1000.0 || opened < 3)
+    {
+        if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); break; }
+        in.gui->set_scale (in.p, opened % 3 == 0 ? 1.0 : opened % 3 == 1 ? 2.0 : 0.0);
+        uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+        if (w == 0 || h == 0) fail (H, "get_size gave 0");
+        {
+            Win win (w, h);
+            clap_window cw { api, {} }; cw.x11 = win.w;
+            if (! in.gui->set_parent (in.p, &cw)) fail (H, "set_parent failed");
+            in.gui->show (in.p); pumpUi ({ &in }, 120);
+            if (in.gui->can_resize (in.p)) { uint32_t nw = w * 3 / 2, nh = h * 3 / 2; in.gui->adjust_size (in.p, &nw, &nh); in.gui->set_size (in.p, nw, nh); uint32_t z = 0, zz = 0; in.gui->adjust_size (in.p, &z, &zz); }
+            in.gui->hide (in.p); pumpUi ({ &in }, 30); in.gui->show (in.p); pumpUi ({ &in }, 60);
+            { Stream s; in.state->save (in.p, &s.os); s.pos = 0; in.state->load (in.p, &s.is); }
+            pumpUi ({ &in }, 60);
+            in.gui->hide (in.p); in.gui->destroy (in.p);   // the plugin lets go first, then the host's window goes
+        }
+        pumpUi ({ &in }, 20);
+        ++opened;
+    }
+    // two plugin windows at once
+    {
+        Inst q; if (q.open())
+        {
+            if (in.gui->create (in.p, api, false) && q.gui->create (q.p, api, false))
+            {
+                uint32_t w, h; in.gui->get_size (in.p, &w, &h);
+                Win a (w, h), c (w, h); clap_window wa { api, {} }, wc { api, {} }; wa.x11 = a.w; wc.x11 = c.w;
+                in.gui->set_parent (in.p, &wa); q.gui->set_parent (q.p, &wc); in.gui->show (in.p); q.gui->show (q.p);
+                pumpUi ({ &in, &q }, 300);
+                in.gui->destroy (in.p); pumpUi ({ &in, &q }, 30); q.gui->destroy (q.p);
+            }
+            q.close();
+        }
+    }
+#endif
+    stop = true; audio.join();
+    in.p->deactivate (in.p); pumpUi ({ &in }, 20); in.close();
+    printf ("  window opened %d times, callbacks %d\n", opened, gCallbacks.load());
+    if (bad) fail (H, "non-finite output");
+    return ! bad;
+}
+
+#ifndef _WIN32
+// The host's window is destroyed before gui.destroy (a host closing a floating plugin window from
+// the window manager, then telling the plugin). CLAP does not say the parent must outlive the
+// plugin's window; X11 destroys the plugin's own window with its parent.
+static bool hostGuiParentGone()
+{
+    const char* H = "gui-parent-gone";
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    const char* api = CLAP_WINDOW_API_X11;
+    Inst in; if (! in.open()) return false;
+    for (int hideFirst = 0; hideFirst < 2; ++hideFirst)
+    {
+        printf ("  case: window destroyed, then %sgui.destroy\n", hideFirst ? "gui.hide and " : ""); fflush (stdout);
+        if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); break; }
+        uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+        {
+            Win win (w, h); clap_window cw { api, {} }; cw.x11 = win.w;
+            in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pumpUi ({ &in }, 150);
+        }
+        pumpUi ({ &in }, 100);
+        if (hideFirst) in.gui->hide (in.p);
+        in.gui->destroy (in.p);
+        pumpUi ({ &in }, 50);
+    }
+    in.close();
+    return true;
+}
+#endif
+
+// (invalid) Teardown shortcuts: plugin destroyed with its window still created and shown, while
+// still active, and while processing (CLAP wants gui.destroy, stop_processing and deactivate first).
+static bool hostCarelessTeardown()
+{
+    const char* H = "careless-teardown (invalid)";
+#ifndef _WIN32
+    const bool gui = dpy() != nullptr;
+    const char* api = CLAP_WINDOW_API_X11;
+#else
+    const bool gui = true; const char* api = CLAP_WINDOW_API_WIN32;
+#endif
+    for (int c = 0; c < 3; ++c)
+    {
+        printf ("  case: %s\n", c == 0 ? "destroy with the window open" : c == 1 ? "destroy while active" : "destroy while processing"); fflush (stdout);
+        Inst in; if (! in.open()) return false;
+        activate (in);
+        Bufs b; Rng r (11);
+        tAudioThread = true; in.p->start_processing (in.p);
+        for (int i = 0; i < 20; ++i) playBlock (in, b, r, 256);
+        tAudioThread = false;
+        if (c != 2) { tAudioThread = true; in.p->stop_processing (in.p); tAudioThread = false; }
+#ifndef _WIN32
+        std::unique_ptr<Win> win;
+        if (c == 0 && gui && in.gui->create (in.p, api, false))
+        {
+            uint32_t w, h; in.gui->get_size (in.p, &w, &h); win = std::make_unique<Win> (w, h);
+            clap_window cw { api, {} }; cw.x11 = win->w; in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pumpUi ({ &in }, 100);
+        }
+#endif
+        if (c == 0) in.p->deactivate (in.p);
+        in.close();
+        pumpUi ({}, 30);
+    }
+    (void) H; (void) gui; (void) api;
+    return true;
+}
+
+// (invalid) Events out of time order and past the block, as some buggy hosts send them.
+static bool hostUnsortedEvents()
+{
+    const char* H = "unsorted-events (invalid)";
+    Inst in; if (! in.open()) return false;
+    activate (in);
+    bool bad = false;
+    std::thread ([&] {
+        tAudioThread = true; in.p->start_processing (in.p); Bufs b; Rng r (12);
+        for (int blk = 0; blk < 400; ++blk)
+        {
+            EvList ev;
+            for (int k = 0; k < 30; ++k) { if (r() % 2) ev.note (r() % 2, (int) (r() % 3), 36 + (int) (r() % 61), r() % 2000); else ev.param (in.ids[r() % in.ids.size()], (r() % 3) * 0.5, r() % 2000); }
+            process (in, b, 256, &ev);
+            if (! b.finite (256)) bad = true;
+        }
+        in.p->stop_processing (in.p);
+    }).join();
+    in.p->deactivate (in.p); in.close();
+    if (bad) fail (H, "non-finite output");
+    return ! bad;
+}
+
+#ifndef _WIN32
+// Two instances on a Linux host, the first one deleted (as a user removing a track): the plugin
+// window and every message-thread job (program changes, MIDI learn, presets) of the instance left
+// only run from a host timer, so it must still have one. Then MIDI program change on the survivor,
+// which is applied on the message thread.
+static bool hostFirstInstanceDeleted()
+{
+    const char* H = "first-instance-deleted";
+    Inst a, b; if (! a.open() || ! b.open()) return false;
+    printf ("  timers: first instance %d, second %d\n", a.timers(), b.timers());
+    activate (b);
+    auto probe = [&] (const char* when, uint8_t program)
+    {
+        // a program change on the audio thread, then the main loop runs for half a second
+        std::vector<double> before; for (auto id : b.ids) { double v = 0; b.params->get_value (b.p, id, &v); before.push_back (v); }
+        std::thread ([&] { tAudioThread = true; b.p->start_processing (b.p); Bufs bf; EvList ev;
+                           clap_event_midi m {}; m.header = { sizeof m, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0 }; m.data[0] = 0xc0; m.data[1] = program; ev.add (m);
+                           process (b, bf, 256, &ev); b.p->stop_processing (b.p); }).join();
+        const int calls0 = gTimerCalls.load();
+        pumpUi ({ &a, &b }, 500);
+        int changed = 0; for (size_t i = 0; i < b.ids.size(); ++i) { double v = 0; b.params->get_value (b.p, b.ids[i], &v); if (v != before[i]) ++changed; }
+        printf ("  %s: host timer calls %d, parameters changed by the program change %d\n", when, gTimerCalls.load() - calls0, changed);
+        return changed;
+    };
+    const int withBoth = probe ("both instances", 2);
+    a.close();
+    printf ("  first instance deleted: timers left for the second %d\n", b.timers());
+    const int alone = probe ("second instance alone", 4);
+    b.p->deactivate (b.p); b.close();
+    printf ("  timers the plugin unregistered without owning them %d\n", gUnknownTimers.load());
+    bool ok = true;
+    if (withBoth > 0 && alone == 0) { fail (H, "after the first instance was deleted the second one's message thread stopped (no host timer)"); ok = false; }
+    if (gUnknownTimers.load() > 0) { fail (H, "the plugin unregistered a timer it never registered"); ok = false; }
+    return ok;
+}
+#endif
+
+struct HostDef { const char* name; const char* what; std::function<bool()> fn; };
+static std::vector<HostDef> gHosts = {
+    { "threaded", "audio thread plays while the main thread saves/loads state, reads values, services timers", hostThreaded },
+    { "worker-pool", "each block on a different worker thread, start/stop_processing there", hostWorkerPool },
+    { "parallel-instances", "6 instances on 6 audio threads, states moved between them", hostParallel },
+    { "instance-churn", "instances made, played and destroyed while another plays", hostChurn },
+    { "reactivation", "deactivate/activate with new rates and block sizes, notes held", hostReactivation },
+    { "bare-host", "a host with no extensions at all", hostBare },
+    { "clap-events", "note ids, expressions, chokes, MIDI 1/2, sysex, param mod, odd transports", hostClapEvents },
+    { "gui", "window created/shown/hidden/resized/scaled/destroyed while playing, two windows", hostGui },
+#ifndef _WIN32
+    { "first-instance-deleted", "two instances, the first deleted: the second must keep its host timer (Linux)", hostFirstInstanceDeleted },
+#endif
+#ifndef _WIN32
+    { "gui-parent-gone", "the host destroys its window before gui.destroy", hostGuiParentGone },
+#endif
+    { "careless-teardown", "(invalid) plugin destroyed with its window open, while active, while processing", hostCarelessTeardown },
+    { "unsorted-events", "(invalid) events out of time order and past the block", hostUnsortedEvents },
+};
+
+static int runOne (const HostDef& h)
+{
+    printf ("== %s: %s\n", h.name, h.what); fflush (stdout);
+    const int before = gFailures.load(), wrong = gWrongThread.load();
+    bool ok = h.fn() && gFailures.load() == before;
+    if (gWrongThread.load() != wrong && std::string (h.what).rfind ("(invalid)", 0) != 0)
+    { printf ("  FAIL in %s: %d host calls from the wrong thread (a plugin bug)\n", h.name, gWrongThread.load() - wrong); ok = false; }
+    printf ("%s %s\n", ok ? "PASS" : "FAIL", h.name); fflush (stdout);
+    return ok ? 0 : 1;
+}
+
+int main (int argc, char** argv)
+{
+    if (argc < 3) { printf ("usage: ClapZoo <plugin.clap> list|all|<host> [seconds]\n"); return 1; }
+    const std::string mode = argv[2];
+    if (argc > 3) gSecs = atof (argv[3]);
+    if (mode == "list") { for (auto& h : gHosts) printf ("%-20s %s\n", h.name, h.what); return 0; }
+    if (mode == "all")
+    {
+        int failed = 0;
+        for (auto& h : gHosts)
+        {
+            // each host in a process of its own: a crash names its host, and the others still run
+            const std::string cmd = "\"" + std::string (argv[0]) + "\" \"" + argv[1] + "\" " + h.name + " " + std::to_string (gSecs);
+            fflush (stdout);
+            const int st = std::system (cmd.c_str());
+#ifndef _WIN32
+            if (WIFSIGNALED (st) || (WIFEXITED (st) && WEXITSTATUS (st) > 128)) { printf ("FAIL %s: crashed\n", h.name); ++failed; }
+            else if (! WIFEXITED (st) || WEXITSTATUS (st) != 0) { if (WEXITSTATUS (st) != 1) printf ("FAIL %s: exit code %d\n", h.name, WEXITSTATUS (st)); ++failed; }
+#else
+            if (st != 0) { if (st != 1) printf ("FAIL %s: exit code %d (crashed)\n", h.name, st); ++failed; }
+#endif
+        }
+        printf ("zoo: %d hosts, %d failed\n", (int) gHosts.size(), failed);
+        return failed == 0 ? 0 : 2;
+    }
+    void* lib = dlopen (argv[1], RTLD_NOW);
+    if (! lib) { printf ("cannot load %s\n", argv[1]); return 2; }
+    auto* entry = (const clap_plugin_entry*) dlsym (lib, "clap_entry");
+    if (! entry || ! entry->init (argv[1])) { printf ("no clap_entry\n"); return 2; }
+    gFactory = (const clap_plugin_factory*) entry->get_factory (CLAP_PLUGIN_FACTORY_ID);
+    if (! gFactory || gFactory->get_plugin_count (gFactory) < 1) { printf ("no plugin\n"); return 2; }
+    gPluginId = gFactory->get_plugin_descriptor (gFactory, 0)->id;
+    int rc = -1;
+    for (auto& h : gHosts) if (mode == h.name) { rc = runOne (h); break; }
+    if (rc < 0) { printf ("no host called %s\n", mode.c_str()); rc = 1; }
+    pumpUi ({}, 10);
+    entry->deinit();
+    return rc;
+}

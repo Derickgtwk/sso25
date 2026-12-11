@@ -232,6 +232,17 @@ if (sso25_vst3sdk_dir AND NOT APPLE)   # tested on Windows and Linux
     elseif (UNIX)
         target_link_libraries (Vst3Host PRIVATE ${CMAKE_DL_LIBS})
     endif()
+    # A zoo of generated hosts (threads, many instances, the editor, DAW habits) built on Vst3Host
+    add_executable (Vst3Zoo tests/Vst3Zoo.cpp ${sso25_vst3sdk_dir}/pluginterfaces/base/funknown.cpp)
+    target_include_directories (Vst3Zoo PRIVATE ${sso25_vst3sdk_dir} tests)
+    target_compile_features (Vst3Zoo PRIVATE cxx_std_17)
+    if (WIN32)
+        target_link_libraries (Vst3Zoo PRIVATE psapi)
+    elseif (UNIX)
+        find_package (X11 REQUIRED)
+        find_package (Threads REQUIRED)
+        target_link_libraries (Vst3Zoo PRIVATE ${CMAKE_DL_LIBS} X11::X11 Threads::Threads)
+    endif()
 endif()
 
 # A minimal CLAP host: the same MIDI checks as Vst3Host's "midi" mode, through CLAP.
@@ -242,5 +253,13 @@ if (EXISTS "${CMAKE_BINARY_DIR}/externals/clap/include/clap/clap.h" AND NOT APPL
     if (UNIX)
         find_package (X11 REQUIRED)   # the "gui" mode opens the plugin window in an X11 window
         target_link_libraries (ClapHost PRIVATE ${CMAKE_DL_LIBS} X11::X11)
+    endif()
+    # A zoo of generated CLAP hosts (threads, many instances, the window, CLAP thread rules)
+    add_executable (ClapZoo tests/ClapZoo.cpp)
+    target_include_directories (ClapZoo PRIVATE "${CMAKE_BINARY_DIR}/externals/clap/include")
+    target_compile_features (ClapZoo PRIVATE cxx_std_17)
+    if (UNIX)
+        find_package (Threads REQUIRED)
+        target_link_libraries (ClapZoo PRIVATE ${CMAKE_DL_LIBS} X11::X11 Threads::Threads)
     endif()
 endif()

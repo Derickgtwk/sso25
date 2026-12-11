@@ -54,3 +54,55 @@ sso25_patch ("${sso25_clapw}" "SSO25_NULL_BUSES"
 sso25_patch ("${sso25_vst3w}" "SSO25_EMPTY_SYSEX"
     "                        if (e.data.type == Vst::DataEvent::kMidiSysEx)\n                            midiBuffer.addEvent"
     "                        if (e.data.type == Vst::DataEvent::kMidiSysEx && e.data.bytes != nullptr && e.data.size > 0) // SSO25_EMPTY_SYSEX\n                            midiBuffer.addEvent")
+
+# Hang (or crash) of the whole DAW when a host lets go of the plugin window after the plugin itself:
+# the VST3 window kept a plain pointer to the plugin, and when the host released the window last it
+# ended the controls' gestures and took the editor apart through that pointer, on freed memory
+# (Vst3Zoo editor-careless and teardown-orders reproduce it; VST3 asks hosts to release the window
+# first, but some release it late). The editor of every open window is now taken apart while the
+# plugin is still there: when the controller is disconnected or terminated, or the plugin destroyed.
+sso25_patch ("${sso25_vst3w}" "SSO25_VIEW_OUTLIVES"
+    "        : Vst::EditorView (controller, size)\n        , processor (processor)\n    {\n"
+    "        : Vst::EditorView (controller, size)\n        , processor (processor)\n    {\n        liveViews().push_back (this); // SSO25_VIEW_OUTLIVES\n"
+    "    ~AudioPluginEditorViewVST3()\n    {\n"
+    "    // The windows still open, and the editors of those showing a plugin that is about to go away.\n    static std::vector<AudioPluginEditorViewVST3*>& liveViews()\n    {\n        static std::vector<AudioPluginEditorViewVST3*> views;\n        return views;\n    }\n\n    static void dropEditorsOf (AudioProcessor* goingAway)\n    {\n        if (goingAway == nullptr)\n            return;\n        for (auto* view : std::vector<AudioPluginEditorViewVST3*> (liveViews()))\n            if (view->processor == goingAway)\n                view->dropEditor();\n    }\n\n    void dropEditor()\n    {\n        if (editor != nullptr)\n        {\n            endActiveParameterGestures (processor);\n            setVisible (false);\n            removeFromDesktop();\n\n            editor->removeComponentListener (this);\n            editor->setHostContext (nullptr);\n            resizableCorner.reset();\n            removeChildComponent (editor.get());\n            editor.reset();\n        }\n        processor = nullptr;\n    }\n\n    ~AudioPluginEditorViewVST3()\n    {\n        auto& views = liveViews();\n        views.erase (std::remove (views.begin(), views.end(), this), views.end());\n"
+    "        removeProcessorListener();\n        processor = nullptr;\n"
+    "        removeProcessorListener();\n        AudioPluginEditorViewVST3::dropEditorsOf (processor);\n        processor = nullptr;\n"
+    "        endActiveParameterGestures (processor.get());\n        processor.reset();\n"
+    "        AudioPluginEditorViewVST3::dropEditorsOf (processor.get());\n        endActiveParameterGestures (processor.get());\n        processor.reset();\n")
+
+# The whole DAW quits (Linux) when a host destroys its own window before closing the plugin's
+# (CLAP gui.destroy, or VST3 removed(), after the parent X window is gone; Vst3Zoo editor-parent-gone
+# and ClapZoo gui-parent-gone): X11 destroys the plugin's window with its parent, SDL keeps using a
+# window that no longer exists (events, focus, hiding, destroying), and Xlib's default error handler
+# ends the process. Once a plugin window is embedded in a host window, X errors on the plugin's own
+# X connection are ignored, as JUCE plugins do; errors on the host's connections still go to the
+# handler that was there before.
+set (sso25_sdlw "${sso25_yup_src}/modules/yup_gui/native/yup_Windowing_sdl.cpp")
+sso25_patch ("${sso25_sdlw}" "SSO25_X11_PARENT_GONE"
+    "SDLComponentNative::SDLComponentNative (Component& component,"
+    "#if YUP_LINUX // SSO25_X11_PARENT_GONE\nnamespace\n{\nstd::atomic<::Display*> sso25PluginDisplay { nullptr };\nXErrorHandler sso25HostErrorHandler = nullptr;\n\nint sso25X11ErrorFilter (::Display* display, XErrorEvent* error)\n{\n    // the plugin's own connection: a window of ours whose parent the host destroyed\n    if (display == sso25PluginDisplay.load())\n        return 0;\n    return sso25HostErrorHandler != nullptr ? sso25HostErrorHandler (display, error) : 0;\n}\n\nvoid sso25FilterPluginX11Errors (SDL_Window* window)\n{\n    auto* display = window != nullptr ? (::Display*) SDL_GetPointerProperty (SDL_GetWindowProperties (window), SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr) : nullptr;\n    if (display == nullptr || sso25PluginDisplay.exchange (display) == display)\n        return;\n    auto previous = XSetErrorHandler (sso25X11ErrorFilter);\n    if (previous != sso25X11ErrorFilter)\n        sso25HostErrorHandler = previous;\n}\n} // namespace\n#endif\n\nSDLComponentNative::SDLComponentNative (Component& component,"
+    "    // Start the rendering\n    startRendering();\n"
+    "#if YUP_LINUX\n    if (parentWindow != nullptr)\n        sso25FilterPluginX11Errors (window); // SSO25_X11_PARENT_GONE\n#endif\n\n    // Start the rendering\n    startRendering();\n")
+# ... and SDL, hiding or destroying a window X11 no longer has, took the failed size query for a
+# window still on screen and waited for ever for the X server to say it was hidden.
+set (sso25_sdl_x11w "${CMAKE_BINARY_DIR}/externals/SDL3/src/video/x11/SDL_x11window.c")
+if (UNIX AND NOT APPLE AND EXISTS "${sso25_sdl_x11w}")
+    sso25_patch ("${sso25_sdl_x11w}" "SSO25_X11_PARENT_GONE"
+        "    X11_XGetWindowAttributes(videodata->display, data->xwindow, &attr);\n    if (attr.map_state != IsUnmapped) {"
+        "    if (!X11_XGetWindowAttributes(videodata->display, data->xwindow, &attr)) { // SSO25_X11_PARENT_GONE\n        return false; // the window is gone (its parent was destroyed)\n    }\n    if (attr.map_state != IsUnmapped) {")
+endif()
+
+# Linux, CLAP: with two or more SSO-25 in a project, deleting the first one froze the others
+# (window not redrawn, program changes, MIDI learn and presets not applied): the plugin's message
+# thread only runs from a host timer, which only the first instance had, through its own host; the
+# host drops that timer with that instance (and the last instance then unregistered a timer it never
+# had). As the VST3 wrapper already does with the host's run loop, the timer now moves to the next
+# instance when its owner goes. Found with ClapZoo first-instance-deleted.
+sso25_patch ("${sso25_clapw}" "SSO25_CLAP_TIMER_OWNER"
+    "std::atomic_int AudioPluginProcessorCLAP::instancesCount = 0;\n"
+    "std::atomic_int AudioPluginProcessorCLAP::instancesCount = 0;\n\n// The instances alive; the first one holds the host timer the message thread runs from (Linux)\nstatic std::vector<AudioPluginProcessorCLAP*>& sso25ClapTimerInstances() // SSO25_CLAP_TIMER_OWNER\n{\n    static std::vector<AudioPluginProcessorCLAP*> instances;\n    return instances;\n}\n"
+    "    if (instancesCount.fetch_add (1) == 0)\n        registerTimer (hostMessageTimerIntervalMs, &guiTimerId);\n"
+    "    instancesCount.fetch_add (1);\n    guiTimerId = CLAP_INVALID_ID;\n    sso25ClapTimerInstances().push_back (this);\n    if (sso25ClapTimerInstances().size() == 1)\n        registerTimer (hostMessageTimerIntervalMs, &guiTimerId);\n"
+    "    if (instancesCount.fetch_sub (1) == 1)\n        unregisterTimer (guiTimerId);\n"
+    "    instancesCount.fetch_sub (1);\n    {\n        auto& instances = sso25ClapTimerInstances();\n        if (const auto it = std::find (instances.begin(), instances.end(), this); it != instances.end())\n        {\n            const bool ownsTimer = it == instances.begin();\n            if (ownsTimer && guiTimerId != CLAP_INVALID_ID)\n                unregisterTimer (guiTimerId);\n            guiTimerId = CLAP_INVALID_ID;\n            instances.erase (it);\n            if (ownsTimer && ! instances.empty())\n                instances.front()->registerTimer (hostMessageTimerIntervalMs, &instances.front()->guiTimerId);\n        }\n    }\n")
