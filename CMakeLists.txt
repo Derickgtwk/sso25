@@ -198,6 +198,7 @@ yup_audio_plugin (
         yup::yup_gui_dialogs
         yup::yup_gui_theme
         yup::yup_audio_processors)
+sso25_patch_sdl()   # SDL exists from here on (cmake/sso25_host_fixes.cmake)
 
 target_sources (${target_name}_shared PRIVATE
     Source/PluginProcessor.cpp

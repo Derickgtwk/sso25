@@ -93,12 +93,20 @@ sso25_patch ("${sso25_sdlw}" "SSO25_X11_PARENT_GONE"
     "#if YUP_LINUX\n    if (parentWindow != nullptr)\n        sso25FilterPluginX11Errors (window); // SSO25_X11_PARENT_GONE\n#endif\n\n    // Start the rendering\n    startRendering();\n")
 # ... and SDL, hiding or destroying a window X11 no longer has, took the failed size query for a
 # window still on screen and waited for ever for the X server to say it was hidden.
-set (sso25_sdl_x11w "${CMAKE_BINARY_DIR}/externals/SDL3/src/video/x11/SDL_x11window.c")
-if (UNIX AND NOT APPLE AND EXISTS "${sso25_sdl_x11w}")
+# SDL is only fetched when the plugin targets are made (yup_audio_plugin), after this file:
+# CMakeLists.txt calls sso25_patch_sdl() then.
+function (sso25_patch_sdl)
+    if (NOT UNIX OR APPLE)
+        return()
+    endif()
+    set (sso25_sdl_x11w "${CMAKE_BINARY_DIR}/externals/SDL3/src/video/x11/SDL_x11window.c")
+    if (NOT EXISTS "${sso25_sdl_x11w}")
+        message (FATAL_ERROR "SSO-25: SDL's X11 window code not found at ${sso25_sdl_x11w}")
+    endif()
     sso25_patch ("${sso25_sdl_x11w}" "SSO25_X11_PARENT_GONE"
         "    X11_XGetWindowAttributes(videodata->display, data->xwindow, &attr);\n    if (attr.map_state != IsUnmapped) {"
         "    if (!X11_XGetWindowAttributes(videodata->display, data->xwindow, &attr)) { // SSO25_X11_PARENT_GONE\n        return false; // the window is gone (its parent was destroyed)\n    }\n    if (attr.map_state != IsUnmapped) {")
-endif()
+endfunction()
 
 # Linux, CLAP: with two or more SSO-25 in a project, deleting the first one froze the others
 # (window not redrawn, program changes, MIDI learn and presets not applied): the plugin's message

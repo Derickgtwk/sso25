@@ -360,7 +360,8 @@ static bool hostCcFlood()
         }
         const double used = ms (t0, Clock::now()), real = blocks * 512 / 48.0;
         printf ("  a point every %2d samples on %d controllers: %.0f%% of real time\n", step, (int) ids.size(), 100.0 * used / real);
-        if (step >= 4 && used > real) fail (H, "cannot keep up in real time with a point every " + std::to_string (step) + " samples");
+        if (step >= 4 && used > real && ! getenv ("ZOO_NO_TIMING"))   // sanitizer builds run slower
+            fail (H, "cannot keep up in real time with a point every " + std::to_string (step) + " samples");
     }
     p.close();
     if (bad) fail (H, "non-finite output");
