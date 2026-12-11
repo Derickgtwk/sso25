@@ -134,6 +134,8 @@ public:
     void setInternal (bool on) noexcept { internal = on; }
     void setSpeed (int s) noexcept      { speed = s == Fast ? Fast : (s == Stop ? Stop : Slow); }
     void setFast (bool on) noexcept     { setSpeed (on ? Fast : Slow); }
+    void setSpeakerVoicing (int v) noexcept { speakers.setVoicing (v); }   // Speakers::Festival / Lucy
+    int speakerVoicing() const noexcept     { return speakers.getVoicing(); }
     double rotorHz() const noexcept     { return speedHz; }   // the motor's speed, without the wobble
     double rotorAngle() const noexcept  { return angle; }     // rad, 0 = the window facing the grille
     float internalMix() const noexcept  { return mix; }

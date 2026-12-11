@@ -941,6 +941,43 @@ int main (int argc, char** argv)
             CHECK (std::abs (dl) < 1.5 && std::abs (dr) < 1.5, "organ-like noise level through the speaker: L %+.2f dB, R %+.2f dB", dl, dr);
         }
 
+        // the Lucy speaker voicing: about the same level, brighter at 2-5 kHz, and switching it
+        // while playing does not click; Festival stays the default
+        {
+            CHECK (leslie::LeslieEngine().speakerVoicing() == leslie::Speakers::Festival, "Festival speaker voicing is the default");
+            std::vector<float> n ((size_t) (4.0 * SR));
+            uint32_t seed = 1;
+            float z = 0;
+            for (auto& v : n) { seed = seed * 1664525u + 1013904223u; z += 0.123f * (0.6f * ((float) (seed >> 8) / 8388608.0f - 1.0f) - z); v = z; }
+            leslie::LeslieEngine lu; lu.setInternal (true); lu.setFast (false); lu.setSpeakerVoicing (leslie::Speakers::Lucy); lu.prepare (SR);
+            run (lu, n, l, r);
+            double a = 0, b = 0;
+            for (size_t i = (size_t) SR; i < n.size(); ++i) { a += (double) n[i] * n[i]; b += 0.5 * ((double) l[i] * l[i] + (double) r[i] * r[i]); }
+            const double d = 10 * std::log10 (b / a);
+            CHECK (std::abs (d) < 1.5, "Lucy voicing: organ-like noise level through the speaker %+.2f dB", d);
+            // 3 kHz tone: louder through Lucy than through Festival
+            auto t3 = sine (3000.0, 2.0, 0.2f);
+            auto level = [&] (int v)
+            {
+                leslie::LeslieEngine e2; e2.setInternal (true); e2.setFast (false); e2.setSpeakerVoicing (v); e2.prepare (SR);
+                std::vector<float> l2, r2; run (e2, t3, l2, r2);
+                double s2 = 0; for (size_t i = (size_t) (0.5 * SR); i < l2.size(); ++i) s2 += (double) l2[i] * l2[i];
+                return 10 * std::log10 (s2);
+            };
+            const double up = level (leslie::Speakers::Lucy) - level (leslie::Speakers::Festival);
+            CHECK (up > 6.0, "Lucy voicing: 3 kHz is %+.1f dB against Festival (cone presence, no foam drum)", up);
+            // switch voicing in the middle of a tone: no step bigger than the tone's own
+            auto t1 = sine (1000.0, 0.5, 0.3f);
+            leslie::LeslieEngine sw; sw.setInternal (true); sw.setFast (false); sw.prepare (SR);
+            std::vector<float> a1 (t1.size()), b1 (t1.size());
+            sw.process (t1.data(), a1.data(), b1.data(), 12000);
+            sw.setSpeakerVoicing (leslie::Speakers::Lucy);
+            sw.process (t1.data() + 12000, a1.data() + 12000, b1.data() + 12000, (int) t1.size() - 12000);
+            float jump = 0; for (size_t i = 11000; i < 13000; ++i) jump = std::max (jump, std::abs (a1[i] - a1[i - 1]));
+            float own = 0; for (size_t i = 6000; i < 11000; ++i) own = std::max (own, std::abs (a1[i] - a1[i - 1]));
+            CHECK (jump < 1.6f * own, "switching speaker voicing while playing: largest step %.4f (tone's own %.4f)", jump, own);
+        }
+
         // switching Internal <-> External fades (no step)
         {
             rs.setInternal (false); rs.setFast (false); rs.prepare (SR);
