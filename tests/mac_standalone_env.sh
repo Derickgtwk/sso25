@@ -62,13 +62,13 @@ if kill -0 $pid 2>/dev/null; then
             -e 'click (first button of window 1 whose subrole is "AXCloseButton")' -e 'end tell' \
             >> "$log" 2>&1 || { how="SIGTERM (close button not reachable)"; kill -TERM $pid; }
     else
-        tmo 10 osascript -e "tell application id \"$bundle_id\" to quit" \
-            >> "$log" 2>&1 || { how="SIGTERM"; kill -TERM $pid; }
+        # (the answer can be an error, -128, when the app turns the quit into its own, later, quit)
+        tmo 10 osascript -e "tell application id \"$bundle_id\" to quit" >> "$log" 2>&1 || how="quit event (answered $?)"
     fi
     waited=0
     while kill -0 $pid 2>/dev/null && (( waited < 60 )); do sleep 1; waited=$((waited + 1)); done
     how="$how, closed in ${waited} s"
-    if kill -0 $pid 2>/dev/null && [[ $how != SIGTERM* ]]; then how="SIGTERM"; kill -TERM $pid
+    if kill -0 $pid 2>/dev/null && [[ $how != SIGTERM* ]]; then how="$how, SIGTERM"; kill -TERM $pid
         for _ in $(seq 1 30); do kill -0 $pid 2>/dev/null || break; sleep 0.5; done; fi
     if kill -0 $pid 2>/dev/null; then kill -9 $pid; ok=0; detail="$detail, did not quit ($how)"; fi
 else
