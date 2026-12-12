@@ -62,6 +62,21 @@ jobs:
           if [[ "${{ matrix.name }}" == macos ]]; then targets+=(sso25_au_plugin); else targets+=(Vst3Host ClapHost Vst3Zoo ClapZoo); fi
           cmake --build build --config Release --parallel --target "${targets[@]}"
 
+      # The plugin must run on any x86-64 CPU (SSE2): an AVX/AVX2/FMA instruction outside a function
+      # that checks the CPU first closes the DAW on older CPUs (pre-2013, no AVX2) as soon as it runs.
+      # The binaries are stripped, so this checks every object file and static library they are linked
+      # from (our code, YUP, SDL, rive, ...); macOS checks the Intel half. The Visual C++ runtime and STL
+      # that Windows links in pick their AVX/FMA paths at run time (Microsoft's own CPU check).
+      - name: CPU baseline check (no AVX/AVX2/FMA)
+        shell: bash
+        run: |
+          # Intel Macs that run macOS 11+ all have SSE4.2 (and the compiler targets it); AVX they may lack
+          baseline=""; [[ "${{ matrix.name }}" == macos ]] && baseline="--baseline sse4.2"
+          # _yup_host_tools are build-time tools (shader bundler), never shipped
+          find build -path build/_yup_host_tools -prune -o \
+            \( -name '*.o' -o -name '*.a' -o -name '*.obj' -o -name '*.lib' \) -type f -print0 \
+            | xargs -0 "$(command -v python3 || command -v python)" tests/cpu_baseline_check.py -v $baseline
+
       - name: Engine test
         shell: bash
         run: |
