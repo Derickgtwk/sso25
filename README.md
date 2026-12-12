@@ -35,6 +35,31 @@ organs.
 - **MIDI Learn** on any tab or control, with a right click.
 - **Resizable panel**, from 75% to 250%.
 
+## System requirements
+
+SSO-25 ships as **VST3**, **CLAP** and **Standalone** on all three systems, plus **AU** on macOS.
+It needs a 64-bit system and a DAW that loads one of these formats (the Standalone needs no DAW).
+
+### Minimum
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| System | Windows 10 or 11, 64-bit (Windows 7 cannot load it) | macOS 11 Big Sur or newer | glibc 2.35 or newer: Ubuntu 22.04+, Linux Mint 21+, Debian 12+, Fedora 39+, Arch, openSUSE Leap 15.6 / Tumbleweed |
+| Processor | Any 64-bit x86 CPU (SSE2; AVX/AVX2 not needed). Windows on ARM runs the x64 build through emulation | Apple Silicon or Intel (universal binary) | Any 64-bit x86 CPU (SSE2; AVX/AVX2 not needed) |
+| Graphics | Direct3D 11. Without a Direct3D 11.1 GPU the panel falls back to software drawing (WARP), which works but is slower | Metal (every Mac that runs macOS 11) | OpenGL 4.2 |
+
+Older Linux systems (Ubuntu 20.04, Debian 11, RHEL/Rocky/Alma 8 and 9, CentOS 7) and musl-based
+distributions such as Alpine are not supported by the release builds; you can try building from
+source there. On Linux the Standalone uses ALSA for audio.
+
+### Recommended
+
+- A GPU with Direct3D 11.1 (Windows) or OpenGL 4.5 (Linux) and up-to-date drivers, so the panel
+  is drawn on the graphics card.
+- A recent multi-core processor: every note of the organ is always sounding, as in the original,
+  so CPU use does not grow with the number of notes you play, but high Amp oversampling (8x, 16x)
+  costs more CPU.
+
 ## Installation
 
 Download the zip for your system from the [releases page](https://github.com/Derickgtwk/sso25/releases/latest):
