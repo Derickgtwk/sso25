@@ -44,7 +44,7 @@ Fixes for problems reported with 0.8.2:
 ## New: a second built-in Leslie speaker, "Lucy"
 
 - **Leslie Internal has a choice of speaker.** Right-click the panel or the wood and open **Leslie
-  speaker**: **Jensen legacy** (the default) is the built-in speaker as in earlier versions,
+  speaker**: **Jensen legacy** is the built-in speaker as in earlier versions,
   unchanged; **Lucy** is new, tuned to the organ of "Lucy in the Sky with Diamonds" (1967). The
   long-term spectrum of the isolated organ track was measured and the plugin's 8" rotor speaker and
   10" stationary speaker were fitted to it, band by band, until the plugin playing the record's own
@@ -54,8 +54,10 @@ Fixes for problems reported with 0.8.2:
   and Leslie External and Line do not use either.
 - The choice is saved with the project and in presets. Projects and presets saved without it open
   with Jensen legacy, so they sound exactly as before.
+- **Jensen ideal is the new default speaker**: new instances, Init and every factory preset use it,
+  except "Lucy in the Sky", which keeps Lucy. Choose Jensen legacy in the menu for the old sound.
 - **More 8" speakers for the rotor.** Each keeps the built-in drum of Jensen legacy and changes only
-  the speaker's own response; Jensen legacy stays the default and is unchanged:
+  the speaker's own response; Jensen legacy is unchanged:
   - **Jensen ideal**: the Lowrey's own Jensen at its best, played through an impulse response made
     for it (convolution with no added latency). It is more open in the low mids and keeps more
     presence than Jensen legacy, and falls off steeply above about 6 kHz.
