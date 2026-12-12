@@ -57,11 +57,11 @@ Fixes for problems reported with 0.8.2:
 - **Five more 8" speakers for the rotor**, all made to replace or imitate the American 8" Jensens of
   the 1950s and early 60s (Fender Champ and the small combos of that era): **Jensen P8R** (the alnico
   reissue), **Jupiter 8SA**, **Jupiter 8SC**, **Weber 8F150** and **Weber CVA8**. Each keeps the
-  built-in drum of Jensen legacy and changes only the speaker's own response. They are modelled from
-  published specifications (Thiele/Small data where there is any: only the P8R) and from what the
-  makers and reviewers say about them, not from measurements, so expect small differences (a few dB):
-  the P8R softer in the mids, the 8SA with a little chime, the 8SC brighter, the 8F150 punchier in
-  the mids, the CVA8 darker. Jensen legacy stays the default and is unchanged.
+  built-in drum of Jensen legacy and changes only the speaker's own response. The P8R is Jensen's own
+  measured curve; each copy is the measured curve of the Jensen it imitates (C8R or P8R) plus its own
+  differences, modelled from its specifications and from what the makers and reviewers say: the 8SA a
+  little warmer, the 8SC brighter, the 8F150 firmer in the lows and punchier in the mids, the CVA8
+  darker. Jensen legacy stays the default and is unchanged.
 - **Four other 8" speakers** in the same menu, also modelled: **Hi-fi 60s** (an ideal single-cone
   hi-fi driver of the 1960s, no whizzer cone: smooth and wide), **Celestion Eight 15** (the British 8"
   sold as a replacement: firm mids, top ending near 5 kHz), **Radio/PA 50s** (an ideal cheap radio and
@@ -72,11 +72,9 @@ Fixes for problems reported with 0.8.2:
   own measured frequency response charts of the C8R and P8R, smoothed down to what matters (the
   resonance near 125 Hz, the dip near 400 Hz, the broad presence plateau at 2-4 kHz and the gentle
   top) without each unit's breakup ripple.
-- **The Jensen P8R and the four copies now start from Jensen's measured curves** (C8R or P8R, digitized
-  from Jensen's chart) instead of a model built from specifications. Compared with Jensen legacy they
-  have the 400 Hz dip and the 2-4 kHz presence that the legacy model leaves out, so they sound more
-  open and less boxy through the drum. Each copy keeps its own modelled differences from the Jensen it
-  imitates. Jensen legacy itself is unchanged.
+- Compared with Jensen legacy, the speakers drawn on Jensen's measured curves have a dip near 400 Hz
+  and a presence plateau at 2-4 kHz that the legacy model leaves out, so they sound more open and less
+  boxy through the drum. The measured curves come from one Jensen chart (one sample of each speaker).
 - **Factory presets on the built-in speaker, rotor stopped.** "Lucy in the Sky" and the 47 presets
   taken from the Lowrey method books and songbooks (Fun with the Lowrey Organ, Additional Special
   Effects, Sing Along with Mitch, Music of Hawaii, Melody Masterpieces, Famous Song Hits) now play
