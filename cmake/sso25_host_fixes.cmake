@@ -158,3 +158,11 @@ sso25_patch ("${sso25_clapw}" "SSO25_CLAP_TIMER_OWNER"
     "    instancesCount.fetch_add (1);\n    guiTimerId = CLAP_INVALID_ID;\n    sso25ClapTimerInstances().push_back (this);\n    if (sso25ClapTimerInstances().size() == 1)\n        registerTimer (hostMessageTimerIntervalMs, &guiTimerId);\n"
     "    if (instancesCount.fetch_sub (1) == 1)\n        unregisterTimer (guiTimerId);\n"
     "    instancesCount.fetch_sub (1);\n    {\n        auto& instances = sso25ClapTimerInstances();\n        if (const auto it = std::find (instances.begin(), instances.end(), this); it != instances.end())\n        {\n            const bool ownsTimer = it == instances.begin();\n            if (ownsTimer && guiTimerId != CLAP_INVALID_ID)\n                unregisterTimer (guiTimerId);\n            guiTimerId = CLAP_INVALID_ID;\n            instances.erase (it);\n            if (ownsTimer && ! instances.empty())\n                instances.front()->registerTimer (hostMessageTimerIntervalMs, &instances.front()->guiTimerId);\n        }\n    }\n")
+
+# A DAW hang on a damaged project or preset (found by Vst3Host hostfuzz, 2026-12-12): a "<?" inside
+# the XML with no "?>" after it (one corrupted byte turns "<PARAM" into "<?ARAM") made YUP's XML
+# reader report the error but not stop, so it read the same place forever. It now stops there, as
+# it already does for an unterminated comment, and the state is refused as damaged.
+sso25_patch ("${sso25_yup_src}/modules/yup_core/xml/yup_XmlDocument.cpp" "SSO25_XML_PI_STOP"
+    "                    setLastError (\"unterminated processing instruction\", false);\n                    break;\n"
+    "                    setLastError (\"unterminated processing instruction\", false);\n                    outOfData = true; // SSO25_XML_PI_STOP\n                    break;\n")

@@ -78,6 +78,9 @@ public:
     using Registration = std::map<yup::String, float>;
     static constexpr const char* kPresetPreampTube = "preampTube";
     static constexpr const char* kPresetPowerTube  = "powerTube";
+    // The Leslie Internal speaker voicing (Speakers::Lucy / Festival = "Jensen legacy"), saved by
+    // name. A preset or project without it gets Jensen legacy, the default (owner, 2026-12-11).
+    static constexpr const char* kPresetSpeaker    = "leslieSpeaker";
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11;   // + Lucy in the Sky (0.8.0), + Harry Stoneham
 
@@ -124,6 +127,22 @@ public:
     int getPowerTube() const noexcept  { return powerTube.load(); }
     void setPreampTube (int i) noexcept { preampTube = yup::jlimit (0, lowrey::tube::TubeAmp::numPreampTubes() - 1, i); }
     void setPowerTube (int i) noexcept  { powerTube = yup::jlimit (0, lowrey::tube::TubeAmp::numPowerTubes() - 1, i); }
+
+    // The speaker response of Leslie Internal (owner, 2026-12-11: a choice in the right-click
+    // menu): lowrey::leslie::Speakers::Festival, shown as "Jensen legacy" (default: the curves
+    // before PR #76), or Lucy (only the "Lucy in the Sky" factory preset holds it). Not a parameter; saved with the project and in presets, by name, like
+    // the tubes. External and Line do not use it.
+    static constexpr int kDefaultSpeaker = lowrey::leslie::Speakers::Festival;
+    int getLeslieSpeaker() const noexcept { return leslieSpeaker.load(); }
+    void setLeslieSpeaker (int v) noexcept { leslieSpeaker = v == lowrey::leslie::Speakers::Lucy ? v : lowrey::leslie::Speakers::Festival; }
+    static const char* speakerName (int v) noexcept { return v == lowrey::leslie::Speakers::Festival ? "Jensen legacy" : "Lucy"; }
+    // -1 for a name this version does not know
+    static int speakerIndex (const yup::String& name) noexcept
+    {
+        if (name == "Lucy") return lowrey::leslie::Speakers::Lucy;
+        if (name == "Jensen legacy") return lowrey::leslie::Speakers::Festival;
+        return -1;
+    }
 
     // ---------------------------------------------------------------- MIDI learn
     static constexpr int kMidiKeys = 16 * 256; // (channel - 1) * 256 + (note ? 128 : 0) + number
@@ -196,6 +215,7 @@ private:
     std::atomic<int> pendingProgram { -1 };
     std::atomic<float> uiScale { 0.0f };
     std::atomic<int> preampTube { 0 }, powerTube { 0 };
+    std::atomic<int> leslieSpeaker { kDefaultSpeaker };
 
     static constexpr int kToggleFlag = 0x10000;
     std::array<std::atomic<int>, kMidiKeys> midiMap;

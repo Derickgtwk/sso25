@@ -36,19 +36,19 @@ Fixes for problems reported with 0.8.2:
   two positions still means slow and fast; in the DAW the parameter now has three steps (Slow, Stop,
   Fast), and a learned MIDI control sweeps through all three.
 
-## New: a brighter built-in Leslie speaker
+## New: a second built-in Leslie speaker, "Lucy"
 
-- **Leslie Internal now has a new speaker sound**, tuned to the organ of "Lucy in the Sky with
-  Diamonds" (1967): the long-term spectrum of the isolated organ track was measured and the plugin's
-  8" rotor speaker and 10" stationary speaker were fitted to it, band by band, until the plugin
-  playing the record's own line matched the record within about 2 dB from 300 Hz to 10 kHz. The
-  speaker now has a strong resonance around 2.5 kHz (about +18 dB), a hollow around 800 Hz and
-  little bass (the 8" barely plays below 250 Hz, the 10" is 12 dB quieter), and its treble falls
-  steeply above 8 kHz. The rotation (slow, stop, fast, Doppler, tremolo) is unchanged, and so are
-  Leslie External and Line, sample for sample.
-- **Projects and presets that use Leslie Internal will sound brighter and thinner than before.** The
-  level stays about the same on full registrations; single lines can come out about 2 dB quieter, and
-  the pedal is much softer through Leslie Internal (use External or Line for full bass).
+- **Leslie Internal has a choice of speaker.** Right-click the panel or the wood and open **Leslie
+  speaker**: **Jensen legacy** (the default) is the built-in speaker as in earlier versions,
+  unchanged; **Lucy** is new, tuned to the organ of "Lucy in the Sky with Diamonds" (1967). The
+  long-term spectrum of the isolated organ track was measured and the plugin's 8" rotor speaker and
+  10" stationary speaker were fitted to it, band by band, until the plugin playing the record's own
+  line matched the record within about 2 dB from 300 Hz to 10 kHz: a strong resonance around 2.5 kHz
+  (about +18 dB), a hollow around 800 Hz, little bass (the pedal is much softer) and treble that
+  falls steeply above 8 kHz. The rotation (slow, stop, fast, Doppler, tremolo) is the same with both,
+  and Leslie External and Line do not use either.
+- The choice is saved with the project and in presets. Projects and presets saved without it open
+  with Jensen legacy, so they sound exactly as before.
 
 ## Downloads
 

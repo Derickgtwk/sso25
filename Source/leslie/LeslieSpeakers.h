@@ -28,7 +28,7 @@
 //    (Until 2026-12-06: a 12" Jensen P12Q and an LR4 at 200 Hz, both my guesses.)
 // These curves are my reading of the published data, not measurements of a Festival.
 //
-// Voicing Lucy, THE DEFAULT since 2026-12-11 (owner chose it over Festival after the demos): the rotor's 8" and the 10" tuned to the long-term
+// Voicing Lucy (a choice since 2026-12-11; the default is Festival again, shown as "Jensen legacy", owner): the rotor's 8" and the 10" tuned to the long-term
 // spectrum of the isolated organ track of "Lucy in the Sky with Diamonds" (1967), measured
 // against the plugin's String 8' playing the same line. That record is mono, has a 7 Hz,
 // +-4 cent vibrato and no rotor AM (under 0.5 dB at the vibrato rate), and is far brighter than
@@ -141,6 +141,6 @@ private:
     OnePole rotorTop, wooferTop;
     float wooferGain = 1.0f;
     double rate = 0.0;
-    int voicing = Lucy;   // owner, 2026-12-11: the Lucy voicing is the default; Festival = the curves until 0.8.4
+    int voicing = Festival;   // owner, 2026-12-11: Festival ("Jensen legacy") is the default; Lucy is a choice
 };
 } // namespace lowrey::leslie
