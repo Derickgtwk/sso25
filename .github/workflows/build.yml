@@ -70,10 +70,12 @@ jobs:
       - name: CPU baseline check (no AVX/AVX2/FMA)
         shell: bash
         run: |
+          # Intel Macs that run macOS 11+ all have SSE4.2 (and the compiler targets it); AVX they may lack
+          baseline=""; [[ "${{ matrix.name }}" == macos ]] && baseline="--baseline sse4.2"
           # _yup_host_tools are build-time tools (shader bundler), never shipped
           find build -path build/_yup_host_tools -prune -o \
             \( -name '*.o' -o -name '*.a' -o -name '*.obj' -o -name '*.lib' \) -type f -print0 \
-            | xargs -0 "$(command -v python3 || command -v python)" tests/cpu_baseline_check.py -v
+            | xargs -0 "$(command -v python3 || command -v python)" tests/cpu_baseline_check.py -v $baseline
 
       - name: Engine test
         shell: bash

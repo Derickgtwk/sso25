@@ -8,7 +8,7 @@ C++ runtime's own AVX/FMA3 paths. Those functions carry the extension in their n
 fails the check, because on a CPU without that extension the host would close at once ("illegal
 instruction"), which is what users with pre-2013 CPUs (no AVX2) reported.
 
-    cpu_baseline_check.py [-v] [--map file.map] <binary, object file or static library>...
+    cpu_baseline_check.py [-v] [--baseline sse2|sse4.2] [--map file.map] <binary, object file or static library>...
 
 Object files and static libraries carry their function names (static ones too); a stripped plugin
 binary does not, so CI checks what it was linked from. --map (MSVC /MAP) names only public symbols,
@@ -36,7 +36,9 @@ SSE41 = re.compile(r"^(pblendw|pblendvb|blendps|blendpd|blendvps|blendvpd|ptest|
                    r"mpsadbw|phminposuw|movntdqa)$")
 SSE42 = re.compile(r"^(pcmpgtq|pcmpestri|pcmpestrm|pcmpistri|pcmpistrm|crc32\w*)$")
 SSSE3 = re.compile(r"^(pshufb|palignr|pabs[bwd]|phadd\w+|phsub\w+|pmaddubsw|pmulhrsw|psign[bwd])$")
-SSE3 = re.compile(r"^(addsubps|addsubpd|haddps|haddpd|hsubps|hsubpd|movshdup|movsldup|movddup|lddqu|fisttp\w*|monitor|mwait)$")
+# (fisttp, the SSE3 x87 store, is left out: MSVC never emits it for SSE2, and the jump tables it
+# keeps inside the code of a switch disassemble as one)
+SSE3 = re.compile(r"^(addsubps|addsubpd|haddps|haddpd|hsubps|hsubpd|movshdup|movsldup|movddup|lddqu|monitor|mwait)$")
 AVX2_ONLY = re.compile(r"^(vpbroadcast[bwdq]|vbroadcasti128|vperm2i128|vpermd|vpermq|vpermps|vpermpd|vinserti128|"
                        r"vextracti128|vpsllv[dq]|vpsrlv[dq]|vpsrav[dq]|vpgather\w+|vgather\w+|vpmaskmov[dq]|vpblendd)$")
 
@@ -76,6 +78,11 @@ def read_map(path):
     syms.sort()
     return syms
 
+# Extensions every CPU of the baseline has. sse2: any x86-64 CPU (Windows, Linux). sse4.2: every Intel
+# Mac that runs macOS 11 or later (the oldest, the 2013 Mac Pro, has SSE4.2 and AVX but no AVX2).
+BASELINES = {"sse2": set(), "sse4.2": {"SSE3", "SSSE3", "SSE4.1", "SSE4.2", "POPCNT"}}
+ALLOWED = set()
+
 def check(path, tool, mapfile=None):
     tool, is_llvm = tool
     cmd = [tool, "-d", "-r", "--no-show-raw-insn"]
@@ -96,12 +103,14 @@ def check(path, tool, mapfile=None):
         if CPU_FLAGS.search(line) and not mapsyms:
             checks.add((member, func))   # the function reads the CPU-feature variable itself
         if line.endswith(":") and ("file format" not in line):
-            m = re.match(r"^[0-9a-fA-F]+ <(.*)>:$", line)
+            m = re.match(r"^[0-9a-fA-F]+ <(.*)>:$", line)        # ELF/COFF: "0000 <name>:"
+            if not m and not line[0].isspace() and not line.startswith(path):
+                m = re.match(r"^(\S.*):$", line)                 # Mach-O: "name:"
             if m:
-                # MSVC's $LN<n> and $<x> and GCC's .L<n> are labels inside a function, not functions
-                if not re.match(r"^(\$|\.L)", m.group(1)): func = m.group(1)
+                # MSVC's $LN<n>, GCC's .L<n> and Apple's ltmp<n>/L<x> are labels inside a function
+                if not re.match(r"^(\$|\.L|ltmp\d|L[A-Za-z_]*\d)", m.group(1)): func = m.group(1)
                 continue
-            if line.startswith(path) or line.endswith(".o:") or line.endswith(".obj:"):
+            if line.startswith(path):
                 member = line[:-1]; continue
         m = re.match(r"^\s*([0-9a-fA-F]+):\s+(.*)$", line)
         if not m: continue
@@ -114,7 +123,7 @@ def check(path, tool, mapfile=None):
         ops = parts[1] if len(parts) > 1 else ""
         ops = re.sub(r"<.*>", "", ops)   # call/jump targets print their (demangled) symbol, braces and all
         cls = classify(mn, ops)
-        if not cls: continue
+        if not cls or cls in ALLOWED: continue
         name = func
         if mapsyms:
             addr = int(m.group(1), 16)
@@ -139,7 +148,9 @@ VERBOSE = False
 def main():
     global VERBOSE
     args = sys.argv[1:]; mapfile = None; failed = False
-    if args and args[0] == "-v": VERBOSE = True; args = args[1:]
+    while args and args[0] in ("-v", "--baseline"):
+        if args[0] == "-v": VERBOSE = True; args = args[1:]
+        else: ALLOWED.update(BASELINES[args[1]]); args = args[2:]
     if len(args) >= 2 and args[0] == "--map": mapfile = args[1]; args = args[2:]
     if not args: sys.exit(__doc__)
     tool = objdump_tool()
@@ -151,7 +162,7 @@ def main():
     for path, total, (ok, okc), bad in results:
         allok.update(ok); alltotal.update(total)
         if quiet and not bad and not (VERBOSE and ok): continue
-        print(f"{path}: beyond-SSE2 instructions {dict(total) or 'none'}")
+        print(f"{path}: beyond-baseline instructions {dict(total) or 'none'}")
         if ok and VERBOSE:
             print(f"  in CPU-dispatched functions ({len(ok)}):")
             for name in sorted(ok): print(f"    {dict(okc[name])}  {name[:200]}")
