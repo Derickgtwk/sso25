@@ -31,12 +31,19 @@ else
     sleep 3   # first frames
     read -r id x y w h <<< "$win"
     detail="window ${w}x${h} at $x,$y"
-    screencapture -x -o -l "$id" "$out/$label.png" 2>> "$log"
-    if [[ -s "$out/$label.png" ]]; then
+    spread=-1
+    for try in 1 2 3 4 5; do   # the first start of a slow machine can take a few seconds to draw
+        screencapture -x -o -l "$id" "$out/$label.png" 2>> "$log"
+        [[ -s "$out/$label.png" ]] || break
         sips -s format bmp "$out/$label.png" --out "$out/$label.bmp" > /dev/null 2>&1
         spread=$(python3 "$here/image_spread.py" "$out/$label.bmp" 2>/dev/null || echo 0)
         rm -f "$out/$label.bmp"
+        (( spread >= 5 )) && break
+        sleep 2
+    done
+    if (( spread >= 0 )); then
         detail="$detail, spread $spread"
+        (( try > 1 )) && detail="$detail (after $(( (try - 1) * 2 )) s more)"
         (( spread >= 5 )) || { ok=0; detail="$detail (not drawn)"; }
     else
         detail="$detail, no picture (screen recording not allowed?)"
