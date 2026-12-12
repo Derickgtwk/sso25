@@ -1180,6 +1180,14 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     auto spkMenu = m.sub();
     spkMenu.header ("Leslie Internal only. Saved in presets");
     spkMenu.item ("Jensen legacy  (default)", true, spk == Speakers::Festival, [this] { proc.setLeslieSpeaker (Speakers::Festival); });
+    // 8" drivers made to replace or imitate the 1950s-60s American Jensens (owner, 2026-12-12),
+    // modelled against the legacy C8R: only the cone changes, the drum stays
+    spkMenu.header ("8\" Jensen-style drivers (modelled from specs, not measured):");
+    for (int v = Speakers::JensenP8R; v < Speakers::kNumVoicings; ++v)
+    {
+        const auto* d = Speakers::driver (v);
+        spkMenu.item (yup::String (d->name) + "  (" + d->note + ")", true, spk == v, [this, v] { proc.setLeslieSpeaker (v); });
+    }
     spkMenu.item ("Lucy  (bright, thin: the Lucy in the Sky record)", true, spk == Speakers::Lucy, [this] { proc.setLeslieSpeaker (Speakers::Lucy); });
     m.addSub (yup::String ("Leslie speaker: ") + LowreyAudioProcessor::speakerName (spk), spkMenu);
     showMenu (m);
