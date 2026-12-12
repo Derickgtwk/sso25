@@ -89,6 +89,10 @@ jobs:
           t quarantined dlq/SSO-25.app $r
           echo; cat $r/results.txt
           ! grep -q "FAIL" $r/results.txt
+      - name: Quit event trace (diagnostic)
+        if: always() && matrix.os == 'macos-15'
+        continue-on-error: true
+        run: bash tests/mac_quit_trace.sh app/SSO-25.app
       - name: AU validation (native, and the Intel half)
         if: always()
         run: |
