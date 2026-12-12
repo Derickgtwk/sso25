@@ -1174,18 +1174,19 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     m.addSub (yup::String ("Power tubes: ") + TubeAmp::powerTubeName (pow), powMenu);
 
     // the speaker response of Leslie Internal (owner, 2026-12-11): the Festival curves from before
-    // PR #76, named "Jensen legacy" (default), or Lucy (PR #76/#78)
+    // PR #76, named "Jensen legacy", or Lucy (PR #76/#78); since 2026-12-12 Jensen ideal is the default
     using lowrey::leslie::Speakers;
     const int spk = proc.getLeslieSpeaker();
     auto spkMenu = m.sub();
     spkMenu.header ("Leslie Internal only. Saved in presets");
-    spkMenu.item ("Jensen legacy  (default)", true, spk == Speakers::Festival, [this] { proc.setLeslieSpeaker (Speakers::Festival); });
+    spkMenu.item ("Jensen legacy  (the speaker before 0.8.4)", true, spk == Speakers::Festival, [this] { proc.setLeslieSpeaker (Speakers::Festival); });
     // more 8" drivers (owner, 2026-12-12): only the cone changes, the drum stays
     spkMenu.header ("Other 8\" speakers (only the cone changes; \"ideal\" = a type, not a product):");
     for (int v = Speakers::JensenIdeal; v < Speakers::kNumVoicings; ++v)
     {
         const auto* d = Speakers::driver (v);
-        spkMenu.item (yup::String (d->name) + "  (" + d->note + ")", true, spk == v, [this, v] { proc.setLeslieSpeaker (v); });
+        const bool isDefault = v == LowreyAudioProcessor::kDefaultSpeaker;
+        spkMenu.item (yup::String (d->name) + "  (" + d->note + (isDefault ? "; default)" : ")"), true, spk == v, [this, v] { proc.setLeslieSpeaker (v); });
     }
     spkMenu.item ("Lucy  (bright, thin: the Lucy in the Sky record)", true, spk == Speakers::Lucy, [this] { proc.setLeslieSpeaker (Speakers::Lucy); });
     m.addSub (yup::String ("Leslie speaker: ") + LowreyAudioProcessor::speakerName (spk), spkMenu);

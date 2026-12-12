@@ -78,8 +78,8 @@ public:
     using Registration = std::map<yup::String, float>;
     static constexpr const char* kPresetPreampTube = "preampTube";
     static constexpr const char* kPresetPowerTube  = "powerTube";
-    // The Leslie Internal speaker voicing (Speakers::Lucy / Festival = "Jensen legacy"), saved by
-    // name. A preset or project without it gets Jensen legacy, the default (owner, 2026-12-11).
+    // The Leslie Internal speaker voicing, saved by name. A preset or project without it gets Jensen
+    // legacy (kSpeakerWhenMissing); new instances, Init and the factory presets Jensen ideal.
     static constexpr const char* kPresetSpeaker    = "leslieSpeaker";
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11;   // + Lucy in the Sky (0.8.0), + Harry Stoneham
@@ -132,7 +132,11 @@ public:
     // menu): lowrey::leslie::Speakers::Festival, shown as "Jensen legacy" (default: the curves
     // before PR #76), or Lucy (only the "Lucy in the Sky" factory preset holds it). Not a parameter; saved with the project and in presets, by name, like
     // the tubes. External and Line do not use it.
-    static constexpr int kDefaultSpeaker = lowrey::leslie::Speakers::Festival;
+    // owner, 2026-12-12: Jensen ideal is the default (new instances, Init and every factory preset
+    // but "Lucy in the Sky"); a project or preset saved without the attribute (before 0.8.4) keeps
+    // Jensen legacy, so it sounds as it did
+    static constexpr int kDefaultSpeaker = lowrey::leslie::Speakers::JensenIdeal;
+    static constexpr int kSpeakerWhenMissing = lowrey::leslie::Speakers::Festival;
     int getLeslieSpeaker() const noexcept { return leslieSpeaker.load(); }
     // Since 2026-12-12 also more 8" drivers (Speakers::JensenIdeal .. Altec403A), named by
     // Speakers::driver (v)->name.

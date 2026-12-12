@@ -1055,14 +1055,40 @@ int main (int argc, char** argv)
             CHECK (toneDb (SP::Altec403A, 6000.0) > toneDb (SP::Festival, 6000.0) + 2.0 && toneDb (SP::JblLE8T, 6000.0) > toneDb (SP::Festival, 6000.0) + 3.0,
                    "Altec 403A and JBL LE8T: wider top (6 kHz %+.1f / %+.1f dB against legacy)",
                    toneDb (SP::Altec403A, 6000.0) - toneDb (SP::Festival, 6000.0), toneDb (SP::JblLE8T, 6000.0) - toneDb (SP::Festival, 6000.0));
-            // the Jensens on Jensen's measured chart (owner, 2026-12-12): against legacy, the dip near
-            // 400 Hz and the 2-4 kHz presence plateau that the legacy model left out show up through
-            // the drum; Jensen ideal (the mean of the measured C8R and P8R) the same
-            for (int v : { (int) SP::JensenIdeal })
+            // Jensen ideal is the owner's impulse response (2026-12-12): the zero-latency partitioned
+            // convolver gives the same output as a direct convolution, and the IR resampled for
+            // 96 kHz has the same response as at 48 kHz
             {
-                const double dip = (toneDb (v, 400.0) - toneDb (v, 1000.0)) - (toneDb (SP::Festival, 400.0) - toneDb (SP::Festival, 1000.0));
-                const double pres = (toneDb (v, 3200.0) - toneDb (v, 1000.0)) - (toneDb (SP::Festival, 3200.0) - toneDb (SP::Festival, 1000.0));
-                CHECK (dip < -3.0 && pres > 3.0, "%s (measured cone): 400 Hz %+.1f dB, 3.2 kHz %+.1f dB against legacy (relative to 1 kHz)", SP::driver (v)->name, dip, pres);
+                leslie::Convolver cv; cv.prepare (leslie::kJensenIdealIR, leslie::kJensenIdealIRLength, leslie::kJensenIdealIRRate, 48000.0);
+                std::vector<float> xin (12000), yout (12000);
+                uint32_t sd = 7;
+                for (auto& v : xin) { sd = sd * 1664525u + 1013904223u; v = (float) (sd >> 8) / 8388608.0f - 1.0f; }
+                for (size_t k = 0; k < xin.size(); ++k) yout[k] = cv.process (xin[k]);
+                double err = 0, big = 0;
+                for (size_t k = 0; k < xin.size(); k += 7)
+                {
+                    double ref = 0;
+                    for (int t = 0; t < leslie::kJensenIdealIRLength && t <= (int) k; ++t) ref += (double) leslie::kJensenIdealIR[t] * xin[k - (size_t) t];
+                    err = std::max (err, std::abs (ref - yout[k])); big = std::max (big, std::abs (ref));
+                }
+                CHECK (err < 1.0e-4 * big, "Jensen ideal IR: partitioned convolution = direct convolution (max error %.2g of %.2g), no latency", err, big);
+                auto gainAt = [] (double sr, double hz)
+                {
+                    leslie::Convolver c2; c2.prepare (leslie::kJensenIdealIR, leslie::kJensenIdealIRLength, leslie::kJensenIdealIRRate, sr);
+                    const int n = (int) sr;
+                    double a = 0, b = 0;
+                    for (int k = 0; k < n; ++k)
+                    {
+                        const float in = (float) std::sin (2.0 * 3.14159265358979 * hz * k / sr), o = c2.process (in);
+                        if (k > n / 2) { a += (double) in * in; b += (double) o * o; }
+                    }
+                    return 10 * std::log10 (b / a);
+                };
+                for (double hz : { 200.0, 1000.0, 3000.0, 6000.0 })
+                {
+                    const double d96 = gainAt (96000.0, hz) - gainAt (48000.0, hz), d44 = gainAt (44100.0, hz) - gainAt (48000.0, hz);
+                    CHECK (std::abs (d96) < 0.5 && std::abs (d44) < 0.5, "Jensen ideal IR at %.0f Hz: 96 kHz %+.2f dB, 44.1 kHz %+.2f dB against 48 kHz", hz, d96, d44);
+                }
             }
             auto t1 = sine (1000.0, 0.5, 0.3f);
             for (int v = SP::JensenIdeal; v < SP::kNumVoicings; ++v)
