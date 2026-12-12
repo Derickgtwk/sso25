@@ -3,31 +3,12 @@
 # Patches YUP's file chooser so that the window opens in the folder SSO-25 asks for (also when the
 # suggested file does not exist yet), with the name typed in, and in front of the host's windows.
 # All platforms' files are patched on every build, so the Linux CI also checks the anchors.
-#   in: sso25_yup_src (YUP source folder)
-
-function (sso25_patch_file file marker)
-    file (READ "${file}" src)
-    if (src MATCHES "${marker}")
-        return()
-    endif()
-    math (EXPR last "${ARGC} - 1")
-    foreach (i RANGE 2 ${last} 2)
-        math (EXPR j "${i} + 1")
-        set (old "${ARGV${i}}")
-        set (new "${ARGV${j}}")
-        string (FIND "${src}" "${old}" at)
-        if (at EQUAL -1)
-            message (FATAL_ERROR "SSO-25: YUP's ${file} changed, the file chooser patch could not be applied:\n${old}")
-        endif()
-        string (REPLACE "${old}" "${new}" src "${src}")
-    endforeach()
-    file (WRITE "${file}" "${src}")
-endfunction()
+#   in: sso25_yup_src (YUP source folder); sso25_patch from cmake/sso25_yup_patches.cmake
 
 set (sso25_fc "${sso25_yup_src}/modules/yup_gui_dialogs")
 
 # all platforms: keep a suggested file that exists (YUP turned it into its folder, losing the name)
-sso25_patch_file ("${sso25_fc}/dialogs/yup_FileChooser.cpp" "SSO25_FILE_CHOOSER"
+sso25_patch ("${sso25_fc}/dialogs/yup_FileChooser.cpp" "SSO25_FILE_CHOOSER"
 [=[    else if (startingFile.existsAsFile())
     {
         startingFile = startingFile.getParentDirectory();
@@ -37,7 +18,7 @@ sso25_patch_file ("${sso25_fc}/dialogs/yup_FileChooser.cpp" "SSO25_FILE_CHOOSER"
 ]=])
 
 # macOS
-sso25_patch_file ("${sso25_fc}/native/yup_FileChooser_mac.mm" "SSO25_FILE_CHOOSER"
+sso25_patch ("${sso25_fc}/native/yup_FileChooser_mac.mm" "SSO25_FILE_CHOOSER"
 [=[//==============================================================================
 void FileChooser::showPlatformDialog(]=]
 "#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_file_chooser_mac.inl\" // SSO25_FILE_CHOOSER
@@ -87,7 +68,7 @@ void FileChooser::showPlatformDialog("
 ]=])
 
 # Windows
-sso25_patch_file ("${sso25_fc}/native/yup_FileChooser_windows.cpp" "SSO25_FILE_CHOOSER"
+sso25_patch ("${sso25_fc}/native/yup_FileChooser_windows.cpp" "SSO25_FILE_CHOOSER"
 [=[class FileChooser::FileChooserImpl
 {
 public:]=]
@@ -137,7 +118,7 @@ public:
 ]=])
 
 # Linux (zenity): a suggested file whose folder is missing would open zenity in its working folder
-sso25_patch_file ("${sso25_fc}/native/yup_FileChooser_linux.cpp" "SSO25_FILE_CHOOSER"
+sso25_patch ("${sso25_fc}/native/yup_FileChooser_linux.cpp" "SSO25_FILE_CHOOSER"
 [=[    // A trailing separator makes zenity open inside a directory instead of selecting it in its parent
 ]=]
 [=[    // SSO25_FILE_CHOOSER: never let zenity start in the host's working folder

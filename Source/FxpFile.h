@@ -10,6 +10,7 @@
 //   version (1)  fxID (the plugin's 4-letter code)  fxVersion  numParams  prgName[28]
 //   FPCh: chunkSize, then the chunk      FxCk: numParams floats
 // Banks ('FxBk', 'FBCh', usually .fxb) hold several programs and are not read here.
+// Written as FPCh only (writeChunkProgram); FxCk is only read.
 namespace fxp
 {
 constexpr int fourCC (const char* c) noexcept
@@ -43,24 +44,6 @@ inline yup::MemoryBlock writeChunkProgram (int fxId, int fxVersion, int numParam
     os.write (prgName, sizeof (prgName));
     i32 ((int) chunk.getSize());
     os.write (chunk.getData(), chunk.getSize());
-    return os.getMemoryBlock();
-}
-
-inline yup::MemoryBlock writeParamProgram (int fxId, int fxVersion, const yup::String& name, const std::vector<float>& params)
-{
-    yup::MemoryOutputStream os;
-    auto i32 = [&os] (int v) { os.writeIntBigEndian (v); };
-    i32 (fourCC ("CcnK"));
-    i32 (5 * 4 + 28 + 4 * (int) params.size());
-    i32 (fourCC ("FxCk"));
-    i32 (1);
-    i32 (fxId);
-    i32 (fxVersion);
-    i32 ((int) params.size());
-    char prgName[28] {};
-    name.copyToUTF8 (prgName, sizeof (prgName));
-    os.write (prgName, sizeof (prgName));
-    for (float f : params) { int raw; std::memcpy (&raw, &f, 4); i32 (raw); }
     return os.getMemoryBlock();
 }
 

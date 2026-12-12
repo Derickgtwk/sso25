@@ -83,7 +83,6 @@ public:
     std::function<void (bool)> onHover;
     yup::String hint;
 
-    void setLatched (bool l) { if (l != latched) { latched = l; repaint(); } }
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
     void mouseUp (const yup::MouseEvent&) override;
@@ -93,7 +92,7 @@ public:
 private:
     yup::String text;
     Style style;
-    bool menuClick = false, latched = false, down = false, hover = false;
+    bool menuClick = false, down = false, hover = false;
 };
 
 // A fader cut into the wood: dark groove, brass fill, ivory cap. Double-click: default.

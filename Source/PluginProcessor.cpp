@@ -201,7 +201,6 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pedSustOn = P ("ped_sust_on");      ap.pedSustLong = P ("ped_sust_long");
     ap.pedLevel = P (kParamPedLevel);      ap.glide = P (kParamGlide);           ap.expression = P (kParamExpression);
     ap.master = P (kParamMaster);          ap.tune = P (kParamTune);             ap.midiLayout = P (kParamMidiLayout);
-    ap.clean = P (kParamClean);
     ap.leslieTrem = P (kParamLeslieTrem); ap.leslieExt = P (kParamLeslieExt); ap.drive = P (kParamDrive);
 
     for (auto& m : midiMap) m = -1;
@@ -757,7 +756,7 @@ bool LowreyAudioProcessor::loadPreset (int listIndex)
 
 bool LowreyAudioProcessor::stepPreset (int delta, yup::String& error)
 {
-    // in the order BROWSE shows them (getMenuOrder), not the factory numbers
+    // in the order BROWSE shows them (menuOrder), not the factory numbers
     const int n = (int) menuOrder.size();
     if (n == 0) return false;
     const int i = getMenuPosition();

@@ -85,9 +85,6 @@ public:
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11;   // + Lucy in the Sky (0.8.0), + Harry Stoneham
 
     const std::vector<PresetEntry>& getPresetList() const noexcept { return presetList; }
-    // the list's indices in the order BROWSE shows them (the arrows walk this order); the list
-    // itself stays in factory-number order, which hosts and MIDI Program Change use
-    const std::vector<int>& getMenuOrder() const noexcept { return menuOrder; }
     void refreshPresetList();
     yup::File getUserPresetFolder() const;
 
@@ -95,7 +92,7 @@ public:
     static const Registration& initRegistration();
     bool loadPreset (int listIndex);
     bool stepPreset (int delta, yup::String& error); // skips user presets that cannot be read
-    int getMenuPosition() const;                     // the current preset's place in getMenuOrder(), or -1
+    int getMenuPosition() const;                     // the current preset's place in BROWSE order (menuOrder), or -1
     bool savePresetFile (const yup::File& file, yup::String& error);
     bool loadPresetFile (const yup::File& file, yup::String& error);
     bool deleteUserPreset (const yup::File& file);
@@ -107,7 +104,6 @@ public:
 
     static constexpr int kFxId = fxp::fourCC ("Lfst");
 
-    const Registration& getFactoryPreset (int i) const { return factory[(size_t) yup::jlimit (0, kNumFactoryPresets - 1, i)].values; }
     Registration captureRegistration() const;
     void applyRegistration (const Registration&);
     static const yup::StringArray& registrationParamIDs();
@@ -209,7 +205,7 @@ private:
                             *glideVibrato {}, *glideAuto {}, *aocOn {}, *aocFull {}, *s2gOn {}, *s2gFull {},
                             *swellTrem {}, *swellCancel {}, *swellVolFull {}, *greatVolFull {}, *organVolSolo {},
                             *brillianceFull {}, *pedBourdon {}, *pedStringBass {}, *pedSustOn {}, *pedSustLong {},
-                            *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {}, *clean {},
+                            *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {},
                             *leslieTrem {}, *leslieExt {}, *drive {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
@@ -221,7 +217,8 @@ private:
     struct Current { yup::String name { "Init" }; int factory = -1; yup::File file; Registration values; };
     std::array<Factory, kNumFactoryPresets> factory;
     std::vector<PresetEntry> presetList;
-    std::vector<int> menuOrder;
+    std::vector<int> menuOrder;   // presetList indices in BROWSE order (the arrows walk it); presetList
+                                  // stays in factory-number order, which hosts and Program Change use
     Current current;
     std::atomic<int> pendingProgram { -1 };
     std::atomic<float> uiScale { 0.0f };

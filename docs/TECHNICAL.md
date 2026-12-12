@@ -487,7 +487,8 @@ libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-de
 libxss-dev libxtst-dev libxkbcommon-dev libglu1-mesa-dev libegl1-mesa-dev mesa-common-dev; and
 `-DSDL_KMSDRM=OFF` when configuring.
 
-CMake adjusts two things in the downloaded YUP code:
+CMake changes the downloaded YUP code in a few places, all from `cmake/sso25_yup_patches.cmake`
+(each patch checks the exact code it replaces and stops the configure if YUP changed). Among them:
 - the VST3 class IDs become those of 1.0.0 (JUCE, manufacturer Lwry, plugin Lfst), and the parameter
   numbers are the ones JUCE gave (hash of the ID). State saved by 1.0.0 is read. So a project made
   with 1.0.0 opens with this version, with automation on the same controls. The CLAP id is still
