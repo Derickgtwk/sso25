@@ -19,6 +19,7 @@
  #include <dlfcn.h>
  #include <sys/wait.h>
  #include <X11/Xlib.h>
+ #include <X11/Xutil.h>
  #include <X11/extensions/XTest.h>
 #endif
 #include <atomic>
@@ -683,7 +684,9 @@ static bool hostGuiResize()
             if (gSyncResize) gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pump (in, x, 1000);
             takeResizeRequests();
-            int px = (int) w0 - 4, py = (int) h0 - 4, requests = 0;
+            // where the host window is on the screen (a window manager places it, and frames it)
+            int rx = 0, ry = 0; { Window c; XTranslateCoordinates (dpy(), x, DefaultRootWindow (dpy()), 0, 0, &rx, &ry, &c); }
+            int px = rx + (int) w0 - 4, py = ry + (int) h0 - 4, requests = 0;
             for (int i = 0; i <= 10; ++i) { XTestFakeMotionEvent (dpy(), -1, px - 100 + i * 10, py - 100 + i * 10, 0); XSync (dpy(), False); pump (in, x, 30); }   // the pointer comes in
             XTestFakeButtonEvent (dpy(), 1, True, 0); XSync (dpy(), False); pump (in, x, 100);
             for (int i = 1; i <= 20; ++i) { XTestFakeMotionEvent (dpy(), -1, px + i * 12, py + i * 8, 0); XSync (dpy(), False); requests += followRequests (in, x); pumpUi ({ &in }, 25); }
@@ -698,6 +701,102 @@ static bool hostGuiResize()
 #endif
     return ok;
 }
+
+#ifndef _WIN32
+// The plugin in a window laid out as a DAW lays it out (Linux report on 0.8.2: the panel drawn far
+// from the window's top left corner, the rest grey): a top-level window placed by the window manager
+// away from the screen's corner, a toolbar above, the plugin's area a child window under it. The DAW
+// window is then moved (dragged by its title bar), the plugin's area moved inside it and moved to
+// another top-level window (docked / floated), and the plugin's resize corner dragged after each move.
+// After each step the plugin window must sit at the area's top left corner, fill it, and follow the
+// mouse where it really is.
+static bool hostGuiDawWindow()
+{
+    const char* H = "gui-daw-window";
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    const char* api = CLAP_WINDOW_API_X11;
+    bool ok = true;
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    in.gui->set_scale (in.p, gGuiScale);
+    uint32_t w0 = 0, h0 = 0; in.gui->get_size (in.p, &w0, &h0);
+    const int toolbar = 40;
+    // the moves below and the corner drags must stay on the screen (xvfb-run's default screen is too small)
+    const int sw = DisplayWidth (dpy(), DefaultScreen (dpy())), sh = DisplayHeight (dpy(), DefaultScreen (dpy()));
+    if (sw < (int) w0 + 700 || sh < (int) h0 + 600)
+    {
+        printf ("  screen %dx%d too small for a %ux%u window moved around: skipped (xvfb-run -s \"-screen 0 2560x1600x24\")\n", sw, sh, w0, h0);
+        in.gui->destroy (in.p); in.close(); return true;
+    }
+    auto topLevel = [&] (int x, int y) {
+        Window t = XCreateSimpleWindow (dpy(), DefaultRootWindow (dpy()), x, y, w0 + 20, h0 + toolbar + 100, 0, 0, 0x404040);
+        XSizeHints hints {}; hints.flags = USPosition | PPosition; hints.x = x; hints.y = y; XSetWMNormalHints (dpy(), t, &hints);
+        XStoreName (dpy(), t, "DAW"); XMapWindow (dpy(), t); XSync (dpy(), False); return t; };
+    Window top = topLevel (100, 60);
+    Window area = XCreateSimpleWindow (dpy(), top, 10, toolbar, w0, h0, 0, 0, 0xd3d3d3);
+    XMapWindow (dpy(), area); XSync (dpy(), False);
+    auto pump = [&] (double msTotal) { auto t0 = Clock::now(); do { followRequests (in, area); pumpUi ({ &in }, 10); } while (ms (t0, Clock::now()) < msTotal); };
+    auto rootPos = [&] (Window w) { int rx = 0, ry = 0; Window c; XTranslateCoordinates (dpy(), w, DefaultRootWindow (dpy()), 0, 0, &rx, &ry, &c); return std::pair<int, int> { rx, ry }; };
+    auto check = [&] (const std::string& what) {
+        const Sz a = hostSize (area), plug = childSize (area);
+        const auto [rx, ry] = rootPos (area);
+        printf ("  %-40s area %dx%d at %d,%d on screen, plugin window %dx%d at %d,%d\n", what.c_str(), a.w, a.h, rx, ry, plug.w, plug.h, plug.x, plug.y); fflush (stdout);
+        if (plug.x != 0 || plug.y != 0) { fail (H, what + ": the plugin window is not at the top left corner of its area"); ok = false; }
+        if (! closeTo (plug.w, a.w) || ! closeTo (plug.h, a.h)) { fail (H, what + ": the plugin window does not fill its area"); ok = false; }
+    };
+    // the resize corner dragged 240 x 160 pixels: the plugin must ask for a bigger size, by about that much
+    auto cornerDrag = [&] (const std::string& what) {
+        int ev, er, maj, mnr;
+        if (! XTestQueryExtension (dpy(), &ev, &er, &maj, &mnr)) { printf ("  no XTest: corner drag skipped\n"); return; }
+        const Sz before = childSize (area);
+        const auto [rx, ry] = rootPos (area);
+        const int px = rx + before.w - 4, py = ry + before.h - 4;
+        takeResizeRequests();
+        int requests = 0;
+        for (int i = 0; i <= 10; ++i) { XTestFakeMotionEvent (dpy(), -1, px - 100 + i * 10, py - 100 + i * 10, 0); XSync (dpy(), False); pump (30); }
+        XTestFakeButtonEvent (dpy(), 1, True, 0); XSync (dpy(), False); pump (100);
+        for (int i = 1; i <= 20; ++i) { XTestFakeMotionEvent (dpy(), -1, px + i * 12, py + i * 8, 0); XSync (dpy(), False); requests += followRequests (in, area); pumpUi ({ &in }, 25); }
+        XTestFakeButtonEvent (dpy(), 1, False, 0); XSync (dpy(), False);
+        auto t0 = Clock::now(); while (ms (t0, Clock::now()) < 600) { requests += followRequests (in, area); pumpUi ({ &in }, 10); }
+        XTestFakeMotionEvent (dpy(), -1, 5, 5, 0); XSync (dpy(), False); pump (50);
+        const Sz after = childSize (area);
+        const int dw = after.w - before.w, dh = after.h - before.h;
+        printf ("  %-40s %d resize requests, %dx%d -> %dx%d\n", (what + ": corner drag").c_str(), requests, before.w, before.h, after.w, after.h); fflush (stdout);
+        // the panel keeps its shape: the bigger of the two moves wins (240 wide or 160 high), within 25%
+        const bool followed = (dw > 180 && dw < 300) || (dh > 120 && dh < 200);
+        if (requests == 0 || ! followed) { fail (H, what + ": corner drag of 240 x 160 resized the plugin by " + std::to_string (dw) + " x " + std::to_string (dh)); ok = false; }
+        // back to the first size, as the host would after its own frame was dragged
+        XResizeWindow (dpy(), area, w0, h0); XSync (dpy(), False); in.gui->set_size (in.p, w0, h0); pump (300);
+    };
+
+    clap_window cw = clapWin (api, area);
+    in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pump (500);
+    check ("opened in a DAW window at 100,60");
+    cornerDrag ("opened");
+
+    XMoveWindow (dpy(), top, 400, 200); XSync (dpy(), False); pump (300);
+    check ("DAW window moved to 400,200");
+    cornerDrag ("after the DAW window moved");
+
+    XMoveWindow (dpy(), area, 10, toolbar + 60); XSync (dpy(), False); pump (300);
+    check ("area moved down inside the DAW window");
+    cornerDrag ("after the area moved");
+
+    Window top2 = topLevel (250, 120);
+    XReparentWindow (dpy(), area, top2, 10, toolbar); XSync (dpy(), False); pump (300);
+    check ("area moved to another window (floated)");
+    cornerDrag ("after the area was floated");
+
+    // hidden and shown again, as a DAW does when its plugin window is closed and opened
+    in.gui->hide (in.p); pump (100); in.gui->show (in.p); pump (300);
+    check ("hidden and shown again");
+
+    in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 20);
+    XDestroyWindow (dpy(), area); XDestroyWindow (dpy(), top); XDestroyWindow (dpy(), top2); XSync (dpy(), False);
+    pumpUi ({ &in }, 20); in.close();
+    return ok;
+}
+#endif
 
 #ifndef _WIN32
 // The host's window is destroyed before gui.destroy (a host closing a floating plugin window from
@@ -841,6 +940,9 @@ static std::vector<HostDef> gHosts = {
     { "first-instance-deleted", "two instances, the first deleted: the second must keep its host timer (Linux)", hostFirstInstanceDeleted },
 #endif
 #ifndef _WIN32
+#ifndef _WIN32
+    { "gui-daw-window", "window in a DAW-like layout (toolbar, WM placement), the DAW window moved, area moved and floated", hostGuiDawWindow },
+#endif
     { "gui-parent-gone", "the host destroys its window before gui.destroy", hostGuiParentGone },
 #endif
     { "careless-teardown", "(invalid) plugin destroyed with its window open, while active, while processing", hostCarelessTeardown },

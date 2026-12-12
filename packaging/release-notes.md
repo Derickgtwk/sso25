@@ -25,7 +25,12 @@ Fixes for problems reported with 0.8.2:
   panel's own changes.
 - **Linux, VST3 and CLAP:** the panel did not sit at the top left corner of the DAW's plugin window. It
   could be pushed far into it, mostly out of sight, with the resize corner out of reach. It now fills
-  the window from its top left corner.
+  the window from its top left corner. (This is the "big grey window with the panel in the lower
+  right corner" seen on Debian with 0.8.2.)
+- **Linux, VST3 and CLAP: clicks land where the mouse is after the DAW window moves.** Once the DAW's
+  window (or its plugin window) had been moved, every click, drag and the resize corner hit the panel
+  off by as far as the window had moved, and menus opened in the wrong place. The plugin now asks
+  the system where its window is each time, as it already did on Windows and macOS.
 - **Standalone: no stuck note from the computer keyboard.** Notes played on the computer keyboard
   while the audio was stopped could leave one note sounding once the audio came back. They now wait
   in a queue that never overwrites what it has not played yet, and if it ever fills up, the notes
