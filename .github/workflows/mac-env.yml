@@ -1,0 +1,175 @@
+name: macOS and iOS environment test
+
+# The macOS Standalone and AU on every macOS the hosted runners offer (15 Sequoia,
+# 26 Tahoe on Apple silicon; 15 on Intel; the Intel half under Rosetta), each with: a reopen that
+# must keep the window where it was, a path with accents and spaces, settings that cannot be
+# written, two copies at once, a downloaded (quarantined) copy. Also builds the Standalone for the
+# iOS simulator and opens it on an iPhone and an iPad (iOS is not a shipped format).
+# Run by hand (Actions > macOS and iOS environment test > Run workflow) or by a push to a test branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/mac-env.yml', 'tests/mac_standalone_env.sh', 'tests/mac_windows.swift', 'cmake/**']
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ninja
+      - name: Configure
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+      - name: Build
+        run: |
+          set -o pipefail
+          cmake --build build --parallel --target sso25_standalone_plugin sso25_au_plugin sso25_vst3_plugin sso25_clap_plugin 2>&1 | tee build.log
+          # an API newer than the oldest macOS we support (11), used without a check, is a warning here; there must be none
+          grep -E "is only available on macOS|unguarded-availability" build.log | sort -u | tee availability.txt || true
+          [[ ! -s availability.txt ]]
+      - name: Collect
+        run: |
+          pick() { find build -path build/_deps -prune -o "$@" -print | { grep -v -E '/_deps/|\.(vst3|clap|component|app)/' || true; } | head -1; }
+          mkdir -p out
+          for b in SSO-25.app SSO-25.component SSO-25.vst3 SSO-25.clap; do cp -R "$(pick -name $b -type d)" out/; done
+          codesign --force --deep -s - out/*
+          for f in out/*/Contents/MacOS/*; do echo "== $f"; lipo -archs "$f"; vtool -show-build "$f" | grep -E "minos|sdk"; done
+          cp availability.txt out/
+          cd out && zip -r -y -q ../mac-build.zip . && cd ..
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-build, path: mac-build.zip }
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]   # macos-14 is no longer offered (Dec 2026)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: mac-build, path: dl }
+      - name: System
+        run: |
+          sw_vers; uname -m; sysctl -n machdep.cpu.brand_string
+          system_profiler SPDisplaysDataType SPAudioDataType 2>/dev/null | head -60
+          /usr/bin/pgrep -q oahd && echo "Rosetta: running" || echo "Rosetta: not running"
+      - name: Standalone in each environment
+        run: |
+          set +e
+          mkdir -p app && cd app && unzip -q ../dl/mac-build.zip && cd ..
+          swiftc -O tests/mac_windows.swift -o macwin && export MACWIN=$PWD/macwin
+          r=results/${{ matrix.os }}; mkdir -p $r
+          t() { bash tests/mac_standalone_env.sh "$@"; }
+          t default app/SSO-25.app $r
+          prefs=$(find ~/Library -name standalone.xml -path '*SSO-25*' 2>/dev/null | head -1)
+          echo "settings: $prefs"; head -5 "$prefs" || echo "RESULT settings-saved FAIL nothing saved on quit" >> $r/results.txt
+          SSO25_QUIT=close t close-button app/SSO-25.app $r
+          [[ -n "$prefs" ]] || prefs=$(find ~/Library -name standalone.xml -path '*SSO-25*' 2>/dev/null | head -1)
+          for i in 1 2 3; do t reopen$i app/SSO-25.app $r; grep -o 'windowBounds="[^"]*"' "$prefs"; done
+          if [[ $(uname -m) == arm64 ]]; then
+            softwareupdate --install-rosetta --agree-to-license > /dev/null 2>&1
+            SSO25_ARCH=x86_64 t rosetta app/SSO-25.app $r
+          fi
+          mkdir -p "/tmp/Órgão São João/Aplicativos" && cp -R app/SSO-25.app "/tmp/Órgão São João/Aplicativos/"
+          t accented-path "/tmp/Órgão São João/Aplicativos/SSO-25.app" $r
+          if [[ -n "$prefs" ]]; then
+            d=$(dirname "$prefs"); chmod 444 "$prefs"; chmod 555 "$d"
+            t unwritable-settings app/SSO-25.app $r
+            chmod 755 "$d"; chmod 644 "$prefs"
+          fi
+          app/SSO-25.app/Contents/MacOS/SSO-25 > $r/first-copy.log 2>&1 & first=$!
+          sleep 8
+          t second-copy app/SSO-25.app $r
+          kill -0 $first && echo "first copy still running" >> $r/results.txt || echo "RESULT first-copy FAIL closed" >> $r/results.txt
+          kill -TERM $first; wait $first; echo "first copy exit $?" >> $r/results.txt
+          mkdir -p dlq && cp -R app/SSO-25.app dlq/ && xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" dlq/SSO-25.app
+          spctl --assess -vv dlq/SSO-25.app >> $r/results.txt 2>&1
+          t quarantined dlq/SSO-25.app $r
+          echo; cat $r/results.txt
+          ! grep -q "FAIL" $r/results.txt
+      - name: AU validation (native, and the Intel half)
+        if: always()
+        run: |
+          set +e
+          r=results/${{ matrix.os }}
+          mkdir -p ~/Library/Audio/Plug-Ins/Components && cp -R app/SSO-25.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null
+          auval -v aumu Lfst Lwry > $r/auval.txt 2>&1; rc=$?
+          tail -5 $r/auval.txt; echo "RESULT auval $([[ $rc == 0 ]] && echo PASS || echo FAIL)" | tee -a $r/results.txt
+          if [[ $(uname -m) == arm64 ]]; then
+            arch -x86_64 auval -v aumu Lfst Lwry > $r/auval-x86_64.txt 2>&1; rc=$?
+            tail -5 $r/auval-x86_64.txt; echo "RESULT auval-rosetta $([[ $rc == 0 ]] && echo PASS || echo FAIL)" | tee -a $r/results.txt
+          fi
+          ! grep -q "FAIL" $r/results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'results-${{ matrix.os }}', path: results }
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ninja
+      - name: YUP source (its iOS toolchain is needed before configuring)
+        run: |
+          commit=$(sed -n 's/^set (YUP_GIT_COMMIT \(.*\))/\1/p' CMakeLists.txt)
+          git clone -q https://github.com/kunitoki/yup.git yupsrc && git -C yupsrc checkout -q $commit
+      - name: Configure (simulator)
+        run: |
+          cmake -B build-ios -G "Ninja Multi-Config" -DYUP_DIR=$PWD/yupsrc \
+            -DCMAKE_TOOLCHAIN_FILE=$PWD/yupsrc/cmake/toolchains/ios.cmake -DPLATFORM=SIMULATORARM64
+      - name: Build
+        run: cmake --build build-ios --config Release --parallel --target sso25_standalone_plugin
+      - name: Open on an iPhone and an iPad
+        run: |
+          set +e
+          r=results/ios; mkdir -p $r
+          app=build-ios/Release/SSO-25.app; echo "app: $app"
+          ls -la "$app"; plutil -p "$app/Info.plist" | tee $r/Info.txt
+          id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+          xcrun simctl list devices available | tee $r/devices.txt | head -40
+          for kind in iPhone iPad; do
+            dev=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('$kind')))")
+            echo "== $kind $dev"
+            xcrun simctl boot $dev; xcrun simctl bootstatus $dev -b > /dev/null
+            xcrun simctl install $dev "$app" || { echo "RESULT ios-$kind FAIL install" >> $r/results.txt; continue; }
+            xcrun simctl launch --stdout=$PWD/$r/$kind-stdout.txt --stderr=$PWD/$r/$kind-stderr.txt $dev $id
+            sleep 20
+            xcrun simctl io $dev screenshot $r/$kind.png
+            sips -s format bmp $r/$kind.png --out $r/$kind.bmp > /dev/null 2>&1
+            spread=$(python3 tests/image_spread.py $r/$kind.bmp); rm -f $r/$kind.bmp
+            alive=$(xcrun simctl spawn $dev launchctl list | grep -c "$id")
+            xcrun simctl spawn $dev log show --last 2m --predicate 'process == "SSO-25"' > $r/$kind-log.txt 2>&1
+            find ~/Library/Logs/DiagnosticReports -name 'SSO-25*' -newer $r/devices.txt -exec cp {} $r/ \; 2>/dev/null
+            ok=PASS; [[ $alive -ge 1 && $spread -ge 5 ]] || ok=FAIL
+            echo "RESULT ios-$kind $ok running=$alive spread=$spread" | tee -a $r/results.txt
+            xcrun simctl shutdown $dev
+          done
+          cat $r/results.txt
+          ! grep -q FAIL $r/results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results-ios, path: results }
+
+  publish:
+    needs: [test, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: results-*, path: results, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { name: mac-build, path: results/build }
+      - name: Draft release with the results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd results && zip -r -q ../mac-env-results.zip . && cd ..
+          gh release delete mac-env-test --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
+          gh release create mac-env-test mac-env-results.zip --repo "$GITHUB_REPOSITORY" --draft \
+            --target "$GITHUB_SHA" --title "macOS and iOS environment test (draft, not a release)" --notes "Screenshots and logs of the macOS and iOS environment test, run $GITHUB_RUN_ID."
