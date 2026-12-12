@@ -8,7 +8,7 @@ C++ runtime's own AVX/FMA3 paths. Those functions carry the extension in their n
 fails the check, because on a CPU without that extension the host would close at once ("illegal
 instruction"), which is what users with pre-2013 CPUs (no AVX2) reported.
 
-    cpu_baseline_check.py [--map file.map] <binary, object file or static library>...
+    cpu_baseline_check.py [-v] [--map file.map] <binary, object file or static library>...
 
 Object files and static libraries carry their function names (static ones too); a stripped plugin
 binary does not, so CI checks what it was linked from. --map (MSVC /MAP) names only public symbols,
@@ -87,17 +87,20 @@ def check(path, tool, mapfile=None):
     out = subprocess.run(cmd + [path], capture_output=True, text=True, errors="replace")
     if out.returncode != 0 and not out.stdout:
         print(f"{path}: skipped, not an object file ({out.stderr.strip()[:120]})")
-        return collections.Counter(), collections.Counter(), {}
+        return collections.Counter(), (collections.Counter(), {}), {}
     mapsyms = read_map(mapfile) if mapfile else None
     mapaddrs = [a for a, _ in mapsyms] if mapsyms else None
-    found = collections.defaultdict(collections.Counter); checks = set(); total = collections.Counter()
+    found = collections.defaultdict(collections.Counter); checks = set(); total = collections.Counter(); examples = {}
     func, member = "?", ""
     for line in out.stdout.splitlines():
         if CPU_FLAGS.search(line) and not mapsyms:
             checks.add((member, func))   # the function reads the CPU-feature variable itself
         if line.endswith(":") and ("file format" not in line):
             m = re.match(r"^[0-9a-fA-F]+ <(.*)>:$", line)
-            if m: func = m.group(1); continue
+            if m:
+                # MSVC's $LN<n> and $<x> and GCC's .L<n> are labels inside a function, not functions
+                if not re.match(r"^(\$|\.L)", m.group(1)): func = m.group(1)
+                continue
             if line.startswith(path) or line.endswith(".o:") or line.endswith(".obj:"):
                 member = line[:-1]; continue
         m = re.match(r"^\s*([0-9a-fA-F]+):\s+(.*)$", line)
@@ -119,19 +122,24 @@ def check(path, tool, mapfile=None):
             name = mapsyms[i][1] if i >= 0 else "?"
         total[cls] += 1
         found[(member, name)][cls] += 1
-    ok = collections.Counter(); bad = {}
+        examples.setdefault((member, name), ins[:60])
+    ok = collections.Counter(); bad = {}; okc = collections.defaultdict(collections.Counter)
     for key, c in found.items():
         name = key[1]
-        if DISPATCHED.search(name) or key in checks: ok[name] += sum(c.values())
-        else: bad[name] = c
-    return total, ok, bad
+        if DISPATCHED.search(name) or key in checks: ok[name] += sum(c.values()); okc[name].update(c)
+        else: bad[name] = c; c["e.g. " + examples[key]] = 0
+    return total, (ok, okc), bad
 
 def sniff_macho_universal(path):
     with open(path, "rb") as f: head = f.read(4)
     return head in (b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca")
 
+VERBOSE = False
+
 def main():
+    global VERBOSE
     args = sys.argv[1:]; mapfile = None; failed = False
+    if args and args[0] == "-v": VERBOSE = True; args = args[1:]
     if len(args) >= 2 and args[0] == "--map": mapfile = args[1]; args = args[2:]
     if not args: sys.exit(__doc__)
     tool = objdump_tool()
@@ -140,16 +148,19 @@ def main():
         results = list(pool.map(lambda p: (p,) + check(p, tool, mapfile), args))
     quiet = len(args) > 3
     allok = collections.Counter(); alltotal = collections.Counter()
-    for path, total, ok, bad in results:
+    for path, total, (ok, okc), bad in results:
         allok.update(ok); alltotal.update(total)
-        if quiet and not bad: continue
+        if quiet and not bad and not (VERBOSE and ok): continue
         print(f"{path}: beyond-SSE2 instructions {dict(total) or 'none'}")
-        if ok: print(f"  in CPU-dispatched functions: {len(ok)} ({', '.join(sorted(ok)[:12])}{' ...' if len(ok) > 12 else ''})")
+        if ok and VERBOSE:
+            print(f"  in CPU-dispatched functions ({len(ok)}):")
+            for name in sorted(ok): print(f"    {dict(okc[name])}  {name[:200]}")
+        elif ok: print(f"  in CPU-dispatched functions: {len(ok)} ({', '.join(sorted(ok)[:12])}{' ...' if len(ok) > 12 else ''})")
         if bad:
             failed = True
             print(f"  FAIL: {len(bad)} functions would crash a CPU without these extensions:")
             for name, c in sorted(bad.items(), key=lambda kv: -sum(kv[1].values()))[:60]:
-                print(f"    {dict(c)}  {name[:200]}")
+                print(f"    {dict(c)}  {name[:200]}".replace(": 0", ""))
     if quiet:
         print(f"{len(args)} files: beyond-SSE2 instructions {dict(alltotal) or 'none'}; all in CPU-dispatched functions: "
               f"{', '.join(sorted(allok)[:20])}{' ...' if len(allok) > 20 else ''}" if not failed else f"{len(args)} files checked")

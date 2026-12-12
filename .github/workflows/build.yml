@@ -73,7 +73,7 @@ jobs:
           # _yup_host_tools are build-time tools (shader bundler), never shipped
           find build -path build/_yup_host_tools -prune -o \
             \( -name '*.o' -o -name '*.a' -o -name '*.obj' -o -name '*.lib' \) -type f -print0 \
-            | xargs -0 "$(command -v python3 || command -v python)" tests/cpu_baseline_check.py
+            | xargs -0 "$(command -v python3 || command -v python)" tests/cpu_baseline_check.py -v
 
       - name: Engine test
         shell: bash
