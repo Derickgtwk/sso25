@@ -7,6 +7,12 @@ cmake_minimum_required (VERSION 3.31)
 #
 # YUP_DIR: a local YUP checkout. Left empty, CMake clones the commit this port was made with.
 
+# The oldest macOS the Mac build runs on. Without it the compiler targets the macOS of the build
+# machine (0.8.2 needed macOS 15 and was refused by every older Mac). An iOS toolchain sets its own.
+if (NOT CMAKE_TOOLCHAIN_FILE)
+    set (CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Oldest macOS the build runs on")
+endif()
+
 set (target_name sso25)
 set (target_version "0.8.4")
 project (${target_name} VERSION ${target_version})
