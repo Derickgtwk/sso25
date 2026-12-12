@@ -124,7 +124,7 @@ jobs:
         run: |
           set +e
           r=results/ios; mkdir -p $r
-          app=$(find build-ios -name 'SSO-25.app' -type d | grep -v _deps | head -1); echo "app: $app"
+          app=build-ios/Release/SSO-25.app; echo "app: $app"
           ls -la "$app"; plutil -p "$app/Info.plist" | tee $r/Info.txt
           id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
           xcrun simctl list devices available | tee $r/devices.txt | head -40
