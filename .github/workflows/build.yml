@@ -64,20 +64,14 @@ jobs:
 
       # The plugin must run on any x86-64 CPU (SSE2): an AVX/AVX2/FMA instruction outside a function
       # that checks the CPU first closes the DAW on older CPUs (pre-2013, no AVX2) as soon as it runs.
-      # Windows: the binaries themselves, with the linker maps; Linux/macOS: every object and static
-      # library they were linked from (the binaries are stripped). macOS checks the Intel half.
+      # The binaries are stripped, so this checks every object file and static library they are linked
+      # from (our code, YUP, SDL, rive, ...); macOS checks the Intel half. The Visual C++ runtime and STL
+      # that Windows links in pick their AVX/FMA paths at run time (Microsoft's own CPU check).
       - name: CPU baseline check (no AVX/AVX2/FMA)
         shell: bash
         run: |
-          if [[ "${{ matrix.name }}" == windows ]]; then
-            for b in vst3_plugin:SSO-25.vst3 clap_plugin:SSO-25.clap standalone_plugin:SSO-25.exe; do
-              f=$(find build -path build/_deps -prune -o -name "${b#*:}" -type f -print | head -1)
-              [[ -n "$f" ]] || { echo "missing ${b#*:}"; exit 1; }
-              python tests/cpu_baseline_check.py --map "build/maps/${b%%:*}.map" "$f"
-            done
-          else
-            find build \( -name '*.o' -o -name '*.a' \) -print0 | xargs -0 python3 tests/cpu_baseline_check.py
-          fi
+          find build \( -name '*.o' -o -name '*.a' -o -name '*.obj' -o -name '*.lib' \) -type f -print0 \
+            | xargs -0 "$(command -v python3 || command -v python)" tests/cpu_baseline_check.py
 
       - name: Engine test
         shell: bash

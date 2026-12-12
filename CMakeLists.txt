@@ -220,18 +220,6 @@ foreach (binary standalone_plugin vst3_plugin clap_plugin lv2_plugin lv2_ttl_gen
     endif()
 endforeach()
 
-# Linker maps for the CPU check in CI (tests/cpu_baseline_check.py): a Windows binary carries no
-# function names, and the map tells which function each AVX/FMA instruction belongs to. The maps
-# stay in the build folder (never in a bundle).
-if (MSVC)
-    file (MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/maps")
-    foreach (binary standalone_plugin vst3_plugin clap_plugin)
-        if (TARGET ${target_name}_${binary})
-            target_link_options (${target_name}_${binary} PRIVATE "/MAP:${CMAKE_BINARY_DIR}/maps/${binary}.map")
-        endif()
-    endforeach()
-endif()
-
 # Offline engine test (no framework): renders demo WAVs and checks tuning, locking and foldback.
 add_executable (EngineTest tests/EngineTest.cpp)
 target_include_directories (EngineTest PRIVATE Source)

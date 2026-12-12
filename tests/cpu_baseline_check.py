@@ -10,8 +10,9 @@ instruction"), which is what users with pre-2013 CPUs (no AVX2) reported.
 
     cpu_baseline_check.py [--map file.map] <binary, object file or static library>...
 
-ELF and Mach-O objects carry their function names; a stripped plugin binary does not, so give it
-the linker map (MSVC /MAP) or check the object files and static libraries it was linked from.
+Object files and static libraries carry their function names (static ones too); a stripped plugin
+binary does not, so CI checks what it was linked from. --map (MSVC /MAP) names only public symbols,
+so in a binary a static function is reported under the public one before it.
 Needs llvm-objdump (or GNU objdump for ELF). Exit code 1 lists the offending functions.
 """
 import bisect, collections, os, re, shutil, subprocess, sys
@@ -35,7 +36,7 @@ AVX2_ONLY = re.compile(r"^(vpbroadcast[bwdq]|vbroadcasti128|vperm2i128|vpermd|vp
                        r"vextracti128|vpsllv[dq]|vpsrlv[dq]|vpsrav[dq]|vpgather\w+|vgather\w+|vpmaskmov[dq]|vpblendd)$")
 
 def classify(mn, ops):
-    if "%zmm" in ops or re.search(r"%k[0-7]\b", ops) or "{" in ops: return "AVX-512"
+    if "%zmm" in ops or re.search(r"%k[0-7]\b", ops) or re.search(r"\{(%k|z\}|1to|[rs]\w-sae|sae)", ops): return "AVX-512"
     if re.match(r"^vf(n?)m(add|sub)", mn) or mn.startswith("vfmaddsub") or mn.startswith("vfmsubadd"): return "FMA"
     if mn.startswith("vcvtph2ps") or mn.startswith("vcvtps2ph"): return "F16C"
     if AVX2_ONLY.match(mn) or ("%ymm" in ops and mn.startswith("vp")): return "AVX2"
@@ -100,6 +101,7 @@ def check(path, tool, mapfile=None):
         if mn in ("rep", "repz", "repnz", "lock", "notrack", "bnd", "data16", "cs", "ds") and len(parts) > 1:
             parts = parts[1].split(None, 1); mn = parts[0]
         ops = parts[1] if len(parts) > 1 else ""
+        ops = re.sub(r"<.*>", "", ops)   # call/jump targets print their (demangled) symbol, braces and all
         cls = classify(mn, ops)
         if not cls: continue
         name = func
