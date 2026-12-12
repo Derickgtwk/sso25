@@ -10,6 +10,8 @@ mkdir -p "$out"
 exe="$app/Contents/MacOS/SSO-25"
 log="$out/$label.log"
 here=$(cd "$(dirname "$0")" && pwd)
+tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # macOS has no timeout(1)
+bundle_id=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")
 
 if [[ -n "$SSO25_ARCH" ]]; then arch "-$SSO25_ARCH" "$exe" > "$log" 2>&1 &
 else "$exe" > "$log" 2>&1 & fi
@@ -44,9 +46,9 @@ fi
 # Quit: an Apple "quit" event is what Cmd-Q and the Dock send; SIGTERM if that is not allowed here
 how="quit event"
 if kill -0 $pid 2>/dev/null; then
-    timeout 10 osascript -e "tell application \"System Events\" to set p to first process whose unix id is $pid" \
+    tmo 10 osascript -e "tell application \"System Events\" to set p to first process whose unix id is $pid" \
         -e 'tell p to set frontmost to true' > /dev/null 2>&1
-    timeout 10 osascript -e "tell application id \"$(defaults read "$app/Contents/Info" CFBundleIdentifier)\" to quit" \
+    tmo 10 osascript -e "tell application id \"$bundle_id\" to quit" \
         >> "$log" 2>&1 || { how="SIGTERM"; kill -TERM $pid; }
     for _ in $(seq 1 30); do kill -0 $pid 2>/dev/null || break; sleep 0.5; done
     if kill -0 $pid 2>/dev/null && [[ $how != SIGTERM ]]; then how="SIGTERM"; kill -TERM $pid
