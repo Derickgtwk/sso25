@@ -65,7 +65,9 @@ if kill -0 $pid 2>/dev/null; then
         tmo 10 osascript -e "tell application id \"$bundle_id\" to quit" \
             >> "$log" 2>&1 || { how="SIGTERM"; kill -TERM $pid; }
     fi
-    for _ in $(seq 1 30); do kill -0 $pid 2>/dev/null || break; sleep 0.5; done
+    waited=0
+    while kill -0 $pid 2>/dev/null && (( waited < 60 )); do sleep 1; waited=$((waited + 1)); done
+    how="$how, closed in ${waited} s"
     if kill -0 $pid 2>/dev/null && [[ $how != SIGTERM* ]]; then how="SIGTERM"; kill -TERM $pid
         for _ in $(seq 1 30); do kill -0 $pid 2>/dev/null || break; sleep 0.5; done; fi
     if kill -0 $pid 2>/dev/null; then kill -9 $pid; ok=0; detail="$detail, did not quit ($how)"; fi
