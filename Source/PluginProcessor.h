@@ -134,13 +134,20 @@ public:
     // the tubes. External and Line do not use it.
     static constexpr int kDefaultSpeaker = lowrey::leslie::Speakers::Festival;
     int getLeslieSpeaker() const noexcept { return leslieSpeaker.load(); }
-    void setLeslieSpeaker (int v) noexcept { leslieSpeaker = v == lowrey::leslie::Speakers::Lucy ? v : lowrey::leslie::Speakers::Festival; }
-    static const char* speakerName (int v) noexcept { return v == lowrey::leslie::Speakers::Festival ? "Jensen legacy" : "Lucy"; }
+    // Since 2026-12-12 also five 8" drivers made to replace or imitate the 1950s-60s American
+    // Jensens (Speakers::JensenP8R .. WeberCVA8), named by Speakers::driver (v)->name.
+    void setLeslieSpeaker (int v) noexcept { leslieSpeaker = lowrey::leslie::Speakers::clampVoicing (v); }
+    static const char* speakerName (int v) noexcept
+    {
+        using lowrey::leslie::Speakers;
+        if (const auto* d = Speakers::driver (v)) return d->name;
+        return v == Speakers::Lucy ? "Lucy" : "Jensen legacy";
+    }
     // -1 for a name this version does not know
     static int speakerIndex (const yup::String& name) noexcept
     {
-        if (name == "Lucy") return lowrey::leslie::Speakers::Lucy;
-        if (name == "Jensen legacy") return lowrey::leslie::Speakers::Festival;
+        for (int v = 0; v < lowrey::leslie::Speakers::kNumVoicings; ++v)
+            if (name == speakerName (v)) return v;
         return -1;
     }
 

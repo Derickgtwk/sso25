@@ -53,6 +53,22 @@
 // under 3 kHz, 90 Hz ~20 dB under the old curve.
 // The 10"'s 100 Hz roll-off and the crossover stay as they are, and so does all of the
 // rotation (LeslieEngine).
+//
+// More drivers for the rotor (owner, 2026-12-12): five 8" speakers made to replace or imitate the
+// American 8" Jensens of the 1950s and early 60s (Fender Champ and combos of that era), then four
+// others (a 60s hi-fi type, the Celestion Eight 15, a 50s radio/PA type, the JBL LE8T). Each one
+// keeps everything of "Jensen legacy" that belongs to the drum (the foam soaking up the presence,
+// the cavity at 700 Hz, the boxy 420 Hz, the treble falling through the drum) and swaps only the
+// cone's own response against the C8R the legacy curve was built on:
+//   * its resonance: the 2-pole roll-off at its fs, Q scaled from its Qts as the legacy curve's
+//     Q 1.2 is from the C8R's 1.86 (Q = 1.2 Qts / 1.86);
+//   * its top: the voice coil's inductance against Re, first order, relative to the C8R's corner
+//     6.7 ohm / (2 pi 0.43 mH) = 2.48 kHz, i.e. (1 + s/2pi 2480) / (1 + s/2pi fTop);
+//   * up to two peaks for what the maker or reviewers describe (mids, chime, sizzle).
+// MODELLED, not measured: no response curve of these drivers could be read here (the published
+// graphs are images on sites this build environment cannot reach). Sources per driver in
+// kDrivers below. Rejected: Weber 8A125 / Alnico Signature 8S, Mojotone AV8C, Warehouse G8C,
+// Eminence and Celestion 8": no clear Jensen intent stated, or only reviews.
 
 #include "LeslieFilters.h"
 
@@ -66,12 +82,67 @@ public:
     static constexpr double kL = 2.0e-3;            // H, P-8721 across the 8" (inferred)
     static constexpr double kCrossoverHz = 1.0 / (2.0 * 3.14159265358979 * kR10 * kC);   // ~640 Hz
 
-    enum Voicing { Festival = 0, Lucy = 1 };
+    // appended only: presets save the name, but the engine and the tests use the numbers
+    enum Voicing { Festival = 0, Lucy = 1, JensenP8R = 2, Jupiter8SA = 3, Jupiter8SC = 4, Weber8F150 = 5, WeberCVA8 = 6,
+                   HiFi60s = 7, CelestionEight15 = 8, RadioPA50s = 9, JblLE8T = 10, kNumVoicings = 11 };
     static constexpr float kLucyTrim = 0.42657952f;  // -7.4 dB: the resonance makes full registrations louder
+
+    // a rotor driver modelled against the C8R of "Jensen legacy" (see the top of this file)
+    struct Driver
+    {
+        const char* name;   // saved in presets and projects: never rename
+        const char* note;   // shown in the menu
+        double fs, qts;     // resonance (Hz) and total Q
+        double fTop;        // voice-coil inductance corner, Re / (2 pi Le), Hz
+        double p1Hz, p1Q, p1Db, p2Hz, p2Q, p2Db;
+        float trim;         // so organ-like noise comes out at the legacy curve's level
+    };
+    static constexpr double kC8RTop = 6.7 / (2.0 * 3.14159265358979 * 0.43e-3);   // 2.48 kHz
+    static const Driver* driver (int v) noexcept
+    {
+        // Jensen P8R (reissue of the alnico 8" of the early Fender Champs): published T/S (8 ohm
+        //   data sheet: fs 135 Hz, Qts 2.28, Re 6.6 ohm, Le 0.36 mH); Jensen's tone chart: mids
+        //   subdued (C8R: aggressive), highs bright.
+        // Jupiter 8SA: "upgrade replacement for Jensen P8R", 14 oz alnico, seamed cone, "alnico
+        //   chime in the Fender Champ and Gibson GA-5"; the maker: his alnicos warmer and creamier
+        //   than his ceramics. No T/S: P8R-like, a little more control, a chime near 3 kHz.
+        // Jupiter 8SC: "upgrade replacement for Jensen C8R", 20 oz ceramic (C8R: 10 oz), 94.5 dB;
+        //   the maker: ceramic brighter, with more sizzle. No T/S: a stronger motor lowers Qts (taken as 1.45).
+        // Weber 8F150: "for replacement of vintage Chicago Jensen P8R, P8Q, C8R", 30 oz ceramic,
+        //   1.5" coil, ribbed cone: "big, strong, well controlled low end. Detailed, later breakup.
+        //   Very loud and aggressive with a lot of punch". No T/S: heavier coil and magnet: lower fs (95 Hz) and Qts (1.3), more Le.
+        // Weber CVA8: replica of the small alnico 8" of CTS / Chicago Jensen / Oxford (budget amps
+        //   and consoles); reviewers: dark, midrangey, less above ~4 kHz.
+        // Four more (owner, 2026-12-12), outside the Jensen family:
+        // Hi-fi 60s (ideal): a single-cone 8" hi-fi driver of the 1960s, no whizzer cone: low fs
+        //   and Qts, smooth mids, treble out to ~12 kHz. A type, not a product.
+        // Celestion Eight 15: the British 8" sold as a replacement (data sheet: fs 109.7 Hz, Re
+        //   6.4 ohm, 95 dB, 100 Hz - 5 kHz, 13 oz ceramic; "a British sound", mids and highs
+        //   balanced). No Qts published: taken as 1.0.
+        // Radio/PA 50s (ideal): the cheap 8" of 1950s radios and paging, sold by every electronics
+        //   shop: thin paper, small magnet, narrow band, nasal mids, little bass or treble. A type.
+        // JBL LE8T: JBL's 8" full-range of the 1960s (single cone; published fs 45 Hz, Qts 0.56,
+        //   35 Hz - 15 kHz, 89 dB, Aquaplas-damped cone). The older D208 has no published data.
+        static constexpr Driver kDrivers[] = {
+            //  name           note                                                   fs     qts   fTop     p1 Hz/Q/dB          p2 Hz/Q/dB          trim
+            { "Jensen P8R",  "Champ alnico reissue: published T/S, softer mids",      135.0, 2.28, 2918.0,  1300.0, 0.9, -2.0,  0.0, 0.0, 0.0,     1.0623f },
+            { "Jupiter 8SA", "P8R replacement, alnico: chime",                        130.0, 2.00, 2700.0,  1300.0, 0.9, -1.5,  3200.0, 1.4, 1.5,  1.0423f },
+            { "Jupiter 8SC", "C8R replacement, ceramic: brighter, sizzle",            115.0, 1.45, 2480.0,  4500.0, 1.0, 2.0,   0.0, 0.0, 0.0,     1.0017f },
+            { "Weber 8F150", "P8R/C8R replacement: firm lows, punchy mids",            95.0, 1.30, 2100.0,  1600.0, 0.8, 2.0,   3000.0, 1.2, 1.0,  0.9269f },
+            { "Weber CVA8",  "CTS/Jensen/Oxford alnico replica: dark, midrangey",     120.0, 2.00, 1800.0,  1000.0, 0.8, 2.0,   0.0, 0.0, 0.0,     0.9126f },
+            { "Hi-fi 60s",   "ideal single-cone hi-fi: smooth, wide",                  55.0, 0.60, 6000.0,  1200.0, 0.7, -1.5,  0.0, 0.0, 0.0,     1.0623f },
+            { "Celestion Eight 15", "British replacement: firm mids, top ends 5 kHz",  110.0, 1.00, 2200.0,  2200.0, 1.0, 2.0,   6000.0, 1.0, -2.0, 1.0262f },
+            { "Radio/PA 50s", "ideal cheap 50s radio/paging cone: narrow, nasal",     150.0, 2.50, 1500.0,  1200.0, 1.2, 4.0,   5000.0, 0.8, -3.0, 0.9157f },
+            { "JBL LE8T",    "60s JBL full-range: published T/S, extended top",        45.0, 0.56, 7000.0,  1200.0, 0.7, -1.0,  9000.0, 1.0, 1.5,  1.0069f },
+        };
+        return v >= JensenP8R && v < kNumVoicings ? &kDrivers[v - JensenP8R] : nullptr;
+    }
+    static int clampVoicing (int v) noexcept { return v >= 0 && v < kNumVoicings ? v : Festival; }
+
     // may change while playing: new coefficients, the filters keep their state
     void setVoicing (int v) noexcept
     {
-        const int nv = v == Lucy ? Lucy : Festival;
+        const int nv = clampVoicing (v);
         if (nv == voicing) return;
         voicing = nv;
         if (rate > 0.0) setCurves (rate);
@@ -115,12 +186,30 @@ public:
         rotorTop.setLP (5500.0, sr);
         wooferEq.set (Biquad::HP, 100.0, 1.2, 0.0, sr);       // 10" P-6807, open back (estimate)
         wooferTop.setLP (4000.0, sr);
+        drvTrim = 1.0f;
+        if (const Driver* d = driver (voicing))
+        {
+            // the drum stays; only the cone changes: its own resonance in place of the C8R's,
+            // its coil's top relative to the C8R's, and the described peaks
+            rotorEq[0].set (Biquad::HP, d->fs, 1.2 * d->qts / 1.86, 0.0, sr);
+            const double w0 = 2.0 * 3.14159265358979 * kC8RTop, w1 = 2.0 * 3.14159265358979 * d->fTop;
+            drvEq[0].setAnalog (1.0, 1.0 / w0, 0.0, 1.0, 1.0 / w1, 0.0, std::sqrt (kC8RTop * d->fTop), sr);
+            auto peak = [sr] (Biquad& b, double hz, double q, double db)
+            {
+                if (db == 0.0) { b.c[0] = 1.0f; b.c[1] = b.c[2] = b.c[3] = b.c[4] = 0.0f; }   // unused: a plain wire
+                else b.set (Biquad::Peak, hz, q, db, sr);
+            };
+            peak (drvEq[1], d->p1Hz, d->p1Q, d->p1Db);
+            peak (drvEq[2], d->p2Hz, d->p2Q, d->p2Db);
+            drvTrim = d->trim;
+        }
     }
 
     void reset()
     {
         xLP.reset(); xHP.reset();
         for (auto& b : rotorEq) b.reset();
+        for (auto& b : drvEq) b.reset();
         wooferEq.reset();
         rotorTop.reset(); wooferTop.reset();
     }
@@ -131,15 +220,20 @@ public:
         float hi = xHP.process (x);
         float lo = xLP.process (x);
         for (auto& b : rotorEq) hi = b.process (hi);
+        if (voicing >= JensenP8R)
+        {
+            for (auto& b : drvEq) hi = b.process (hi);
+            hi *= drvTrim;
+        }
         rotor = rotorTop.lp (hi);
         woofer = wooferTop.lp (wooferEq.process (lo));
         if (voicing == Lucy) { rotor *= kLucyTrim; woofer *= wooferGain * kLucyTrim; }
     }
 
 private:
-    Biquad xLP, xHP, rotorEq[5], wooferEq;
+    Biquad xLP, xHP, rotorEq[5], wooferEq, drvEq[3];
     OnePole rotorTop, wooferTop;
-    float wooferGain = 1.0f;
+    float wooferGain = 1.0f, drvTrim = 1.0f;
     double rate = 0.0;
     int voicing = Festival;   // owner, 2026-12-11: Festival ("Jensen legacy") is the default; Lucy is a choice
 };
