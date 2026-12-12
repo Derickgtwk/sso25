@@ -129,7 +129,11 @@ public:
     double masterHz (int fam) const { return hz[fam]; }
 
     // Advance one sample. pitchMul carries vibrato and glide (applied to all masters).
-    void tick (double pitchMul) noexcept
+    // need (optional): bit i of need[i / 64] set = tone i is read this sample. The other divider
+    // tones are not worked out (sq[i] keeps an old value): a tone is a pure function of the
+    // masters' phase and count, so the ones that are worked out come out exactly the same.
+    // The V1 tones (masters) are always worked out.
+    void tick (double pitchMul, const uint64_t* need = nullptr) noexcept
     {
         for (int fam = 0; fam < 12; ++fam)
         {
@@ -146,7 +150,8 @@ public:
         for (int i = 0; i < kNumTones; ++i)
         {
             const int n = octavesBelowMaster[i];
-            sq[i] = n <= 0 ? v1z[family[i]] * kV1Gain : toneAt (family[i], n);
+            if (n <= 0) sq[i] = v1z[family[i]] * kV1Gain;
+            else if (need == nullptr || ((need[i >> 6] >> (i & 63)) & 1u) != 0) sq[i] = toneAt (family[i], n);
         }
     }
 
