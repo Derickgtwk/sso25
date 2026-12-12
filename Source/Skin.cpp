@@ -197,6 +197,18 @@ yup::Font mono (float height)
     return typefaces().mono.withHeight (height * kJuceHeight);
 }
 
+void useOwnFontsWhereThemeHasNone()
+{
+    auto theme = yup::ApplicationTheme::getGlobalTheme();
+    if (theme == nullptr)
+        return;
+    const auto heightOf = [] (const yup::Font& f) { return f.getHeight() > 0.0f ? f.getHeight() : 14.0f; };
+    if (theme->getDefaultFont().isEmpty() && ! typefaces().regular.isEmpty())
+        theme->setDefaultFont (typefaces().regular.withHeight (heightOf (theme->getDefaultFont())));
+    if (theme->getDefaultMonospaceFont().isEmpty() && ! typefaces().mono.isEmpty())
+        theme->setDefaultMonospaceFont (typefaces().mono.withHeight (heightOf (theme->getDefaultMonospaceFont())));
+}
+
 // ------------------------------------------------------------------ colours
 
 yup::Color brighter (yup::Color c, float amount)
