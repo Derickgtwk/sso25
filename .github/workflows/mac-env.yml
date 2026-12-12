@@ -24,8 +24,9 @@ jobs:
         run: |
           set -o pipefail
           cmake --build build --parallel --target sso25_standalone_plugin sso25_au_plugin sso25_vst3_plugin sso25_clap_plugin 2>&1 | tee build.log
-          # an API newer than the oldest macOS we support, used without a check, is a warning here
+          # an API newer than the oldest macOS we support (11), used without a check, is a warning here; there must be none
           grep -E "is only available on macOS|unguarded-availability" build.log | sort -u | tee availability.txt || true
+          [[ ! -s availability.txt ]]
       - name: Collect
         run: |
           pick() { find build -path build/_deps -prune -o "$@" -print | { grep -v -E '/_deps/|\.(vst3|clap|component|app)/' || true; } | head -1; }

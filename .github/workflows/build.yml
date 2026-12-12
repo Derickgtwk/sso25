@@ -134,7 +134,7 @@ jobs:
           name: SSO-25-${{ matrix.name }}
           path: pkg/*.zip
 
-      # Every Mac binary must say it runs on macOS 10.15 (CMAKE_OSX_DEPLOYMENT_TARGET): 0.8.2 said
+      # Every Mac binary must say it runs on macOS 11 (CMAKE_OSX_DEPLOYMENT_TARGET): 0.8.2 said
       # 15.0, the macOS of the build machine, and older Macs refused it
       - name: macOS minimum version
         if: matrix.name == 'macos'
@@ -144,7 +144,7 @@ jobs:
           for f in "$SSO25_DEST"/*/*/Contents/MacOS/*; do
             for a in $(lipo -archs "$f"); do
               minos=$(vtool -arch $a -show-build "$f" | awk '/minos/ {print $2}')
-              echo "$f ($a): minos $minos"; [[ "$minos" == 10.15 || ( $a == arm64 && "$minos" == 11.0 ) ]] || bad=1
+              echo "$f ($a): minos $minos"; [[ "$minos" == 11.0 ]] || bad=1
             done
           done
           exit $bad
