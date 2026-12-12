@@ -864,7 +864,7 @@ int main (int argc, char** argv)
             CHECK (d12k < -15.0, "C8R top: 12 kHz at %+.1f dB", d12k);
             CHECK (std::abs (d250) < 3.0, "woofer mid-bass: 250 Hz at %+.1f dB", d250);
 
-            // the default since 2026-12-11, Lucy (refit to the record the same day): a strong resonance
+            // a choice since 2026-12-11, Lucy (refit to the record the same day): a strong resonance
             // over the mids, little bass (the rotor cut under 250 Hz, the 10" 12 dB down), a steep top
             voicing = leslie::Speakers::Lucy;
             const double e33 = levelDb (32.7), e90 = levelDb (90), e250 = levelDb (250), e1k = levelDb (1000), e3k = levelDb (3000), e12k = levelDb (12000);
@@ -975,9 +975,9 @@ int main (int argc, char** argv)
         }
 
         // the Lucy speaker voicing: about the same level, brighter at 2-5 kHz, and switching it
-        // while playing does not click; Lucy is the default (owner, 2026-12-11)
+        // while playing does not click; Festival ("Jensen legacy") is the default (owner, 2026-12-11)
         {
-            CHECK (leslie::LeslieEngine().speakerVoicing() == leslie::Speakers::Lucy, "Lucy speaker voicing is the default");
+            CHECK (leslie::LeslieEngine().speakerVoicing() == leslie::Speakers::Festival, "Festival (Jensen legacy) speaker voicing is the default");
             std::vector<float> n ((size_t) (4.0 * SR));
             uint32_t seed = 1;
             float z = 0;

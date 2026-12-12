@@ -782,12 +782,22 @@ int main (int argc, char** argv)
     if (mode == "render" && argc > 4)
     {
         // render <buses 1|2|3> <out.raw> [Title=normalized ...]: a fixed phrase on all three divisions
-        // (6 s), every bus's two channels interleaved as raw float32 at 48 kHz. Used to check that a
-        // change leaves the sound bit for bit as it was, and for the Line mode demos.
+        // (6 s), every bus's two channels interleaved as raw float32 at 48 kHz; State=<file> loads a
+        // saved state first. Used to check that a change leaves the sound bit for bit as it was,
+        // and for the Line mode demos.
         Changes set;
         for (int i = 5; i < argc; ++i)
         {
             const std::string a = argv[i];
+            if (a.rfind ("State=", 0) == 0)
+            {
+                // State=<file>: a saved state (savestate) loaded first, as a DAW opens a project
+                Stream st; FILE* sf = fopen (a.c_str() + 6, "rb"); if (! sf) return 7;
+                char b[4096]; size_t n; while ((n = fread (b, 1, sizeof b, sf)) > 0) st.d.insert (st.d.end(), b, b + n); fclose (sf);
+                p.comp->setState (&st); st.pos = 0; if (p.ctrl) p.ctrl->setComponentState (&st);
+                p.block();
+                continue;
+            }
             const auto eq = a.rfind ('=');
             if (eq == std::string::npos) continue;
             bool found = false;
