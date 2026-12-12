@@ -9,6 +9,11 @@ Fixes for problems reported with 0.8.2:
   (a likely cause of the crash reported in Ableton Live 12 on Windows 10). The plugin window asked Windows only for a Direct3D 11.1 device and, without one,
   closed the whole DAW. It now uses Direct3D 11.1 or 11.0 on the graphics card, then Windows' own
   software renderer, and if even that is missing it leaves the window empty instead of closing the DAW.
+- **Older computers (no AVX2):** each build is now checked instruction by instruction: none of
+  SSO-25's code, nor the libraries it is built with, needs AVX, AVX2 or FMA unless it asks the CPU
+  first, so it runs on any 64-bit Intel or AMD processor (on the Mac, any Intel Mac with macOS 11 or later).
+  Older computers often also have a graphics card without Direct3D 11.1, which closed the DAW when
+  the plugin window opened (fixed above). If it still happens, the log below shows why.
 - **Windows: a log for crash reports.** SSO-25 now keeps a short log in
   `%LOCALAPPDATA%\SSO-25\SSO-25-log.txt` (paste that into the Explorer address bar): the DAW and
   format that loaded it, the sample rate, the plugin window opening and closing, the graphics card it
