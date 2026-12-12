@@ -1,0 +1,111 @@
+name: Windows environment test
+
+# The Windows Standalone (and the VST3/CLAP windows) on every Windows the hosted runners offer
+# (Server 2022 = Windows 10 21H2 core, Server 2025 = Windows 11 24H2 core, Windows 11 on ARM running
+# the x64 build emulated), each with: the graphics card, WARP, Direct3D 11.0 only, a user folder
+# with accents and spaces, a user folder that cannot be written, two copies at once.
+# Run by hand (Actions > Windows environment test > Run workflow) or by a push to a test branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/windows-env.yml', 'tests/windows_standalone_env.ps1']
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        shell: bash
+        run: cmake --build build --config Release --parallel --target sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin Vst3Host ClapHost
+      - name: Collect
+        shell: bash
+        run: |
+          pick() { find build -path build/_deps -prune -o "$@" -print | { grep -v -E '/_deps/|\.(vst3|clap)/' || true; } | head -1; }
+          mkdir -p out
+          cp "$(pick -name SSO-25.exe -type f)" out/
+          cp -R "$(pick -name SSO-25.vst3)" out/
+          cp "$(pick -name SSO-25.clap)" out/
+          cp "$(pick -name Vst3Host.exe -type f)" "$(pick -name ClapHost.exe -type f)" out/
+          ls -lR out | head -30
+      - uses: actions/upload-artifact@v4
+        with: { name: win-build, path: out }
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: win-build, path: app }
+      - name: System
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, OSArchitecture | Format-List
+          Get-CimInstance Win32_Processor | Select-Object Name | Format-List
+          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, CurrentHorizontalResolution, CurrentVerticalResolution | Format-List
+          Get-CimInstance Win32_SoundDevice | Select-Object Name | Format-List
+          Get-ItemProperty 'HKCU:\Control Panel\Desktop' -Name LogPixels -ErrorAction SilentlyContinue | Select-Object LogPixels
+      - name: Standalone in each environment
+        shell: bash
+        run: |
+          set +e
+          exe="$PWD/app/SSO-25.exe"; out="$PWD/results/${{ matrix.os }}"; mkdir -p "$out"; fails=0
+          t() { label="$1"; shift; env "$@" pwsh -File tests/windows_standalone_env.ps1 "$exe" "$label" "$out" || fails=$((fails+1)); }
+          t default
+          t warp SSO25_D3D=warp
+          t d3d11_0 SSO25_D3D=warp11_0
+          # a user called João Ñuñez, a folder with spaces and accents (shader cache, log, presets)
+          acc="C:/Users/João Ñuñez Ção"; mkdir -p "$acc/AppData/Local" "$acc/AppData/Roaming" "$acc/Documents"
+          t accented-user "LOCALAPPDATA=$acc/AppData/Local" "APPDATA=$acc/AppData/Roaming" "USERPROFILE=$acc"
+          # the app itself in such a folder
+          mkdir -p "C:/Programas de Música/Órgão SSO"; cp "$exe" "C:/Programas de Música/Órgão SSO/"
+          exe2="$exe"; exe="C:/Programas de Música/Órgão SSO/SSO-25.exe"; t accented-exe-path; exe="$exe2"
+          # a user folder that cannot be written (no drive Z:)
+          t unwritable-user "LOCALAPPDATA=Z:/nope/Local" "APPDATA=Z:/nope/Roaming" "USERPROFILE=Z:/nope"
+          # two copies at once
+          pwsh -Command "Start-Process -FilePath '$exe'; Start-Sleep 3" ; t second-copy
+          taskkill //IM SSO-25.exe //F > /dev/null 2>&1
+          echo "== SSO-25 log"; cat "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" | tail -40
+          cp "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" "$out/SSO-25-log.txt" 2>/dev/null
+          echo "standalone failures: $fails"
+          echo "$fails" > "$out/failures.txt"
+      - name: Plugin windows
+        shell: bash
+        run: |
+          set +e
+          mod="$PWD/app/SSO-25.vst3/Contents/x86_64-win/SSO-25.vst3"
+          echo "== VST3 editor"; ./app/Vst3Host.exe "$mod" editor 4; echo "exit $?"
+          echo "== VST3 editor on WARP"; SSO25_D3D=warp ./app/Vst3Host.exe "$mod" editor 2; echo "exit $?"
+          echo "== VST3 size menu at 150%"; SSO25_TEST_SCALE=1.5 ./app/Vst3Host.exe "$mod" resize; echo "exit $?"
+          echo "== CLAP window"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" gui; echo "exit $?"
+          echo "== CLAP hostfuzz"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" hostfuzz | tail -3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results-${{ matrix.os }}, path: results }
+
+  # The screenshots and logs as a draft release (only the repository's owner sees drafts), so they
+  # can be looked at without downloading the Actions artifacts
+  publish:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: results-*, path: results, merge-multiple: true }
+      - name: Draft release with the results
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd results && zip -r -q ../windows-env-results.zip . && cd ..
+          gh release delete windows-env-test --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
+          gh release create windows-env-test windows-env-results.zip --repo "$GITHUB_REPOSITORY" --draft \
+            --target "$GITHUB_SHA" --title "Windows environment test (draft, not a release)" --notes "Screenshots and logs of the Windows environment test, run $GITHUB_RUN_ID."

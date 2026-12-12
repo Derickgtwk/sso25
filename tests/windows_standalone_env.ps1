@@ -1,0 +1,61 @@
+# The Windows Standalone app started as a person starts it, in one environment (the caller sets the
+# environment variables): it must open its window, draw it (not a blank or one-colour window), keep
+# running, and quit by itself with exit code 0 when its window is closed.
+#   pwsh tests/windows_standalone_env.ps1 <SSO-25.exe> <label> <folder for the screenshot>
+# Prints one line: RESULT <label> PASS|FAIL <details>. Exit code 1 on FAIL.
+param([string]$Exe, [string]$Label, [string]$OutDir)
+
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class W {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+}
+"@
+
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+$fail = @()
+$p = Start-Process -FilePath $Exe -PassThru -RedirectStandardError (Join-Path $OutDir "$Label-stderr.txt") -RedirectStandardOutput (Join-Path $OutDir "$Label-stdout.txt")
+$h = [IntPtr]::Zero
+for ($i = 0; $i -lt 100 -and $h -eq [IntPtr]::Zero; $i++) {
+    Start-Sleep -Milliseconds 200
+    if ($p.HasExited) { break }
+    $p.Refresh(); $h = $p.MainWindowHandle
+}
+if ($h -eq [IntPtr]::Zero) { $fail += "no window" }
+Start-Sleep -Seconds 6
+$std = -1; $size = "?"
+if (-not $p.HasExited -and $h -ne [IntPtr]::Zero) {
+    [W]::SetForegroundWindow($h) | Out-Null
+    Start-Sleep -Milliseconds 500
+    $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null
+    $size = "$($r.R - $r.L)x$($r.B - $r.T) at $($r.L),$($r.T)"
+    $bmp = New-Object System.Drawing.Bitmap 1920, 1200
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+    $bmp.Save((Join-Path $OutDir "$Label.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    # spread of brightness over the window's part of the screen: a drawn console is ~30, a blank window ~0
+    $vals = @()
+    $x0 = [Math]::Max($r.L, 0); $y0 = [Math]::Max($r.T, 0)
+    $x1 = [Math]::Min($r.R, 1919); $y1 = [Math]::Min($r.B, 1199)
+    for ($y = $y0 + 40; $y -lt $y1; $y += 12) { for ($x = $x0 + 4; $x -lt $x1; $x += 12) {
+        $c = $bmp.GetPixel($x, $y); $vals += (0.299 * $c.R + 0.587 * $c.G + 0.114 * $c.B) / 2.55 } }
+    if ($vals.Count -gt 10) {
+        $m = ($vals | Measure-Object -Average).Average
+        $std = [Math]::Round([Math]::Sqrt((($vals | ForEach-Object { ($_ - $m) * ($_ - $m) }) | Measure-Object -Average).Average), 1)
+    }
+    if ($std -ge 0 -and $std -lt 5) { $fail += "window not drawn (brightness spread $std)" }
+    $g.Dispose(); $bmp.Dispose()
+}
+if ($p.HasExited) { $fail += "quit by itself (exit code $($p.ExitCode))" }
+else {
+    $p.CloseMainWindow() | Out-Null
+    if (-not $p.WaitForExit(15000)) { $fail += "did not quit after its window was closed"; $p.Kill() }
+    elseif ($p.ExitCode -ne 0) { $fail += "exit code $($p.ExitCode) after close" }
+}
+$status = if ($fail.Count -eq 0) { "PASS" } else { "FAIL" }
+Write-Output "RESULT $Label $status window=$size spread=$std $($fail -join '; ')"
+if ($fail.Count -gt 0) { exit 1 } else { exit 0 }
