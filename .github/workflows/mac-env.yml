@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['.github/workflows/mac-env.yml', 'tests/mac_standalone_env.sh', 'tests/mac_windows.swift']
+    paths: ['.github/workflows/mac-env.yml', 'tests/mac_standalone_env.sh', 'tests/mac_windows.swift', 'cmake/**']
 
 jobs:
   build:
@@ -62,10 +62,11 @@ jobs:
           swiftc -O tests/mac_windows.swift -o macwin && export MACWIN=$PWD/macwin
           r=results/${{ matrix.os }}; mkdir -p $r
           t() { bash tests/mac_standalone_env.sh "$@"; }
-          prefs=$(find ~/Library -name standalone.xml -path '*SSO-25*' 2>/dev/null | head -1)
           t default app/SSO-25.app $r
           prefs=$(find ~/Library -name standalone.xml -path '*SSO-25*' 2>/dev/null | head -1)
-          echo "settings: $prefs"; cat "$prefs" | head -5
+          echo "settings: $prefs"; head -5 "$prefs" || echo "RESULT settings-saved FAIL nothing saved on quit" >> $r/results.txt
+          SSO25_QUIT=close t close-button app/SSO-25.app $r
+          [[ -n "$prefs" ]] || prefs=$(find ~/Library -name standalone.xml -path '*SSO-25*' 2>/dev/null | head -1)
           for i in 1 2 3; do t reopen$i app/SSO-25.app $r; grep -o 'windowBounds="[^"]*"' "$prefs"; done
           if [[ $(uname -m) == arm64 ]]; then
             softwareupdate --install-rosetta --agree-to-license > /dev/null 2>&1
@@ -73,9 +74,11 @@ jobs:
           fi
           mkdir -p "/tmp/Órgão São João/Aplicativos" && cp -R app/SSO-25.app "/tmp/Órgão São João/Aplicativos/"
           t accented-path "/tmp/Órgão São João/Aplicativos/SSO-25.app" $r
-          d=$(dirname "$prefs"); chmod 444 "$prefs"; chmod 555 "$d"
-          t unwritable-settings app/SSO-25.app $r
-          chmod 755 "$d"; chmod 644 "$prefs"
+          if [[ -n "$prefs" ]]; then
+            d=$(dirname "$prefs"); chmod 444 "$prefs"; chmod 555 "$d"
+            t unwritable-settings app/SSO-25.app $r
+            chmod 755 "$d"; chmod 644 "$prefs"
+          fi
           app/SSO-25.app/Contents/MacOS/SSO-25 > $r/first-copy.log 2>&1 & first=$!
           sleep 8
           t second-copy app/SSO-25.app $r
