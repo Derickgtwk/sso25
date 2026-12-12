@@ -68,6 +68,8 @@
 // same day and taken out by the owner after listening.)
 
 #include "LeslieFilters.h"
+#include "LeslieConvolver.h"
+#include "JensenIdealIR.h"
 
 namespace lowrey::leslie
 {
@@ -105,7 +107,7 @@ public:
     // Fit residue: C8R 1.1 dB rms, P8R 1.8 dB rms (most of it the 8-10 kHz breakup).
     // One chart, one sample of each; Jensen ideal uses the mean of the two smoothed curves (the
     // C8R and P8R fits are kept for reference).
-    enum { kBaseLegacy = 0, kBaseC8R = 1, kBaseP8R = 2, kBaseAvg = 3 };
+    enum { kBaseLegacy = 0, kBaseC8R = 1, kBaseP8R = 2, kBaseAvg = 3, kBaseIR = 4 };
     struct Cone { double hpHz, hpQ, dipHz, dipQ, dipDb, presHz, presQ, presDb, lpHz, lpQ; };
     static const Cone& measuredCone (int base) noexcept
     {
@@ -123,10 +125,10 @@ public:
     static constexpr double kC8RTop = 6.7 / (2.0 * 3.14159265358979 * 0.43e-3);   // 2.48 kHz
     static const Driver* driver (int v) noexcept
     {
-        // Jensen ideal (owner, 2026-12-12): "the Lowrey's own speaker at its best", from the C8R/P8R
-        //   family with peaks and dips only where essential: the mean of Jensen's measured C8R and
-        //   P8R, smoothed to four filters (the resonance, the 400 Hz dip, the 2-4 kHz plateau, the
-        //   top), nothing else; what is left out is each unit's breakup ripple.
+        // Jensen ideal (owner, 2026-12-12): "the Lowrey's own speaker at its best". First the mean
+        //   of Jensen's measured C8R and P8R fitted with four filters (measuredCone, kBaseAvg); then,
+        //   the same day, the owner's own impulse response ("ideal j.wav", JensenIdealIR.h), convolved
+        //   in their place (kBaseIR). The drum filters stay.
         // Celestion Eight 15: the British 8" sold as a replacement (data sheet: fs 109.7 Hz, Re
         //   6.4 ohm, 95 dB, 100 Hz - 5 kHz, 13 oz ceramic; "a British sound", mids and highs
         //   balanced). No Qts published: taken as 1.0.
@@ -142,7 +144,7 @@ public:
         //   corner), no peaks.
         static constexpr Driver kDrivers[] = {
             //  name           note                                                   fs     qts   fTop     p1 Hz/Q/dB          p2 Hz/Q/dB          trim     base
-            { "Jensen ideal", "the C8R/P8R family's centre: measured, smoothed",       130.5, 2.04, 2690.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.6328f, kBaseAvg },
+            { "Jensen ideal", "impulse response: the Lowrey Jensen at its best",       130.5, 2.04, 2690.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.2608f, kBaseIR },
             { "Celestion Eight 15", "British replacement: firm mids, top ends 5 kHz",  110.0, 1.00, 2200.0,  2200.0, 1.0, 2.0,   6000.0, 1.0, -2.0, 1.0262f, kBaseLegacy },
             { "Radio/PA 50s", "ideal cheap 50s radio/paging cone: narrow, nasal",     150.0, 2.50, 1500.0,  1200.0, 1.2, 4.0,   5000.0, 0.8, -3.0, 0.9157f, kBaseLegacy },
             { "JBL LE8T",    "60s JBL full-range: published T/S, extended top",        45.0, 0.56, 7000.0,  1200.0, 0.7, -1.0,  9000.0, 1.0, 1.5,  1.0069f, kBaseLegacy },
@@ -157,13 +159,18 @@ public:
     {
         const int nv = clampVoicing (v);
         if (nv == voicing) return;
+        if (usesIR (nv)) ir.reset();   // no stale history from the last time it was used
         voicing = nv;
         if (rate > 0.0) setCurves (rate);
     }
     int getVoicing() const noexcept  { return voicing; }
 
+    static bool usesIR (int v) noexcept { const Driver* d = driver (v); return d != nullptr && d->base == kBaseIR; }
+
     void prepare (double sr)
     {
+        // allocates: only here, never on a voicing change
+        ir.prepare (kJensenIdealIR, kJensenIdealIRLength, kJensenIdealIRRate, sr);
         rate = sr;
         setCurves (sr);
         reset();
@@ -222,8 +229,16 @@ public:
             {
                 // on a measured cone: the legacy model's cone parts (the C8R resonance and the cone's
                 // top, rotorEq[0] and [2]) give way to the measured curve; the drum filters stay
-                const Cone& c = measuredCone (d->base);
                 wire (rotorEq[0]); wire (rotorEq[2]);
+                if (d->base == kBaseIR)
+                {
+                    // the cone is the impulse response (process); nothing else of the cone here
+                    for (auto& b : cone) wire (b);
+                    for (auto& b : drvEq) wire (b);
+                    drvTrim = d->trim;
+                    return;
+                }
+                const Cone& c = measuredCone (d->base);
                 cone[0].set (Biquad::HP, c.hpHz, c.hpQ, 0.0, sr);
                 cone[1].set (Biquad::Peak, c.dipHz, c.dipQ, c.dipDb, sr);
                 cone[2].set (Biquad::Peak, c.presHz, c.presQ, c.presDb, sr);
@@ -251,6 +266,7 @@ public:
         for (auto& b : rotorEq) b.reset();
         for (auto& b : drvEq) b.reset();
         for (auto& b : cone) b.reset();
+        if (ir.irLength() > 0) ir.reset();
         wooferEq.reset();
         rotorTop.reset(); wooferTop.reset();
     }
@@ -263,8 +279,12 @@ public:
         for (auto& b : rotorEq) hi = b.process (hi);
         if (voicing >= JensenIdeal)
         {
-            for (auto& b : cone) hi = b.process (hi);
-            for (auto& b : drvEq) hi = b.process (hi);
+            if (usesIR (voicing)) { if (ir.irLength() > 0) hi = ir.process (hi); }
+            else
+            {
+                for (auto& b : cone) hi = b.process (hi);
+                for (auto& b : drvEq) hi = b.process (hi);
+            }
             hi *= drvTrim;
         }
         rotor = rotorTop.lp (hi);
@@ -274,6 +294,7 @@ public:
 
 private:
     Biquad xLP, xHP, rotorEq[5], wooferEq, drvEq[4], cone[4];
+    Convolver ir;   // the Jensen ideal cone (kBaseIR)
     OnePole rotorTop, wooferTop;
     float wooferGain = 1.0f, drvTrim = 1.0f;
     double rate = 0.0;

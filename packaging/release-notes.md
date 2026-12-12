@@ -56,10 +56,9 @@ Fixes for problems reported with 0.8.2:
   with Jensen legacy, so they sound exactly as before.
 - **More 8" speakers for the rotor.** Each keeps the built-in drum of Jensen legacy and changes only
   the speaker's own response; Jensen legacy stays the default and is unchanged:
-  - **Jensen ideal**: the Lowrey's own Jensen at its best. It is the mean of Jensen's own measured
-    frequency response charts of the C8R and P8R, smoothed down to what matters (the resonance near
-    125 Hz, the dip near 400 Hz, the broad presence plateau at 2-4 kHz and the gentle top) without each
-    unit's breakup ripple. Compared with Jensen legacy it is more open and less boxy through the drum.
+  - **Jensen ideal**: the Lowrey's own Jensen at its best, played through an impulse response made
+    for it (convolution with no added latency). It is more open in the low mids and keeps more
+    presence than Jensen legacy, and falls off steeply above about 6 kHz.
   - **Celestion Eight 15**: the British 8" sold as a replacement: firm mids, top ending near 5 kHz.
   - **Radio/PA 50s**: an ideal cheap radio and paging speaker of the 1950s: narrow, nasal, little bass
     or treble ("ideal" means a type of speaker, not a particular product).
