@@ -302,6 +302,13 @@ public:
 
         unsigned footMask[3] = { 0, 0, 0 };
         computeFootageMasks (footMask);
+        // the divider tones this block can read (the others are not worked out: see ToneGenerator::tick)
+        uint64_t toneNeed[2] = { 0, 0 };
+        computeToneNeed (footMask, toneNeed);
+        // the keys whose state can change this block (outside them every level is 0 and stays 0)
+        const KeyRange upperLive = liveKeys ([this] (int k) { return upperHeld[k] || envUpper[k] != 0.0f; });
+        const KeyRange lowerLive = liveKeys ([this] (int k) { return lowerHeld[k] || envLower[k] != 0.0f; });
+        const KeyRange firingLive = liveKeys ([this] (int k) { return ! isParked (k); });
 
         for (int n = 0; n < numSamples; ++n)
         {
@@ -331,7 +338,8 @@ public:
 
             glideSoft += (glideAmt - glideSoft) * cGlideSoft;
             const double cents = vibAmt * vibDepthCents * vibSin - glideSoft * 100.0;
-            gen.tick (std::pow (2.0, cents / 1200.0));
+            if (cents != lastCents) { lastCents = cents; lastPitchMul = std::pow (2.0, cents / 1200.0); }
+            gen.tick (lastPitchMul, toneNeed);
 
             // ---------------- doubler coils (DBLR): tuned on the V1 master tones themselves, so
             // what leaves a coil is just another tone. It is keyed and collected like any other
@@ -341,11 +349,10 @@ public:
                     coilTone[c][m] = kDoublerGain * coilB[c][m].bp (coilA[c][m].bp (gen.sq[kFirstMasterTone + m]));
 
             // ---------------- keying: direct contacts
-            for (int k = 0; k < kNumKeys; ++k)
-            {
+            for (int k = upperLive.lo; k < upperLive.hi; ++k)
                 envUpper[k] += ((upperHeld[k] ? 1.0f : 0.0f) - envUpper[k]) * (upperHeld[k] ? cDirectAtk : cDirectRel);
+            for (int k = lowerLive.lo; k < lowerLive.hi; ++k)
                 envLower[k] += ((lowerHeld[k] ? 1.0f : 0.0f) - envLower[k]) * (lowerHeld[k] ? cDirectAtk : cDirectRel);
-            }
 
             // ---------------- keying: the 8'-4'-2' firing system (neons)
             // Swell Trem and Swell Cancel work on the upper key buss, so only on the keys held on it.
@@ -353,7 +360,7 @@ public:
             cancelGain += ((settings.swellCancel ? 0.0f : 1.0f) - cancelGain) * cSmooth;
             tickFiringSupply (keyCap);
             const float busGain = tremGain * cancelGain;
-            for (int k = 0; k < kNumKeys; ++k)
+            for (int k = firingLive.lo; k < firingLive.hi; ++k)
             {
                 FiringPoint& p = point[k];
                 const float bar = barV[k < kBarSplit ? 0 : 1] * busGain;
@@ -379,9 +386,9 @@ public:
 
             // ---------------- collectors
             clearProjections();
-            project (envUpper, footMask[0], projUD);
-            project (pointAmp, footMask[1], projUS);
-            project (envLower, footMask[2], projLD);
+            project (envUpper, footMask[0], projUD, upperLive);
+            project (pointAmp, footMask[1], projUS, firingLive);
+            project (envLower, footMask[2], projLD, lowerLive);
 
             // ---------------- tabs -> quality control chassis
             chassis[0].clearInputs();
@@ -454,7 +461,7 @@ public:
                 const float ped = linePedal != nullptr ? 0.0f : pedalOut * kLinePedal;
                 brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
                 expression += (expressionTarget - expression) * cSlow;
-                const float eGain = 0.05f + 0.95f * std::pow (expression, 1.7f);
+                const float eGain = expressionGain();
                 auto line = [&] (float v, OnePole& bLP, OnePole& eLP, OnePole& dc)
                 {
                     const float d = bLP.lp (v);
@@ -481,14 +488,15 @@ public:
             x += tube.pedal (pedalOut);
 
             expression += (expressionTarget - expression) * cSlow;
-            const float eGain = 0.05f + 0.95f * std::pow (expression, 1.7f);
+            const float eGain = expressionGain();
 
             // Brilliance Normal: 270K in series with the expression shoe, a variable capacitor that
             // makes a capacitive divider with the grid's capacitors; the 270K sees about the two in
             // series, which is the grid's capacitance times the divider ratio, so the corner rises as
             // the shoe closes: 3 kHz with the shoe open, ~10x higher near closed (softer = brighter).
             brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
-            brillianceLP.a = 1.0f - std::exp (-twoPiOverSr * (float) kBrillianceHz / eGain);
+            if (eGain != lastBrillianceGain) { lastBrillianceGain = eGain; lastBrillianceA = 1.0f - std::exp (-twoPiOverSr * (float) kBrillianceHz / eGain); }
+            brillianceLP.a = lastBrillianceA;
             const float dark = brillianceLP.lp (x);
             x = dark + (x - dark) * brillianceMix;
 
@@ -509,6 +517,7 @@ public:
 
 private:
     struct Proj { float sq = 0; float grp[kMaxFluteGroups] {}; };
+    struct KeyRange { int lo = 0, hi = 0; };   // keys lo .. hi - 1
 
     // One firing point (one key position of the upper 8'-4'-2'): the key line with its sustain
     // capacitor, the firing pac node behind 270K, and the neons that pass the tones.
@@ -592,16 +601,20 @@ private:
     }
 
     // Sum the keyed tones of one keying system into its footage collectors.
-    void project (const float* env, unsigned mask, Proj* proj) noexcept
+    // (only the keys in 'live': the others have level 0)
+    void project (const float* env, unsigned mask, Proj* proj, KeyRange live) noexcept
     {
         if (mask == 0) return;
-        for (int k = 0; k < kNumKeys; ++k)
+        int feet[kNumFootages], numFeet = 0;   // the footages in the mask, lowest first
+        for (int f = 0; f < kNumFootages; ++f)
+            if ((mask & (1u << f)) != 0) feet[numFeet++] = f;
+        for (int k = live.lo; k < live.hi; ++k)
         {
             const float e = env[k];
             if (e < 1.0e-5f) continue;
-            for (int f = 0; f < kNumFootages; ++f)
+            for (int i = 0; i < numFeet; ++i)
             {
-                if ((mask & (1u << f)) == 0) continue;
+                const int f = feet[i];
                 const ToneMap& tm = keyMap[f][k];
                 Proj& p = proj[f];
                 // a coil tone takes the same path as every other tone (flute groups, triode filters, string amp)
@@ -610,6 +623,56 @@ private:
                 p.sq += s;
                 if (tm.group >= 0) p.grp[tm.group] += s;
             }
+        }
+    }
+
+    // Keys first..last + 1 for which live (k) holds (lo == hi: none).
+    template <typename F> static KeyRange liveKeys (F&& live) noexcept
+    {
+        KeyRange r;
+        int k = 0;
+        while (k < kNumKeys && ! live (k)) ++k;
+        if (k == kNumKeys) return r;
+        r.lo = k;
+        for (r.hi = kNumKeys; ! live (r.hi - 1); --r.hi) {}
+        return r;
+    }
+
+    // A firing point at rest: no drive and nothing left on its line (the render loop parks it so);
+    // it stays so until updateFiring gives it a drive.
+    bool isParked (int k) const noexcept
+    {
+        const FiringPoint& p = point[k];
+        return ! p.onBar && p.ext <= 0.0f && p.chime <= 0.0f && p.line == 0.0f && p.pac == 0.0f && p.amp == 0.0f && pointAmp[k] == 0.0f;
+    }
+
+    // The expression shoe's gain, worked out again only when the shoe moved (the same value then).
+    float expressionGain() noexcept
+    {
+        if (expression != lastExpression) { lastExpression = expression; lastExpressionGain = 0.05f + 0.95f * std::pow (expression, 1.7f); }
+        return lastExpressionGain;
+    }
+
+    // Every divider tone that project() can read during this block. A key is read only while its
+    // level is at least 1e-5 (direct keying) or its firing point is not parked, and within one
+    // block a key is neither pressed nor released: a released direct key only falls, and a parked
+    // firing point with no drive stays parked (the drives are set by updateFiring, before the block).
+    void computeToneNeed (const unsigned* mask, uint64_t* need) const noexcept
+    {
+        auto add = [&] (unsigned m, int k)
+        {
+            for (int f = 0; f < kNumFootages; ++f)
+                if ((m & (1u << f)) != 0)
+                {
+                    const ToneMap& tm = keyMap[f][k];
+                    if (tm.coil == NoCoil) need[tm.tone >> 6] |= (uint64_t) 1 << (tm.tone & 63);
+                }
+        };
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            if (mask[0] != 0 && (upperHeld[k] || envUpper[k] >= 1.0e-5f)) add (mask[0], k);
+            if (mask[2] != 0 && (lowerHeld[k] || envLower[k] >= 1.0e-5f)) add (mask[2], k);
+            if (mask[1] != 0 && ! isParked (k)) add (mask[1], k);
         }
     }
 
@@ -904,6 +967,9 @@ private:
     float swellGain = 1.0f, greatGain = 1.0f, masterGain = 0.7f, pedLevelGain = 0.7f; // smoothed volume tabs and master
     static constexpr float kPedLevels[3] = { 0.45f, 0.7f, 1.0f }; // Pedal Volume Soft / Med. / Full
     float expression = 1.0f, expressionTarget = 1.0f;
+    // last values of the per-sample curves, so that each is worked out only when its input changed
+    double lastCents = 0.0, lastPitchMul = 1.0;
+    float lastExpression = -1.0f, lastExpressionGain = 0.0f, lastBrillianceGain = -1.0f, lastBrillianceA = 0.0f;
 
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;
     float cVibReturn = 0, cOscStop = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cGlideSoft = 0, cPedAtk = 0, cPedRel = 0;
