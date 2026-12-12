@@ -54,8 +54,9 @@
 // The 10"'s 100 Hz roll-off and the crossover stay as they are, and so does all of the
 // rotation (LeslieEngine).
 //
-// Five more drivers for the rotor (owner, 2026-12-12): 8" speakers made to replace or imitate the
-// American 8" Jensens of the 1950s and early 60s (Fender Champ and combos of that era). Each one
+// More drivers for the rotor (owner, 2026-12-12): five 8" speakers made to replace or imitate the
+// American 8" Jensens of the 1950s and early 60s (Fender Champ and combos of that era), then four
+// others (a 60s hi-fi type, the Celestion Eight 15, a 50s radio/PA type, the JBL LE8T). Each one
 // keeps everything of "Jensen legacy" that belongs to the drum (the foam soaking up the presence,
 // the cavity at 700 Hz, the boxy 420 Hz, the treble falling through the drum) and swaps only the
 // cone's own response against the C8R the legacy curve was built on:
@@ -82,7 +83,8 @@ public:
     static constexpr double kCrossoverHz = 1.0 / (2.0 * 3.14159265358979 * kR10 * kC);   // ~640 Hz
 
     // appended only: presets save the name, but the engine and the tests use the numbers
-    enum Voicing { Festival = 0, Lucy = 1, JensenP8R = 2, Jupiter8SA = 3, Jupiter8SC = 4, Weber8F150 = 5, WeberCVA8 = 6, kNumVoicings = 7 };
+    enum Voicing { Festival = 0, Lucy = 1, JensenP8R = 2, Jupiter8SA = 3, Jupiter8SC = 4, Weber8F150 = 5, WeberCVA8 = 6,
+                   HiFi60s = 7, CelestionEight15 = 8, RadioPA50s = 9, JblLE8T = 10, kNumVoicings = 11 };
     static constexpr float kLucyTrim = 0.42657952f;  // -7.4 dB: the resonance makes full registrations louder
 
     // a rotor driver modelled against the C8R of "Jensen legacy" (see the top of this file)
@@ -111,6 +113,16 @@ public:
         //   Very loud and aggressive with a lot of punch". No T/S: heavier coil and magnet: lower fs (95 Hz) and Qts (1.3), more Le.
         // Weber CVA8: replica of the small alnico 8" of CTS / Chicago Jensen / Oxford (budget amps
         //   and consoles); reviewers: dark, midrangey, less above ~4 kHz.
+        // Four more (owner, 2026-12-12), outside the Jensen family:
+        // Hi-fi 60s (ideal): a single-cone 8" hi-fi driver of the 1960s, no whizzer cone: low fs
+        //   and Qts, smooth mids, treble out to ~12 kHz. A type, not a product.
+        // Celestion Eight 15: the British 8" sold as a replacement (data sheet: fs 109.7 Hz, Re
+        //   6.4 ohm, 95 dB, 100 Hz - 5 kHz, 13 oz ceramic; "a British sound", mids and highs
+        //   balanced). No Qts published: taken as 1.0.
+        // Radio/PA 50s (ideal): the cheap 8" of 1950s radios and paging, sold by every electronics
+        //   shop: thin paper, small magnet, narrow band, nasal mids, little bass or treble. A type.
+        // JBL LE8T: JBL's 8" full-range of the 1960s (single cone; published fs 45 Hz, Qts 0.56,
+        //   35 Hz - 15 kHz, 89 dB, Aquaplas-damped cone). The older D208 has no published data.
         static constexpr Driver kDrivers[] = {
             //  name           note                                                   fs     qts   fTop     p1 Hz/Q/dB          p2 Hz/Q/dB          trim
             { "Jensen P8R",  "Champ alnico reissue: published T/S, softer mids",      135.0, 2.28, 2918.0,  1300.0, 0.9, -2.0,  0.0, 0.0, 0.0,     1.0623f },
@@ -118,6 +130,10 @@ public:
             { "Jupiter 8SC", "C8R replacement, ceramic: brighter, sizzle",            115.0, 1.45, 2480.0,  4500.0, 1.0, 2.0,   0.0, 0.0, 0.0,     1.0017f },
             { "Weber 8F150", "P8R/C8R replacement: firm lows, punchy mids",            95.0, 1.30, 2100.0,  1600.0, 0.8, 2.0,   3000.0, 1.2, 1.0,  0.9269f },
             { "Weber CVA8",  "CTS/Jensen/Oxford alnico replica: dark, midrangey",     120.0, 2.00, 1800.0,  1000.0, 0.8, 2.0,   0.0, 0.0, 0.0,     0.9126f },
+            { "Hi-fi 60s",   "ideal single-cone hi-fi: smooth, wide",                  55.0, 0.60, 6000.0,  1200.0, 0.7, -1.5,  0.0, 0.0, 0.0,     1.0623f },
+            { "Celestion Eight 15", "British replacement: firm mids, top ends 5 kHz",  110.0, 1.00, 2200.0,  2200.0, 1.0, 2.0,   6000.0, 1.0, -2.0, 1.0262f },
+            { "Radio/PA 50s", "ideal cheap 50s radio/paging cone: narrow, nasal",     150.0, 2.50, 1500.0,  1200.0, 1.2, 4.0,   5000.0, 0.8, -3.0, 0.9157f },
+            { "JBL LE8T",    "60s JBL full-range: published T/S, extended top",        45.0, 0.56, 7000.0,  1200.0, 0.7, -1.0,  9000.0, 1.0, 1.5,  1.0069f },
         };
         return v >= JensenP8R && v < kNumVoicings ? &kDrivers[v - JensenP8R] : nullptr;
     }

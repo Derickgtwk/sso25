@@ -62,6 +62,12 @@ Fixes for problems reported with 0.8.2:
   makers and reviewers say about them, not from measurements, so expect small differences (a few dB):
   the P8R softer in the mids, the 8SA with a little chime, the 8SC brighter, the 8F150 punchier in
   the mids, the CVA8 darker. Jensen legacy stays the default and is unchanged.
+- **Four other 8" speakers** in the same menu, also modelled: **Hi-fi 60s** (an ideal single-cone
+  hi-fi driver of the 1960s, no whizzer cone: smooth and wide), **Celestion Eight 15** (the British 8"
+  sold as a replacement: firm mids, top ending near 5 kHz), **Radio/PA 50s** (an ideal cheap radio and
+  paging speaker of the 1950s: narrow, nasal, little bass or treble) and **JBL LE8T** (JBL's 1960s
+  8" full-range, from its published specifications: extended top). "Ideal" means a type of speaker,
+  not a particular product.
 - **Factory presets on the built-in speaker, rotor stopped.** "Lucy in the Sky" and the 47 presets
   taken from the Lowrey method books and songbooks (Fun with the Lowrey Organ, Additional Special
   Effects, Sing Along with Mitch, Music of Hawaii, Melody Masterpieces, Famous Song Hits) now play

@@ -1042,7 +1042,9 @@ int main (int argc, char** argv)
                 CHECK (d != nullptr && std::abs (noiseDb (v) - ref) < 0.5, "%s: organ-like noise level %+.2f dB against Jensen legacy", d->name, noiseDb (v) - ref);
                 double worst = 0;
                 for (double hz : { 300.0, 700.0, 1500.0, 3000.0, 6000.0 }) worst = std::max (worst, std::abs (toneDb (v, hz) - toneDb (SP::Festival, hz)));
-                CHECK (worst < 7.0, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (same drum, other cone)", d->name, worst);
+                // the Jensen family stays close; the other 8" types (hi-fi, radio, JBL) may differ more
+                const double allowed = v < SP::HiFi60s ? 7.0 : 12.0;
+                CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (same drum, other cone)", d->name, worst);
                 for (int w = 0; w < v; ++w)
                     if (w >= SP::JensenP8R) CHECK (std::string (SP::driver (w)->name) != d->name, "%s: its own name", d->name);
             }
@@ -1050,6 +1052,12 @@ int main (int argc, char** argv)
             CHECK (SP::clampVoicing (99) == SP::Festival && SP::clampVoicing (-1) == SP::Festival, "unknown speaker number: Jensen legacy");
             // the CVA8 replica is darker than legacy up top, the 8SC brighter (as described)
             CHECK (toneDb (SP::WeberCVA8, 6000.0) < toneDb (SP::Festival, 6000.0) - 2.0, "Weber CVA8: darker at 6 kHz (%+.1f dB)", toneDb (SP::WeberCVA8, 6000.0) - toneDb (SP::Festival, 6000.0));
+            CHECK (toneDb (SP::RadioPA50s, 6000.0) < toneDb (SP::Festival, 6000.0) - 3.0
+                   && toneDb (SP::RadioPA50s, 1200.0) - toneDb (SP::RadioPA50s, 4000.0) > toneDb (SP::Festival, 1200.0) - toneDb (SP::Festival, 4000.0) + 3.0,
+                   "Radio/PA 50s: narrow and nasal (6 kHz %+.1f dB against legacy)", toneDb (SP::RadioPA50s, 6000.0) - toneDb (SP::Festival, 6000.0));
+            CHECK (toneDb (SP::HiFi60s, 6000.0) > toneDb (SP::Festival, 6000.0) + 3.0 && toneDb (SP::JblLE8T, 6000.0) > toneDb (SP::Festival, 6000.0) + 3.0,
+                   "Hi-fi 60s and JBL LE8T: wider top (6 kHz %+.1f / %+.1f dB against legacy)",
+                   toneDb (SP::HiFi60s, 6000.0) - toneDb (SP::Festival, 6000.0), toneDb (SP::JblLE8T, 6000.0) - toneDb (SP::Festival, 6000.0));
             CHECK (toneDb (SP::Jupiter8SC, 4500.0) > toneDb (SP::Festival, 4500.0) + 1.0, "Jupiter 8SC: brighter at 4.5 kHz (%+.1f dB)", toneDb (SP::Jupiter8SC, 4500.0) - toneDb (SP::Festival, 4500.0));
             auto t1 = sine (1000.0, 0.5, 0.3f);
             for (int v = SP::JensenP8R; v < SP::kNumVoicings; ++v)

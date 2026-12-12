@@ -1186,6 +1186,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     for (int v = Speakers::JensenP8R; v < Speakers::kNumVoicings; ++v)
     {
         const auto* d = Speakers::driver (v);
+        if (v == Speakers::HiFi60s) spkMenu.header ("Other 8\" speakers (modelled; \"ideal\" = a type, not a product):");
         spkMenu.item (yup::String (d->name) + "  (" + d->note + ")", true, spk == v, [this, v] { proc.setLeslieSpeaker (v); });
     }
     spkMenu.item ("Lucy  (bright, thin: the Lucy in the Sky record)", true, spk == Speakers::Lucy, [this] { proc.setLeslieSpeaker (Speakers::Lucy); });
