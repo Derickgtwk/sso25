@@ -134,8 +134,8 @@ public:
     // the tubes. External and Line do not use it.
     static constexpr int kDefaultSpeaker = lowrey::leslie::Speakers::Festival;
     int getLeslieSpeaker() const noexcept { return leslieSpeaker.load(); }
-    // Since 2026-12-12 also five 8" drivers made to replace or imitate the 1950s-60s American
-    // Jensens (Speakers::JensenP8R .. WeberCVA8), named by Speakers::driver (v)->name.
+    // Since 2026-12-12 also more 8" drivers (Speakers::JensenIdeal .. Altec403A), named by
+    // Speakers::driver (v)->name.
     void setLeslieSpeaker (int v) noexcept { leslieSpeaker = lowrey::leslie::Speakers::clampVoicing (v); }
     static const char* speakerName (int v) noexcept
     {

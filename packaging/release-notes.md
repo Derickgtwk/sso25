@@ -54,20 +54,19 @@ Fixes for problems reported with 0.8.2:
   and Leslie External and Line do not use either.
 - The choice is saved with the project and in presets. Projects and presets saved without it open
   with Jensen legacy, so they sound exactly as before.
-- **Five more 8" speakers for the rotor**, all made to replace or imitate the American 8" Jensens of
-  the 1950s and early 60s (Fender Champ and the small combos of that era): **Jensen P8R** (the alnico
-  reissue), **Jupiter 8SA**, **Jupiter 8SC**, **Weber 8F150** and **Weber CVA8**. Each keeps the
-  built-in drum of Jensen legacy and changes only the speaker's own response. They are modelled from
-  published specifications (Thiele/Small data where there is any: only the P8R) and from what the
-  makers and reviewers say about them, not from measurements, so expect small differences (a few dB):
-  the P8R softer in the mids, the 8SA with a little chime, the 8SC brighter, the 8F150 punchier in
-  the mids, the CVA8 darker. Jensen legacy stays the default and is unchanged.
-- **Four other 8" speakers** in the same menu, also modelled: **Hi-fi 60s** (an ideal single-cone
-  hi-fi driver of the 1960s, no whizzer cone: smooth and wide), **Celestion Eight 15** (the British 8"
-  sold as a replacement: firm mids, top ending near 5 kHz), **Radio/PA 50s** (an ideal cheap radio and
-  paging speaker of the 1950s: narrow, nasal, little bass or treble) and **JBL LE8T** (JBL's 1960s
-  8" full-range, from its published specifications: extended top). "Ideal" means a type of speaker,
-  not a particular product.
+- **More 8" speakers for the rotor.** Each keeps the built-in drum of Jensen legacy and changes only
+  the speaker's own response; Jensen legacy stays the default and is unchanged:
+  - **Jensen ideal**: the Lowrey's own Jensen at its best. It is the mean of Jensen's own measured
+    frequency response charts of the C8R and P8R, smoothed down to what matters (the resonance near
+    125 Hz, the dip near 400 Hz, the broad presence plateau at 2-4 kHz and the gentle top) without each
+    unit's breakup ripple. Compared with Jensen legacy it is more open and less boxy through the drum.
+  - **Celestion Eight 15**: the British 8" sold as a replacement: firm mids, top ending near 5 kHz.
+  - **Radio/PA 50s**: an ideal cheap radio and paging speaker of the 1950s: narrow, nasal, little bass
+    or treble ("ideal" means a type of speaker, not a particular product).
+  - **JBL LE8T**: JBL's 1960s 8" full-range, from its published specifications: extended top.
+  - **Altec 403A**: Altec's alnico 8" paging and background-music speaker, rated "uniform from 70 to
+    11,000 Hz": a wider top than the Jensen, no peaks.
+  The last four are modelled from published specifications and descriptions, not measured.
 - **Factory presets on the built-in speaker, rotor stopped.** "Lucy in the Sky" and the 47 presets
   taken from the Lowrey method books and songbooks (Fun with the Lowrey Organ, Additional Special
   Effects, Sing Along with Mitch, Music of Hawaii, Melody Masterpieces, Famous Song Hits) now play

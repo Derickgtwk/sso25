@@ -1011,7 +1011,7 @@ int main (int argc, char** argv)
             CHECK (jump < 1.6f * own, "switching speaker voicing while playing: largest step %.4f (tone's own %.4f)", jump, own);
         }
 
-        // the 8" Jensen-style drivers (2026-12-12): each keeps the legacy drum and swaps only the
+        // the extra 8" drivers (2026-12-12): each keeps the legacy drum and swaps only the
         // cone, so it sits close to Jensen legacy (within a few dB everywhere), at the same level
         // on organ-like noise, with its own name, and switching to it while playing does not click
         {
@@ -1036,31 +1036,36 @@ int main (int argc, char** argv)
                 return 10 * std::log10 (s2);
             };
             const double ref = noiseDb (SP::Festival);
-            for (int v = SP::JensenP8R; v < SP::kNumVoicings; ++v)
+            for (int v = SP::JensenIdeal; v < SP::kNumVoicings; ++v)
             {
                 const auto* d = SP::driver (v);
                 CHECK (d != nullptr && std::abs (noiseDb (v) - ref) < 0.5, "%s: organ-like noise level %+.2f dB against Jensen legacy", d->name, noiseDb (v) - ref);
                 double worst = 0;
                 for (double hz : { 300.0, 700.0, 1500.0, 3000.0, 6000.0 }) worst = std::max (worst, std::abs (toneDb (v, hz) - toneDb (SP::Festival, hz)));
-                // the Jensen family stays close; the other 8" types (hi-fi, radio, JBL) may differ more
-                const double allowed = v < SP::HiFi60s ? 7.0 : 12.0;
+                                const double allowed = 12.0;   // the measured Jensens differ from the legacy model by up to ~8 dB
                 CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (same drum, other cone)", d->name, worst);
                 for (int w = 0; w < v; ++w)
-                    if (w >= SP::JensenP8R) CHECK (std::string (SP::driver (w)->name) != d->name, "%s: its own name", d->name);
+                    if (w >= SP::JensenIdeal) CHECK (std::string (SP::driver (w)->name) != d->name, "%s: its own name", d->name);
             }
             CHECK (SP::driver (SP::Festival) == nullptr && SP::driver (SP::Lucy) == nullptr && SP::driver (SP::kNumVoicings) == nullptr, "legacy and Lucy are not modelled drivers");
             CHECK (SP::clampVoicing (99) == SP::Festival && SP::clampVoicing (-1) == SP::Festival, "unknown speaker number: Jensen legacy");
-            // the CVA8 replica is darker than legacy up top, the 8SC brighter (as described)
-            CHECK (toneDb (SP::WeberCVA8, 6000.0) < toneDb (SP::Festival, 6000.0) - 2.0, "Weber CVA8: darker at 6 kHz (%+.1f dB)", toneDb (SP::WeberCVA8, 6000.0) - toneDb (SP::Festival, 6000.0));
             CHECK (toneDb (SP::RadioPA50s, 6000.0) < toneDb (SP::Festival, 6000.0) - 3.0
                    && toneDb (SP::RadioPA50s, 1200.0) - toneDb (SP::RadioPA50s, 4000.0) > toneDb (SP::Festival, 1200.0) - toneDb (SP::Festival, 4000.0) + 3.0,
                    "Radio/PA 50s: narrow and nasal (6 kHz %+.1f dB against legacy)", toneDb (SP::RadioPA50s, 6000.0) - toneDb (SP::Festival, 6000.0));
-            CHECK (toneDb (SP::HiFi60s, 6000.0) > toneDb (SP::Festival, 6000.0) + 3.0 && toneDb (SP::JblLE8T, 6000.0) > toneDb (SP::Festival, 6000.0) + 3.0,
-                   "Hi-fi 60s and JBL LE8T: wider top (6 kHz %+.1f / %+.1f dB against legacy)",
-                   toneDb (SP::HiFi60s, 6000.0) - toneDb (SP::Festival, 6000.0), toneDb (SP::JblLE8T, 6000.0) - toneDb (SP::Festival, 6000.0));
-            CHECK (toneDb (SP::Jupiter8SC, 4500.0) > toneDb (SP::Festival, 4500.0) + 1.0, "Jupiter 8SC: brighter at 4.5 kHz (%+.1f dB)", toneDb (SP::Jupiter8SC, 4500.0) - toneDb (SP::Festival, 4500.0));
+            CHECK (toneDb (SP::Altec403A, 6000.0) > toneDb (SP::Festival, 6000.0) + 2.0 && toneDb (SP::JblLE8T, 6000.0) > toneDb (SP::Festival, 6000.0) + 3.0,
+                   "Altec 403A and JBL LE8T: wider top (6 kHz %+.1f / %+.1f dB against legacy)",
+                   toneDb (SP::Altec403A, 6000.0) - toneDb (SP::Festival, 6000.0), toneDb (SP::JblLE8T, 6000.0) - toneDb (SP::Festival, 6000.0));
+            // the Jensens on Jensen's measured chart (owner, 2026-12-12): against legacy, the dip near
+            // 400 Hz and the 2-4 kHz presence plateau that the legacy model left out show up through
+            // the drum; Jensen ideal (the mean of the measured C8R and P8R) the same
+            for (int v : { (int) SP::JensenIdeal })
+            {
+                const double dip = (toneDb (v, 400.0) - toneDb (v, 1000.0)) - (toneDb (SP::Festival, 400.0) - toneDb (SP::Festival, 1000.0));
+                const double pres = (toneDb (v, 3200.0) - toneDb (v, 1000.0)) - (toneDb (SP::Festival, 3200.0) - toneDb (SP::Festival, 1000.0));
+                CHECK (dip < -3.0 && pres > 3.0, "%s (measured cone): 400 Hz %+.1f dB, 3.2 kHz %+.1f dB against legacy (relative to 1 kHz)", SP::driver (v)->name, dip, pres);
+            }
             auto t1 = sine (1000.0, 0.5, 0.3f);
-            for (int v = SP::JensenP8R; v < SP::kNumVoicings; ++v)
+            for (int v = SP::JensenIdeal; v < SP::kNumVoicings; ++v)
             {
                 leslie::LeslieEngine sw; sw.setInternal (true); sw.setFast (false); sw.setSpeakerVoicing (SP::Festival); sw.prepare (SR);
                 std::vector<float> a1 (t1.size()), b1 (t1.size());
