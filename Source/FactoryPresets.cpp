@@ -21,6 +21,9 @@ void LowreyAudioProcessor::loadFactoryPresets()
                                              "Music of Hawaii", "Melody Masterpieces", "Famous Song Hits" };
         for (auto* b : books)
             if (f.folder == b) { f.values[kParamLeslieExt] = (float) kLeslieInternal; f.values[kParamLeslieTrem] = (float) kLeslieStop; }
+        // owner, 2026-12-12: every factory preset plays Jensen ideal on Leslie Internal, but "Lucy in
+        // the Sky", which holds its own speaker
+        if (f.values.find (kPresetSpeaker) == f.values.end()) f.values[kPresetSpeaker] = (float) kDefaultSpeaker;
     };
     // The Festival has no memory pistons, so these first 8 do not come from Lowrey literature. They
     // are starting points; the user saves their own registrations as .fxp files.

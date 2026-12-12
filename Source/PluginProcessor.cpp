@@ -617,7 +617,7 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     setPreampTube (index (kPresetPreampTube));
     setPowerTube (index (kPresetPowerTube));
     if (const auto it = values.find (kPresetSpeaker); it != values.end()) setLeslieSpeaker ((int) std::lround (it->second));
-    else setLeslieSpeaker (kDefaultSpeaker);   // none: Jensen legacy
+    else setLeslieSpeaker (kSpeakerWhenMissing);   // none (saved before 0.8.4): Jensen legacy
     if (const auto it = values.find (kParamMidiLayout); it != values.end())   // none: as it is
         setPlain (kParamMidiLayout, it->second);
 }
@@ -642,7 +642,7 @@ bool LowreyAudioProcessor::isPresetModified() const
         const auto it = current.values.find (id);
         const auto* p = param (id);
         const float was = it != current.values.end() ? it->second
-                        : (id == kParamMidiLayout ? v : id == kPresetSpeaker ? (float) kDefaultSpeaker
+                        : (id == kParamMidiLayout ? v : id == kPresetSpeaker ? (float) kSpeakerWhenMissing
                                                       : (p != nullptr ? p->getDefaultValue() : 0.0f));
         if (std::abs (was - v) > 1.0e-4f) return true;
     }
@@ -730,6 +730,7 @@ const LowreyAudioProcessor::Registration& LowreyAudioProcessor::initRegistration
         { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_piccolo2", 1 }, { "sw_quint513", 1 }, { "sw_tonecolor", 1 },
         { "gr_melodia8", 1 }, { "gr_flute4", 1 },
         { "swell_vol_full", 1 }, { "great_vol_full", 1 }, { "organ_vol_solo", 1 }, { "brilliance_full", 1 },
+        { kPresetSpeaker, (float) kDefaultSpeaker },   // Jensen ideal (owner, 2026-12-12)
     };
     return r;
 }
@@ -987,7 +988,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
     // the Leslie Internal speaker by name; a project without it (saved before 2026-12-11) gets Jensen legacy
     {
         const int i = speakerIndex (state->getStringAttribute (kPresetSpeaker));
-        setLeslieSpeaker (i >= 0 ? i : kDefaultSpeaker);
+        setLeslieSpeaker (i >= 0 ? i : kSpeakerWhenMissing);
     }
 
     if (auto* pr = state->getChildByName ("CurrentPreset"))
@@ -1017,7 +1018,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
             if (id == kPresetSpeaker)
             {
                 const int i = speakerIndex (e->getStringAttribute ("name"));
-                current.values[id] = (float) (i >= 0 ? i : kDefaultSpeaker);
+                current.values[id] = (float) (i >= 0 ? i : kSpeakerWhenMissing);
             }
         }
         // 1.0.0 kept the preset's tabs as attributes of CurrentPreset
