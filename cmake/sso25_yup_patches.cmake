@@ -42,10 +42,29 @@ endif()
 # position only when the child window itself moves, never when the DAW window is dragged, so after
 # that YUP put the window where it no longer was and its menus hit-tested the wrong spot (the preset
 # menu missed the item clicked, or closed). The position now comes from Windows each time.
-if (WIN32)
+# Linux has the same problem (below, SSO25_X11_EMBEDDED_SCREEN_POS), so it gets this too.
+if (WIN32 OR (UNIX AND NOT APPLE))
     sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_Windowing_sdl.cpp" "SSO25_CHILD_SCREEN_POS"
         "        SDL_GetWindowPosition (window, &x, &y);\n\n    scale = windowUnitsPerPoint;"
         "        SDL_GetWindowPosition (window, &x, &y);\n\n    if (window != nullptr && parentWindow != nullptr) // SSO25_CHILD_SCREEN_POS\n    {\n        const auto contentPosition = getWindowContentPosition (window);\n        x = roundToInt (contentPosition.getX());\n        y = roundToInt (contentPosition.getY());\n    }\n\n    scale = windowUnitsPerPoint;")
+endif()
+
+# Linux: after the DAW window was moved (or placed by the window manager after the plugin opened),
+# the plugin's resize corner, faders and drags no longer followed the mouse, and a release could be
+# taken for one outside the window. YUP works out where the mouse is from the screen position of the
+# plugin window, and on Linux took it from SDL, which only learns it when the plugin window itself
+# moves: a window inside the DAW's window never does when the DAW's window moves (ClapZoo
+# gui-daw-window). macOS and Windows already ask the system each time; an embedded X11 window now
+# does too (XTranslateCoordinates to the root window).
+if (UNIX AND NOT APPLE)
+    sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_Windowing_linux.cpp" "SSO25_X11_EMBEDDED_SCREEN_POS"
+        "    int (*XFlush) (Display*) = nullptr;\n"
+        "    int (*XFlush) (Display*) = nullptr;\n    Bool (*XTranslateCoordinates) (Display*, Window, Window, int, int, int*, int*, Window*) = nullptr; // SSO25_X11_EMBEDDED_SCREEN_POS (optional)\n"
+        "        xfixesHandle = dlopen (\"libXfixes.so.3\", RTLD_GLOBAL | RTLD_LAZY);\n"
+        "        this->XTranslateCoordinates = reinterpret_cast<decltype (this->XTranslateCoordinates)> (dlsym (libraryHandle, \"XTranslateCoordinates\"));\n\n        xfixesHandle = dlopen (\"libXfixes.so.3\", RTLD_GLOBAL | RTLD_LAZY);\n")
+    sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_WindowingUtilities_sdl.cpp" "SSO25_X11_EMBEDDED_SCREEN_POS"
+        "            return { static_cast<float> (clientOrigin.x), static_cast<float> (clientOrigin.y) };\n    }\n#endif\n\n    int x = 0, y = 0;\n    SDL_GetWindowPosition (window, &x, &y);"
+        "            return { static_cast<float> (clientOrigin.x), static_cast<float> (clientOrigin.y) };\n    }\n#elif YUP_LINUX\n    // SSO25_X11_EMBEDDED_SCREEN_POS: a window inside a host window (marked by YUP) gets no move when the host's window moves\n    if (window != nullptr && SDL_GetBooleanProperty (SDL_GetWindowProperties (window), \"sso25.embedded\", false))\n    {\n        auto* x11 = X11Functions::getInstance();\n        const auto props = SDL_GetWindowProperties (window);\n        auto* display = static_cast<::Display*> (SDL_GetPointerProperty (props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr));\n        const auto xwindow = static_cast<::Window> (SDL_GetNumberProperty (props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));\n\n        if (x11->isX11Available() && x11->XTranslateCoordinates != nullptr && display != nullptr && xwindow != 0)\n        {\n            int rootX = 0, rootY = 0;\n            ::Window child = 0;\n            if (x11->XTranslateCoordinates (display, xwindow, DefaultRootWindow (display), 0, 0, &rootX, &rootY, &child))\n                return { static_cast<float> (rootX), static_cast<float> (rootY) };\n        }\n    }\n#endif\n\n    int x = 0, y = 0;\n    SDL_GetWindowPosition (window, &x, &y);")
 endif()
 
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_file_chooser.cmake) # the save window opens where SSO-25 asks, in front
