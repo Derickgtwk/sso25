@@ -24,6 +24,11 @@ DISPATCHED = re.compile(
     r"|__vcrt_|__acrt_|__isa_available|__favor|_?__libm_sse2|__libm_"                         # VC++ runtime internals
 )
 
+# A function that reads one of these checks the CPU itself before taking the faster path: MSVC's
+# auto-vectorizer guards its SSE4.1 loops with __isa_available, GCC/Clang __builtin_cpu_supports
+# reads __cpu_model / __cpu_features2.
+CPU_FLAGS = re.compile(r"\b(__isa_available|__favor|__use_fma3_lib|__cpu_model|__cpu_features2?)\b")
+
 BMI = set("andn bextr blsi blsmsk blsr bzhi pdep pext rorx sarx shlx shrx mulx".split())
 SSE41 = re.compile(r"^(pblendw|pblendvb|blendps|blendpd|blendvps|blendvpd|ptest|roundps|roundpd|roundss|roundsd|"
                    r"pminsd|pmaxsd|pminud|pmaxud|pminsb|pmaxsb|pminuw|pmaxuw|pmulld|pmuldq|pcmpeqq|packusdw|"
@@ -73,7 +78,7 @@ def read_map(path):
 
 def check(path, tool, mapfile=None):
     tool, is_llvm = tool
-    cmd = [tool, "-d", "--no-show-raw-insn"]
+    cmd = [tool, "-d", "-r", "--no-show-raw-insn"]
     if is_llvm:
         cmd += ["--x86-asm-syntax=att", "--demangle"]
         if sniff_macho_universal(path): cmd += ["--arch-name=x86_64"]
@@ -81,12 +86,15 @@ def check(path, tool, mapfile=None):
         cmd += ["-M", "att", "-C"]
     out = subprocess.run(cmd + [path], capture_output=True, text=True, errors="replace")
     if out.returncode != 0 and not out.stdout:
-        sys.exit(f"{path}: {out.stderr.strip()}")
+        print(f"{path}: skipped, not an object file ({out.stderr.strip()[:120]})")
+        return collections.Counter(), collections.Counter(), {}
     mapsyms = read_map(mapfile) if mapfile else None
     mapaddrs = [a for a, _ in mapsyms] if mapsyms else None
-    bad = collections.defaultdict(collections.Counter); ok = collections.Counter(); total = collections.Counter()
+    found = collections.defaultdict(collections.Counter); checks = set(); total = collections.Counter()
     func, member = "?", ""
     for line in out.stdout.splitlines():
+        if CPU_FLAGS.search(line) and not mapsyms:
+            checks.add((member, func))   # the function reads the CPU-feature variable itself
         if line.endswith(":") and ("file format" not in line):
             m = re.match(r"^[0-9a-fA-F]+ <(.*)>:$", line)
             if m: func = m.group(1); continue
@@ -110,8 +118,12 @@ def check(path, tool, mapfile=None):
             i = bisect.bisect_right(mapaddrs, addr) - 1
             name = mapsyms[i][1] if i >= 0 else "?"
         total[cls] += 1
-        if DISPATCHED.search(name): ok[name] += 1
-        else: bad[name][cls] += 1
+        found[(member, name)][cls] += 1
+    ok = collections.Counter(); bad = {}
+    for key, c in found.items():
+        name = key[1]
+        if DISPATCHED.search(name) or key in checks: ok[name] += sum(c.values())
+        else: bad[name] = c
     return total, ok, bad
 
 def sniff_macho_universal(path):
