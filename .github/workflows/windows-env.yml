@@ -90,7 +90,9 @@ jobs:
           echo "== CLAP hostfuzz"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" hostfuzz | tail -3
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: results-${{ matrix.os }}, path: results }
+        with:
+          name: results-${{ matrix.os }}
+          path: results
 
   # The screenshots and logs as a draft release (only the repository's owner sees drafts), so they
   # can be looked at without downloading the Actions artifacts
@@ -103,7 +105,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: results-*, path: results, merge-multiple: true }
       - name: Draft release with the results
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cd results && zip -r -q ../windows-env-results.zip . && cd ..
           gh release delete windows-env-test --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
