@@ -35,6 +35,21 @@ organs.
 - **MIDI Learn** on any tab or control, with a right click.
 - **Resizable panel**, from 75% to 250%.
 
+## System requirements
+
+| | Minimum | Recommended |
+|---|---|---|
+| **Windows** | Windows 10, 64-bit (x64) | Windows 10 or 11, 64-bit |
+| **macOS** | macOS 11 Big Sur, Apple silicon or Intel (one universal build) | macOS 15 or later |
+| **Linux** | 64-bit (x86-64) with glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 39, Mint 21 or newer) and X11 or XWayland | A current Ubuntu, Debian or Fedora |
+| **Processor** | Any 64-bit Intel or AMD processor (AVX is not needed); on the Mac, any Mac that runs macOS 11 | A processor from the last ten years: every note of the organ is always sounding, so SSO-25 uses the same CPU whether you play one note or forty |
+| **Graphics** | Windows: Direct3D 11.0, or Windows' own software renderer. Linux: OpenGL 4.2. Mac: Metal | Windows: a graphics card with Direct3D 11.1. Linux: OpenGL 4.5 drivers (Mesa, NVIDIA or AMD). Mac: any |
+| **Host** | A DAW that loads VST3, CLAP or AU (Mac) instruments, or none: the standalone app plays on its own | |
+
+Windows 7, 32-bit systems, Linux on ARM, and Linux distributions older than glibc 2.35
+(Ubuntu 20.04, Debian 11, RHEL/Rocky 9) cannot run SSO-25 (Windows 8.1 is not tested). Up to version 0.8.2, the Mac builds
+needed macOS 15, and the Linux window needed OpenGL 4.5.
+
 ## Installation
 
 Download the zip for your system from the [releases page](https://github.com/Derickgtwk/sso25/releases/latest):
