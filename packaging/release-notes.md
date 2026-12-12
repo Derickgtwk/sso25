@@ -68,11 +68,15 @@ Fixes for problems reported with 0.8.2:
   paging speaker of the 1950s: narrow, nasal, little bass or treble) and **JBL LE8T** (JBL's 1960s
   8" full-range, from its published specifications: extended top). "Ideal" means a type of speaker,
   not a particular product.
-- **Jensen ideal**, at the top of the Jensen group: one curve drawn from the whole Jensen C8R/P8R
-  family above, the Lowrey's own speaker at its best, with only one dip and one peak: a little less
-  at 1.3 kHz, where the C8R's forward mids make full registrations honk, and a little more presence
-  at 3.2 kHz, which every copy adds over the C8R. It stays within about 2 dB of Jensen legacy. A
-  synthesis of the modelled curves, not a measurement.
+- **Jensen ideal**, at the top of the Jensen group: the Jensen family's centre, the mean of Jensen's
+  own measured frequency response charts of the C8R and P8R, smoothed down to what matters (the
+  resonance near 125 Hz, the dip near 400 Hz, the broad presence plateau at 2-4 kHz and the gentle
+  top) without each unit's breakup ripple.
+- **The Jensen P8R and the four copies now start from Jensen's measured curves** (C8R or P8R, digitized
+  from Jensen's chart) instead of a model built from specifications. Compared with Jensen legacy they
+  have the 400 Hz dip and the 2-4 kHz presence that the legacy model leaves out, so they sound more
+  open and less boxy through the drum. Each copy keeps its own modelled differences from the Jensen it
+  imitates. Jensen legacy itself is unchanged.
 - **Factory presets on the built-in speaker, rotor stopped.** "Lucy in the Sky" and the 47 presets
   taken from the Lowrey method books and songbooks (Fun with the Lowrey Organ, Additional Special
   Effects, Sing Along with Mitch, Music of Hawaii, Melody Masterpieces, Famous Song Hits) now play

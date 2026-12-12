@@ -97,7 +97,32 @@ public:
         double fTop;        // voice-coil inductance corner, Re / (2 pi Le), Hz
         double p1Hz, p1Q, p1Db, p2Hz, p2Q, p2Db;
         float trim;         // so organ-like noise comes out at the legacy curve's level
+        int base;           // the cone it is drawn on: kBaseLegacy (the legacy C8R model) or a measured curve
     };
+    // Measured cones (owner, 2026-12-12: Jensen's own frequency response chart of the reissue C8R
+    // and P8R, 8 ohm, SPL on an IEC baffle, sent as a screenshot). Digitized from the image (pixel
+    // trace of both SPL curves, 1/6-octave median, the C8R taken from the P8R where the blue line
+    // covers it), then least-squares fitted from 55 Hz to 14 kHz with only four filters, so the
+    // fine breakup ripple (the 1 kHz wiggle, the 8 kHz notch, 10-12 kHz) is left out and only what
+    // matters stays: the fs resonance (~100 dB at 125 Hz), the dip near 400 Hz (~-7 dB under
+    // 1 kHz), the broad presence plateau at 2-4 kHz (+5 dB over 1 kHz) and the gentle top.
+    // Fit residue: C8R 1.1 dB rms, P8R 1.8 dB rms (most of it the 8-10 kHz breakup).
+    // One chart, one sample of each; the "average" is the mean of the two smoothed curves.
+    enum { kBaseLegacy = 0, kBaseC8R = 1, kBaseP8R = 2, kBaseAvg = 3 };
+    struct Cone { double hpHz, hpQ, dipHz, dipQ, dipDb, presHz, presQ, presDb, lpHz, lpQ; };
+    static const Cone& measuredCone (int base) noexcept
+    {
+        static constexpr Cone kCones[3] = {
+            { 126.3, 2.961,  403.3, 3.165, -4.30,  3515.2, 0.496, 12.19,  11760.0, 0.300 },   // C8R
+            { 129.8, 3.148,  412.8, 3.253, -4.18,  3610.0, 0.624, 14.37,  11248.9, 0.300 },   // P8R
+            { 128.1, 3.039,  407.7, 3.191, -4.23,  3574.2, 0.562, 13.25,  11479.2, 0.300 },   // mean of the two
+        };
+        return kCones[base == kBaseP8R ? 1 : (base == kBaseAvg ? 2 : 0)];
+    }
+    // the published T/S of the measured cones, for the copies' resonance relative to them
+    static constexpr double baseFs (int b) noexcept  { return b == kBaseP8R ? 135.0 : (b == kBaseAvg ? 130.5 : 126.0); }
+    static constexpr double baseQts (int b) noexcept { return b == kBaseP8R ? 2.28 : (b == kBaseAvg ? 2.04 : 1.80); }
+    static constexpr double baseTop (int b) noexcept { return b == kBaseP8R ? 2918.0 : (b == kBaseAvg ? 2690.0 : 2480.0); }
     static constexpr double kC8RTop = 6.7 / (2.0 * 3.14159265358979 * 0.43e-3);   // 2.48 kHz
     static const Driver* driver (int v) noexcept
     {
@@ -124,31 +149,29 @@ public:
         //   shop: thin paper, small magnet, narrow band, nasal mids, little bass or treble. A type.
         // JBL LE8T: JBL's 8" full-range of the 1960s (single cone; published fs 45 Hz, Qts 0.56,
         //   35 Hz - 15 kHz, 89 dB, Aquaplas-damped cone). The older D208 has no published data.
-        // Jensen ideal (owner, 2026-12-12): one curve drawn from the whole C8R/P8R family above
-        //   (the two Jensens and their four copies), "the Lowrey's own speaker at its best", with
-        //   as few peaks and dips as possible. A synthesis of the modelled curves, not a measurement:
-        //   * resonance: fs 120 Hz, the family's middle (95-135 Hz, most at 115-130); Qts 1.6,
-        //     between the alnicos (2.0-2.3, loose) and the stronger ceramics (1.3-1.45);
-        //   * top: the coil corner at 2.7 kHz, between the C8R (2.48) and the P8R (2.92), which
-        //     keeps the alnico's openness without the P8R's fizz or the CVA8's dullness;
-        //   * one dip, -1.5 dB at 1.3 kHz (Q 0.8): the C8R's "aggressive" mids are the family's
-        //     only disagreement there (P8R and 8SA softer); the organ's reed and string tabs put
-        //     their formants at 850-1700 Hz, so this is where a full registration honks;
-        //   * one peak, +1.5 dB at 3.2 kHz (Q 1.2): every copy adds a little presence over the C8R
-        //     (8SA chime 3.2k, 8F150 3k, 8SC 4.5k); it gives back some of what the foam drum soaks
-        //     up (-3 dB at 2.8 kHz) so flutes and the 2' keep their edge through the rotor.
+        // Jensen ideal (owner, 2026-12-12): "the Lowrey's own speaker at its best", from the whole
+        //   C8R/P8R family with peaks and dips only where essential. Since the owner sent Jensen's
+        //   measured chart: the mean of the measured C8R and P8R, smoothed to four filters (the
+        //   resonance, the 400 Hz dip, the 2-4 kHz plateau, the top), nothing else. The copies all
+        //   claim to be these two, so their mean is the family's centre; what is left out is each
+        //   unit's breakup ripple.
+        // Since the measured chart (2026-12-12) the Jensens and their copies are drawn on the measured
+        //   cones (base): the P8R is its own curve; each copy is its original's curve with its own
+        //   resonance (fs, Qts relative to the original's), its coil's top relative to the
+        //   original's, and only the peaks its maker or reviewers describe. The four other types stay
+        //   relative to the legacy C8R model (base kBaseLegacy).
         static constexpr Driver kDrivers[] = {
-            //  name           note                                                   fs     qts   fTop     p1 Hz/Q/dB          p2 Hz/Q/dB          trim
-            { "Jensen P8R",  "Champ alnico reissue: published T/S, softer mids",      135.0, 2.28, 2918.0,  1300.0, 0.9, -2.0,  0.0, 0.0, 0.0,     1.0623f },
-            { "Jupiter 8SA", "P8R replacement, alnico: chime",                        130.0, 2.00, 2700.0,  1300.0, 0.9, -1.5,  3200.0, 1.4, 1.5,  1.0423f },
-            { "Jupiter 8SC", "C8R replacement, ceramic: brighter, sizzle",            115.0, 1.45, 2480.0,  4500.0, 1.0, 2.0,   0.0, 0.0, 0.0,     1.0017f },
-            { "Weber 8F150", "P8R/C8R replacement: firm lows, punchy mids",            95.0, 1.30, 2100.0,  1600.0, 0.8, 2.0,   3000.0, 1.2, 1.0,  0.9269f },
-            { "Weber CVA8",  "CTS/Jensen/Oxford alnico replica: dark, midrangey",     120.0, 2.00, 1800.0,  1000.0, 0.8, 2.0,   0.0, 0.0, 0.0,     0.9126f },
-            { "Hi-fi 60s",   "ideal single-cone hi-fi: smooth, wide",                  55.0, 0.60, 6000.0,  1200.0, 0.7, -1.5,  0.0, 0.0, 0.0,     1.0623f },
-            { "Celestion Eight 15", "British replacement: firm mids, top ends 5 kHz",  110.0, 1.00, 2200.0,  2200.0, 1.0, 2.0,   6000.0, 1.0, -2.0, 1.0262f },
-            { "Radio/PA 50s", "ideal cheap 50s radio/paging cone: narrow, nasal",     150.0, 2.50, 1500.0,  1200.0, 1.2, 4.0,   5000.0, 0.8, -3.0, 0.9157f },
-            { "JBL LE8T",    "60s JBL full-range: published T/S, extended top",        45.0, 0.56, 7000.0,  1200.0, 0.7, -1.0,  9000.0, 1.0, 1.5,  1.0069f },
-            { "Jensen ideal", "the C8R/P8R family's best: one dip, one peak",          120.0, 1.60, 2700.0,  1300.0, 0.8, -1.5,  3200.0, 1.2, 1.5,  1.0605f },
+            //  name           note                                                   fs     qts   fTop     p1 Hz/Q/dB          p2 Hz/Q/dB          trim     base
+            { "Jensen P8R",  "Champ alnico reissue: Jensen's measured curve",         135.0, 2.28, 2918.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.6262f, kBaseP8R },
+            { "Jupiter 8SA", "P8R replacement, alnico: a little warmer",              130.0, 2.00, 2700.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.6394f, kBaseP8R },
+            { "Jupiter 8SC", "C8R replacement, ceramic: brighter, sizzle",            115.0, 1.45, 2480.0,  4500.0, 1.0, 2.0,   0.0, 0.0, 0.0,     0.5998f, kBaseC8R },
+            { "Weber 8F150", "P8R/C8R replacement: firm lows, punchy mids",            95.0, 1.30, 2100.0,  1600.0, 0.8, 2.0,   0.0, 0.0, 0.0,     0.5784f, kBaseC8R },
+            { "Weber CVA8",  "CTS/Jensen/Oxford alnico replica: dark, midrangey",     120.0, 2.00, 1800.0,  1000.0, 0.8, 2.0,   0.0, 0.0, 0.0,     0.6394f, kBaseP8R },
+            { "Hi-fi 60s",   "ideal single-cone hi-fi: smooth, wide",                  55.0, 0.60, 6000.0,  1200.0, 0.7, -1.5,  0.0, 0.0, 0.0,     1.0623f, kBaseLegacy },
+            { "Celestion Eight 15", "British replacement: firm mids, top ends 5 kHz",  110.0, 1.00, 2200.0,  2200.0, 1.0, 2.0,   6000.0, 1.0, -2.0, 1.0262f, kBaseLegacy },
+            { "Radio/PA 50s", "ideal cheap 50s radio/paging cone: narrow, nasal",     150.0, 2.50, 1500.0,  1200.0, 1.2, 4.0,   5000.0, 0.8, -3.0, 0.9157f, kBaseLegacy },
+            { "JBL LE8T",    "60s JBL full-range: published T/S, extended top",        45.0, 0.56, 7000.0,  1200.0, 0.7, -1.0,  9000.0, 1.0, 1.5,  1.0069f, kBaseLegacy },
+            { "Jensen ideal", "the C8R/P8R family's centre: measured, smoothed",       130.5, 2.04, 2690.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.6328f, kBaseAvg },
         };
         return v >= JensenP8R && v < kNumVoicings ? &kDrivers[v - JensenP8R] : nullptr;
     }
@@ -204,16 +227,43 @@ public:
         drvTrim = 1.0f;
         if (const Driver* d = driver (voicing))
         {
-            // the drum stays; only the cone changes: its own resonance in place of the C8R's,
-            // its coil's top relative to the C8R's, and the described peaks
-            rotorEq[0].set (Biquad::HP, d->fs, 1.2 * d->qts / 1.86, 0.0, sr);
-            const double w0 = 2.0 * 3.14159265358979 * kC8RTop, w1 = 2.0 * 3.14159265358979 * d->fTop;
-            drvEq[0].setAnalog (1.0, 1.0 / w0, 0.0, 1.0, 1.0 / w1, 0.0, std::sqrt (kC8RTop * d->fTop), sr);
-            auto peak = [sr] (Biquad& b, double hz, double q, double db)
+            // the drum stays; only the cone changes
+            constexpr double tw = 2.0 * 3.14159265358979;
+            auto wire = [] (Biquad& b) { b.c[0] = 1.0f; b.c[1] = b.c[2] = b.c[3] = b.c[4] = 0.0f; };
+            auto peak = [sr, &wire] (Biquad& b, double hz, double q, double db)
             {
-                if (db == 0.0) { b.c[0] = 1.0f; b.c[1] = b.c[2] = b.c[3] = b.c[4] = 0.0f; }   // unused: a plain wire
+                if (db == 0.0) wire (b);   // unused: a plain wire
                 else b.set (Biquad::Peak, hz, q, db, sr);
             };
+            double refFs = 125.0, refQ = 1.2, refQts = 1.86, refTop = kC8RTop;
+            if (d->base == kBaseLegacy)
+            {
+                // relative to the legacy C8R model: its own resonance in place of the C8R's
+                rotorEq[0].set (Biquad::HP, d->fs, 1.2 * d->qts / 1.86, 0.0, sr);
+                for (auto& b : cone) wire (b);
+                wire (drvEq[3]);
+            }
+            else
+            {
+                // on a measured cone: the legacy model's cone parts (the C8R resonance and the cone's
+                // top, rotorEq[0] and [2]) give way to the measured curve; the drum filters stay
+                const Cone& c = measuredCone (d->base);
+                wire (rotorEq[0]); wire (rotorEq[2]);
+                cone[0].set (Biquad::HP, c.hpHz, c.hpQ, 0.0, sr);
+                cone[1].set (Biquad::Peak, c.dipHz, c.dipQ, c.dipDb, sr);
+                cone[2].set (Biquad::Peak, c.presHz, c.presQ, c.presDb, sr);
+                cone[3].set (Biquad::LP, c.lpHz, c.lpQ, 0.0, sr);
+                refFs = c.hpHz; refQ = c.hpQ; refQts = baseQts (d->base); refTop = baseTop (d->base);
+                // the copy's own resonance against the original's: D_orig(s) / D_copy(s), both
+                // with the fitted resonance scaled by fs and Qts
+                const double fx = c.hpHz * d->fs / baseFs (d->base), qx = c.hpQ * d->qts / refQts;
+                const double wb = tw * c.hpHz, wx = tw * fx;
+                drvEq[3].setAnalog (wb * wb, wb / c.hpQ, 1.0, wx * wx, wx / qx, 1.0, std::sqrt (c.hpHz * fx), sr);
+            }
+            (void) refFs; (void) refQ;
+            // the coil's top relative to the reference cone's: (1 + s/w0) / (1 + s/w1)
+            const double w0 = tw * refTop, w1 = tw * d->fTop;
+            drvEq[0].setAnalog (1.0, 1.0 / w0, 0.0, 1.0, 1.0 / w1, 0.0, std::sqrt (refTop * d->fTop), sr);
             peak (drvEq[1], d->p1Hz, d->p1Q, d->p1Db);
             peak (drvEq[2], d->p2Hz, d->p2Q, d->p2Db);
             drvTrim = d->trim;
@@ -225,6 +275,7 @@ public:
         xLP.reset(); xHP.reset();
         for (auto& b : rotorEq) b.reset();
         for (auto& b : drvEq) b.reset();
+        for (auto& b : cone) b.reset();
         wooferEq.reset();
         rotorTop.reset(); wooferTop.reset();
     }
@@ -237,6 +288,7 @@ public:
         for (auto& b : rotorEq) hi = b.process (hi);
         if (voicing >= JensenP8R)
         {
+            for (auto& b : cone) hi = b.process (hi);
             for (auto& b : drvEq) hi = b.process (hi);
             hi *= drvTrim;
         }
@@ -246,7 +298,7 @@ public:
     }
 
 private:
-    Biquad xLP, xHP, rotorEq[5], wooferEq, drvEq[3];
+    Biquad xLP, xHP, rotorEq[5], wooferEq, drvEq[4], cone[4];
     OnePole rotorTop, wooferTop;
     float wooferGain = 1.0f, drvTrim = 1.0f;
     double rate = 0.0;
