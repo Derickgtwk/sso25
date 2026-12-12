@@ -12,6 +12,12 @@ namespace skin
 yup::Font sans (float height, bool bold = true);
 yup::Font mono (float height);
 
+// YUP's menus, tooltips and the Standalone's Settings window draw with the theme's font, which YUP
+// loads from a few fixed paths (/usr/share/fonts/truetype/dejavu/..., C:\Windows\Fonts\segoeui.ttf).
+// Where none is there (Fedora, openSUSE, minimal installs) their text was missing; they then use
+// SSO-25's own Liberation fonts.
+void useOwnFontsWhereThemeHasNone();
+
 namespace colours
 {
 inline const yup::Color panelTop (0xff181716), panelBottom (0xff0b0a0a);

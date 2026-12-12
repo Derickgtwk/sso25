@@ -871,6 +871,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     : proc (p)
 {
     lowrey::diagLog ("plugin window: opening");
+    skin::useOwnFontsWhereThemeHasNone();
     yup::Desktop::getInstance()->addInputFilter (&menuGuard);
     setOpaque (true);
     setWantsKeyboardFocus (true);

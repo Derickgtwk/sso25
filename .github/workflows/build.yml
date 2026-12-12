@@ -161,6 +161,20 @@ jobs:
           echo "exit code $rc (124 = still running after 10 s)"
           [[ $rc == 124 ]]
 
+      # Graphics the app cannot use must not crash it or leave it running unseen, and OpenGL 4.2
+      # (Intel Ivy Bridge, virtual machines) must draw instead of a black window
+      # (cmake/sso25_linux_graphics.cmake)
+      - name: Standalone without a display, and on OpenGL 4.2
+        if: matrix.name == 'linux'
+        run: |
+          set +e
+          env -u DISPLAY -u WAYLAND_DISPLAY timeout 10 "$SSO25_DEST/Standalone/SSO-25" > nodisplay.txt 2>&1; rc=$?
+          cat nodisplay.txt; echo "no display: exit code $rc (must quit by itself, 0, saying why)"
+          [[ $rc == 0 ]] && grep -q "no window can be opened" nodisplay.txt || exit 1
+          MESA_GL_VERSION_OVERRIDE=4.2 MESA_GLSL_VERSION_OVERRIDE=420 timeout 10 xvfb-run -a "$SSO25_DEST/Standalone/SSO-25" > gl42.txt 2>&1; rc=$?
+          cat gl42.txt; echo "OpenGL 4.2: exit code $rc (124 = still running after 10 s)"
+          [[ $rc == 124 ]] && grep -q "OpenGL 4.2" gl42.txt
+
       # Load the packaged VST3 the way a DAW does, and play it (Windows and Linux)
       - name: Plugin load test
         if: matrix.name != 'macos'
@@ -194,6 +208,10 @@ jobs:
           # the plugin window, opened as a DAW opens it, must fill the size it asks for (0.8.1: 0 x 0)
           echo "== CLAP window"
           if [[ "${{ matrix.name }}" == linux ]]; then xvfb-run -a "$claphost" "$clapmod" gui; else "$claphost" "$clapmod" gui; fi
+          if [[ "${{ matrix.name }}" == linux ]]; then
+            echo "== CLAP window on OpenGL 4.2"
+            MESA_GL_VERSION_OVERRIDE=4.2 MESA_GLSL_VERSION_OVERRIDE=420 xvfb-run -a "$claphost" "$clapmod" gui
+          fi
           # generated hosts that overlap their calls as DAWs do (threads, many instances, the plugin
           # window, teardown orders, DAW habits); each prints PASS or FAIL, a crash names its host
           zoo() { if [[ "${{ matrix.name }}" == linux ]]; then xvfb-run -a "$@"; else "$@"; fi; }
