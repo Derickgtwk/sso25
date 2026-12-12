@@ -1043,7 +1043,7 @@ int main (int argc, char** argv)
                 double worst = 0;
                 for (double hz : { 300.0, 700.0, 1500.0, 3000.0, 6000.0 }) worst = std::max (worst, std::abs (toneDb (v, hz) - toneDb (SP::Festival, hz)));
                 // the Jensen family stays close; the other 8" types (hi-fi, radio, JBL) may differ more
-                const double allowed = v < SP::HiFi60s ? 7.0 : 12.0;
+                const double allowed = (v < SP::HiFi60s || v == SP::JensenIdeal) ? 7.0 : 12.0;
                 CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (same drum, other cone)", d->name, worst);
                 for (int w = 0; w < v; ++w)
                     if (w >= SP::JensenP8R) CHECK (std::string (SP::driver (w)->name) != d->name, "%s: its own name", d->name);
@@ -1058,6 +1058,14 @@ int main (int argc, char** argv)
             CHECK (toneDb (SP::HiFi60s, 6000.0) > toneDb (SP::Festival, 6000.0) + 3.0 && toneDb (SP::JblLE8T, 6000.0) > toneDb (SP::Festival, 6000.0) + 3.0,
                    "Hi-fi 60s and JBL LE8T: wider top (6 kHz %+.1f / %+.1f dB against legacy)",
                    toneDb (SP::HiFi60s, 6000.0) - toneDb (SP::Festival, 6000.0), toneDb (SP::JblLE8T, 6000.0) - toneDb (SP::Festival, 6000.0));
+            // Jensen ideal: the family's synthesis stays within 2.5 dB of legacy (the Lowrey's own
+            // speaker at its best), a little softer at 1.3 kHz and a little more present at 3.2 kHz
+            {
+                double worst = 0;
+                for (double hz : { 300.0, 500.0, 700.0, 1000.0, 1300.0, 2000.0, 3200.0, 5000.0 }) worst = std::max (worst, std::abs (toneDb (SP::JensenIdeal, hz) - toneDb (SP::Festival, hz)));
+                const double mid = toneDb (SP::JensenIdeal, 1300.0) - toneDb (SP::Festival, 1300.0), pres = toneDb (SP::JensenIdeal, 3200.0) - toneDb (SP::Festival, 3200.0);
+                CHECK (worst < 2.5 && pres > mid + 1.0, "Jensen ideal: within %.1f dB of legacy; 1.3 kHz %+.1f, 3.2 kHz %+.1f dB", worst, mid, pres);
+            }
             CHECK (toneDb (SP::Jupiter8SC, 4500.0) > toneDb (SP::Festival, 4500.0) + 1.0, "Jupiter 8SC: brighter at 4.5 kHz (%+.1f dB)", toneDb (SP::Jupiter8SC, 4500.0) - toneDb (SP::Festival, 4500.0));
             auto t1 = sine (1000.0, 0.5, 0.3f);
             for (int v = SP::JensenP8R; v < SP::kNumVoicings; ++v)

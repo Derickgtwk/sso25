@@ -1183,7 +1183,11 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     // 8" drivers made to replace or imitate the 1950s-60s American Jensens (owner, 2026-12-12),
     // modelled against the legacy C8R: only the cone changes, the drum stays
     spkMenu.header ("8\" Jensen-style drivers (modelled from specs, not measured):");
-    for (int v = Speakers::JensenP8R; v < Speakers::kNumVoicings; ++v)
+    // Jensen ideal (a synthesis of the family, 2026-12-12) heads the Jensen group
+    const int order[] = { Speakers::JensenIdeal, Speakers::JensenP8R, Speakers::Jupiter8SA, Speakers::Jupiter8SC, Speakers::Weber8F150,
+                          Speakers::WeberCVA8, Speakers::HiFi60s, Speakers::CelestionEight15, Speakers::RadioPA50s, Speakers::JblLE8T };
+    static_assert (sizeof (order) / sizeof (order[0]) == Speakers::kNumVoicings - 2, "every modelled driver in the menu");
+    for (const int v : order)
     {
         const auto* d = Speakers::driver (v);
         if (v == Speakers::HiFi60s) spkMenu.header ("Other 8\" speakers (modelled; \"ideal\" = a type, not a product):");

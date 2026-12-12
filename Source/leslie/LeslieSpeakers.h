@@ -84,7 +84,8 @@ public:
 
     // appended only: presets save the name, but the engine and the tests use the numbers
     enum Voicing { Festival = 0, Lucy = 1, JensenP8R = 2, Jupiter8SA = 3, Jupiter8SC = 4, Weber8F150 = 5, WeberCVA8 = 6,
-                   HiFi60s = 7, CelestionEight15 = 8, RadioPA50s = 9, JblLE8T = 10, kNumVoicings = 11 };
+                   HiFi60s = 7, CelestionEight15 = 8, RadioPA50s = 9, JblLE8T = 10,
+                   JensenIdeal = 11, kNumVoicings = 12 };
     static constexpr float kLucyTrim = 0.42657952f;  // -7.4 dB: the resonance makes full registrations louder
 
     // a rotor driver modelled against the C8R of "Jensen legacy" (see the top of this file)
@@ -123,6 +124,19 @@ public:
         //   shop: thin paper, small magnet, narrow band, nasal mids, little bass or treble. A type.
         // JBL LE8T: JBL's 8" full-range of the 1960s (single cone; published fs 45 Hz, Qts 0.56,
         //   35 Hz - 15 kHz, 89 dB, Aquaplas-damped cone). The older D208 has no published data.
+        // Jensen ideal (owner, 2026-12-12): one curve drawn from the whole C8R/P8R family above
+        //   (the two Jensens and their four copies), "the Lowrey's own speaker at its best", with
+        //   as few peaks and dips as possible. A synthesis of the modelled curves, not a measurement:
+        //   * resonance: fs 120 Hz, the family's middle (95-135 Hz, most at 115-130); Qts 1.6,
+        //     between the alnicos (2.0-2.3, loose) and the stronger ceramics (1.3-1.45);
+        //   * top: the coil corner at 2.7 kHz, between the C8R (2.48) and the P8R (2.92), which
+        //     keeps the alnico's openness without the P8R's fizz or the CVA8's dullness;
+        //   * one dip, -1.5 dB at 1.3 kHz (Q 0.8): the C8R's "aggressive" mids are the family's
+        //     only disagreement there (P8R and 8SA softer); the organ's reed and string tabs put
+        //     their formants at 850-1700 Hz, so this is where a full registration honks;
+        //   * one peak, +1.5 dB at 3.2 kHz (Q 1.2): every copy adds a little presence over the C8R
+        //     (8SA chime 3.2k, 8F150 3k, 8SC 4.5k); it gives back some of what the foam drum soaks
+        //     up (-3 dB at 2.8 kHz) so flutes and the 2' keep their edge through the rotor.
         static constexpr Driver kDrivers[] = {
             //  name           note                                                   fs     qts   fTop     p1 Hz/Q/dB          p2 Hz/Q/dB          trim
             { "Jensen P8R",  "Champ alnico reissue: published T/S, softer mids",      135.0, 2.28, 2918.0,  1300.0, 0.9, -2.0,  0.0, 0.0, 0.0,     1.0623f },
@@ -134,6 +148,7 @@ public:
             { "Celestion Eight 15", "British replacement: firm mids, top ends 5 kHz",  110.0, 1.00, 2200.0,  2200.0, 1.0, 2.0,   6000.0, 1.0, -2.0, 1.0262f },
             { "Radio/PA 50s", "ideal cheap 50s radio/paging cone: narrow, nasal",     150.0, 2.50, 1500.0,  1200.0, 1.2, 4.0,   5000.0, 0.8, -3.0, 0.9157f },
             { "JBL LE8T",    "60s JBL full-range: published T/S, extended top",        45.0, 0.56, 7000.0,  1200.0, 0.7, -1.0,  9000.0, 1.0, 1.5,  1.0069f },
+            { "Jensen ideal", "the C8R/P8R family's best: one dip, one peak",          120.0, 1.60, 2700.0,  1300.0, 0.8, -1.5,  3200.0, 1.2, 1.5,  1.0605f },
         };
         return v >= JensenP8R && v < kNumVoicings ? &kDrivers[v - JensenP8R] : nullptr;
     }
