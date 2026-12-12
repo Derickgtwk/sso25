@@ -62,15 +62,6 @@ yup::Path tabletPath (R f, float r, float insetTop, float insetBottom)
     return p;
 }
 
-// A shape filled with a vertical gradient, clipped to the shape
-void fillV (yup::Graphics& g, const yup::Path& clip, R area, yup::Color top, float y0, yup::Color bottom, float y1)
-{
-    auto saved = g.saveState();
-    g.setClipPath (clip);
-    g.setFillColorGradient (skin::vgrad (top, y0, bottom, y1));
-    g.fillRect (area);
-}
-
 // the band of a soft reflection: transparent, then c at the middle, then transparent
 yup::ColorGradient band (yup::Color c, float y0, float y1)
 {
@@ -587,13 +578,12 @@ void Piston::paint (yup::Graphics& g)
 {
     auto b = getLocalBounds().reduced (2.0f);
     b = b.withHeight (b.getHeight() - 2.0f);
-    const bool pressed = down || latched;
+    const bool pressed = down;
 
     yup::Color c = skin::mix (sc::ivory, sc::ivoryAged, 0.15f), ink = sc::inkGreat;
     float gloss = 0.45f;
     if (style == Bordo) { c = sc::bordo; ink = sc::inkLight; gloss = 0.85f; }
     if (style == Black) { c = sc::black; ink = sc::inkLight; gloss = 1.0f; }
-    if (latched) ink = yup::Color (0xfff2b45a); // lit legend
 
     // bezel the button sits in
     g.setFillColor (yup::Colors::black);
@@ -653,12 +643,6 @@ void Piston::paint (yup::Graphics& g)
         g.fillPath (shape);
     }
 
-    // a lit legend glows a little
-    if (latched)
-    {
-        g.setFillColor (ink.withAlpha (0.35f));
-        skin::text (g, text, skin::sans (9.5f), skin::moved (face.withHeight (face.getHeight() - 2.0f), 0.0f, 0.4f), yup::Justification::center, 0.08f);
-    }
     // The arrows are drawn as triangles: the embedded Liberation fonts have no glyphs for them.
     const yup::yup_wchar left = 0x25c0, right = 0x25b6, down = 0x25bc;
     yup::String words = text;

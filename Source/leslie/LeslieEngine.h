@@ -138,7 +138,6 @@ public:
     int speakerVoicing() const noexcept     { return speakers.getVoicing(); }
     double rotorHz() const noexcept     { return speedHz; }   // the motor's speed, without the wobble
     double rotorAngle() const noexcept  { return angle; }     // rad, 0 = the window facing the grille
-    float internalMix() const noexcept  { return mix; }
 
     // in -> left/right. While External (and after its crossfade) the output is the input itself.
     void process (const float* in, float* left, float* right, int n) noexcept

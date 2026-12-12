@@ -266,8 +266,8 @@ public:
         glideSwitch = on;
     }
 
-    // The engine's own tube stages (tube/TubeAmp.h), used by render (out, n): Drive and Clean come
-    // from the Settings, the oversampling from here. The plugin passes its own TubeAmp instead.
+    // The engine's own tube stages (tube/TubeAmp.h), used by render (out, n): Drive comes from the
+    // Settings, the oversampling and the tubes from here. The plugin passes its own TubeAmp instead.
     void setAmpOversampling (int factor) noexcept { ownTube.setOversampling (factor); }
     void setTubes (int preamp, int power) noexcept { ownTube.setPreampTube (preamp); ownTube.setPowerTube (power); }
 
@@ -276,7 +276,7 @@ public:
     // Mono render; the caller copies to as many channels as it likes.
     void render (float* out, int numSamples) { render (out, numSamples, ownTube); }
 
-    // The organ, with the tube stages (Drive, Clean, oversampling: tube/TubeAmp.h) at their places
+    // The organ, with the tube stages (Drive, oversampling: tube/TubeAmp.h) at their places
     // in the console: the manuals' pre-amp before Brilliance, the power amp at the end.
     //
     // Line mode (lineGreat != nullptr; owner, 2026-12-09): the manuals come out apart, as line
@@ -533,14 +533,14 @@ private:
                     fl[f][i].set (fg.fc, fg.q, sr);
                 }
             // triode tone filters are RC networks: no resonance (Q 0.5 = two real poles)
-            for (int i = 0; i < kNumFormants; ++i) form1[i].set (kFormantHz[i], 0.5, sr);
+            for (int i = 0; i < kNumFormants; ++i) formLP[i].set (kFormantHz[i], 0.5, sr);
             strHP.setLP (90.0, sr);
             strLP.setLP (7000.0, sr);
         }
         void reset()
         {
             for (auto& row : fl) for (auto& f : row) f.reset();
-            for (auto& f : form1) f.reset();
+            for (auto& f : formLP) f.reset();
             strHP.reset(); strLP.reset();
             clearInputs();
         }
@@ -568,7 +568,7 @@ private:
                 }
             for (int i = 0; i < kNumFormants; ++i)
             {
-                SVF& f = form1[i];
+                SVF& f = formLP[i];
                 if (std::fabs (form[i]) < kSilent && std::fabs (f.ic1) + std::fabs (f.ic2) < 1.0e-7f) { f.reset(); continue; }
                 y += f.lp (form[i]);
             }
@@ -578,7 +578,7 @@ private:
 
         static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
         float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f;
-        SVF fl[kNumFootages][kMaxFluteGroups], form1[kNumFormants];
+        SVF fl[kNumFootages][kMaxFluteGroups], formLP[kNumFormants];
         OnePole strHP, strLP;
     };
 

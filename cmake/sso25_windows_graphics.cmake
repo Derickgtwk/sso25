@@ -1,5 +1,5 @@
 # SSO-25: Windows graphics, after the 0.8.2 report of Ableton Live 12 on Windows 10 closing when the
-# plugin loads (included by CMakeLists.txt after sso25_host_fixes.cmake, which defines sso25_patch;
+# plugin loads (included by cmake/sso25_yup_patches.cmake, which defines sso25_patch;
 # sso25_yup_src is the YUP checkout).
 #
 # rive (YUP's renderer) and YUP end the whole process with abort() on Direct3D errors, and inside a

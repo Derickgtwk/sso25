@@ -1,25 +1,6 @@
 # SSO-25: fixes to YUP's CLAP and VST3 wrappers for problems reported by users of 0.8.1
-# (included by CMakeLists.txt; sso25_yup_src is the YUP checkout). Each patch looks for the exact
-# YUP code it changes and stops the configure when that code is not there any more.
-
-function (sso25_patch file marker)
-    file (READ "${file}" src)
-    if (src MATCHES "${marker}")
-        return()
-    endif()
-    math (EXPR last "${ARGC} - 1")
-    foreach (i RANGE 2 ${last} 2)
-        math (EXPR j "${i} + 1")
-        set (old "${ARGV${i}}")
-        set (new "${ARGV${j}}")
-        string (FIND "${src}" "${old}" at)
-        if (at EQUAL -1)
-            message (FATAL_ERROR "SSO-25: YUP changed, the ${marker} patch of ${file} could not be applied:\n${old}")
-        endif()
-        string (REPLACE "${old}" "${new}" src "${src}")
-    endforeach()
-    file (WRITE "${file}" "${src}")
-endfunction()
+# (included by cmake/sso25_yup_patches.cmake, which defines sso25_patch; sso25_yup_src is the YUP
+# checkout).
 
 set (sso25_clapw "${sso25_yup_src}/modules/yup_audio_plugin_client/clap/yup_audio_plugin_client_CLAP.cpp")
 set (sso25_vst3w "${sso25_yup_src}/modules/yup_audio_plugin_client/vst3/yup_audio_plugin_client_VST3.cpp")
