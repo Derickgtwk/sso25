@@ -35,6 +35,35 @@ Fixes for problems reported with 0.8.2:
   while the audio was stopped could leave one note sounding once the audio came back. They now wait
   in a queue that never overwrites what it has not played yet, and if it ever fills up, the notes
   played from the computer keyboard are released.
+- **Mac, Logic and GarageBand on macOS 26: the panel answers clicks again.** Logic shows Audio Units
+  from Apple's hosting service, and on macOS 26 the clicks reached the panel without a position, so
+  the panel showed and followed Logic but ignored every click (reported with Logic 12). Clicks now
+  land where the mouse is. Checked with a test host that loads SSO-25 the way Logic does, on macOS 15
+  and 26.
+- **Mac: runs on macOS 11 Big Sur and later.** The 0.8.2 Mac files needed macOS 15, so they would not
+  open on older Macs. Every Mac file is now checked to run on macOS 11.
+- **Linux: drawing on older graphics drivers.** The panel needed OpenGL 4.5 and stayed black below it;
+  it now draws with OpenGL 4.2 or later. Without OpenGL, or without a display, the standalone app says
+  so and quits instead of crashing, and the plugin window stays empty instead of closing the DAW. Menus
+  and Settings have text on Fedora and other systems whose fonts SSO-25 did not find.
+- **Windows: the standalone app keeps its window size.** The window shrank by the width of its
+  borders every time the app was opened again.
+- **Swell Trem stops with the Glide.** With GLIDE on its Vibrato position, pressing the glide stops the
+  vibrato, and now also the Swell Trem, as on the organ (both come from the same oscillator); both come
+  back when the glide is released. On the Normal position nothing changes.
+
+## Lighter on the CPU
+
+- **About 30% less CPU, the same sound.** The engine skips work that cannot change what you hear. The
+  output is identical, sample for sample, to the previous version.
+
+## New: play it in your browser
+
+- **SSO-25 now has a web version**, with nothing to install: open
+  **https://derickgtwk.github.io/sso25/** in Chrome, Edge, Opera or Firefox. It is the same organ and
+  panel as the standalone app, with the on-screen keyboard open from the start; a MIDI keyboard works
+  through Web MIDI (not in Safari). SAVE downloads the preset file and LOAD opens one from your
+  computer. Browsers add some latency, so for playing seriously use the plugin or the standalone app.
 
 ## New: audio driver and output routing in the Standalone app
 
@@ -122,6 +151,13 @@ audio output and MIDI keyboard in Settings).
 - Pedals with Bourdon and String Bass.
 - 75 factory presets, many from the registration books of the era, plus your own presets.
 - MIDI Learn with a right click, and a resizable panel.
+
+## System requirements
+
+Windows 10 or 11 (64-bit); macOS 11 or later (Apple silicon or Intel); Linux 64-bit with glibc 2.35
+or later (Ubuntu 22.04, Debian 12, Fedora 39 or newer). Graphics: Direct3D 11 on Windows, OpenGL 4.2
+on Linux, Metal on the Mac. Details, and what is recommended, in the
+[README](https://github.com/Derickgtwk/sso25#system-requirements).
 
 ## Installation
 
