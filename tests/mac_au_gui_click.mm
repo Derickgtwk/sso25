@@ -327,7 +327,7 @@ int main (int argc, char** argv)
         // The way Logic loads Audio Units on Apple silicon: through AUAudioUnit, in the system's
         // hosting service (out of process), with the plugin's view shown remotely in the host window
         // Hosts load plugins out of process only on Apple silicon; on Intel Macs the hosting service
-        // answers with a 1 x 1 view (any plugin), so there that case is shown but does not count
+        // gives SSO-25 a 1 x 1 view (with and without the #90 fix), so there that case is shown but does not count
 #if defined (__x86_64__)
         const bool outOfProcessCounts = false;
 #else
