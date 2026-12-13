@@ -38,9 +38,11 @@ static void say (const char* fmt, ...)
     va_list a; va_start (a, fmt); vprintf (fmt, a); va_end (a); printf ("\n"); fflush (stdout);
 }
 
+static bool countsAsResult = true;
+
 static void result (const std::string& label, bool ok, const std::string& detail)
 {
-    std::string line = "RESULT au-click-" + label + (ok ? " PASS " : " FAIL ") + detail;
+    std::string line = "RESULT au-click-" + label + (ok ? " PASS " : (countsAsResult ? " FAIL " : " INFO (not counted on Intel) ")) + detail;
     say ("%s", line.c_str());
     if (results) { fprintf (results, "%s\n", line.c_str()); fflush (results); }
 }
@@ -324,9 +326,17 @@ int main (int argc, char** argv)
 
         // The way Logic loads Audio Units on Apple silicon: through AUAudioUnit, in the system's
         // hosting service (out of process), with the plugin's view shown remotely in the host window
+        // Hosts load plugins out of process only on Apple silicon; on Intel Macs the hosting service
+        // answers with a 1 x 1 view (any plugin), so there that case is shown but does not count
+#if defined (__x86_64__)
+        const bool outOfProcessCounts = false;
+#else
+        const bool outOfProcessCounts = true;
+#endif
         for (bool outOfProcess : { false, true })
         for (const char* variant : { "window", "logic" })
         {
+            countsAsResult = ! outOfProcess || outOfProcessCounts;
             // a new instance for each window, as a host opening a plugin
             const std::string prefix = outOfProcess ? "out-of-process-" : "auaudiounit-";
             __block AUAudioUnit* unit = nil;
