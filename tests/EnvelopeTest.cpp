@@ -1,0 +1,274 @@
+// Envelope tests of the Lowrey engine (no framework needed):
+//   g++ -O2 -std=c++17 -ISource tests/EnvelopeTest.cpp -o envelope_test && ./envelope_test
+// Measures every keying envelope against the time constants of the circuit (service manual
+// Dwg. 3, 4, 6, 8) and checks the envelopes for steps, NaN/Inf, sample-rate dependence and the
+// cost of denormals when the host does not flush them (the web build, a host without FTZ).
+// "info:" lines are measurements; "ok:"/"FAIL:" lines are checks.
+
+#include "dsp/LowreyEngine.h"
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <random>
+#include <vector>
+#if defined(__SSE__) || defined(_M_X64)
+ #include <xmmintrin.h>
+ #define SSO_HAVE_MXCSR 1
+#endif
+
+using namespace lowrey;
+
+static int failures = 0;
+#define CHECK(cond, ...) do { if (! (cond)) { ++failures; std::printf ("FAIL: "); } else std::printf ("ok:   "); std::printf (__VA_ARGS__); std::printf ("\n"); } while (0)
+
+static double dB (double v) { return 20.0 * std::log10 (std::max (v, 1.0e-9)); }
+
+struct Ev { double t; int division; int key; bool on; };
+
+// Render a score and record one firing point's tone level at every sample.
+static std::vector<float> firingTrace (double sr, Settings s, const std::vector<Ev>& score, int key, double dur)
+{
+    Engine e; e.prepare (sr); e.setSettings (s);
+    const int total = (int) (dur * sr);
+    std::vector<float> trace ((size_t) total), out (1);
+    size_t next = 0;
+    for (int n = 0; n < total; ++n)
+    {
+        while (next < score.size() && score[next].t * sr <= n)
+        {
+            const Ev& ev = score[next++];
+            if (ev.on) e.noteOn (ev.division, ev.key); else e.noteOff (ev.division, ev.key);
+        }
+        e.render (out.data(), 1);
+        trace[(size_t) n] = e.firingLevel (key);
+    }
+    return trace;
+}
+
+// time (s, from t0) at which the trace first crosses 'level' going up (or down)
+static double crossing (const std::vector<float>& x, double sr, double t0, double level, bool up)
+{
+    for (size_t n = (size_t) (t0 * sr); n < x.size(); ++n)
+        if (up ? x[n] >= level : x[n] <= level) return (double) n / sr - t0;
+    return -1.0;
+}
+
+static float minIn (const std::vector<float>& x, double sr, double t0, double t1)
+{
+    float m = 1.0e9f;
+    for (size_t n = (size_t) (t0 * sr); n < (size_t) (t1 * sr) && n < x.size(); ++n) m = std::min (m, x[n]);
+    return m;
+}
+
+// largest change of the level in one 48 kHz sample period (a step shows as a large value)
+static float maxStep (const std::vector<float>& x, double sr)
+{
+    const int hop = std::max (1, (int) std::lround (sr / 48000.0));
+    float m = 0.0f;
+    for (size_t n = (size_t) hop; n < x.size(); ++n) m = std::max (m, std::fabs (x[n] - x[n - (size_t) hop]));
+    return m;
+}
+
+static Settings flute8() { Settings s; s.voice[kVoiceSwellBase + 5] = 1.0f; return s; }
+
+struct Metrics { double atk90, dipDb, dipMs, endMed, endLong, maxStep; };
+
+static Metrics measure (double sr, int key, int other)
+{
+    Metrics m {};
+    Settings s = flute8();
+    // attack, sustain off: 10 ms to reach 90 %
+    auto a = firingTrace (sr, s, { { 0.01, Engine::kUpper, key, true } }, key, 0.1);
+    m.atk90 = crossing (a, sr, 0.01, 0.9f, true) * 1000.0;
+    // a held note when another key on its bar goes down, Sustain on
+    Settings sus = s; sus.sustOn = true;
+    auto d = firingTrace (sr, sus, { { 0.0, Engine::kUpper, key, true }, { 0.2, Engine::kUpper, other, true } }, key, 0.3);
+    const float held = d[(size_t) (0.199 * sr)], low = minIn (d, sr, 0.2, 0.3);
+    m.dipDb = dB (low) - dB (held);
+    m.dipMs = crossing (d, sr, 0.2, held - 0.1f * (held - low), false) >= 0
+                  ? (crossing (d, sr, 0.2 + 0.0005, held - 0.1f * (held - low), true) + 0.0005) * 1000.0 : 0.0;
+    m.maxStep = maxStep (d, sr);
+    // sustain end: when the neons go out after the release
+    auto med = firingTrace (sr, sus, { { 0.0, Engine::kUpper, key, true }, { 0.2, Engine::kUpper, key, false } }, key, 1.4);
+    m.endMed = crossing (med, sr, 0.2, 0.0f, false);
+    Settings lng = sus; lng.sustLong = true;
+    auto lo = firingTrace (sr, lng, { { 0.0, Engine::kUpper, key, true }, { 0.2, Engine::kUpper, key, false } }, key, 3.2);
+    m.endLong = crossing (lo, sr, 0.2, 0.0f, false);
+    return m;
+}
+
+int main()
+{
+    std::printf ("== firing system envelopes (Swell Flute 8')\n");
+    // --- per key position: the 53 lower keys have .33 MFD, the top 8 (keys 53..60) .22 MFD (Dwg. 3)
+    for (int key : { 24, 40, 57 })
+    {
+        const Metrics m = measure (48000.0, key, key - 3);
+        std::printf ("info: key %d: attack to 90%% %.2f ms; held note when key %d goes down (Sustain on): %.1f dB, back within 10%% after %.1f ms; "
+                     "sustain ends Med %.3f s, Long %.3f s; largest one-sample change %.3f\n",
+                     key, m.atk90, key - 3, m.dipDb, m.dipMs, m.endMed, m.endLong, m.maxStep);
+    }
+
+    // --- a chord: each held note when a fourth key joins (Sustain on)
+    {
+        Settings sus = flute8(); sus.sustOn = true;
+        auto d = firingTrace (48000.0, sus, { { 0.0, 0, 36, true }, { 0.0, 0, 40, true }, { 0.0, 0, 43, true }, { 0.3, 0, 48, true } }, 36, 0.4);
+        std::printf ("info: chord of 3 held, a 4th key goes down (Sustain on): held note %.1f dB\n", dB (minIn (d, 48000.0, 0.3, 0.4)) - dB (d[(size_t) (0.299 * 48000)]));
+        for (int keys : { 1, 4, 8, 16 })
+        {
+            std::vector<Ev> ev;
+            for (int k = 0; k < keys; ++k) ev.push_back ({ 0.0, 0, 17 + k, true });
+            auto c = firingTrace (48000.0, sus, ev, 17, 0.6);
+            std::printf ("info: %2d keys on one bar pressed at once (Sustain on): level %.3f after 0.6 s, 90%% of it after %.1f ms\n",
+                         keys, c.back(), crossing (c, 48000.0, 0.0, 0.9f * c.back(), true) * 1000.0);
+        }
+        Settings off = flute8();
+        auto d2 = firingTrace (48000.0, off, { { 0.0, 0, 36, true }, { 0.3, 0, 40, true } }, 36, 0.4);
+        std::printf ("info: Sustain off, held note when a 2nd key goes down: %.1f dB\n", dB (minIn (d2, 48000.0, 0.3, 0.4)) - dB (d2[(size_t) (0.299 * 48000)]));
+    }
+
+    // --- Swell to Great, AOC, chimes: charging through their own feeds
+    {
+        for (bool sustain : { false, true })
+        {
+            Settings s = flute8(); s.s2gOn = true; s.s2gFull = true; s.sustOn = sustain;
+            auto x = firingTrace (48000.0, s, { { 0.0, Engine::kLower, 40, true } }, 40, 0.2);
+            const float top = x.back();
+            std::printf ("info: Swell to Great Full, Sustain %s: level %.2f, 90%% after %.2f ms\n", sustain ? "on " : "off", top,
+                         crossing (x, 48000.0, 0.0, 0.9f * top, true) * 1000.0);
+        }
+        Settings a = flute8(); a.aocOn = true; a.sustOn = true;
+        auto x = firingTrace (48000.0, a, { { 0.0, Engine::kLower, 4, true }, { 0.1, Engine::kUpper, 36, true } }, 28, 0.3);
+        std::printf ("info: AOC (Sustain on): harmony note level %.2f, 90%% after %.2f ms\n", x.back(), crossing (x, 48000.0, 0.1, 0.9f * x.back(), true) * 1000.0);
+    }
+
+    // --- Swell Cancel, Swell Trem: no step on the held notes when they are switched
+    {
+        Settings s = flute8();
+        Engine e; e.prepare (48000.0); e.setSettings (s); e.noteOn (0, 40);
+        std::vector<float> out (1), tr;
+        for (int n = 0; n < 9600; ++n) { e.render (out.data(), 1); tr.push_back (e.firingLevel (40)); }
+        s.swellCancel = true; e.setSettings (s);
+        for (int n = 0; n < 9600; ++n) { e.render (out.data(), 1); tr.push_back (e.firingLevel (40)); }
+        s.swellCancel = false; s.swellTrem = true; e.setSettings (s);
+        for (int n = 0; n < 48000; ++n) { e.render (out.data(), 1); tr.push_back (e.firingLevel (40)); }
+        CHECK (maxStep (tr, 48000.0) < 0.02f, "Swell Cancel / Trem switch without a step in the level (largest one-sample change %.4f)", maxStep (tr, 48000.0));
+    }
+
+    std::printf ("\n== sample-rate independence\n");
+    {
+        const Metrics r = measure (48000.0, 40, 37);
+        for (double sr : { 44100.0, 96000.0, 192000.0 })
+        {
+            const Metrics m = measure (sr, 40, 37);
+            const bool same = std::fabs (m.atk90 - r.atk90) < 0.05 * r.atk90 + 0.05
+                           && std::fabs (m.endMed - r.endMed) < 0.02 * r.endMed + 0.002
+                           && std::fabs (m.endLong - r.endLong) < 0.02 * r.endLong + 0.002
+                           && std::fabs (m.dipDb - r.dipDb) < 0.5;
+            CHECK (same, "%.1f kHz: attack %.2f ms, dip %.1f dB, Med %.3f s, Long %.3f s (48 kHz: %.2f, %.1f, %.3f, %.3f)",
+                   sr / 1000.0, m.atk90, m.dipDb, m.endMed, m.endLong, r.atk90, r.dipDb, r.endMed, r.endLong);
+        }
+    }
+
+    std::printf ("\n== slow attack (attack tube, Dwg. 6/6A)\n");
+    {
+        Settings s = flute8(); s.attackSlow = true;
+        auto x = firingTrace (48000.0, s, { { 0.0, 0, 40, true } }, 40, 0.5);
+        std::printf ("info: slow attack, one note: -20 dB at %.0f ms, -1 dB at %.0f ms (Heritage recording: 45-140 ms from -20 to -1 dB)\n",
+                     crossing (x, 48000.0, 0.0, 0.1f, true) * 1000.0, crossing (x, 48000.0, 0.0, 0.891f, true) * 1000.0);
+        CHECK (maxStep (x, 48000.0) < 0.01f, "slow attack has no step (largest one-sample change %.4f)", maxStep (x, 48000.0));
+    }
+
+    std::printf ("\n== robustness: random play and switching, no FTZ\n");
+    {
+#ifdef SSO_HAVE_MXCSR
+        const unsigned mx = _mm_getcsr();
+        _mm_setcsr (mx & ~0x8040u);   // FTZ and DAZ off, as in a host (or the web build) that does not set them
+#endif
+        std::mt19937 rng (25);
+        bool finite = true;
+        float peak = 0.0f;
+        for (double sr : { 44100.0, 48000.0, 96000.0 })
+        {
+            Engine e; e.prepare (sr);
+            std::vector<float> out (512);
+            for (int blk = 0; blk < (int) (20.0 * sr / 512); ++blk)
+            {
+                Settings s;
+                for (int v = 0; v < kNumVoices; ++v) s.voice[v] = (rng() % 4 == 0) ? 1.0f : 0.0f;
+                s.sustOn = rng() & 1; s.sustLong = rng() & 1; s.attackSlow = rng() & 1;
+                s.aocOn = rng() & 1; s.aocFull = rng() & 1; s.s2gOn = rng() & 1; s.s2gFull = rng() & 1;
+                s.swellTrem = rng() & 1; s.swellCancel = (rng() % 4) == 0;
+                s.pedSustOn = rng() & 1; s.pedSustLong = rng() & 1; s.pedBourdon = true;
+                if (blk % 8 == 0) e.setSettings (s);
+                for (int i = 0; i < 6; ++i)
+                {
+                    const int div = (int) (rng() % 3), key = (int) (rng() % (div == 2 ? kNumPedals : kNumKeys));
+                    if (rng() & 1) e.noteOn (div, key); else e.noteOff (div, key);
+                }
+                if (blk % 97 == 0) e.allNotesOff();
+                e.render (out.data(), 1 + (int) (rng() % 512));
+                for (float v : out) { finite = finite && std::isfinite (v); peak = std::max (peak, std::fabs (v)); }
+            }
+        }
+        CHECK (finite, "60 s of random notes and switching at 44.1/48/96 kHz: output always finite (peak %.2f)", peak);
+
+        // cost of the release tails without FTZ: every key of both manuals released at once
+        auto releaseCost = [] (bool ftz)
+        {
+#ifdef SSO_HAVE_MXCSR
+            const unsigned old = _mm_getcsr();
+            _mm_setcsr (ftz ? (old | 0x8040u) : (old & ~0x8040u));
+#endif
+            Settings s; s.voice[kVoiceSwellBase + 1] = 1.0f; s.voice[kVoiceGreatBase] = 1.0f; s.voice[kVoiceGreatBase + 1] = 1.0f;
+            s.pedBourdon = true;
+            Engine e; e.prepare (48000.0); e.setSettings (s);
+            std::vector<float> out (256);
+            for (int k = 0; k < kNumKeys; ++k) { e.noteOn (0, k); e.noteOn (1, k); }
+            e.noteOn (2, 0);
+            for (int b = 0; b < 40; ++b) e.render (out.data(), 256);
+            for (int k = 0; k < kNumKeys; ++k) { e.noteOff (0, k); e.noteOff (1, k); }
+            e.noteOff (2, 0);
+            double worst = 0.0, sum = 0.0;
+            for (int b = 0; b < 400; ++b)
+            {
+                const auto t0 = std::chrono::steady_clock::now();
+                e.render (out.data(), 256);
+                const double us = std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - t0).count();
+                if (b > 0) worst = std::max (worst, us);
+                sum += us;
+            }
+#ifdef SSO_HAVE_MXCSR
+            _mm_setcsr (old);
+#endif
+            return std::pair<double, double> (sum, worst);
+        };
+        // every released key goes back to rest (level exactly 0), with and without FTZ
+        for (bool ftz : { true, false })
+        {
+#ifdef SSO_HAVE_MXCSR
+            _mm_setcsr (ftz ? (mx | 0x8040u) : (mx & ~0x8040u));
+#endif
+            Settings s; s.voice[kVoiceSwellBase + 1] = 1.0f; s.voice[kVoiceGreatBase] = 1.0f; s.pedBourdon = true;
+            Engine e; e.prepare (48000.0); e.setSettings (s);
+            std::vector<float> out (256);
+            for (int k = 0; k < kNumKeys; ++k) { e.noteOn (0, k); e.noteOn (1, k); }
+            e.noteOn (2, 0);
+            for (int b = 0; b < 40; ++b) e.render (out.data(), 256);
+            for (int k = 0; k < kNumKeys; ++k) { e.noteOff (0, k); e.noteOff (1, k); }
+            e.noteOff (2, 0);
+            for (int b = 0; b < 375; ++b) e.render (out.data(), 256);   // 2 s
+            CHECK (e.envelopesAwake() == 0, "FTZ %s: 2 s after release no key envelope is left above zero (%d awake)", ftz ? "on " : "off", e.envelopesAwake());
+        }
+        releaseCost (true);
+        const auto withFtz = releaseCost (true), noFtz = releaseCost (false);
+        std::printf ("info: 2.1 s after releasing 122 keys: %.1f ms of CPU with FTZ, %.1f ms without (worst 256-sample block %.0f / %.0f us)\n",
+                     withFtz.first / 1000.0, noFtz.first / 1000.0, withFtz.second, noFtz.second);
+#ifdef SSO_HAVE_MXCSR
+        _mm_setcsr (mx);
+#endif
+    }
+
+    std::printf ("\n%s (%d failures)\n", failures == 0 ? "ALL ENVELOPE TESTS PASSED" : "ENVELOPE TESTS FAILED", failures);
+    return failures == 0 ? 0 : 1;
+}

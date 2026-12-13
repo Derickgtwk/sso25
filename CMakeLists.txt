@@ -179,6 +179,11 @@ target_compile_features (EngineTest PRIVATE cxx_std_17)
 find_package (Threads REQUIRED)   # the editor note queue test runs a producer thread
 target_link_libraries (EngineTest PRIVATE Threads::Threads)
 
+# Envelope tests (keying, sustain, firing system): time constants, steps, NaN/Inf, denormals
+add_executable (EnvelopeTest tests/EnvelopeTest.cpp)
+target_include_directories (EnvelopeTest PRIVATE Source)
+target_compile_features (EnvelopeTest PRIVATE cxx_std_17)
+
 # A minimal VST3 host that loads the built plugin and plays it (tests the binary as a DAW would load it).
 include (FetchContent)
 FetchContent_GetProperties (vst3sdk SOURCE_DIR sso25_vst3sdk_dir)

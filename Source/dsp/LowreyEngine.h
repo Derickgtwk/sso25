@@ -350,9 +350,9 @@ public:
 
             // ---------------- keying: direct contacts
             for (int k = upperLive.lo; k < upperLive.hi; ++k)
-                envUpper[k] += ((upperHeld[k] ? 1.0f : 0.0f) - envUpper[k]) * (upperHeld[k] ? cDirectAtk : cDirectRel);
+                envUpper[k] = keyEnvelope (envUpper[k], upperHeld[k]);
             for (int k = lowerLive.lo; k < lowerLive.hi; ++k)
-                envLower[k] += ((lowerHeld[k] ? 1.0f : 0.0f) - envLower[k]) * (lowerHeld[k] ? cDirectAtk : cDirectRel);
+                envLower[k] = keyEnvelope (envLower[k], lowerHeld[k]);
 
             // ---------------- keying: the 8'-4'-2' firing system (neons)
             // Swell Trem and Swell Cancel work on the upper key buss, so only on the keys held on it.
@@ -394,7 +394,7 @@ public:
             chassis[0].clearInputs();
             chassis[1].clearInputs();
             for (int v = 0; v < kNumVoices; ++v)
-                voiceLevel[v] += (settings.voice[v] - voiceLevel[v]) * cSmooth;
+                voiceLevel[v] = flushTail (voiceLevel[v] + (settings.voice[v] - voiceLevel[v]) * cSmooth);
             float familyGain[kNumFamilies];
             for (int f = 0; f < kNumFamilies; ++f)
                 familyGain[f] = 1.0f + (kSoloBoost - 1.0f) * voiceLevel[kFamilySolo[f]];
@@ -512,6 +512,13 @@ public:
 
     // --------------------------------------------------------------- test hooks
     float firingLevel (int key) const { return point[key].amp; }
+    // keys of the two manuals whose direct keying envelope is not at rest (exactly 0), plus the pedal's
+    int envelopesAwake() const noexcept
+    {
+        int n = pedEnv != 0.0f ? 1 : 0;
+        for (int k = 0; k < kNumKeys; ++k) n += (envUpper[k] != 0.0f) + (envLower[k] != 0.0f);
+        return n;
+    }
     float glideCents() const { return glideSoft * 100.0f; } // how far the glide has pulled the pitch down
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
@@ -646,6 +653,24 @@ private:
         return ! p.onBar && p.ext <= 0.0f && p.chime <= 0.0f && p.line == 0.0f && p.pac == 0.0f && p.amp == 0.0f && pointAmp[k] == 0.0f;
     }
 
+    // A level that dies away towards zero with x += (0 - x) * c never gets there in float: once
+    // x * c is below the smallest float step of x, x stops falling and stays, for good, a few hundred
+    // times the smallest float (a denormal, slow to compute where flush-to-zero is off, as in the web
+    // build), and its key never goes back to rest. Below kRestLevel it is set to exactly zero. The
+    // output does not change by a single bit: the levels are read only from 1e-5 up (project(),
+    // computeToneNeed(), the tab loop, renderPedal()), and when the level rises again its first step
+    // x + (1 - x) * c rounds to the same float as from zero (x is under half a float step of c for
+    // every c here, 1e-4 and up, so up to 400 kHz).
+    static float flushTail (float x) noexcept { return std::fabs (x) < kRestLevel ? 0.0f : x; }
+    static constexpr float kRestLevel = 1.0e-12f;
+
+    // direct keying (key contacts): 1 ms in, 4 ms out
+    float keyEnvelope (float env, bool held) const noexcept
+    {
+        if (held) return env + (1.0f - env) * cDirectAtk;
+        return flushTail (env - env * cDirectRel);
+    }
+
     // The expression shoe's gain, worked out again only when the shoe moved (the same value then).
     float expressionGain() noexcept
     {
@@ -778,6 +803,8 @@ private:
         // then discharges through 5.6M back to the -7.3 V the 1M/390K divider takes from the -26 V
         // attack bias, well below cutoff. Koren's 12AX7 model.
         attackGrid *= cGrid;
+        // below 1e-8 the pulse no longer moves the grid voltage by one float step: end it at zero
+        if (attackGrid < 1.0e-8f) attackGrid = 0.0f;
         const float va = std::max (1.0f, kBPlusVolts * bussV);
         const float vg = -kCathodeVolts + (kCathodeVolts + kGridPeakVolts) * attackGrid;
         const float e1 = va / kKorenKp * std::log1p (std::exp (kKorenKp * (1.0f / kKorenMu + vg / std::sqrt (kKorenKvb + va * va))));
@@ -880,7 +907,7 @@ private:
             pedLit = true;
         }
         else if (pedLit && settings.pedSustOn) { pedEnv *= pedSusDecay; if (pedEnv < 0.05f) pedLit = false; }
-        else { pedLit = false; pedEnv -= pedEnv * cPedRel; }
+        else { pedLit = false; pedEnv = flushTail (pedEnv - pedEnv * cPedRel); }
 
         // (with both pedal tabs off the filters still run, so the last note dies away without a click)
         if (pedTone < 0 || pedEnv < 1.0e-5f)
