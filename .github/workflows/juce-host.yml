@@ -52,14 +52,32 @@ jobs:
           host=$(find build-juce-host -type f \( -name JuceHost -o -name JuceHost.exe \) -perm -u+x | head -1)
           [[ -z "$host" ]] && host=$(find build-juce-host -type f -name JuceHost.exe | head -1)
           echo "host: $host  plugin: $vst3"
-          mkdir -p results
+          r=results/${{ matrix.name }}; mkdir -p $r
           if [[ "${{ matrix.name }}" == linux ]]; then run=(xvfb-run -a -s "-screen 0 2560x1600x24"); else run=(); fi
           set -o pipefail
-          "${run[@]}" "$host" "$vst3" results 3 2>&1 | tee results/log.txt
+          "${run[@]}" "$host" "$vst3" $r 10 2>&1 | tee $r/log.txt
       - name: SSO-25 log
         if: always() && matrix.name == 'windows'
         shell: bash
-        run: cat "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" || true
+        run: cat "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" | tee results/windows/SSO-25-log.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'juce-host-${{ matrix.name }}', path: results }
+
+  # The screenshots and logs as a draft release (only the repository's owner sees drafts)
+  publish:
+    needs: juce-host
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: juce-host-*, path: results, merge-multiple: true }
+      - name: Draft release with the results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd results && zip -r -q ../juce-host-results.zip . && cd ..
+          gh release delete juce-host-test --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
+          gh release create juce-host-test juce-host-results.zip --repo "$GITHUB_REPOSITORY" --draft \
+            --target "$GITHUB_SHA" --title "JUCE host test (draft, not a release)" --notes "Screenshots and logs of the JUCE host test, run $GITHUB_RUN_ID."

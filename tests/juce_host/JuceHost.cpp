@@ -47,7 +47,7 @@ void pump (int milliseconds)
 // Visible top-level windows of this process, in screen pixels (top left origin)
 struct NativeWindow
 {
-    Rectangle<int> bounds;
+    juce::Rectangle<int> bounds;
     String name;
 };
 
@@ -110,7 +110,7 @@ Array<NativeWindow> listOwnWindows()
 
 // Brightness spread (95th minus 5th percentile, 0-255) of a screen area: a window never drawn is flat (near 0).
 // -1 where the screen can't be read here.
-int brightnessSpread (Rectangle<int> area, const File& results, const String& name)
+int brightnessSpread (juce::Rectangle<int> area, const File& results, const String& name)
 {
     std::vector<int> values;
 
@@ -218,7 +218,7 @@ struct HostWindow final : public DocumentWindow
 void checkWindow (AudioPluginInstance& plugin, const String& round, const File& results, int seconds)
 {
     say ("-- " + round + ": opening the plugin window");
-    std::unique_ptr<AudioProcessorEditor> editor (plugin.createEditorIfNeeded());
+    std::unique_ptr<AudioProcessorEditor> editor (plugin.createEditorAndMakeActive());
 
     if (editor == nullptr)
     {
@@ -228,14 +228,30 @@ void checkWindow (AudioPluginInstance& plugin, const String& round, const File& 
 
     say ("editor size " + String (editor->getWidth()) + " x " + String (editor->getHeight()));
 
-    const auto before = listOwnWindows();
     auto window = std::make_unique<HostWindow> (*editor);
-    pump (seconds * 1000);
+    pump (1000);
 
     const auto hostArea = window->getScreenBounds();
     const auto content = editor->getScreenBounds();
     const auto scale = Desktop::getInstance().getDisplays().getDisplayForRect (hostArea)->scale;
     say ("host window " + hostArea.toString() + ", plugin area " + content.toString() + ", display scale " + String (scale));
+
+    // The plugin must draw its panel inside the host window: how long it takes the first time
+    const auto physical = (content.toFloat() * windowsScale (scale)).toNearestInt();
+    const auto shot = round.replaceCharacter (' ', '-');
+    const auto start = Time::getMillisecondCounter();
+    int spread = brightnessSpread (physical, results, shot);
+
+    while (spread >= 0 && spread <= 20 && Time::getMillisecondCounter() - start < (uint32) seconds * 1000)
+    {
+        pump (500);
+        spread = brightnessSpread (physical, results, shot);
+    }
+
+    if (spread >= 0)
+        report (spread > 20, round + " panel drawn",
+                "brightness spread " + String (spread) + (spread > 20 ? ", " + String ((int) (Time::getMillisecondCounter() - start) + 1000) + " ms after opening"
+                                                                       : " (still blank after " + String (seconds + 1) + " s)"));
 
     const auto windows = listOwnWindows();
     Array<NativeWindow> outside;
@@ -245,7 +261,7 @@ void checkWindow (AudioPluginInstance& plugin, const String& round, const File& 
         say ("  top-level window " + w.name + " " + w.bounds.toString());
 
         // The host window itself (its frame may be larger than the JUCE area) or a window glued inside it
-        const auto logical = (w.bounds.toFloat() / (float) windowsScale (scale)).toNearestInt();
+        const auto logical = (w.bounds.toFloat() / windowsScale (scale)).toNearestInt();
         if (! logical.expanded (2).contains (hostArea) && ! hostArea.expanded (2).contains (logical))
             outside.add (w);
     }
@@ -256,19 +272,11 @@ void checkWindow (AudioPluginInstance& plugin, const String& round, const File& 
                               : String (outside.size()) + " window(s) outside the host window: the plugin opened a separate window");
 #endif
 
-    // The plugin must have drawn its panel inside the host window
-    const auto physical = (content.toFloat() * windowsScale (scale)).toNearestInt();
-    const auto spread = brightnessSpread (physical, results, round.replaceCharacter (' ', '-'));
-
-    if (spread >= 0)
-        report (spread > 20, round + " panel drawn", "brightness spread " + String (spread) + (spread > 20 ? "" : " (blank)"));
-
     say ("-- " + round + ": closing the plugin window");
     window->clearContentComponent();
     window.reset();
     editor.reset();
     pump (300);
-    ignoreUnused (before);
 }
 
 float playChord (AudioPluginInstance& plugin, int blocks)
