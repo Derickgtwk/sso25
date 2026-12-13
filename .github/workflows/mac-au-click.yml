@@ -1,0 +1,45 @@
+name: macOS AU panel clicks
+
+# Opens the SSO-25 AU in a small AU host and clicks tabs on its panel (tests/mac_au_gui_click.mm),
+# in a plain window and in a Logic-like floating plugin window, with real (window server) and
+# in-app mouse events, loaded in the host and (as Logic on Apple silicon) out of process. Written for issue #90 (Logic 12: the panel draws but ignores clicks).
+# Run by hand (Actions > macOS AU panel clicks > Run workflow) or by a push to a test branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/mac-au-click.yml', 'tests/mac_au_gui_click.mm', 'cmake/**']
+
+jobs:
+  clicks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ninja
+      - name: Build the AU
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel --target sso25_au_plugin
+      - name: Install
+        run: |
+          comp=$(find build -name SSO-25.component -type d -not -path '*/_deps/*' | head -1)
+          codesign --force --deep -s - "$comp"
+          mkdir -p ~/Library/Audio/Plug-Ins/Components && cp -R "$comp" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -v aumu Lfst Lwry | tail -3
+      - name: Clicks
+        run: |
+          sw_vers; uname -m
+          r=results/${{ matrix.os }}; mkdir -p $r
+          clang++ -fobjc-arc -std=c++17 tests/mac_au_gui_click.mm -framework Cocoa -framework AudioToolbox -framework CoreAudioKit -o auclick
+          perl -e 'alarm 300; exec @ARGV' ./auclick $r 2>&1 | tee $r/log.txt
+          echo; cat $r/results.txt
+          ! grep -q " FAIL " $r/results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'au-click-${{ matrix.os }}', path: results }
