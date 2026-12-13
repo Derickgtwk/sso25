@@ -7,7 +7,10 @@ Each format has its own folder:
   CLAP         CLAP plugin, for DAWs that support CLAP
   AU           (macOS only) Audio Unit plugin, for Logic Pro and GarageBand
   Standalone   the organ as an app, without a DAW: open it, click Settings and choose
-               the audio output and the MIDI keyboard
+               the audio driver and device, and the MIDI keyboard. Under "Organ outputs"
+               send Main / Swell, Great and Pedal each to its own outputs of an audio
+               interface (Great and Pedal have their own sound with the Leslie rocker
+               on LINE; outputs sent to the same place are mixed)
 
 Use the format your DAW supports (or more than one). Where to copy each one is
 at the top of this file. The other systems have their own zip on the releases page.

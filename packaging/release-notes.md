@@ -36,6 +36,23 @@ Fixes for problems reported with 0.8.2:
   in a queue that never overwrites what it has not played yet, and if it ever fills up, the notes
   played from the computer keyboard are released.
 
+## New: audio driver and output routing in the Standalone app
+
+- **Pick the audio driver.** The Standalone's **Settings** now lists every driver of the system:
+  **ASIO** (new), Windows Audio (shared, exclusive and low latency) and DirectSound on Windows; Core
+  Audio on macOS; **JACK** (new, which also plays through PipeWire with pipewire-jack) and ALSA on
+  Linux. JACK is used when it is installed; without it the app runs as before on ALSA.
+- **Send each output of the organ to the interface outputs you choose.** The new **Organ outputs**
+  card in Settings sends Main / Swell, Great and Pedal each to a pair of outputs (for example 3 + 4),
+  to one output in mono, or nowhere. With the Leslie rocker on **LINE** each manual and the pedals
+  then leave on their own analog outputs, as in a DAW with separate outputs. Outputs sent to the same
+  place are mixed; by default all three go to outputs 1 + 2, so nothing changes until you pick.
+  The list shows the outputs the device has turned on (**Active output channels**, just beside it).
+  The choice is kept on this computer.
+- The Windows Standalone app is built with Steinberg's ASIO SDK under its GPLv3 license, so
+  SSO-25.exe is distributed under the GNU GPL version 3 (the text is in the zip, next to it). The
+  plugins and the source code are not affected.
+
 ## New: Leslie speed with three positions
 
 - **LESLIE TREM is now a three-position rocker: SLOW, STOP, FAST.** Click its top, middle or bottom.
