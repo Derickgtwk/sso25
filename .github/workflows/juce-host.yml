@@ -1,0 +1,83 @@
+name: VST3 in a JUCE host
+
+# Loads the SSO-25 VST3 in a host made with JUCE, as Gig Performer is (tests/juce_host): scan, play,
+# plugin window inside the host window and drawn, close and delete, three rounds. Written for a public
+# report: Gig Performer opened the VST3 as two separate windows, one blank, and crashed.
+# Run by hand (Actions > VST3 in a JUCE host > Run workflow) or by a push to a test branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/juce-host.yml', 'tests/juce_host/**', 'cmake/**']
+
+jobs:
+  juce-host:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, name: windows }
+          - { os: macos-15, name: macos }
+          - { os: macos-15-intel, name: macos-intel }
+          - { os: ubuntu-22.04, name: linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux packages
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev libcurl4-openssl-dev \
+            libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev \
+            libxinerama-dev libxrandr-dev libxrender-dev libxfixes-dev libxss-dev libxtst-dev \
+            libxkbcommon-dev libglu1-mesa-dev libegl1-mesa-dev mesa-common-dev xvfb
+      - name: macOS tools
+        if: startsWith(matrix.name, 'macos')
+        run: brew install ninja
+      - name: Build the VST3 and the JUCE host
+        shell: bash
+        run: |
+          if [[ "${{ matrix.name }}" == windows ]]; then gen=(); else gen=(-G Ninja); fi
+          [[ "${{ matrix.name }}" == linux ]] && gen+=(-DSDL_KMSDRM=OFF)
+          cmake -B build "${gen[@]}" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel --target sso25_vst3_plugin
+          cmake -S tests/juce_host -B build-juce-host "${gen[@]}" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-juce-host --config Release --parallel
+      - name: Load the VST3 in the JUCE host
+        shell: bash
+        run: |
+          vst3=$(find build -name SSO-25.vst3 -type d -not -path '*/_deps/*' | head -1)
+          [[ "${{ matrix.name }}" == macos* ]] && codesign --force --deep -s - "$vst3"
+          host=$(find build-juce-host -type f \( -name JuceHost -o -name JuceHost.exe \) -perm -u+x | head -1)
+          [[ -z "$host" ]] && host=$(find build-juce-host -type f -name JuceHost.exe | head -1)
+          echo "host: $host  plugin: $vst3"
+          r=results/${{ matrix.name }}; mkdir -p $r
+          if [[ "${{ matrix.name }}" == linux ]]; then run=(xvfb-run -a -s "-screen 0 2560x1600x24"); else run=(); fi
+          set -o pipefail
+          "${run[@]}" "$host" "$vst3" $r 10 2>&1 | tee $r/log.txt
+      - name: SSO-25 log
+        if: always() && matrix.name == 'windows'
+        shell: bash
+        run: cat "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" | tee results/windows/SSO-25-log.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'juce-host-${{ matrix.name }}', path: results }
+
+  # The screenshots and logs as a draft release (only the repository's owner sees drafts)
+  publish:
+    needs: juce-host
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: juce-host-*, path: results, merge-multiple: true }
+      - name: Draft release with the results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd results && zip -r -q ../juce-host-results.zip . && cd ..
+          gh release delete juce-host-test --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
+          gh release create juce-host-test juce-host-results.zip --repo "$GITHUB_REPOSITORY" --draft \
+            --target "$GITHUB_SHA" --title "JUCE host test (draft, not a release)" --notes "Screenshots and logs of the JUCE host test, run $GITHUB_RUN_ID."
