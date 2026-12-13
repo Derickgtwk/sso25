@@ -180,7 +180,7 @@ public:
         std::memset (envLower, 0, sizeof (envLower));
         for (auto& p : point) p = FiringPoint {};
         for (auto& a : pointAmp) a = 0.0f;
-        supplyV = bussV = 1.0f; barV[0] = barV[1] = 1.0f; barKeys[0] = barKeys[1] = 0; attackGrid = 0.0f;
+        supplyV = bussV = 1.0f; barV[0] = barV[1] = 1.0f; attackGrid = 0.0f;
         for (auto& v : voiceLevel) v = 0.0f;
         for (auto& c : chassis) c.reset();
         for (auto& row : coilA) for (auto& f : row) f.reset();
@@ -296,9 +296,9 @@ public:
         const float vibDepthCents = settings.vibHeavy ? 20.0f : 9.0f;
         const float pedSusDecay = cPedSusDecay;
         // a key line holds its sustain capacitor only while the Manual Sustain tab is on
-        const float keyCap = settings.sustOn ? kCKeySustain : kCKeyNoSustain;
-        const float lineDecay = settings.sustOn ? cSusDecay : cOffDecay;
-        const float extCoef = tauCoef (kRExt * keyCap, sr);
+        // each key line holds its own sustain capacitor (.33, the top 8 keys .22) while Manual Sustain is on
+        const bool sus = settings.sustOn;
+        const float lineDecayLow = sus ? cSusDecay : cOffDecay, lineDecayTop = sus ? cSusDecayTop : cOffDecay;
 
         unsigned footMask[3] = { 0, 0, 0 };
         computeFootageMasks (footMask);
@@ -358,24 +358,43 @@ public:
             // Swell Trem and Swell Cancel work on the upper key buss, so only on the keys held on it.
             tremGain += ((settings.swellTrem ? 1.0f - kTremDepth * oscAmp * (0.5f + 0.5f * vibSin) : 1.0f) - tremGain) * cSmooth;
             cancelGain += ((settings.swellCancel ? 0.0f : 1.0f) - cancelGain) * cSmooth;
-            tickFiringSupply (keyCap);
             const float busGain = tremGain * cancelGain;
+            tickFiringSupply (busGain);
+            // Dwg. 3: every held key ties its line to its bar through its own 10K; S2G (56K + neon),
+            // AOC (33K + neon) and the chime contacts feed a line through their own resistor, only
+            // while they are above it (the neons pass one way). The bars have next to no capacitance,
+            // so each bar's voltage is solved together with the lines on it, one backward Euler step.
+            float num[2] { bussV * busGain * kGBar, bussV * busGain * kGBar }, den[2] { kGBar, kGBar };
             for (int k = firingLive.lo; k < firingLive.hi; ++k)
             {
                 FiringPoint& p = point[k];
-                const float bar = barV[k < kBarSplit ? 0 : 1] * busGain;
-                const float drive = std::max (p.ext, p.chime * bar);
+                const int b = k < kBarSplit ? 0 : 1;
+                const float cap = ! sus ? kCKeyNoSustain : (k >= kTopKeysFirst ? kCKeyTop : kCKeyLow);
+                const float drive = std::max (p.ext, p.chime * barV[b]);
+                const float gIn = drive > p.line ? (p.ext >= p.chime * barV[b] ? p.extG : kGChime) : 0.0f;
+                const float c = dt / cap;
+                p.n = p.line + c * gIn * drive;
+                p.d = 1.0f + c * (gIn + kGKeyLoad + (p.onBar ? kGKey : 0.0f));
+                p.drv = drive;
+                if (p.onBar) { num[b] += kGKey * p.n / p.d; den[b] += kGKey * (p.d - c * kGKey) / p.d; }
+            }
+            barV[0] = num[0] / den[0];
+            barV[1] = num[1] / den[1];
+            for (int k = firingLive.lo; k < firingLive.hi; ++k)
+            {
+                FiringPoint& p = point[k];
+                const float bar = barV[k < kBarSplit ? 0 : 1];
                 // a released line that has run down below the neons' voltage is silent: park it
-                if (! p.onBar && drive <= 0.0f && p.line < kNeonOffset * 0.8f && p.pac < kNeonOffset * 0.8f && p.amp < 1.0e-6f)
+                if (! p.onBar && p.drv <= 0.0f && p.line < kNeonOffset * 0.8f && p.pac < kNeonOffset * 0.8f && p.amp < 1.0e-6f)
                 {
                     p.line = p.pac = p.amp = pointAmp[k] = 0.0f;
                     continue;
                 }
-                // the key contact ties the line to its buss bar; S2G, AOC and the chime contacts charge
-                // it through their own neons; released, the line runs down on its sustain capacitor
-                if (p.onBar)              p.line = bar;
-                else if (drive > p.line)  p.line += (drive - p.line) * extCoef;
-                else                      p.line = std::max (drive, p.line * lineDecay);
+                const float cap = ! sus ? kCKeyNoSustain : (k >= kTopKeysFirst ? kCKeyTop : kCKeyLow);
+                if (p.onBar)               p.line = (p.n + dt / cap * kGKey * bar) / p.d;
+                else if (p.drv > p.line)   p.line = p.n / p.d;
+                // released, the line runs down on its sustain capacitor (times fitted to recordings)
+                else p.line = std::max (p.drv, p.line * (k >= kTopKeysFirst ? lineDecayTop : lineDecayLow));
 
                 // The tone plates swing up to the pac voltage, and the neons pass only what lies above
                 // their maintaining voltage, so the tone grows from nothing once the pac is past it.
@@ -535,6 +554,8 @@ private:
         float amp = 0.0f;    // tone level passed by the neons
         float ext = 0.0f;    // drive from Swell to Great or AOC (their own supplies), 0 = none
         float chime = 0.0f;  // drive from a chime contact, as a fraction of the buss
+        float extG = 0.0f;   // conductance of the S2G / AOC feed (1/megohm)
+        float n = 0.0f, d = 1.0f, drv = 0.0f; // this sample's backward Euler terms (render loop)
         bool onBar = false;  // upper key down: its line sits on the key buss bar
     };
 
@@ -720,14 +741,14 @@ private:
     void updateFiring()
     {
         firingDirty = false;
-        float ext[kNumKeys] {}, chime[kNumKeys] {};
+        float ext[kNumKeys] {}, chime[kNumKeys] {}, extG[kNumKeys] {};
 
         // Swell to Great 8'-4'-2': lower keys fire the same points through their own neons, from
         // their own 330 V (Soft) or 430 V (Full) supply, not from the upper key buss. That is why
         // Swell Cancel silences the upper manual's 8'-4'-2' and leaves them playing from the lower.
         if (settings.s2gOn)
             for (int k = 0; k < kNumKeys; ++k)
-                if (lowerHeld[k]) ext[k] = lineFor (settings.s2gFull ? kFire430V : kFire330V);
+                if (lowerHeld[k]) { ext[k] = lineFor (settings.s2gFull ? kFire430V : kFire330V); extG[k] = 1.0f / kRS2G; }
 
         // Chimes: the keys kChimeFirst..kChimeLast also fire three sub-tones each (Chimes chart,
         // Drawing 3A): key C fires G (a fourth below), C (an octave below) and E (an octave and a
@@ -761,26 +782,20 @@ private:
                 for (int m = kAocMelodyFirst; m <= kAocMelodyLast; ++m)
                     if (upperHeld[m])
                         for (int n = std::max (kAocFirst, m - 11); n <= std::min (kAocLast, m - 3); ++n)
-                            if (pc[n % 12]) ext[n] = std::max (ext[n], lineFor (settings.aocFull ? kFire430V : kFire330V));
+                            if (pc[n % 12] && lineFor (settings.aocFull ? kFire430V : kFire330V) > ext[n])
+                            {
+                                ext[n] = lineFor (settings.aocFull ? kFire430V : kFire330V);
+                                extG[n] = 1.0f / kRAoc;
+                            }
         }
 
-        const float keyCap = settings.sustOn ? kCKeySustain : kCKeyNoSustain;
         for (int k = 0; k < kNumKeys; ++k)
         {
             FiringPoint& p = point[k];
-            const int b = k < kBarSplit ? 0 : 1;
             const bool wasFired = p.onBar || p.ext > 0.0f || p.chime > 0.0f;
-            if (upperHeld[k] && ! p.onBar)
-            {
-                // the key's line (and its sustain capacitor, still charged if the note is sustaining)
-                // joins the buss bar: the charge is shared at once, then the bar recharges through 10K
-                const float barCap = kCBarWiring + (float) barKeys[b] * keyCap;
-                barV[b] = (barCap * barV[b] + keyCap * p.line) / (barCap + keyCap);
-                ++barKeys[b];
-            }
-            else if (! upperHeld[k] && p.onBar) --barKeys[b];
             p.onBar = upperHeld[k];
             p.ext = ext[k];
+            p.extG = extG[k];
             p.chime = chime[k];
             // A firing point that starts charging sends a pulse down the pacs' common return
             // (pins 3-1-9). With Manual Attack on Slow it reaches the attack tube's grid.
@@ -796,7 +811,7 @@ private:
     // buss down. The buss reaches the key bars C1..E2 and F2..C6 through 10K each, and every key
     // held down puts its line, with its sustain capacitor, on its bar. Units: voltages relative to
     // B+, resistances in megohms, capacitances in microfarads, so R x C is in seconds.
-    void tickFiringSupply (float keyCap) noexcept
+    void tickFiringSupply (float busGain) noexcept
     {
         // attack tube (Heritage DSO Dwg. 6A, from serial 381200): the pulse through the 2E4 charges
         // the .022 until the grid passes the grounded cathode and grid current clamps it; the .022
@@ -811,25 +826,20 @@ private:
         const float iTube = 2.0e3f * std::pow (e1, kKorenEx) / kKorenKg1 / kCurrentUnitMa;
 
         const float gBar = 1.0f / kRBar, gSupply = 1.0f / kRSupply;
-        const float bars = (barV[0] + barV[1]) * gBar;
+        // the bars draw gBar x (busGain x buss - bar) each: Swell Trem and Cancel act on the buss
+        const float bars = (barV[0] + barV[1]) * gBar, gLoad = 2.0f * gBar * busGain;
         if (settings.attackSlow)
         {
             const float gSlow = 1.0f / kRSlow;
             implicitStep (supplyV, (gSupply + bussV * gSlow) / (gSupply + gSlow), (gSupply + gSlow) / kCSupply);
-            implicitStep (bussV, (supplyV * gSlow + bars - iTube) / (gSlow + 2.0f * gBar), (gSlow + 2.0f * gBar) / kCBuss);
+            implicitStep (bussV, (supplyV * gSlow + bars - iTube) / (gSlow + gLoad), (gSlow + gLoad) / kCBuss);
         }
         else
         {
-            implicitStep (supplyV, (gSupply + bars - iTube) / (gSupply + 2.0f * gBar), (gSupply + 2.0f * gBar) / (kCSupply + kCBuss));
+            implicitStep (supplyV, (gSupply + bars - iTube) / (gSupply + gLoad), (gSupply + gLoad) / (kCSupply + kCBuss));
             bussV = supplyV;
         }
         bussV = std::max (0.0f, bussV);
-
-        for (int b = 0; b < 2; ++b)
-        {
-            const float g = gBar + (float) barKeys[b] / kRKeyLoad;
-            implicitStep (barV[b], bussV * gBar / g, g / (kCBarWiring + (float) barKeys[b] * keyCap));
-        }
     }
 
     // one backward Euler step of dv/dt = (target - v) * rate (stable for any rate)
@@ -847,12 +857,18 @@ private:
     static constexpr float kRSlow         = 0.082f;  // 82K, in series with the buss on Slow attack (Heritage Dwg. 6A)
     static constexpr float kCBuss         = 0.02f;   // .02 on the buss
     static constexpr float kRBar          = 0.010f;  // 10K to each key bar
-    static constexpr float kCBarWiring    = 0.0005f; // bar and cable wiring (estimate)
     static constexpr int   kBarSplit      = 17;      // the second bar starts at F2 (Lowrey)
-    static constexpr float kCKeySustain   = 0.22f;   // ".33 or .22 MFD" behind each key
-    static constexpr float kCKeyNoSustain = 0.01f;   // Sustain off: those are disconnected
-    static constexpr float kRKeyLoad      = 10.0f;   // DC one keyed point draws: 270K, 3 x 3.3M to the tone plates (estimate)
-    static constexpr float kRExt          = 0.015f;  // S2G, AOC and chime feeds into a line (estimate)
+    // Dwg. 3: (53) .33 MFD and, on the top 8 keys, (8) .22 MFD, each with 22M, behind its own 10K
+    static constexpr float kCKeyLow       = 0.33f;
+    static constexpr float kCKeyTop       = 0.22f;
+    static constexpr int   kTopKeysFirst  = kNumKeys - 8;
+    static constexpr float kCKeyNoSustain = 0.01f;   // Sustain off: those are disconnected (wiring left, estimate)
+    static constexpr float kGKey          = 1.0f / 0.010f; // 10K from the key spring to its line
+    static constexpr float kGBar          = 1.0f / kRBar;
+    static constexpr float kGKeyLoad      = 1.0f / 10.0f;  // DC one keyed point draws (estimate)
+    static constexpr float kRS2G          = 0.056f + 0.0022f; // Dwg. 3: 56K + NE-23 per lower key, 2200 ohm feed
+    static constexpr float kRAoc          = 0.033f;  // Dwg. 4: 33K on each note bus
+    static constexpr float kGChime        = 1.0f / 0.015f; // chime contacts (estimate, as before)
     // attack tube V55B (12AX7 half, Koren's model), Heritage DSO Dwg. 6A
     static constexpr float kGridTau       = 0.123f;  // .022 uF x 5.6M
     static constexpr float kCathodeVolts  = 7.3f;    // grid rest below the grounded cathode: -26 V x 390K / (1M + 390K)
@@ -891,7 +907,9 @@ private:
 
     void updateSustainCoefs()
     {
-        cSusDecay    = (float) std::exp (-1.0 / ((settings.sustLong ? kSustainTauLong : kSustainTauMed) * sr));
+        const double tau = settings.sustLong ? kSustainTauLong : kSustainTauMed;
+        cSusDecay    = (float) std::exp (-1.0 / (tau * sr));
+        cSusDecayTop = (float) std::exp (-1.0 / (tau * (kCKeyTop / kCKeyLow) * sr));   // .22 instead of .33
         cPedSusDecay = (float) std::exp (-1.0 / ((settings.pedSustLong ? 1.3 : 0.45) * sr));
     }
 
@@ -967,7 +985,6 @@ private:
     FiringPoint point[kNumKeys];
     float pointAmp[kNumKeys] {};
     float supplyV = 1.0f, bussV = 1.0f, barV[2] { 1.0f, 1.0f }, attackGrid = 0.0f;
-    int barKeys[2] {};
     float voiceLevel[kNumVoices] {};
     Proj projUD[kNumFootages], projUS[kNumFootages], projLD[kNumFootages];
     bool firingDirty = true;
@@ -1000,6 +1017,6 @@ private:
 
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;
     float cVibReturn = 0, cOscStop = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cGlideSoft = 0, cPedAtk = 0, cPedRel = 0;
-    float cSusDecay = 0, cPedSusDecay = 0;
+    float cSusDecay = 0, cSusDecayTop = 0, cPedSusDecay = 0;
 };
 } // namespace lowrey
