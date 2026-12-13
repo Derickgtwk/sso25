@@ -58,7 +58,7 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          targets=(sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin EngineTest EnvelopeTest)
+          targets=(sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin EngineTest EnvelopeTest GlideTest)
           if [[ "${{ matrix.name }}" == macos ]]; then targets+=(sso25_au_plugin); else targets+=(Vst3Host ClapHost Vst3Zoo ClapZoo); fi
           cmake --build build --config Release --parallel --target "${targets[@]}"
 
@@ -108,6 +108,12 @@ jobs:
         shell: bash
         run: |
           exe=$(find build -path '*/_deps' -prune -o \( -name EnvelopeTest -o -name EnvelopeTest.exe \) -type f -print | head -1)
+          "$exe"
+
+      - name: Glide test
+        shell: bash
+        run: |
+          exe=$(find build -path '*/_deps' -prune -o \( -name GlideTest -o -name GlideTest.exe \) -type f -print | head -1)
           "$exe"
 
       # One zip per system, SSO-25-<version>-<system>.zip, which opens on SSO-25-<version>-<system>/

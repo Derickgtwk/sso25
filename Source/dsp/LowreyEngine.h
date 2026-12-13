@@ -319,7 +319,7 @@ public:
 
             // CONT: the switch drives the line directly. AUTO: through the 10 MFD, so it fades.
             if (! glideSwitch)         glideDrive = 0.0f;
-            else if (settings.glideAuto) glideDrive *= cGlideAuto;
+            else if (settings.glideAuto) glideDrive = flushPitchState (glideDrive * cGlideAuto);
             else                       glideDrive = 1.0f;
             const bool glideActive = glideDrive > 0.5f;
 
@@ -327,16 +327,16 @@ public:
             // fed from the V67B plate (Dwg. 6: .1 MFD / 1M / 270K, Swell Trem tab, .047 to V69B).
             // In the Normal position V67B keeps running: the line is held at B+, the trem goes on.
             const float oscTarget = (glideActive && settings.glideVibrato) ? 0.0f : 1.0f;
-            oscAmp += (oscTarget - oscAmp) * (oscTarget > oscAmp ? cVibReturn : cOscStop);
+            oscAmp = flushPitchState (oscAmp + (oscTarget - oscAmp) * (oscTarget > oscAmp ? cVibReturn : cOscStop));
 
             const float vibTarget = (settings.vibOn && ! glideActive) ? 1.0f : 0.0f;
-            vibAmt += (vibTarget - vibAmt) * (vibTarget > vibAmt ? cVibReturn : cSmooth);
+            vibAmt = flushPitchState (vibAmt + (vibTarget - vibAmt) * (vibTarget > vibAmt ? cVibReturn : cSmooth));
 
             const float glideTarget = settings.glideVibrato ? 0.0f : glideDrive;
             const int lineCap = settings.vibOn ? 1 : 0; // the 10 MFD vibrato capacitor is on the line
-            glideAmt += (glideTarget - glideAmt) * (glideTarget > glideAmt ? cGlideDown[lineCap] : cGlideUp[lineCap]);
+            glideAmt = flushPitchState (glideAmt + (glideTarget - glideAmt) * (glideTarget > glideAmt ? cGlideDown[lineCap] : cGlideUp[lineCap]));
 
-            glideSoft += (glideAmt - glideSoft) * cGlideSoft;
+            glideSoft = flushPitchState (glideSoft + (glideAmt - glideSoft) * cGlideSoft);
             const double cents = vibAmt * vibDepthCents * vibSin - glideSoft * 100.0;
             if (cents != lastCents) { lastCents = cents; lastPitchMul = std::pow (2.0, cents / 1200.0); }
             gen.tick (lastPitchMul, toneNeed);
@@ -684,6 +684,16 @@ private:
     // every c here, 1e-4 and up, so up to 400 kHz).
     static float flushTail (float x) noexcept { return std::fabs (x) < kRestLevel ? 0.0f : x; }
     static constexpr float kRestLevel = 1.0e-12f;
+
+    // The vibrato and glide states (vibAmt, oscAmp, glideAmt, glideSoft, the AUTO glideDrive) die
+    // away the same way and got stuck too: with flush-to-zero near 1e-35 (x * c is then a denormal,
+    // flushed to zero), without it at a denormal. A stuck vibAmt moved the pitch by a few 1e-35 cents
+    // every sample, so std::pow ran on every sample, for good, once the vibrato had been used and
+    // turned off. They set the pitch of every tone, so they are flushed far lower than the levels:
+    // below 1e-20 a state moves the pitch by under 2e-18 cents, a ten-thousandth of the smallest
+    // step a double has at 1 (pitchMul), and the output stays the same to the bit (null test).
+    static float flushPitchState (float x) noexcept { return std::fabs (x) < kPitchRest ? 0.0f : x; }
+    static constexpr float kPitchRest = 1.0e-20f;
 
     // direct keying (key contacts): 1 ms in, 4 ms out
     float keyEnvelope (float env, bool held) const noexcept

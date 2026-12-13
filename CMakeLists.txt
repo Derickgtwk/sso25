@@ -183,6 +183,10 @@ target_link_libraries (EngineTest PRIVATE Threads::Threads)
 add_executable (EnvelopeTest tests/EnvelopeTest.cpp)
 target_include_directories (EnvelopeTest PRIVATE Source)
 target_compile_features (EnvelopeTest PRIVATE cxx_std_17)
+# Glide / vibrato line tests (Dwg. 6): time constants, real pitch, steps, block size, rest states
+add_executable (GlideTest tests/GlideTest.cpp)
+target_include_directories (GlideTest PRIVATE Source)
+target_compile_features (GlideTest PRIVATE cxx_std_17)
 
 # A minimal VST3 host that loads the built plugin and plays it (tests the binary as a DAW would load it).
 include (FetchContent)
