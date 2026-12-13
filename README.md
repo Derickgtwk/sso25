@@ -8,9 +8,23 @@ Lowrey Lincolnwood, a tube electronic organ found in countless American living r
 The sound was built from the original service manual and checked against recordings of real
 organs.
 
-![The SSO-25 panel](docs/sso-25.png)
+[![The SSO-25 panel: click to play it in your browser](docs/sso-25.png)](https://derickgtwk.github.io/sso25/)
 
-**[Download the latest version](https://github.com/Derickgtwk/sso25/releases/latest)**
+**[Download the latest version](https://github.com/Derickgtwk/sso25/releases/latest)** ·
+**[Try it in your browser](https://derickgtwk.github.io/sso25/)**
+
+## Try it in your browser
+
+**[Open SSO-25 in your browser](https://derickgtwk.github.io/sso25/)**: nothing to install. Click
+the organ once to turn on the sound, then play the on-screen keyboard with the mouse, or plug in a
+MIDI keyboard (Chrome, Edge, Opera and Firefox; Safari has no Web MIDI) and allow MIDI when the
+browser asks. SAVE downloads your preset as an .fxp file, which LOAD opens again here or in the
+plugin.
+
+It is the Standalone app built for the web (WebAssembly), with the same sound. The browser adds
+some delay between key and sound, so for playing and recording use the plugin or the Standalone
+app. It needs a recent desktop browser; the page is rebuilt from the main branch, so it can be
+ahead of the latest release.
 
 ## What it has
 

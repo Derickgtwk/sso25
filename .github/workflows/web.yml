@@ -1,0 +1,76 @@
+name: Web version
+
+# SSO-25 in the browser: the Standalone app built for WebAssembly (Emscripten), published on GitHub
+# Pages so that anyone can play it from the README without installing anything. Pull requests only
+# build it (a change that breaks the web build shows up there); main publishes it.
+#
+# One-time setup by the repository owner: Settings > Pages > Build and deployment > Source:
+# "GitHub Actions". Until then the "publish" job fails and the page does not exist.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EM_VERSION: 4.0.21   # the Emscripten that YUP's own WebAssembly build uses
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v16
+        with:
+          version: ${{ env.EM_VERSION }}
+          actions-cache-folder: emsdk-cache
+
+      - name: Configure
+        run: emcmake cmake -G Ninja -B build-web -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build-web --target sso25_standalone_plugin
+
+      # The page: SSO-25.html becomes index.html, beside the code it loads and mini-coi.js (a service
+      # worker that gives the page the cross-origin isolation its audio thread needs, which GitHub
+      # Pages can't give through its own headers).
+      - name: Assemble the page
+        run: |
+          mkdir -p site
+          cp build-web/SSO-25.html site/index.html
+          cp build-web/SSO-25.js build-web/SSO-25.wasm build-web/mini-coi.js site/
+          ls -la site
+
+      - name: Upload the page
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish on GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -65,6 +65,13 @@ else()
 endif()
 include (cmake/sso25_yup_patches.cmake)
 
+# In the browser (Emscripten): only the Standalone app, on a web page; see cmake/sso25_web.cmake
+set (sso25_web_args "")
+if (EMSCRIPTEN)
+    include (cmake/sso25_web.cmake)
+    set (sso25_web_args CUSTOM_SHELL "${sso25_web_shell}")
+endif()
+
 # The panel lettering (Liberation, SIL Open Font License: Resources/fonts/OFL.txt)
 yup_add_embedded_binary_resources (sso25_assets
     OUT_DIR assets
@@ -104,6 +111,7 @@ yup_audio_plugin (
     PLUGIN_AU_MANUFACTURER "Lwry"
     PLUGIN_AU_SUBTYPE "Lfst"
     PLUGIN_COPY_AFTER_BUILD OFF
+    ${sso25_web_args}
     MODULES
         yup::yup_gui
         yup::yup_gui_dialogs
