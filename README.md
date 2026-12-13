@@ -164,8 +164,10 @@ On INTERNAL and EXTERNAL everything comes out of Main and the other two are sile
 carries the Swell, and the Great and the pedals go to their own outputs, but only once you switch
 outputs 2 and 3 on in your DAW (they start off, so a DAW opens SSO-25 as a plain stereo plugin);
 while they are off, LINE mixes all three on Main. AU in Logic and GarageBand has only the main
-output. The Standalone app plays everything on its main output; its **Settings** button (top
-right) chooses the audio device, and **Keyboard** shows an on-screen keyboard.
+output. In the Standalone app the **Settings** button (top right) chooses the audio driver and
+device, and its **Organ outputs** card sends Main / Swell, Great and Pedal each to a pair of outputs
+of your audio interface, to one output in mono, or nowhere (outputs sent to the same place are
+mixed; by default all three go to outputs 1 + 2). **Keyboard** shows an on-screen keyboard.
 
 ### A complete MIDI setup
 
