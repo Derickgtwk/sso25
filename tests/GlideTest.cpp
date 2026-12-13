@@ -132,6 +132,13 @@ int main()
                      at (on.glide, sr, 0.674), at (on.glide, sr, 1.85));
         CHECK (errDown < 0.5 && errUp < 0.5, "%.0f Hz, vibrato off: the pitch follows the line (3.5 ms down, 12 ms back) and the 12 ms soft start (worst %.3f / %.3f cents)", sr, errDown, errUp);
         CHECK (errDownV < 0.5 && errUpV < 0.5, "%.0f Hz, vibrato on: 74 ms down, 0.25 s back (worst %.3f / %.3f cents)", sr, errDownV, errUpV);
+        {
+            // the vibrato rides on the line: it fades as the line goes to B+ (74 ms), not at once
+            double early = 0.0, late = 0.0;
+            for (double u = 0.62; u < 0.66; u += 1.0 / sr) early = std::max (early, std::fabs (at (on.cents, sr, u) - at (on.glide, sr, u)));
+            for (double u = 1.2; u < 1.6; u += 1.0 / sr) late = std::max (late, std::fabs (at (on.cents, sr, u) - at (on.glide, sr, u)));
+            CHECK (early > 2.0 && late < 0.05, "%.0f Hz: the vibrato fades with the line (up to %.2f cents 20-60 ms in, %.4f after 0.6 s)", sr, early, late);
+        }
         CHECK (std::fabs (at (off.cents, sr, 0.39) + 100.0) < 0.01, "%.0f Hz: the glide holds a semitone down (%.4f cents)", sr, at (off.cents, sr, 0.39));
     }
 
@@ -165,9 +172,10 @@ int main()
         CHECK (std::fabs (osc26 - std::exp (-1.0)) < 0.01, "%.0f Hz: V67B stops with (3.9M || 820K) x .039 = 26 ms", sr);
         CHECK (std::fabs (back - (1.0 - std::exp (-1.0))) < 0.02, "%.0f Hz: V67B comes back gradually (0.35 s)", sr);
         CHECK (minCents > -21.0, "%.0f Hz: the Vibrato position does not pull the pitch down (only the vibrato swing)", sr);
-        double late = 0.0;
-        for (size_t n = (size_t) (0.6 * sr); n < (size_t) (1.0 * sr); ++n) late = std::max (late, std::fabs (t.cents[n]));
-        CHECK (late < 0.01, "%.0f Hz: no vibrato while V67B is stopped (%.4f cents)", sr, late);
+        double early = 0.0, late = 0.0;
+        for (size_t n = (size_t) (0.5 * sr); n < (size_t) (0.52 * sr); ++n) early = std::max (early, std::fabs (t.cents[n]));
+        for (size_t n = (size_t) (0.75 * sr); n < (size_t) (1.0 * sr); ++n) late = std::max (late, std::fabs (t.cents[n]));
+        CHECK (early > 1.0 && late < 0.01, "%.0f Hz: the vibrato dies with V67B (up to %.2f cents in the first 20 ms, %.4f after 0.25 s)", sr, early, late);
     }
 
     // ---------------------------------------------------------------- no steps, nothing out of range

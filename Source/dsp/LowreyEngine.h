@@ -329,7 +329,7 @@ public:
             const float oscTarget = (glideActive && settings.glideVibrato) ? 0.0f : 1.0f;
             oscAmp = flushPitchState (oscAmp + (oscTarget - oscAmp) * (oscTarget > oscAmp ? cVibReturn : cOscStop));
 
-            const float vibTarget = (settings.vibOn && ! glideActive) ? 1.0f : 0.0f;
+            const float vibTarget = settings.vibOn ? 1.0f : 0.0f;
             vibAmt = flushPitchState (vibAmt + (vibTarget - vibAmt) * (vibTarget > vibAmt ? cVibReturn : cSmooth));
 
             const float glideTarget = settings.glideVibrato ? 0.0f : glideDrive;
@@ -337,7 +337,12 @@ public:
             glideAmt = flushPitchState (glideAmt + (glideTarget - glideAmt) * (glideTarget > glideAmt ? cGlideDown[lineCap] : cGlideUp[lineCap]));
 
             glideSoft = flushPitchState (glideSoft + (glideAmt - glideSoft) * cGlideSoft);
-            const double cents = vibAmt * vibDepthCents * vibSin - glideSoft * 100.0;
+            // The vibrato goes with the glide the way the circuit takes it away (owner chose this by
+            // ear, 2026-12-13, over a 4 ms cut): in the Normal position the line moving to B+ takes the
+            // C2 diodes out of the vibrato as it goes (74 ms with the vibrato on), in the Vibrato
+            // position the vibrato signal is V67B itself, so it dies with the oscillator (26 ms).
+            const float vibDepth = vibAmt * oscAmp * (1.0f - glideAmt);
+            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * 100.0;
             if (cents != lastCents) { lastCents = cents; lastPitchMul = std::pow (2.0, cents / 1200.0); }
             gen.tick (lastPitchMul, toneNeed);
 
