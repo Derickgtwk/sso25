@@ -492,11 +492,11 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     const auto& mainBus  = haveBuses ? context.outputs[0] : noBus;
     const auto& greatBus = context.outputs.size() > 1 ? context.outputs[1] : noBus;
     const auto& pedalBus = context.outputs.size() > 2 ? context.outputs[2] : noBus;
-    // The standalone app plays on the computer's sound card, almost always two channels: there the
-    // Great and pedal outputs would go nowhere, so Line keeps the whole organ on the main output.
-    const bool separateOuts = getWrapperType() != yup::AudioPluginWrapperType::standalone;
-    const bool greatOut = separateOuts && greatBus.getWritePointer (0) != nullptr;
-    const bool pedalOut = separateOuts && pedalBus.getWritePointer (0) != nullptr;
+    // The standalone app has all three outputs too: it sends each one to the sound card outputs the
+    // user picked, and adds together those sent to the same place (by default all on outputs 1 + 2,
+    // the whole organ there; cmake/sso25_standalone_routing.inl).
+    const bool greatOut = greatBus.getWritePointer (0) != nullptr;
+    const bool pedalOut = pedalBus.getWritePointer (0) != nullptr;
 
     // Render up to sample 'end' in pieces that fit the mono buffer (nothing is allocated here).
     int pos = 0;

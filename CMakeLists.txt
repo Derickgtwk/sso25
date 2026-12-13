@@ -122,6 +122,41 @@ target_include_directories (${target_name}_shared PRIVATE Source)
 target_include_directories (${target_name}_shared PRIVATE ${CMAKE_BINARY_DIR}/assets)
 add_dependencies (${target_name}_shared sso25_assets)
 
+# Standalone drivers. Linux: JACK besides ALSA, which is also how the Standalone plays through
+# PipeWire (pipewire-jack). libjack is opened when the app starts, so the app still runs where JACK
+# is not installed (the JACK driver is then not in the list). YUP's device code is built in the
+# shared code; the plugins never open a device.
+if (UNIX AND NOT APPLE)
+    target_compile_definitions (${target_name}_shared PRIVATE YUP_JACK=1)
+endif()
+
+# Windows: ASIO in the Standalone app (owner, 2026-12-13), from Steinberg's ASIO SDK under its GPLv3
+# license, so the Windows Standalone app is distributed under the GPL version 3 (the plugins don't
+# have ASIO; Source/standalone/AsioDeviceType.cpp). The SDK is downloaded here and checked; without
+# it (no network, or -DSSO25_ASIO=OFF) the app is built with WASAPI and DirectSound only.
+option (SSO25_ASIO "Windows Standalone: ASIO driver (Steinberg ASIO SDK, GPLv3)" ON)
+if (WIN32 AND SSO25_ASIO AND TARGET ${target_name}_standalone_plugin)
+    set (sso25_asio_dir "${CMAKE_BINARY_DIR}/externals/asiosdk")
+    if (NOT EXISTS "${sso25_asio_dir}/ASIOSDK/common/iasiodrv.h")
+        file (DOWNLOAD "https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip"
+            "${CMAKE_BINARY_DIR}/externals/asiosdk.zip"
+            EXPECTED_HASH SHA256=d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca
+            STATUS sso25_asio_status)
+        list (GET sso25_asio_status 0 sso25_asio_code)
+        if (sso25_asio_code EQUAL 0)
+            file (ARCHIVE_EXTRACT INPUT "${CMAKE_BINARY_DIR}/externals/asiosdk.zip" DESTINATION "${sso25_asio_dir}")
+        endif()
+    endif()
+    if (EXISTS "${sso25_asio_dir}/ASIOSDK/common/iasiodrv.h")
+        message (STATUS "SSO-25: Standalone with ASIO (ASIO SDK 2.3.4, GPLv3)")
+        target_sources (${target_name}_standalone_plugin PRIVATE Source/standalone/AsioDeviceType.cpp)
+        target_include_directories (${target_name}_standalone_plugin PRIVATE "${sso25_asio_dir}/ASIOSDK/common")
+        target_compile_definitions (${target_name}_standalone_plugin PRIVATE SSO25_ASIO=1)
+    else()
+        message (WARNING "SSO-25: the ASIO SDK could not be downloaded; the Standalone is built without ASIO")
+    endif()
+endif()
+
 # The font objects go into every plugin binary (an OBJECT library linked straight to each target).
 foreach (binary standalone_plugin vst3_plugin clap_plugin lv2_plugin lv2_ttl_generator au_plugin)
     if (TARGET ${target_name}_${binary})

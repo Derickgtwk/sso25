@@ -4,6 +4,9 @@ VST3        copy the SSO-25.vst3 folder to  C:\Program Files\Common Files\VST3
 CLAP        copy the SSO-25.clap file to  C:\Program Files\Common Files\CLAP
 Standalone  SSO-25.exe runs from any folder, no installation needed. If Windows
             says it protected your PC, click "More info" and then "Run anyway"
-            (the program has no paid code signature).
+            (the program has no paid code signature). Settings > Driver offers
+            ASIO, Windows Audio (WASAPI) and DirectSound. Because it is built with
+            Steinberg's ASIO SDK, SSO-25.exe is distributed under the GNU GPL v3
+            (Standalone\GPL-3.0.txt); the plugins are not.
 
 After copying the plugin, ask your DAW to scan for new plugins.

@@ -50,7 +50,8 @@ It needs a 64-bit system and a DAW that loads one of these formats (the Standalo
 
 Older Linux systems (Ubuntu 20.04, Debian 11, RHEL/Rocky/Alma 8 and 9, CentOS 7) and musl-based
 distributions such as Alpine are not supported by the release builds; you can try building from
-source there. On Linux the Standalone uses ALSA for audio.
+source there. The Standalone plays through WASAPI, DirectSound or ASIO on Windows, Core Audio on
+macOS, and ALSA or JACK on Linux (JACK also covers PipeWire, through pipewire-jack).
 
 ### Recommended
 
@@ -128,6 +129,10 @@ By derickgtwk. The code in this repository is in the public domain ([Unlicense](
 The built plugins also include [YUP](https://github.com/kunitoki/yup) (ISC license), with the
 [Rive](https://rive.app) renderer (MIT) and SDL (zlib), Steinberg's VST3 SDK, the CLAP SDK
 (MIT) and the Liberation fonts (OFL license).
+
+The Windows Standalone app (SSO-25.exe) is built with Steinberg's ASIO SDK under its GPLv3 license,
+so that program is distributed under the [GNU GPL version 3](packaging/licenses/GPL-3.0.txt); the
+plugins and the source code here are not affected. ASIO is a trademark of Steinberg Media Technologies GmbH.
 
 SSO-25 is an independent project, not affiliated with Lowrey. The names Lowrey and Lincolnwood
 belong to their owners and appear here only to say which organ the plugin recreates.

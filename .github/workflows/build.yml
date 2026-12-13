@@ -62,6 +62,27 @@ jobs:
           if [[ "${{ matrix.name }}" == macos ]]; then targets+=(sso25_au_plugin); else targets+=(Vst3Host ClapHost Vst3Zoo ClapZoo); fi
           cmake --build build --config Release --parallel --target "${targets[@]}"
 
+      # The Windows Standalone has the ASIO driver (CMakeLists.txt downloads the ASIO SDK; without it
+      # the configure only warns, so this makes sure a release never goes out without ASIO), and the
+      # plugins don't (they are not under the GPL of the ASIO SDK).
+      - name: ASIO only in the Windows Standalone
+        if: matrix.name == 'windows'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pathlib
+          key = "software\\asio"
+          def has_asio(p):
+              d = p.read_bytes()
+              return key.encode("utf-16-le") in d or key.encode() in d
+          exe = [p for p in pathlib.Path("build").rglob("SSO-25.exe") if "_deps" not in p.parts]
+          plugins = [p for p in pathlib.Path("build").rglob("SSO-25.vst3") if p.is_file()] + \
+                    [p for p in pathlib.Path("build").rglob("SSO-25.clap") if p.is_file()]
+          print("standalone:", exe, "plugins:", plugins)
+          assert exe and all(has_asio(p) for p in exe), "the Standalone was built without ASIO"
+          assert plugins and not any(has_asio(p) for p in plugins), "a plugin has the ASIO driver"
+          PY
+
       # The plugin must run on any x86-64 CPU (SSE2): an AVX/AVX2/FMA instruction outside a function
       # that checks the CPU first closes the DAW on older CPUs (pre-2013, no AVX2) as soon as it runs.
       # The binaries are stripped, so this checks every object file and static library they are linked
@@ -106,7 +127,8 @@ jobs:
           put VST3 "$(pick -name SSO-25.vst3)"
           put CLAP "$(pick -name SSO-25.clap)"
           case "${{ matrix.name }}" in
-            windows) put Standalone "$(pick -name SSO-25.exe -type f)" ;;
+            windows) put Standalone "$(pick -name SSO-25.exe -type f)"   # built with the ASIO SDK (GPLv3)
+                     put Standalone packaging/licenses/GPL-3.0.txt ;;
             macos)   put Standalone "$(pick -name SSO-25.app -type d)"
                      put AU "$(pick -name SSO-25.component -type d)" ;;
             linux)   put Standalone "$(pick -name SSO-25 -type f -perm -u+x)" ;;
