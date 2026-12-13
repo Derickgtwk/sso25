@@ -5,6 +5,9 @@
 #include <cmath>
 #include <iterator>
 #include <memory>
+#if YUP_EMSCRIPTEN
+#include <emscripten.h>
+#endif
 
 using namespace lowrey;
 namespace sc = skin::colours;
@@ -1339,6 +1342,24 @@ void LowreyAudioProcessorEditor::saveCurrentPreset()
     savePresetAs();
 }
 
+#if YUP_EMSCRIPTEN
+// In the browser a saved file stays inside the page: it is handed to the browser as a download.
+static void downloadInBrowser (const yup::File& file)
+{
+    yup::MemoryBlock data;
+    if (! file.loadFileAsData (data))
+        return;
+    EM_ASM ({
+        var link = document.createElement ('a');
+        link.href = URL.createObjectURL (new Blob ([HEAPU8.slice ($0, $0 + $1)], { type: 'application/octet-stream' }));
+        link.download = UTF8ToString ($2);
+        document.body.appendChild (link);
+        link.click();
+        setTimeout (function() { URL.revokeObjectURL (link.href); link.remove(); }, 1000);
+    }, data.getData(), (int) data.getSize(), file.getFileName().toRawUTF8());
+}
+#endif
+
 void LowreyAudioProcessorEditor::savePresetAs()
 {
     const auto folder = proc.getUserPresetFolder();
@@ -1371,6 +1392,14 @@ void LowreyAudioProcessorEditor::savePresetAs()
         yup::String error;
         const bool ok = safe->proc.savePresetFile (f, error);
         safe->presetDone (ok, "SAVED " + f.getFileNameWithoutExtension(), error);
+#if YUP_EMSCRIPTEN
+        if (ok)
+        {
+            downloadInBrowser (f);
+            safe->showNotice ("Downloaded " + f.getFileName() + "\n(LOAD opens it again)", 8000);
+            return;
+        }
+#endif
         if (ok) safe->showNotice ("Saved to:\n" + f.getFullPathName()
                                   + (f.isAChildOf (safe->proc.getUserPresetFolder()) ? yup::String()
                                      : yup::String ("\n(outside the presets folder, so it is not in the preset list: LOAD opens it)")), 8000);
