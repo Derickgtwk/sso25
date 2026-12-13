@@ -26,9 +26,9 @@ organs.
 - **AOC (Automatic Orchestra Control)**: you play the melody on top and the chord below, and the
   organ fills in the harmony under each melody note, like a small orchestra.
 - **Pedalboard** with Bourdon and String Bass, for the low end.
-- **The Lincolnwood's built-in Leslie**: the LESLIE tab chooses between the organ's own rotating
-  speaker (Internal) and the output without it (External), so you can use your own Leslie, plugin
-  or real. LESLIE TREM has three positions: SLOW (chorus), STOP (the rotor coasts to a halt) and
+- **The Lincolnwood's built-in Leslie**: the LESLIE rocker chooses between the organ's own rotating
+  speaker (Internal), the output without it (External), so you can use your own Leslie, plugin or
+  real, and a clean output with each keyboard on its own DAW output (Line). LESLIE TREM has three positions: SLOW (chorus), STOP (the rotor coasts to a halt) and
   FAST (tremolo). DRIVE pushes the amplifier into distortion, before the Leslie.
 - **75 factory presets**, many of them taken from the registration books of the era, plus your
   own presets, which can be organized in folders.
@@ -85,26 +85,104 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Libra
 
 **On Windows**, SmartScreen may warn you the first time. Just confirm.
 
-## How to play
+## How to use it
 
-- **Three MIDI channels**: channel 1 plays the upper keyboard (Swell), channel 2 the lower one
-  (Great) and channel 3 the pedals. If you have a single keyboard, change the "MIDI Layout"
-  parameter to split it: pedal at the bottom, Great in the middle and Swell on top.
-- **Expression pedal**: CC 11. **Glide**: CC 64, the sustain pedal of your MIDI keyboard, or the
-  GLIDE button on the panel.
+### Playing: MIDI channels
+
+SSO-25 has three divisions, each answering its own MIDI channel:
+
+| MIDI channel | Plays | Range |
+|---|---|---|
+| 1 | Upper keyboard (**Swell**) | C2 to C7 (notes 36–96) |
+| 2 | Lower keyboard (**Great**) | C2 to C7 (notes 36–96) |
+| 3 | **Pedals** | from C2 (note 36) up |
+
+Notes on other channels are ignored. With **one keyboard**, right-click the panel >
+**Keyboard layout** > **One channel, split at C4**: below C2 plays the pedals, C2 to B3 the Great,
+C4 and up the Swell, all on any channel. The layout is saved in presets (a preset without it leaves
+yours as it is).
+
+Built-in controllers, on any channel:
+
+| Message | Does |
+|---|---|
+| CC 11 | Expression (swell shoe) |
+| CC 64 (sustain pedal) | Glide, like the toe switch or the GLIDE button |
+| Program Change | Loads a preset: 0 is the first entry of the BROWSE list, 1 the second, and so on |
+| CC 120 / 123 | All sound off / all notes off |
+| CC 121 | Resets expression to full and releases Glide |
+
+### The hidden menus (right-click)
+
+Some settings are only reached with a **right-click** (on a Mac, Control-click works too):
+
+- **Right-click the wood or the panel**, outside the tabs (the preset display too): the global menu.
+  - *MIDI*: **Keyboard layout** (three channels or one split keyboard), the list of **learned
+    controls** (click one to forget it) and **Forget all learned controls**.
+  - *Sound*: **Amp oversampling** (Off to 16x: smoother highs when Drive distorts, more CPU; a
+    setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, 12AT7, 6SN7, 300B),
+    **Power tubes** (7591, 6L6GC, KT88) and the **Leslie speaker** used by Leslie Internal. Tubes
+    and speaker are saved in presets.
+- **Right-click a tab, a rocker, a fader or GLIDE**: **MIDI Learn** for that control, then move a
+  knob or press a key or pad. Each learned control gets a submenu: *Switch/Follow* (on while held,
+  or the knob follows) or *Toggle* (every press flips it), and *Forget this control*. Rockers and
+  faders also have **Reset to default**, and in a DAW **DAW menu for this parameter...** opens the
+  host's own menu (automation and so on).
+
+![The panel's right-click menu](docs/menu-panel.png)
+
+Other shortcuts: the **left/right arrow keys** step through presets, **Ctrl/Cmd +** and **-**
+change the size (or use SIZE), and **double-click a fader** to put it back. In the Standalone app,
+the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
+
+### Outputs
+
+The **LESLIE** rocker (bottom left) decides where the sound goes:
+
+- **INTERNAL**: the organ's own rotating speaker, in stereo, after the tube amplifier.
+- **EXTERNAL** (default): the tube amplifier without the rotor, for your own Leslie (plugin or real).
+- **LINE**: the clean signal, with no amplifier, no Drive and no Leslie, and **each division on its
+  own output**.
+
+In a DAW SSO-25 has three stereo outputs: **Main / Swell**, **Great (Line)** and **Pedal (Line)**.
+On INTERNAL and EXTERNAL everything comes out of Main and the other two are silent. On LINE, Main
+carries the Swell, and the Great and the pedals go to their own outputs, but only once you switch
+outputs 2 and 3 on in your DAW (they start off, so a DAW opens SSO-25 as a plain stereo plugin);
+while they are off, LINE mixes all three on Main. AU in Logic and GarageBand has only the main
+output. The Standalone app plays everything on its main output; its **Settings** button (top
+right) chooses the audio device, and **Keyboard** shows an on-screen keyboard.
+
+### A complete MIDI setup
+
+To control every part of the organ from hardware, a suggestion:
+
+1. **Two 61-note keyboards**, upper on channel 1 and lower on channel 2, and a **pedalboard** on
+   channel 3, transposed so its lowest C sends C2 (note 36). With only one keyboard, use the split
+   layout above.
+2. An **expression pedal** sending CC 11 and a **sustain pedal** for Glide (CC 64), on any
+   channel.
+3. **Mod wheel** (CC 1) learned on the **LESLIE TREM** rocker: down is Slow, the middle Stop, up
+   Fast. A spare knob or fader for **MASTER** and one for **DRIVE**.
+4. **Buttons or pads** learned on the tabs you change while playing (sustain, vibrato, Swell to
+   Great, solo voices). A pad note toggles the tab by default; a CC button can be set to Toggle in
+   its submenu.
+5. **Program Changes** for whole registrations: save your presets, and the BROWSE list order is
+   the program number.
+
+Learn your controls on channels or CC numbers the organ does not use for itself (avoid CC 11 and
+64, and keys that play notes): a learned control is taken by its tab and no longer reaches the
+organ. Learned controls are saved with your DAW project.
+
+### Presets and DRIVE
+
 - **Presets**: the arrows step through presets, BROWSE opens the list, and SAVE and LOAD store and
   open your own. SAVE always opens your system's save window, so you choose the folder and name
   yourself; it starts in `Documents/Lowrey Festival/Presets`, the folder the preset list reads (the
   folder name is kept from earlier versions so your saved presets keep working). After saving, the
   full path of the file is shown under the display.
-- **MIDI Learn**: right-click a tab or control, choose "MIDI Learn" and move the knob or press the
-  key you want to use.
 - **DRIVE**: at the far left is the organ's own tube amplifier as it is; to the right it distorts
   more and more. There is no clean setting on Internal/External (the amp always drives a speaker);
   the Leslie rocker's LINE position is the clean signal, and there DRIVE is off.
-- **Amp oversampling**: right-click the panel (outside the tabs) > Sound > Amp oversampling. Off
-  (default), 2x, 4x, 8x or 16x: higher is smoother in the highs when Drive distorts, and uses more
-  CPU. Saved with the project, not in presets.
 
 ## For those who want the details
 
