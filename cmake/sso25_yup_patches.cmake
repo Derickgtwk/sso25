@@ -69,6 +69,7 @@ endif()
 
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_file_chooser.cmake) # the save window opens where SSO-25 asks, in front
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_host_fixes.cmake)  # CLAP window size, hosts that give outputs without buffers
+include (${CMAKE_CURRENT_LIST_DIR}/sso25_remote_mouse.cmake)  # Mac: clicks when Logic shows the AU remotely (macOS 26)
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_window.cmake)  # Standalone window kept its size between starts
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_routing.cmake)  # Standalone: each organ output to the sound card outputs picked
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_linux_graphics.cmake)  # old/missing OpenGL, broken drivers, no display: say so, don't crash
