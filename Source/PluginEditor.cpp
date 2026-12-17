@@ -152,7 +152,7 @@ int TabButton::modeForState (int state) const
     if (rocker && threeWay) return yup::jlimit (0, 2, state);
     if (rocker) return state > 0 ? 1 : 0;
     const bool two = *def.up != 0;
-    if (isAccompTab (def.id)) return state == 0 ? -1 : (state == 1 ? 3 : 4);
+    if (isLevelTab (def.id)) return state == 0 ? -1 : (state == 1 ? 3 : 4);
     if (two) return state > 0 ? 1 : 0;
     return state > 0 ? 2 : -1;
 }
@@ -1883,7 +1883,7 @@ void LowreyAudioProcessorEditor::buildTabs()
         t->paramID = pedalLevel >= 0 ? yup::String (kParamPedLevel) : id;
         t->onMenu = [this, raw] { showParamMenu (raw->paramID, *raw); };
 
-        if (isAccompTab (d.id))
+        if (isLevelTab (d.id))
         {
             t->getState = [this, id] { return (int) std::lround (proc.getPlain (id)); };
             // Two levels of descent (owner, 2026-12-09): half way down Soft, all the way down Med.,
@@ -1996,6 +1996,10 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = "Solo: no tone of its own. Raises the other tabs of its group by 8 dB.";
             else if (id == "sw_tonecolor")
                 t->hint = "Tone Color 2 2/3': sounds only while Quint 5 1/3' is on.";
+            else if (id == kParamMarimbaRepeat)
+                t->hint = "Marimba Repeat (as on the Lowrey GAK25H, not on the Festival): the Swell's notes repeat like mallets, "
+                          "F F# G and B C C# on the beat, G# A A# and D D# E off it. Speed: the REPEAT fader, or the DAW's tempo "
+                          "(right-click the fader). Hold a chord with Flute 8' + 4'.";
             else if (*d.sub != 0)
                 t->hint = yup::String ("Switches on: ") + d.sub;
         }
@@ -2020,6 +2024,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     effects.silk = "SPECIAL EFFECTS";
     effects.groups = { group ("SUSTAIN / ATTACK", kEffectTabs, 0, kNumEffectSwitches, false, true, false),
                        group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false) };
+    // Marimba Repeat (an addition, 2026-12-17) at the end of the effect voices
+    effects.groups.back().tabs.push_back (add (kMarimbaRepeatTab, false, true, false));
     great.silk = "GREAT";
     great.groups = { group ("8'", kGreatTabs, 0, 11, false, false, true), group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true) };
     vibGlide.silk = "VIBRATO - GLIDE";
@@ -2176,7 +2182,11 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
     auto isOn = [this] (const char* id) { return proc.getPlain (id) > 0.5f; };
 
     if (which == 0) for (auto& t : kSwellTabs) { if (isOn (t.id)) on.add (tabName (t)); }
-    if (which == 1) for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? tabName (t) + " " + t.dn : tabName (t)); }
+    if (which == 1)
+    {
+        for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? tabName (t) + " " + t.dn : tabName (t)); }
+        if (isOn (kParamMarimbaRepeat)) on.add (tabName (kMarimbaRepeatTab));
+    }
     if (which == 2)
         for (auto& t : kGreatTabs)
         {

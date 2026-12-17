@@ -209,7 +209,8 @@ private:
                             *swellTrem {}, *swellCancel {}, *swellVolFull {}, *greatVolFull {}, *organVolSolo {},
                             *brillianceFull {}, *pedBourdon {}, *pedStringBass {}, *pedSustOn {}, *pedSustLong {},
                             *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {},
-                            *leslieTrem {}, *leslieExt {}, *drive {};
+                            *leslieTrem {}, *leslieExt {}, *drive {}, *marimbaRepeat {},
+                            *repeatSpeed {}, *repeatSync {}, *repeatNote {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }
