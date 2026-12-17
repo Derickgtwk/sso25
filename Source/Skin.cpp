@@ -499,6 +499,13 @@ void drawSlot (yup::Graphics& g, yup::Rectangle<float> r)
 // 2026-12-17: no rail laid on top), wide-spaced serif capitals, and an emblem of our own (owner, 2026-12-17: the name is derickgtwk,
 // and the emblem is not the organ maker's crest): three organ pipes standing in a ring, with a
 // small diamond above.
+float keySlipWidth (float h, const yup::String& name)
+{
+    const auto font = serif (h * 0.64f);
+    const float spacing = 0.30f;
+    return h * 1.30f + h * 0.55f + textWidth (name.toUpperCase(), font, spacing) - spacing * font.getHeight();
+}
+
 void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name)
 {
     // gold leaf: warm, printed flat in one crisp layer (owner: it looked blurrier than the tabs)
@@ -700,15 +707,25 @@ void drawEngraved (yup::Graphics& g, const yup::String& s, yup::Rectangle<float>
     text (g, s, f, r, j, spacing, 1.0f);
 }
 
-void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r)
+void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, yup::Rectangle<float> gapInLine)
 {
     const auto f = sans (9.0f, false);
     const float tw = textWidth (s, f, 0.45f) + 4.0f;
     const float cx = r.getCenterX(), lineY = std::floor (r.getCenterY()) + 0.5f;
     g.setStrokeColor (colours::silkLine);
     g.setStrokeWidth (1.0f);
-    g.strokeLine (r.getX(), lineY, cx - tw * 0.5f - 8.0f, lineY);
-    g.strokeLine (cx + tw * 0.5f + 8.0f, lineY, r.getRight(), lineY);
+    // the rule either side of the name, broken where something else is printed on it
+    auto rule = [&g, lineY, gapInLine] (float x0, float x1)
+    {
+        if (! gapInLine.isEmpty() && gapInLine.getRight() > x0 && gapInLine.getX() < x1)
+        {
+            if (gapInLine.getX() - 8.0f > x0) g.strokeLine (x0, lineY, gapInLine.getX() - 8.0f, lineY);
+            if (gapInLine.getRight() + 8.0f < x1) g.strokeLine (gapInLine.getRight() + 8.0f, lineY, x1, lineY);
+        }
+        else g.strokeLine (x0, lineY, x1, lineY);
+    };
+    rule (r.getX(), cx - tw * 0.5f - 8.0f);
+    rule (cx + tw * 0.5f + 8.0f, r.getRight());
     g.setFillColor (colours::silk);
     text (g, s, f, r, yup::Justification::center, 0.45f, 1.0f);
     text (g, s, f, moved (r, 0.3f, 0.0f), yup::Justification::center, 0.45f, 1.0f);   // a touch heavier, crisper on the grain

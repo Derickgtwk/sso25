@@ -21,7 +21,7 @@ constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
 constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, brandH = 36, frameBottom = 12, panelGap = 8;
-constexpr float keySlipH = 22, keySlipGap = 3; // the name printed between the manuals' rows
+constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
 } // namespace dims
 
@@ -1797,7 +1797,7 @@ void LowreyAudioProcessorEditor::layout()
     const float rowH = silkH + silkGap + footH + 3 + railPadTop + stopH + railPadBottom;
     const float lowerRowH = silkH + silkGap + footH + 3 + railPadTop + rockH + railPadBottom;
     const float panelW = inner + 2 * panelPadX;
-    const float upperH = panelPadTop + 3 * rowH + 2 * rowGap + keySlipH + 2 * keySlipGap + panelPadBottom;
+    const float upperH = panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
     const float lowerH = panelPadTop + lowerRowH + panelPadBottom;
 
     baseW = (int) (panelW + 2 * frameX);
@@ -1840,12 +1840,16 @@ void LowreyAudioProcessorEditor::layout()
     presetArea = { left + fxW + colGap, y, inner - fxW - colGap, rowH };
     y += rowH + rowGap;
 
-    // the maker's name parts the upper manual's rows (Swell, effects, presets) from the lower's (Great)
-    keySlipArea = { panelUpper.getX() + 6.0f, y - rowGap * 0.5f + keySlipGap, panelUpper.getWidth() - 12.0f, keySlipH };
-    y += keySlipH + 2 * keySlipGap;
-
     const float grW = sectionWidth (great, groupGap);
     place (great, { left, y, grW, rowH }, false, false);
+    // the maker's name parts the upper manual's rows from the lower's: printed on the Great's
+    // title rule, centred in the stretch of rule right of the GREAT title (owner: no extra room)
+    {
+        const float titleRight = left + grW * 0.5f + (skin::textWidth ("GREAT", skin::sans (9.0f, false), 0.45f) + 4.0f) * 0.5f + 8.0f;
+        const float w = skin::keySlipWidth (keySlipH, "derickgtwk");
+        const float cx = (titleRight + left + grW) * 0.5f;
+        keySlipArea = { cx - w * 0.5f, y + silkH * 0.5f - keySlipH * 0.5f, w, keySlipH };
+    }
     place (vibGlide, { left + grW + colGap, y, inner - grW - colGap, rowH }, true, false);
 
     place (controls, { left, panelLower.getY() + panelPadTop, inner, lowerRowH }, false, true);
@@ -2115,7 +2119,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
 
     for (auto* s : { &swell, &effects, &great, &vibGlide, &controls })
     {
-        skin::drawSilk (g, s->silk, s->area.withHeight (dims::silkH));
+        skin::drawSilk (g, s->silk, s->area.withHeight (dims::silkH), s == &great ? keySlipArea : R());
         for (auto& grp : s->groups)
         {
             g.setFillColor (sc::silk.withAlpha (0.9f));

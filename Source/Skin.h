@@ -98,8 +98,9 @@ void drawCrtGlass (yup::Graphics&, yup::Rectangle<float>, float radius);
 void drawBeigeBezel (yup::Graphics&, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius);
 // The maker's name and emblem in gold leaf, printed on the panel between the manuals' rows.
 void drawKeySlip (yup::Graphics&, yup::Rectangle<float>, const yup::String& name);
+float keySlipWidth (float height, const yup::String& name);   // emblem + name, for a row of that height
 void drawEngraved (yup::Graphics&, const yup::String&, yup::Rectangle<float>, const yup::Font&, yup::Justification, float spacing);
-void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>);
+void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>, yup::Rectangle<float> gapInLine = {});
 // a soft shadow under a shape: the GPU renderer feathers its edge
 void softShadow (yup::Graphics&, const yup::Path& shape, float dx, float dy, float feather, float alpha);
 } // namespace skin
