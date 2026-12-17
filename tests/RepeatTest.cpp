@@ -44,7 +44,7 @@ static Run play (Settings s, int key, double holdSec, double totalSec, int block
         int len = std::min (block, total - n);
         if (n < stop) len = std::min (len, stop - n);
         e.render (r.out.data() + n, len);
-        r.gain[(size_t) n] = e.repeatGain;   // (block 1 gives every sample)
+        r.gain[(size_t) n] = e.repeatGain[Engine::repeatGroupOfKey (key)];   // (block 1 gives every sample)
         n += len;
     }
     return r;
@@ -77,7 +77,7 @@ int main (int argc, char** argv)
     for (int fast = 0; fast < 2; ++fast)
     {
         Settings s = rep; s.repeatFast = fast != 0;
-        const Run r = play (s, 33, 2.0, 2.0, 1);
+        const Run r = play (s, 31, 2.0, 2.0, 1);   // G3: on the beat
         const double want = fast ? Engine::kRepeatHzFast : Engine::kRepeatHzSlow;
         std::vector<double> opens;
         for (size_t i = 1; i < r.gain.size(); ++i)
@@ -110,6 +110,29 @@ int main (int argc, char** argv)
         CHECK (std::abs (lit - (int) (0.023 * SR)) <= 2, "lamp lit %.2f ms per strike", lit * 1000.0 / SR);
     }
 
+    // ---- the two groups of note names: on the beat and off it (half a period later)
+    {
+        const char* names[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        const int want[12] = { 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0 };   // F-G and B-C# on, G#-A# and D-E off
+        bool ok = true;
+        for (int k = 0; k < kNumKeys; ++k) ok = ok && Engine::repeatGroupOfKey (k) == want[k % 12];
+        CHECK (ok, "groups: on the beat F F# G B C C#, off the beat G# A A# D D# E, in every octave");
+        (void) names;
+        Settings s = rep; s.repeatFast = true;
+        const Run on = play (s, 5, 1.0, 1.0, 1);    // F2
+        const Run off = play (s, 2, 1.0, 1.0, 1);   // D2
+        auto firstOpen = [] (const Run& r, double from)
+        {
+            for (size_t i = (size_t) (from * SR) + 1; i < r.gain.size(); ++i)
+                if (r.gain[i - 1] < 0.5f && r.gain[i] >= 0.5f) return (double) i / SR;
+            return -1.0;
+        };
+        const double p = 1.0 / Engine::kRepeatHzFast, tOn = firstOpen (on, 0.3), tOff = firstOpen (off, 0.3);
+        double lag = std::fmod (tOff - tOn + p, p);
+        std::printf ("info: off-beat group opens %.1f ms after the on-beat one (period %.1f ms)\n", lag * 1000.0, p * 1000.0);
+        CHECK (std::fabs (lag - 0.5 * p) < 0.001, "the off-beat group strikes half a period after the on-beat group");
+    }
+
     // ---- block size does not matter
     {
         const Run a = play (rep, 28, 1.0, 1.2, 1);
@@ -126,10 +149,10 @@ int main (int argc, char** argv)
         e.noteOn (Engine::kUpper, 36);
         for (int n = 0; n < (int) (0.53 * SR); ++n) e.render (buf.data(), 1);
         Settings off = rep; off.repeatOn = false; e.setSettings (off);
-        float maxStep = 0.0f, prev = e.repeatGain;
-        for (int n = 0; n < (int) (0.2 * SR); ++n) { e.render (buf.data(), 1); maxStep = std::max (maxStep, std::fabs (e.repeatGain - prev)); prev = e.repeatGain; }
+        float maxStep = 0.0f, prev = e.repeatGain[0];
+        for (int n = 0; n < (int) (0.2 * SR); ++n) { e.render (buf.data(), 1); maxStep = std::max (maxStep, std::fabs (e.repeatGain[0] - prev)); prev = e.repeatGain[0]; }
         CHECK (maxStep < 0.01f, "tab off: the gain glides back (largest step %.4f a sample)", maxStep);
-        CHECK (e.repeatMix == 0.0f && e.repeatGain == 1.0f, "tab off: cells out of the line, gain exactly 1");
+        CHECK (e.repeatMix == 0.0f && e.repeatGain[0] == 1.0f && e.repeatGain[1] == 1.0f, "tab off: cells out of the line, gain exactly 1");
     }
 
     // ---- with the tab off nothing changes (any speed)
@@ -186,6 +209,9 @@ int main (int argc, char** argv)
         demo ("2_flute8_repeat_slow.wav", slow, melody, 0.6);
         demo ("3_flute8_repeat_fast.wav", fast, melody, 0.6);
         demo ("4_flute8_4_vibrato_repeat_fast.wav", flutes, melody, 0.6);
+        // held chords, as in "Baba O'Riley": F and C on the beat, D and E off it
+        Settings baba = rep; baba.voice[kVoiceSwellBase + 12] = 1.0f;   // Flute 8' + 4', Slow
+        demo ("5_acordes_segurados_slow.wav", baba, { { 17, 24, 29 }, { 17, 24, 26, 29 }, { 17, 24, 28, 29 }, { 15, 22, 27, 31 } }, 2.0);
     }
 
     std::printf ("%s (%d failure%s)\n", failures == 0 ? "PASSED" : "FAILED", failures, failures == 1 ? "" : "s");
