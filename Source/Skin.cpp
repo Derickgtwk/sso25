@@ -591,11 +591,51 @@ void drawCrtGlass (yup::Graphics& g, yup::Rectangle<float> r, float radius)
         g.fillRect ({ r.getX(), y0, r.getWidth(), y1 - y0 });
     }
 
-    // the bulging glass catches the room's light: a soft oval sheen in the upper left
-    g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.09f), r.getX() + r.getWidth() * 0.22f, r.getY() + r.getHeight() * 0.16f,
-                                                yup::Colors::white.withAlpha (0.0f), r.getX() + r.getWidth() * 0.50f, r.getY() + r.getHeight() * 0.16f,
+    // a thick pane of glass in front of the screen (owner asked for a strong glass look):
+    // a soft oval sheen in the upper left, where the room's light falls on it
+    const float W = r.getWidth(), H = r.getHeight(), X = r.getX(), Y = r.getY();
+    g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.10f), X + W * 0.22f, Y + H * 0.16f,
+                                                yup::Colors::white.withAlpha (0.0f), X + W * 0.50f, Y + H * 0.16f,
                                                 yup::ColorGradient::Radial));
     g.fillRect (r);
+
+    // the curved upper gloss: the window of the room mirrored on the glass, bright at the top,
+    // fading down to a curved lower edge
+    {
+        yup::Path gloss;
+        const float bottomEdge = Y + H * 0.46f, sag = H * 0.10f;
+        gloss.moveTo (X, Y);
+        gloss.lineTo (X + W, Y);
+        gloss.lineTo (X + W, bottomEdge - sag);
+        gloss.quadTo (X + W * 0.5f, bottomEdge + sag, X, bottomEdge - sag);
+        gloss.close();
+        g.setFillColorGradient (vgrad (yup::Colors::white.withAlpha (0.24f), Y, yup::Colors::white.withAlpha (0.035f), bottomEdge + sag));
+        g.fillPath (gloss);
+    }
+
+    // two slanted streaks across the pane, a wide faint one and a thin brighter one
+    auto streak = [&g, X, Y, W, H] (float x0, float width, float alpha)
+    {
+        const float lean = H * 0.55f;
+        yup::Path p;
+        p.moveTo (X + W * x0 + lean, Y);
+        p.lineTo (X + W * x0 + lean + width, Y);
+        p.lineTo (X + W * x0 + width, Y + H);
+        p.lineTo (X + W * x0, Y + H);
+        p.close();
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (alpha), X + W * x0 + lean * 0.5f, Y,
+                                                    yup::Colors::white.withAlpha (alpha * 0.25f), X + W * x0 + lean * 0.5f, Y + H));
+        g.fillPath (p);
+    };
+    streak (0.60f, std::max (6.0f, W * 0.07f), 0.10f);
+    streak (0.71f, std::max (2.0f, W * 0.018f), 0.16f);
+
+    // the cut edge of the pane: light caught along the top, a fainter refracted line at the bottom
+    g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.05f), X, Y,
+                                                yup::Colors::white.withAlpha (0.30f), X + W * 0.35f, Y));
+    g.fillRect ({ X + radius * 0.5f, Y + 0.8f, W - radius, 0.9f });
+    g.setFillColor (yup::Colors::white.withAlpha (0.08f));
+    g.fillRect ({ X + radius * 0.5f, Y + H - 1.6f, W - radius, 0.7f });
   }
 
     // the rubber-dark rim the tube sits in
@@ -605,6 +645,10 @@ void drawCrtGlass (yup::Graphics& g, yup::Rectangle<float> r, float radius)
     g.setStrokeColor (yup::Colors::white.withAlpha (0.06f));
     g.setStrokeWidth (0.8f);
     g.strokeRoundedRect (r.enlarged (1.4f), radius + 1.4f);
+    // the pane's thickness, seen as a thin lit bevel just inside the rim
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.10f));
+    g.setStrokeWidth (0.6f);
+    g.strokeRoundedRect (r.reduced (1.3f), std::max (0.5f, radius - 1.3f));
 }
 
 void drawBeigeBezel (yup::Graphics& g, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius)
