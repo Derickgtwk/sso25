@@ -34,8 +34,8 @@ Look lookFor (const TabDef& d, bool effect, bool great, bool rocker, float age)
     {
         case TabColour::Ivory:
         {
-            // the rockers are new and clean: nearly white, as on the photos of the console
-            const auto base = rocker ? sc::ivoryNew : skin::mix (sc::ivory, sc::ivoryAged, age);
+            // new and clean: nearly white, as on the photos of the console (owner, 2026-12-17)
+            const auto base = sc::ivoryNew;
             const auto ink = effect ? sc::inkEffect : ((great || rocker) ? sc::inkGreat : sc::inkSwell);
             return { base, ink, 0.45f };
         }
@@ -75,6 +75,25 @@ yup::ColorGradient band (yup::Color c, float y0, float y1)
         yup::ColorGradient::ColorStop (c.withAlpha (0.0f), 0.0f, y1, 1.0f) });
 }
 
+// a faint reflection of the room slanting across a tablet, soft on every side: a band whose
+// gradient runs across the slant, so nothing in it has a hard edge
+void slantedSheen (yup::Graphics& g, R face, float alpha)
+{
+    const float fw = face.getWidth(), fh = face.getHeight();
+    const float s = fh * 0.16f;                       // how much it rises from left to right
+    const float len = std::sqrt (fw * fw + s * s);
+    const float nx = s / len, ny = fw / len;          // across the slant
+    const float cx = face.getCenterX(), cy = face.getY() + fh * 0.47f - s * 0.5f;
+    const float half = fh * 0.13f;
+    auto pt = [&] (float k) { return yup::Point<float> (cx + nx * half * k, cy + ny * half * k); };
+    const auto p0 = pt (-1.0f), p1 = pt (1.0f), pc = pt (-0.3f);
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), p0.getX(), p0.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (alpha), pc.getX(), pc.getY(), 0.35f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), p1.getX(), p1.getY(), 1.0f) }));
+    g.fillRect (face);
+}
+
 yup::StringArray nameLines (const yup::String& name, const yup::Font& f, float spacing, float width)
 {
     yup::StringArray lines;
@@ -110,9 +129,8 @@ TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGrea
 {
     setTitle (tabName (d));
     setPaintMargin (3.0f, 3.0f, 3.0f, 6.0f); // room for the soft shadows
-    // the stop tabs have yellowed a little, each its own way; the rockers are new and clean (owner, 2026-12-17)
-    const auto seed = (yup::uint32) yup::String (d.id).hashCode();
-    age = rocker ? 0.0f : (float) (seed % 1000u) / 1000.0f * 0.4f;
+    // every tab is new and clean, none yellowed with age (owner, 2026-12-17)
+    age = 0.0f;
 }
 
 void TabButton::mouseDown (const yup::MouseEvent& e)
@@ -220,7 +238,8 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
     const float w = getWidth(), h = getHeight();
     const float r = w * 0.12f;
     const auto c = look.base;
-    const auto shade = skin::darker (c, 1.2f);
+    // pale plastic in shadow stays warm (cream), never grey
+    const auto shade = c.getLuminance() > 0.6f ? skin::mix (skin::darker (c, 0.30f), yup::Color (0xffc9bca4), 0.35f) : skin::darker (c, 1.2f);
     const R full (1.0f, 1.0f, w - 2.0f, h - 4.5f);
     const R face = skin::edges (full.getX(), full.getY() + p.dropTop, full.getRight(), full.getBottom() - p.liftBottom);
     const auto shape = tabletPath (face, r, p.insetTop, p.insetBottom);
@@ -262,6 +281,23 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
         const float bandY = face.getY() + face.getHeight() * p.bandCentre - bandH * 0.5f;
         g.setFillColorGradient (band (yup::Colors::white.withAlpha (yup::jlimit (0.0f, 1.0f, look.gloss * p.bandAlpha + p.bandAdd)), bandY, bandY + bandH));
         g.fillRect ({ face.getX(), bandY, face.getWidth(), bandH });
+
+        // polished plastic: the long rounded edges catch the light (the left more), a soft glow on
+        // the rounded top end and a faint slanted reflection of the room
+        {
+            const float x0 = face.getX(), x1 = face.getRight(), fw = face.getWidth(), fh = face.getHeight();
+            const float ew = yup::jmax (2.0f, fw * 0.06f);
+            const float a = 0.07f + 0.20f * look.gloss;
+            g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (a), x0, 0.0f, yup::Colors::white.withAlpha (0.0f), x0 + ew, 0.0f));
+            g.fillRect ({ x0, face.getY(), ew, fh });
+            g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.0f), x1 - ew, 0.0f, yup::Colors::white.withAlpha (a * 0.55f), x1, 0.0f));
+            g.fillRect ({ x1 - ew, face.getY(), ew, fh });
+            const float capH = yup::jmax (4.0f, fh * 0.08f);
+            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha ((0.08f + 0.18f * look.gloss) * p.topEdge), face.getY(),
+                                                 yup::Colors::white.withAlpha (0.0f), face.getY() + capH));
+            g.fillRect ({ x0, face.getY(), fw, capH });
+            slantedSheen (g, face, 0.015f + 0.045f * look.gloss);
+        }
 
         // the curled lower end: a thin glint, then the edge turning away
         const float ly = face.getBottom() - yup::jmax (2.5f, face.getHeight() * 0.03f);
@@ -352,20 +388,9 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         g.setFillColorGradient (band (yup::Colors::white.withAlpha (gl * 0.09f + 0.02f), bandC - bandH * 0.5f, bandC + bandH * 0.5f));
         g.fillRect ({ x0, bandC - bandH * 0.5f, fw, bandH });
 
-        // polished plastic mirrors the room: a faint slanted reflection across the face, brighter
-        // on the left (towards the light), gone before the right edge
-        {
-            const float s = fh * 0.16f;
-            yup::Path refl;
-            refl.moveTo (x0, y0 + fh * 0.36f);
-            refl.lineTo (x1, y0 + fh * 0.36f - s);
-            refl.lineTo (x1, y0 + fh * 0.58f - s);
-            refl.lineTo (x0, y0 + fh * 0.58f);
-            refl.close();
-            const float a = 0.02f + 0.06f * gl;
-            g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (a), x0, 0.0f, yup::Colors::white.withAlpha (0.0f), x1, 0.0f));
-            g.fillPath (refl);
-        }
+        // polished plastic mirrors the room: a faint slanted reflection across the face, soft on
+        // every side (no hard glassy edge, owner 2026-12-17)
+        slantedSheen (g, face, 0.02f + 0.05f * gl);
 
         // the pivot: the two planes meet at a very slight angle, only a faint line of light
         // where the half that stands out begins
@@ -375,8 +400,7 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
             g.fillRect ({ x0, ua >= la ? mid : mid - 1.2f, fw, 1.2f });
         }
 
-        // the rounded long edges of the moulding catch the light on both sides, the left more,
-        // with a fine sharp line of light right on the left edge
+        // the rounded long edges of the moulding catch the light on both sides, the left more
         {
             const float ew = yup::jmax (2.0f, fw * 0.06f);
             const float a = 0.08f + 0.22f * gl;
@@ -384,23 +408,17 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
             g.fillRect ({ x0, y0, ew, fh });
             g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.0f), x1 - ew, 0.0f, yup::Colors::white.withAlpha (a * 0.55f), x1, 0.0f));
             g.fillRect ({ x1 - ew, y0, ew, fh });
-            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.10f + 0.28f * gl), y0, yup::Colors::white.withAlpha (0.04f + 0.10f * gl), y1));
-            g.fillRect ({ x0 + 1.0f, y0 + r, 0.9f, fh - 2.0f * r });
         }
 
         // the rounded top end, a curved strip facing the ceiling: on the photos of the console it
-        // is the brightest part of every rocker, with a crisp line where it meets the flat face.
-        // Bigger and brighter when the upper end stands out.
+        // is the brightest part of every rocker. A soft glow that melts into the face, no hard
+        // line. Bigger and brighter when the upper end stands out.
         {
             const float out = 0.5f + 0.5f * la;
-            const float capH = yup::jmax (3.0f, fh * 0.075f) * (0.6f + 0.4f * la);
-            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha ((0.12f + 0.24f * gl) * out), y0,
-                                                 yup::Colors::white.withAlpha ((0.03f + 0.05f * gl) * out), y0 + capH));
+            const float capH = yup::jmax (4.0f, fh * 0.11f) * (0.6f + 0.4f * la);
+            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha ((0.10f + 0.20f * gl) * out), y0,
+                                                 yup::Colors::white.withAlpha (0.0f), y0 + capH));
             g.fillRect ({ x0, y0, fw, capH });
-            g.setFillColor (yup::Colors::white.withAlpha ((0.18f + 0.42f * gl) * out));
-            g.fillRect ({ x0 + 1.5f, y0 + capH - 0.9f, fw - 3.0f, 0.9f });
-            g.setFillColor (yup::Colors::black.withAlpha (pale ? 0.07f : 0.22f));
-            g.fillRect ({ x0, y0 + capH, fw, 0.8f });
         }
 
         // the rounded lower end turns down and away from the light: a thin glint where it turns,
@@ -409,8 +427,8 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
             const float out = 0.45f + 0.55f * ua;
             const float capB = yup::jmax (2.5f, fh * 0.06f) * (0.55f + 0.45f * ua);
             const float ly = y1 - capB;
-            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 3.0f, yup::Colors::white.withAlpha ((0.10f + 0.32f * gl) * out), ly));
-            g.fillRect ({ x0, ly - 3.0f, fw, 3.0f });
+            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 5.0f, yup::Colors::white.withAlpha ((0.06f + 0.16f * gl) * out), ly));
+            g.fillRect ({ x0, ly - 5.0f, fw, 5.0f });
             const auto a = pale ? skin::darker (c, 0.18f) : skin::darker (c, 0.45f);
             const auto b = pale ? skin::darker (c, 0.40f) : skin::darker (c, 0.95f);
             g.setFillColorGradient (skin::vgrad (a.withAlpha (0.9f * out), ly + 0.3f, b.withAlpha (0.95f * out), y1));
