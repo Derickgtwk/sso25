@@ -77,11 +77,12 @@ yup_add_embedded_binary_resources (sso25_assets
     OUT_DIR assets
     HEADER BinaryData.h
     NAMESPACE BinaryData
-    RESOURCE_NAMES LiberationSansBold LiberationSansRegular LiberationMonoRegular
+    RESOURCE_NAMES LiberationSansBold LiberationSansRegular LiberationMonoRegular LiberationSerifRegular
     RESOURCES
         ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationSans-Bold.ttf
         ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationSans-Regular.ttf
-        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationMono-Regular.ttf)
+        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationMono-Regular.ttf
+        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationSerif-Regular.ttf)
 
 yup_audio_plugin (
     TARGET_NAME ${target_name}

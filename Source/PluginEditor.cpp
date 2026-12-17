@@ -20,7 +20,8 @@ constexpr float stopW = 46, stopH = 108, rockW = 46, rockH = 86;
 constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
 constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
-constexpr float frameX = 14, frameTop = 5, brandH = 36, frameBottom = 12, panelGap = 8;
+constexpr float frameX = 14, frameTop = 5, brandH = 36, frameBottom = 12, panelGap = 38;
+constexpr float keySlipH = 24; // the black rail with the name between the two panels
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
 } // namespace dims
 
@@ -2009,6 +2010,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     const auto* metal = haveTextures ? &metalImage : nullptr;
     skin::drawPanel (g, panelUpper, metal, all);
     skin::drawPanel (g, panelLower, metal, all);
+    skin::drawKeySlip (g, { panelUpper.getX() + 2.0f, panelUpper.getBottom() + (dims::panelGap - dims::keySlipH) * 0.5f, panelUpper.getWidth() - 4.0f, dims::keySlipH }, "derickgtwk");
 
     for (auto* s : { &swell, &effects, &great, &vibGlide, &controls })
     {
