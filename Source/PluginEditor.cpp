@@ -2116,7 +2116,7 @@ void LowreyAudioProcessorEditor::paintVu (yup::Graphics& g, const VuMeter& m)
 void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
 {
     // an old computer's screen in its beige case (owner's photo, 2026-12-17): flat glass sunk in
-    // the plastic, glowing orange (gas plasma) or green (phosphor), the top line in inverse video
+    // the plastic, glowing orange (gas plasma) or green (phosphor), the top line in inverse video (lit bar, dark letters)
     const auto outer = R (0.5f, 0.5f, lcdArea.getWidth() + 5.0f, lcdArea.getHeight() + 5.0f);
     const auto r = outer.reduced (9.0f, 7.5f);
     constexpr float tubeRadius = 3.0f;
@@ -2157,29 +2157,34 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
             auto row = text.removeFromTop (lineH);
             if (i == 0)
             {
+                // inverse video, as the title bar of those screens: the whole bar glows,
+                // the letters are the dark glass showing through
+                const R bar (r.getX() + 3.0f, row.getY() + 0.5f, r.getWidth() - 6.0f, row.getHeight() - 1.5f);
+                g.setFillColor (sc::lcd.withAlpha (0.10f));
+                g.fillRoundedRect (bar.enlarged (2.0f), 2.0f);
+                g.setFillColor (sc::lcd.withAlpha (0.20f));
+                g.fillRoundedRect (bar.enlarged (0.9f), 1.5f);
+                g.setFillColor (sc::lcd);
+                g.fillRoundedRect (bar, 1.0f);
+                const auto ink = sc::lcdBg;
                 if (lastLcd.size() > 5 && lastLcd[5].isNotEmpty())
                 {
                     const auto small = skin::mono (9.5f);
                     const float w = skin::textWidth (lastLcd[5], small) + 4.0f;
-                    g.setFillColor (sc::lcdDim);
+                    g.setFillColor (ink.withAlpha (0.72f));
                     skin::text (g, lastLcd[5], small, row.removeFromRight (w), yup::Justification::centerRight, 0.0f, 1.0f);
                     row.removeFromRight (8.0f);
                 }
                 const auto head = clipped (lastLcd[0], row.getWidth() - 10.0f);
-                glowLine (head, row);
-                // the blinking block cursor after the first line
+                g.setFillColor (ink);
+                skin::text (g, head, font, row, L, 0.0f, 1.0f);
+                // the blinking block cursor, dark on the lit bar
                 if (cursorOn)
                 {
                     const float cx = row.getX() + skin::textWidth (head, font) + 5.0f;
-                    const R block (cx, row.getCenterY() - 6.0f, 7.0f, 11.0f);
-                    g.setFillColor (sc::lcd.withAlpha (0.2f));
-                    g.fillRect (block.enlarged (1.2f));
-                    g.setFillColor (sc::lcd);
-                    g.fillRect (block);
+                    g.setFillColor (ink);
+                    g.fillRect (R (cx, row.getCenterY() - 5.5f, 7.0f, 11.0f));
                 }
-                // a ruled line under it, as the screens of those years framed their title bar
-                g.setFillColor (sc::lcd.withAlpha (0.55f));
-                g.fillRect ({ r.getX() + 4.0f, row.getBottom() - 1.0f, r.getWidth() - 8.0f, 1.0f });
                 continue;
             }
             g.setFillColor (sc::lcdDim);
