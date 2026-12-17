@@ -639,8 +639,86 @@ void Piston::mouseUp (const yup::MouseEvent&)
     repaint();
 }
 
+// A small round button sunk in the metal, as the preset selectors of 70s/80s home organs:
+// satin metal ring, flat black glossy plastic, a small printed arrow. Discreet, no dome.
+void Piston::paintRound (yup::Graphics& g)
+{
+    const auto bounds = getLocalBounds();
+    const float d = yup::jmin (bounds.getWidth(), bounds.getHeight()) - 10.0f;
+    const float rad = d * 0.5f;
+    const auto c = bounds.getCenter();
+    auto circle = [] (yup::Point<float> p, float r) { return R (p.getX() - r, p.getY() - r, r * 2.0f, r * 2.0f); };
+    const bool pressed = down;
+
+    // the hole in the panel: dark, with the lower lip catching light
+    g.setFillColor (yup::Colors::black);
+    g.fillEllipse (circle (c, rad + 2.6f));
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.10f));
+    g.setStrokeWidth (0.8f);
+    {
+        yup::Path lip;
+        lip.addCenteredArc (c, rad + 3.0f, rad + 3.0f, 0.0f, yup::MathConstants<float>::pi * 0.15f, yup::MathConstants<float>::pi * 0.85f, true);
+        g.strokePath (lip);
+    }
+
+    // the satin metal ring the button rides in
+    g.setStrokeColorGradient (skin::vgrad (yup::Color (0xff8d8a84), c.getY() - rad, yup::Color (0xff2c2b29), c.getY() + rad));
+    g.setStrokeWidth (1.4f);
+    g.strokeEllipse (circle (c, rad + 1.5f));
+
+    // the button: flat black plastic, sitting lower when pressed
+    const auto bc = pressed ? c.translated (0.0f, 0.8f) : c;
+    const float br = pressed ? rad - 0.3f : rad;
+    const auto face = circle (bc, br);
+    yup::Path shape;
+    shape.addEllipse (face);
+    if (! pressed) skin::softShadow (g, shape, 0.0f, 1.4f, 1.2f, 0.7f);
+    const auto col = sc::black;
+    g.setFillColorGradient (skin::vgrad (skin::brighter (col, 0.10f), face.getY(), skin::darker (col, 0.15f), face.getBottom()));
+    g.fillPath (shape);
+    {
+        auto saved = g.saveState();
+        g.setClipPath (shape);
+        if (pressed)
+        {
+            g.setFillColor (yup::Colors::black.withAlpha (0.25f));
+            g.fillRect (face);
+        }
+        // soft reflection across the upper part (flat glossy plastic, no hard edge)
+        const float y0 = face.getY(), y1 = face.getY() + face.getHeight() * 0.55f;
+        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (pressed ? 0.05f : 0.13f), y0, yup::Colors::white.withAlpha (0.0f), y1));
+        g.fillRect ({ face.getX(), y0, face.getWidth(), y1 - y0 });
+        // light caught by the lower rim
+        g.setStrokeColor (yup::Colors::white.withAlpha (pressed ? 0.08f : 0.18f));
+        g.setStrokeWidth (0.9f);
+        yup::Path rim;
+        rim.addCenteredArc (bc, br - 0.6f, br - 0.6f, 0.0f, yup::MathConstants<float>::pi * 0.22f, yup::MathConstants<float>::pi * 0.78f, true);
+        g.strokePath (rim);
+    }
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.8f));
+    g.setStrokeWidth (0.6f);
+    g.strokePath (shape);
+    if (hover && ! pressed)
+    {
+        g.setFillColor (yup::Colors::white.withAlpha (0.06f));
+        g.fillPath (shape);
+    }
+
+    // the printed arrow, small and pale
+    const yup::yup_wchar right = 0x25b6;
+    const bool isRight = text.containsChar (right);
+    const float t = br * 0.42f, cx = bc.getX() + (isRight ? 0.6f : -0.6f), cy = bc.getY();
+    yup::Path a;
+    if (isRight) { a.moveTo (cx - t * 0.6f, cy - t * 0.8f); a.lineTo (cx + t * 0.75f, cy); a.lineTo (cx - t * 0.6f, cy + t * 0.8f); }
+    else         { a.moveTo (cx + t * 0.6f, cy - t * 0.8f); a.lineTo (cx - t * 0.75f, cy); a.lineTo (cx + t * 0.6f, cy + t * 0.8f); }
+    a.close();
+    g.setFillColor (sc::inkLight.withAlpha (0.85f));
+    g.fillPath (a);
+}
+
 void Piston::paint (yup::Graphics& g)
 {
+    if (round) { paintRound (g); return; }
     auto b = getLocalBounds().reduced (2.0f);
     b = b.withHeight (b.getHeight() - 2.0f);
     const bool pressed = down;
@@ -952,6 +1030,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         return [this, &c, text] (bool in) { hoverChanged (&c, text, in); };
     };
 
+    prevButton.round = nextButton.round = true;
     prevButton.onPress   = [this] { stepPreset (-1); };
     nextButton.onPress   = [this] { stepPreset (1); };
     browseButton.onPress = [this] { showPresetMenu (true); };
