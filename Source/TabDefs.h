@@ -61,6 +61,13 @@ inline constexpr TabDef kEffectTabs[] = {
     { "fx_chimes",      "Chimes",        "", "", "", C::Ivory, "C Effects Sust. L" },
 };
 
+// Marimba Repeat (owner, 2026-12-17): not on the Festival; the repeat of the Lowrey T2 (Dwg. 4A/4B,
+// see Engine::tickRepeat). One stop tab at the end of the effect voices, with two levels of descent like
+// Accomp 8': half way Slow, all the way Fast, up Off. Its parameter comes after every other one, so
+// saved projects and presets open as they were (with it Off).
+inline constexpr const char* kParamMarimbaRepeat = "marimba_repeat";
+inline constexpr TabDef kMarimbaRepeatTab = { kParamMarimbaRepeat, "Marimba Repeat", "", "Slow", "Fast", C::Ivory, "" };
+
 // ---------------------------------------------------------------- Great (lower manual), 14 tabs
 // The first one, Accomp 8', is a three-state choice (Off / Soft / Med.); the rest are on/off.
 inline constexpr TabDef kGreatTabs[] = {
@@ -158,6 +165,8 @@ constexpr bool sameId (const char* a, const char* b) noexcept
 
 // Accomp 8': Off / Soft / Med.
 constexpr bool isAccompTab (const char* id) noexcept { return sameId (id, "gr_accomp8"); }
+// stop tabs with two levels of descent (Off / half way / all the way): Accomp 8' and Marimba Repeat
+constexpr bool isLevelTab (const char* id) noexcept { return isAccompTab (id) || sameId (id, kParamMarimbaRepeat); }
 
 // The Pedal Volume tabs: the level each one sets (0 Soft, 1 Med., 2 Full), or -1 for any other tab.
 constexpr int pedalLevelOfTab (const char* id) noexcept

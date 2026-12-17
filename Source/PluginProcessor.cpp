@@ -146,6 +146,8 @@ void LowreyAudioProcessor::addParameters()
     // so a project or preset saved with Internal (0) or External (1) opens as it was)
     add (choice (kParamLeslieExt, "Leslie (Internal/External/Line)", { kLeslieTabs[1].up, kLeslieTabs[1].dn, kLeslieLineLabel }, 1), "Leslie");
     add (plain (kParamDrive, "Power Amp Drive (dB)", 0.0f, 24.0f, 0.0f), "Global");
+    // added 2026-12-17, after every older parameter
+    add (choice (kParamMarimbaRepeat, "Effect Marimba Repeat", { "Off", "Slow", "Fast" }, 0), "Special Effects");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -202,6 +204,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pedLevel = P (kParamPedLevel);      ap.glide = P (kParamGlide);           ap.expression = P (kParamExpression);
     ap.master = P (kParamMaster);          ap.tune = P (kParamTune);             ap.midiLayout = P (kParamMidiLayout);
     ap.leslieTrem = P (kParamLeslieTrem); ap.leslieExt = P (kParamLeslieExt); ap.drive = P (kParamDrive);
+    ap.marimbaRepeat = P (kParamMarimbaRepeat);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -291,6 +294,9 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.tuneCents = val (ap.tune);
     s.master = val (ap.master);
     s.driveDb = val (ap.drive);
+    const int repeat = (int) std::lround (val (ap.marimbaRepeat));   // Off / Slow / Fast
+    s.repeatOn = repeat > 0;
+    s.repeatFast = repeat == 2;
 }
 
 // ------------------------------------------------------------------------- MIDI learn
@@ -581,6 +587,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto& t : kRockerTabs) if (pedalLevelOfTab (t.id) < 0) a.add (t.id);
         a.add (kParamPedLevel);
         for (auto& t : kLeslieTabs) a.add (t.id);
+        a.add (kParamMarimbaRepeat);
         return a;
     }();
     return ids;

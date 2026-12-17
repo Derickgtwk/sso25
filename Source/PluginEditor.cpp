@@ -124,14 +124,14 @@ void TabButton::mouseDown (const yup::MouseEvent& e)
 
 // Resting positions. Stop tablets: -1 level (off); 2 on: tipped down, the lower end swings in
 // while the top stays put; 0 upper end in, 1 lower end in (two-word tabs, which rock about the
-// middle). Rockers: 0 upper end in, 1 lower end in. Accomp 8' tips down from its top hinge like
-// the other stop tabs, in two steps: 3 half way (Soft), 4 all the way (Med.).
+// middle). Rockers: 0 upper end in, 1 lower end in. Accomp 8' (and Marimba Repeat) tips down from
+// its top hinge like the other stop tabs, in two steps: 3 half way (Soft / Slow), 4 all the way (Med. / Fast).
 int TabButton::modeForState (int state) const
 {
     if (rocker && threeWay) return yup::jlimit (0, 2, state);
     if (rocker) return state > 0 ? 1 : 0;
     const bool two = *def.up != 0;
-    if (isAccompTab (def.id)) return state == 0 ? -1 : (state == 1 ? 3 : 4);
+    if (isLevelTab (def.id)) return state == 0 ? -1 : (state == 1 ? 3 : 4);
     if (two) return state > 0 ? 1 : 0;
     return state > 0 ? 2 : -1;
 }
@@ -1456,7 +1456,7 @@ void LowreyAudioProcessorEditor::buildTabs()
         t->paramID = pedalLevel >= 0 ? yup::String (kParamPedLevel) : id;
         t->onMenu = [this, raw] { showParamMenu (raw->paramID, *raw); };
 
-        if (isAccompTab (d.id))
+        if (isLevelTab (d.id))
         {
             t->getState = [this, id] { return (int) std::lround (proc.getPlain (id)); };
             // Two levels of descent (owner, 2026-12-09): half way down Soft, all the way down Med.,
@@ -1480,8 +1480,13 @@ void LowreyAudioProcessorEditor::buildTabs()
                 if ((int) std::lround (proc.getPlain (id)) != to) proc.setPlain (id, (float) to);
             };
             t->onRelease = [from] { *from = -1; };
-            t->hint = "Accomp 8': two levels down. Half way Soft, all the way Med., up Off. "
-                      "Click to go one level down (from Med. back to Off) or drag the tab down or up.";
+            if (isAccompTab (d.id))
+                t->hint = "Accomp 8': two levels down. Half way Soft, all the way Med., up Off. "
+                          "Click to go one level down (from Med. back to Off) or drag the tab down or up.";
+            else
+                t->hint = "Marimba Repeat (from the Lowrey T2, not on the Festival): cuts everything the Swell plays "
+                          "into repeated strikes, like mallets. Half way down Slow (5 a second), all the way Fast (10), "
+                          "up Off. Try it with Flute 8' or Flute 8' + 4'. Click to go one level down or drag the tab.";
         }
         else if (pedalLevel >= 0)
         {
@@ -1593,6 +1598,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     effects.silk = "SPECIAL EFFECTS";
     effects.groups = { group ("SUSTAIN / ATTACK", kEffectTabs, 0, kNumEffectSwitches, false, true, false),
                        group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false) };
+    // Marimba Repeat (an addition, 2026-12-17) at the end of the effect voices
+    effects.groups.back().tabs.push_back (add (kMarimbaRepeatTab, false, true, false));
     great.silk = "GREAT";
     great.groups = { group ("8'", kGreatTabs, 0, 11, false, false, true), group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true) };
     vibGlide.silk = "VIBRATO - GLIDE";
@@ -1730,7 +1737,12 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
     auto isOn = [this] (const char* id) { return proc.getPlain (id) > 0.5f; };
 
     if (which == 0) for (auto& t : kSwellTabs) { if (isOn (t.id)) on.add (tabName (t)); }
-    if (which == 1) for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? tabName (t) + " " + t.dn : tabName (t)); }
+    if (which == 1)
+    {
+        for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? tabName (t) + " " + t.dn : tabName (t)); }
+        const int r = (int) std::lround (proc.getPlain (kParamMarimbaRepeat));
+        if (r > 0) on.add (tabName (kMarimbaRepeatTab) + " " + (r == 1 ? kMarimbaRepeatTab.up : kMarimbaRepeatTab.dn));
+    }
     if (which == 2)
         for (auto& t : kGreatTabs)
         {
