@@ -501,8 +501,8 @@ void drawSlot (yup::Graphics& g, yup::Rectangle<float> r)
 // small diamond above.
 void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name)
 {
-    // gold leaf: warm, a little brighter at the top of the letters, a dark hairline under them
-    const auto gold = yup::Color (0xffc8a059), goldLight = yup::Color (0xffe6c77f);
+    // gold leaf: warm, printed flat in one crisp layer (owner: it looked blurrier than the tabs)
+    const auto gold = yup::Color (0xffdcb468), goldLight = yup::Color (0xfff0d48c);
     const float h = r.getHeight();
     const auto font = serif (h * 0.64f);
     const float spacing = 0.30f;
@@ -519,7 +519,7 @@ void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& 
     // through the ring's gap. Drawn as bevelled gold bars, printed on the metal like the name.
     {
         const float cx = x0 + em * 0.5f, rad = em * 0.48f;
-        const float sw = yup::jmax (0.7f, rad * 0.085f);
+        const float sw = yup::jmax (0.8f, rad * 0.10f);
         auto P = [cx, cy, rad] (float x, float y) { return yup::Point<float> (cx + x * rad, cy + y * rad); };
         yup::Path mark;
         auto line = [&mark, &P] (std::initializer_list<std::pair<float, float>> pts)
@@ -546,17 +546,12 @@ void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& 
 
         auto drawGold = [&g, gold, goldLight, cy, rad] (const yup::Path& path, float w)
         {
-            g.setStrokeColor (yup::Colors::black.withAlpha (0.65f));            // its shadow on the metal
             g.setStrokeWidth (w);
-            g.strokePath (path.transformed (yup::AffineTransform::translation (0.0f, 0.7f)));
             g.setStrokeColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
                 yup::ColorGradient::ColorStop (goldLight, 0.0f, cy - rad, 0.0f),
                 yup::ColorGradient::ColorStop (gold, 0.0f, cy + rad * 0.2f, 0.6f),
                 yup::ColorGradient::ColorStop (darker (gold, 0.35f), 0.0f, cy + rad, 1.0f) }));
-            g.strokePath (path);
-            g.setStrokeColor (yup::Color (0xfff6e2a8).withAlpha (0.35f));        // the bevel's lit upper edge
-            g.setStrokeWidth (w * 0.30f);
-            g.strokePath (path.transformed (yup::AffineTransform::translation (0.0f, -w * 0.28f)));
+            g.strokePath (path);   // one crisp layer, printed flat like the panel's lettering
         };
         drawGold (ring, sw * 0.75f);
         drawGold (mark, sw);
@@ -564,10 +559,10 @@ void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& 
 
     // the name
     const yup::Rectangle<float> tr (x0 + em + gap, cy - h * 0.40f, tw + spacing * font.getHeight() + 2.0f, h * 0.80f);
-    g.setFillColor (yup::Colors::black.withAlpha (0.7f));
-    text (g, word, font, moved (tr, 0.0f, 0.7f), yup::Justification::centerLeft, spacing, 1.0f);
+    // a touch heavier (drawn twice, a hair apart) so the thin serif stays crisp on the grain
     g.setFillColor (gold);
     text (g, word, font, tr, yup::Justification::centerLeft, spacing, 1.0f);
+    text (g, word, font, moved (tr, 0.35f, 0.0f), yup::Justification::centerLeft, spacing, 1.0f);
 }
 
 void drawCrtScreen (yup::Graphics& g, yup::Rectangle<float> r, float radius)
@@ -716,5 +711,6 @@ void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r)
     g.strokeLine (cx + tw * 0.5f + 8.0f, lineY, r.getRight(), lineY);
     g.setFillColor (colours::silk);
     text (g, s, f, r, yup::Justification::center, 0.45f, 1.0f);
+    text (g, s, f, moved (r, 0.3f, 0.0f), yup::Justification::center, 0.45f, 1.0f);   // a touch heavier, crisper on the grain
 }
 } // namespace skin
