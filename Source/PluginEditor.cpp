@@ -1484,7 +1484,7 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = "Accomp 8': two levels down. Half way Soft, all the way Med., up Off. "
                           "Click to go one level down (from Med. back to Off) or drag the tab down or up.";
             else
-                t->hint = "Marimba Repeat (as on later Lowreys, not on the Festival): the Swell's notes repeat like mallets, "
+                t->hint = "Marimba Repeat (as on the Lowrey GAK25H, not on the Festival): the Swell's notes repeat like mallets, "
                           "F F# G and B C C# on the beat, G# A A# and D D# E off it. Half way down Slow, all the way Fast, "
                           "up Off. Hold a chord with Flute 8' + 4'. Click to go one level down or drag the tab.";
         }

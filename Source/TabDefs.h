@@ -61,8 +61,8 @@ inline constexpr TabDef kEffectTabs[] = {
     { "fx_chimes",      "Chimes",        "", "", "", C::Ivory, "C Effects Sust. L" },
 };
 
-// Marimba Repeat (owner, 2026-12-17): not on the Festival; later Lowreys' marimba repeat (note names
-// on and off the beat) built with the T2 repeat parts (see Engine::tickRepeat). One stop tab at the end of the effect voices, with two levels of descent like
+// Marimba Repeat (owner, 2026-12-17): not on the Festival; the Lowrey GAK25H's (service manual Dwg. 1:
+// two alternating keying pulses, note names on and off the beat; see Engine::tickRepeat). One stop tab at the end of the effect voices, with two levels of descent like
 // Accomp 8': half way Slow, all the way Fast, up Off. Its parameter comes after every other one, so
 // saved projects and presets open as they were (with it Off).
 inline constexpr const char* kParamMarimbaRepeat = "marimba_repeat";

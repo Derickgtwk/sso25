@@ -16,9 +16,9 @@
 //        v
 //   volume tabs -> manuals' pre-amp (12AX7, Drive) + pedal -> Brilliance -> expression shoe (with bass boost) -> power amp
 //
-//   Marimba Repeat (not on the Festival; later Lowreys such as the Berkshire Deluxe, with the parts
-//   of the Lowrey T2 repeat, Dwg. 4A/4B): the upper manual's notes are cut into repeated strikes,
-//   half of the note names on the beat and the other half off it (see tickRepeat).
+//   Marimba Repeat (not on the Festival; the Lowrey GAK25H's, service manual Dwg. 1): the upper
+//   manual's keys are keyed by two alternating pulse trains, every other group of three note
+//   names on each, so half the notes strike on the beat and the others off it (see tickRepeat).
 //
 //   Pedal: monophonic, lowest note priority, drive taken from the generator and counted
 //   down by its own dividers (V81..V83), 150 cycle filter.
@@ -169,8 +169,8 @@ public:
         cGlideDown[0] = tauCoef (0.0035, sr); cGlideUp[0] = tauCoef (0.012, sr);
         cGlideAuto    = (float) std::exp (-1.0 / (0.345 * sr));
         cGlideSoft    = tauCoef (kGlideSoftTau, sr);
-        cLdrLit  = tauCoef (kLdrLitTau, sr);
-        cLdrDark = (float) std::exp (-1.0 / (kLdrDarkTau * sr));
+        cRepeatRise = tauCoef (kRepeatRiseTau, sr);
+        cRepeatFall = (float) std::exp (-1.0 / (kRepeatFallTau * sr));
         cPedAtk    = tauCoef (0.004, sr);
         cPedRel    = tauCoef (0.025, sr);
         updateSustainCoefs();
@@ -186,7 +186,7 @@ public:
         std::memset (envUpper, 0, sizeof (envUpper));
         std::memset (envLower, 0, sizeof (envLower));
         repeatTime = 0.0; repeatMix = 0.0f;
-        for (int c = 0; c < 2; ++c) { ldrG[c] = kLdrGDark; repeatGain[c] = 1.0f; }
+        for (int c = 0; c < 2; ++c) { repeatKey[c] = 0.0f; repeatGain[c] = 1.0f; }
         for (auto& p : point) p = FiringPoint {};
         for (auto& a : pointAmp) a = 0.0f;
         supplyV = bussV = 1.0f; barV[0] = barV[1] = 1.0f; attackGrid = 0.0f;
@@ -768,39 +768,40 @@ private:
     }
 
     // ---------------- Marimba Repeat
-    // Not on the Festival: the owner asked for it (2026-12-17), and pointed out that a marimba repeat
-    // is not a percussion: it strikes some notes on the beat and the others off it. Lowrey's own
-    // Marimba Repeat (Berkshire Deluxe TBO-1, the "Baba O'Riley" organ) as players describe it: the note
-    // names come in groups of three, F-F#-G and B-C-C# repeat on the beat, G#-A-A# and D-D#-E off the
-    // beat, in every octave (thewho.net, Lowrey Berkshire Deluxe page). No schematic of that organ is
-    // at hand, so the strike itself is built from the repeat of the Lowrey T2 (service manual Dwg. 4A,
-    // Repeat-Percussion P.C. board, and Dwg. 4B), with a second lamp and cells for the off-beat group:
-    //  - Q13/Q14, an astable multivibrator on +10 V. Q13's base returns through R16 100K, so after each
-    //    flip it stays off for 0.69 x 100K x .33 (C7) = 23 ms; Q14's through R14 68K plus the 1M REPEAT
-    //    SPEED pot into .56 (C6): 0.69 x (68K .. 1.07M) x .56 = 26 .. 413 ms. One strike every
-    //    49 .. 436 ms: 2.3 .. 20 strikes a second.
-    //  - Q12 (neon driver, R7 56K, with C3 1 MFD + R5 3.9K for a fast edge) conducts while Q13 is off
-    //    and pulls the neon lamp (from +100 V, R4 10K) on: the lamp flashes for those 23 ms, whatever
-    //    the speed. The speed pot only sets the dark time between flashes.
-    //  - The lamp lights LDRs (P-2971) in series with the tone (39K/68K or 27K/27K after them). Lit, a
-    //    cell is a few K and the tone passes; dark, it is megohms and the tone is shut.
-    // So every strike opens in a few ms (the cell's light response), stays open while the cell is
-    // still low against its 13.5K load and closes as the cell darkens, like a mallet. The clock runs
-    // free while the tab is on (no key starts it); the off-beat lamp flashes half a period after the
-    // on-beat one. Slow and Fast are two settings of the T2's speed pot. The LDR times are not printed
-    // (P-2971): kLdrLitTau / kLdrDarkTau are estimates for a CdS cell (open above -6 dB for about 62 ms
-    // of each strike). Every upper footage and both keying systems of the Swell go through it.
+    // Not on the Festival: the owner asked for it (2026-12-17) and pointed out that a marimba repeat is
+    // not a percussion: some notes strike on the beat and the others off it. Taken from the Lowrey
+    // GAK25H service manual (owner's link, Internet Archive "LowreyGAK25HServiceManual"), Dwg. 1
+    // "Tone generators, repeat & diode keying", text p. 4 and troubleshooting p. 11:
+    //  - Q13/Q14 REPEAT MULTIVIBRATOR, symmetric: 3.3K collectors, 1 MFD cross-coupling, each base
+    //    through 68K + the 100K Repeat Speed Adj. VR3 (a dual trimmer): each half lasts
+    //    0.69 x (68K .. 168K) x 1 MFD = 47 .. 116 ms. The two halves give "alternate negative pulses":
+    //    each pulse train repeats every 94 .. 232 ms (4.3 .. 10.6 strikes a second), the second one
+    //    half a period after the first. The Repeat Speed Control VR4 (500 ohm rheostat, 220 ohm) feeds it.
+    //  - Q15/Q16 PULSE SHAPERS: each held on through 1M, kicked off through .068 by its multivibrator
+    //    side: a pulse of 0.69 x 1M x .068 = 47 ms, whatever the speed; the collector (22K) rises into
+    //    .12 MFD: 22K x .12 = 2.6 ms.
+    //  - Q17/Q18 PULSE DRIVERS, Q19/Q20 PULSE KEYERS: the pulse switches the +22 V keying voltage onto
+    //    Pulse #1 / Pulse #2, which feed the Upper Manual D.C. keyswitches (the Marimba Repeat tab puts
+    //    them there instead of the steady supply). After the pulse, the 500 MFD behind D2/D3 holds the
+    //    line and runs down into the 100 ohm 15 W load: 500 MFD x 100 = 50 ms. That fall is the mallet.
+    //  - Each bus keys every other group of three notes ("every other group of 3 notes is dead or weak
+    //    on upper keyboard" when Q13 or Q14 fails; the keyswitch busses split F F# G / G# A A#), as
+    //    players describe it: F F# G and B C C# on one beat, G# A A# and D D# E on the other.
+    // The multivibrator runs free while the tab is on (no key restarts it; that is the separate
+    // percussion repeat). Slow and Fast are two settings within its 4.3 .. 10.6 range. The keying gain
+    // is taken as proportional to the line voltage. Every upper footage and both keying systems of the
+    // Swell go through it (the GAK has no neon firing system); the Great and the pedal never do.
     void tickRepeat (double period) noexcept
     {
-        // the tab moves the tone from the bypass to the cells (and back) over a few ms: no click
+        // the tab moves the keyswitches from the steady supply to the pulse lines over a few ms: no click
         repeatMix = flushTail (repeatMix + ((settings.repeatOn ? 1.0f : 0.0f) - repeatMix) * cSmooth);
-        bool lit[2] { false, false };
+        bool pulse[2] { false, false };
         if (settings.repeatOn)
         {
-            // the on-beat lamp flashes first, as soon as the tab is on
-            const double half = 0.5 * period;
-            lit[0] = repeatTime < kRepeatFlash;
-            lit[1] = repeatTime >= half && repeatTime < half + kRepeatFlash;
+            // Pulse #1 first, as soon as the tab is on; Pulse #2 half a period later
+            const double half = 0.5 * period, width = std::min (kRepeatPulse, half);
+            pulse[0] = repeatTime < width;
+            pulse[1] = repeatTime >= half && repeatTime < half + width;
             repeatTime += 1.0 / sr;
             if (repeatTime >= period) repeatTime -= period;
             if (repeatTime >= period) repeatTime = 0.0;   // the speed changed to a shorter period
@@ -808,24 +809,20 @@ private:
         else repeatTime = 0.0;
         for (int c = 0; c < 2; ++c)
         {
-            // LDR conductance (in 1/K): towards the lit value while its lamp is on, falling back in the dark
-            if (lit[c]) ldrG[c] += (kLdrGLit - ldrG[c]) * cLdrLit;
-            else        ldrG[c] = kLdrGDark + (ldrG[c] - kLdrGDark) * cLdrDark;
-            const float cell = ldrG[c] * kLdrLoadK / (1.0f + ldrG[c] * kLdrLoadK);     // LDR into its load
-            repeatGain[c] = 1.0f + (cell / kLdrCellLit - 1.0f) * repeatMix;           // lit cell = bypass level
-            if (repeatMix == 0.0f) { repeatGain[c] = 1.0f; ldrG[c] = kLdrGDark; }     // cells out of the line
+            if (pulse[c]) repeatKey[c] += (1.0f - repeatKey[c]) * cRepeatRise;   // the shaper's 2.6 ms
+            else          repeatKey[c] = flushTail (repeatKey[c] * cRepeatFall);  // 500 MFD into 100 ohm
+            repeatGain[c] = 1.0f + (repeatKey[c] - 1.0f) * repeatMix;
+            if (repeatMix == 0.0f) { repeatGain[c] = 1.0f; repeatKey[c] = 0.0f; }  // steady supply again
         }
     }
 
-    // 0: on the beat (F F# G, B C C#), 1: off the beat (G# A A#, D D# E). Key 0 is C.
+    // 0: Pulse #1 (F F# G, B C C#), 1: Pulse #2 (G# A A#, D D# E). Key 0 is C.
     static constexpr int repeatGroupOfKey (int key) noexcept { return ((key % 12 + 7) % 12 / 3) & 1; }
 
-    static constexpr double kRepeatHzSlow = 4.0, kRepeatHzFast = 7.0;    // per group: 8 / 14 strikes a second in all
-    static constexpr double kRepeatFlash = 0.023;                        // R16 100K x C7 .33 x 0.69
-    static constexpr double kLdrLitTau = 0.003, kLdrDarkTau = 0.018;     // CdS cell (P-2971 not given): estimate
-    static constexpr float kLdrLoadK = 13.5f;                            // 27K || 27K after the 8'/4' cell
-    static constexpr float kLdrGLit = 1.0f / 2.0f, kLdrGDark = 1.0f / 1000.0f; // 2K lit, 1M dark
-    static constexpr float kLdrCellLit = kLdrGLit * kLdrLoadK / (1.0f + kLdrGLit * kLdrLoadK);
+    static constexpr double kRepeatHzSlow = 4.5, kRepeatHzFast = 7.5;    // per bus (9 / 15 strikes a second in all)
+    static constexpr double kRepeatPulse = 0.047;                        // 0.69 x 1M x .068 (pulse shaper)
+    static constexpr double kRepeatRiseTau = 0.0026;                     // 22K x .12
+    static constexpr double kRepeatFallTau = 0.050;                      // 500 MFD x 100 ohm
 
     // Decide which firing points (one per key position) are keyed, and from where.
     void updateFiring()
@@ -1073,9 +1070,9 @@ private:
     bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};
     float envUpper[kNumKeys] {}, envLower[kNumKeys] {};
     double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s
-    float repeatMix = 0.0f;                // the Repeat tab, bypass (0) to cells (1), smoothed
-    float ldrG[2] { 1.0f / 1000.0f, 1.0f / 1000.0f }; // the cells' conductance, 1/K (on / off the beat)
-    float repeatGain[2] { 1.0f, 1.0f };    // each key group's gain through its cell
+    float repeatMix = 0.0f;                // the Marimba Repeat tab, steady supply (0) to pulses (1), smoothed
+    float repeatKey[2] { 0.0f, 0.0f };     // Pulse #1 / #2 keying voltage, relative to +22 V
+    float repeatGain[2] { 1.0f, 1.0f };    // each key group's keying gain
     FiringPoint point[kNumKeys];
     float pointAmp[kNumKeys] {};
     float supplyV = 1.0f, bussV = 1.0f, barV[2] { 1.0f, 1.0f }, attackGrid = 0.0f;
@@ -1112,6 +1109,6 @@ private:
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;
     float cVibReturn = 0, cOscStop = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cGlideSoft = 0, cPedAtk = 0, cPedRel = 0;
     float cSusDecay = 0, cSusDecayTop = 0, cPedSusDecay = 0;
-    float cLdrLit = 0, cLdrDark = 0;
+    float cRepeatRise = 0, cRepeatFall = 0;
 };
 } // namespace lowrey

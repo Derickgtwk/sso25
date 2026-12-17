@@ -1,7 +1,7 @@
 // Marimba Repeat tests of the Lowrey engine (no framework needed):
 //   g++ -O2 -std=c++17 -ISource tests/RepeatTest.cpp -o repeat_test && ./repeat_test [wav_dir]
-// Marimba Repeat is not on the Festival; it is the repeat of the Lowrey T2 (see Engine::tickRepeat).
-// Checks the strike rate at both speeds, the 23 ms flash, how far the line closes between strikes,
+// Marimba Repeat is not on the Festival; it is the Marimba Repeat of the Lowrey GAK25H (see Engine::tickRepeat).
+// Checks the strike rate at both speeds, the 47 ms keying pulse, how far the line closes between strikes,
 // the tab going off without a click, that the tab off leaves the organ exactly as it was, that only
 // the upper manual is cut, block-size independence and NaN/Inf.
 // With a directory, also writes short demo WAVs.
@@ -73,7 +73,7 @@ int main (int argc, char** argv)
 {
     Settings rep; rep.repeatOn = true; rep.voice[kVoiceSwellBase + 5] = 1.0f;   // Flute 8'
 
-    // ---- the flashes: rate, the first one at once, how deep the line closes between them
+    // ---- the strikes: rate, the first one at once, how deep the keying falls between them
     for (int fast = 0; fast < 2; ++fast)
     {
         Settings s = rep; s.repeatFast = fast != 0;
@@ -86,28 +86,28 @@ int main (int argc, char** argv)
         std::printf ("info: %s: line opens %zu times in 2 s, %.3f per second\n", fast ? "Fast" : "Slow", opens.size(), rate);
         CHECK (std::fabs (rate - want) < 0.01, "%s repeat rate %.3f Hz (want %.1f)", fast ? "Fast" : "Slow", rate, want);
         float first = 0.0f;
-        for (size_t i = 0; i < (size_t) (0.023 * SR); ++i) first = std::max (first, r.gain[i]);
-        CHECK (first > 0.98f && std::fabs (opens.front() - 1.0 / want) < 0.006, "first strike as the tab goes on (%.3f in the first 23 ms), the next one period later", first);
-        // within one period: peak, time open (above -6 dB), level just before the next flash
+        for (size_t i = 0; i < (size_t) (0.047 * SR); ++i) first = std::max (first, r.gain[i]);
+        CHECK (first > 0.98f && std::fabs (opens.front() - 1.0 / want) < 0.006, "first strike as the tab goes on (%.3f in the first 47 ms), the next one period later", first);
+        // within one period: peak, time open (above -6 dB), level just before the next pulse
         const size_t per = (size_t) (SR / want), a = (size_t) (opens[3] * SR) - 10;
         float peak = 0.0f, lowest = 1.0f; int open = 0;
         for (size_t i = a; i < a + per; ++i) { peak = std::max (peak, r.gain[i]); lowest = std::min (lowest, r.gain[i]); open += r.gain[i] >= 0.5f; }
         const double low = 20.0 * std::log10 (std::max (1.0e-9f, lowest));
-        std::printf ("info: %s: peak %.3f, open (above -6 dB) %.1f ms, %.1f dB just before the next flash\n",
+        std::printf ("info: %s: peak %.3f, open (above -6 dB) %.1f ms, %.1f dB just before the next pulse\n",
                      fast ? "Fast" : "Slow", peak, open * 1000.0 / SR, low);
         CHECK (peak > 0.98f && peak <= 1.0001f, "%s: a strike reaches the level of the bypass (%.3f)", fast ? "Fast" : "Slow", peak);
-        CHECK (low < (fast ? -15.0 : -30.0), "%s: the line closes between strikes (%.1f dB)", fast ? "Fast" : "Slow", low);
+        CHECK (low < (fast ? -12.0 : -25.0), "%s: the line closes between strikes (%.1f dB)", fast ? "Fast" : "Slow", low);
         CHECK (finite (r.out), "no NaN/Inf");
     }
 
-    // ---- the flash is 23 ms at both speeds (the pot sets only the dark time)
+    // ---- the keying pulse is 47 ms at both speeds (the pulse shaper, not the multivibrator)
     {
         Engine e; e.prepare (SR); e.setSettings (rep);
         std::vector<float> buf (1);
-        // count the samples the lamp is lit in the first period
+        // count the samples Pulse #1 is on in the first period
         int lit = 0;
-        for (int n = 0; n < (int) (0.19 * SR); ++n) { lit += e.settings.repeatOn && e.repeatTime < Engine::kRepeatFlash; e.render (buf.data(), 1); }
-        CHECK (std::abs (lit - (int) (0.023 * SR)) <= 2, "lamp lit %.2f ms per strike", lit * 1000.0 / SR);
+        for (int n = 0; n < (int) (0.19 * SR); ++n) { lit += e.settings.repeatOn && e.repeatTime < Engine::kRepeatPulse; e.render (buf.data(), 1); }
+        CHECK (std::abs (lit - (int) (0.047 * SR)) <= 2, "Pulse #1 on for %.2f ms per strike", lit * 1000.0 / SR);
     }
 
     // ---- the two groups of note names: on the beat and off it (half a period later)
@@ -152,7 +152,7 @@ int main (int argc, char** argv)
         float maxStep = 0.0f, prev = e.repeatGain[0];
         for (int n = 0; n < (int) (0.2 * SR); ++n) { e.render (buf.data(), 1); maxStep = std::max (maxStep, std::fabs (e.repeatGain[0] - prev)); prev = e.repeatGain[0]; }
         CHECK (maxStep < 0.01f, "tab off: the gain glides back (largest step %.4f a sample)", maxStep);
-        CHECK (e.repeatMix == 0.0f && e.repeatGain[0] == 1.0f && e.repeatGain[1] == 1.0f, "tab off: cells out of the line, gain exactly 1");
+        CHECK (e.repeatMix == 0.0f && e.repeatGain[0] == 1.0f && e.repeatGain[1] == 1.0f, "tab off: keyswitches back on the steady supply, gain exactly 1");
     }
 
     // ---- with the tab off nothing changes (any speed)
