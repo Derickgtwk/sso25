@@ -756,17 +756,23 @@ void Piston::paintStud (yup::Graphics& g)
     yup::Path st;
     st.addEllipse (circle (sc0, r));
     if (! pressed) skin::softShadow (g, st, 0.0f, 1.2f, 1.2f, 0.7f);
+    // a polished chrome dome mirrors the room: bright above, a dark horizon band, the warm
+    // wood around it reflected low down
+    const float dim = pressed ? 0.72f : 1.0f;
+    auto shade = [dim] (yup::uint32 argb) { return skin::mix (yup::Color (argb), yup::Colors::black, 1.0f - dim); };
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (pressed ? 0xffb9b6b0 : 0xfff4f2ee), sc0.getX() - r, sc0.getY() - r, 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (pressed ? 0xff5e5b56 : 0xff86837d), sc0.getX() + r * 0.1f, sc0.getY() + r * 0.1f, 0.55f),
-        yup::ColorGradient::ColorStop (yup::Color (pressed ? 0xff8f8c86 : 0xffc6c3bd), sc0.getX() + r, sc0.getY() + r, 1.0f) }));
+        yup::ColorGradient::ColorStop (shade (0xffffffff), 0.0f, sc0.getY() - r, 0.0f),
+        yup::ColorGradient::ColorStop (shade (0xffcfcdc8), 0.0f, sc0.getY() - r * 0.25f, 0.38f),
+        yup::ColorGradient::ColorStop (shade (0xff2c2a27), 0.0f, sc0.getY() + r * 0.08f, 0.54f),
+        yup::ColorGradient::ColorStop (shade (0xff7a5a3c), 0.0f, sc0.getY() + r * 0.55f, 0.78f),
+        yup::ColorGradient::ColorStop (shade (0xffd9c7ad), 0.0f, sc0.getY() + r, 1.0f) }));
     g.fillPath (st);
     {
         auto saved = g.saveState();
         g.setClipPath (st);
         // a soft highlight where the dome faces the light
-        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (pressed ? 0.15f : 0.45f), sc0.getX() - r * 0.3f, sc0.getY() - r * 0.35f,
-                                                    yup::Colors::white.withAlpha (0.0f), sc0.getX() + r * 0.3f, sc0.getY() - r * 0.35f,
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (pressed ? 0.35f : 0.9f), sc0.getX() - r * 0.32f, sc0.getY() - r * 0.42f,
+                                                    yup::Colors::white.withAlpha (0.0f), sc0.getX() + r * 0.05f, sc0.getY() - r * 0.42f,
                                                     yup::ColorGradient::Radial));
         g.fillRect (circle (sc0, r));
     }
@@ -958,48 +964,86 @@ void Fader::paintKnob (yup::Graphics& g)
         g.strokeLine (at (a, skirt + 1.2f), at (a, rOut - (i % 5 == 0 ? 0.0f : 1.0f)));
     }
 
-    // the skirt: polished chrome, its shadow on the wood
+    // a trimpot: a turned steel body with a knurled rim and a screwdriver slot that points.
+    // Turned metal shines in a "bow tie": bright across one axis, dark across the other.
     yup::Path sk;
     sk.addEllipse (circle (skirt));
-    skin::softShadow (g, sk, 0.6f, 1.6f, 2.0f, 0.6f);
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xffe9e7e2), c.getX() - skirt, c.getY() - skirt, 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xff8d8b87), c.getX(), c.getY(), 0.5f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffcfccc6), c.getX() + skirt, c.getY() + skirt, 1.0f) }));
-    g.fillPath (sk);
-    g.setStrokeColor (yup::Color (0xff4a4844));
+    skin::softShadow (g, sk, 0.6f, 1.6f, 2.0f, 0.65f);
+    const float lightAt = -0.25f * pi;                 // light from the upper left
+    auto turned = [&g, &at, c, lightAt, pi] (float r, float lo, float hi)
+    {
+        constexpr int n = 72;
+        for (int i = 0; i < n; ++i)
+        {
+            const float a0 = 2.0f * pi * (float) i / n, a1 = 2.0f * pi * (float) (i + 1) / n;
+            const float k = 0.5f + 0.5f * std::cos (2.0f * ((a0 + a1) * 0.5f - lightAt));
+            const float v = lo + (hi - lo) * std::pow (k, 2.2f);
+            yup::Path w;
+            w.moveTo (c);
+            w.lineTo (at (a0, r));
+            w.lineTo (at (a1 + 0.01f, r));
+            w.close();
+            g.setFillColor (yup::Color::fromRGB ((yup::uint8) (v * 245.0f), (yup::uint8) (v * 243.0f), (yup::uint8) (v * 238.0f)));
+            g.fillPath (w);
+        }
+    };
+    // knurled rim
+    turned (skirt, 0.30f, 0.92f);
+    g.setStrokeWidth (0.7f);
+    for (int i = 0; i < 40; ++i)
+    {
+        const float ka = 2.0f * pi * (float) i / 40.0f;
+        g.setStrokeColor (yup::Colors::black.withAlpha (0.45f));
+        g.strokeLine (at (ka, cap + 0.6f), at (ka, skirt - 0.3f));
+        g.setStrokeColor (yup::Colors::white.withAlpha (0.22f));
+        g.strokeLine (at (ka + 0.04f, cap + 0.6f), at (ka + 0.04f, skirt - 0.3f));
+    }
+    g.setStrokeColor (yup::Color (0xff2e2d2a));
     g.setStrokeWidth (0.6f);
     g.strokeEllipse (circle (skirt));
 
-    // the pointer line on the skirt
-    const float a = -0.75f * pi + 1.5f * pi * lastDrawn;
-    g.setStrokeColor (yup::Color (0xff1b1a18));
-    g.setStrokeWidth (1.4f);
-    g.strokeLine (at (a, cap + 0.6f), at (a, skirt - 0.8f));
-
-    // the cap: black plastic, fluted edge, a soft sheen on top
-    yup::Path cp;
-    cp.addEllipse (circle (cap));
-    skin::softShadow (g, cp, 0.0f, 0.8f, 1.0f, 0.6f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff3a3937), c.getY() - cap, yup::Color (0xff0c0c0c), c.getY() + cap));
-    g.fillPath (cp);
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.55f));
-    g.setStrokeWidth (0.5f);
-    for (int i = 0; i < 24; ++i)
+    // the top: finely turned face, a step down from the rim
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.6f));
+    g.setStrokeWidth (0.9f);
+    g.strokeEllipse (circle (cap + 0.4f));
+    turned (cap, 0.42f, 1.0f);
     {
-        const float fa = 2.0f * pi * (float) i / 24.0f;
-        g.strokeLine (at (fa, cap - 1.4f), at (fa, cap));
-    }
-    {
+        // the turning rings
+        g.setStrokeWidth (0.35f);
+        for (float rr = cap * 0.25f; rr < cap; rr += 1.1f)
+        {
+            g.setStrokeColor (yup::Colors::black.withAlpha (0.07f));
+            g.strokeEllipse (circle (rr));
+        }
+        // a soft specular where the light hits the face
+        yup::Path cp;
+        cp.addEllipse (circle (cap));
         auto saved = g.saveState();
         g.setClipPath (cp);
-        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.16f), c.getY() - cap, yup::Colors::white.withAlpha (0.0f), c.getY()));
+        const auto hl = at (lightAt, cap * 0.45f);
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.55f), hl.getX(), hl.getY(),
+                                                    yup::Colors::white.withAlpha (0.0f), hl.getX() + cap * 0.6f, hl.getY(),
+                                                    yup::ColorGradient::Radial));
         g.fillRect (circle (cap));
     }
-    // the cap's own pointer dot
-    const auto dot = at (a, cap * 0.62f);
-    g.setFillColor (yup::Color (0xffefe9dc));
-    g.fillEllipse ({ dot.getX() - 1.1f, dot.getY() - 1.1f, 2.2f, 2.2f });
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.45f));
+    g.setStrokeWidth (0.5f);
+    g.strokeEllipse (circle (cap - 0.3f));
+
+    // the screwdriver slot, which is the pointer: a dark cut with a lit far edge
+    const float a = -0.75f * pi + 1.5f * pi * lastDrawn;
+    const float nx = std::cos (a), ny = std::sin (a);   // across the slot
+    const auto p0 = at (a, cap * 0.92f), p1 = at (a + pi, cap * 0.92f);
+    g.setStrokeColor (yup::Color (0xff111111));
+    g.setStrokeWidth (1.9f);
+    g.strokeLine (p0, p1);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.55f));
+    g.setStrokeWidth (0.5f);
+    g.strokeLine (p0.translated (nx * 1.1f, ny * 1.1f), p1.translated (nx * 1.1f, ny * 1.1f));
+    // a dot on the rim marks which end of the slot points
+    const auto dot = at (a, (cap + skirt) * 0.5f);
+    g.setFillColor (yup::Color (0xff141414));
+    g.fillEllipse ({ dot.getX() - 1.0f, dot.getY() - 1.0f, 2.0f, 2.0f });
 }
 
 // The expression shoe on the rail: a chrome track screwed into the wood, its slot, a scale
@@ -1015,11 +1059,24 @@ void Fader::paintShoe (yup::Graphics& g)
     yup::Path pl;
     pl.addRoundedRectangle (plate, 3.0f);
     skin::softShadow (g, pl, 0.0f, 1.2f, 1.6f, 0.55f);
+    // polished chrome mirrors the room: bright ceiling, a dark band, the lit wood below
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xffdedbd5), 0.0f, plate.getY(), 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffa3a09a), 0.0f, plate.getCenterY(), 0.5f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffc8c5bf), 0.0f, plate.getBottom(), 1.0f) }));
+        yup::ColorGradient::ColorStop (yup::Color (0xffffffff), 0.0f, plate.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffd9d7d2), 0.0f, plate.getY() + plate.getHeight() * 0.22f, 0.22f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff4b4844), 0.0f, plate.getY() + plate.getHeight() * 0.50f, 0.50f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff8a7058), 0.0f, plate.getY() + plate.getHeight() * 0.72f, 0.72f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffe8e2d8), 0.0f, plate.getBottom(), 1.0f) }));
     g.fillPath (pl);
+    {
+        // a bright streak where a window is mirrored, soft at both ends
+        auto saved = g.saveState();
+        g.setClipPath (pl);
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), plate.getX() + plate.getWidth() * 0.15f, 0.0f, 0.0f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.55f), plate.getX() + plate.getWidth() * 0.30f, 0.0f, 0.5f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), plate.getX() + plate.getWidth() * 0.45f, 0.0f, 1.0f) }));
+        g.fillRect ({ plate.getX(), plate.getY(), plate.getWidth(), plate.getHeight() * 0.45f });
+    }
     g.setStrokeColor (yup::Color (0xff55524c));
     g.setStrokeWidth (0.6f);
     g.strokePath (pl);
@@ -1028,7 +1085,10 @@ void Fader::paintShoe (yup::Graphics& g)
     for (float sx : { plate.getX() + 6.0f, plate.getRight() - 6.0f })
     {
         const R hd (sx - 2.6f, cy - 2.6f, 5.2f, 5.2f);
-        g.setFillColorGradient (skin::vgrad (yup::Color (0xfff2f0ec), hd.getY(), yup::Color (0xff7d7a74), hd.getBottom()));
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Color (0xffffffff), 0.0f, hd.getY(), 0.0f),
+            yup::ColorGradient::ColorStop (yup::Color (0xff55524d), 0.0f, hd.getCenterY(), 0.5f),
+            yup::ColorGradient::ColorStop (yup::Color (0xffd8d4cc), 0.0f, hd.getBottom(), 1.0f) }));
         g.fillEllipse (hd);
         g.setStrokeColor (yup::Color (0xff45423d));
         g.setStrokeWidth (0.7f);
