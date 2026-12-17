@@ -599,42 +599,49 @@ void drawCrtGlass (yup::Graphics& g, yup::Rectangle<float> r, float radius)
                                                 yup::ColorGradient::Radial));
     g.fillRect (r);
 
-    // the curved upper gloss: the window of the room mirrored on the glass, bright at the top,
-    // fading down to a curved lower edge
+    // the upper gloss: the room mirrored on the glass, bright at the top and dissolving
+    // downwards with no visible edge (owner: soft, never hard-edged)
     {
-        yup::Path gloss;
-        const float bottomEdge = Y + H * 0.46f, sag = H * 0.10f;
-        gloss.moveTo (X, Y);
-        gloss.lineTo (X + W, Y);
-        gloss.lineTo (X + W, bottomEdge - sag);
-        gloss.quadTo (X + W * 0.5f, bottomEdge + sag, X, bottomEdge - sag);
-        gloss.close();
-        g.setFillColorGradient (vgrad (yup::Colors::white.withAlpha (0.24f), Y, yup::Colors::white.withAlpha (0.035f), bottomEdge + sag));
-        g.fillPath (gloss);
+        const float end = Y + H * 0.50f;
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.17f), X, Y, 0.0f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.06f), X, Y + (end - Y) * 0.55f, 0.55f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), X, end, 1.0f) }));
+        g.fillRect ({ X, Y, W, end - Y });
     }
 
-    // two slanted streaks across the pane, a wide faint one and a thin brighter one
+    // two slanted streaks across the pane, each feathered to nothing on both sides
     auto streak = [&g, X, Y, W, H] (float x0, float width, float alpha)
     {
         const float lean = H * 0.55f;
+        const float pad = width;                       // room for the feather
+        const float cx = X + W * x0 + lean * 0.5f + width * 0.5f, cy = Y + H * 0.5f;
+        const float len = std::sqrt (H * H + lean * lean);
+        const float nx = H / len, ny = lean / len;     // across the streak
+        const float half = (width + pad) * 0.5f * H / len;
         yup::Path p;
-        p.moveTo (X + W * x0 + lean, Y);
-        p.lineTo (X + W * x0 + lean + width, Y);
-        p.lineTo (X + W * x0 + width, Y + H);
-        p.lineTo (X + W * x0, Y + H);
+        p.moveTo (X + W * x0 + lean - pad * 0.5f, Y);
+        p.lineTo (X + W * x0 + lean + width + pad * 0.5f, Y);
+        p.lineTo (X + W * x0 + width + pad * 0.5f, Y + H);
+        p.lineTo (X + W * x0 - pad * 0.5f, Y + H);
         p.close();
-        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (alpha), X + W * x0 + lean * 0.5f, Y,
-                                                    yup::Colors::white.withAlpha (alpha * 0.25f), X + W * x0 + lean * 0.5f, Y + H));
+        const auto c = yup::Colors::white;
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (c.withAlpha (0.0f), cx - nx * half, cy - ny * half, 0.0f),
+            yup::ColorGradient::ColorStop (c.withAlpha (alpha), cx, cy, 0.5f),
+            yup::ColorGradient::ColorStop (c.withAlpha (0.0f), cx + nx * half, cy + ny * half, 1.0f) }));
         g.fillPath (p);
     };
-    streak (0.60f, std::max (6.0f, W * 0.07f), 0.10f);
-    streak (0.71f, std::max (2.0f, W * 0.018f), 0.16f);
+    streak (0.60f, std::max (6.0f, W * 0.07f), 0.09f);
+    streak (0.71f, std::max (3.0f, W * 0.025f), 0.11f);
 
-    // the cut edge of the pane: light caught along the top, a fainter refracted line at the bottom
-    g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.05f), X, Y,
-                                                yup::Colors::white.withAlpha (0.30f), X + W * 0.35f, Y));
-    g.fillRect ({ X + radius * 0.5f, Y + 0.8f, W - radius, 0.9f });
-    g.setFillColor (yup::Colors::white.withAlpha (0.08f));
+    // the cut edge of the pane: a faint light along the top, fading out at both ends
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), X, Y, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.16f), X + W * 0.35f, Y, 0.35f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), X + W, Y, 1.0f) }));
+    g.fillRect ({ X + radius * 0.5f, Y + 0.8f, W - radius, 1.0f });
+    g.setFillColor (yup::Colors::white.withAlpha (0.05f));
     g.fillRect ({ X + radius * 0.5f, Y + H - 1.6f, W - radius, 0.7f });
   }
 
@@ -646,7 +653,7 @@ void drawCrtGlass (yup::Graphics& g, yup::Rectangle<float> r, float radius)
     g.setStrokeWidth (0.8f);
     g.strokeRoundedRect (r.enlarged (1.4f), radius + 1.4f);
     // the pane's thickness, seen as a thin lit bevel just inside the rim
-    g.setStrokeColor (yup::Colors::white.withAlpha (0.10f));
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.06f));
     g.setStrokeWidth (0.6f);
     g.strokeRoundedRect (r.reduced (1.3f), std::max (0.5f, radius - 1.3f));
 }
