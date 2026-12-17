@@ -147,7 +147,14 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamLeslieExt, "Leslie (Internal/External/Line)", { kLeslieTabs[1].up, kLeslieTabs[1].dn, kLeslieLineLabel }, 1), "Leslie");
     add (plain (kParamDrive, "Power Amp Drive (dB)", 0.0f, 24.0f, 0.0f), "Global");
     // added 2026-12-17, after every older parameter
-    add (choice (kParamMarimbaRepeat, "Effect Marimba Repeat", { "Off", "Slow", "Fast" }, 0), "Special Effects");
+    add (tab (kMarimbaRepeatTab, "Effect "), "Special Effects");
+    add (plain (kParamRepeatSpeed, "Marimba Repeat Speed (strikes/s)", (float) Engine::kRepeatHzMin, (float) Engine::kRepeatHzMax, 6.0f), "Special Effects");
+    add (choice (kParamRepeatSync, "Marimba Repeat Tempo Sync", { "Off", "On" }, 0), "Special Effects");
+    {
+        yup::StringArray notes;
+        for (auto* n : kRepeatNoteNames) notes.add (n);
+        add (choice (kParamRepeatNote, "Marimba Repeat Note Value", notes, kRepeatNoteDefault), "Special Effects");
+    }
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -204,7 +211,8 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pedLevel = P (kParamPedLevel);      ap.glide = P (kParamGlide);           ap.expression = P (kParamExpression);
     ap.master = P (kParamMaster);          ap.tune = P (kParamTune);             ap.midiLayout = P (kParamMidiLayout);
     ap.leslieTrem = P (kParamLeslieTrem); ap.leslieExt = P (kParamLeslieExt); ap.drive = P (kParamDrive);
-    ap.marimbaRepeat = P (kParamMarimbaRepeat);
+    ap.marimbaRepeat = P (kParamMarimbaRepeat); ap.repeatSpeed = P (kParamRepeatSpeed);
+    ap.repeatSync = P (kParamRepeatSync);        ap.repeatNote = P (kParamRepeatNote);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -294,9 +302,8 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.tuneCents = val (ap.tune);
     s.master = val (ap.master);
     s.driveDb = val (ap.drive);
-    const int repeat = (int) std::lround (val (ap.marimbaRepeat));   // Off / Slow / Fast
-    s.repeatOn = repeat > 0;
-    s.repeatFast = repeat == 2;
+    s.repeatOn = on (ap.marimbaRepeat);
+    s.repeatPeriod = 1.0 / yup::jlimit (Engine::kRepeatHzMin, Engine::kRepeatHzMax, (double) val (ap.repeatSpeed));
 }
 
 // ------------------------------------------------------------------------- MIDI learn
@@ -466,7 +473,28 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     const int numSamples = buffer.getNumSamples();
     if (mono.empty()) { buffer.clear(); return; } // not prepared yet
 
-    Settings s; buildSettings (s); engine.setSettings (s);
+    Settings s; buildSettings (s);
+    // Marimba Repeat in time with the DAW: the period from its tempo, the phase from its position
+    double repeatPhase = -1.0;
+    if (s.repeatOn && on (ap.repeatSync))
+    {
+        const int note = yup::jlimit (0, kNumRepeatNotes - 1, (int) std::lround (val (ap.repeatNote)));
+        const double busQuarters = 2.0 * kRepeatNoteQuarters[note];   // Pulse #1 to Pulse #1
+        double bpm = 120.0;
+        if (context.playHead != nullptr)
+            if (const auto pos = context.playHead->getPosition())
+            {
+                if (const auto b = pos->getBpm(); b && *b >= 20.0 && *b <= 999.0) bpm = *b;
+                if (const auto ppq = pos->getPpqPosition(); ppq && pos->getIsPlaying())
+                {
+                    const double q = std::fmod (*ppq, busQuarters);
+                    repeatPhase = (q < 0.0 ? q + busQuarters : q) / busQuarters;
+                }
+            }
+        s.repeatPeriod = busQuarters * 60.0 / bpm;
+    }
+    engine.setSettings (s);
+    if (repeatPhase >= 0.0) engine.syncRepeat (repeatPhase);
     tube.setDriveDb (s.driveDb);
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
@@ -587,7 +615,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto& t : kRockerTabs) if (pedalLevelOfTab (t.id) < 0) a.add (t.id);
         a.add (kParamPedLevel);
         for (auto& t : kLeslieTabs) a.add (t.id);
-        a.add (kParamMarimbaRepeat);
+        a.add (kParamMarimbaRepeat); a.add (kParamRepeatSpeed); a.add (kParamRepeatSync); a.add (kParamRepeatNote);
         return a;
     }();
     return ids;

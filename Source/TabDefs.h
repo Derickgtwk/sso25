@@ -62,11 +62,21 @@ inline constexpr TabDef kEffectTabs[] = {
 };
 
 // Marimba Repeat (owner, 2026-12-17): not on the Festival; the Lowrey GAK25H's (service manual Dwg. 1:
-// two alternating keying pulses, note names on and off the beat; see Engine::tickRepeat). One stop tab at the end of the effect voices, with two levels of descent like
-// Accomp 8': half way Slow, all the way Fast, up Off. Its parameter comes after every other one, so
-// saved projects and presets open as they were (with it Off).
+// two alternating keying pulses, note names on and off the beat; see Engine::tickRepeat). An Off/On
+// stop tab at the end of the effect voices, as on the GAK; its speed is a fader (the GAK's Repeat
+// Speed Control), free or in time with the DAW. Its parameters come after every other one, so saved
+// projects and presets open as they were (with it Off).
 inline constexpr const char* kParamMarimbaRepeat = "marimba_repeat";
-inline constexpr TabDef kMarimbaRepeatTab = { kParamMarimbaRepeat, "Marimba Repeat", "", "Slow", "Fast", C::Ivory, "" };
+inline constexpr const char* kParamRepeatSpeed   = "repeat_speed";    // strikes a second per bus, free
+inline constexpr const char* kParamRepeatSync    = "repeat_sync";     // Off / On: the DAW's tempo
+inline constexpr const char* kParamRepeatNote    = "repeat_note";     // with sync: note value between strikes
+inline constexpr TabDef kMarimbaRepeatTab = { kParamMarimbaRepeat, "Marimba Repeat", "", "", "", C::Ivory, "" };
+// Note values for tempo sync: the time from one strike to the next (Pulse #1 to Pulse #2), in quarter
+// notes; each bus strikes every two of them.
+inline constexpr const char* kRepeatNoteNames[] = { "1/4", "1/8.", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
+inline constexpr double kRepeatNoteQuarters[] = { 1.0, 0.75, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
+inline constexpr int kNumRepeatNotes = 7;
+inline constexpr int kRepeatNoteDefault = 4;   // 1/16, as in "Baba O'Riley"
 
 // ---------------------------------------------------------------- Great (lower manual), 14 tabs
 // The first one, Accomp 8', is a three-state choice (Off / Soft / Med.); the rest are on/off.
@@ -165,8 +175,8 @@ constexpr bool sameId (const char* a, const char* b) noexcept
 
 // Accomp 8': Off / Soft / Med.
 constexpr bool isAccompTab (const char* id) noexcept { return sameId (id, "gr_accomp8"); }
-// stop tabs with two levels of descent (Off / half way / all the way): Accomp 8' and Marimba Repeat
-constexpr bool isLevelTab (const char* id) noexcept { return isAccompTab (id) || sameId (id, kParamMarimbaRepeat); }
+// stop tabs with two levels of descent (Off / half way / all the way): Accomp 8'
+constexpr bool isLevelTab (const char* id) noexcept { return isAccompTab (id); }
 
 // The Pedal Volume tabs: the level each one sets (0 Soft, 1 Med., 2 Full), or -1 for any other tab.
 constexpr int pedalLevelOfTab (const char* id) noexcept

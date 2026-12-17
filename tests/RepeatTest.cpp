@@ -26,6 +26,7 @@ static int failures = 0;
 #define CHECK(cond, ...) do { if (! (cond)) { ++failures; std::printf ("FAIL: "); } else std::printf ("ok:   "); std::printf (__VA_ARGS__); std::printf ("\n"); } while (0)
 
 static constexpr double SR = 48000.0;
+static constexpr double kSlowHz = 4.5, kFastHz = 7.5;   // two settings of the speed fader (GAK range 4.3 .. 10.6)
 
 // The repeat's gain on the upper collectors, sample by sample, and the organ's output.
 struct Run { std::vector<float> out, gain; };
@@ -71,14 +72,14 @@ static void writeWav (const std::string& path, const std::vector<float>& x)
 
 int main (int argc, char** argv)
 {
-    Settings rep; rep.repeatOn = true; rep.voice[kVoiceSwellBase + 5] = 1.0f;   // Flute 8'
+    Settings rep; rep.repeatOn = true; rep.repeatPeriod = 1.0 / kSlowHz; rep.voice[kVoiceSwellBase + 5] = 1.0f;   // Flute 8'
 
     // ---- the strikes: rate, the first one at once, how deep the keying falls between them
     for (int fast = 0; fast < 2; ++fast)
     {
-        Settings s = rep; s.repeatFast = fast != 0;
+        Settings s = rep; s.repeatPeriod = 1.0 / (fast ? kFastHz : kSlowHz);
         const Run r = play (s, 31, 2.0, 2.0, 1);   // G3: on the beat
-        const double want = fast ? Engine::kRepeatHzFast : Engine::kRepeatHzSlow;
+        const double want = fast ? kFastHz : kSlowHz;
         std::vector<double> opens;
         for (size_t i = 1; i < r.gain.size(); ++i)
             if (r.gain[i - 1] < 0.5f && r.gain[i] >= 0.5f) opens.push_back ((double) i / SR);
@@ -118,7 +119,7 @@ int main (int argc, char** argv)
         for (int k = 0; k < kNumKeys; ++k) ok = ok && Engine::repeatGroupOfKey (k) == want[k % 12];
         CHECK (ok, "groups: on the beat F F# G B C C#, off the beat G# A A# D D# E, in every octave");
         (void) names;
-        Settings s = rep; s.repeatFast = true;
+        Settings s = rep; s.repeatPeriod = 1.0 / kFastHz;
         const Run on = play (s, 5, 1.0, 1.0, 1);    // F2
         const Run off = play (s, 2, 1.0, 1.0, 1);   // D2
         auto firstOpen = [] (const Run& r, double from)
@@ -127,10 +128,29 @@ int main (int argc, char** argv)
                 if (r.gain[i - 1] < 0.5f && r.gain[i] >= 0.5f) return (double) i / SR;
             return -1.0;
         };
-        const double p = 1.0 / Engine::kRepeatHzFast, tOn = firstOpen (on, 0.3), tOff = firstOpen (off, 0.3);
+        const double p = 1.0 / kFastHz, tOn = firstOpen (on, 0.3), tOff = firstOpen (off, 0.3);
         double lag = std::fmod (tOff - tOn + p, p);
         std::printf ("info: off-beat group opens %.1f ms after the on-beat one (period %.1f ms)\n", lag * 1000.0, p * 1000.0);
         CHECK (std::fabs (lag - 0.5 * p) < 0.001, "the off-beat group strikes half a period after the on-beat group");
+    }
+
+    // ---- tempo sync: the DAW's position sets where the clock is in its period
+    {
+        Engine e; e.prepare (SR); Settings s = rep; s.repeatPeriod = 0.25; e.setSettings (s);   // 120 BPM, 1/16
+        std::vector<float> buf (64);
+        e.render (buf.data(), 64);
+        e.syncRepeat (0.5);   // half way: Pulse #2 starts now
+        const bool ok1 = std::fabs (e.repeatTime - 0.125) < 1.0e-9;
+        e.render (buf.data(), 64);
+        e.syncRepeat (1.5);   // out of range: ignored
+        Settings off = s; off.repeatOn = false; e.setSettings (off);
+        const double before = e.repeatTime;
+        e.syncRepeat (0.0);   // tab off: ignored
+        CHECK (ok1 && e.repeatTime == before, "tempo sync places the clock (and ignores bad phases / tab off)");
+        Settings tiny = rep; tiny.repeatPeriod = 1.0e-6; e.setSettings (tiny);
+        bool fin = true;
+        for (int i = 0; i < 100; ++i) { e.render (buf.data(), 64); for (float v : buf) fin = fin && std::isfinite (v); }
+        CHECK (fin, "absurd period from a host (1 us) is clamped, output finite");
     }
 
     // ---- block size does not matter
@@ -158,7 +178,7 @@ int main (int argc, char** argv)
     // ---- with the tab off nothing changes (any speed)
     {
         Settings s; s.voice[kVoiceSwellBase + 5] = 1.0f; s.voice[kVoiceSwellBase + 12] = 1.0f;
-        Settings sFast = s; sFast.repeatFast = true;
+        Settings sFast = s; sFast.repeatPeriod = 1.0 / kFastHz;
         const Run a = play (s, 31, 0.5, 0.8, 256);
         const Run b = play (sFast, 31, 0.5, 0.8, 256);
         CHECK (a.out == b.out, "tab off (any speed): output identical");
@@ -201,8 +221,8 @@ int main (int argc, char** argv)
             writeWav (dir + "/" + name, out);
         };
         const std::vector<std::vector<int>> melody { { 31 }, { 33 }, { 35 }, { 36 }, { 38 }, { 36 }, { 35 }, { 31, 35, 38 } };
-        Settings slow = rep;
-        Settings fast = rep; fast.repeatFast = true;
+        Settings slow = rep; slow.repeatPeriod = 1.0 / kSlowHz;
+        Settings fast = rep; fast.repeatPeriod = 1.0 / kFastHz;
         Settings flutes = fast; flutes.voice[kVoiceSwellBase + 12] = 1.0f; flutes.vibOn = true;   // + Flute 4', vibrato
         Settings plain = rep; plain.repeatOn = false;
         demo ("1_flute8_sem_repeat.wav", plain, melody, 0.6);

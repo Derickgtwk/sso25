@@ -99,7 +99,8 @@ struct Settings
     bool swellVolFull = true, greatVolFull = true, organVolSolo = true, brillianceFull = false;
     bool pedBourdon = false, pedStringBass = false, pedSustOn = false, pedSustLong = false;
     int pedLevel = 1; // 0 soft, 1 med, 2 full
-    bool repeatOn = false, repeatFast = false; // Marimba Repeat (not on the Festival: see tickRepeat)
+    bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
+    double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
     float tuneCents = 0.0f;
     float master = 0.7f;
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
@@ -321,7 +322,7 @@ public:
         // Marimba Repeat: while its tab is on, or until the tab's switch-over has faded; otherwise
         // the upper collectors go straight to the tabs, as on the Festival, and nothing changes
         const bool repeatActive = settings.repeatOn || repeatMix != 0.0f;
-        const double repeatPeriod = 1.0 / (settings.repeatFast ? kRepeatHzFast : kRepeatHzSlow);
+        const double repeatPeriod = std::clamp (settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod);
 
         for (int n = 0; n < numSamples; ++n)
         {
@@ -546,6 +547,18 @@ public:
             x = tube.power (x);
             out[n] = x * masterGain;
         }
+    }
+
+    // Marimba Repeat speed: the GAK's range per bus (VR3), and the periods tempo sync may ask for
+    static constexpr double kRepeatHzMin = 4.3, kRepeatHzMax = 10.6;     // the GAK's range, per bus (VR3)
+    static constexpr double kRepeatMinPeriod = 0.02, kRepeatMaxPeriod = 4.0; // what tempo sync may ask for
+
+    // Tempo sync: where the repeat clock is in its period (0..1), from the DAW's position. Called
+    // before render while the transport plays; the clock then runs on at the period of the settings.
+    void syncRepeat (double phase) noexcept
+    {
+        if (! settings.repeatOn || ! (phase >= 0.0 && phase < 1.0)) return;
+        repeatTime = phase * std::clamp (settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod);
     }
 
     // --------------------------------------------------------------- test hooks
@@ -777,6 +790,8 @@ private:
     //    0.69 x (68K .. 168K) x 1 MFD = 47 .. 116 ms. The two halves give "alternate negative pulses":
     //    each pulse train repeats every 94 .. 232 ms (4.3 .. 10.6 strikes a second), the second one
     //    half a period after the first. The Repeat Speed Control VR4 (500 ohm rheostat, 220 ohm) feeds it.
+    //    Here the speed fader sets the period (free: the GAK's 4.3 .. 10.6 per bus), or the DAW's tempo
+    //    does (sync: a note value between two strikes, and the clock follows the song position).
     //  - Q15/Q16 PULSE SHAPERS: each held on through 1M, kicked off through .068 by its multivibrator
     //    side: a pulse of 0.69 x 1M x .068 = 47 ms, whatever the speed; the collector (22K) rises into
     //    .12 MFD: 22K x .12 = 2.6 ms.
@@ -788,7 +803,7 @@ private:
     //    on upper keyboard" when Q13 or Q14 fails; the keyswitch busses split F F# G / G# A A#), as
     //    players describe it: F F# G and B C C# on one beat, G# A A# and D D# E on the other.
     // The multivibrator runs free while the tab is on (no key restarts it; that is the separate
-    // percussion repeat). Slow and Fast are two settings within its 4.3 .. 10.6 range. The keying gain
+    // percussion repeat). The keying gain
     // is taken as proportional to the line voltage. Every upper footage and both keying systems of the
     // Swell go through it (the GAK has no neon firing system); the Great and the pedal never do.
     void tickRepeat (double period) noexcept
@@ -819,7 +834,6 @@ private:
     // 0: Pulse #1 (F F# G, B C C#), 1: Pulse #2 (G# A A#, D D# E). Key 0 is C.
     static constexpr int repeatGroupOfKey (int key) noexcept { return ((key % 12 + 7) % 12 / 3) & 1; }
 
-    static constexpr double kRepeatHzSlow = 4.5, kRepeatHzFast = 7.5;    // per bus (9 / 15 strikes a second in all)
     static constexpr double kRepeatPulse = 0.047;                        // 0.69 x 1M x .068 (pulse shaper)
     static constexpr double kRepeatRiseTau = 0.0026;                     // 22K x .12
     static constexpr double kRepeatFallTau = 0.050;                      // 500 MFD x 100 ohm

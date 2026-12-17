@@ -124,8 +124,8 @@ void TabButton::mouseDown (const yup::MouseEvent& e)
 
 // Resting positions. Stop tablets: -1 level (off); 2 on: tipped down, the lower end swings in
 // while the top stays put; 0 upper end in, 1 lower end in (two-word tabs, which rock about the
-// middle). Rockers: 0 upper end in, 1 lower end in. Accomp 8' (and Marimba Repeat) tips down from
-// its top hinge like the other stop tabs, in two steps: 3 half way (Soft / Slow), 4 all the way (Med. / Fast).
+// middle). Rockers: 0 upper end in, 1 lower end in. Accomp 8' tips down from its top hinge like
+// the other stop tabs, in two steps: 3 half way (Soft), 4 all the way (Med.).
 int TabButton::modeForState (int state) const
 {
     if (rocker && threeWay) return yup::jlimit (0, 2, state);
@@ -1480,13 +1480,8 @@ void LowreyAudioProcessorEditor::buildTabs()
                 if ((int) std::lround (proc.getPlain (id)) != to) proc.setPlain (id, (float) to);
             };
             t->onRelease = [from] { *from = -1; };
-            if (isAccompTab (d.id))
-                t->hint = "Accomp 8': two levels down. Half way Soft, all the way Med., up Off. "
-                          "Click to go one level down (from Med. back to Off) or drag the tab down or up.";
-            else
-                t->hint = "Marimba Repeat (as on the Lowrey GAK25H, not on the Festival): the Swell's notes repeat like mallets, "
-                          "F F# G and B C C# on the beat, G# A A# and D D# E off it. Half way down Slow, all the way Fast, "
-                          "up Off. Hold a chord with Flute 8' + 4'. Click to go one level down or drag the tab.";
+            t->hint = "Accomp 8': two levels down. Half way Soft, all the way Med., up Off. "
+                      "Click to go one level down (from Med. back to Off) or drag the tab down or up.";
         }
         else if (pedalLevel >= 0)
         {
@@ -1574,6 +1569,10 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = "Solo: no tone of its own. Raises the other tabs of its group by 8 dB.";
             else if (id == "sw_tonecolor")
                 t->hint = "Tone Color 2 2/3': sounds only while Quint 5 1/3' is on.";
+            else if (id == kParamMarimbaRepeat)
+                t->hint = "Marimba Repeat (as on the Lowrey GAK25H, not on the Festival): the Swell's notes repeat like mallets, "
+                          "F F# G and B C C# on the beat, G# A A# and D D# E off it. Speed: the REPEAT fader, or the DAW's tempo "
+                          "(right-click the fader). Hold a chord with Flute 8' + 4'.";
             else if (*d.sub != 0)
                 t->hint = yup::String ("Switches on: ") + d.sub;
         }
@@ -1740,8 +1739,7 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
     if (which == 1)
     {
         for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? tabName (t) + " " + t.dn : tabName (t)); }
-        const int r = (int) std::lround (proc.getPlain (kParamMarimbaRepeat));
-        if (r > 0) on.add (tabName (kMarimbaRepeatTab) + " " + (r == 1 ? kMarimbaRepeatTab.up : kMarimbaRepeatTab.dn));
+        if (isOn (kParamMarimbaRepeat)) on.add (tabName (kMarimbaRepeatTab));
     }
     if (which == 2)
         for (auto& t : kGreatTabs)
