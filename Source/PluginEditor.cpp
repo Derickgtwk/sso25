@@ -20,7 +20,7 @@ constexpr float stopW = 46, stopH = 108, rockW = 46, rockH = 86;
 constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
 constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
-constexpr float frameX = 14, frameTop = 5, frameBottom = 12, panelGap = 8;
+constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 50; // the hardware strip at the top of the upper metal panel
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
@@ -2232,12 +2232,13 @@ void LowreyAudioProcessorEditor::layout()
     const float lowerH = panelPadTop + lowerRowH + panelPadBottom;
 
     baseW = (int) (panelW + 2 * frameX);
-    baseH = (int) (frameTop + upperH + panelGap + lowerH + frameBottom);
+    baseH = (int) (frameTop + woodH + upperH + panelGap + lowerH + frameBottom);
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     background.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
 
-    panelUpper = { frameX, frameTop, panelW, upperH };
-    brandArea  = { frameX + panelPadX, frameTop, inner, stripH };
+    woodArea   = { frameX, frameTop, panelW, woodH };
+    panelUpper = { frameX, frameTop + woodH, panelW, upperH };
+    brandArea  = { frameX + panelPadX, panelUpper.getY(), inner, stripH };
     panelLower = { frameX, panelUpper.getBottom() + panelGap, panelW, lowerH };
 
     auto place = [&] (Section& s, R area, bool alignRight, bool spread)
@@ -2313,7 +2314,7 @@ void LowreyAudioProcessorEditor::layout()
     lcdArea = box;
     display.setBounds (lcdArea.enlarged (3.0f));
 
-    // the hardware strip: the name on the left, then SIZE and GLIDE; right-aligned the four
+    // the hardware strip: SIZE and GLIDE on the left; right-aligned the four
     // slide levers (EXPRESSION, DRIVE, MASTER, REPEAT SPEED) and the repeat's SYNC button
     {
         auto bar = brandArea.withTrimmedTop (6.0f).withTrimmedBottom (4.0f);
@@ -2329,8 +2330,8 @@ void LowreyAudioProcessorEditor::layout()
             right.removeFromRight (leverGap);
         }
         right.removeFromRight (6.0f);
-        glideButton.setBounds ({ right.getRight() - 56.0f, btnY, 56.0f, btnH });
-        sizeButton.setBounds ({ right.getRight() - 56.0f - 8.0f - 48.0f, btnY, 48.0f, btnH });
+        sizeButton.setBounds ({ bar.getX(), btnY, 48.0f, btnH });
+        glideButton.setBounds ({ bar.getX() + 48.0f + 8.0f, btnY, 56.0f, btnH });
     }
 }
 
@@ -2544,18 +2545,17 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     else skin::drawWoodFallback (g, all);
     skin::drawLacquer (g, all);
 
+    // the wooden top rail keeps the name engraved in it (owner: the wood stays as it was)
+    skin::drawEngraved (g, "SSO-25", { woodArea.getX() + 6.0f, woodArea.getY(), 150.0f, woodArea.getHeight() }, skin::sans (20.0f), yup::Justification::centerLeft, 0.42f);
+    skin::drawEngraved (g, "derickgtwk", { woodArea.getX() + 139.0f, woodArea.getY() + 2.0f, 130.0f, woodArea.getHeight() }, skin::sans (10.0f, false), yup::Justification::centerLeft, 0.35f);
+
     const auto* metal = haveTextures ? &metalImage : nullptr;
     skin::drawPanel (g, panelUpper, metal, all);
     skin::drawPanel (g, panelLower, metal, all);
 
-    // the hardware strip at the top of the metal: the name printed on the left, TEMPO over SYNC
-    // (the levers print their own names; the SWELL title rule parts the strip from the stops)
+    // the hardware strip at the top of the metal: TEMPO over SYNC (the levers print their own
+    // names; the SWELL title rule parts the strip from the stops)
     {
-        const auto strip = brandArea;
-        g.setFillColor (sc::silk);
-        skin::text (g, "SSO-25", skin::sans (19.0f), { strip.getX(), strip.getY() + 4.0f, 120.0f, strip.getHeight() - 8.0f }, yup::Justification::centerLeft, 0.42f, 1.0f);
-        g.setFillColor (sc::silk.withAlpha (0.85f));
-        skin::text (g, "derickgtwk", skin::sans (9.5f, false), { strip.getX() + 2.0f, strip.getBottom() - 12.0f, 120.0f, 10.0f }, yup::Justification::centerLeft, 0.35f, 1.0f);
         g.setFillColor (sc::silk);
         skin::text (g, "TEMPO", skin::sans (8.4f), syncLabel, yup::Justification::centerTop, 0.3f, 1.0f);
     }
