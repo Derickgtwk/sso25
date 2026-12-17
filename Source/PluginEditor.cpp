@@ -2097,8 +2097,11 @@ void LowreyAudioProcessorEditor::paintVu (yup::Graphics& g, const VuMeter& m)
         const bool on = i < m.lit || i == m.peakSeg;
         if (on)
         {
-            g.setFillColor (c.withAlpha (0.28f));
-            g.fillRoundedRect (led.enlarged (1.2f), 1.8f);   // glow
+            for (float e : { 3.0f, 2.0f, 1.1f })                // bloom on the glass
+            {
+                g.setFillColor (c.withAlpha (0.12f));
+                g.fillRoundedRect (led.enlarged (e), 1.0f + e);
+            }
             g.setFillColorGradient (skin::vgrad (skin::brighter (c, 0.35f), led.getY(), c, led.getBottom()));
             g.fillRoundedRect (led, 1.0f);
         }
@@ -2133,12 +2136,21 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
     // (the beam blooms: the glow spreads around each letter, wider than on an LCD)
     auto glowLine = [&g, &font, L] (const yup::String& s, R row)
     {
-        g.setFillColor (sc::lcd.withAlpha (0.10f));
-        for (float dx : { -1.4f, 1.4f })
+        // wide, faint halo: the beam bleeds into the phosphor around each letter
+        g.setFillColor (sc::lcd.withAlpha (0.075f));
+        for (float dx : { -2.6f, -1.3f, 1.3f, 2.6f })
+            for (float dy : { -1.6f, 0.0f, 1.6f })
+                skin::text (g, s, font, { row.getX() + dx, row.getY() + dy, row.getWidth(), row.getHeight() }, L, 0.0f, 1.0f);
+        // tighter bloom, a little smeared to the right as the beam sweeps
+        g.setFillColor (sc::lcd.withAlpha (0.16f));
+        for (float dx : { -0.8f, 0.8f, 1.6f })
             skin::text (g, s, font, { row.getX() + dx, row.getY(), row.getWidth(), row.getHeight() }, L, 0.0f, 1.0f);
-        g.setFillColor (sc::lcd.withAlpha (0.18f));
-        skin::text (g, s, font, { row.getX() - 0.6f, row.getY() + 0.6f, row.getWidth() + 1.2f, row.getHeight() }, L, 0.0f, 1.0f);
+        for (float dy : { -0.7f, 0.7f })
+            skin::text (g, s, font, { row.getX(), row.getY() + dy, row.getWidth(), row.getHeight() }, L, 0.0f, 1.0f);
+        // the hot core: brighter, almost white-green where the beam is strongest
         g.setFillColor (sc::lcd);
+        skin::text (g, s, font, row, L, 0.0f, 1.0f);
+        g.setFillColor (skin::mix (sc::lcd, yup::Colors::white, 0.30f).withAlpha (0.40f));
         skin::text (g, s, font, row, L, 0.0f, 1.0f);
     };
     auto clipped = [&font] (const yup::String& s, float width)
@@ -2160,12 +2172,20 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
                 // inverse video, as the title bar of those screens: the whole bar glows,
                 // the letters are the dark glass showing through
                 const R bar (r.getX() + 3.0f, row.getY() + 0.5f, r.getWidth() - 6.0f, row.getHeight() - 1.5f);
-                g.setFillColor (sc::lcd.withAlpha (0.10f));
-                g.fillRoundedRect (bar.enlarged (2.0f), 2.0f);
-                g.setFillColor (sc::lcd.withAlpha (0.20f));
-                g.fillRoundedRect (bar.enlarged (0.9f), 1.5f);
+                for (float e : { 4.0f, 2.8f, 1.8f, 0.9f })
+                {
+                    g.setFillColor (sc::lcd.withAlpha (0.07f));
+                    g.fillRoundedRect (bar.enlarged (e), 1.0f + e);
+                }
                 g.setFillColor (sc::lcd);
                 g.fillRoundedRect (bar, 1.0f);
+                // hotter in the middle of the bar, where the beam dwells
+                g.setFillColorGradient (skin::vgrad (skin::mix (sc::lcd, yup::Colors::white, 0.35f).withAlpha (0.0f), bar.getY(),
+                                                     skin::mix (sc::lcd, yup::Colors::white, 0.35f).withAlpha (0.45f), bar.getCenterY()));
+                g.fillRect ({ bar.getX() + 1.0f, bar.getY(), bar.getWidth() - 2.0f, bar.getHeight() * 0.5f });
+                g.setFillColorGradient (skin::vgrad (skin::mix (sc::lcd, yup::Colors::white, 0.35f).withAlpha (0.45f), bar.getCenterY(),
+                                                     skin::mix (sc::lcd, yup::Colors::white, 0.35f).withAlpha (0.0f), bar.getBottom()));
+                g.fillRect ({ bar.getX() + 1.0f, bar.getCenterY(), bar.getWidth() - 2.0f, bar.getHeight() * 0.5f });
                 const auto ink = sc::lcdBg;
                 if (lastLcd.size() > 5 && lastLcd[5].isNotEmpty())
                 {
@@ -2178,6 +2198,10 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
                 const auto head = clipped (lastLcd[0], row.getWidth() - 10.0f);
                 g.setFillColor (ink);
                 skin::text (g, head, font, row, L, 0.0f, 1.0f);
+                // the lit phosphor around them bleeds into the dark letters: soft edges
+                g.setFillColor (sc::lcd.withAlpha (0.22f));
+                for (float dx : { -0.6f, 0.6f })
+                    skin::text (g, head, font, { row.getX() + dx, row.getY(), row.getWidth(), row.getHeight() }, L, 0.0f, 1.0f);
                 // the blinking block cursor, dark on the lit bar
                 if (cursorOn)
                 {
