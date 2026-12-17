@@ -2115,14 +2115,15 @@ void LowreyAudioProcessorEditor::paintVu (yup::Graphics& g, const VuMeter& m)
 
 void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
 {
-    const auto r = R (3.0f, 3.0f, lcdArea.getWidth(), lcdArea.getHeight());
-    // a 1970s computer terminal: green phosphor on a curved picture tube in a dark bezel
-    constexpr float tubeRadius = 9.0f;
-    g.setFillColor (yup::Color (0xff020202));
-    g.fillRoundedRect (r.enlarged (2.5f), tubeRadius + 2.0f);
+    // an old computer's screen in its beige case (owner's photo, 2026-12-17): flat glass sunk in
+    // the plastic, glowing orange (gas plasma) or green (phosphor), the top line in inverse video
+    const auto outer = R (0.5f, 0.5f, lcdArea.getWidth() + 5.0f, lcdArea.getHeight() + 5.0f);
+    const auto r = outer.reduced (9.0f, 7.5f);
+    constexpr float tubeRadius = 3.0f;
+    skin::drawBeigeBezel (g, outer, r, 5.0f);
     skin::drawCrtScreen (g, r, tubeRadius);
 
-    auto text = r.reduced (10.0f, 7.0f);
+    auto text = r.reduced (6.0f, 3.0f);
     const float lineH = text.getHeight() / 5.0f;
     const auto font = skin::mono (11.5f);
     static const char* labels[] = { "SWL", "EFX", "GRT", "CTL" };
@@ -2150,7 +2151,7 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
 
     {
         auto saved = g.saveState();
-        g.setClipPath (r.reduced (6.0f, 3.0f));
+        g.setClipPath (r.reduced (2.0f, 1.0f));
         for (int i = 0; i < lastLcd.size() && i < 5; ++i)
         {
             auto row = text.removeFromTop (lineH);
@@ -2166,7 +2167,7 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
                 }
                 const auto head = clipped (lastLcd[0], row.getWidth() - 10.0f);
                 glowLine (head, row);
-                // the terminal's blinking block cursor after the first line
+                // the blinking block cursor after the first line
                 if (cursorOn)
                 {
                     const float cx = row.getX() + skin::textWidth (head, font) + 5.0f;
@@ -2176,6 +2177,9 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
                     g.setFillColor (sc::lcd);
                     g.fillRect (block);
                 }
+                // a ruled line under it, as the screens of those years framed their title bar
+                g.setFillColor (sc::lcd.withAlpha (0.55f));
+                g.fillRect ({ r.getX() + 4.0f, row.getBottom() - 1.0f, r.getWidth() - 8.0f, 1.0f });
                 continue;
             }
             g.setFillColor (sc::lcdDim);

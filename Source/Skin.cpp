@@ -556,9 +556,9 @@ void drawCrtScreen (yup::Graphics& g, yup::Rectangle<float> r, float radius)
 {
     g.setFillColor (colours::lcdBg);
     g.fillRoundedRect (r, radius);
-    // the tube glows faintly green where the beam keeps it warm, darker towards the edges
+    // the screen glows faintly in its own colour in the middle, darker towards the edges
     const auto c = r.getCenter();
-    g.setFillColorGradient (yup::ColorGradient (yup::Color (0xff0b2412), c.getX(), c.getY(),
+    g.setFillColorGradient (yup::ColorGradient (mix (colours::lcdBg, colours::lcd, 0.07f), c.getX(), c.getY(),
                                                 colours::lcdBg.withAlpha (0.0f), c.getX() + r.getWidth() * 0.62f, c.getY(),
                                                 yup::ColorGradient::Radial));
     g.fillRoundedRect (r, radius);
@@ -573,21 +573,21 @@ void drawCrtGlass (yup::Graphics& g, yup::Rectangle<float> r, float radius)
     g.setClipPath (screen);
 
     // scan lines, two units apart
-    g.setFillColor (yup::Colors::black.withAlpha (0.28f));
-    for (float y = r.getY() + 1.0f; y < r.getBottom(); y += 2.0f)
-        g.fillRect ({ r.getX(), y, r.getWidth(), 0.9f });
+    g.setFillColor (yup::Colors::black.withAlpha (0.22f));
+    for (float y = r.getY() + 1.0f; y < r.getBottom(); y += 1.5f)
+        g.fillRect ({ r.getX(), y, r.getWidth(), 0.6f });
 
     // the curved tube: corners and edges fall into shadow
     const auto c = r.getCenter();
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Radial, {
         yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.0f), c.getX(), c.getY(), 0.0f),
         yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.0f), c.getX() + r.getWidth() * 0.34f, c.getY(), 0.55f),
-        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.55f), c.getX() + r.getWidth() * 0.62f, c.getY(), 1.0f) }));
+        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.35f), c.getX() + r.getWidth() * 0.62f, c.getY(), 1.0f) }));
     g.fillRect (r);
     for (auto side : { 0, 1 })
     {
         const float y0 = side == 0 ? r.getY() : r.getBottom() - 6.0f, y1 = side == 0 ? r.getY() + 6.0f : r.getBottom();
-        g.setFillColorGradient (vgrad (yup::Colors::black.withAlpha (side == 0 ? 0.45f : 0.0f), y0, yup::Colors::black.withAlpha (side == 0 ? 0.0f : 0.45f), y1));
+        g.setFillColorGradient (vgrad (yup::Colors::black.withAlpha (side == 0 ? 0.35f : 0.0f), y0, yup::Colors::black.withAlpha (side == 0 ? 0.0f : 0.30f), y1));
         g.fillRect ({ r.getX(), y0, r.getWidth(), y1 - y0 });
     }
 
@@ -605,6 +605,27 @@ void drawCrtGlass (yup::Graphics& g, yup::Rectangle<float> r, float radius)
     g.setStrokeColor (yup::Colors::white.withAlpha (0.06f));
     g.setStrokeWidth (0.8f);
     g.strokeRoundedRect (r.enlarged (1.4f), radius + 1.4f);
+}
+
+void drawBeigeBezel (yup::Graphics& g, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius)
+{
+    // moulded beige plastic, lit from above, with the screen sunk in it
+    g.setFillColor (yup::Colors::black.withAlpha (0.6f));
+    g.fillRoundedRect (outer.enlarged (1.0f), radius + 1.0f);
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xffe3dccd), 0.0f, outer.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffcfc7b6), 0.0f, outer.getCenterY(), 0.5f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffb3aa98), 0.0f, outer.getBottom(), 1.0f) }));
+    g.fillRoundedRect (outer, radius);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.5f));
+    g.setStrokeWidth (0.8f);
+    g.strokeLine (outer.getX() + radius, outer.getY() + 0.6f, outer.getRight() - radius, outer.getY() + 0.6f);
+    // the recess: dark on top and left (in shadow), a light lip below
+    g.setFillColor (yup::Color (0xff6f6758));
+    g.fillRoundedRect (screen.enlarged (1.6f), 3.5f);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.45f));
+    g.setStrokeWidth (0.8f);
+    g.strokeLine (screen.getX() + 2.0f, screen.getBottom() + 2.0f, screen.getRight() - 2.0f, screen.getBottom() + 2.0f);
 }
 
 void drawEngraved (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, const yup::Font& f, yup::Justification j, float spacing)
