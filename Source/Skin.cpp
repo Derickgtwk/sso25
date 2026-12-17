@@ -503,7 +503,7 @@ float keySlipWidth (float h, const yup::String& name)
 {
     const auto font = serif (h * 0.64f);
     const float spacing = 0.30f;
-    return h * 1.30f + h * 0.55f + textWidth (name.toUpperCase(), font, spacing) - spacing * font.getHeight();
+    return h * 0.92f + h * 0.50f + textWidth (name.toUpperCase(), font, spacing) - spacing * font.getHeight();
 }
 
 void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name)
@@ -515,8 +515,8 @@ void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& 
     const float spacing = 0.30f;
     const yup::String word = name.toUpperCase();
     const float tw = textWidth (word, font, spacing) - spacing * font.getHeight();
-    const float em = h * 1.30f;                       // the emblem's size
-    const float gap = h * 0.55f;
+    const float em = h * 0.92f;                       // the emblem fits between the preset box and the tabs below
+    const float gap = h * 0.50f;
     const float total = em + gap + tw;
     const float x0 = r.getCenterX() - total * 0.5f;
     const float cy = r.getCenterY();
@@ -526,7 +526,7 @@ void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& 
     // through the ring's gap. Drawn as bevelled gold bars, printed on the metal like the name.
     {
         const float cx = x0 + em * 0.5f, rad = em * 0.48f;
-        const float sw = yup::jmax (0.8f, rad * 0.10f);
+        const float sw = yup::jmax (0.5f, rad * 0.075f);
         auto P = [cx, cy, rad] (float x, float y) { return yup::Point<float> (cx + x * rad, cy + y * rad); };
         yup::Path mark;
         auto line = [&mark, &P] (std::initializer_list<std::pair<float, float>> pts)
