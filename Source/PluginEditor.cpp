@@ -21,7 +21,7 @@ constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
 constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, brandH = 36, frameBottom = 12, panelGap = 8;
-constexpr float keySlipH = 24, keySlipGap = 4; // the black rail with the name between the manuals' rows
+constexpr float keySlipH = 22, keySlipGap = 3; // the name printed between the manuals' rows
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
 } // namespace dims
 
@@ -1744,7 +1744,7 @@ void LowreyAudioProcessorEditor::layout()
     presetArea = { left + fxW + colGap, y, inner - fxW - colGap, rowH };
     y += rowH + rowGap;
 
-    // the key slip parts the upper manual's rows (Swell, effects, presets) from the lower's (Great)
+    // the maker's name parts the upper manual's rows (Swell, effects, presets) from the lower's (Great)
     keySlipArea = { panelUpper.getX() + 6.0f, y - rowGap * 0.5f + keySlipGap, panelUpper.getWidth() - 12.0f, keySlipH };
     y += keySlipH + 2 * keySlipGap;
 

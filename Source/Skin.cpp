@@ -495,43 +495,20 @@ void drawSlot (yup::Graphics& g, yup::Rectangle<float> r)
     g.strokeLine (r.getX() + 3.0f, r.getBottom() + 0.5f, r.getRight() - 3.0f, r.getBottom() + 0.5f);
 }
 
-// The key slip between the manuals: a rail of satin black with the maker's name in gold leaf,
-// wide-spaced serif capitals, and an emblem of our own (owner, 2026-12-17: the name is derickgtwk,
+// The maker's name between the manuals, printed in gold leaf straight on the black metal (owner,
+// 2026-12-17: no rail laid on top), wide-spaced serif capitals, and an emblem of our own (owner, 2026-12-17: the name is derickgtwk,
 // and the emblem is not the organ maker's crest): three organ pipes standing in a ring, with a
 // small diamond above.
 void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name)
 {
-    // its shadow on the wood, the rail, a lit upper edge and a dark lower one
-    {
-        yup::Path p;
-        p.addRoundedRectangle (r, 2.0f);
-        softShadow (g, p, 0.0f, 2.0f, 5.0f, 0.5f);
-    }
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xff1f1e1d), 0.0f, r.getY(), 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xff121211), 0.0f, r.getY() + r.getHeight() * 0.35f, 0.35f),
-        yup::ColorGradient::ColorStop (yup::Color (0xff080808), 0.0f, r.getBottom(), 1.0f) }));
-    g.fillRoundedRect (r, 2.0f);
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), r.getX(), 0.0f, 0.0f),
-        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.05f), r.getX() + r.getWidth() * 0.3f, 0.0f, 0.3f),
-        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.02f), r.getX() + r.getWidth() * 0.7f, 0.0f, 0.7f),
-        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), r.getRight(), 0.0f, 1.0f) }));
-    g.fillRect ({ r.getX(), r.getY(), r.getWidth(), r.getHeight() * 0.45f });
-    g.setStrokeColor (yup::Colors::white.withAlpha (0.20f));
-    g.setStrokeWidth (0.8f);
-    g.strokeLine (r.getX() + 2.0f, r.getY() + 0.6f, r.getRight() - 2.0f, r.getY() + 0.6f);
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.8f));
-    g.strokeLine (r.getX() + 2.0f, r.getBottom() - 0.5f, r.getRight() - 2.0f, r.getBottom() - 0.5f);
-
     // gold leaf: warm, a little brighter at the top of the letters, a dark hairline under them
     const auto gold = yup::Color (0xffc8a059), goldLight = yup::Color (0xffe6c77f);
     const float h = r.getHeight();
-    const auto font = serif (h * 0.56f);
+    const auto font = serif (h * 0.64f);
     const float spacing = 0.30f;
     const yup::String word = name.toUpperCase();
     const float tw = textWidth (word, font, spacing) - spacing * font.getHeight();
-    const float em = h * 0.70f;                       // the emblem's size
+    const float em = h * 0.80f;                       // the emblem's size
     const float gap = h * 0.55f;
     const float total = em + gap + tw;
     const float x0 = r.getCenterX() - total * 0.5f;

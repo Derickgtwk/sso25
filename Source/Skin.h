@@ -85,7 +85,7 @@ void drawLacquer (yup::Graphics&, yup::Rectangle<float>);
 void drawPanel (yup::Graphics&, yup::Rectangle<float>, const yup::Image* metal, yup::Rectangle<float> console);
 void drawScrew (yup::Graphics&, yup::Point<float> centre, float radius, float angleRad);
 void drawSlot (yup::Graphics&, yup::Rectangle<float>);
-// The black key slip between the two panels, with the maker's name in gold leaf and its emblem.
+// The maker's name and emblem in gold leaf, printed on the panel between the manuals' rows.
 void drawKeySlip (yup::Graphics&, yup::Rectangle<float>, const yup::String& name);
 void drawEngraved (yup::Graphics&, const yup::String&, yup::Rectangle<float>, const yup::Font&, yup::Justification, float spacing);
 void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>);
