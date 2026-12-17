@@ -293,20 +293,23 @@ void text (yup::Graphics& g, const yup::String& s, const yup::Font& f, yup::Rect
     // against that width), so the horizontal justification is applied here.
     const auto& st = layout (s, f, spacing, j);
     const float w = st.getComputedTextBounds().getWidth();
+    // the letters end one spacing before w (the extra space after the last letter is empty):
+    // centre and fit the letters themselves, not that trailing gap
+    const float ink = yup::jmax (1.0f, w - spacing * f.getHeight());
     const bool left = j.testFlags (yup::Justification::left), right = j.testFlags (yup::Justification::right);
     auto place = [&] (yup::Rectangle<float> box)
     {
         // JUCE adds the extra spacing after the last letter too: a right-justified line ends that much short
-        const float x = left ? box.getX() : right ? box.getRight() - w - spacing * f.getHeight() : box.getCenterX() - w * 0.5f;
+        const float x = left ? box.getX() : right ? box.getRight() - w - spacing * f.getHeight() : box.getCenterX() - ink * 0.5f;
         g.fillFittedText (st, { x, box.getY(), w, box.getHeight() });
     };
-    if (w <= r.getWidth() + 0.01f)
+    if (ink <= r.getWidth() + 0.01f)
     {
         place (r);
         return;
     }
     // too wide: squeeze it (as JUCE's drawFittedText does), anchored where it is justified
-    const float sx = yup::jmax (minScale, r.getWidth() / w);
+    const float sx = yup::jmax (minScale, r.getWidth() / ink);
     const float ax = left ? r.getX() : right ? r.getRight() : r.getCenterX();
     const float wide = r.getWidth() / sx;
     auto saved = g.saveState();

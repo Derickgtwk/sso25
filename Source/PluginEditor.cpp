@@ -583,6 +583,9 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     const auto nf = skin::sans (fs);
     const auto lines = nameLines (def.name, nf, 0.10f, area.getWidth());
     float y = area.getY() + face.getHeight() * 0.12f;
+    // as on the console's tabs, the footage line sits at the same height on every tab of a row:
+    // a name on fewer lines starts lower (owner, 2026-12-17)
+    if (*def.foot != 0) y += (fs + 1.8f) * (float) yup::jmax (0, 2 - lines.size());
     g.setFillColor (ink);
     for (auto& l : lines)
     {

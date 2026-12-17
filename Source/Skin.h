@@ -22,7 +22,7 @@ namespace colours
 {
 inline const yup::Color panelTop (0xff181716), panelBottom (0xff0b0a0a);
 inline const yup::Color slot (0xff040404);
-inline const yup::Color silk (0xffaa9b7e), silkLine (0xff36312a);
+inline const yup::Color silk (0xffb9ab8d), silkLine (0xff4a4338);
 inline const yup::Color ivory (0xffeee6d2), ivoryAged (0xffe3d1a6), ivoryNew (0xfff2efe7), bordo (0xff7a1a26), black (0xff1d1c1b), slate (0xff3b4550);
 inline const yup::Color inkSwell (0xff6a3a34), inkGreat (0xff15120f), inkEffect (0xff7a3a30), inkLight (0xfff1ebdf);
 inline const yup::Color engrave (0xff3b220f);
