@@ -1990,7 +1990,8 @@ void LowreyAudioProcessorEditor::timerCallback()
     }
 
     auto text = lcdText();
-    if (text != lastLcd) { lastLcd = std::move (text); display.repaint(); }
+    const bool blink = std::fmod (now, 1.06) < 0.53;   // the cursor blinks about once a second
+    if (text != lastLcd || blink != cursorOn) { lastLcd = std::move (text); cursorOn = blink; display.repaint(); }
 }
 
 void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
@@ -2078,8 +2079,7 @@ void LowreyAudioProcessorEditor::paintVu (yup::Graphics& g, const VuMeter& m)
     const auto r = all.reduced (1.5f);
     g.setFillColor (yup::Color (0xff020202));
     g.fillRoundedRect (all, 3.5f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff1c1106), r.getY(), sc::lcdBg, r.getBottom()));
-    g.fillRoundedRect (r, 2.5f);
+    skin::drawCrtScreen (g, r, 4.0f);
 
     auto inner = r.reduced (5.0f, 2.5f);
     g.setFillColor (sc::lcdDim);
@@ -2109,23 +2109,18 @@ void LowreyAudioProcessorEditor::paintVu (yup::Graphics& g, const VuMeter& m)
         }
     }
 
-    // glass, as on the preset display
-    yup::ColorGradient glass (yup::Colors::white.withAlpha (0.07f), r.getX(), r.getY(), yup::Colors::white.withAlpha (0.0f),
-                              r.getX() + r.getWidth() * 0.35f, r.getBottom());
-    g.setFillColorGradient (glass);
-    g.fillRoundedRect (r, 2.5f);
-    g.setStrokeColor (yup::Colors::black);
-    g.setStrokeWidth (1.0f);
-    g.strokeRoundedRect (r, 2.5f);
+    // the same tube glass as the preset display
+    skin::drawCrtGlass (g, r, 4.0f);
 }
 
 void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
 {
     const auto r = R (3.0f, 3.0f, lcdArea.getWidth(), lcdArea.getHeight());
+    // a 1970s computer terminal: green phosphor on a curved picture tube in a dark bezel
+    constexpr float tubeRadius = 9.0f;
     g.setFillColor (yup::Color (0xff020202));
-    g.fillRoundedRect (r.enlarged (2.5f), 4.5f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff1c1106), r.getY(), sc::lcdBg, r.getBottom()));
-    g.fillRoundedRect (r, 3.0f);
+    g.fillRoundedRect (r.enlarged (2.5f), tubeRadius + 2.0f);
+    skin::drawCrtScreen (g, r, tubeRadius);
 
     auto text = r.reduced (10.0f, 7.0f);
     const float lineH = text.getHeight() / 5.0f;
@@ -2134,9 +2129,13 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
     const auto L = yup::Justification::centerLeft;
 
     // phosphor: a soft glow under each lit line, then the line itself
+    // (the beam blooms: the glow spreads around each letter, wider than on an LCD)
     auto glowLine = [&g, &font, L] (const yup::String& s, R row)
     {
-        g.setFillColor (sc::lcd.withAlpha (0.22f));
+        g.setFillColor (sc::lcd.withAlpha (0.10f));
+        for (float dx : { -1.4f, 1.4f })
+            skin::text (g, s, font, { row.getX() + dx, row.getY(), row.getWidth(), row.getHeight() }, L, 0.0f, 1.0f);
+        g.setFillColor (sc::lcd.withAlpha (0.18f));
         skin::text (g, s, font, { row.getX() - 0.6f, row.getY() + 0.6f, row.getWidth() + 1.2f, row.getHeight() }, L, 0.0f, 1.0f);
         g.setFillColor (sc::lcd);
         skin::text (g, s, font, row, L, 0.0f, 1.0f);
@@ -2165,7 +2164,18 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
                     skin::text (g, lastLcd[5], small, row.removeFromRight (w), yup::Justification::centerRight, 0.0f, 1.0f);
                     row.removeFromRight (8.0f);
                 }
-                glowLine (clipped (lastLcd[0], row.getWidth()), row);
+                const auto head = clipped (lastLcd[0], row.getWidth() - 10.0f);
+                glowLine (head, row);
+                // the terminal's blinking block cursor after the first line
+                if (cursorOn)
+                {
+                    const float cx = row.getX() + skin::textWidth (head, font) + 5.0f;
+                    const R block (cx, row.getCenterY() - 6.0f, 7.0f, 11.0f);
+                    g.setFillColor (sc::lcd.withAlpha (0.2f));
+                    g.fillRect (block.enlarged (1.2f));
+                    g.setFillColor (sc::lcd);
+                    g.fillRect (block);
+                }
                 continue;
             }
             g.setFillColor (sc::lcdDim);
@@ -2174,12 +2184,5 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
         }
     }
 
-    // glass
-    yup::ColorGradient glass (yup::Colors::white.withAlpha (0.07f), r.getX(), r.getY(), yup::Colors::white.withAlpha (0.0f),
-                              r.getX() + r.getWidth() * 0.35f, r.getY() + r.getHeight() * 0.7f);
-    g.setFillColorGradient (glass);
-    g.fillRoundedRect (r, 3.0f);
-    g.setStrokeColor (yup::Colors::black);
-    g.setStrokeWidth (1.0f);
-    g.strokeRoundedRect (r, 3.0f);
+    skin::drawCrtGlass (g, r, tubeRadius);
 }

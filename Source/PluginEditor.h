@@ -259,6 +259,7 @@ private:
     Surface surface;
     Background background { *this };
     Display display { *this };
+    bool cursorOn = true;   // the display's blinking cursor
     VuMeter vuUpper { *this, 0 }, vuLower { *this, 1 };
     Bubble bubble;
     bool texturesShown = false;

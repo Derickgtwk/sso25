@@ -552,6 +552,61 @@ void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& 
     text (g, word, font, tr, yup::Justification::centerLeft, spacing, 1.0f);
 }
 
+void drawCrtScreen (yup::Graphics& g, yup::Rectangle<float> r, float radius)
+{
+    g.setFillColor (colours::lcdBg);
+    g.fillRoundedRect (r, radius);
+    // the tube glows faintly green where the beam keeps it warm, darker towards the edges
+    const auto c = r.getCenter();
+    g.setFillColorGradient (yup::ColorGradient (yup::Color (0xff0b2412), c.getX(), c.getY(),
+                                                colours::lcdBg.withAlpha (0.0f), c.getX() + r.getWidth() * 0.62f, c.getY(),
+                                                yup::ColorGradient::Radial));
+    g.fillRoundedRect (r, radius);
+}
+
+void drawCrtGlass (yup::Graphics& g, yup::Rectangle<float> r, float radius)
+{
+  {
+    auto saved = g.saveState();
+    yup::Path screen;
+    screen.addRoundedRectangle (r, radius);
+    g.setClipPath (screen);
+
+    // scan lines, two units apart
+    g.setFillColor (yup::Colors::black.withAlpha (0.28f));
+    for (float y = r.getY() + 1.0f; y < r.getBottom(); y += 2.0f)
+        g.fillRect ({ r.getX(), y, r.getWidth(), 0.9f });
+
+    // the curved tube: corners and edges fall into shadow
+    const auto c = r.getCenter();
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Radial, {
+        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.0f), c.getX(), c.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.0f), c.getX() + r.getWidth() * 0.34f, c.getY(), 0.55f),
+        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.55f), c.getX() + r.getWidth() * 0.62f, c.getY(), 1.0f) }));
+    g.fillRect (r);
+    for (auto side : { 0, 1 })
+    {
+        const float y0 = side == 0 ? r.getY() : r.getBottom() - 6.0f, y1 = side == 0 ? r.getY() + 6.0f : r.getBottom();
+        g.setFillColorGradient (vgrad (yup::Colors::black.withAlpha (side == 0 ? 0.45f : 0.0f), y0, yup::Colors::black.withAlpha (side == 0 ? 0.0f : 0.45f), y1));
+        g.fillRect ({ r.getX(), y0, r.getWidth(), y1 - y0 });
+    }
+
+    // the bulging glass catches the room's light: a soft oval sheen in the upper left
+    g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.09f), r.getX() + r.getWidth() * 0.22f, r.getY() + r.getHeight() * 0.16f,
+                                                yup::Colors::white.withAlpha (0.0f), r.getX() + r.getWidth() * 0.50f, r.getY() + r.getHeight() * 0.16f,
+                                                yup::ColorGradient::Radial));
+    g.fillRect (r);
+  }
+
+    // the rubber-dark rim the tube sits in
+    g.setStrokeColor (yup::Colors::black);
+    g.setStrokeWidth (1.6f);
+    g.strokeRoundedRect (r, radius);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.06f));
+    g.setStrokeWidth (0.8f);
+    g.strokeRoundedRect (r.enlarged (1.4f), radius + 1.4f);
+}
+
 void drawEngraved (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, const yup::Font& f, yup::Justification j, float spacing)
 {
     g.setFillColor (yup::Colors::white.withAlpha (0.28f));
