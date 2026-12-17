@@ -109,8 +109,9 @@ TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGrea
 {
     setTitle (tabName (d));
     setPaintMargin (3.0f, 3.0f, 3.0f, 6.0f); // room for the soft shadows
+    // the stop tabs have yellowed a little, each its own way; the rockers are new and clean (owner, 2026-12-17)
     const auto seed = (yup::uint32) yup::String (d.id).hashCode();
-    age = (float) (seed % 1000u) / 1000.0f * 0.4f;
+    age = rocker ? 0.0f : (float) (seed % 1000u) / 1000.0f * 0.4f;
 }
 
 void TabButton::mouseDown (const yup::MouseEvent& e)
@@ -302,7 +303,6 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
     const float w = getWidth(), h = getHeight();
     const float r = w * 0.11f;
     const auto c = look.base;
-    const auto shade = skin::darker (c, 1.2f);
     // how far each end is in: a two-way rocker always has one of them in; a three-way one rests
     // level in its middle position (both ends out by the same amount)
     const float ua = threeWay ? yup::jmax (0.0f, 1.0f - 2.0f * pos) : 1.0f - pos;
@@ -318,69 +318,87 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
     skin::softShadow (g, shape, 0.0f, 2.0f + 1.2f * u, 2.6f, 0.26f + 0.12f * u);
     skin::softShadow (g, shape, 0.0f, 1.0f + 0.6f * u, 0.8f, 0.55f);
 
-    g.setFillColorGradient (skin::vgrad (skin::brighter (c, 0.04f), face.getY(), skin::darker (c, 0.08f), face.getBottom()));
-    g.fillPath (shape);
+    // The two halves are two flat planes of moulded plastic meeting at the pivot. The half that
+    // stands out faces the light above; the pressed one turns away from it, darkest at its end,
+    // where it goes into the console. Clean, new plastic: even colour, no blotches.
+    // the shade a pale plastic falls into stays warm (cream in shadow, not grey); dark ones go deep
+    const bool pale = c.getLuminance() > 0.6f;
+    const auto deep = pale ? skin::darker (c, 0.42f) : skin::mix (skin::darker (c, 1.6f), yup::Colors::black, 0.25f);
+    const auto lit = skin::brighter (c, 0.05f);
+    {
+        const float y0 = face.getY(), y1 = face.getBottom(), hh = face.getHeight();
+        yup::ColorGradient body (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (skin::mix (lit, deep, 0.48f * ua), 0.0f, y0, 0.0f),
+            yup::ColorGradient::ColorStop (skin::mix (lit, deep, 0.15f * ua), 0.0f, y0 + hh * 0.47f, 0.47f),
+            yup::ColorGradient::ColorStop (skin::mix (c, deep, 0.15f * la + 0.03f), 0.0f, y0 + hh * 0.53f, 0.53f),
+            yup::ColorGradient::ColorStop (skin::mix (skin::darker (c, 0.04f), deep, 0.48f * la), 0.0f, y1, 1.0f) });
+        g.setFillColorGradient (body);
+        g.fillPath (shape);
+    }
 
     {
         auto saved = g.saveState();
         g.setClipPath (shape);
         const float mid = face.getCenterY();
+        const float x0 = face.getX(), x1 = face.getRight(), fw = face.getWidth(), fh = face.getHeight();
 
-        // the pressed half falls into the shadow inside the console
+        // the reflection of the room on the half that stands out: a broad soft glow...
+        const float bandH = fh * 0.34f;
+        const float bandC = face.getY() + fh * (0.22f + 0.54f * u);
+        g.setFillColorGradient (band (yup::Colors::white.withAlpha (look.gloss * 0.12f + 0.02f), bandC - bandH * 0.5f, bandC + bandH * 0.5f));
+        g.fillRect ({ x0, bandC - bandH * 0.5f, fw, bandH });
+
+        // the pivot: the two planes meet at a very slight angle, only a faint line of light
+        // where the half that stands out begins
+        {
+            const float lean = std::abs (ua - la);
+            g.setFillColor (yup::Colors::white.withAlpha ((0.03f + 0.07f * look.gloss) * lean));
+            g.fillRect ({ x0, ua >= la ? mid : mid - 1.2f, fw, 1.2f });
+        }
+
+        // the rounded long edges of the moulding catch the light on both sides, the left more
+        {
+            const float ew = yup::jmax (2.0f, fw * 0.06f);
+            const float a = 0.08f + 0.22f * look.gloss;
+            g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (a), x0, 0.0f, yup::Colors::white.withAlpha (0.0f), x0 + ew, 0.0f));
+            g.fillRect ({ x0, face.getY(), ew, fh });
+            g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.0f), x1 - ew, 0.0f, yup::Colors::white.withAlpha (a * 0.55f), x1, 0.0f));
+            g.fillRect ({ x1 - ew, face.getY(), ew, fh });
+        }
+
+        // lower end out (upper in): its rounded end turns down and away, a thin glint where it turns
         if (ua > 0.001f)
         {
-            const float to = mid + face.getHeight() * 0.04f;
-            g.setFillColorGradient (skin::vgrad (shade.withAlpha (0.62f * ua), face.getY(), shade.withAlpha (0.0f), to));
-            g.fillRect (skin::edges (face.getX(), face.getY(), face.getRight(), to));
-        }
-        if (la > 0.001f)
-        {
-            const float from = mid - face.getHeight() * 0.04f;
-            g.setFillColorGradient (skin::vgrad (shade.withAlpha (0.0f), from, shade.withAlpha (0.62f * la), face.getBottom()));
-            g.fillRect (skin::edges (face.getX(), from, face.getRight(), face.getBottom()));
-        }
-
-        // the half that stands out faces the light above: a broad, soft reflection on it
-        const float bandH = face.getHeight() * 0.30f;
-        const float bandY = face.getY() + face.getHeight() * (0.20f + 0.46f * u) - bandH * 0.5f;
-        g.setFillColorGradient (band (yup::Colors::white.withAlpha (look.gloss * 0.17f + 0.02f), bandY, bandY + bandH));
-        g.fillRect ({ face.getX(), bandY, face.getWidth(), bandH });
-
-        // the pivot: the two halves meet at a very slight angle
-        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), mid - 1.5f, yup::Colors::white.withAlpha (0.05f + 0.07f * look.gloss), mid));
-        g.fillRect ({ face.getX(), mid - 1.5f, face.getWidth(), 1.5f });
-
-        // lower end out (upper in): its underside in shade, with a thin glint where it turns
-        if (ua > 0.001f)
-        {
-            const float u = ua;
+            const float v = ua;
             const float ly = face.getBottom() - edge;
-            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 2.5f, yup::Colors::white.withAlpha ((0.10f + 0.30f * look.gloss) * u), ly));
-            g.fillRect ({ face.getX(), ly - 2.5f, face.getWidth(), 2.5f });
-            g.setFillColor (skin::darker (c, 0.55f).withAlpha (0.9f * u));
-            g.fillRect ({ face.getX(), ly + 0.5f, face.getWidth(), edge });
-            g.setStrokeColor (yup::Colors::white.withAlpha ((0.05f + 0.10f * look.gloss) * u));
-            g.setStrokeWidth (0.7f);
-            g.strokeLine (face.getX() + inset + r, face.getY() + 0.6f, face.getRight() - inset - r, face.getY() + 0.6f);
+            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 3.0f, yup::Colors::white.withAlpha ((0.14f + 0.36f * look.gloss) * v), ly));
+            g.fillRect ({ x0, ly - 3.0f, fw, 3.0f });
+            g.setFillColorGradient (skin::vgrad (skin::darker (c, 0.45f).withAlpha (0.9f * v), ly + 0.4f, skin::darker (c, 0.9f).withAlpha (0.95f * v), face.getBottom()));
+            g.fillRect (skin::edges (x0, ly + 0.4f, x1, face.getBottom()));
         }
-        // upper end out (lower in): the top of the tablet faces the light, a bright rim of plastic
+        // upper end out (lower in): its rounded top faces the light, a bright rim of plastic
         if (la > 0.001f)
         {
             const float v = la;
-            g.setFillColorGradient (skin::vgrad (skin::brighter (c, 0.35f).withAlpha (0.95f * v), face.getY(),
-                                                 skin::brighter (c, 0.10f).withAlpha (0.0f), face.getY() + edge + 1.5f));
-            g.fillRect (face.withHeight (edge + 1.5f));
-            g.setStrokeColor (yup::Colors::white.withAlpha ((0.18f + 0.40f * look.gloss) * v));
-            g.setStrokeWidth (0.9f);
-            g.strokeLine (face.getX() + r, face.getY() + 0.7f, face.getRight() - r, face.getY() + 0.7f);
-            g.setStrokeColor (yup::Colors::black.withAlpha (0.22f * v));
-            g.setStrokeWidth (0.6f);
-            g.strokeLine (face.getX() + 1.0f, face.getY() + edge + 1.0f, face.getRight() - 1.0f, face.getY() + edge + 1.0f);
+            g.setFillColorGradient (skin::vgrad (skin::brighter (c, 0.45f).withAlpha (0.95f * v), face.getY(),
+                                                 skin::brighter (c, 0.10f).withAlpha (0.0f), face.getY() + edge + 2.0f));
+            g.fillRect (face.withHeight (edge + 2.0f));
+            g.setStrokeColor (yup::Colors::white.withAlpha ((0.25f + 0.45f * look.gloss) * v));
+            g.setStrokeWidth (1.0f);
+            g.strokeLine (x0 + r, face.getY() + 0.7f, x1 - r, face.getY() + 0.7f);
+        }
+        // the end that is in still catches a hair of light on its very edge
+        if (ua > 0.001f)
+        {
+            g.setStrokeColor (yup::Colors::white.withAlpha ((0.05f + 0.12f * look.gloss) * ua));
+            g.setStrokeWidth (0.7f);
+            g.strokeLine (x0 + inset + r, face.getY() + 0.6f, x1 - inset - r, face.getY() + 0.6f);
         }
     }
 
-    g.setStrokeColor (skin::darker (c, 0.8f).withAlpha (0.55f));
-    g.setStrokeWidth (0.6f);
+    // a crisp outline: the plastic is new, its edges sharp
+    g.setStrokeColor (skin::mix (skin::darker (c, 1.0f), yup::Colors::black, 0.3f).withAlpha (0.75f));
+    g.setStrokeWidth (0.7f);
     g.strokePath (shape);
     if (hover)
     {
