@@ -2128,13 +2128,54 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     // preset box
     skin::drawSilk (g, "PRESETS", presetArea.withHeight (dims::silkH));
     const auto box = presetBox;
-    g.setFillColor (yup::Color (0xff080707));
-    g.fillRoundedRect (box, 4.0f);
-    g.setFillColorGradient (skin::vgrad (yup::Colors::black, box.getY(), yup::Colors::black.withAlpha (0.0f), box.getY() + 8.0f));
-    g.fillRoundedRect (box, 4.0f);
-    g.setStrokeColor (yup::Colors::white.withAlpha (0.06f));
-    g.setStrokeWidth (1.0f);
-    g.strokeRoundedRect (box.reduced (0.5f), 4.0f);
+    // the preset section is a glossy black plastic insert set into a cut-out in the metal
+    // (owner: it read as a flat matte patch; the photo shows a polished black strip)
+    {
+        // the cut-out: a dark gap all round, its far (lower) metal lip catching the light
+        const auto cut = box.enlarged (2.2f);
+        g.setFillColor (yup::Colors::black);
+        g.fillRoundedRect (cut, 5.5f);
+        g.setStrokeColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.6f), cut.getY(), yup::Colors::white.withAlpha (0.16f), cut.getBottom()));
+        g.setStrokeWidth (1.0f);
+        g.strokeRoundedRect (cut.enlarged (0.6f), 6.0f);
+
+        // the insert itself: deep black, a touch lighter at the top where it faces the room
+        yup::Path insert;
+        insert.addRoundedRectangle (box, 4.0f);
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Color (0xff1c1c1e), 0.0f, box.getY(), 0.0f),
+            yup::ColorGradient::ColorStop (yup::Color (0xff0d0d0e), 0.0f, box.getY() + box.getHeight() * 0.45f, 0.45f),
+            yup::ColorGradient::ColorStop (yup::Color (0xff060606), 0.0f, box.getBottom(), 1.0f) }));
+        g.fillPath (insert);
+
+        auto saved = g.saveState();
+        g.setClipPath (insert);
+        // polished plastic: a broad soft reflection of the room across the upper part,
+        // brighter toward the left where the light comes from, no hard edges
+        const float y0 = box.getY() + box.getHeight() * 0.04f, ym = box.getY() + box.getHeight() * 0.20f, y1 = box.getY() + box.getHeight() * 0.48f;
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), 0.0f, y0, 0.0f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.075f), 0.0f, ym, 0.35f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), 0.0f, y1, 1.0f) }));
+        g.fillRect ({ box.getX(), y0, box.getWidth(), y1 - y0 });
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.05f), box.getX() + box.getWidth() * 0.12f, ym,
+                                                    yup::Colors::white.withAlpha (0.0f), box.getX() + box.getWidth() * 0.55f, ym,
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (box);
+        // a faint second reflection low down, the floor's light
+        const float f0 = box.getBottom() - box.getHeight() * 0.22f, f1 = box.getBottom() - 1.0f;
+        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), f0, yup::Colors::white.withAlpha (0.035f), f1));
+        g.fillRect ({ box.getX(), f0, box.getWidth(), f1 - f0 });
+    }
+    // the insert's rounded front edge: lit along the top, a fine dark line at the bottom
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.10f), box.getX(), 0.0f, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.28f), box.getX() + box.getWidth() * 0.25f, 0.0f, 0.25f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.08f), box.getRight(), 0.0f, 1.0f) }));
+    g.fillRect ({ box.getX() + 4.0f, box.getY() + 0.6f, box.getWidth() - 8.0f, 0.9f });
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.07f));
+    g.setStrokeWidth (0.8f);
+    g.strokeRoundedRect (box.reduced (0.4f), 4.0f);
 }
 
 // ------------------------------------------------------------------------------- VU meters
