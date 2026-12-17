@@ -508,40 +508,58 @@ void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& 
     const float spacing = 0.30f;
     const yup::String word = name.toUpperCase();
     const float tw = textWidth (word, font, spacing) - spacing * font.getHeight();
-    const float em = h * 0.80f;                       // the emblem's size
+    const float em = h * 1.30f;                       // the emblem's size
     const float gap = h * 0.55f;
     const float total = em + gap + tw;
     const float x0 = r.getCenterX() - total * 0.5f;
     const float cy = r.getCenterY();
 
-    // emblem
+    // emblem (owner's reference, 2026-12-17): a gold ring open at the bottom, a stacked geometric
+    // mark like a pagoda (two bars across, a wing shape tapering down) and a stem that runs out
+    // through the ring's gap. Drawn as bevelled gold bars, printed on the metal like the name.
     {
-        const float cx = x0 + em * 0.5f, rad = em * 0.40f;
-        const float sw = yup::jmax (0.7f, h * 0.05f);
-        g.setStrokeColor (gold);
-        g.setStrokeWidth (sw);
-        g.strokeEllipse ({ cx - rad, cy - rad + em * 0.06f, 2.0f * rad, 2.0f * rad });
-        // three pipes, the middle one tallest, with their mouths
-        const float pw = rad * 0.34f, base = cy + rad * 0.62f;
-        const float tops[3] = { cy - rad * 0.30f, cy - rad * 0.62f, cy - rad * 0.30f };
-        for (int i = 0; i < 3; ++i)
+        const float cx = x0 + em * 0.5f, rad = em * 0.48f;
+        const float sw = yup::jmax (0.7f, rad * 0.085f);
+        auto P = [cx, cy, rad] (float x, float y) { return yup::Point<float> (cx + x * rad, cy + y * rad); };
+        yup::Path mark;
+        auto line = [&mark, &P] (std::initializer_list<std::pair<float, float>> pts)
         {
-            const float px = cx + (float) (i - 1) * pw * 1.35f - pw * 0.5f;
-            g.setFillColorGradient (vgrad (goldLight, tops[i], gold, base));
-            g.fillRect ({ px, tops[i], pw, base - tops[i] });
-            g.setFillColor (yup::Color (0xff141312));
-            g.fillRect ({ px + pw * 0.2f, base - (base - tops[i]) * 0.36f, pw * 0.6f, yup::jmax (0.6f, pw * 0.28f) });
-        }
-        // a small diamond above the ring
-        const float sy = cy - rad - em * 0.06f, ss = em * 0.09f;
-        yup::Path star;
-        star.moveTo (cx, sy - ss);
-        star.lineTo (cx + ss * 0.7f, sy);
-        star.lineTo (cx, sy + ss);
-        star.lineTo (cx - ss * 0.7f, sy);
-        star.close();
-        g.setFillColor (goldLight);
-        g.fillPath (star);
+            bool first = true;
+            for (auto& q : pts)
+            {
+                if (first) mark.moveTo (P (q.first, q.second)); else mark.lineTo (P (q.first, q.second));
+                first = false;
+            }
+        };
+        line ({ { -0.62f, -0.52f }, { 0.62f, -0.52f } });                              // top bar
+        line ({ { -0.97f, -0.34f }, { 0.97f, -0.34f } });                              // long bar, out to the ring
+        line ({ { -0.22f, -0.52f }, { -0.70f, -0.02f }, { -0.40f, 0.20f }, { 0.0f, 0.52f },
+                { 0.40f, 0.20f }, { 0.70f, -0.02f }, { 0.22f, -0.52f } });             // the wing outline
+        line ({ { -0.70f, -0.02f }, { 0.70f, -0.02f } });
+        line ({ { -0.40f, 0.20f }, { 0.40f, 0.20f } });
+        line ({ { 0.0f, -0.52f }, { 0.0f, 1.04f } });                                  // the stem
+
+        yup::Path ring;   // open at the bottom where the stem leaves (angles from 3 o'clock, clockwise)
+        const float halfGap = 0.16f;
+        ring.addCenteredArc ({ cx, cy }, rad, rad, 0.0f, yup::MathConstants<float>::halfPi + halfGap,
+                             yup::MathConstants<float>::halfPi + yup::MathConstants<float>::twoPi - halfGap, true);
+
+        auto drawGold = [&g, gold, goldLight, cy, rad] (const yup::Path& path, float w)
+        {
+            g.setStrokeColor (yup::Colors::black.withAlpha (0.65f));            // its shadow on the metal
+            g.setStrokeWidth (w);
+            g.strokePath (path.transformed (yup::AffineTransform::translation (0.0f, 0.7f)));
+            g.setStrokeColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+                yup::ColorGradient::ColorStop (goldLight, 0.0f, cy - rad, 0.0f),
+                yup::ColorGradient::ColorStop (gold, 0.0f, cy + rad * 0.2f, 0.6f),
+                yup::ColorGradient::ColorStop (darker (gold, 0.35f), 0.0f, cy + rad, 1.0f) }));
+            g.strokePath (path);
+            g.setStrokeColor (yup::Color (0xfff6e2a8).withAlpha (0.35f));        // the bevel's lit upper edge
+            g.setStrokeWidth (w * 0.30f);
+            g.strokePath (path.transformed (yup::AffineTransform::translation (0.0f, -w * 0.28f)));
+        };
+        drawGold (ring, sw * 0.75f);
+        drawGold (mark, sw);
     }
 
     // the name
