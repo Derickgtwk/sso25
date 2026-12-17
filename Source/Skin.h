@@ -29,7 +29,7 @@ inline const yup::Color inkSwell (0xff6a3a34), inkGreat (0xff15120f), inkEffect 
 inline const yup::Color engrave (0xff3b220f);
 // the display: an old computer screen in a beige case (owner, 2026-12-17), orange gas plasma or
 // green phosphor
-inline constexpr bool kOrangeDisplay = true;
+inline constexpr bool kOrangeDisplay = false;
 inline const yup::Color lcdBg  = kOrangeDisplay ? yup::Color (0xff140602) : yup::Color (0xff020a04);
 inline const yup::Color lcd    = kOrangeDisplay ? yup::Color (0xffff8a2a) : yup::Color (0xff5cff7f);
 inline const yup::Color lcdDim = kOrangeDisplay ? yup::Color (0xffb4521a) : yup::Color (0xff259446);
