@@ -20,8 +20,8 @@ constexpr float stopW = 46, stopH = 108, rockW = 46, rockH = 86;
 constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
 constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
-constexpr float frameX = 14, frameTop = 5, brandH = 36, frameBottom = 12, panelGap = 38;
-constexpr float keySlipH = 24; // the black rail with the name between the two panels
+constexpr float frameX = 14, frameTop = 5, brandH = 36, frameBottom = 12, panelGap = 8;
+constexpr float keySlipH = 24, keySlipGap = 4; // the black rail with the name between the manuals' rows
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
 } // namespace dims
 
@@ -1701,7 +1701,7 @@ void LowreyAudioProcessorEditor::layout()
     const float rowH = silkH + silkGap + footH + 3 + railPadTop + stopH + railPadBottom;
     const float lowerRowH = silkH + silkGap + footH + 3 + railPadTop + rockH + railPadBottom;
     const float panelW = inner + 2 * panelPadX;
-    const float upperH = panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
+    const float upperH = panelPadTop + 3 * rowH + 2 * rowGap + keySlipH + 2 * keySlipGap + panelPadBottom;
     const float lowerH = panelPadTop + lowerRowH + panelPadBottom;
 
     baseW = (int) (panelW + 2 * frameX);
@@ -1743,6 +1743,10 @@ void LowreyAudioProcessorEditor::layout()
     place (effects, { left, y, fxW, rowH }, false, false);
     presetArea = { left + fxW + colGap, y, inner - fxW - colGap, rowH };
     y += rowH + rowGap;
+
+    // the key slip parts the upper manual's rows (Swell, effects, presets) from the lower's (Great)
+    keySlipArea = { panelUpper.getX() + 6.0f, y - rowGap * 0.5f + keySlipGap, panelUpper.getWidth() - 12.0f, keySlipH };
+    y += keySlipH + 2 * keySlipGap;
 
     const float grW = sectionWidth (great, groupGap);
     place (great, { left, y, grW, rowH }, false, false);
@@ -2010,7 +2014,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     const auto* metal = haveTextures ? &metalImage : nullptr;
     skin::drawPanel (g, panelUpper, metal, all);
     skin::drawPanel (g, panelLower, metal, all);
-    skin::drawKeySlip (g, { panelUpper.getX() + 2.0f, panelUpper.getBottom() + (dims::panelGap - dims::keySlipH) * 0.5f, panelUpper.getWidth() - 4.0f, dims::keySlipH }, "derickgtwk");
+    skin::drawKeySlip (g, keySlipArea, "derickgtwk");
 
     for (auto* s : { &swell, &effects, &great, &vibGlide, &controls })
     {
