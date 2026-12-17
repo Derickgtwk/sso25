@@ -639,80 +639,97 @@ void Piston::mouseUp (const yup::MouseEvent&)
     repaint();
 }
 
-// A small round button sunk in the metal, as the preset selectors of 70s/80s home organs:
-// satin metal ring, flat black glossy plastic, a small printed arrow. Discreet, no dome.
+// A small round preset button as on 70s/80s home organs (owner's photo, 2026-12-17): an ivory
+// plastic cylinder standing out of a black round hole, seen a little from above, so its side
+// shows below the flat face; the arrow is printed dark on the face. Pressing pushes it in.
 void Piston::paintRound (yup::Graphics& g)
 {
     const auto bounds = getLocalBounds();
-    const float d = yup::jmin (bounds.getWidth(), bounds.getHeight()) - 10.0f;
+    const float d = yup::jmin (bounds.getWidth(), bounds.getHeight()) - 11.0f;
     const float rad = d * 0.5f;
-    const auto c = bounds.getCenter();
-    auto circle = [] (yup::Point<float> p, float r) { return R (p.getX() - r, p.getY() - r, r * 2.0f, r * 2.0f); };
+    const auto c = bounds.getCenter().translated (0.0f, -1.0f);
+    auto ellipse = [] (float cx, float cy, float rx, float ry) { return R (cx - rx, cy - ry, rx * 2.0f, ry * 2.0f); };
     const bool pressed = down;
+    const float squash = 0.92f;                      // the round face seen slightly from above
+    const float stand = pressed ? 1.2f : 3.6f;       // how much of the cylinder's side shows
 
-    // the hole in the panel: dark, with the lower lip catching light
-    g.setFillColor (yup::Colors::black);
-    g.fillEllipse (circle (c, rad + 2.6f));
-    g.setStrokeColor (yup::Colors::white.withAlpha (0.10f));
-    g.setStrokeWidth (0.8f);
+    // the black hole in the panel, a little wider than the cap, with its far rim catching light
+    const float holeY = c.getY() + stand;
+    g.setFillColor (yup::Color (0xff050505));
+    g.fillEllipse (ellipse (c.getX(), holeY, rad + 2.8f, (rad + 2.8f) * squash));
+    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), holeY, yup::Colors::white.withAlpha (0.10f), holeY + (rad + 3.0f) * squash));
     {
         yup::Path lip;
-        lip.addCenteredArc (c, rad + 3.0f, rad + 3.0f, 0.0f, yup::MathConstants<float>::pi * 0.15f, yup::MathConstants<float>::pi * 0.85f, true);
-        g.strokePath (lip);
+        lip.addEllipse (ellipse (c.getX(), holeY, rad + 3.4f, (rad + 3.4f) * squash));
+        lip.addEllipse (ellipse (c.getX(), holeY, rad + 2.6f, (rad + 2.6f) * squash));
+        lip.setUsingNonZeroWinding (false);
+        g.fillPath (lip);
     }
 
-    // the satin metal ring the button rides in
-    g.setStrokeColorGradient (skin::vgrad (yup::Color (0xff8d8a84), c.getY() - rad, yup::Color (0xff2c2b29), c.getY() + rad));
-    g.setStrokeWidth (1.4f);
-    g.strokeEllipse (circle (c, rad + 1.5f));
+    const auto ivory = sc::ivoryNew;
+    const float faceY = c.getY() + (pressed ? 2.0f : 0.0f);
+    const float faceRy = rad * squash;
 
-    // the button: flat black plastic, sitting lower when pressed
-    const auto bc = pressed ? c.translated (0.0f, 0.8f) : c;
-    const float br = pressed ? rad - 0.3f : rad;
-    const auto face = circle (bc, br);
+    // shadow the cap throws into the hole
+    {
+        yup::Path sh;
+        sh.addEllipse (ellipse (c.getX(), holeY, rad, faceRy));
+        skin::softShadow (g, sh, 0.0f, 1.0f, 1.6f, 0.8f);
+    }
+
+    // the cylinder's side: from the face down to the hole, rounded at the bottom
+    {
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (skin::darker (ivory, 0.30f), c.getX() - rad, 0.0f, 0.0f),
+            yup::ColorGradient::ColorStop (skin::darker (ivory, 0.06f), c.getX() - rad * 0.35f, 0.0f, 0.32f),
+            yup::ColorGradient::ColorStop (ivory, c.getX() + rad * 0.05f, 0.0f, 0.52f),
+            yup::ColorGradient::ColorStop (skin::darker (ivory, 0.38f), c.getX() + rad, 0.0f, 1.0f) }));
+        g.fillEllipse (ellipse (c.getX(), faceY + stand, rad, faceRy));
+        g.fillRect (R (c.getX() - rad, faceY, rad * 2.0f, stand));
+    }
+
+    // the flat face: plain ivory, slightly brighter toward the light, darker at its far edge
+    const auto face = ellipse (c.getX(), faceY, rad, faceRy);
     yup::Path shape;
     shape.addEllipse (face);
-    if (! pressed) skin::softShadow (g, shape, 0.0f, 1.4f, 1.2f, 0.7f);
-    const auto col = sc::black;
-    g.setFillColorGradient (skin::vgrad (skin::brighter (col, 0.10f), face.getY(), skin::darker (col, 0.15f), face.getBottom()));
+    g.setFillColorGradient (skin::vgrad (skin::brighter (ivory, 0.03f), face.getY(), skin::darker (ivory, 0.08f), face.getBottom()));
     g.fillPath (shape);
     {
         auto saved = g.saveState();
         g.setClipPath (shape);
+        // the face is very slightly dished: a soft shade along its upper rim
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.10f), face.getY(), yup::Colors::black.withAlpha (0.0f), face.getY() + faceRy * 0.6f));
+        g.fillRect (face);
         if (pressed)
         {
-            g.setFillColor (yup::Colors::black.withAlpha (0.25f));
+            g.setFillColor (yup::Colors::black.withAlpha (0.08f));
             g.fillRect (face);
         }
-        // soft reflection across the upper part (flat glossy plastic, no hard edge)
-        const float y0 = face.getY(), y1 = face.getY() + face.getHeight() * 0.55f;
-        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (pressed ? 0.05f : 0.13f), y0, yup::Colors::white.withAlpha (0.0f), y1));
-        g.fillRect ({ face.getX(), y0, face.getWidth(), y1 - y0 });
-        // light caught by the lower rim
-        g.setStrokeColor (yup::Colors::white.withAlpha (pressed ? 0.08f : 0.18f));
-        g.setStrokeWidth (0.9f);
-        yup::Path rim;
-        rim.addCenteredArc (bc, br - 0.6f, br - 0.6f, 0.0f, yup::MathConstants<float>::pi * 0.22f, yup::MathConstants<float>::pi * 0.78f, true);
-        g.strokePath (rim);
+        // soft sheen of the room on the plastic
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.35f), face.getX() + rad * 0.65f, face.getY() + faceRy * 0.65f,
+                                                    yup::Colors::white.withAlpha (0.0f), face.getX() + rad * 1.55f, face.getY() + faceRy * 0.65f,
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (face);
     }
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.8f));
-    g.setStrokeWidth (0.6f);
+    // the face's edge where it turns into the side
+    g.setStrokeColor (skin::darker (ivory, 0.35f).withAlpha (0.55f));
+    g.setStrokeWidth (0.5f);
     g.strokePath (shape);
     if (hover && ! pressed)
     {
-        g.setFillColor (yup::Colors::white.withAlpha (0.06f));
+        g.setFillColor (yup::Colors::white.withAlpha (0.08f));
         g.fillPath (shape);
     }
 
-    // the printed arrow, small and pale
+    // the printed arrow, dark grey like the numbers on the photo's buttons
     const yup::yup_wchar right = 0x25b6;
     const bool isRight = text.containsChar (right);
-    const float t = br * 0.42f, cx = bc.getX() + (isRight ? 0.6f : -0.6f), cy = bc.getY();
+    const float t = rad * 0.40f, cx = c.getX() + (isRight ? 0.5f : -0.5f), cy = faceY;
     yup::Path a;
-    if (isRight) { a.moveTo (cx - t * 0.6f, cy - t * 0.8f); a.lineTo (cx + t * 0.75f, cy); a.lineTo (cx - t * 0.6f, cy + t * 0.8f); }
-    else         { a.moveTo (cx + t * 0.6f, cy - t * 0.8f); a.lineTo (cx - t * 0.75f, cy); a.lineTo (cx + t * 0.6f, cy + t * 0.8f); }
+    if (isRight) { a.moveTo (cx - t * 0.6f, cy - t * 0.75f); a.lineTo (cx + t * 0.75f, cy); a.lineTo (cx - t * 0.6f, cy + t * 0.75f); }
+    else         { a.moveTo (cx + t * 0.6f, cy - t * 0.75f); a.lineTo (cx - t * 0.75f, cy); a.lineTo (cx + t * 0.6f, cy + t * 0.75f); }
     a.close();
-    g.setFillColor (sc::inkLight.withAlpha (0.85f));
+    g.setFillColor (yup::Color (0xff3a3835));
     g.fillPath (a);
 }
 
