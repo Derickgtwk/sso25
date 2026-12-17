@@ -171,10 +171,14 @@ yup::Image makeMetal (int w, int h, float k, yup::uint32 seed, const std::atomic
             const float drift  = fbm (X * 0.006f, Y * 0.008f, seed + 41, 2);
 
             const float lx = smooth (0.0f, 0.36f * W, X) * (1.0f - 0.50f * smooth (0.70f * W, W, X));
-            float sheen = 58.0f * lx * ly * (0.86f + 0.28f * drift);
-            sheen *= 1.0f + 0.16f * (peel - 0.5f) + 0.22f * (grain - 0.5f);
+            // darker paint (owner, 2026-12-17): a dimmer sheen over a deeper black, and the spray
+            // coat's orange peel and fine metallic flecks a little more present where it is lit
+            const float fine   = vnoise (X * 4.2f, Y * 4.2f, seed + 57);
+            float sheen = 40.0f * lx * ly * (0.86f + 0.28f * drift);
+            sheen *= 1.0f + 0.26f * (peel - 0.5f) + 0.14f * (fine - 0.5f) + 0.22f * (grain - 0.5f);
+            const float fleck = grain > 0.992f ? (grain - 0.992f) * 1100.0f * (0.35f + 0.65f * lx * ly) : 0.0f;
 
-            const float v = 17.0f + 1.8f * (streak - 0.5f) + 3.0f * (broad - 0.5f) + 2.2f * (grain - 0.5f);
+            const float v = 12.0f + 1.6f * (streak - 0.5f) + 2.6f * (broad - 0.5f) + 2.0f * (grain - 0.5f) + 1.4f * (peel - 0.5f) + fleck;
             putPixel (img, raw, x, y, v + 0.90f * sheen, v + 0.97f * sheen, v + 1.06f * sheen);
         }
     }
@@ -442,7 +446,7 @@ void drawPanel (yup::Graphics& g, yup::Rectangle<float> r, const yup::Image* met
         }
 
         const float topH = r.getHeight() * 0.5f;
-        g.setFillColorGradient (vgrad (yup::Colors::white.withAlpha (0.06f), r.getY(), yup::Colors::white.withAlpha (0.0f), r.getY() + topH));
+        g.setFillColorGradient (vgrad (yup::Colors::white.withAlpha (0.045f), r.getY(), yup::Colors::white.withAlpha (0.0f), r.getY() + topH));
         g.fillRect (r.withHeight (topH));
 
         g.setFillColorGradient (vgrad (yup::Color (0xffc58e55).withAlpha (0.20f), r.getY() + 1.0f, yup::Color (0xffc58e55).withAlpha (0.0f), r.getY() + 20.0f));
