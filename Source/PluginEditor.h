@@ -83,6 +83,7 @@ public:
     std::function<void (bool)> onHover;
     yup::String hint;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
+    bool stud = false;    // a chrome toe stud (the glide switch)
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -92,6 +93,7 @@ public:
 
 private:
     void paintRound (yup::Graphics&);
+    void paintStud (yup::Graphics&);
     yup::String text;
     Style style;
     bool menuClick = false, down = false, hover = false;
@@ -101,6 +103,10 @@ private:
 class Fader : public yup::Component
 {
 public:
+    // Slider: a groove in the wood. Knob: a rotary volume knob (drag up/down, wheel).
+    // Shoe: the expression shoe, a rubber tread sliding in a chrome track.
+    enum Kind { Slider, Knob, Shoe };
+    Kind kind = Slider;
     std::function<float()> getValue;              // 0..1
     float lastDrawn = -1.0f;                      // the value painted last
     std::function<void (float)> setValue;
@@ -122,7 +128,10 @@ public:
 
 private:
     float valueAt (float x) const;
+    void paintKnob (yup::Graphics&);
+    void paintShoe (yup::Graphics&);
     bool dragging = false;
+    float dragStartValue = 0.0f, dragStartX = 0.0f, dragStartY = 0.0f;
 };
 
 class LowreyAudioProcessorEditor : public yup::AudioProcessorEditor, private yup::Timer
@@ -275,7 +284,7 @@ private:
 
     std::vector<std::unique_ptr<TabButton>> tabs;
     Section swell, effects, great, vibGlide, controls;
-    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, presetBox, expressionLabel, masterLabel, driveLabel;
+    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, presetBox, expressionLabel, masterLabel, driveLabel, glideLabel;
 
     Piston prevButton   { yup::String::fromUTF8 ("\xe2\x97\x80"), Piston::Black };
     Piston nextButton   { yup::String::fromUTF8 ("\xe2\x96\xb6"), Piston::Black };
