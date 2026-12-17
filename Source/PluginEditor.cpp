@@ -943,6 +943,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     surface.addAndMakeVisible (background);
     buildTabs();
     surface.addAndMakeVisible (display);
+    surface.addAndMakeVisible (vuUpper);
+    surface.addAndMakeVisible (vuLower);
 
     auto hoverFor = [this] (yup::Component& c, const yup::String& text)
     {
@@ -954,6 +956,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     browseButton.onPress = [this] { showPresetMenu (true); };
     saveButton.onPress   = [this] { saveCurrentPreset(); };
     loadButton.onPress   = [this] { loadPresetFromFile(); };
+    vuUpper.onHover = hoverFor (vuUpper, "Upper manual (Swell) level: what you hear of it after its volume tab, the expression pedal and the master. The red LEDs: the tube amplifier is pushed hard.");
+    vuLower.onHover = hoverFor (vuLower, "Lower manual (Great) level: what you hear of it after its volume tab, the expression pedal and the master. The red LEDs: the tube amplifier is pushed hard.");
     prevButton.onHover   = hoverFor (prevButton, "Previous preset (left arrow key).");
     nextButton.onHover   = hoverFor (nextButton, "Next preset (right arrow key).");
     browseButton.onHover = hoverFor (browseButton, "Preset list: factory and user presets, Init, Save As, Delete, presets folder. Clicking the display opens it too.");
@@ -1749,7 +1753,15 @@ void LowreyAudioProcessorEditor::layout()
     presetBox = skin::edges (presetArea.getX(), presetArea.getY() + silkH + silkGap + 4, presetArea.getRight(), presetArea.getBottom());
     auto box = presetBox.reduced (10.0f);
     auto grid = box.removeFromLeft (5 * 34 + 4 * 6);
+    const auto column = grid;
     grid = grid.withSizeKeepingCenter (grid.getWidth(), 2 * 32 + 4);
+    // the two VU meters in the room above and below the buttons: upper manual on top, lower below
+    {
+        const float gap = 5.0f;
+        const float h = yup::jmin (16.0f, grid.getY() - column.getY() - gap);
+        vuUpper.setBounds ({ column.getX(), grid.getY() - gap - h, column.getWidth(), h });
+        vuLower.setBounds ({ column.getX(), grid.getBottom() + gap, column.getWidth(), h });
+    }
     auto row1 = grid.removeFromTop (32);
     grid.removeFromTop (4);
     auto row2 = grid;
@@ -1947,6 +1959,9 @@ void LowreyAudioProcessorEditor::timerCallback()
     else if (showingLearn) { showLcdMessage ({}); showingLearn = false; }
     if (lcdMessageUntil != 0 && nowMs() > lcdMessageUntil) showLcdMessage ({});
 
+    updateVu (vuUpper, proc.takeMeterUpper(), now, dt);
+    updateVu (vuLower, proc.takeMeterLower(), now, dt);
+
     for (auto& t : tabs) t->animate (dt);
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
     for (auto* f : { &expressionFader, &masterFader, &driveFader })
@@ -2017,6 +2032,85 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     g.setStrokeColor (yup::Colors::white.withAlpha (0.06f));
     g.setStrokeWidth (1.0f);
     g.strokeRoundedRect (box.reduced (0.5f), 4.0f);
+}
+
+// ------------------------------------------------------------------------------- VU meters
+
+namespace vu
+{
+// 20 LEDs, 3 dB apart, from -39 dB to +18 dB of the manual's level at the pre-amp (1.0 = 0 dB): one
+// soft flute note lights about five, a full registration reaches the red, where the tube amp
+// compresses hard (measured with the engine, 2026-12-17)
+constexpr int kLeds = 20;
+constexpr float kBottomDb = -39.0f, kStepDb = 3.0f;
+constexpr float kFallDbPerSec = 26.0f, kPeakHoldSec = 1.2f, kPeakFallDbPerSec = 18.0f;
+inline int ledsFor (float db) { return yup::jlimit (0, kLeds, (int) std::floor ((db - kBottomDb) / kStepDb) + 1); }
+inline yup::Color ledColour (int i)
+{
+    if (i >= 17) return yup::Color (0xffff3a24);   // +9 dB and up: red
+    if (i >= 13) return yup::Color (0xffffb21e);   // 0 to +9 dB: amber
+    return yup::Color (0xff52f05a);                // green
+}
+} // namespace vu
+
+void LowreyAudioProcessorEditor::updateVu (VuMeter& m, float peak, double now, float dt)
+{
+    const float db = peak > 1.0e-6f ? 20.0f * std::log10 (peak) : -120.0f;
+    m.levelDb = yup::jmax (db, m.levelDb - vu::kFallDbPerSec * dt);
+    if (db >= m.peakDb) { m.peakDb = db; m.peakUntil = now + vu::kPeakHoldSec; }
+    else if (now > m.peakUntil) m.peakDb = yup::jmax (m.levelDb, m.peakDb - vu::kPeakFallDbPerSec * dt);
+    const int lit = vu::ledsFor (m.levelDb);
+    const int peakSeg = m.peakDb > vu::kBottomDb ? vu::ledsFor (m.peakDb) - 1 : -1;
+    if (lit != m.lit || peakSeg != m.peakSeg) { m.lit = lit; m.peakSeg = peakSeg; m.repaint(); }
+}
+
+// A small display window like the preset display: black bezel, dark glass, the manual's name in
+// the display's amber and a row of LEDs that glow when lit and show faintly when dark.
+void LowreyAudioProcessorEditor::paintVu (yup::Graphics& g, const VuMeter& m)
+{
+    const R all (0.0f, 0.0f, m.getWidth(), m.getHeight());
+    const auto r = all.reduced (1.5f);
+    g.setFillColor (yup::Color (0xff020202));
+    g.fillRoundedRect (all, 3.5f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff1c1106), r.getY(), sc::lcdBg, r.getBottom()));
+    g.fillRoundedRect (r, 2.5f);
+
+    auto inner = r.reduced (5.0f, 2.5f);
+    g.setFillColor (sc::lcdDim);
+    skin::text (g, m.which == 0 ? "UPPER" : "LOWER", skin::mono (8.0f), inner.removeFromLeft (30.0f), yup::Justification::centerLeft, 0.0f, 1.0f);
+    inner.removeFromLeft (2.0f);
+
+    const float gap = 1.6f;
+    const float w = (inner.getWidth() - gap * (float) (vu::kLeds - 1)) / (float) vu::kLeds;
+    const float h = yup::jmin (inner.getHeight(), 7.0f);
+    const float y = inner.getCenterY() - h * 0.5f;
+    for (int i = 0; i < vu::kLeds; ++i)
+    {
+        const R led (inner.getX() + (float) i * (w + gap), y, w, h);
+        const auto c = vu::ledColour (i);
+        const bool on = i < m.lit || i == m.peakSeg;
+        if (on)
+        {
+            g.setFillColor (c.withAlpha (0.28f));
+            g.fillRoundedRect (led.enlarged (1.2f), 1.8f);   // glow
+            g.setFillColorGradient (skin::vgrad (skin::brighter (c, 0.35f), led.getY(), c, led.getBottom()));
+            g.fillRoundedRect (led, 1.0f);
+        }
+        else
+        {
+            g.setFillColor (skin::mix (c, yup::Colors::black, 0.82f));
+            g.fillRoundedRect (led, 1.0f);
+        }
+    }
+
+    // glass, as on the preset display
+    yup::ColorGradient glass (yup::Colors::white.withAlpha (0.07f), r.getX(), r.getY(), yup::Colors::white.withAlpha (0.0f),
+                              r.getX() + r.getWidth() * 0.35f, r.getBottom());
+    g.setFillColorGradient (glass);
+    g.fillRoundedRect (r, 2.5f);
+    g.setStrokeColor (yup::Colors::black);
+    g.setStrokeWidth (1.0f);
+    g.strokeRoundedRect (r, 2.5f);
 }
 
 void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
