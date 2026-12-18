@@ -113,6 +113,17 @@ struct Settings
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
 };
 
+// Marimba Repeat: the pulse line of each key, 0: Pulse #1 (F F# G, B C C#), 1: Pulse #2 (G# A A#,
+// D D# E); key 0 is C (see Engine::tickRepeat). Also as a table: the collectors look it up for every
+// live key on every sample.
+constexpr int repeatGroupOfKey (int key) noexcept { return ((key % 12 + 7) % 12 / 3) & 1; }
+struct RepeatGroupTable
+{
+    unsigned char group[kNumKeys] {};
+    constexpr RepeatGroupTable() noexcept { for (int k = 0; k < kNumKeys; ++k) group[k] = (unsigned char) repeatGroupOfKey (k); }
+};
+inline constexpr RepeatGroupTable kRepeatGroupOfKey {};
+
 class Engine
 {
 public:
@@ -699,7 +710,7 @@ private:
             if ((mask & (1u << f)) != 0) feet[numFeet++] = f;
         for (int k = live.lo; k < live.hi; ++k)
         {
-            const float e = groupGain != nullptr ? env[k] * groupGain[repeatGroupOfKey (k)] : env[k];
+            const float e = groupGain != nullptr ? env[k] * groupGain[kRepeatGroupOfKey.group[k]] : env[k];
             if (e < 1.0e-5f) continue;
             for (int i = 0; i < numFeet; ++i)
             {
@@ -860,7 +871,7 @@ private:
     }
 
     // 0: Pulse #1 (F F# G, B C C#), 1: Pulse #2 (G# A A#, D D# E). Key 0 is C.
-    static constexpr int repeatGroupOfKey (int key) noexcept { return ((key % 12 + 7) % 12 / 3) & 1; }
+    static constexpr int repeatGroupOfKey (int key) noexcept { return lowrey::repeatGroupOfKey (key); }
 
     static constexpr double kRepeatPulse = 0.047;                        // 0.69 x 1M x .068 (pulse shaper)
     static constexpr double kRepeatRiseTau = 0.0026;                     // 22K x .12
