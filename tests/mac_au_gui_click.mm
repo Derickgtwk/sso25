@@ -461,27 +461,16 @@ int main (int argc, char** argv)
 #else
         const bool outOfProcessCounts = true;
 #endif
-        // Diagnostics builds (-DSSO25_MAC_RENDER_DIAG=ON) read how to hand frames to the screen from
-        // this file when a panel opens; the Logic-like out-of-process window is tried with each way
-        auto setPresentMode = [] (int mode)
-        {
-            if (FILE* f = fopen ("/tmp/sso25_present_mode", "w")) { fprintf (f, "%d\n", mode); fclose (f); }
-        };
-        setPresentMode (0);
-        // each way several times: whether the panel reaches the screen out of process varies from run to run
-        const char* repeatsText = getenv ("SSO25_PRESENT_REPEATS");
-        const int presentRepeats = repeatsText != nullptr ? std::max (1, atoi (repeatsText)) : 1;
+        // out of process several times: before the fix the panel reached the screen in some runs and not others
+        const char* repeatsText = getenv ("SSO25_OUT_OF_PROCESS_REPEATS");
+        const int outOfProcessRepeats = repeatsText != nullptr ? std::max (1, atoi (repeatsText)) : 1;
         for (bool outOfProcess : { false, true })
         for (const char* variant : { "logic", "window" })
-        for (int presentMode : { 0, 7 })
-        for (int repeat = 0; repeat < (outOfProcess ? presentRepeats : 1); ++repeat)
+        for (int repeat = 0; repeat < (outOfProcess ? outOfProcessRepeats : 1); ++repeat)
         {
-            if (presentMode != 0 && ! (outOfProcess && std::string (variant) == "logic")) continue;
-            setPresentMode (presentMode);
-            countsAsResult = (! outOfProcess || outOfProcessCounts) && presentMode == 0 && repeat == 0;
+            countsAsResult = ! outOfProcess || outOfProcessCounts;
             // a new instance for each window, as a host opening a plugin
             const std::string prefix = std::string (outOfProcess ? "out-of-process-" : "auaudiounit-")
-                                     + (presentMode != 0 ? "present" + std::to_string (presentMode) + "-" : "")
                                      + (repeat != 0 ? "again" + std::to_string (repeat) + "-" : "");
             __block AUAudioUnit* unit = nil;
             __block NSError* error = nil;

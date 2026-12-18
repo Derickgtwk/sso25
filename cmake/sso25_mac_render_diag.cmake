@@ -19,14 +19,6 @@ if (APPLE AND SSO25_MAC_RENDER_DIAG)
     sso25_patch ("${sso25_yup_src}/modules/yup_graphics/native/yup_GraphicsContext_metal.cpp" "SSO25_MAC_RENDER_DIAG_INCLUDE"
         "#import <simd/simd.h>"
         "#import <simd/simd.h>\n#include <os/log.h> // SSO25_MAC_RENDER_DIAG_INCLUDE\n#include <QuartzCore/QuartzCore.h>")
-    # experiment: how the frame is handed to the screen (cmake/sso25_mac_present_experiment.inl)
-    sso25_patch ("${sso25_yup_src}/modules/yup_graphics/native/yup_GraphicsContext_metal.cpp" "SSO25_MAC_PRESENT_EXPERIMENT"
-        "        [presentCommandBuffer presentDrawable:currentFrameSurface];\n        [presentCommandBuffer commit];\n"
-        "#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_mac_present_experiment.inl\" // SSO25_MAC_PRESENT_EXPERIMENT\n"
-        "        nsView.layer = swapchain;\n"
-        "        nsView.layer = swapchain;\n        {\n            int m = 0;\n            if (FILE* f = fopen (\"/tmp/sso25_present_mode\", \"r\")) { if (fscanf (f, \"%d\", &m) != 1) m = 0; fclose (f); }\n            else m = -1;\n            sso25PresentMode = m < 0 ? 0 : m;\n            if (m == 2) swapchain.presentsWithTransaction = YES;\n            os_log (OS_LOG_DEFAULT, \"SSO25DIAG metal: present mode %d (file %{public}s)\", sso25PresentMode, m < 0 ? \"unreadable\" : \"read\");\n        }\n"
-        "    CAMetalLayer* swapchain = nil;\n"
-        "    CAMetalLayer* swapchain = nil;\n    int sso25PresentMode = 0;\n    bool sso25LayerMoved = false;\n")
     # the AU editor view's life in the host (or Apple's hosting service): window changes, attach, detach, end
     sso25_patch ("${sso25_yup_src}/modules/yup_audio_plugin_client/au/yup_audio_plugin_client_AU.mm" "SSO25_MAC_RENDER_DIAG"
         "// Objective-C editor view\n"

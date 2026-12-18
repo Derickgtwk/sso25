@@ -24,7 +24,7 @@ jobs:
       - run: brew install ninja
       - name: Build the AU
         run: |
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSSO25_MAC_RENDER_DIAG=ON
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel --target sso25_au_plugin
       - name: Install
         run: |
@@ -38,11 +38,12 @@ jobs:
           sw_vers; uname -m
           r=results/${{ matrix.os }}; mkdir -p $r
           clang++ -fobjc-arc -std=c++17 tests/mac_au_gui_click.mm -framework Cocoa -framework AudioToolbox -framework CoreAudioKit -o auclick
-          SSO25_PRESENT_REPEATS=3 perl -e 'alarm 1200; exec @ARGV' ./auclick $r 2>&1 | tee $r/log.txt
+          SSO25_OUT_OF_PROCESS_REPEATS=3 perl -e 'alarm 900; exec @ARGV' ./auclick $r 2>&1 | tee $r/log.txt
           echo; cat $r/results.txt
           ! grep -q " FAIL " $r/results.txt
       - name: Panel drawing log (SSO25_MAC_RENDER_DIAG)
         if: always()
+        # only with -DSSO25_MAC_RENDER_DIAG=ON in the build step above
         run: log show --last 15m --style compact --predicate 'eventMessage CONTAINS "SSO25DIAG"' | grep -v "SSO25DIAG run" | tail -300
       - uses: actions/upload-artifact@v4
         if: always()
