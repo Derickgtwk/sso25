@@ -32,6 +32,27 @@
             });
             break;
         }
+        case 4:  // no display sync: each frame goes to the screen at once
+            if (layer.displaySyncEnabled) layer.displaySyncEnabled = NO;
+            [presentCommandBuffer presentDrawable:drawable];
+            [presentCommandBuffer commit];
+            break;
+        case 6:  // as now, and once a second the layer is taken off its view and put back (main thread)
+        {
+            [presentCommandBuffer presentDrawable:drawable];
+            [presentCommandBuffer commit];
+            static int sso25Frames = 0;
+            if (++sso25Frames % 30 == 0)
+                dispatch_async (dispatch_get_main_queue(), ^{
+                    if (NSView* v = (NSView*) layer.delegate; [v isKindOfClass:[NSView class]])
+                    {
+                        [v setLayer:nil];
+                        [v setLayer:layer];
+                        os_log (OS_LOG_DEFAULT, "SSO25DIAG metal: layer put back on its view");
+                    }
+                });
+            break;
+        }
         default:
             [presentCommandBuffer presentDrawable:drawable];
             [presentCommandBuffer commit];

@@ -473,10 +473,10 @@ int main (int argc, char** argv)
         const int presentRepeats = repeatsText != nullptr ? std::max (1, atoi (repeatsText)) : 1;
         for (bool outOfProcess : { false, true })
         for (const char* variant : { "logic", "window" })
-        for (int presentMode : { 0 })
+        for (int presentMode : { 0, 4, 6 })
         for (int repeat = 0; repeat < (outOfProcess ? presentRepeats : 1); ++repeat)
         {
-            if (presentMode != 0 && ! outOfProcess) continue;
+            if (presentMode != 0 && ! (outOfProcess && std::string (variant) == "logic")) continue;
             setPresentMode (presentMode);
             countsAsResult = (! outOfProcess || outOfProcessCounts) && presentMode == 0 && repeat == 0;
             // a new instance for each window, as a host opening a plugin
