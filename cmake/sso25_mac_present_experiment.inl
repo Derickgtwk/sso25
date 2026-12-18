@@ -21,6 +21,7 @@
             [CATransaction flush];
             break;
         case 3:  // as now, then a transaction committed on the main thread
+        {
             [presentCommandBuffer presentDrawable:drawable];
             [presentCommandBuffer commit];
             dispatch_async (dispatch_get_main_queue(), ^{
@@ -30,6 +31,7 @@
                 [CATransaction commit];
             });
             break;
+        }
         default:
             [presentCommandBuffer presentDrawable:drawable];
             [presentCommandBuffer commit];
