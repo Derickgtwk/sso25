@@ -56,6 +56,12 @@ inline constexpr float  kManualCouplingCut = (float) (1.0 - (1.0 / (2.0 * 3.1415
 //    the plugin calls these keys F6..C7, F5..A#5, B5..E6.) So 4' starts at F and 2' repeats
 //    twice starting from F.
 //  - Above E7 on the mutations: the top octave repeats, one octave down.
+//  - Above E7 on the Nazard 2 2/3' (true pitch, from the Lowrey GAK25H, 2026-12-18): like the 2'. The
+//    GAK's Tibia 2 2/3' (service manual Dwg. 2 + Dwg. 5) sends the keys past its generator to the
+//    2400 and 3400 doublers, and its last group goes back to the lower doubler an octave down. Here
+//    the generator ends 4 semitones higher and the coils are 3400 and 4800: keys A#5..D#6 take the
+//    second harmonic of the masters F6..A#6 (3400), E6..A6 that of B6..E7 (4800), and A#6..C7
+//    repeat A#5..C6 an octave down, all on 3400 (as the 2' does on F6..C7).
 enum Coil { NoCoil = 0, Coil3400 = 1, Coil4800 = 2 };
 
 struct ToneMap
@@ -73,12 +79,13 @@ inline ToneMap mapFootage (int key, Footage f) noexcept
     while (w < 0) { w += 12; ++shift; }
     if (w < kNumTones) return { w, NoCoil, shift };
 
-    if (f == F4 || f == F2)
+    if (f == F4 || f == F2 || f == FNazard)
     {
         int s = w, m = 0;
         while (s >= kNumTones) { s -= 12; ++m; }
         // 4': always 3400. 2': F..A# 3400, B..E 4800, and the second repetition (keys F6..C7,
         // flute group 7) goes back to 3400 for every key, by design (owner, 2026-12-01).
+        // Nazard: the same rule (masters F..A# 3400, B..E 4800, second repetition 3400).
         const Coil coil = (f == F4 || m >= 2 || s - kFirstMasterTone < 6) ? Coil3400 : Coil4800;
         return { s, coil, -(m - 1) };
     }
@@ -118,11 +125,17 @@ public:
         gen.prepare (sr);
         ownTube.prepare (sr);
         for (auto& c : chassis) c.prepare (sr);
-        // the two doubler coils stay tuned (resonant); one pair of stages per V1 master tone
+        // The two doubler coils stay tuned (resonant); one pair of stages per V1 master tone.
+        // Each doubler is a double-tuned transformer (Lowrey GAK25H service manual, Dwg. 5: 3400 and
+        // 2400 coils with a capacitor across each winding, .0039 / .0082, 220K loads): two sharp
+        // tanks, coupled near critical coupling, give a flat top over the six notes a coil serves and
+        // steep sides that cut the fundamental an octave below. Modelled as a stagger-tuned pair of
+        // band-passes, Q 5 at 0.84 and 1.16 times the figure (owner approved after A/B, 2026-12-18;
+        // was two Q 2 stages on the figure). Coil Q and coupling are not printed: estimates.
         for (int m = 0; m < 12; ++m)
         {
-            coilA[0][m].set (3400.0, 2.0, sr); coilB[0][m].set (3400.0, 2.0, sr);
-            coilA[1][m].set (4800.0, 2.0, sr); coilB[1][m].set (4800.0, 2.0, sr);
+            coilA[0][m].set (3400.0 * kCoilStaggerLo, kCoilQ, sr); coilB[0][m].set (3400.0 * kCoilStaggerHi, kCoilQ, sr);
+            coilA[1][m].set (4800.0 * kCoilStaggerLo, kCoilQ, sr); coilB[1][m].set (4800.0 * kCoilStaggerHi, kCoilQ, sr);
         }
 
         pedBourdonLP1.set (150.0, 0.7, sr); pedBourdonLP2.set (150.0, 0.6, sr);
@@ -666,7 +679,7 @@ private:
         OnePole strHP, strLP;
     };
 
-    static bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223; }
+    static bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223 || f == FNazard; }
 
     void clearProjections()
     {
@@ -1092,7 +1105,10 @@ private:
     ToneGenerator gen;
     Settings settings;
     Chassis chassis[2];
-    static constexpr float kDoublerGain = 0.55f;
+    // 0.55 with the old Q 2 pair; times 0.4765 keeps the same mean level over the six second
+    // harmonics each coil passes (the coupled pair's peak gain is higher)
+    static constexpr float kDoublerGain = 0.55f * 0.4765f;
+    static constexpr double kCoilQ = 5.0, kCoilStaggerLo = 0.84, kCoilStaggerHi = 1.16;
     SVF coilA[2][12], coilB[2][12];
     float coilTone[2][12] {};
 

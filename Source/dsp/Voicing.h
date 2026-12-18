@@ -16,6 +16,8 @@
 //    (kVoiceFamily / kFamilySolo below).
 //  - Tone Color only sounds while Quint 5 1/3' is on. It is the same pitch as the Quint and
 //    differs only in its filters (2026-12-02).
+//  - Nazard 2 2/3' (an addition, 2026-12-18, not on the Festival) is the true 2 2/3' pitch, an
+//    octave and a fifth above 8', on its own tab: see FNazard below.
 //  - No voice has a waveform of its own: every component carries the raw tone (divider square,
 //    V1 pulse at the top), and the voice comes from its footages and filters (2026-12-02).
 //  - String 8' takes the 8' and the 4' collectors into the string amp; Guitar's 8' goes to
@@ -25,12 +27,16 @@
 
 namespace lowrey
 {
-enum Footage { F16 = 0, F8, F4, F2, F513, F223, kNumFootages };
+enum Footage { F16 = 0, F8, F4, F2, F513, F223, FNazard, kNumFootages };
 
 // Semitone offset of each footage from the 8' pitch of the key.
 // F223 is the Tone Color collector. The tab reads 2 2/3', but it is tuned like the Quint
 // (+7): the two differ only in their flute filters (owner, 2026-12-02).
-inline constexpr int kFootageOffset[kNumFootages] = { -12, 0, 12, 24, 7, 7 };
+// FNazard is the true 2 2/3' (+19), taken from the Lowrey GAK25H, whose Tibia 2 2/3' has its own 61
+// keyswitches (service manual Dwg. 2). It is not on the Festival: added 2026-12-18 (owner). It has the
+// Tone Color's flute groups (owner: that table is the right one for it); where the generator runs
+// out it folds back through the doubler coils like the 2' (see mapFootage in LowreyEngine.h).
+inline constexpr int kFootageOffset[kNumFootages] = { -12, 0, 12, 24, 7, 7, 19 };
 
 // Destinations inside one quality control chassis.
 enum Dest
@@ -78,13 +84,15 @@ struct VoiceDef
     Comp comps[4];
 };
 
-// Index order = kSwellTabs (0..18), the six effect voices (19..24), kGreatTabs[1..13] (25..37), Accomp 8' (38).
+// Index order = kSwellTabs (0..18), the six effect voices (19..24), kGreatTabs[1..13] (25..37), Accomp 8' (38),
+// then the voices added later, whose parameters come after every older one: Nazard 2 2/3' (39).
 // TabDefs.h checks these indices against the tabs when the plugin is built.
 inline constexpr int kVoiceSwellBase  = 0;
 inline constexpr int kVoiceEffectBase = 19;
 inline constexpr int kVoiceGreatBase  = 25;
 inline constexpr int kVoiceAccomp     = 38;
-inline constexpr int kNumVoices       = 39;
+inline constexpr int kVoiceNazard     = 39;
+inline constexpr int kNumVoices       = 40;
 inline constexpr int kNumEffectVoices = kVoiceGreatBase - kVoiceEffectBase;
 inline constexpr int kVoiceChimes     = kVoiceEffectBase + 5;
 inline constexpr int kVoiceQuint      = 17;
@@ -103,7 +111,8 @@ inline constexpr Family kVoiceFamily[kNumVoices] = {
     NoFamily, NoFamily, NoFamily, NoFamily, NoFamily, NoFamily,            // effect voices
     NoFamily, FamGr8, FamGr8, FamGr8, FamGr8, FamGr8, FamGr8, FamGr8, FamGr8, FamGr8, // Great Solo 8', Melodia .. Vox Humana
     NoFamily, FamGr4, FamGr4,                                              // Great Solo 4', Flute 4', String 4'
-    NoFamily                                                               // Accomp 8'
+    NoFamily,                                                              // Accomp 8'
+    FamSwMut                                                               // Nazard 2 2/3' (a mutation: Solo 5 1/3'-2 2/3' raises it)
 };
 
 // Keying that each special effect tab switches on while it is down, as printed on the tab
@@ -163,5 +172,8 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     /* Flute 4'      */ { Lower, 1, { { F4, Flute, .12f } } },   // chart: 4' groups 1..7 (flute)
     /* String 4'     */ { Lower, 1, { { F4, StrAmp, .056f } } },   // chart: 4' coll (str. amp)
     /* Accomp 8'     */ { Lower, 2, { { F8, Form425, .06f }, { F8, Flute, .08f } } },
+
+    // ------------------------------------------------ added later (upper manual)
+    /* Nazard 2 2/3' */ { Upper, 1, { { FNazard, Flute, .09f } } },   // true 2 2/3' (GAK25H Tibia 2 2/3'), Tone Color's flute groups; sounds on its own
 };
 } // namespace lowrey

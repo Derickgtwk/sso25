@@ -155,6 +155,8 @@ void LowreyAudioProcessor::addParameters()
         for (auto* n : kRepeatNoteNames) notes.add (n);
         add (choice (kParamRepeatNote, "Marimba Repeat Note Value", notes, kRepeatNoteDefault), "Special Effects");
     }
+    // added 2026-12-18, after every older parameter
+    add (tab (kNazardTab, "Swell "), "Swell");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -623,6 +625,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         a.add (kParamPedLevel);
         for (auto& t : kLeslieTabs) a.add (t.id);
         a.add (kParamMarimbaRepeat); a.add (kParamRepeatSpeed); a.add (kParamRepeatSync); a.add (kParamRepeatNote);
+        a.add (kParamNazard);
         return a;
     }();
     return ids;
