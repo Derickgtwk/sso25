@@ -62,10 +62,18 @@
             {
                 sso25LayerMoved = true;
                 dispatch_async (dispatch_get_main_queue(), ^{
-                    NSView* content = (NSView*) layer.delegate;
-                    NSWindow* panel = [content isKindOfClass:[NSView class]] ? [content window] : nil;
+                    NSWindow* panel = nil;
+                    for (NSWindow* w in [NSApp windows])
+                        if ([[w contentView] layer] == layer) panel = w;
+                    NSView* content = [panel contentView];
                     NSWindow* host = [panel parentWindow];
-                    if (panel == nil || host == nil) { os_log (OS_LOG_DEFAULT, "SSO25DIAG metal: no host window to move the layer to"); sso25LayerMoved = false; return; }
+                    if (panel == nil || host == nil)
+                    {
+                        static int sso25Tells = 0;
+                        if (sso25Tells++ < 5) os_log (OS_LOG_DEFAULT, "SSO25DIAG metal: no host window to move the layer to (panel %d, delegate %{public}s)", (int) (panel != nil), [NSStringFromClass ([layer.delegate class]) UTF8String]);
+                        sso25LayerMoved = false;
+                        return;
+                    }
                     // the placeholder: the host view with the panel window's frame on screen and no subviews
                     NSView* found = nil;
                     NSMutableArray* stack = [NSMutableArray arrayWithObject:[host contentView]];
