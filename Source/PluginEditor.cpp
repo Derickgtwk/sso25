@@ -21,7 +21,7 @@ constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
 constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
-constexpr float stripH = 50; // the hardware strip at the top of the upper metal panel
+constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
 } // namespace dims
@@ -893,7 +893,7 @@ void Piston::paint (yup::Graphics& g)
 
 namespace
 {
-constexpr float kLeverTitleH = 10, kLeverSlotY = 22, kLeverLineY = 32, kLeverCapHalf = 12;
+constexpr float kLeverTitleH = 9, kLeverSlotY = 21, kLeverLineY = 29.5f, kLeverCapHalf = 12;
 yup::Font leverEndFont() { return skin::sans (7.2f, false); }
 } // namespace
 
@@ -1247,7 +1247,7 @@ void Fader::paintLever (yup::Graphics& g)
 
     // the T-handle
     const float cx = travel.getStart() + travel.getLength() * lastDrawn;
-    const float topY = kLeverTitleH + 1.0f, faceY = topY + 6.0f, footY = kLeverSlotY + 1.0f;
+    const float topY = kLeverTitleH + 1.5f, faceY = topY + 5.5f, footY = kLeverSlotY + 1.0f;
     const R top (cx - kLeverCapHalf, topY, 2.0f * kLeverCapHalf, faceY - topY);
     yup::Path front;
     front.moveTo (cx - kLeverCapHalf, faceY);
@@ -2317,16 +2317,16 @@ void LowreyAudioProcessorEditor::layout()
     // the hardware strip: SIZE and GLIDE on the left; right-aligned the four
     // slide levers (EXPRESSION, DRIVE, MASTER, REPEAT SPEED) and the repeat's SYNC button
     {
-        auto bar = brandArea.withTrimmedTop (6.0f).withTrimmedBottom (4.0f);
-        const float leverW = 150.0f, leverGap = 14.0f, btnY = bar.getY() + 12.0f, btnH = 22.0f;
+        auto bar = brandArea.withTrimmedTop (4.0f).withTrimmedBottom (2.0f);
+        const float leverW = 142.0f, leverGap = 10.0f, btnY = bar.getY() + 10.0f, btnH = 20.0f;
         auto right = bar;
         const R syncCol = right.removeFromRight (48.0f);
-        syncLabel = syncCol.withHeight (10.0f);
+        syncLabel = syncCol.withHeight (9.0f);
         syncButton.setBounds ({ syncCol.getX(), btnY, syncCol.getWidth(), btnH });
         right.removeFromRight (8.0f);
         for (auto* f : { &repeatFader, &masterFader, &driveFader, &expressionFader })
         {
-            f->setBounds (right.removeFromRight (leverW).withHeight (38.0f));
+            f->setBounds (right.removeFromRight (leverW).withHeight (34.0f));
             right.removeFromRight (leverGap);
         }
         right.removeFromRight (6.0f);
@@ -2552,6 +2552,31 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     const auto* metal = haveTextures ? &metalImage : nullptr;
     skin::drawPanel (g, panelUpper, metal, all);
     skin::drawPanel (g, panelLower, metal, all);
+
+    // the hardware strip is bent back from the stop panel, tilted towards the player and the
+    // light: a touch brighter, fading toward the fold, and the fold itself a dark crease with
+    // a lit edge and the strip's shadow falling on the upright panel below (owner, 2026-12-17)
+    {
+        const R tilt (panelUpper.getX(), panelUpper.getY(), panelUpper.getWidth(), dims::stripH);
+        yup::Path plate;
+        plate.addRoundedRectangle (panelUpper, 4.0f);
+        auto saved = g.saveState();
+        g.setClipPath (plate);
+        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.075f), tilt.getY(), yup::Colors::white.withAlpha (0.025f), tilt.getBottom()));
+        g.fillRect (tilt);
+        const float fy = std::floor (tilt.getBottom());
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.55f), fy + 1.0f, yup::Colors::black.withAlpha (0.0f), fy + 9.0f));
+        g.fillRect ({ tilt.getX(), fy + 1.0f, tilt.getWidth(), 8.0f });
+        g.setFillColor (yup::Colors::black.withAlpha (0.8f));
+        g.fillRect ({ tilt.getX(), fy - 1.0f, tilt.getWidth(), 1.0f });
+        yup::ColorGradient edge (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.08f), tilt.getX(), 0.0f, 0.0f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.30f), tilt.getX() + tilt.getWidth() * 0.3f, 0.0f, 0.3f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.18f), tilt.getX() + tilt.getWidth() * 0.7f, 0.0f, 0.7f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.06f), tilt.getRight(), 0.0f, 1.0f) });
+        g.setFillColorGradient (edge);
+        g.fillRect ({ tilt.getX(), fy, tilt.getWidth(), 1.0f });
+    }
 
     // the hardware strip at the top of the metal: TEMPO over SYNC (the levers print their own
     // names; the SWELL title rule parts the strip from the stops)
