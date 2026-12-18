@@ -19,6 +19,7 @@ struct Typefaces
     yup::Font bold    = loadFont (BinaryData::LiberationSansBold_data, BinaryData::LiberationSansBold_size);
     yup::Font regular = loadFont (BinaryData::LiberationSansRegular_data, BinaryData::LiberationSansRegular_size);
     yup::Font mono    = loadFont (BinaryData::LiberationMonoRegular_data, BinaryData::LiberationMonoRegular_size);
+    yup::Font serif   = loadFont (BinaryData::LiberationSerifRegular_data, BinaryData::LiberationSerifRegular_size);
 };
 
 Typefaces& typefaces()
@@ -199,6 +200,11 @@ yup::Font sans (float height, bool bold)
 yup::Font mono (float height)
 {
     return typefaces().mono.withHeight (height * kJuceHeight);
+}
+
+yup::Font serif (float height)
+{
+    return typefaces().serif.withHeight (height * kJuceHeight);
 }
 
 void useOwnFontsWhereThemeHasNone()
@@ -487,6 +493,63 @@ void drawSlot (yup::Graphics& g, yup::Rectangle<float> r)
     g.setStrokeColor (yup::Colors::white.withAlpha (0.07f));
     g.setStrokeWidth (1.0f);
     g.strokeLine (r.getX() + 3.0f, r.getBottom() + 0.5f, r.getRight() - 3.0f, r.getBottom() + 0.5f);
+}
+
+// The maker's name between the manuals, printed in gold leaf straight on the black metal (owner,
+// 2026-12-17: no rail laid on top), wide-spaced serif capitals, and an emblem of our own (owner, 2026-12-17: the name is derickgtwk,
+// and the emblem is not the organ maker's crest): three organ pipes standing in a ring, with a
+// small diamond above.
+void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name)
+{
+    // gold leaf: warm, a little brighter at the top of the letters, a dark hairline under them
+    const auto gold = yup::Color (0xffc8a059), goldLight = yup::Color (0xffe6c77f);
+    const float h = r.getHeight();
+    const auto font = serif (h * 0.64f);
+    const float spacing = 0.30f;
+    const yup::String word = name.toUpperCase();
+    const float tw = textWidth (word, font, spacing) - spacing * font.getHeight();
+    const float em = h * 0.80f;                       // the emblem's size
+    const float gap = h * 0.55f;
+    const float total = em + gap + tw;
+    const float x0 = r.getCenterX() - total * 0.5f;
+    const float cy = r.getCenterY();
+
+    // emblem
+    {
+        const float cx = x0 + em * 0.5f, rad = em * 0.40f;
+        const float sw = yup::jmax (0.7f, h * 0.05f);
+        g.setStrokeColor (gold);
+        g.setStrokeWidth (sw);
+        g.strokeEllipse ({ cx - rad, cy - rad + em * 0.06f, 2.0f * rad, 2.0f * rad });
+        // three pipes, the middle one tallest, with their mouths
+        const float pw = rad * 0.34f, base = cy + rad * 0.62f;
+        const float tops[3] = { cy - rad * 0.30f, cy - rad * 0.62f, cy - rad * 0.30f };
+        for (int i = 0; i < 3; ++i)
+        {
+            const float px = cx + (float) (i - 1) * pw * 1.35f - pw * 0.5f;
+            g.setFillColorGradient (vgrad (goldLight, tops[i], gold, base));
+            g.fillRect ({ px, tops[i], pw, base - tops[i] });
+            g.setFillColor (yup::Color (0xff141312));
+            g.fillRect ({ px + pw * 0.2f, base - (base - tops[i]) * 0.36f, pw * 0.6f, yup::jmax (0.6f, pw * 0.28f) });
+        }
+        // a small diamond above the ring
+        const float sy = cy - rad - em * 0.06f, ss = em * 0.09f;
+        yup::Path star;
+        star.moveTo (cx, sy - ss);
+        star.lineTo (cx + ss * 0.7f, sy);
+        star.lineTo (cx, sy + ss);
+        star.lineTo (cx - ss * 0.7f, sy);
+        star.close();
+        g.setFillColor (goldLight);
+        g.fillPath (star);
+    }
+
+    // the name
+    const yup::Rectangle<float> tr (x0 + em + gap, cy - h * 0.40f, tw + spacing * font.getHeight() + 2.0f, h * 0.80f);
+    g.setFillColor (yup::Colors::black.withAlpha (0.7f));
+    text (g, word, font, moved (tr, 0.0f, 0.7f), yup::Justification::centerLeft, spacing, 1.0f);
+    g.setFillColor (gold);
+    text (g, word, font, tr, yup::Justification::centerLeft, spacing, 1.0f);
 }
 
 void drawEngraved (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, const yup::Font& f, yup::Justification j, float spacing)

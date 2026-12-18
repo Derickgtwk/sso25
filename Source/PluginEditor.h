@@ -272,7 +272,7 @@ private:
 
     std::vector<std::unique_ptr<TabButton>> tabs;
     Section swell, effects, great, vibGlide, controls;
-    yup::Rectangle<float> panelUpper, panelLower, presetArea, lcdArea, brandArea, presetBox, expressionLabel, masterLabel, driveLabel;
+    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, presetBox, expressionLabel, masterLabel, driveLabel;
 
     Piston prevButton   { yup::String::fromUTF8 ("\xe2\x97\x80"), Piston::Ivory };
     Piston nextButton   { yup::String::fromUTF8 ("\xe2\x96\xb6"), Piston::Ivory };

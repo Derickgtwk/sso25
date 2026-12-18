@@ -11,6 +11,7 @@ namespace skin
 {
 yup::Font sans (float height, bool bold = true);
 yup::Font mono (float height);
+yup::Font serif (float height);   // the key slip's lettering
 
 // YUP's menus, tooltips and the Standalone's Settings window draw with the theme's font, which YUP
 // loads from a few fixed paths (/usr/share/fonts/truetype/dejavu/..., C:\Windows\Fonts\segoeui.ttf).
@@ -84,6 +85,8 @@ void drawLacquer (yup::Graphics&, yup::Rectangle<float>);
 void drawPanel (yup::Graphics&, yup::Rectangle<float>, const yup::Image* metal, yup::Rectangle<float> console);
 void drawScrew (yup::Graphics&, yup::Point<float> centre, float radius, float angleRad);
 void drawSlot (yup::Graphics&, yup::Rectangle<float>);
+// The maker's name and emblem in gold leaf, printed on the panel between the manuals' rows.
+void drawKeySlip (yup::Graphics&, yup::Rectangle<float>, const yup::String& name);
 void drawEngraved (yup::Graphics&, const yup::String&, yup::Rectangle<float>, const yup::Font&, yup::Justification, float spacing);
 void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>);
 // a soft shadow under a shape: the GPU renderer feathers its edge
