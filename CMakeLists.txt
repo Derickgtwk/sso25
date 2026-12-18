@@ -188,6 +188,10 @@ target_compile_features (EnvelopeTest PRIVATE cxx_std_17)
 add_executable (GlideTest tests/GlideTest.cpp)
 target_include_directories (GlideTest PRIVATE Source)
 target_compile_features (GlideTest PRIVATE cxx_std_17)
+# Marimba Repeat tests: strike rate, first strike, release, block size, off = unchanged
+add_executable (RepeatTest tests/RepeatTest.cpp)
+target_include_directories (RepeatTest PRIVATE Source)
+target_compile_features (RepeatTest PRIVATE cxx_std_17)
 
 # A minimal VST3 host that loads the built plugin and plays it (tests the binary as a DAW would load it).
 include (FetchContent)

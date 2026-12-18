@@ -16,6 +16,10 @@
 //        v
 //   volume tabs -> manuals' pre-amp (12AX7, Drive) + pedal -> Brilliance -> expression shoe (with bass boost) -> power amp
 //
+//   Marimba Repeat (not on the Festival; the Lowrey GAK25H's, service manual Dwg. 1): the upper
+//   manual's keys are keyed by two alternating pulse trains, every other group of three note
+//   names on each, so half the notes strike on the beat and the others off it (see tickRepeat).
+//
 //   Pedal: monophonic, lowest note priority, drive taken from the generator and counted
 //   down by its own dividers (V81..V83), 150 cycle filter.
 //
@@ -95,6 +99,8 @@ struct Settings
     bool swellVolFull = true, greatVolFull = true, organVolSolo = true, brillianceFull = false;
     bool pedBourdon = false, pedStringBass = false, pedSustOn = false, pedSustLong = false;
     int pedLevel = 1; // 0 soft, 1 med, 2 full
+    bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
+    double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
     float tuneCents = 0.0f;
     float master = 0.7f;
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
@@ -164,6 +170,8 @@ public:
         cGlideDown[0] = tauCoef (0.0035, sr); cGlideUp[0] = tauCoef (0.012, sr);
         cGlideAuto    = (float) std::exp (-1.0 / (0.345 * sr));
         cGlideSoft    = tauCoef (kGlideSoftTau, sr);
+        cRepeatRise = tauCoef (kRepeatRiseTau, sr);
+        cRepeatFall = (float) std::exp (-1.0 / (kRepeatFallTau * sr));
         cPedAtk    = tauCoef (0.004, sr);
         cPedRel    = tauCoef (0.025, sr);
         updateSustainCoefs();
@@ -178,6 +186,8 @@ public:
         std::memset (pedalHeld, 0, sizeof (pedalHeld));
         std::memset (envUpper, 0, sizeof (envUpper));
         std::memset (envLower, 0, sizeof (envLower));
+        repeatTime = 0.0; repeatMix = 0.0f;
+        for (int c = 0; c < 2; ++c) { repeatKey[c] = 0.0f; repeatGain[c] = 1.0f; }
         for (auto& p : point) p = FiringPoint {};
         for (auto& a : pointAmp) a = 0.0f;
         supplyV = bussV = 1.0f; barV[0] = barV[1] = 1.0f; attackGrid = 0.0f;
@@ -317,6 +327,10 @@ public:
         const KeyRange upperLive = liveKeys ([this] (int k) { return upperHeld[k] || envUpper[k] != 0.0f; });
         const KeyRange lowerLive = liveKeys ([this] (int k) { return lowerHeld[k] || envLower[k] != 0.0f; });
         const KeyRange firingLive = liveKeys ([this] (int k) { return ! isParked (k); });
+        // Marimba Repeat: while its tab is on, or until the tab's switch-over has faded; otherwise
+        // the upper collectors go straight to the tabs, as on the Festival, and nothing changes
+        const bool repeatActive = settings.repeatOn || repeatMix != 0.0f;
+        const double repeatPeriod = std::clamp (settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod);
 
         for (int n = 0; n < numSamples; ++n)
         {
@@ -366,6 +380,7 @@ public:
                 envUpper[k] = keyEnvelope (envUpper[k], upperHeld[k]);
             for (int k = lowerLive.lo; k < lowerLive.hi; ++k)
                 envLower[k] = keyEnvelope (envLower[k], lowerHeld[k]);
+            if (repeatActive) tickRepeat (repeatPeriod);
 
             // ---------------- keying: the 8'-4'-2' firing system (neons)
             // Swell Trem and Swell Cancel work on the upper key buss, so only on the keys held on it.
@@ -418,8 +433,8 @@ public:
 
             // ---------------- collectors
             clearProjections();
-            project (envUpper, footMask[0], projUD, upperLive);
-            project (pointAmp, footMask[1], projUS, firingLive);
+            project (envUpper, footMask[0], projUD, upperLive, repeatActive ? repeatGain : nullptr);
+            project (pointAmp, footMask[1], projUS, firingLive, repeatActive ? repeatGain : nullptr);
             project (envLower, footMask[2], projLD, lowerLive);
 
             // ---------------- tabs -> quality control chassis
@@ -549,6 +564,18 @@ public:
         }
     }
 
+    // Marimba Repeat speed: the GAK's range per bus (VR3), and the periods tempo sync may ask for
+    static constexpr double kRepeatHzMin = 4.3, kRepeatHzMax = 10.6;     // the GAK's range, per bus (VR3)
+    static constexpr double kRepeatMinPeriod = 0.02, kRepeatMaxPeriod = 4.0; // what tempo sync may ask for
+
+    // Tempo sync: where the repeat clock is in its period (0..1), from the DAW's position. Called
+    // before render while the transport plays; the clock then runs on at the period of the settings.
+    void syncRepeat (double phase) noexcept
+    {
+        if (! settings.repeatOn || ! (phase >= 0.0 && phase < 1.0)) return;
+        repeatTime = phase * std::clamp (settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod);
+    }
+
     // --------------------------------------------------------------- test hooks
     float firingLevel (int key) const { return point[key].amp; }
     // keys of the two manuals whose direct keying envelope is not at rest (exactly 0), plus the pedal's
@@ -650,7 +677,8 @@ private:
 
     // Sum the keyed tones of one keying system into its footage collectors.
     // (only the keys in 'live': the others have level 0)
-    void project (const float* env, unsigned mask, Proj* proj, KeyRange live) noexcept
+    // groupGain (Marimba Repeat, upper manual only): the gain of each key's repeat group, or nullptr.
+    void project (const float* env, unsigned mask, Proj* proj, KeyRange live, const float* groupGain = nullptr) noexcept
     {
         if (mask == 0) return;
         int feet[kNumFootages], numFeet = 0;   // the footages in the mask, lowest first
@@ -658,7 +686,7 @@ private:
             if ((mask & (1u << f)) != 0) feet[numFeet++] = f;
         for (int k = live.lo; k < live.hi; ++k)
         {
-            const float e = env[k];
+            const float e = groupGain != nullptr ? env[k] * groupGain[repeatGroupOfKey (k)] : env[k];
             if (e < 1.0e-5f) continue;
             for (int i = 0; i < numFeet; ++i)
             {
@@ -766,6 +794,64 @@ private:
             }
         }
     }
+
+    // ---------------- Marimba Repeat
+    // Not on the Festival: the owner asked for it (2026-12-17) and pointed out that a marimba repeat is
+    // not a percussion: some notes strike on the beat and the others off it. Taken from the Lowrey
+    // GAK25H service manual (owner's link, Internet Archive "LowreyGAK25HServiceManual"), Dwg. 1
+    // "Tone generators, repeat & diode keying", text p. 4 and troubleshooting p. 11:
+    //  - Q13/Q14 REPEAT MULTIVIBRATOR, symmetric: 3.3K collectors, 1 MFD cross-coupling, each base
+    //    through 68K + the 100K Repeat Speed Adj. VR3 (a dual trimmer): each half lasts
+    //    0.69 x (68K .. 168K) x 1 MFD = 47 .. 116 ms. The two halves give "alternate negative pulses":
+    //    each pulse train repeats every 94 .. 232 ms (4.3 .. 10.6 strikes a second), the second one
+    //    half a period after the first. The Repeat Speed Control VR4 (500 ohm rheostat, 220 ohm) feeds it.
+    //    Here the speed fader sets the period (free: the GAK's 4.3 .. 10.6 per bus), or the DAW's tempo
+    //    does (sync: a note value between two strikes, and the clock follows the song position).
+    //  - Q15/Q16 PULSE SHAPERS: each held on through 1M, kicked off through .068 by its multivibrator
+    //    side: a pulse of 0.69 x 1M x .068 = 47 ms, whatever the speed; the collector (22K) rises into
+    //    .12 MFD: 22K x .12 = 2.6 ms.
+    //  - Q17/Q18 PULSE DRIVERS, Q19/Q20 PULSE KEYERS: the pulse switches the +22 V keying voltage onto
+    //    Pulse #1 / Pulse #2, which feed the Upper Manual D.C. keyswitches (the Marimba Repeat tab puts
+    //    them there instead of the steady supply). After the pulse, the 500 MFD behind D2/D3 holds the
+    //    line and runs down into the 100 ohm 15 W load: 500 MFD x 100 = 50 ms. That fall is the mallet.
+    //  - Each bus keys every other group of three notes ("every other group of 3 notes is dead or weak
+    //    on upper keyboard" when Q13 or Q14 fails; the keyswitch busses split F F# G / G# A A#), as
+    //    players describe it: F F# G and B C C# on one beat, G# A A# and D D# E on the other.
+    // The multivibrator runs free while the tab is on (no key restarts it; that is the separate
+    // percussion repeat). The keying gain
+    // is taken as proportional to the line voltage. Every upper footage and both keying systems of the
+    // Swell go through it (the GAK has no neon firing system); the Great and the pedal never do.
+    void tickRepeat (double period) noexcept
+    {
+        // the tab moves the keyswitches from the steady supply to the pulse lines over a few ms: no click
+        repeatMix = flushTail (repeatMix + ((settings.repeatOn ? 1.0f : 0.0f) - repeatMix) * cSmooth);
+        bool pulse[2] { false, false };
+        if (settings.repeatOn)
+        {
+            // Pulse #1 first, as soon as the tab is on; Pulse #2 half a period later
+            const double half = 0.5 * period, width = std::min (kRepeatPulse, half);
+            pulse[0] = repeatTime < width;
+            pulse[1] = repeatTime >= half && repeatTime < half + width;
+            repeatTime += 1.0 / sr;
+            if (repeatTime >= period) repeatTime -= period;
+            if (repeatTime >= period) repeatTime = 0.0;   // the speed changed to a shorter period
+        }
+        else repeatTime = 0.0;
+        for (int c = 0; c < 2; ++c)
+        {
+            if (pulse[c]) repeatKey[c] += (1.0f - repeatKey[c]) * cRepeatRise;   // the shaper's 2.6 ms
+            else          repeatKey[c] = flushTail (repeatKey[c] * cRepeatFall);  // 500 MFD into 100 ohm
+            repeatGain[c] = 1.0f + (repeatKey[c] - 1.0f) * repeatMix;
+            if (repeatMix == 0.0f) { repeatGain[c] = 1.0f; repeatKey[c] = 0.0f; }  // steady supply again
+        }
+    }
+
+    // 0: Pulse #1 (F F# G, B C C#), 1: Pulse #2 (G# A A#, D D# E). Key 0 is C.
+    static constexpr int repeatGroupOfKey (int key) noexcept { return ((key % 12 + 7) % 12 / 3) & 1; }
+
+    static constexpr double kRepeatPulse = 0.047;                        // 0.69 x 1M x .068 (pulse shaper)
+    static constexpr double kRepeatRiseTau = 0.0026;                     // 22K x .12
+    static constexpr double kRepeatFallTau = 0.050;                      // 500 MFD x 100 ohm
 
     // Decide which firing points (one per key position) are keyed, and from where.
     void updateFiring()
@@ -1012,6 +1098,10 @@ private:
 
     bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};
     float envUpper[kNumKeys] {}, envLower[kNumKeys] {};
+    double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s
+    float repeatMix = 0.0f;                // the Marimba Repeat tab, steady supply (0) to pulses (1), smoothed
+    float repeatKey[2] { 0.0f, 0.0f };     // Pulse #1 / #2 keying voltage, relative to +22 V
+    float repeatGain[2] { 1.0f, 1.0f };    // each key group's keying gain
     FiringPoint point[kNumKeys];
     float pointAmp[kNumKeys] {};
     float supplyV = 1.0f, bussV = 1.0f, barV[2] { 1.0f, 1.0f }, attackGrid = 0.0f;
@@ -1049,5 +1139,6 @@ private:
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;
     float cVibReturn = 0, cOscStop = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cGlideSoft = 0, cPedAtk = 0, cPedRel = 0;
     float cSusDecay = 0, cSusDecayTop = 0, cPedSusDecay = 0;
+    float cRepeatRise = 0, cRepeatFall = 0;
 };
 } // namespace lowrey
