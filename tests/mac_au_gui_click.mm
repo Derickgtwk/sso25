@@ -461,12 +461,23 @@ int main (int argc, char** argv)
 #else
         const bool outOfProcessCounts = true;
 #endif
+        // Diagnostics builds (-DSSO25_MAC_RENDER_DIAG=ON) read how to hand frames to the screen from
+        // this file when a panel opens; the Logic-like out-of-process window is tried with each way
+        auto setPresentMode = [] (int mode)
+        {
+            if (FILE* f = fopen ("/tmp/sso25_present_mode", "w")) { fprintf (f, "%d\n", mode); fclose (f); }
+        };
+        setPresentMode (0);
         for (bool outOfProcess : { false, true })
         for (const char* variant : { "window", "logic" })
+        for (int presentMode : { 0, 1, 2, 3 })
         {
-            countsAsResult = ! outOfProcess || outOfProcessCounts;
+            if (presentMode != 0 && ! (outOfProcess && std::string (variant) == "logic")) continue;
+            setPresentMode (presentMode);
+            countsAsResult = (! outOfProcess || outOfProcessCounts) && presentMode == 0;
             // a new instance for each window, as a host opening a plugin
-            const std::string prefix = outOfProcess ? "out-of-process-" : "auaudiounit-";
+            const std::string prefix = std::string (outOfProcess ? "out-of-process-" : "auaudiounit-")
+                                     + (presentMode != 0 ? "present" + std::to_string (presentMode) + "-" : "");
             __block AUAudioUnit* unit = nil;
             __block NSError* error = nil;
             __block bool done = false;
