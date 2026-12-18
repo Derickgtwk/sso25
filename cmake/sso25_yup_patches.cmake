@@ -73,6 +73,7 @@ include (${CMAKE_CURRENT_LIST_DIR}/sso25_remote_mouse.cmake)  # Mac: clicks when
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_window.cmake)  # Standalone window kept its size between starts
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_routing.cmake)  # Standalone: each organ output to the sound card outputs picked
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_linux_graphics.cmake)  # old/missing OpenGL, broken drivers, no display: say so, don't crash
+include (${CMAKE_CURRENT_LIST_DIR}/sso25_mac_render_diag.cmake)  # Mac: panel drawing diagnostics (off unless asked for)
 if (WIN32)
     include (${CMAKE_CURRENT_LIST_DIR}/sso25_windows_graphics.cmake)  # Direct3D device fallback + log (Ableton, Windows 10)
 endif()

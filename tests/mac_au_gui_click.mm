@@ -20,11 +20,18 @@
 // out-of-process-logic is the case of issue #90: on macOS 26 the clicks reach the panel with no
 // position (cmake/sso25_remote_mouse.cmake).
 // Prints "RESULT au-click-<variant>-<method> PASS|FAIL <details>" and saves a picture of each.
+// With real clicks it also checks that the panel ON SCREEN changes where the tab was clicked
+// ("RESULT au-draw-..."): after 0.8.4 a Logic user heard the tabs change while the panel stayed
+// the same. The screen around the tab is captured before and after each click and compared, and
+// so is each window of Apple's hosting service on its own (what the plugin itself drew).
 #import <Cocoa/Cocoa.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
 #import <CoreAudioKit/CoreAudioKit.h>
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <map>
 #include <string>
@@ -40,9 +47,9 @@ static void say (const char* fmt, ...)
 
 static bool countsAsResult = true;
 
-static void result (const std::string& label, bool ok, const std::string& detail)
+static void result (const std::string& label, bool ok, const std::string& detail, const char* kind = "au-click-")
 {
-    std::string line = "RESULT au-click-" + label + (ok ? " PASS " : (countsAsResult ? " FAIL " : " INFO (not counted on Intel) ")) + detail;
+    std::string line = "RESULT " + std::string (kind) + label + (ok ? " PASS " : (countsAsResult ? " FAIL " : " INFO (not counted on Intel) ")) + detail;
     say ("%s", line.c_str());
     if (results) { fprintf (results, "%s\n", line.c_str()); fflush (results); }
 }
@@ -183,6 +190,81 @@ static void snapshot (NSWindow* w, const std::string& label)
     system ([cmd UTF8String]);
 }
 
+// Pixels of a part of the screen (CG coordinates, points), through screencapture as the snapshots
+struct Picture { int w = 0, h = 0; std::vector<uint8_t> rgba; };
+
+static Picture loadPicture (NSString* path)
+{
+    Picture p;
+    NSBitmapImageRep* src = [NSBitmapImageRep imageRepWithContentsOfFile:path];
+    if (src == nil) return p;
+    p.w = (int) [src pixelsWide]; p.h = (int) [src pixelsHigh];
+    if (p.w <= 0 || p.h <= 0) return {};
+    p.rgba.resize ((size_t) p.w * p.h * 4);
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate (p.rgba.data(), p.w, p.h, 8, p.w * 4, cs, kCGImageAlphaPremultipliedLast);
+    CGContextDrawImage (ctx, CGRectMake (0, 0, p.w, p.h), [src CGImage]);
+    CGContextRelease (ctx); CGColorSpaceRelease (cs);
+    return p;
+}
+
+static Picture grabScreen (CGRect r, const std::string& name)
+{
+    NSString* path = [NSString stringWithFormat:@"%s/%s.png", outDir.c_str(), name.c_str()];
+    system ([[NSString stringWithFormat:@"screencapture -x -R%d,%d,%d,%d '%@'", (int) r.origin.x, (int) r.origin.y,
+              (int) r.size.width, (int) r.size.height, path] UTF8String]);
+    return loadPicture (path);
+}
+
+static Picture grabWindow (int windowId, const std::string& name)
+{
+    NSString* path = [NSString stringWithFormat:@"%s/%s.png", outDir.c_str(), name.c_str()];
+    system ([[NSString stringWithFormat:@"screencapture -x -o -l%d '%@'", windowId, path] UTF8String]);
+    return loadPicture (path);
+}
+
+// share of pixels that changed clearly (any channel by more than 40 of 255), or -1 if not comparable
+static double changedShare (const Picture& a, const Picture& b, CGRect part = CGRectNull)
+{
+    if (a.w == 0 || a.w != b.w || a.h != b.h) return -1;
+    int x0 = 0, y0 = 0, x1 = a.w, y1 = a.h;
+    if (! CGRectIsNull (part))
+    {
+        x0 = std::max (0, (int) part.origin.x); y0 = std::max (0, (int) part.origin.y);
+        x1 = std::min (a.w, (int) CGRectGetMaxX (part)); y1 = std::min (a.h, (int) CGRectGetMaxY (part));
+    }
+    if (x1 <= x0 || y1 <= y0) return -1;
+    long changed = 0;
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x)
+        {
+            const uint8_t* p = &a.rgba[((size_t) y * a.w + x) * 4];
+            const uint8_t* q = &b.rgba[((size_t) y * a.w + x) * 4];
+            if (std::abs (p[0] - q[0]) > 40 || std::abs (p[1] - q[1]) > 40 || std::abs (p[2] - q[2]) > 40) ++changed;
+        }
+    return (double) changed / ((double) (x1 - x0) * (y1 - y0));
+}
+
+// on-screen windows of Apple's AU hosting service (an out-of-process plugin draws in them)
+static std::vector<std::pair<int, CGRect>> serviceWindows()
+{
+    std::vector<std::pair<int, CGRect>> found;
+    NSArray* list = (__bridge_transfer NSArray*) CGWindowListCopyWindowInfo (kCGWindowListOptionAll, kCGNullWindowID);
+    for (NSDictionary* w in list)
+    {
+        NSString* owner = w[(id) kCGWindowOwnerName];
+        if (! [owner hasPrefix:@"AUHostingService"]) continue;
+        NSDictionary* b = w[(id) kCGWindowBounds];
+        const CGRect r = CGRectMake ([b[@"X"] doubleValue], [b[@"Y"] doubleValue], [b[@"Width"] doubleValue], [b[@"Height"] doubleValue]);
+        say ("    service window %d (%s) at %.0f,%.0f %.0fx%.0f layer %d onscreen %d alpha %.2f", [w[(id) kCGWindowNumber] intValue],
+             [owner UTF8String], r.origin.x, r.origin.y, r.size.width, r.size.height, [w[(id) kCGWindowLayer] intValue],
+             [w[(id) kCGWindowIsOnscreen] boolValue], [w[(id) kCGWindowAlpha] doubleValue]);
+        if ([w[(id) kCGWindowIsOnscreen] boolValue] && r.size.width > 50 && r.size.height > 50)
+            found.push_back ({ [w[(id) kCGWindowNumber] intValue], r });
+    }
+    return found;
+}
+
 // A header bar of host buttons, as Logic draws above every plugin
 @interface SSOHeader : NSView
 @end
@@ -269,13 +351,30 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     const CGFloat s = NSHeight ([view bounds]) / 671.0;
     const NSPoint tabs[] = { { 55 * s, 134 * s }, { 104 * s, 134 * s }, { 153 * s, 134 * s } };
 
-    int hits = 0;
-    std::string detail;
+    // the windows of the hosting service, each captured on its own (out of process only)
+    const auto services = prefix == "out-of-process-" ? serviceWindows() : std::vector<std::pair<int, CGRect>> {};
+
+    int hits = 0, drawn = 0;
+    std::string detail, drawDetail;
     int i = 0;
     for (auto t : tabs)
     {
         const NSPoint screen = screenPoint (view, t);
         const NSInteger under = [NSWindow windowNumberAtPoint:screen belowWindowWithWindowNumber:0];
+
+        // the tab and a little around it, on screen
+        const CGPoint a = toCG (screenPoint (view, NSMakePoint (t.x - 20 * s, t.y - 30 * s)));
+        const CGPoint b = toCG (screenPoint (view, NSMakePoint (t.x + 20 * s, t.y + 30 * s)));
+        const CGRect tabRect = CGRectMake (std::min (a.x, b.x), std::min (a.y, b.y), std::abs (b.x - a.x), std::abs (b.y - a.y));
+        const std::string shot = label + "-tab" + std::to_string (i + 1);
+        Picture screenBefore, screenAfter;
+        std::vector<Picture> serviceBefore;
+        if (method == "cg")
+        {
+            screenBefore = grabScreen (tabRect, shot + "-before");
+            for (auto& [wid, r] : services) serviceBefore.push_back (grabWindow (wid, shot + "-service" + std::to_string (wid) + "-before"));
+        }
+
         auto before = read();
         if (method == "cg") clickCG (screen); else clickNS (screen);
         pump (0.8);
@@ -285,10 +384,39 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
              (long) under, c.empty() ? "nothing changed" : c.c_str());
         if (! c.empty()) ++hits;
         detail += (detail.empty() ? "" : "; ") + std::string (c.empty() ? "no change" : c);
+
+        if (method == "cg")
+        {
+            pump (0.4);   // a frame or two more
+            screenAfter = grabScreen (tabRect, shot + "-after");
+            const double onScreen = changedShare (screenBefore, screenAfter);
+            std::string serviceText;
+            for (size_t k = 0; k < services.size(); ++k)
+            {
+                const auto& [wid, r] = services[k];
+                const Picture afterWindow = grabWindow (wid, shot + "-service" + std::to_string (wid) + "-after");
+                // the tab's part of the service window (its pixels may be at 2x)
+                const double px = serviceBefore[k].w > 0 ? serviceBefore[k].w / std::max (1.0, (double) r.size.width) : 1.0;
+                const CGRect part = CGRectMake ((tabRect.origin.x - r.origin.x) * px, (tabRect.origin.y - r.origin.y) * px,
+                                                tabRect.size.width * px, tabRect.size.height * px);
+                char buf[160];
+                snprintf (buf, sizeof buf, ", service window %d: %.1f%% (whole window %.1f%%)", wid, 100.0 * changedShare (serviceBefore[k], afterWindow, part),
+                          100.0 * changedShare (serviceBefore[k], afterWindow));
+                serviceText += buf;
+            }
+            say ("    on screen around the tab: %.1f%% of pixels changed (%dx%d px)%s", 100.0 * onScreen, screenAfter.w, screenAfter.h, serviceText.c_str());
+            const bool changedOnScreen = onScreen > 0.03;
+            if (changedOnScreen) ++drawn;
+            char buf[64];
+            snprintf (buf, sizeof buf, "%.1f%%", 100.0 * onScreen);
+            drawDetail += (drawDetail.empty() ? "" : "; ") + std::string (buf);
+        }
         if (i == 1) dumpWindows ("after first click");
     }
     snapshot (window, label);
     result (label, hits == 3, std::to_string (hits) + "/3 clicks reached the plugin (" + detail + ")");
+    if (method == "cg")
+        result (label, drawn == 3, std::to_string (drawn) + "/3 clicked tabs changed on screen (pixels changed around the tab: " + drawDetail + ")", "au-draw-");
 
     [view removeFromSuperview];
     [window close];
