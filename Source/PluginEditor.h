@@ -123,6 +123,7 @@ public:
     std::function<yup::String()> title;           // Lever: the name printed above it
     std::function<yup::String (bool)> endLabel;   // Lever: the words at the low (false) and high (true) ends
     yup::String lastTitle;                        // as painted last
+    std::function<int()> steps;                   // > 0: the value moves in that many steps (a wheel notch = one)
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -159,6 +160,9 @@ public:
     void paint (yup::Graphics&) override;
     bool keyDown (const yup::KeyPress& key, const yup::Point<float>& position) override;
     bool keyUp (const yup::KeyPress& key, const yup::Point<float>& position) override;
+    // YUP sends the wheel to the component that has the keyboard focus, which is this editor once
+    // anything in the panel was clicked: it goes on to the fader under the mouse from here
+    bool mouseWheel (const yup::MouseEvent& e, const yup::MouseWheelData& wheel) override;
     void focusLost() override { releaseKeyboardNotes(); } // the key-up would go to another window
     void releaseKeyboardNotes();
 
