@@ -499,57 +499,204 @@ void drawSlot (yup::Graphics& g, yup::Rectangle<float> r)
 // 2026-12-17: no rail laid on top), wide-spaced serif capitals, and an emblem of our own (owner, 2026-12-17: the name is derickgtwk,
 // and the emblem is not the organ maker's crest): three organ pipes standing in a ring, with a
 // small diamond above.
+float keySlipWidth (float h, const yup::String& name)
+{
+    const auto font = serif (h * 0.64f);
+    const float spacing = 0.30f;
+    return h * 0.92f + h * 0.50f + textWidth (name.toUpperCase(), font, spacing) - spacing * font.getHeight();
+}
+
 void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name)
 {
-    // gold leaf: warm, a little brighter at the top of the letters, a dark hairline under them
-    const auto gold = yup::Color (0xffc8a059), goldLight = yup::Color (0xffe6c77f);
+    // gold leaf: warm, printed flat in one crisp layer (owner: it looked blurrier than the tabs)
+    const auto gold = yup::Color (0xffdcb468), goldLight = yup::Color (0xfff0d48c);
     const float h = r.getHeight();
     const auto font = serif (h * 0.64f);
     const float spacing = 0.30f;
     const yup::String word = name.toUpperCase();
     const float tw = textWidth (word, font, spacing) - spacing * font.getHeight();
-    const float em = h * 0.80f;                       // the emblem's size
-    const float gap = h * 0.55f;
+    const float em = h * 0.92f;                       // the emblem fits between the preset box and the tabs below
+    const float gap = h * 0.50f;
     const float total = em + gap + tw;
     const float x0 = r.getCenterX() - total * 0.5f;
     const float cy = r.getCenterY();
 
-    // emblem
+    // emblem (owner's reference, 2026-12-17): a gold ring open at the bottom, a stacked geometric
+    // mark like a pagoda (two bars across, a wing shape tapering down) and a stem that runs out
+    // through the ring's gap. Drawn as bevelled gold bars, printed on the metal like the name.
     {
-        const float cx = x0 + em * 0.5f, rad = em * 0.40f;
-        const float sw = yup::jmax (0.7f, h * 0.05f);
-        g.setStrokeColor (gold);
-        g.setStrokeWidth (sw);
-        g.strokeEllipse ({ cx - rad, cy - rad + em * 0.06f, 2.0f * rad, 2.0f * rad });
-        // three pipes, the middle one tallest, with their mouths
-        const float pw = rad * 0.34f, base = cy + rad * 0.62f;
-        const float tops[3] = { cy - rad * 0.30f, cy - rad * 0.62f, cy - rad * 0.30f };
-        for (int i = 0; i < 3; ++i)
+        const float cx = x0 + em * 0.5f, rad = em * 0.48f;
+        const float sw = yup::jmax (0.5f, rad * 0.075f);
+        auto P = [cx, cy, rad] (float x, float y) { return yup::Point<float> (cx + x * rad, cy + y * rad); };
+        yup::Path mark;
+        auto line = [&mark, &P] (std::initializer_list<std::pair<float, float>> pts)
         {
-            const float px = cx + (float) (i - 1) * pw * 1.35f - pw * 0.5f;
-            g.setFillColorGradient (vgrad (goldLight, tops[i], gold, base));
-            g.fillRect ({ px, tops[i], pw, base - tops[i] });
-            g.setFillColor (yup::Color (0xff141312));
-            g.fillRect ({ px + pw * 0.2f, base - (base - tops[i]) * 0.36f, pw * 0.6f, yup::jmax (0.6f, pw * 0.28f) });
-        }
-        // a small diamond above the ring
-        const float sy = cy - rad - em * 0.06f, ss = em * 0.09f;
-        yup::Path star;
-        star.moveTo (cx, sy - ss);
-        star.lineTo (cx + ss * 0.7f, sy);
-        star.lineTo (cx, sy + ss);
-        star.lineTo (cx - ss * 0.7f, sy);
-        star.close();
-        g.setFillColor (goldLight);
-        g.fillPath (star);
+            bool first = true;
+            for (auto& q : pts)
+            {
+                if (first) mark.moveTo (P (q.first, q.second)); else mark.lineTo (P (q.first, q.second));
+                first = false;
+            }
+        };
+        line ({ { -0.62f, -0.52f }, { 0.62f, -0.52f } });                              // top bar
+        line ({ { -0.97f, -0.34f }, { 0.97f, -0.34f } });                              // long bar, out to the ring
+        line ({ { -0.22f, -0.52f }, { -0.70f, -0.02f }, { -0.40f, 0.20f }, { 0.0f, 0.52f },
+                { 0.40f, 0.20f }, { 0.70f, -0.02f }, { 0.22f, -0.52f } });             // the wing outline
+        line ({ { -0.70f, -0.02f }, { 0.70f, -0.02f } });
+        line ({ { -0.40f, 0.20f }, { 0.40f, 0.20f } });
+        line ({ { 0.0f, -0.52f }, { 0.0f, 1.04f } });                                  // the stem
+
+        yup::Path ring;   // open at the bottom where the stem leaves (angles from 3 o'clock, clockwise)
+        const float halfGap = 0.16f;
+        ring.addCenteredArc ({ cx, cy }, rad, rad, 0.0f, yup::MathConstants<float>::halfPi + halfGap,
+                             yup::MathConstants<float>::halfPi + yup::MathConstants<float>::twoPi - halfGap, true);
+
+        auto drawGold = [&g, gold, goldLight, cy, rad] (const yup::Path& path, float w)
+        {
+            g.setStrokeWidth (w);
+            g.setStrokeColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+                yup::ColorGradient::ColorStop (goldLight, 0.0f, cy - rad, 0.0f),
+                yup::ColorGradient::ColorStop (gold, 0.0f, cy + rad * 0.2f, 0.6f),
+                yup::ColorGradient::ColorStop (darker (gold, 0.35f), 0.0f, cy + rad, 1.0f) }));
+            g.strokePath (path);   // one crisp layer, printed flat like the panel's lettering
+        };
+        drawGold (ring, sw * 0.75f);
+        drawGold (mark, sw);
     }
 
     // the name
     const yup::Rectangle<float> tr (x0 + em + gap, cy - h * 0.40f, tw + spacing * font.getHeight() + 2.0f, h * 0.80f);
-    g.setFillColor (yup::Colors::black.withAlpha (0.7f));
-    text (g, word, font, moved (tr, 0.0f, 0.7f), yup::Justification::centerLeft, spacing, 1.0f);
+    // a touch heavier (drawn twice, a hair apart) so the thin serif stays crisp on the grain
     g.setFillColor (gold);
     text (g, word, font, tr, yup::Justification::centerLeft, spacing, 1.0f);
+    text (g, word, font, moved (tr, 0.35f, 0.0f), yup::Justification::centerLeft, spacing, 1.0f);
+}
+
+void drawCrtScreen (yup::Graphics& g, yup::Rectangle<float> r, float radius)
+{
+    g.setFillColor (colours::lcdBg);
+    g.fillRoundedRect (r, radius);
+    // the screen glows faintly in its own colour in the middle, darker towards the edges
+    const auto c = r.getCenter();
+    g.setFillColorGradient (yup::ColorGradient (mix (colours::lcdBg, colours::lcd, 0.07f), c.getX(), c.getY(),
+                                                colours::lcdBg.withAlpha (0.0f), c.getX() + r.getWidth() * 0.62f, c.getY(),
+                                                yup::ColorGradient::Radial));
+    g.fillRoundedRect (r, radius);
+}
+
+void drawCrtGlass (yup::Graphics& g, yup::Rectangle<float> r, float radius)
+{
+  {
+    auto saved = g.saveState();
+    yup::Path screen;
+    screen.addRoundedRectangle (r, radius);
+    g.setClipPath (screen);
+
+    // scan lines, two units apart
+    g.setFillColor (yup::Colors::black.withAlpha (0.22f));
+    for (float y = r.getY() + 1.0f; y < r.getBottom(); y += 1.5f)
+        g.fillRect ({ r.getX(), y, r.getWidth(), 0.6f });
+
+    // the curved tube: corners and edges fall into shadow
+    const auto c = r.getCenter();
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Radial, {
+        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.0f), c.getX(), c.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.0f), c.getX() + r.getWidth() * 0.34f, c.getY(), 0.55f),
+        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.35f), c.getX() + r.getWidth() * 0.62f, c.getY(), 1.0f) }));
+    g.fillRect (r);
+    for (auto side : { 0, 1 })
+    {
+        const float y0 = side == 0 ? r.getY() : r.getBottom() - 6.0f, y1 = side == 0 ? r.getY() + 6.0f : r.getBottom();
+        g.setFillColorGradient (vgrad (yup::Colors::black.withAlpha (side == 0 ? 0.35f : 0.0f), y0, yup::Colors::black.withAlpha (side == 0 ? 0.0f : 0.30f), y1));
+        g.fillRect ({ r.getX(), y0, r.getWidth(), y1 - y0 });
+    }
+
+    // a thick pane of glass in front of the screen (owner asked for a strong glass look):
+    // a soft oval sheen in the upper left, where the room's light falls on it
+    const float W = r.getWidth(), H = r.getHeight(), X = r.getX(), Y = r.getY();
+    g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.10f), X + W * 0.22f, Y + H * 0.16f,
+                                                yup::Colors::white.withAlpha (0.0f), X + W * 0.50f, Y + H * 0.16f,
+                                                yup::ColorGradient::Radial));
+    g.fillRect (r);
+
+    // the upper gloss: the room mirrored on the glass, bright at the top and dissolving
+    // downwards with no visible edge (owner: soft, never hard-edged)
+    {
+        const float end = Y + H * 0.50f;
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.17f), X, Y, 0.0f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.06f), X, Y + (end - Y) * 0.55f, 0.55f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), X, end, 1.0f) }));
+        g.fillRect ({ X, Y, W, end - Y });
+    }
+
+    // two slanted streaks across the pane, each feathered to nothing on both sides
+    auto streak = [&g, X, Y, W, H] (float x0, float width, float alpha)
+    {
+        const float lean = H * 0.55f;
+        const float pad = width;                       // room for the feather
+        const float cx = X + W * x0 + lean * 0.5f + width * 0.5f, cy = Y + H * 0.5f;
+        const float len = std::sqrt (H * H + lean * lean);
+        const float nx = H / len, ny = lean / len;     // across the streak
+        const float half = (width + pad) * 0.5f * H / len;
+        yup::Path p;
+        p.moveTo (X + W * x0 + lean - pad * 0.5f, Y);
+        p.lineTo (X + W * x0 + lean + width + pad * 0.5f, Y);
+        p.lineTo (X + W * x0 + width + pad * 0.5f, Y + H);
+        p.lineTo (X + W * x0 - pad * 0.5f, Y + H);
+        p.close();
+        const auto c = yup::Colors::white;
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (c.withAlpha (0.0f), cx - nx * half, cy - ny * half, 0.0f),
+            yup::ColorGradient::ColorStop (c.withAlpha (alpha), cx, cy, 0.5f),
+            yup::ColorGradient::ColorStop (c.withAlpha (0.0f), cx + nx * half, cy + ny * half, 1.0f) }));
+        g.fillPath (p);
+    };
+    streak (0.60f, std::max (6.0f, W * 0.07f), 0.09f);
+    streak (0.71f, std::max (3.0f, W * 0.025f), 0.11f);
+
+    // the cut edge of the pane: a faint light along the top, fading out at both ends
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), X, Y, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.16f), X + W * 0.35f, Y, 0.35f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), X + W, Y, 1.0f) }));
+    g.fillRect ({ X + radius * 0.5f, Y + 0.8f, W - radius, 1.0f });
+    g.setFillColor (yup::Colors::white.withAlpha (0.05f));
+    g.fillRect ({ X + radius * 0.5f, Y + H - 1.6f, W - radius, 0.7f });
+  }
+
+    // the rubber-dark rim the tube sits in
+    g.setStrokeColor (yup::Colors::black);
+    g.setStrokeWidth (1.6f);
+    g.strokeRoundedRect (r, radius);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.06f));
+    g.setStrokeWidth (0.8f);
+    g.strokeRoundedRect (r.enlarged (1.4f), radius + 1.4f);
+    // the pane's thickness, seen as a thin lit bevel just inside the rim
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.06f));
+    g.setStrokeWidth (0.6f);
+    g.strokeRoundedRect (r.reduced (1.3f), std::max (0.5f, radius - 1.3f));
+}
+
+void drawBeigeBezel (yup::Graphics& g, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius)
+{
+    // moulded beige plastic, lit from above, with the screen sunk in it
+    g.setFillColor (yup::Colors::black.withAlpha (0.6f));
+    g.fillRoundedRect (outer.enlarged (1.0f), radius + 1.0f);
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xffe3dccd), 0.0f, outer.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffcfc7b6), 0.0f, outer.getCenterY(), 0.5f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffb3aa98), 0.0f, outer.getBottom(), 1.0f) }));
+    g.fillRoundedRect (outer, radius);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.5f));
+    g.setStrokeWidth (0.8f);
+    g.strokeLine (outer.getX() + radius, outer.getY() + 0.6f, outer.getRight() - radius, outer.getY() + 0.6f);
+    // the recess: dark on top and left (in shadow), a light lip below
+    g.setFillColor (yup::Color (0xff6f6758));
+    g.fillRoundedRect (screen.enlarged (1.6f), 3.5f);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.45f));
+    g.setStrokeWidth (0.8f);
+    g.strokeLine (screen.getX() + 2.0f, screen.getBottom() + 2.0f, screen.getRight() - 2.0f, screen.getBottom() + 2.0f);
 }
 
 void drawEngraved (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, const yup::Font& f, yup::Justification j, float spacing)
@@ -560,16 +707,27 @@ void drawEngraved (yup::Graphics& g, const yup::String& s, yup::Rectangle<float>
     text (g, s, f, r, j, spacing, 1.0f);
 }
 
-void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r)
+void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, yup::Rectangle<float> gapInLine)
 {
     const auto f = sans (9.0f, false);
     const float tw = textWidth (s, f, 0.45f) + 4.0f;
     const float cx = r.getCenterX(), lineY = std::floor (r.getCenterY()) + 0.5f;
     g.setStrokeColor (colours::silkLine);
     g.setStrokeWidth (1.0f);
-    g.strokeLine (r.getX(), lineY, cx - tw * 0.5f - 8.0f, lineY);
-    g.strokeLine (cx + tw * 0.5f + 8.0f, lineY, r.getRight(), lineY);
+    // the rule either side of the name, broken where something else is printed on it
+    auto rule = [&g, lineY, gapInLine] (float x0, float x1)
+    {
+        if (! gapInLine.isEmpty() && gapInLine.getRight() > x0 && gapInLine.getX() < x1)
+        {
+            if (gapInLine.getX() - 8.0f > x0) g.strokeLine (x0, lineY, gapInLine.getX() - 8.0f, lineY);
+            if (gapInLine.getRight() + 8.0f < x1) g.strokeLine (gapInLine.getRight() + 8.0f, lineY, x1, lineY);
+        }
+        else g.strokeLine (x0, lineY, x1, lineY);
+    };
+    rule (r.getX(), cx - tw * 0.5f - 8.0f);
+    rule (cx + tw * 0.5f + 8.0f, r.getRight());
     g.setFillColor (colours::silk);
     text (g, s, f, r, yup::Justification::center, 0.45f, 1.0f);
+    text (g, s, f, moved (r, 0.3f, 0.0f), yup::Justification::center, 0.45f, 1.0f);   // a touch heavier, crisper on the grain
 }
 } // namespace skin

@@ -23,11 +23,16 @@ namespace colours
 {
 inline const yup::Color panelTop (0xff181716), panelBottom (0xff0b0a0a);
 inline const yup::Color slot (0xff040404);
-inline const yup::Color silk (0xffb9ab8d), silkLine (0xff4a4338);
+inline const yup::Color silk (0xffcabd9f), silkLine (0xff4a4338);
 inline const yup::Color ivory (0xffeee6d2), ivoryAged (0xffe3d1a6), ivoryNew (0xfff2efe7), bordo (0xff7a1a26), black (0xff1d1c1b), slate (0xff3b4550);
 inline const yup::Color inkSwell (0xff6a3a34), inkGreat (0xff15120f), inkEffect (0xff7a3a30), inkLight (0xfff1ebdf);
 inline const yup::Color engrave (0xff3b220f);
-inline const yup::Color lcdBg (0xff120a03), lcd (0xffffb347), lcdDim (0xff7a5224);
+// the display: an old computer screen in a beige case (owner, 2026-12-17), orange gas plasma or
+// green phosphor
+inline constexpr bool kOrangeDisplay = false;
+inline const yup::Color lcdBg  = kOrangeDisplay ? yup::Color (0xff140602) : yup::Color (0xff020a04);
+inline const yup::Color lcd    = kOrangeDisplay ? yup::Color (0xffff8a2a) : yup::Color (0xff5cff7f);
+inline const yup::Color lcdDim = kOrangeDisplay ? yup::Color (0xffb4521a) : yup::Color (0xff259446);
 } // namespace colours
 
 // JUCE-style colour helpers (YUP's brighter/darker add, JUCE's scale)
@@ -85,10 +90,17 @@ void drawLacquer (yup::Graphics&, yup::Rectangle<float>);
 void drawPanel (yup::Graphics&, yup::Rectangle<float>, const yup::Image* metal, yup::Rectangle<float> console);
 void drawScrew (yup::Graphics&, yup::Point<float> centre, float radius, float angleRad);
 void drawSlot (yup::Graphics&, yup::Rectangle<float>);
+// A 1970s terminal's picture tube: the dark screen, lit a little in the middle, under the text...
+void drawCrtScreen (yup::Graphics&, yup::Rectangle<float>, float radius);
+// ...and over it the scan lines, the darker corners and the curved glass.
+void drawCrtGlass (yup::Graphics&, yup::Rectangle<float>, float radius);
+// The beige plastic case around such a screen (outer: the case, screen: the glass in it).
+void drawBeigeBezel (yup::Graphics&, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius);
 // The maker's name and emblem in gold leaf, printed on the panel between the manuals' rows.
 void drawKeySlip (yup::Graphics&, yup::Rectangle<float>, const yup::String& name);
+float keySlipWidth (float height, const yup::String& name);   // emblem + name, for a row of that height
 void drawEngraved (yup::Graphics&, const yup::String&, yup::Rectangle<float>, const yup::Font&, yup::Justification, float spacing);
-void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>);
+void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>, yup::Rectangle<float> gapInLine = {});
 // a soft shadow under a shape: the GPU renderer feathers its edge
 void softShadow (yup::Graphics&, const yup::Path& shape, float dx, float dy, float feather, float alpha);
 } // namespace skin

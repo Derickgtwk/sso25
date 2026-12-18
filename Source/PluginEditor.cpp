@@ -21,7 +21,7 @@ constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
 constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, brandH = 36, frameBottom = 12, panelGap = 8;
-constexpr float keySlipH = 22, keySlipGap = 3; // the name printed between the manuals' rows
+constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
 } // namespace dims
 
@@ -639,8 +639,103 @@ void Piston::mouseUp (const yup::MouseEvent&)
     repaint();
 }
 
+// A small round preset button as on 70s/80s home organs (owner's photo, 2026-12-17): an ivory
+// plastic cylinder standing out of a black round hole, seen a little from above, so its side
+// shows below the flat face; the arrow is printed dark on the face. Pressing pushes it in.
+void Piston::paintRound (yup::Graphics& g)
+{
+    const auto bounds = getLocalBounds();
+    const float d = yup::jmin (bounds.getWidth(), bounds.getHeight()) - 11.0f;
+    const float rad = d * 0.5f;
+    const auto c = bounds.getCenter().translated (0.0f, -1.0f);
+    auto ellipse = [] (float cx, float cy, float rx, float ry) { return R (cx - rx, cy - ry, rx * 2.0f, ry * 2.0f); };
+    const bool pressed = down;
+    const float squash = 0.92f;                      // the round face seen slightly from above
+    const float stand = pressed ? 1.2f : 3.6f;       // how much of the cylinder's side shows
+
+    // the black hole in the panel, a little wider than the cap, with its far rim catching light
+    const float holeY = c.getY() + stand;
+    g.setFillColor (yup::Color (0xff050505));
+    g.fillEllipse (ellipse (c.getX(), holeY, rad + 2.8f, (rad + 2.8f) * squash));
+    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), holeY, yup::Colors::white.withAlpha (0.10f), holeY + (rad + 3.0f) * squash));
+    {
+        yup::Path lip;
+        lip.addEllipse (ellipse (c.getX(), holeY, rad + 3.4f, (rad + 3.4f) * squash));
+        lip.addEllipse (ellipse (c.getX(), holeY, rad + 2.6f, (rad + 2.6f) * squash));
+        lip.setUsingNonZeroWinding (false);
+        g.fillPath (lip);
+    }
+
+    const auto ivory = sc::ivoryNew;
+    const float faceY = c.getY() + (pressed ? 2.0f : 0.0f);
+    const float faceRy = rad * squash;
+
+    // shadow the cap throws into the hole
+    {
+        yup::Path sh;
+        sh.addEllipse (ellipse (c.getX(), holeY, rad, faceRy));
+        skin::softShadow (g, sh, 0.0f, 1.0f, 1.6f, 0.8f);
+    }
+
+    // the cylinder's side: from the face down to the hole, rounded at the bottom
+    {
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (skin::darker (ivory, 0.30f), c.getX() - rad, 0.0f, 0.0f),
+            yup::ColorGradient::ColorStop (skin::darker (ivory, 0.06f), c.getX() - rad * 0.35f, 0.0f, 0.32f),
+            yup::ColorGradient::ColorStop (ivory, c.getX() + rad * 0.05f, 0.0f, 0.52f),
+            yup::ColorGradient::ColorStop (skin::darker (ivory, 0.38f), c.getX() + rad, 0.0f, 1.0f) }));
+        g.fillEllipse (ellipse (c.getX(), faceY + stand, rad, faceRy));
+        g.fillRect (R (c.getX() - rad, faceY, rad * 2.0f, stand));
+    }
+
+    // the flat face: plain ivory, slightly brighter toward the light, darker at its far edge
+    const auto face = ellipse (c.getX(), faceY, rad, faceRy);
+    yup::Path shape;
+    shape.addEllipse (face);
+    g.setFillColorGradient (skin::vgrad (skin::brighter (ivory, 0.03f), face.getY(), skin::darker (ivory, 0.08f), face.getBottom()));
+    g.fillPath (shape);
+    {
+        auto saved = g.saveState();
+        g.setClipPath (shape);
+        // the face is very slightly dished: a soft shade along its upper rim
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.10f), face.getY(), yup::Colors::black.withAlpha (0.0f), face.getY() + faceRy * 0.6f));
+        g.fillRect (face);
+        if (pressed)
+        {
+            g.setFillColor (yup::Colors::black.withAlpha (0.08f));
+            g.fillRect (face);
+        }
+        // soft sheen of the room on the plastic
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.35f), face.getX() + rad * 0.65f, face.getY() + faceRy * 0.65f,
+                                                    yup::Colors::white.withAlpha (0.0f), face.getX() + rad * 1.55f, face.getY() + faceRy * 0.65f,
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (face);
+    }
+    // the face's edge where it turns into the side
+    g.setStrokeColor (skin::darker (ivory, 0.35f).withAlpha (0.55f));
+    g.setStrokeWidth (0.5f);
+    g.strokePath (shape);
+    if (hover && ! pressed)
+    {
+        g.setFillColor (yup::Colors::white.withAlpha (0.08f));
+        g.fillPath (shape);
+    }
+
+    // the printed arrow, dark grey like the numbers on the photo's buttons
+    const yup::yup_wchar right = 0x25b6;
+    const bool isRight = text.containsChar (right);
+    const float t = rad * 0.40f, cx = c.getX() + (isRight ? 0.5f : -0.5f), cy = faceY;
+    yup::Path a;
+    if (isRight) { a.moveTo (cx - t * 0.6f, cy - t * 0.75f); a.lineTo (cx + t * 0.75f, cy); a.lineTo (cx - t * 0.6f, cy + t * 0.75f); }
+    else         { a.moveTo (cx + t * 0.6f, cy - t * 0.75f); a.lineTo (cx - t * 0.75f, cy); a.lineTo (cx + t * 0.6f, cy + t * 0.75f); }
+    a.close();
+    g.setFillColor (yup::Color (0xff3a3835));
+    g.fillPath (a);
+}
+
 void Piston::paint (yup::Graphics& g)
 {
+    if (round) { paintRound (g); return; }
     auto b = getLocalBounds().reduced (2.0f);
     b = b.withHeight (b.getHeight() - 2.0f);
     const bool pressed = down;
@@ -952,6 +1047,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         return [this, &c, text] (bool in) { hoverChanged (&c, text, in); };
     };
 
+    prevButton.round = nextButton.round = true;
     prevButton.onPress   = [this] { stepPreset (-1); };
     nextButton.onPress   = [this] { stepPreset (1); };
     browseButton.onPress = [this] { showPresetMenu (true); };
@@ -1701,7 +1797,7 @@ void LowreyAudioProcessorEditor::layout()
     const float rowH = silkH + silkGap + footH + 3 + railPadTop + stopH + railPadBottom;
     const float lowerRowH = silkH + silkGap + footH + 3 + railPadTop + rockH + railPadBottom;
     const float panelW = inner + 2 * panelPadX;
-    const float upperH = panelPadTop + 3 * rowH + 2 * rowGap + keySlipH + 2 * keySlipGap + panelPadBottom;
+    const float upperH = panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
     const float lowerH = panelPadTop + lowerRowH + panelPadBottom;
 
     baseW = (int) (panelW + 2 * frameX);
@@ -1744,12 +1840,16 @@ void LowreyAudioProcessorEditor::layout()
     presetArea = { left + fxW + colGap, y, inner - fxW - colGap, rowH };
     y += rowH + rowGap;
 
-    // the maker's name parts the upper manual's rows (Swell, effects, presets) from the lower's (Great)
-    keySlipArea = { panelUpper.getX() + 6.0f, y - rowGap * 0.5f + keySlipGap, panelUpper.getWidth() - 12.0f, keySlipH };
-    y += keySlipH + 2 * keySlipGap;
-
     const float grW = sectionWidth (great, groupGap);
     place (great, { left, y, grW, rowH }, false, false);
+    // the maker's name parts the upper manual's rows from the lower's: printed on the Great's
+    // title rule, centred in the stretch of rule right of the GREAT title (owner: no extra room)
+    {
+        const float titleRight = left + grW * 0.5f + (skin::textWidth ("GREAT", skin::sans (9.0f, false), 0.45f) + 4.0f) * 0.5f + 8.0f;
+        const float w = skin::keySlipWidth (keySlipH, "derickgtwk");
+        const float cx = (titleRight + left + grW) * 0.5f;
+        keySlipArea = { cx - w * 0.5f, y + silkH * 0.5f - keySlipH * 0.5f, w, keySlipH };
+    }
     place (vibGlide, { left + grW + colGap, y, inner - grW - colGap, rowH }, true, false);
 
     place (controls, { left, panelLower.getY() + panelPadTop, inner, lowerRowH }, false, true);
@@ -1990,7 +2090,8 @@ void LowreyAudioProcessorEditor::timerCallback()
     }
 
     auto text = lcdText();
-    if (text != lastLcd) { lastLcd = std::move (text); display.repaint(); }
+    const bool blink = std::fmod (now, 1.06) < 0.53;   // the cursor blinks about once a second
+    if (text != lastLcd || blink != cursorOn) { lastLcd = std::move (text); cursorOn = blink; display.repaint(); }
 }
 
 void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
@@ -2018,7 +2119,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
 
     for (auto* s : { &swell, &effects, &great, &vibGlide, &controls })
     {
-        skin::drawSilk (g, s->silk, s->area.withHeight (dims::silkH));
+        skin::drawSilk (g, s->silk, s->area.withHeight (dims::silkH), s == &great ? keySlipArea : R());
         for (auto& grp : s->groups)
         {
             g.setFillColor (sc::silk.withAlpha (0.9f));
@@ -2031,13 +2132,54 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     // preset box
     skin::drawSilk (g, "PRESETS", presetArea.withHeight (dims::silkH));
     const auto box = presetBox;
-    g.setFillColor (yup::Color (0xff080707));
-    g.fillRoundedRect (box, 4.0f);
-    g.setFillColorGradient (skin::vgrad (yup::Colors::black, box.getY(), yup::Colors::black.withAlpha (0.0f), box.getY() + 8.0f));
-    g.fillRoundedRect (box, 4.0f);
-    g.setStrokeColor (yup::Colors::white.withAlpha (0.06f));
-    g.setStrokeWidth (1.0f);
-    g.strokeRoundedRect (box.reduced (0.5f), 4.0f);
+    // the preset section is a glossy black plastic insert set into a cut-out in the metal
+    // (owner: it read as a flat matte patch; the photo shows a polished black strip)
+    {
+        // the cut-out: a dark gap all round, its far (lower) metal lip catching the light
+        const auto cut = box.enlarged (2.2f);
+        g.setFillColor (yup::Colors::black);
+        g.fillRoundedRect (cut, 5.5f);
+        g.setStrokeColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.6f), cut.getY(), yup::Colors::white.withAlpha (0.16f), cut.getBottom()));
+        g.setStrokeWidth (1.0f);
+        g.strokeRoundedRect (cut.enlarged (0.6f), 6.0f);
+
+        // the insert itself: deep black, a touch lighter at the top where it faces the room
+        yup::Path insert;
+        insert.addRoundedRectangle (box, 4.0f);
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Color (0xff1c1c1e), 0.0f, box.getY(), 0.0f),
+            yup::ColorGradient::ColorStop (yup::Color (0xff0d0d0e), 0.0f, box.getY() + box.getHeight() * 0.45f, 0.45f),
+            yup::ColorGradient::ColorStop (yup::Color (0xff060606), 0.0f, box.getBottom(), 1.0f) }));
+        g.fillPath (insert);
+
+        auto saved = g.saveState();
+        g.setClipPath (insert);
+        // polished plastic: a broad soft reflection of the room across the upper part,
+        // brighter toward the left where the light comes from, no hard edges
+        const float y0 = box.getY() + box.getHeight() * 0.04f, ym = box.getY() + box.getHeight() * 0.20f, y1 = box.getY() + box.getHeight() * 0.48f;
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), 0.0f, y0, 0.0f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.075f), 0.0f, ym, 0.35f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), 0.0f, y1, 1.0f) }));
+        g.fillRect ({ box.getX(), y0, box.getWidth(), y1 - y0 });
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.05f), box.getX() + box.getWidth() * 0.12f, ym,
+                                                    yup::Colors::white.withAlpha (0.0f), box.getX() + box.getWidth() * 0.55f, ym,
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (box);
+        // a faint second reflection low down, the floor's light
+        const float f0 = box.getBottom() - box.getHeight() * 0.22f, f1 = box.getBottom() - 1.0f;
+        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), f0, yup::Colors::white.withAlpha (0.035f), f1));
+        g.fillRect ({ box.getX(), f0, box.getWidth(), f1 - f0 });
+    }
+    // the insert's rounded front edge: lit along the top, a fine dark line at the bottom
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.10f), box.getX(), 0.0f, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.28f), box.getX() + box.getWidth() * 0.25f, 0.0f, 0.25f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.08f), box.getRight(), 0.0f, 1.0f) }));
+    g.fillRect ({ box.getX() + 4.0f, box.getY() + 0.6f, box.getWidth() - 8.0f, 0.9f });
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.07f));
+    g.setStrokeWidth (0.8f);
+    g.strokeRoundedRect (box.reduced (0.4f), 4.0f);
 }
 
 // ------------------------------------------------------------------------------- VU meters
@@ -2078,8 +2220,7 @@ void LowreyAudioProcessorEditor::paintVu (yup::Graphics& g, const VuMeter& m)
     const auto r = all.reduced (1.5f);
     g.setFillColor (yup::Color (0xff020202));
     g.fillRoundedRect (all, 3.5f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff1c1106), r.getY(), sc::lcdBg, r.getBottom()));
-    g.fillRoundedRect (r, 2.5f);
+    skin::drawCrtScreen (g, r, 4.0f);
 
     auto inner = r.reduced (5.0f, 2.5f);
     g.setFillColor (sc::lcdDim);
@@ -2097,8 +2238,11 @@ void LowreyAudioProcessorEditor::paintVu (yup::Graphics& g, const VuMeter& m)
         const bool on = i < m.lit || i == m.peakSeg;
         if (on)
         {
-            g.setFillColor (c.withAlpha (0.28f));
-            g.fillRoundedRect (led.enlarged (1.2f), 1.8f);   // glow
+            for (float e : { 3.0f, 2.0f, 1.1f })                // bloom on the glass
+            {
+                g.setFillColor (c.withAlpha (0.12f));
+                g.fillRoundedRect (led.enlarged (e), 1.0f + e);
+            }
             g.setFillColorGradient (skin::vgrad (skin::brighter (c, 0.35f), led.getY(), c, led.getBottom()));
             g.fillRoundedRect (led, 1.0f);
         }
@@ -2109,36 +2253,45 @@ void LowreyAudioProcessorEditor::paintVu (yup::Graphics& g, const VuMeter& m)
         }
     }
 
-    // glass, as on the preset display
-    yup::ColorGradient glass (yup::Colors::white.withAlpha (0.07f), r.getX(), r.getY(), yup::Colors::white.withAlpha (0.0f),
-                              r.getX() + r.getWidth() * 0.35f, r.getBottom());
-    g.setFillColorGradient (glass);
-    g.fillRoundedRect (r, 2.5f);
-    g.setStrokeColor (yup::Colors::black);
-    g.setStrokeWidth (1.0f);
-    g.strokeRoundedRect (r, 2.5f);
+    // the same tube glass as the preset display
+    skin::drawCrtGlass (g, r, 4.0f);
 }
 
 void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
 {
-    const auto r = R (3.0f, 3.0f, lcdArea.getWidth(), lcdArea.getHeight());
-    g.setFillColor (yup::Color (0xff020202));
-    g.fillRoundedRect (r.enlarged (2.5f), 4.5f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff1c1106), r.getY(), sc::lcdBg, r.getBottom()));
-    g.fillRoundedRect (r, 3.0f);
+    // an old computer's screen in its beige case (owner's photo, 2026-12-17): flat glass sunk in
+    // the plastic, glowing orange (gas plasma) or green (phosphor), the top line in inverse video (lit bar, dark letters)
+    const auto outer = R (0.5f, 0.5f, lcdArea.getWidth() + 5.0f, lcdArea.getHeight() + 5.0f);
+    const auto r = outer.reduced (9.0f, 7.5f);
+    constexpr float tubeRadius = 3.0f;
+    skin::drawBeigeBezel (g, outer, r, 5.0f);
+    skin::drawCrtScreen (g, r, tubeRadius);
 
-    auto text = r.reduced (10.0f, 7.0f);
+    auto text = r.reduced (6.0f, 3.0f);
     const float lineH = text.getHeight() / 5.0f;
     const auto font = skin::mono (11.5f);
     static const char* labels[] = { "SWL", "EFX", "GRT", "CTL" };
     const auto L = yup::Justification::centerLeft;
 
     // phosphor: a soft glow under each lit line, then the line itself
+    // (the beam blooms: the glow spreads around each letter, wider than on an LCD)
     auto glowLine = [&g, &font, L] (const yup::String& s, R row)
     {
-        g.setFillColor (sc::lcd.withAlpha (0.22f));
-        skin::text (g, s, font, { row.getX() - 0.6f, row.getY() + 0.6f, row.getWidth() + 1.2f, row.getHeight() }, L, 0.0f, 1.0f);
+        // wide, faint halo: the beam bleeds into the phosphor around each letter
+        g.setFillColor (sc::lcd.withAlpha (0.075f));
+        for (float dx : { -2.6f, -1.3f, 1.3f, 2.6f })
+            for (float dy : { -1.6f, 0.0f, 1.6f })
+                skin::text (g, s, font, { row.getX() + dx, row.getY() + dy, row.getWidth(), row.getHeight() }, L, 0.0f, 1.0f);
+        // tighter bloom, a little smeared to the right as the beam sweeps
+        g.setFillColor (sc::lcd.withAlpha (0.16f));
+        for (float dx : { -0.8f, 0.8f, 1.6f })
+            skin::text (g, s, font, { row.getX() + dx, row.getY(), row.getWidth(), row.getHeight() }, L, 0.0f, 1.0f);
+        for (float dy : { -0.7f, 0.7f })
+            skin::text (g, s, font, { row.getX(), row.getY() + dy, row.getWidth(), row.getHeight() }, L, 0.0f, 1.0f);
+        // the hot core: brighter, almost white-green where the beam is strongest
         g.setFillColor (sc::lcd);
+        skin::text (g, s, font, row, L, 0.0f, 1.0f);
+        g.setFillColor (skin::mix (sc::lcd, yup::Colors::white, 0.30f).withAlpha (0.40f));
         skin::text (g, s, font, row, L, 0.0f, 1.0f);
     };
     auto clipped = [&font] (const yup::String& s, float width)
@@ -2151,21 +2304,52 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
 
     {
         auto saved = g.saveState();
-        g.setClipPath (r.reduced (6.0f, 3.0f));
+        g.setClipPath (r.reduced (2.0f, 1.0f));
         for (int i = 0; i < lastLcd.size() && i < 5; ++i)
         {
             auto row = text.removeFromTop (lineH);
             if (i == 0)
             {
+                // inverse video, as the title bar of those screens: the whole bar glows,
+                // the letters are the dark glass showing through
+                const R bar (r.getX() + 3.0f, row.getY() + 0.5f, r.getWidth() - 6.0f, row.getHeight() - 1.5f);
+                for (float e : { 4.0f, 2.8f, 1.8f, 0.9f })
+                {
+                    g.setFillColor (sc::lcd.withAlpha (0.07f));
+                    g.fillRoundedRect (bar.enlarged (e), 1.0f + e);
+                }
+                g.setFillColor (sc::lcd);
+                g.fillRoundedRect (bar, 1.0f);
+                // hotter in the middle of the bar, where the beam dwells
+                g.setFillColorGradient (skin::vgrad (skin::mix (sc::lcd, yup::Colors::white, 0.35f).withAlpha (0.0f), bar.getY(),
+                                                     skin::mix (sc::lcd, yup::Colors::white, 0.35f).withAlpha (0.45f), bar.getCenterY()));
+                g.fillRect ({ bar.getX() + 1.0f, bar.getY(), bar.getWidth() - 2.0f, bar.getHeight() * 0.5f });
+                g.setFillColorGradient (skin::vgrad (skin::mix (sc::lcd, yup::Colors::white, 0.35f).withAlpha (0.45f), bar.getCenterY(),
+                                                     skin::mix (sc::lcd, yup::Colors::white, 0.35f).withAlpha (0.0f), bar.getBottom()));
+                g.fillRect ({ bar.getX() + 1.0f, bar.getCenterY(), bar.getWidth() - 2.0f, bar.getHeight() * 0.5f });
+                const auto ink = sc::lcdBg;
                 if (lastLcd.size() > 5 && lastLcd[5].isNotEmpty())
                 {
                     const auto small = skin::mono (9.5f);
                     const float w = skin::textWidth (lastLcd[5], small) + 4.0f;
-                    g.setFillColor (sc::lcdDim);
+                    g.setFillColor (ink.withAlpha (0.72f));
                     skin::text (g, lastLcd[5], small, row.removeFromRight (w), yup::Justification::centerRight, 0.0f, 1.0f);
                     row.removeFromRight (8.0f);
                 }
-                glowLine (clipped (lastLcd[0], row.getWidth()), row);
+                const auto head = clipped (lastLcd[0], row.getWidth() - 10.0f);
+                g.setFillColor (ink);
+                skin::text (g, head, font, row, L, 0.0f, 1.0f);
+                // the lit phosphor around them bleeds into the dark letters: soft edges
+                g.setFillColor (sc::lcd.withAlpha (0.22f));
+                for (float dx : { -0.6f, 0.6f })
+                    skin::text (g, head, font, { row.getX() + dx, row.getY(), row.getWidth(), row.getHeight() }, L, 0.0f, 1.0f);
+                // the blinking block cursor, dark on the lit bar
+                if (cursorOn)
+                {
+                    const float cx = row.getX() + skin::textWidth (head, font) + 5.0f;
+                    g.setFillColor (ink);
+                    g.fillRect (R (cx, row.getCenterY() - 5.5f, 7.0f, 11.0f));
+                }
                 continue;
             }
             g.setFillColor (sc::lcdDim);
@@ -2174,12 +2358,5 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
         }
     }
 
-    // glass
-    yup::ColorGradient glass (yup::Colors::white.withAlpha (0.07f), r.getX(), r.getY(), yup::Colors::white.withAlpha (0.0f),
-                              r.getX() + r.getWidth() * 0.35f, r.getY() + r.getHeight() * 0.7f);
-    g.setFillColorGradient (glass);
-    g.fillRoundedRect (r, 3.0f);
-    g.setStrokeColor (yup::Colors::black);
-    g.setStrokeWidth (1.0f);
-    g.strokeRoundedRect (r, 3.0f);
+    skin::drawCrtGlass (g, r, tubeRadius);
 }

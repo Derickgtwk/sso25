@@ -82,6 +82,7 @@ public:
     std::function<void()> onMenu;
     std::function<void (bool)> onHover;
     yup::String hint;
+    bool round = false;   // a small round preset button, as on 70s/80s home organs
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -90,6 +91,7 @@ public:
     void mouseExit (const yup::MouseEvent&) override { hover = false; repaint(); if (onHover) onHover (false); }
 
 private:
+    void paintRound (yup::Graphics&);
     yup::String text;
     Style style;
     bool menuClick = false, down = false, hover = false;
@@ -259,6 +261,7 @@ private:
     Surface surface;
     Background background { *this };
     Display display { *this };
+    bool cursorOn = true;   // the display's blinking cursor
     VuMeter vuUpper { *this, 0 }, vuLower { *this, 1 };
     Bubble bubble;
     bool texturesShown = false;
@@ -274,8 +277,8 @@ private:
     Section swell, effects, great, vibGlide, controls;
     yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, presetBox, expressionLabel, masterLabel, driveLabel;
 
-    Piston prevButton   { yup::String::fromUTF8 ("\xe2\x97\x80"), Piston::Ivory };
-    Piston nextButton   { yup::String::fromUTF8 ("\xe2\x96\xb6"), Piston::Ivory };
+    Piston prevButton   { yup::String::fromUTF8 ("\xe2\x97\x80"), Piston::Black };
+    Piston nextButton   { yup::String::fromUTF8 ("\xe2\x96\xb6"), Piston::Black };
     Piston browseButton { yup::String::fromUTF8 ("BROWSE \xe2\x96\xbc"), Piston::Black };
     Piston saveButton   { "SAVE", Piston::Bordo };
     Piston loadButton   { "LOAD", Piston::Black };
