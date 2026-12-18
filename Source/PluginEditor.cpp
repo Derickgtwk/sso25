@@ -956,7 +956,14 @@ bool Fader::mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel
     if (getValue == nullptr || setValue == nullptr) return false;
     if (isDisabled && isDisabled()) return false;
     const float d = wheel.getDeltaY() != 0.0f ? wheel.getDeltaY() : wheel.getDeltaX();
-    setValue (yup::jlimit (0.0f, 1.0f, getValue() + d * 0.05f));
+    if (const int n = steps ? steps() : 0; n > 0)
+    {
+        // a stepped value (the repeat's note values): a 5 % nudge would round back to the same step
+        if (d == 0.0f) return true;
+        const int step = yup::jlimit (0, n, (int) std::lround (getValue() * (float) n) + (d > 0.0f ? 1 : -1));
+        setValue ((float) step / (float) n);
+    }
+    else setValue (yup::jlimit (0.0f, 1.0f, getValue() + d * 0.05f));
     repaint();
     return true;
 }
@@ -1404,6 +1411,17 @@ void LowreyAudioProcessorEditor::dismissMenuOnForeignPress (double nowMs)
         yup::PopupMenu::dismissAllPopups();
 }
 
+bool LowreyAudioProcessorEditor::mouseWheel (const yup::MouseEvent& e, const yup::MouseWheelData& wheel)
+{
+    // Until the first click the wheel reaches the fader under the mouse straight away; after it, YUP
+    // hands every wheel event to the focused component (this editor, which takes the computer
+    // keyboard), and the faders never saw the wheel again. Here it goes to the fader under the mouse.
+    for (auto* c = findComponentAt (e.getPosition()); c != nullptr && c != this; c = c->getParentComponent())
+        if (auto* f = dynamic_cast<Fader*> (c))
+            return f->mouseWheel (e.withPosition (f->getLocalPoint (this, e.getPosition())).withSourceComponent (f), wheel);
+    return false;
+}
+
 bool LowreyAudioProcessorEditor::MenuClickGuard::mouseWheelFiltered (yup::Component& root, const yup::MouseEvent& e, const yup::MouseWheelData&)
 {
     // the wheel over a menu scrolls it; elsewhere it must not move a fader hidden by the menu
@@ -1522,6 +1540,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             if (synced()) p->setValueNotifyingHost ((float) std::lround (v * (float) (kNumRepeatNotes - 1)));
             else p->setValueNotifyingHost (p->convertToDenormalizedValue (v));
         };
+        repeatFader.steps = [synced] { return synced() ? kNumRepeatNotes - 1 : 0; };
         repeatFader.onGesture = [active] (bool begin)
         {
             if (auto* p = active()) { if (begin) p->beginChangeGesture(); else p->endChangeGesture(); }
