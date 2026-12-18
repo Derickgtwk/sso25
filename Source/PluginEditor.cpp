@@ -20,7 +20,8 @@ constexpr float stopW = 46, stopH = 108, rockW = 46, rockH = 86;
 constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
 constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
-constexpr float frameX = 14, frameTop = 5, brandH = 36, frameBottom = 12, panelGap = 8;
+constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
+constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
 } // namespace dims
@@ -792,7 +793,8 @@ void Piston::paint (yup::Graphics& g)
     if (stud) { paintStud (g); return; }
     auto b = getLocalBounds().reduced (2.0f);
     b = b.withHeight (b.getHeight() - 2.0f);
-    const bool pressed = down;
+    lastLatched = isLatched && isLatched();
+    const bool pressed = down || lastLatched;
 
     yup::Color c = skin::mix (sc::ivory, sc::ivoryAged, 0.15f), ink = sc::inkGreat;
     float gloss = 0.45f;
@@ -871,6 +873,7 @@ void Piston::paint (yup::Graphics& g)
     const float total = wordsW + (arrow != 0 ? gap + tri : 0.0f);
     const float x0 = area.getCenterX() - total * 0.5f;
 
+    if (lastLatched) ink = sc::lcd;   // a latched button lights its lettering
     g.setFillColor (ink);
     if (words.isNotEmpty())
         skin::text (g, words, font, area.withX (x0).withWidth (wordsW + 1.0f), yup::Justification::centerLeft, 0.08f);
@@ -888,8 +891,28 @@ void Piston::paint (yup::Graphics& g)
 
 // ===================================================================================== Fader
 
+namespace
+{
+constexpr float kLeverTitleH = 9, kLeverSlotY = 21, kLeverLineY = 29.5f, kLeverCapHalf = 12;
+yup::Font leverEndFont() { return skin::sans (7.2f, false); }
+} // namespace
+
+yup::Range<float> Fader::leverTravel() const
+{
+    const auto f = leverEndFont();
+    const float wl = endLabel ? skin::textWidth (endLabel (false), f, 0.12f) : 0.0f;
+    const float wh = endLabel ? skin::textWidth (endLabel (true), f, 0.12f) : 0.0f;
+    const float x0 = wl + 6.0f + kLeverCapHalf, x1 = getWidth() - wh - 6.0f - kLeverCapHalf;
+    return { x0, yup::jmax (x0 + 1.0f, x1) };
+}
+
 float Fader::valueAt (float x) const
 {
+    if (kind == Lever)
+    {
+        const auto t = leverTravel();
+        return yup::jlimit (0.0f, 1.0f, (x - t.getStart()) / t.getLength());
+    }
     const float m = kind == Shoe ? 16.0f : 6.0f;   // the shoe's travel stops short of the track's screws
     return yup::jlimit (0.0f, 1.0f, (x - m) / yup::jmax (1.0f, getWidth() - 2.0f * m));
 }
@@ -1138,6 +1161,7 @@ void Fader::paint (yup::Graphics& g)
 {
     if (kind == Knob) { paintKnob (g); return; }
     if (kind == Shoe) { paintShoe (g); return; }
+    if (kind == Lever) { paintLever (g); return; }
     const auto b = getLocalBounds();
     const float cy = b.getCenterY();
     const float x0 = 6.0f, x1 = b.getWidth() - 6.0f;
@@ -1182,6 +1206,81 @@ void Fader::paint (yup::Graphics& g)
         const float lx = std::floor (cap.getCenterX() + (float) i * 2.5f) + 0.5f;
         g.strokeLine (lx, cap.getY() + 5.0f, lx, cap.getBottom() - 5.0f);
     }
+}
+
+// A slide lever as on the Lowrey Symphonizer panel (owner's photo, 2026-12-17): a slot cut in the
+// black metal, a black plastic T-handle standing in it (a flat top catching the light over a
+// front face that narrows into the slot), the name printed above and a printed scale line
+// below with the ends of the travel written at its two ends.
+void Fader::paintLever (yup::Graphics& g)
+{
+    const auto b = getLocalBounds();
+    lastDrawn = getValue ? getValue() : 0.0f;
+    lastDisabled = isDisabled && isDisabled();
+    lastTitle = title ? title() : yup::String();
+    auto fade = g.saveState();
+    if (lastDisabled) g.setOpacity (0.35f);
+    const auto travel = leverTravel();
+    const float lineX0 = travel.getStart() - kLeverCapHalf, lineX1 = travel.getEnd() + kLeverCapHalf;
+
+    // the printing: name above, scale line with its end words below
+    g.setFillColor (sc::silk);
+    skin::text (g, lastTitle, skin::sans (8.4f), { 0.0f, 0.0f, b.getWidth(), kLeverTitleH }, yup::Justification::centerTop, 0.3f, 1.0f);
+    if (endLabel)
+    {
+        const auto f = leverEndFont();
+        const R ends (0.0f, kLeverLineY - 4.5f, b.getWidth(), 9.0f);
+        skin::text (g, endLabel (false), f, ends, yup::Justification::centerLeft, 0.12f, 1.0f);
+        skin::text (g, endLabel (true), f, ends, yup::Justification::centerRight, 0.12f, 1.0f);
+    }
+    g.setStrokeColor (sc::silk.withAlpha (0.85f));
+    g.setStrokeWidth (1.0f);
+    g.strokeLine (lineX0, kLeverLineY + 0.5f, lineX1, kLeverLineY + 0.5f);
+
+    // the slot: black, its lower lip catching the light
+    const R slot (lineX0, kLeverSlotY - 2.0f, lineX1 - lineX0, 4.0f);
+    g.setFillColor (yup::Colors::black);
+    g.fillRoundedRect (slot, 1.5f);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.16f));
+    g.setStrokeWidth (0.8f);
+    g.strokeLine (slot.getX() + 1.5f, slot.getBottom() + 0.4f, slot.getRight() - 1.5f, slot.getBottom() + 0.4f);
+
+    // the T-handle
+    const float cx = travel.getStart() + travel.getLength() * lastDrawn;
+    const float topY = kLeverTitleH + 1.5f, faceY = topY + 5.5f, footY = kLeverSlotY + 1.0f;
+    const R top (cx - kLeverCapHalf, topY, 2.0f * kLeverCapHalf, faceY - topY);
+    yup::Path front;
+    front.moveTo (cx - kLeverCapHalf, faceY);
+    front.lineTo (cx + kLeverCapHalf, faceY);
+    front.lineTo (cx + 5.0f, footY);
+    front.lineTo (cx - 5.0f, footY);
+    front.close();
+    yup::Path whole;
+    whole.addRoundedRectangle (top, 1.5f);
+    whole.appendPath (front);
+    skin::softShadow (g, whole, 1.2f, 2.2f, 2.2f, 0.7f);
+
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff2c2c2e), faceY, yup::Color (0xff060606), footY));
+    g.fillPath (front);
+    {
+        // a soft sheen down the middle of the front face, as on the photo's moulded handles
+        auto saved = g.saveState();
+        g.setClipPath (front);
+        yup::ColorGradient sheen (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), cx - kLeverCapHalf, 0.0f, 0.0f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.16f), cx - 2.0f, 0.0f, 0.45f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), cx + kLeverCapHalf, 0.0f, 1.0f) });
+        g.setFillColorGradient (sheen);
+        g.fillRect (R (cx - kLeverCapHalf, faceY, 2.0f * kLeverCapHalf, footY - faceY));
+    }
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xffb4b4b6), top.getY(), yup::Color (0xff38383a), top.getBottom()));
+    g.fillRoundedRect (top, 1.5f);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.55f));
+    g.setStrokeWidth (0.8f);
+    g.strokeLine (top.getX() + 1.5f, top.getY() + 0.4f, top.getRight() - 1.5f, top.getY() + 0.4f);
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.8f));
+    g.setStrokeWidth (0.6f);
+    g.strokeRoundedRect (top, 1.5f);
 }
 
 // ===================================================================================== Editor
@@ -1346,9 +1445,17 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         f.onHover = hoverFor (f, tip);
         surface.addAndMakeVisible (f);
     };
-    expressionFader.kind = Fader::Shoe;
-    masterFader.kind = driveFader.kind = Fader::Knob;
-    glideButton.stud = true;
+    // the hardware is on the metal strip above the Swell stops: T-handle slide levers, each with
+    // its name printed above and the ends of its travel below (owner, 2026-12-17)
+    auto lever = [] (Fader& f, const char* name, const char* lo, const char* hi)
+    {
+        f.kind = Fader::Lever;
+        f.title = [name] { return yup::String (name); };
+        f.endLabel = [lo, hi] (bool high) { return yup::String (high ? hi : lo); };
+    };
+    lever (expressionFader, "EXPRESSION", "SOFT", "FULL");
+    lever (driveFader, "DRIVE", "0 dB", "+24 dB");
+    lever (masterFader, "MASTER", "LOW", "HIGH");
     setupFader (expressionFader, kParamExpression, "Expression (swell shoe). Also MIDI CC 11. Double-click: back to full. Right-click: MIDI Learn.");
     setupFader (masterFader, kParamMaster, "Master volume. Double-click: back to the default. Right-click: MIDI Learn.");
     setupFader (driveFader, kParamDrive, "Drive: the tube amplification, before the Leslie (off while the Leslie rocker is on LINE). From the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
@@ -1362,6 +1469,57 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     };
     // a line output has no Drive (owner, 2026-12-09): with the Leslie rocker on LINE the fader rests
     driveFader.isDisabled = [this] { return (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine; };
+
+    // Marimba Repeat speed: strikes per second, or with SYNC on a note value at the DAW's tempo.
+    // The one lever moves whichever of the two parameters is in use.
+    {
+        auto synced = [this] { return proc.getPlain (kParamRepeatSync) >= 0.5f; };
+        auto active = [this, synced] { return proc.param (synced() ? kParamRepeatNote : kParamRepeatSpeed); };
+        repeatFader.kind = Fader::Lever;
+        repeatFader.title = [this, synced]
+        {
+            if (! synced()) return yup::String ("REPEAT SPEED");
+            const int n = yup::jlimit (0, kNumRepeatNotes - 1, (int) std::lround (proc.getPlain (kParamRepeatNote)));
+            return "REPEAT  " + yup::String (kRepeatNoteNames[n]);
+        };
+        repeatFader.endLabel = [synced] (bool high)
+        {
+            if (synced()) return yup::String (high ? kRepeatNoteNames[kNumRepeatNotes - 1] : kRepeatNoteNames[0]);
+            return yup::String (high ? "FAST" : "SLOW");
+        };
+        repeatFader.getValue = [this, synced]
+        {
+            if (synced()) return proc.getPlain (kParamRepeatNote) / (float) (kNumRepeatNotes - 1);
+            auto* p = proc.param (kParamRepeatSpeed);
+            return p != nullptr ? p->getNormalizedValue() : 0.0f;
+        };
+        repeatFader.setValue = [synced, active] (float v)
+        {
+            auto* p = active();
+            if (p == nullptr) return;
+            if (synced()) p->setValueNotifyingHost ((float) std::lround (v * (float) (kNumRepeatNotes - 1)));
+            else p->setValueNotifyingHost (p->convertToDenormalizedValue (v));
+        };
+        repeatFader.onGesture = [active] (bool begin)
+        {
+            if (auto* p = active()) { if (begin) p->beginChangeGesture(); else p->endChangeGesture(); }
+        };
+        repeatFader.onReset = [this, synced]
+        {
+            const char* id = synced() ? kParamRepeatNote : kParamRepeatSpeed;
+            if (auto* q = proc.param (id)) proc.setPlain (id, q->getDefaultValue());
+            repeatFader.repaint();
+        };
+        repeatFader.onMenu = [this, synced] { showParamMenu (synced() ? kParamRepeatNote : kParamRepeatSpeed, repeatFader); };
+        repeatFader.onHover = hoverFor (repeatFader, "Marimba Repeat speed: how fast the two groups of notes strike (4.3 to 10.6 strikes a second, as the GAK25H's trimmer). With SYNC on, a note value at the DAW's tempo instead. Double-click: the default. Right-click: MIDI Learn.");
+        surface.addAndMakeVisible (repeatFader);
+
+        syncButton.isLatched = synced;
+        syncButton.onPress = [this, synced] { proc.setPlain (kParamRepeatSync, synced() ? 0.0f : 1.0f); syncButton.repaint(); repeatFader.repaint(); };
+        syncButton.onMenu = [this] { showParamMenu (kParamRepeatSync, syncButton); };
+        syncButton.onHover = hoverFor (syncButton, "Tempo sync for the Marimba Repeat: on, the strikes follow the DAW's tempo and bar (the Standalone runs at 120 BPM). Right-click: MIDI Learn.");
+        surface.addAndMakeVisible (syncButton);
+    }
 
     bubble.setVisible (false);
     addChildComponent (bubble);
@@ -1446,6 +1604,8 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     if (expressionFader.getBounds().contains (p)) return ptr (kParamExpression);
     if (masterFader.getBounds().contains (p)) return ptr (kParamMaster);
     if (driveFader.getBounds().contains (p)) return ptr (kParamDrive);
+    if (repeatFader.getBounds().contains (p)) return ptr (proc.getPlain (kParamRepeatSync) >= 0.5f ? kParamRepeatNote : kParamRepeatSpeed);
+    if (syncButton.getBounds().contains (p)) return ptr (kParamRepeatSync);
     if (glideButton.getBounds().contains (p)) return ptr (kParamGlide);
     return nullptr;
 }
@@ -2068,16 +2228,17 @@ void LowreyAudioProcessorEditor::layout()
     const float rowH = silkH + silkGap + footH + 3 + railPadTop + stopH + railPadBottom;
     const float lowerRowH = silkH + silkGap + footH + 3 + railPadTop + rockH + railPadBottom;
     const float panelW = inner + 2 * panelPadX;
-    const float upperH = panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
+    const float upperH = stripH + panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
     const float lowerH = panelPadTop + lowerRowH + panelPadBottom;
 
     baseW = (int) (panelW + 2 * frameX);
-    baseH = (int) (frameTop + brandH + upperH + panelGap + lowerH + frameBottom);
+    baseH = (int) (frameTop + woodH + upperH + panelGap + lowerH + frameBottom);
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     background.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
 
-    brandArea  = { frameX, frameTop, panelW, brandH };
-    panelUpper = { frameX, frameTop + brandH, panelW, upperH };
+    woodArea   = { frameX, frameTop, panelW, woodH };
+    panelUpper = { frameX, frameTop + woodH, panelW, upperH };
+    brandArea  = { frameX + panelPadX, panelUpper.getY(), inner, stripH };
     panelLower = { frameX, panelUpper.getBottom() + panelGap, panelW, lowerH };
 
     auto place = [&] (Section& s, R area, bool alignRight, bool spread)
@@ -2102,7 +2263,7 @@ void LowreyAudioProcessorEditor::layout()
     };
 
     const float left = panelUpper.getX() + panelPadX;
-    float y = panelUpper.getY() + panelPadTop;
+    float y = brandArea.getBottom() + panelPadTop;
     place (swell, { left, y, inner, rowH }, false, false);
     y += rowH + rowGap;
 
@@ -2153,25 +2314,25 @@ void LowreyAudioProcessorEditor::layout()
     lcdArea = box;
     display.setBounds (lcdArea.enlarged (3.0f));
 
-    // brand bar: size, then the hardware set in the rail: glide toe stud, expression shoe, and
-    // the DRIVE and MASTER knobs, each with its name engraved to its left
-    auto bar = brandArea.reduced (2.0f, 4.0f);
-    bar.removeFromLeft (240);
-    auto right = bar.removeFromRight (780);
-    right.removeFromRight (6);
-    masterFader.setBounds (right.removeFromRight (34).withSizeKeepingCenter (34, 34));
-    masterLabel = right.removeFromRight (64);
-    right.removeFromRight (18);
-    driveFader.setBounds (right.removeFromRight (34).withSizeKeepingCenter (34, 34));
-    driveLabel = right.removeFromRight (54);
-    right.removeFromRight (18);
-    expressionFader.setBounds (right.removeFromRight (190).withSizeKeepingCenter (190, 26));
-    expressionLabel = right.removeFromRight (92);
-    right.removeFromRight (16);
-    glideButton.setBounds (right.removeFromRight (30).withSizeKeepingCenter (30, 30));
-    glideLabel = right.removeFromRight (56);
-    right.removeFromRight (12);
-    sizeButton.setBounds (right.removeFromRight (50).withSizeKeepingCenter (50, 24));
+    // the hardware strip: SIZE and GLIDE on the left; right-aligned the four
+    // slide levers (EXPRESSION, DRIVE, MASTER, REPEAT SPEED) and the repeat's SYNC button
+    {
+        auto bar = brandArea.withTrimmedTop (4.0f).withTrimmedBottom (2.0f);
+        const float leverW = 142.0f, leverGap = 10.0f, btnY = bar.getY() + 10.0f, btnH = 20.0f;
+        auto right = bar;
+        const R syncCol = right.removeFromRight (48.0f);
+        syncLabel = syncCol.withHeight (9.0f);
+        syncButton.setBounds ({ syncCol.getX(), btnY, syncCol.getWidth(), btnH });
+        right.removeFromRight (8.0f);
+        for (auto* f : { &repeatFader, &masterFader, &driveFader, &expressionFader })
+        {
+            f->setBounds (right.removeFromRight (leverW).withHeight (34.0f));
+            right.removeFromRight (leverGap);
+        }
+        right.removeFromRight (6.0f);
+        sizeButton.setBounds ({ bar.getX(), btnY, 48.0f, btnH });
+        glideButton.setBounds ({ bar.getX() + 48.0f + 8.0f, btnY, 56.0f, btnH });
+    }
 }
 
 // ------------------------------------------------------------------------------- display
@@ -2347,9 +2508,11 @@ void LowreyAudioProcessorEditor::timerCallback()
 
     for (auto& t : tabs) t->animate (dt);
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
-    for (auto* f : { &expressionFader, &masterFader, &driveFader })
-        if ((f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) || (f->isDisabled && f->isDisabled() != f->lastDisabled))
+    for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader })
+        if ((f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) || (f->isDisabled && f->isDisabled() != f->lastDisabled)
+            || (f->title && f->title() != f->lastTitle))
             f->repaint();
+    if (syncButton.isLatched() != syncButton.lastLatched) syncButton.repaint();
 
     // the help bubble, after the pointer has rested on a control for a moment
     if (hovered != nullptr && (! bubble.isVisible() || bubble.textToShow == noticeText) && nowMs() - hoverSince > 900)
@@ -2382,18 +2545,45 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     else skin::drawWoodFallback (g, all);
     skin::drawLacquer (g, all);
 
-    // name and controls on the top rail
-    const auto brand = brandArea;
-    skin::drawEngraved (g, "SSO-25", { brand.getX() + 6.0f, brand.getY(), 150.0f, brand.getHeight() }, skin::sans (20.0f), yup::Justification::centerLeft, 0.42f);
-    skin::drawEngraved (g, "derickgtwk", { brand.getX() + 139.0f, brand.getY() + 2.0f, 130.0f, brand.getHeight() }, skin::sans (10.0f, false), yup::Justification::centerLeft, 0.35f);
-    skin::drawEngraved (g, "EXPRESSION", expressionLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
-    skin::drawEngraved (g, "DRIVE", driveLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
-    skin::drawEngraved (g, "MASTER", masterLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
-    skin::drawEngraved (g, "GLIDE", glideLabel.withTrimmedRight (6.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
+    // the wooden top rail keeps the name engraved in it (owner: the wood stays as it was)
+    skin::drawEngraved (g, "SSO-25", { woodArea.getX() + 6.0f, woodArea.getY(), 150.0f, woodArea.getHeight() }, skin::sans (20.0f), yup::Justification::centerLeft, 0.42f);
+    skin::drawEngraved (g, "derickgtwk", { woodArea.getX() + 139.0f, woodArea.getY() + 2.0f, 130.0f, woodArea.getHeight() }, skin::sans (10.0f, false), yup::Justification::centerLeft, 0.35f);
 
     const auto* metal = haveTextures ? &metalImage : nullptr;
     skin::drawPanel (g, panelUpper, metal, all);
     skin::drawPanel (g, panelLower, metal, all);
+
+    // the hardware strip is bent back from the stop panel, tilted towards the player and the
+    // light: a touch brighter, fading toward the fold, and the fold itself a dark crease with
+    // a lit edge and the strip's shadow falling on the upright panel below (owner, 2026-12-17)
+    {
+        const R tilt (panelUpper.getX(), panelUpper.getY(), panelUpper.getWidth(), dims::stripH);
+        yup::Path plate;
+        plate.addRoundedRectangle (panelUpper, 4.0f);
+        auto saved = g.saveState();
+        g.setClipPath (plate);
+        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.075f), tilt.getY(), yup::Colors::white.withAlpha (0.025f), tilt.getBottom()));
+        g.fillRect (tilt);
+        const float fy = std::floor (tilt.getBottom());
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.55f), fy + 1.0f, yup::Colors::black.withAlpha (0.0f), fy + 9.0f));
+        g.fillRect ({ tilt.getX(), fy + 1.0f, tilt.getWidth(), 8.0f });
+        g.setFillColor (yup::Colors::black.withAlpha (0.8f));
+        g.fillRect ({ tilt.getX(), fy - 1.0f, tilt.getWidth(), 1.0f });
+        yup::ColorGradient edge (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.08f), tilt.getX(), 0.0f, 0.0f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.30f), tilt.getX() + tilt.getWidth() * 0.3f, 0.0f, 0.3f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.18f), tilt.getX() + tilt.getWidth() * 0.7f, 0.0f, 0.7f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.06f), tilt.getRight(), 0.0f, 1.0f) });
+        g.setFillColorGradient (edge);
+        g.fillRect ({ tilt.getX(), fy, tilt.getWidth(), 1.0f });
+    }
+
+    // the hardware strip at the top of the metal: TEMPO over SYNC (the levers print their own
+    // names; the SWELL title rule parts the strip from the stops)
+    {
+        g.setFillColor (sc::silk);
+        skin::text (g, "TEMPO", skin::sans (8.4f), syncLabel, yup::Justification::centerTop, 0.3f, 1.0f);
+    }
     skin::drawKeySlip (g, keySlipArea, "derickgtwk");
 
     for (auto* s : { &swell, &effects, &great, &vibGlide, &controls })

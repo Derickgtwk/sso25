@@ -84,6 +84,8 @@ public:
     yup::String hint;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
     bool stud = false;    // a chrome toe stud (the glide switch)
+    std::function<bool()> isLatched;   // a latching button (SYNC): drawn pushed in and lit while true
+    bool lastLatched = false;          // as painted last
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -105,7 +107,9 @@ class Fader : public yup::Component
 public:
     // Slider: a groove in the wood. Knob: a rotary volume knob (drag up/down, wheel).
     // Shoe: the expression shoe, a rubber tread sliding in a chrome track.
-    enum Kind { Slider, Knob, Shoe };
+    // Lever: a T-handle slide lever in a slot cut in the metal, its name printed above and the
+    // ends of its travel printed either side of the scale line (Lowrey Symphonizer panel).
+    enum Kind { Slider, Knob, Shoe, Lever };
     Kind kind = Slider;
     std::function<float()> getValue;              // 0..1
     float lastDrawn = -1.0f;                      // the value painted last
@@ -116,6 +120,9 @@ public:
     yup::String hint;
     std::function<bool()> isDisabled;             // true: drawn faded and not moved by the mouse (DRIVE in LINE)
     bool lastDisabled = false;                    // as painted last
+    std::function<yup::String()> title;           // Lever: the name printed above it
+    std::function<yup::String (bool)> endLabel;   // Lever: the words at the low (false) and high (true) ends
+    yup::String lastTitle;                        // as painted last
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -130,6 +137,8 @@ private:
     float valueAt (float x) const;
     void paintKnob (yup::Graphics&);
     void paintShoe (yup::Graphics&);
+    void paintLever (yup::Graphics&);
+    yup::Range<float> leverTravel() const;        // the slot's x span: between the printed end words
     bool dragging = false;
     float dragStartValue = 0.0f, dragStartX = 0.0f, dragStartY = 0.0f;
 };
@@ -284,7 +293,7 @@ private:
 
     std::vector<std::unique_ptr<TabButton>> tabs;
     Section swell, effects, great, vibGlide, controls;
-    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, presetBox, expressionLabel, masterLabel, driveLabel, glideLabel;
+    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, woodArea, presetBox, syncLabel;
 
     Piston prevButton   { yup::String::fromUTF8 ("\xe2\x97\x80"), Piston::Black };
     Piston nextButton   { yup::String::fromUTF8 ("\xe2\x96\xb6"), Piston::Black };
@@ -293,7 +302,8 @@ private:
     Piston loadButton   { "LOAD", Piston::Black };
     Piston glideButton  { "GLIDE", Piston::Black };
     Piston sizeButton   { "SIZE", Piston::Black };
-    Fader masterFader, expressionFader, driveFader;
+    Piston syncButton   { "SYNC", Piston::Black };
+    Fader masterFader, expressionFader, driveFader, repeatFader;
 
     yup::FileChooser::Ptr chooser;
     yup::String lcdMessage;
