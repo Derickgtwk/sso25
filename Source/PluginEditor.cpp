@@ -1355,8 +1355,9 @@ bool LowreyAudioProcessorEditor::isInMenu (yup::Component& root, yup::Point<floa
 
 bool LowreyAudioProcessorEditor::MenuClickGuard::mouseEventFiltered (InputEventType type, yup::Component& root, const yup::MouseEvent& e)
 {
-    if (&root != owner.getTopLevelComponent()) return false; // another window, or another instance's
     using T = InputEventType;
+    if (type == T::mouseDown) owner.ownPressAt = yup::Time::getMillisecondCounterHiRes();
+    if (&root != owner.getTopLevelComponent()) return false; // another window, or another instance's
     if (type == T::mouseDown)
     {
         swallowing = false; // a release we never saw (outside the window) must not eat this press
@@ -1380,6 +1381,27 @@ bool LowreyAudioProcessorEditor::MenuClickGuard::mouseEventFiltered (InputEventT
     if (type == T::mouseUp && swallowing) { swallowing = false; return true; }
     if (type == T::mouseMove) swallowing = false; // moving with no button down: the press is over
     return type == T::mouseDrag && swallowing;
+}
+
+void LowreyAudioProcessorEditor::dismissMenuOnForeignPress (double nowMs)
+{
+    // The button state is the whole desktop's; our own presses come through the event queue,
+    // stamped when we handle them. A press of ours on this click is handled after the buttons
+    // were last seen up: if none came by the release, or a moment after the button went down,
+    // the press was somewhere else (the host, another app, a title bar) and closes the menu.
+    const bool down = yup::Desktop::getInstance()->isMouseButtonDown();
+    if (down && pressSeenAt < 0.0 && isMenuShowing())
+    {
+        pressSeenAt = nowMs;
+        upBeforePress = buttonsUpAt;
+    }
+    if (! down) buttonsUpAt = nowMs;
+    if (pressSeenAt < 0.0 || (down && nowMs - pressSeenAt < 120.0)) return;
+
+    const bool foreign = ownPressAt < upBeforePress;
+    pressSeenAt = -1.0;
+    if (foreign && isMenuShowing())
+        yup::PopupMenu::dismissAllPopups();
 }
 
 bool LowreyAudioProcessorEditor::MenuClickGuard::mouseWheelFiltered (yup::Component& root, const yup::MouseEvent& e, const yup::MouseWheelData&)
@@ -2471,6 +2493,8 @@ void LowreyAudioProcessorEditor::timerCallback()
     const double now = yup::Time::getMillisecondCounterHiRes() * 0.001;
     const float dt = lastFrame > 0.0 ? (float) yup::jlimit (0.0, 0.1, now - lastFrame) : 0.0f;
     lastFrame = now;
+
+    dismissMenuOnForeignPress (now * 1000.0);
 
     if (testScaleTicks > 0 && --testScaleTicks == 0)
         if (const char* t = std::getenv ("SSO25_TEST_SCALE")) setScale ((float) std::atof (t));
