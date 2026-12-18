@@ -733,9 +733,63 @@ void Piston::paintRound (yup::Graphics& g)
     g.fillPath (a);
 }
 
+// The glide switch as a chrome toe stud set in the wood (on the organ it is a switch the foot
+// presses): a polished, slightly domed stud in a dark collar, lower and dimmer while held.
+void Piston::paintStud (yup::Graphics& g)
+{
+    const auto b = getLocalBounds();
+    const float rad = yup::jmin (b.getWidth(), b.getHeight()) * 0.5f - 3.0f;
+    const bool pressed = down;
+    const auto c = b.getCenter();
+    auto circle = [] (yup::Point<float> p, float r) { return R (p.getX() - r, p.getY() - r, 2.0f * r, 2.0f * r); };
+
+    // the collar in the wood
+    yup::Path col;
+    col.addEllipse (circle (c, rad + 2.2f));
+    skin::softShadow (g, col, 0.0f, 1.0f, 1.4f, 0.5f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff0b0a09), c.getY() - rad, yup::Color (0xff2a2622), c.getY() + rad));
+    g.fillPath (col);
+
+    // the stud
+    const auto sc0 = pressed ? c.translated (0.0f, 0.8f) : c;
+    const float r = pressed ? rad - 0.6f : rad;
+    yup::Path st;
+    st.addEllipse (circle (sc0, r));
+    if (! pressed) skin::softShadow (g, st, 0.0f, 1.2f, 1.2f, 0.7f);
+    // a polished chrome dome mirrors the room: bright above, a dark horizon band, the warm
+    // wood around it reflected low down
+    const float dim = pressed ? 0.72f : 1.0f;
+    auto shade = [dim] (yup::uint32 argb) { return skin::mix (yup::Color (argb), yup::Colors::black, 1.0f - dim); };
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (shade (0xffffffff), 0.0f, sc0.getY() - r, 0.0f),
+        yup::ColorGradient::ColorStop (shade (0xffcfcdc8), 0.0f, sc0.getY() - r * 0.25f, 0.38f),
+        yup::ColorGradient::ColorStop (shade (0xff2c2a27), 0.0f, sc0.getY() + r * 0.08f, 0.54f),
+        yup::ColorGradient::ColorStop (shade (0xff7a5a3c), 0.0f, sc0.getY() + r * 0.55f, 0.78f),
+        yup::ColorGradient::ColorStop (shade (0xffd9c7ad), 0.0f, sc0.getY() + r, 1.0f) }));
+    g.fillPath (st);
+    {
+        auto saved = g.saveState();
+        g.setClipPath (st);
+        // a soft highlight where the dome faces the light
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (pressed ? 0.35f : 0.9f), sc0.getX() - r * 0.32f, sc0.getY() - r * 0.42f,
+                                                    yup::Colors::white.withAlpha (0.0f), sc0.getX() + r * 0.05f, sc0.getY() - r * 0.42f,
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (circle (sc0, r));
+    }
+    g.setStrokeColor (yup::Color (0xff3d3b37));
+    g.setStrokeWidth (0.6f);
+    g.strokePath (st);
+    if (hover && ! pressed)
+    {
+        g.setFillColor (yup::Colors::white.withAlpha (0.08f));
+        g.fillPath (st);
+    }
+}
+
 void Piston::paint (yup::Graphics& g)
 {
     if (round) { paintRound (g); return; }
+    if (stud) { paintStud (g); return; }
     auto b = getLocalBounds().reduced (2.0f);
     b = b.withHeight (b.getHeight() - 2.0f);
     const bool pressed = down;
@@ -836,7 +890,8 @@ void Piston::paint (yup::Graphics& g)
 
 float Fader::valueAt (float x) const
 {
-    return yup::jlimit (0.0f, 1.0f, (x - 6.0f) / yup::jmax (1.0f, getWidth() - 12.0f));
+    const float m = kind == Shoe ? 16.0f : 6.0f;   // the shoe's travel stops short of the track's screws
+    return yup::jlimit (0.0f, 1.0f, (x - m) / yup::jmax (1.0f, getWidth() - 2.0f * m));
 }
 
 void Fader::mouseDown (const yup::MouseEvent& e)
@@ -845,14 +900,24 @@ void Fader::mouseDown (const yup::MouseEvent& e)
     if (isDisabled && isDisabled()) return;
     dragging = true;
     if (onGesture) onGesture (true);
-    if (setValue) setValue (valueAt (e.getPosition().getX()));
+    dragStartValue = getValue ? getValue() : 0.0f;
+    dragStartX = e.getPosition().getX();
+    dragStartY = e.getPosition().getY();
+    // a knob turns with the drag (it never jumps to where it was clicked)
+    if (kind != Knob && setValue) setValue (valueAt (e.getPosition().getX()));
     repaint();
 }
 
 void Fader::mouseDrag (const yup::MouseEvent& e)
 {
     if (! dragging) return;
-    if (setValue) setValue (valueAt (e.getPosition().getX()));
+    if (kind == Knob)
+    {
+        // up or right turns it up; 160 units of travel for the whole turn
+        const float d = (dragStartY - e.getPosition().getY()) + (e.getPosition().getX() - dragStartX);
+        if (setValue) setValue (yup::jlimit (0.0f, 1.0f, dragStartValue + d / 160.0f));
+    }
+    else if (setValue) setValue (valueAt (e.getPosition().getX()));
     repaint();
 }
 
@@ -874,8 +939,205 @@ bool Fader::mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel
 }
 
 // a fader cut into the wood: dark groove, brass fill, ticks, ivory cap
+// A volume knob set in the wood, as on the organ's amplifier panel: a scale engraved round it,
+// a polished chrome skirt with its pointer, and a black fluted cap.
+void Fader::paintKnob (yup::Graphics& g)
+{
+    const auto b = getLocalBounds();
+    lastDrawn = getValue ? getValue() : 0.0f;
+    lastDisabled = isDisabled && isDisabled();
+    auto fade = g.saveState();
+    if (lastDisabled) g.setOpacity (0.35f);
+    const auto c = b.getCenter();
+    const float rOut = yup::jmin (b.getWidth(), b.getHeight()) * 0.5f;
+    const float skirt = rOut - 4.0f, cap = skirt * 0.70f;
+    const float pi = yup::MathConstants<float>::pi;
+    auto at = [c] (float angle, float r) { return yup::Point<float> (c.getX() + std::sin (angle) * r, c.getY() - std::cos (angle) * r); };
+    auto circle = [c] (float r) { return R (c.getX() - r, c.getY() - r, 2.0f * r, 2.0f * r); };
+
+    // the scale engraved in the wood: 11 ticks over 270 degrees
+    g.setStrokeColor (sc::engrave.withAlpha (0.8f));
+    for (int i = 0; i <= 10; ++i)
+    {
+        const float a = -0.75f * pi + 1.5f * pi * (float) i / 10.0f;
+        g.setStrokeWidth (i % 5 == 0 ? 1.2f : 0.8f);
+        g.strokeLine (at (a, skirt + 1.2f), at (a, rOut - (i % 5 == 0 ? 0.0f : 1.0f)));
+    }
+
+    // a trimpot: a turned steel body with a knurled rim and a screwdriver slot that points.
+    // Turned metal shines in a "bow tie": bright across one axis, dark across the other.
+    yup::Path sk;
+    sk.addEllipse (circle (skirt));
+    skin::softShadow (g, sk, 0.6f, 1.6f, 2.0f, 0.65f);
+    const float lightAt = -0.25f * pi;                 // light from the upper left
+    auto turned = [&g, &at, c, lightAt, pi] (float r, float lo, float hi)
+    {
+        constexpr int n = 72;
+        for (int i = 0; i < n; ++i)
+        {
+            const float a0 = 2.0f * pi * (float) i / n, a1 = 2.0f * pi * (float) (i + 1) / n;
+            const float k = 0.5f + 0.5f * std::cos (2.0f * ((a0 + a1) * 0.5f - lightAt));
+            const float v = lo + (hi - lo) * std::pow (k, 2.2f);
+            yup::Path w;
+            w.moveTo (c);
+            w.lineTo (at (a0, r));
+            w.lineTo (at (a1 + 0.01f, r));
+            w.close();
+            g.setFillColor (yup::Color::fromRGB ((yup::uint8) (v * 245.0f), (yup::uint8) (v * 243.0f), (yup::uint8) (v * 238.0f)));
+            g.fillPath (w);
+        }
+    };
+    // knurled rim
+    turned (skirt, 0.30f, 0.92f);
+    g.setStrokeWidth (0.7f);
+    for (int i = 0; i < 40; ++i)
+    {
+        const float ka = 2.0f * pi * (float) i / 40.0f;
+        g.setStrokeColor (yup::Colors::black.withAlpha (0.45f));
+        g.strokeLine (at (ka, cap + 0.6f), at (ka, skirt - 0.3f));
+        g.setStrokeColor (yup::Colors::white.withAlpha (0.22f));
+        g.strokeLine (at (ka + 0.04f, cap + 0.6f), at (ka + 0.04f, skirt - 0.3f));
+    }
+    g.setStrokeColor (yup::Color (0xff2e2d2a));
+    g.setStrokeWidth (0.6f);
+    g.strokeEllipse (circle (skirt));
+
+    // the top: finely turned face, a step down from the rim
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.6f));
+    g.setStrokeWidth (0.9f);
+    g.strokeEllipse (circle (cap + 0.4f));
+    turned (cap, 0.42f, 1.0f);
+    {
+        // the turning rings
+        g.setStrokeWidth (0.35f);
+        for (float rr = cap * 0.25f; rr < cap; rr += 1.1f)
+        {
+            g.setStrokeColor (yup::Colors::black.withAlpha (0.07f));
+            g.strokeEllipse (circle (rr));
+        }
+        // a soft specular where the light hits the face
+        yup::Path cp;
+        cp.addEllipse (circle (cap));
+        auto saved = g.saveState();
+        g.setClipPath (cp);
+        const auto hl = at (lightAt, cap * 0.45f);
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.55f), hl.getX(), hl.getY(),
+                                                    yup::Colors::white.withAlpha (0.0f), hl.getX() + cap * 0.6f, hl.getY(),
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (circle (cap));
+    }
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.45f));
+    g.setStrokeWidth (0.5f);
+    g.strokeEllipse (circle (cap - 0.3f));
+
+    // the screwdriver slot, which is the pointer: a dark cut with a lit far edge
+    const float a = -0.75f * pi + 1.5f * pi * lastDrawn;
+    const float nx = std::cos (a), ny = std::sin (a);   // across the slot
+    const auto p0 = at (a, cap * 0.92f), p1 = at (a + pi, cap * 0.92f);
+    g.setStrokeColor (yup::Color (0xff111111));
+    g.setStrokeWidth (1.9f);
+    g.strokeLine (p0, p1);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.55f));
+    g.setStrokeWidth (0.5f);
+    g.strokeLine (p0.translated (nx * 1.1f, ny * 1.1f), p1.translated (nx * 1.1f, ny * 1.1f));
+    // a dot on the rim marks which end of the slot points
+    const auto dot = at (a, (cap + skirt) * 0.5f);
+    g.setFillColor (yup::Color (0xff141414));
+    g.fillEllipse ({ dot.getX() - 1.0f, dot.getY() - 1.0f, 2.0f, 2.0f });
+}
+
+// The expression shoe on the rail: a chrome track screwed into the wood, its slot, a scale
+// engraved on the plate, and the black rubber tread of a swell shoe sliding in it.
+void Fader::paintShoe (yup::Graphics& g)
+{
+    const auto b = getLocalBounds();
+    lastDrawn = getValue ? getValue() : 0.0f;
+    lastDisabled = false;
+    const float cy = b.getCenterY();
+    const R plate (b.getX() + 1.0f, cy - 7.0f, b.getWidth() - 2.0f, 14.0f);
+
+    yup::Path pl;
+    pl.addRoundedRectangle (plate, 3.0f);
+    skin::softShadow (g, pl, 0.0f, 1.2f, 1.6f, 0.55f);
+    // polished chrome mirrors the room: bright ceiling, a dark band, the lit wood below
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xffffffff), 0.0f, plate.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffd9d7d2), 0.0f, plate.getY() + plate.getHeight() * 0.22f, 0.22f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff4b4844), 0.0f, plate.getY() + plate.getHeight() * 0.50f, 0.50f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff8a7058), 0.0f, plate.getY() + plate.getHeight() * 0.72f, 0.72f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffe8e2d8), 0.0f, plate.getBottom(), 1.0f) }));
+    g.fillPath (pl);
+    {
+        // a bright streak where a window is mirrored, soft at both ends
+        auto saved = g.saveState();
+        g.setClipPath (pl);
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), plate.getX() + plate.getWidth() * 0.15f, 0.0f, 0.0f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.55f), plate.getX() + plate.getWidth() * 0.30f, 0.0f, 0.5f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), plate.getX() + plate.getWidth() * 0.45f, 0.0f, 1.0f) }));
+        g.fillRect ({ plate.getX(), plate.getY(), plate.getWidth(), plate.getHeight() * 0.45f });
+    }
+    g.setStrokeColor (yup::Color (0xff55524c));
+    g.setStrokeWidth (0.6f);
+    g.strokePath (pl);
+
+    // screws at both ends
+    for (float sx : { plate.getX() + 6.0f, plate.getRight() - 6.0f })
+    {
+        const R hd (sx - 2.6f, cy - 2.6f, 5.2f, 5.2f);
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Color (0xffffffff), 0.0f, hd.getY(), 0.0f),
+            yup::ColorGradient::ColorStop (yup::Color (0xff55524d), 0.0f, hd.getCenterY(), 0.5f),
+            yup::ColorGradient::ColorStop (yup::Color (0xffd8d4cc), 0.0f, hd.getBottom(), 1.0f) }));
+        g.fillEllipse (hd);
+        g.setStrokeColor (yup::Color (0xff45423d));
+        g.setStrokeWidth (0.7f);
+        g.strokeLine (sx - 1.8f, cy + 1.0f, sx + 1.8f, cy - 1.0f);
+    }
+
+    // the slot and the scale engraved below it
+    const float m = 16.0f, x0 = b.getX() + m, x1 = b.getRight() - m;
+    const R slot (x0 - 2.0f, cy - 1.6f, x1 - x0 + 4.0f, 3.2f);
+    g.setFillColor (yup::Color (0xff141312));
+    g.fillRoundedRect (slot, 1.6f);
+    g.setStrokeColor (yup::Color (0xff5a5751));
+    g.setStrokeWidth (0.6f);
+    for (int i = 0; i <= 10; ++i)
+    {
+        const float tx = x0 + (x1 - x0) * (float) i / 10.0f;
+        g.strokeLine (tx, cy + 3.0f, tx, cy + (i % 5 == 0 ? 6.0f : 4.6f));
+    }
+
+    // the shoe: black ribbed rubber
+    const float pos = x0 + (x1 - x0) * lastDrawn;
+    const R shoe (pos - 8.0f, cy - 10.5f, 16.0f, 21.0f);
+    yup::Path sh;
+    sh.addRoundedRectangle (shoe, 3.0f);
+    skin::softShadow (g, sh, 0.8f, 2.0f, 2.2f, 0.65f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff3b3a38), shoe.getY(), yup::Color (0xff121212), shoe.getBottom()));
+    g.fillPath (sh);
+    {
+        auto saved = g.saveState();
+        g.setClipPath (sh);
+        for (float ry = shoe.getY() + 3.0f; ry < shoe.getBottom() - 2.0f; ry += 2.6f)
+        {
+            g.setFillColor (yup::Colors::black.withAlpha (0.55f));
+            g.fillRect ({ shoe.getX() + 2.5f, ry, shoe.getWidth() - 5.0f, 1.0f });
+            g.setFillColor (yup::Colors::white.withAlpha (0.07f));
+            g.fillRect ({ shoe.getX() + 2.5f, ry + 1.0f, shoe.getWidth() - 5.0f, 0.6f });
+        }
+        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.12f), shoe.getY(), yup::Colors::white.withAlpha (0.0f), shoe.getY() + 6.0f));
+        g.fillRect (shoe);
+    }
+    g.setStrokeColor (yup::Colors::black);
+    g.setStrokeWidth (0.6f);
+    g.strokePath (sh);
+}
+
 void Fader::paint (yup::Graphics& g)
 {
+    if (kind == Knob) { paintKnob (g); return; }
+    if (kind == Shoe) { paintShoe (g); return; }
     const auto b = getLocalBounds();
     const float cy = b.getCenterY();
     const float x0 = 6.0f, x1 = b.getWidth() - 6.0f;
@@ -1084,6 +1346,9 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         f.onHover = hoverFor (f, tip);
         surface.addAndMakeVisible (f);
     };
+    expressionFader.kind = Fader::Shoe;
+    masterFader.kind = driveFader.kind = Fader::Knob;
+    glideButton.stud = true;
     setupFader (expressionFader, kParamExpression, "Expression (swell shoe). Also MIDI CC 11. Double-click: back to full. Right-click: MIDI Learn.");
     setupFader (masterFader, kParamMaster, "Master volume. Double-click: back to the default. Right-click: MIDI Learn.");
     setupFader (driveFader, kParamDrive, "Drive: the tube amplification, before the Leslie (off while the Leslie rocker is on LINE). From the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
@@ -1882,20 +2147,23 @@ void LowreyAudioProcessorEditor::layout()
     lcdArea = box;
     display.setBounds (lcdArea.enlarged (3.0f));
 
-    // brand bar: size, glide switch, expression, drive, master
+    // brand bar: size, then the hardware set in the rail: glide toe stud, expression shoe, and
+    // the DRIVE and MASTER knobs, each with its name engraved to its left
     auto bar = brandArea.reduced (2.0f, 4.0f);
     bar.removeFromLeft (240);
     auto right = bar.removeFromRight (780);
-    masterFader.setBounds (right.removeFromRight (110).withSizeKeepingCenter (110, 24));
-    masterLabel = right.removeFromRight (58);
-    right.removeFromRight (12);
-    driveFader.setBounds (right.removeFromRight (110).withSizeKeepingCenter (110, 24));
-    driveLabel = right.removeFromRight (100);
-    right.removeFromRight (8);
-    expressionFader.setBounds (right.removeFromRight (140).withSizeKeepingCenter (140, 24));
-    expressionLabel = right.removeFromRight (86);
+    right.removeFromRight (6);
+    masterFader.setBounds (right.removeFromRight (34).withSizeKeepingCenter (34, 34));
+    masterLabel = right.removeFromRight (64);
+    right.removeFromRight (18);
+    driveFader.setBounds (right.removeFromRight (34).withSizeKeepingCenter (34, 34));
+    driveLabel = right.removeFromRight (54);
+    right.removeFromRight (18);
+    expressionFader.setBounds (right.removeFromRight (190).withSizeKeepingCenter (190, 26));
+    expressionLabel = right.removeFromRight (92);
     right.removeFromRight (16);
-    glideButton.setBounds (right.removeFromRight (78).withSizeKeepingCenter (78, 30));
+    glideButton.setBounds (right.removeFromRight (30).withSizeKeepingCenter (30, 30));
+    glideLabel = right.removeFromRight (56);
     right.removeFromRight (12);
     sizeButton.setBounds (right.removeFromRight (50).withSizeKeepingCenter (50, 24));
 }
@@ -2111,6 +2379,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     skin::drawEngraved (g, "EXPRESSION", expressionLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
     skin::drawEngraved (g, "DRIVE", driveLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
     skin::drawEngraved (g, "MASTER", masterLabel.withTrimmedRight (8.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
+    skin::drawEngraved (g, "GLIDE", glideLabel.withTrimmedRight (6.0f), skin::sans (9.5f), yup::Justification::centerRight, 0.15f);
 
     const auto* metal = haveTextures ? &metalImage : nullptr;
     skin::drawPanel (g, panelUpper, metal, all);
