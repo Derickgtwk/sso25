@@ -235,6 +235,7 @@ int main (int argc, char** argv)
         const auto f6 = renderKey (89 - kBaseMidi);
         const double fund = goertzel (f6, 1396.9), oct = goertzel (f6, 2793.8);
         CHECK (oct > 2.0 * fund, "String 4' on F6 through the 3400 coil: F7 (%.4f) dominates F6 (%.4f)", oct, fund);
+        CHECK (oct > 8.0 * fund, "String 4' on F6: the coupled coil pair keeps F6 more than 18 dB under F7 (GAK25H double-tuned doubler)");
         auto rms = [] (const std::vector<float>& x) { double a = 0; for (float v : x) a += v * v; return std::sqrt (a / x.size()); };
         const double rE = rms (renderKey (88 - kBaseMidi)), rF = rms (f6);
         std::printf ("info: String 4' level E6 (direct V1) %.4f, F6 (DBLR) %.4f\n", rE, rF);
