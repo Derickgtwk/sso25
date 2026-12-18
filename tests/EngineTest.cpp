@@ -185,7 +185,7 @@ int main (int argc, char** argv)
             const auto q = mapFootage (k, F513), t = mapFootage (k, F223);
             if (q.tone != t.tone || q.octShift != t.octShift || q.coil != t.coil) sameAsQuint = false;
         }
-        CHECK (sameAsQuint, "Tone Color (2 2/3' tab) plays the same tones as the Quint on every key");
+        CHECK (sameAsQuint, "Tone Color (5 1/3'-2 2/3' tab) plays the same tones as the Quint on every key");
 
         // Nazard 2 2/3' (true pitch, GAK25H, 2026-12-18): +19 while the bank lasts (to A5), then the coils like the 2'
         const int A5 = 81 - kBaseMidi, Bb5 = 82 - kBaseMidi, Eb6 = 87 - kBaseMidi, E6 = 88 - kBaseMidi, A6 = 93 - kBaseMidi, Bb6 = 94 - kBaseMidi, C7 = 96 - kBaseMidi;

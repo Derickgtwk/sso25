@@ -32,8 +32,8 @@ open with the new one.
 - **Keys and tabs only do keying and filtering**. Nothing is allocated per note or per tab, so
   polyphony is unlimited: the 61 keys of both manuals with every tab on cost the same.
 - **Footages**: key k plays tone `k + offset` of the bank (16' = -12, 4' = +12, 2' = +24,
-  5 1/3' = +7). Tone Color (the 2 2/3' tab) has the same pitch as the Quint, +7; only the filters
-  change. **8' never folds back** (C2..C7 fits in the bank).
+  5 1/3' = +7). Tone Color (the 5 1/3'-2 2/3' tab) has the same pitch as the Quint, +7, and the 2 2/3'
+  flute filters. **8' never folds back** (C2..C7 fits in the bank).
 - **No voice has a waveform of its own**: every component takes the raw tone (the divider's square
   or the V1's pulse at the top). The timbre of each tab comes only from the footages it takes and the
   filters they go through.

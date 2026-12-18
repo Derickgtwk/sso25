@@ -96,6 +96,19 @@ void slantedSheen (yup::Graphics& g, R face, float alpha)
     g.fillRect (face);
 }
 
+// Footages as the console prints them: 5⅓' and 2⅔' with one fraction glyph each (the definitions
+// and the parameter names keep plain "5 1/3'"); narrower, so they stay legible on a small window
+yup::String printedFeet (const yup::String& s)
+{
+    return s.replace (" 1/3", yup::String::fromUTF8 ("\xe2\x85\x93"))
+            .replace (" 2/3", yup::String::fromUTF8 ("\xe2\x85\x94"));
+}
+
+// Lettering sizes of the tabs (2026-12-18, owner: legible on a small window). The faces have room:
+// bigger letters, a little less tracking, the state words of the rockers less faded.
+constexpr float kTabName = 9.2f, kTabFoot = 8.8f, kTabSub = 7.8f, kRockName = 8.6f, kRockWord = 8.2f;
+constexpr float kWordOff = 0.6f;   // ink of a rocker's word that is not engaged
+
 yup::StringArray nameLines (const yup::String& name, const yup::Font& f, float spacing, float width)
 {
     yup::StringArray lines;
@@ -114,7 +127,19 @@ yup::StringArray nameLines (const yup::String& name, const yup::Font& f, float s
     return lines;
 }
 
-constexpr float kSqueezeBeforeWrap = 1.0f / 0.7f; // JUCE squeezes a line down to 70% before it wraps it
+constexpr float kSqueezeBeforeWrap = 1.0f / 0.85f; // a line is squeezed down to 85% at most before it wraps
+                                                     // (was 70%, as JUCE does: too narrow on a small window)
+
+// A name without its hyphenation marks ("Clari-net"), keeping the hyphens between footages
+// ("Swell Cancel 8'-4'-2'", which used to print as 8'4'2')
+yup::String unhyphenated (const yup::String& name)
+{
+    yup::String out;
+    for (int i = 0; i < name.length(); ++i)
+        if (name[i] != '-' || i == 0 || ! yup::CharacterFunctions::isLetter (name[i - 1]))
+            out << yup::String::charToString (name[i]);
+    return out;
+}
 
 bool isMenuClick (const yup::MouseEvent& e)
 {
@@ -468,7 +493,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     {
         // three positions: the three words, top / middle / bottom, the engaged one in full ink
         // (state 1, 2, 3); no name, the group's engraving says LESLIE
-        const float fsWord = 7.2f;
+        const float fsWord = kRockWord;
         const auto wf = skin::sans (fsWord);
         const float hW = fsWord + 3.0f;
         const R top (area.getX(), area.getY() + face.getHeight() * 0.06f, area.getWidth(), hW);
@@ -479,7 +504,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const R where[3] = { top, middle, bottom };
         for (int i = 0; i < 3; ++i)
         {
-            g.setFillColor (ink.withAlpha (state == i + 1 ? 1.0f : 0.42f));
+            g.setFillColor (ink.withAlpha (state == i + 1 ? 1.0f : kWordOff));
             skin::text (g, yup::String (words[i]).toUpperCase(), wf, where[i], C, 0.06f);
         }
         return;
@@ -488,47 +513,54 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     if (two && ! rocker)
     {
         // small word at the top, name, small word near the lower end
-        const float fsWord = 7.0f, fs = 7.8f;
+        const float fsWord = kRockWord, fs = kTabName - 0.4f;
         const auto wf = skin::sans (fsWord);
         const R top (area.getX(), area.getY() + face.getHeight() * 0.05f, area.getWidth(), fsWord + 3.0f);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.12f - (fsWord + 3.0f), area.getWidth(), fsWord + 3.0f);
-        g.setFillColor (ink.withAlpha (state == 1 ? 1.0f : 0.5f));
-        skin::text (g, yup::String (def.up).toUpperCase(), wf, top, C, 0.12f);
-        g.setFillColor (ink.withAlpha (state == 2 ? 1.0f : 0.5f));
-        skin::text (g, yup::String (def.dn).toUpperCase(), wf, bottom, C, 0.12f);
+        g.setFillColor (ink.withAlpha (state == 1 ? 1.0f : kWordOff));
+        skin::text (g, yup::String (def.up).toUpperCase(), wf, top, C, 0.08f);
+        g.setFillColor (ink.withAlpha (state == 2 ? 1.0f : kWordOff));
+        skin::text (g, yup::String (def.dn).toUpperCase(), wf, bottom, C, 0.08f);
 
         const auto nf = skin::sans (fs);
         yup::StringArray lines;
-        lines.addTokens (yup::String (def.name).removeCharacters ("-"), " ", "");
-        if (*def.foot != 0) lines.add (def.foot);
+        lines.addTokens (unhyphenated (def.name), " ", "");
+        if (*def.foot != 0) lines.add (printedFeet (def.foot));
         float y = area.getY() + face.getHeight() * 0.20f;
         g.setFillColor (ink);
         for (auto& l : lines)
         {
-            skin::text (g, l.toUpperCase(), nf, { area.getX(), y, area.getWidth(), fs + 1.8f }, C, 0.10f);
-            y += fs + 1.8f;
+            skin::text (g, l.toUpperCase(), nf, { area.getX(), y, area.getWidth(), fs + 1.4f }, C, 0.05f);
+            y += fs + 1.4f;
         }
         return;
     }
 
     if (two)
     {
-        const float fsWord = 7.2f;
+        const float fsWord = kRockWord;
         const auto wf = skin::sans (fsWord);
         const R top (area.getX(), area.getY() + face.getHeight() * 0.06f, area.getWidth(), fsWord + 3.0f);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.07f - (fsWord + 3.0f), area.getWidth(), fsWord + 3.0f);
-        g.setFillColor (ink.withAlpha (state == 1 ? 1.0f : 0.42f));
+        g.setFillColor (ink.withAlpha (state == 1 ? 1.0f : kWordOff));
         skin::text (g, yup::String (def.up).toUpperCase(), wf, top, C, 0.06f);
-        g.setFillColor (ink.withAlpha (state == 2 ? 1.0f : 0.42f));
+        g.setFillColor (ink.withAlpha (state == 2 ? 1.0f : kWordOff));
         skin::text (g, yup::String (def.dn).toUpperCase(), wf, bottom, C, 0.06f);
 
         // the name between them, on as many lines as it has words that do not fit together
-        const float fs = 7.6f;
+        const float fs = kRockName;
         const auto nf = skin::sans (fs);
         yup::StringArray lines;
-        const auto name = yup::String (def.name).removeCharacters ("-").toUpperCase();
+        const auto name = printedFeet (unhyphenated (def.name).toUpperCase());
         // like JUCE's drawFittedText: a name a little too wide stays on one line, squeezed
         if (skin::textWidth (name, nf, 0.04f) <= area.getWidth() * kSqueezeBeforeWrap) lines.add (name);
+        else if (! name.contains (" ") && unhyphenated (def.name) != yup::String (def.name))
+        {
+            // one long word with a hyphenation mark ("Brill-iance"): split there, as the console does
+            const auto marked = yup::String (def.name).toUpperCase();
+            lines.add (marked.upToFirstOccurrenceOf ("-", true, false));
+            lines.add (marked.fromFirstOccurrenceOf ("-", false, false));
+        }
         else
         {
             // word wrap: as many words on a line as fit
@@ -541,8 +573,8 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
                 else lines.add (wd);
             }
         }
-        if (*def.foot != 0) lines.add (def.foot);
-        const float lineH = fs + 1.6f;
+        if (*def.foot != 0) lines.add (printedFeet (def.foot));
+        const float lineH = fs + 1.2f;
         float y = 0.5f * (top.getBottom() + bottom.getY()) - lineH * (float) lines.size() * 0.5f;
         g.setFillColor (ink);
         for (auto& l : lines)
@@ -556,10 +588,10 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     if (rocker)
     {
         // plain rocker (Swell Cancel, pedal tabs): name in the upper part
-        const float fs = 7.6f;
+        const float fs = kRockName;
         const auto nf = skin::sans (fs);
         yup::StringArray lines;
-        lines.addTokens (yup::String (def.name).removeCharacters ("-").toUpperCase(), " ", "");
+        lines.addTokens (printedFeet (unhyphenated (def.name).toUpperCase()), " ", "");
         // join short words back together when they fit on one line
         yup::StringArray joined;
         for (auto& l : lines)
@@ -568,7 +600,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
                 joined.set (joined.size() - 1, joined[joined.size() - 1] + " " + l);
             else joined.add (l);
         }
-        const float lineH = fs + 1.6f;
+        const float lineH = fs + 1.2f;
         const float midY = area.getY() + face.getHeight() * (0.10f + 0.29f);
         float y = midY - lineH * (float) joined.size() * 0.5f;
         g.setFillColor (ink);
@@ -581,42 +613,42 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     }
 
     // stop tablet: small, widely spaced capitals in the upper part; effect keying lower down
-    const float fs = 7.8f;
+    const float fs = kTabName, lineH = fs + 1.2f;
     const auto nf = skin::sans (fs);
-    const auto lines = nameLines (def.name, nf, 0.10f, area.getWidth());
+    const auto lines = nameLines (def.name, nf, 0.05f, area.getWidth());
     float y = area.getY() + face.getHeight() * 0.12f;
     // as on the console's tabs, the footage line sits at the same height on every tab of a row:
     // a name on fewer lines starts lower (owner, 2026-12-17)
-    if (*def.foot != 0) y += (fs + 1.8f) * (float) yup::jmax (0, 2 - lines.size());
+    if (*def.foot != 0) y += lineH * (float) yup::jmax (0, 2 - lines.size());
     g.setFillColor (ink);
     for (auto& l : lines)
     {
-        skin::text (g, l.toUpperCase(), nf, { area.getX(), y, area.getWidth(), fs + 1.8f }, C, 0.10f);
-        y += fs + 1.8f;
+        skin::text (g, l.toUpperCase(), nf, { area.getX(), y, area.getWidth(), lineH }, C, 0.05f);
+        y += lineH;
     }
     if (*def.foot != 0)
-        skin::text (g, def.foot, skin::sans (7.4f), { area.getX(), y, area.getWidth(), fs + 1.8f }, C, 0.06f, 0.6f);
+        skin::text (g, printedFeet (def.foot), skin::sans (kTabFoot), { area.getX(), y, area.getWidth(), lineH }, C, 0.03f, 0.6f);
     if (*def.sub != 0)
     {
         // the keying printed on an effect tab, on up to three lines
-        const auto sf = skin::sans (6.6f);
+        const auto sf = skin::sans (kTabSub);
         yup::StringArray words, subLines;
         const auto sub = yup::String (def.sub).toUpperCase();
         words.addTokens (sub, " ", "");
-        if (skin::textWidth (sub, sf, 0.08f) <= area.getWidth() * kSqueezeBeforeWrap) words = { sub };
+        if (skin::textWidth (sub, sf, 0.04f) <= area.getWidth() * kSqueezeBeforeWrap) words = { sub };
         for (auto& wd : words)
         {
-            if (! subLines.isEmpty() && skin::textWidth (subLines[subLines.size() - 1] + " " + wd, sf, 0.08f) <= area.getWidth())
+            if (! subLines.isEmpty() && skin::textWidth (subLines[subLines.size() - 1] + " " + wd, sf, 0.04f) <= area.getWidth())
                 subLines.set (subLines.size() - 1, subLines[subLines.size() - 1] + " " + wd);
             else subLines.add (wd);
         }
-        const float lineH = 7.6f;
-        float sy = area.getY() + face.getHeight() * 0.53f - lineH * (float) subLines.size() * 0.5f;
-        g.setFillColor (ink.withAlpha (0.9f));
+        const float subH = kTabSub + 1.0f;
+        float sy = area.getY() + face.getHeight() * 0.56f - subH * (float) subLines.size() * 0.5f;
+        g.setFillColor (ink);
         for (auto& l : subLines)
         {
-            skin::text (g, l, sf, { area.getX(), sy, area.getWidth(), lineH }, C, 0.08f);
-            sy += lineH;
+            skin::text (g, l, sf, { area.getX(), sy, area.getWidth(), subH }, C, 0.04f);
+            sy += subH;
         }
     }
 }
@@ -2196,7 +2228,7 @@ void LowreyAudioProcessorEditor::buildTabs()
             if (id.startsWith ("sw_solo") || id.startsWith ("gr_solo"))
                 t->hint = "Solo: no tone of its own. Raises the other tabs of its group by 8 dB.";
             else if (id == "sw_tonecolor")
-                t->hint = "Tone Color 2 2/3': sounds only while Quint 5 1/3' is on.";
+                t->hint = "Tone Color 5 1/3'-2 2/3': the Quint's pitch through the 2 2/3' filters. Sounds only while Quint 5 1/3' is on.";
             else if (id == kParamNazard)
                 t->hint = "Nazard 2 2/3' (as on the Lowrey GAK25H, not on the Festival): the true 2 2/3', an octave and a fifth "
                           "above 8'. Sounds on its own; the top keys fold back through the doubler coils like the 2'.";
@@ -2422,7 +2454,7 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         for (auto& t : kRockerTabs)
         {
             if (pedalLevelOfTab (t.id) >= 0) continue;
-            if (isOn (t.id)) on.add (*t.up != 0 ? shortName (t.name) + " " + t.dn : shortName (t.name));
+            if (isOn (t.id)) on.add (*t.up != 0 ? shortName (unhyphenated (t.name)) + " " + t.dn : shortName (unhyphenated (t.name)));
         }
         static const char* lv[] = { "Ped Soft", "Ped Med.", "Ped Full" };
         on.add (lv[yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamPedLevel)))]);
@@ -2644,8 +2676,8 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
         for (auto& grp : s->groups)
         {
             g.setFillColor (sc::silk.withAlpha (0.9f));
-            skin::text (g, grp.label, skin::sans (8.6f, false), { grp.rail.getX() + 3.0f, grp.rail.getY() - dims::footH - 3.0f, grp.rail.getWidth() + 200.0f, dims::footH },
-                        yup::Justification::bottomLeft, 0.18f, 1.0f);
+            skin::text (g, grp.label, skin::sans (9.2f, false), { grp.rail.getX() + 3.0f, grp.rail.getY() - dims::footH - 3.0f, grp.rail.getWidth() + 200.0f, dims::footH },
+                        yup::Justification::bottomLeft, 0.14f, 1.0f);
             skin::drawSlot (g, grp.rail);
         }
     }
