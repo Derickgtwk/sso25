@@ -16,13 +16,8 @@ sso25_patch ("${sso25_standalone_dir}/yup_StandaloneContent.h" "SSO25_WEB_KEYBOA
     "        addChildComponent (keyboard);\n#if YUP_EMSCRIPTEN // SSO25_WEB_KEYBOARD: the on-screen keyboard is open from the start\n        keyboard.setVisible (playsNotes);\n#endif\n")
 
 # A MIDI keyboard plays as soon as the browser shows it (after the visitor allows MIDI), without a
-# trip to Settings > Active MIDI inputs. Each input is turned on once, when it first appears, so one
-# turned off in Settings stays off until the page is opened again.
-sso25_patch ("${sso25_standalone_dir}/yup_audio_plugin_client_Standalone.cpp" "SSO25_WEB_MIDI_INPUTS"
-    "        deviceManager.addMidiInputDeviceCallback ({}, &player.getMidiMessageCollector());\n"
-    "        deviceManager.addMidiInputDeviceCallback ({}, &player.getMidiMessageCollector());\n\n#if YUP_EMSCRIPTEN // SSO25_WEB_MIDI_INPUTS: each MIDI input is turned on when it first appears\n        sso25MidiInputs.onTimer = [this]\n        {\n            for (const auto& input : MidiInput::getAvailableDevices())\n            {\n                if (sso25SeenMidiInputs.contains (input.identifier))\n                    continue;\n\n                sso25SeenMidiInputs.add (input.identifier);\n                deviceManager.setMidiInputDeviceEnabled (input.identifier, true);\n            }\n        };\n        sso25MidiInputs.startTimer (500);\n#endif\n"
-    "    bool settingsRequested = false;\n};"
-    "    bool settingsRequested = false;\n\n#if YUP_EMSCRIPTEN // SSO25_WEB_MIDI_INPUTS\n    TimedCallback sso25MidiInputs;\n    StringArray sso25SeenMidiInputs;\n#endif\n};")
+# trip to Settings: the Standalone's own MIDI choice (cmake/sso25_standalone_midi.inl) starts with
+# every controller playing, and in the browser looks for new ones twice a second.
 
 # The page around the organ: YUP's page for Emscripten apps, with the SSO-25 name, a link back to
 # the repository and a line on what the browser version can do.

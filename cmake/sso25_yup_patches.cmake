@@ -72,6 +72,7 @@ include (${CMAKE_CURRENT_LIST_DIR}/sso25_host_fixes.cmake)  # CLAP window size, 
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_remote_mouse.cmake)  # Mac: clicks when Logic shows the AU remotely (macOS 26)
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_window.cmake)  # Standalone window kept its size between starts
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_routing.cmake)  # Standalone: each organ output to the sound card outputs picked
+include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_midi.cmake)  # Standalone: MIDI button on the top bar, every controller at first, choice kept
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_linux_graphics.cmake)  # old/missing OpenGL, broken drivers, no display: say so, don't crash
 if (WIN32)
     include (${CMAKE_CURRENT_LIST_DIR}/sso25_windows_graphics.cmake)  # Direct3D device fallback + log (Ableton, Windows 10)
