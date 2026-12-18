@@ -191,11 +191,11 @@ static void snapshot (NSWindow* w, const std::string& label)
 }
 
 // Pixels of a part of the screen (CG coordinates, points), through screencapture as the snapshots
-struct Picture { int w = 0, h = 0; std::vector<uint8_t> rgba; };
+struct PanelShot { int w = 0, h = 0; std::vector<uint8_t> rgba; };
 
-static Picture loadPicture (NSString* path)
+static PanelShot loadPicture (NSString* path)
 {
-    Picture p;
+    PanelShot p;
     NSBitmapImageRep* src = [NSBitmapImageRep imageRepWithContentsOfFile:path];
     if (src == nil) return p;
     p.w = (int) [src pixelsWide]; p.h = (int) [src pixelsHigh];
@@ -208,7 +208,7 @@ static Picture loadPicture (NSString* path)
     return p;
 }
 
-static Picture grabScreen (CGRect r, const std::string& name)
+static PanelShot grabScreen (CGRect r, const std::string& name)
 {
     NSString* path = [NSString stringWithFormat:@"%s/%s.png", outDir.c_str(), name.c_str()];
     system ([[NSString stringWithFormat:@"screencapture -x -R%d,%d,%d,%d '%@'", (int) r.origin.x, (int) r.origin.y,
@@ -216,7 +216,7 @@ static Picture grabScreen (CGRect r, const std::string& name)
     return loadPicture (path);
 }
 
-static Picture grabWindow (int windowId, const std::string& name)
+static PanelShot grabWindow (int windowId, const std::string& name)
 {
     NSString* path = [NSString stringWithFormat:@"%s/%s.png", outDir.c_str(), name.c_str()];
     system ([[NSString stringWithFormat:@"screencapture -x -o -l%d '%@'", windowId, path] UTF8String]);
@@ -224,7 +224,7 @@ static Picture grabWindow (int windowId, const std::string& name)
 }
 
 // share of pixels that changed clearly (any channel by more than 40 of 255), or -1 if not comparable
-static double changedShare (const Picture& a, const Picture& b, CGRect part = CGRectNull)
+static double changedShare (const PanelShot& a, const PanelShot& b, CGRect part = CGRectNull)
 {
     if (a.w == 0 || a.w != b.w || a.h != b.h) return -1;
     int x0 = 0, y0 = 0, x1 = a.w, y1 = a.h;
@@ -367,8 +367,8 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
         const CGPoint b = toCG (screenPoint (view, NSMakePoint (t.x + 20 * s, t.y + 30 * s)));
         const CGRect tabRect = CGRectMake (std::min (a.x, b.x), std::min (a.y, b.y), std::abs (b.x - a.x), std::abs (b.y - a.y));
         const std::string shot = label + "-tab" + std::to_string (i + 1);
-        Picture screenBefore, screenAfter;
-        std::vector<Picture> serviceBefore;
+        PanelShot screenBefore, screenAfter;
+        std::vector<PanelShot> serviceBefore;
         if (method == "cg")
         {
             screenBefore = grabScreen (tabRect, shot + "-before");
@@ -394,7 +394,7 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
             for (size_t k = 0; k < services.size(); ++k)
             {
                 const auto& [wid, r] = services[k];
-                const Picture afterWindow = grabWindow (wid, shot + "-service" + std::to_string (wid) + "-after");
+                const PanelShot afterWindow = grabWindow (wid, shot + "-service" + std::to_string (wid) + "-after");
                 // the tab's part of the service window (its pixels may be at 2x)
                 const double px = serviceBefore[k].w > 0 ? serviceBefore[k].w / std::max (1.0, (double) r.size.width) : 1.0;
                 const CGRect part = CGRectMake ((tabRect.origin.x - r.origin.x) * px, (tabRect.origin.y - r.origin.y) * px,
