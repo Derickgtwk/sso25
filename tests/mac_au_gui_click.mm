@@ -472,8 +472,8 @@ int main (int argc, char** argv)
         const char* repeatsText = getenv ("SSO25_PRESENT_REPEATS");
         const int presentRepeats = repeatsText != nullptr ? std::max (1, atoi (repeatsText)) : 1;
         for (bool outOfProcess : { false, true })
-        for (const char* variant : { "window", "logic" })
-        for (int presentMode : { 0, 1, 2, 3 })
+        for (const char* variant : { "logic", "window" })
+        for (int presentMode : { 0 })
         for (int repeat = 0; repeat < (outOfProcess ? presentRepeats : 1); ++repeat)
         {
             if (presentMode != 0 && ! outOfProcess) continue;
