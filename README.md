@@ -169,6 +169,12 @@ device, and its **Organ outputs** card sends Main / Swell, Great and Pedal each 
 of your audio interface, to one output in mono, or nowhere (outputs sent to the same place are
 mixed; by default all three go to outputs 1 + 2). **Keyboard** shows an on-screen keyboard.
 
+The Standalone app plays from **every MIDI controller** plugged in, also one plugged in later, until
+you choose: the **MIDI** button on the top bar lists the controllers found (its light blinks when one
+plays). Click one to play only from it, click others to add them, click a ticked one to leave it out,
+or go back to *Every controller*. The choice is kept on this computer, and a chosen controller plays
+again when it is plugged back in.
+
 ### A complete MIDI setup
 
 To control every part of the organ from hardware, a suggestion:
