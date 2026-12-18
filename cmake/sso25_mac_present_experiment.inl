@@ -53,6 +53,44 @@
                 });
             break;
         }
+        case 7:  // the Metal layer moved into the host's view tree (the placeholder under the panel window),
+                 // the panel window left transparent for the clicks
+        {
+            [presentCommandBuffer presentDrawable:drawable];
+            [presentCommandBuffer commit];
+            if (! sso25LayerMoved)
+            {
+                sso25LayerMoved = true;
+                dispatch_async (dispatch_get_main_queue(), ^{
+                    NSView* content = (NSView*) layer.delegate;
+                    NSWindow* panel = [content isKindOfClass:[NSView class]] ? [content window] : nil;
+                    NSWindow* host = [panel parentWindow];
+                    if (panel == nil || host == nil) { os_log (OS_LOG_DEFAULT, "SSO25DIAG metal: no host window to move the layer to"); sso25LayerMoved = false; return; }
+                    // the placeholder: the host view with the panel window's frame on screen and no subviews
+                    NSView* found = nil;
+                    NSMutableArray* stack = [NSMutableArray arrayWithObject:[host contentView]];
+                    while ([stack count] > 0 && found == nil)
+                    {
+                        NSView* v = [stack lastObject]; [stack removeLastObject];
+                        const NSRect r = [host convertRectToScreen:[v convertRect:[v bounds] toView:nil]];
+                        if ([[v subviews] count] == 0 && fabs (NSMinX (r) - NSMinX ([panel frame])) < 1 && fabs (NSMaxY (r) - NSMaxY ([panel frame])) < 1
+                            && fabs (NSWidth (r) - NSWidth ([panel frame])) < 1)
+                            found = v;
+                        [stack addObjectsFromArray:[v subviews]];
+                    }
+                    if (found == nil) { os_log (OS_LOG_DEFAULT, "SSO25DIAG metal: placeholder not found"); return; }
+                    [content setLayer:[CALayer layer]];
+                    [found setWantsLayer:YES];
+                    [found setLayer:layer];
+                    [panel setOpaque:NO];
+                    [panel setBackgroundColor:[NSColor clearColor]];
+                    [panel setIgnoresMouseEvents:NO];
+                    os_log (OS_LOG_DEFAULT, "SSO25DIAG metal: layer moved into the host view %{public}s (host window %{public}s)",
+                            [NSStringFromClass ([found class]) UTF8String], [NSStringFromClass ([host class]) UTF8String]);
+                });
+            }
+            break;
+        }
         default:
             [presentCommandBuffer presentDrawable:drawable];
             [presentCommandBuffer commit];

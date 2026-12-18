@@ -473,7 +473,7 @@ int main (int argc, char** argv)
         const int presentRepeats = repeatsText != nullptr ? std::max (1, atoi (repeatsText)) : 1;
         for (bool outOfProcess : { false, true })
         for (const char* variant : { "logic", "window" })
-        for (int presentMode : { 0, 4, 6 })
+        for (int presentMode : { 0, 7 })
         for (int repeat = 0; repeat < (outOfProcess ? presentRepeats : 1); ++repeat)
         {
             if (presentMode != 0 && ! (outOfProcess && std::string (variant) == "logic")) continue;
