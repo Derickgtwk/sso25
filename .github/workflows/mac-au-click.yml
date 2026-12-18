@@ -1,6 +1,7 @@
 name: macOS AU panel clicks
 
 # Opens the SSO-25 AU in a small AU host and clicks tabs on its panel (tests/mac_au_gui_click.mm),
+# (and checks that the clicked tab changes on screen, report after 0.8.4),
 # in a plain window and in a Logic-like floating plugin window, with real (window server) and
 # in-app mouse events, loaded in the host and (as Logic on Apple silicon) out of process. Written for issue #90 (Logic 12: the panel draws but ignores clicks).
 # Run by hand (Actions > macOS AU panel clicks > Run workflow) or by a push to a test branch.
@@ -37,9 +38,13 @@ jobs:
           sw_vers; uname -m
           r=results/${{ matrix.os }}; mkdir -p $r
           clang++ -fobjc-arc -std=c++17 tests/mac_au_gui_click.mm -framework Cocoa -framework AudioToolbox -framework CoreAudioKit -o auclick
-          perl -e 'alarm 300; exec @ARGV' ./auclick $r 2>&1 | tee $r/log.txt
+          SSO25_OUT_OF_PROCESS_REPEATS=3 perl -e 'alarm 900; exec @ARGV' ./auclick $r 2>&1 | tee $r/log.txt
           echo; cat $r/results.txt
           ! grep -q " FAIL " $r/results.txt
+      - name: Panel drawing log (SSO25_MAC_RENDER_DIAG)
+        if: always()
+        # only with -DSSO25_MAC_RENDER_DIAG=ON in the build step above
+        run: log show --last 15m --style compact --predicate 'eventMessage CONTAINS "SSO25DIAG"' | grep -v "SSO25DIAG run" | tail -300
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'au-click-${{ matrix.os }}', path: results }
