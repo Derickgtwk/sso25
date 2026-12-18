@@ -186,6 +186,35 @@ int main (int argc, char** argv)
             if (q.tone != t.tone || q.octShift != t.octShift || q.coil != t.coil) sameAsQuint = false;
         }
         CHECK (sameAsQuint, "Tone Color (2 2/3' tab) plays the same tones as the Quint on every key");
+
+        // Nazard 2 2/3' (true pitch, GAK25H, 2026-12-18): +19 while the bank lasts (to A5), then the coils like the 2'
+        const int A5 = 81 - kBaseMidi, Bb5 = 82 - kBaseMidi, Eb6 = 87 - kBaseMidi, E6 = 88 - kBaseMidi, A6 = 93 - kBaseMidi, Bb6 = 94 - kBaseMidi, C7 = 96 - kBaseMidi;
+        bool nazardDirect = true;
+        for (int k = 0; k <= A5; ++k) { const auto m = mapFootage (k, FNazard); if (m.tone != k + 19 || m.coil != NoCoil || m.octShift != 0) nazardDirect = false; }
+        CHECK (nazardDirect, "Nazard: keys C2..A5 sound tone key + 19 (true 2 2/3'), no foldback");
+        bool nazardCoils = true;
+        for (int k = Bb5; k <= A6; ++k)
+        {
+            const auto m = mapFootage (k, FNazard);
+            const Coil want = k <= Eb6 ? Coil3400 : Coil4800;
+            if (m.tone != k + 19 - 12 || m.coil != want || m.octShift != 0) nazardCoils = false;
+        }
+        CHECK (nazardCoils, "Nazard: A#5..D#6 double masters F6..A#6 on 3400, E6..A6 double B6..E7 on 4800 (right octave)");
+        bool nazardRepeat = true;
+        for (int k = Bb6; k <= C7; ++k)
+        {
+            const auto m = mapFootage (k, FNazard);
+            if (m.tone != k + 19 - 24 || m.coil != Coil3400 || m.octShift != -1) nazardRepeat = false;
+        }
+        CHECK (nazardRepeat, "Nazard: A#6..C7 repeat an octave down, back on the 3400 coil");
+        bool coilGroups = true;
+        for (int k = Bb5; k <= C7; ++k)
+        {
+            const int g = fluteGroupOfKey (FNazard, k);
+            const float fc = kFluteGroups[FNazard].g[g].fc;
+            if (fc != (mapFootage (k, FNazard).coil == Coil4800 ? 4800.0f : 3400.0f)) coilGroups = false;
+        }
+        CHECK (coilGroups && fluteGroupOfKey (FNazard, E6) == 7, "Nazard: groups 7-9 (A#5-D#6, E6-A6, A#6-C7) sit on their coil's figure (3400, 4800, 3400)");
     }
 
     // ------------------------------------------------ the doubler really plays the octave
@@ -350,6 +379,27 @@ int main (int argc, char** argv)
         const double both = rmsOf (renderTabs ({ kVoiceQuint, kVoiceToneColor }, A4, 0.5, 0.5), 0.1, 0.5);
         std::printf ("info: Tone Color alone %.5f, Quint %.4f, Quint + Tone Color %.4f\n", tcAlone, quint, both);
         CHECK (tcAlone < 1.0e-4 && both > quint * 1.05, "Tone Color only sounds with Quint on");
+
+        // Nazard 2 2/3': sounds alone, an octave above the Tone Color, at a level close to it
+        {
+            const auto nz = renderTabs ({ kVoiceNazard }, A4, 0.6, 0.6), tc = renderTabs ({ kVoiceQuint, kVoiceToneColor }, A4, 0.6, 0.6);
+            const auto q = renderTabs ({ kVoiceQuint }, A4, 0.6, 0.6);
+            std::vector<float> y (nz.begin() + 4800, nz.end());
+            const double fz = measureFreq (y), want = 440.0 * std::pow (2.0, 19.0 / 12.0);
+            const double nzR = rmsOf (nz, 0.1, 0.6), tcR = std::sqrt (std::max (0.0, std::pow (rmsOf (tc, 0.1, 0.6), 2) - std::pow (rmsOf (q, 0.1, 0.6), 2)));
+            std::printf ("info: Nazard on A4 %.2f Hz (E6 = %.2f), level %.4f; Tone Color's own part about %.4f (%.1f dB)\n", fz, want, nzR, tcR, 20 * std::log10 (nzR / tcR));
+            CHECK (std::fabs (1200 * std::log2 (fz / want)) < 3.0, "Nazard on A4 sounds E6, an octave and a fifth up");
+            CHECK (nzR > 1.0e-3, "Nazard sounds without Quint");
+            const double nzSolo = rmsOf (renderTabs ({ kVoiceNazard, kFamilySolo[FamSwMut] }, A4, 0.5, 0.5), 0.1, 0.5);
+            CHECK (std::fabs (20 * std::log10 (nzSolo / rmsOf (nz, 0.1, 0.5)) - 8.0) < 1.0, "Solo 5 1/3'-2 2/3' raises the Nazard by 8 dB");
+            // a folded key: A#5 through the 3400 coil sounds F7, not F6
+            const auto top = renderTabs ({ kVoiceNazard }, 82 - kBaseMidi, 0.6, 0.6);
+            std::vector<float> t2 (top.begin() + 4800, top.end());
+            auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+                                        for (float v : t2) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
+            std::printf ("info: Nazard on A#5: F6 %.4f, F7 %.4f\n", amp (1396.9), amp (2793.8));
+            CHECK (amp (2793.8) > 2.0 * amp (1396.9), "Nazard on A#5: the 3400 coil gives F7 (true pitch), not F6");
+        }
 
         // String 8' = 8' + 4' collectors: the second harmonic is there (a lone square has none)
         {

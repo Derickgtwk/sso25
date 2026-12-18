@@ -55,7 +55,7 @@ struct FluteGroupSet
     FluteGroup g[kMaxFluteGroups];
 };
 
-// Indexed by Footage: F16, F8, F4, F2, F513, F223.
+// Indexed by Footage: F16, F8, F4, F2, F513, F223, FNazard.
 inline constexpr FluteGroupSet kFluteGroups[kNumFootages] = {
     /* 16' */ { 5, { { 36, 64,  212, 0.50f, 0.83f }, { 65, 70,  212, 0.50f, 0.54f },
                      { 71, 76,  300, 0.50f, 0.54f }, { 77, 82,  425, 0.50f, 0.54f },
@@ -77,6 +77,14 @@ inline constexpr FluteGroupSet kFluteGroups[kNumFootages] = {
                         { 70, 75,  850, 0.50f, 0.54f }, { 76, 81, 1200, 0.50f, 0.54f },
                         { 82, 87, 1700, 0.50f, 0.53f }, { 88, 96, 2400, 0.50f, 0.64f } } },
     /* 2 2/3' */ { 9, { { 36, 51,  425, 0.50f, 0.88f }, { 52, 57,  600, 0.50f, 0.81f },
+                        { 58, 63,  850, 0.50f, 0.81f }, { 64, 69, 1200, 0.50f, 0.81f },
+                        { 70, 75, 1700, 0.50f, 0.82f }, { 76, 81, 2400, 0.50f, 0.82f },
+                        { 82, 87, 3400, 0.50f, 0.81f }, { 88, 93, 4800, 0.50f, 0.81f },
+                        { 94, 96, 3400, 0.50f, 0.83f } } },
+    // Nazard 2 2/3' (true pitch, 2026-12-18): the Tone Color's groups (owner). Its groups 7-9 are the
+    // keys that the doubler coils play, A#5-D#6 on 3400, E6-A6 on 4800, A#6-C7 back on 3400, and their
+    // low-passes sit on the same figures.
+    /* Nazard */ { 9, { { 36, 51,  425, 0.50f, 0.88f }, { 52, 57,  600, 0.50f, 0.81f },
                         { 58, 63,  850, 0.50f, 0.81f }, { 64, 69, 1200, 0.50f, 0.81f },
                         { 70, 75, 1700, 0.50f, 0.82f }, { 76, 81, 2400, 0.50f, 0.82f },
                         { 82, 87, 3400, 0.50f, 0.81f }, { 88, 93, 4800, 0.50f, 0.81f },

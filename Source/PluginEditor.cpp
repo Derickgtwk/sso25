@@ -2156,6 +2156,9 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = "Solo: no tone of its own. Raises the other tabs of its group by 8 dB.";
             else if (id == "sw_tonecolor")
                 t->hint = "Tone Color 2 2/3': sounds only while Quint 5 1/3' is on.";
+            else if (id == kParamNazard)
+                t->hint = "Nazard 2 2/3' (as on the Lowrey GAK25H, not on the Festival): the true 2 2/3', an octave and a fifth "
+                          "above 8'. Sounds on its own; the top keys fold back through the doubler coils like the 2'.";
             else if (id == kParamMarimbaRepeat)
                 t->hint = "Marimba Repeat (as on the Lowrey GAK25H, not on the Festival): the Swell's notes repeat like mallets, "
                           "F F# G and B C C# on the beat, G# A A# and D D# E off it. Speed: the REPEAT fader, or the DAW's tempo "
@@ -2181,6 +2184,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     swell.groups = { group ("16'", kSwellTabs, 0, 4, false, false, false), group ("8'", kSwellTabs, 4, 11, false, false, false),
                      group ("4'", kSwellTabs, 11, 14, false, false, false), group ("2'", kSwellTabs, 14, 16, false, false, false),
                      group ("MUTATIONS", kSwellTabs, 16, kNumSwellTabs, false, false, false) };
+    // Nazard 2 2/3' (an addition, 2026-12-18) next to Tone Color
+    swell.groups.back().tabs.push_back (add (kNazardTab, false, false, false));
     effects.silk = "SPECIAL EFFECTS";
     effects.groups = { group ("SUSTAIN / ATTACK", kEffectTabs, 0, kNumEffectSwitches, false, true, false),
                        group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false) };
@@ -2342,7 +2347,11 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
     yup::StringArray on;
     auto isOn = [this] (const char* id) { return proc.getPlain (id) > 0.5f; };
 
-    if (which == 0) for (auto& t : kSwellTabs) { if (isOn (t.id)) on.add (tabName (t)); }
+    if (which == 0)
+    {
+        for (auto& t : kSwellTabs) { if (isOn (t.id)) on.add (tabName (t)); }
+        if (isOn (kParamNazard)) on.add (tabName (kNazardTab));
+    }
     if (which == 1)
     {
         for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? tabName (t) + " " + t.dn : tabName (t)); }
