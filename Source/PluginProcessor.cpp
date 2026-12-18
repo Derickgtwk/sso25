@@ -553,6 +553,13 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
         applyControls();
     }
     renderTo (numSamples);
+
+    // VU meters: keep the highest peak until the editor takes it (it may miss one block when the
+    // two meet, harmless for a meter)
+    float pu = 0.0f, pl = 0.0f;
+    engine.takeMeterPeaks (pu, pl);
+    if (pu > meterUpper.load (std::memory_order_relaxed)) meterUpper.store (pu, std::memory_order_relaxed);
+    if (pl > meterLower.load (std::memory_order_relaxed)) meterLower.store (pl, std::memory_order_relaxed);
 }
 
 // Bypassed by the host: silent, but the organ keeps following the MIDI, so a key released while

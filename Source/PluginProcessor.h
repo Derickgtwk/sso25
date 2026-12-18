@@ -160,6 +160,9 @@ public:
     void cancelMidiLearn() noexcept               { learnParam = -1; }
     int getMidiLearnParam() const noexcept        { return learnParam.load(); }
     int takeLearnedKey() noexcept                 { return learnedKey.exchange (-1); }
+    // VU meters: the peak of each manual since the editor last asked (linear, 1 = full scale)
+    float takeMeterUpper() noexcept               { return meterUpper.exchange (0.0f); }
+    float takeMeterLower() noexcept               { return meterLower.exchange (0.0f); }
 
     int getMidiMapParam (int key) const noexcept  { const int v = midiMap[(size_t) key].load(); return v < 0 ? -1 : (v & 0xffff); }
     bool isMidiToggle (int key) const noexcept    { const int v = midiMap[(size_t) key].load(); return v >= 0 && (v & kToggleFlag) != 0; }
@@ -229,6 +232,8 @@ private:
     std::array<std::atomic<int>, kMidiKeys> midiMap;
     std::array<yup::uint8, kMidiKeys> lastMidiValue {};
     std::atomic<int> learnParam { -1 }, learnedKey { -1 };
+    std::atomic<float> meterUpper { 0.0f }, meterLower { 0.0f };
+    static_assert (std::atomic<float>::is_always_lock_free, "the meters need lock-free atomics");
     // Parameters moved by a learned control on the audio thread (one bit per parameter index), and
     // on the message thread until when each one's gesture stays open (ms; 0 = none).
     static constexpr int kMaxLearnParams = 128;

@@ -274,6 +274,14 @@ public:
     void setExpression (float e) { expressionTarget = std::clamp (e, 0.0f, 1.0f); }
 
     // Mono render; the caller copies to as many channels as it likes.
+    // The peak of each manual (Swell, Great) since the last call, as heard (after volume tab,
+    // expression shoe and master), and start over. Audio thread.
+    void takeMeterPeaks (float& upper, float& lower) noexcept
+    {
+        upper = meterUpper; lower = meterLower;
+        meterUpper = meterLower = 0.0f;
+    }
+
     void render (float* out, int numSamples) { render (out, numSamples, ownTube); }
 
     // The organ, with the tube stages (Drive, oversampling: tube/TubeAmp.h) at their places
@@ -480,6 +488,13 @@ public:
             swellGain += ((settings.swellVolFull ? 1.0f : 0.6f) * organVol - swellGain) * cSmooth;
             greatGain += ((settings.greatVolFull ? 1.0f : 0.6f) * organVol - greatGain) * cSmooth;
             masterGain += (settings.master - masterGain) * cSmooth;
+            // the VU meters (editor): each manual's peak after its volume tab, the shoe and the
+            // master (the shoe's gain of the sample before); only read here, the sound is untouched
+            {
+                const float m = lastExpressionGain * masterGain;
+                meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain) * m);
+                meterLower = std::max (meterLower, std::fabs (lowerOut * greatGain) * m);
+            }
             if (lineGreat != nullptr)
             {
                 const float ped = linePedal != nullptr ? 0.0f : pedalOut * kLinePedal;
@@ -1029,6 +1044,7 @@ private:
     // last values of the per-sample curves, so that each is worked out only when its input changed
     double lastCents = 0.0, lastPitchMul = 1.0;
     float lastExpression = -1.0f, lastExpressionGain = 0.0f, lastBrillianceGain = -1.0f, lastBrillianceA = 0.0f;
+    float meterUpper = 0.0f, meterLower = 0.0f; // peaks since the last takeMeterPeaks()
 
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;
     float cVibReturn = 0, cOscStop = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cGlideSoft = 0, cPedAtk = 0, cPedRel = 0;

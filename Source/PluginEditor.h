@@ -169,6 +169,21 @@ private:
         LowreyAudioProcessorEditor& owner;
     };
 
+    // A LED VU meter of one manual (0 Swell / upper, 1 Great / lower), lit like a 1980s display.
+    struct VuMeter : public yup::Component
+    {
+        VuMeter (LowreyAudioProcessorEditor& e, int w) : owner (e), which (w) {}
+        void paint (yup::Graphics& g) override { owner.paintVu (g, *this); }
+        void mouseEnter (const yup::MouseEvent&) override { if (onHover) onHover (true); }
+        void mouseExit (const yup::MouseEvent&) override  { if (onHover) onHover (false); }
+        LowreyAudioProcessorEditor& owner;
+        const int which;
+        float levelDb = -120.0f, peakDb = -120.0f;   // the bar (fast up, slow down) and the held peak
+        double peakUntil = 0.0;
+        int lit = 0, peakSeg = -1;                    // what was drawn last
+        std::function<void (bool)> onHover;
+    };
+
     struct Bubble : public yup::Component
     {
         yup::String textToShow;
@@ -216,6 +231,8 @@ private:
     void timerCallback() override;
     void paintBackground (yup::Graphics&);
     void paintDisplay (yup::Graphics&);
+    void paintVu (yup::Graphics&, const VuMeter&);
+    void updateVu (VuMeter&, float peak, double now, float dt);
     void buildTabs();
     void layout();
     float groupWidth (const Group& g) const;
@@ -242,6 +259,7 @@ private:
     Surface surface;
     Background background { *this };
     Display display { *this };
+    VuMeter vuUpper { *this, 0 }, vuLower { *this, 1 };
     Bubble bubble;
     bool texturesShown = false;
     int testScaleTicks = -1;   // tests only: SSO25_TEST_SCALE makes the window change its size like the Size menu
