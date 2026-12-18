@@ -245,6 +245,13 @@ private:
     };
     MenuClickGuard menuGuard { *this };
     double menuClosedAt = -1.0e9; // when a menu last closed without a choice (ms, hi-res counter)
+    // A press outside every window of ours (the host, another app, the title bar) never reaches
+    // us as an event, so the menu would stay open: the timer watches the mouse buttons instead.
+    double ownPressAt = -1.0e9;    // when one of our windows last got a press (ms, hi-res counter)
+    double buttonsUpAt = -1.0e9;   // the last time the timer saw every mouse button up
+    double pressSeenAt = -1.0;     // the timer saw a button go down while a menu was open
+    double upBeforePress = -1.0e9; // buttonsUpAt just before that press
+    void dismissMenuOnForeignPress (double nowMs);
     bool isMenuShowing();
     bool isInMenu (yup::Component& root, yup::Point<float> position);
 
