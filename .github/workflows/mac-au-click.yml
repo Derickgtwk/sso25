@@ -38,7 +38,7 @@ jobs:
           sw_vers; uname -m
           r=results/${{ matrix.os }}; mkdir -p $r
           clang++ -fobjc-arc -std=c++17 tests/mac_au_gui_click.mm -framework Cocoa -framework AudioToolbox -framework CoreAudioKit -o auclick
-          perl -e 'alarm 300; exec @ARGV' ./auclick $r 2>&1 | tee $r/log.txt
+          SSO25_PRESENT_REPEATS=3 perl -e 'alarm 1200; exec @ARGV' ./auclick $r 2>&1 | tee $r/log.txt
           echo; cat $r/results.txt
           ! grep -q " FAIL " $r/results.txt
       - name: Panel drawing log (SSO25_MAC_RENDER_DIAG)

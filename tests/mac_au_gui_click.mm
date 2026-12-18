@@ -468,16 +468,21 @@ int main (int argc, char** argv)
             if (FILE* f = fopen ("/tmp/sso25_present_mode", "w")) { fprintf (f, "%d\n", mode); fclose (f); }
         };
         setPresentMode (0);
+        // each way several times: whether the panel reaches the screen out of process varies from run to run
+        const char* repeatsText = getenv ("SSO25_PRESENT_REPEATS");
+        const int presentRepeats = repeatsText != nullptr ? std::max (1, atoi (repeatsText)) : 1;
         for (bool outOfProcess : { false, true })
         for (const char* variant : { "window", "logic" })
         for (int presentMode : { 0, 1, 2, 3 })
+        for (int repeat = 0; repeat < (outOfProcess ? presentRepeats : 1); ++repeat)
         {
-            if (presentMode != 0 && ! (outOfProcess && std::string (variant) == "logic")) continue;
+            if (presentMode != 0 && ! outOfProcess) continue;
             setPresentMode (presentMode);
-            countsAsResult = (! outOfProcess || outOfProcessCounts) && presentMode == 0;
+            countsAsResult = (! outOfProcess || outOfProcessCounts) && presentMode == 0 && repeat == 0;
             // a new instance for each window, as a host opening a plugin
             const std::string prefix = std::string (outOfProcess ? "out-of-process-" : "auaudiounit-")
-                                     + (presentMode != 0 ? "present" + std::to_string (presentMode) + "-" : "");
+                                     + (presentMode != 0 ? "present" + std::to_string (presentMode) + "-" : "")
+                                     + (repeat != 0 ? "again" + std::to_string (repeat) + "-" : "");
             __block AUAudioUnit* unit = nil;
             __block NSError* error = nil;
             __block bool done = false;
