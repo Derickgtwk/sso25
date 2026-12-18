@@ -1,8 +1,10 @@
-# SSO-25: Mac panel drawing diagnostics, off by default (-DSSO25_MAC_RENDER_DIAG=ON, used by
+# SSO-25: Mac panel drawing diagnostics, off by default (-DSSO25_MAC_RENDER_DIAG=ON, e.g. in the build of
 # .github/workflows/mac-au-click.yml). Report after 0.8.4: in Logic the clicks on the panel reach
-# the plugin (the sound changes) but the panel on screen does not change. Once a second the panel's
+# the plugin (the sound changes) but the panel on screen does not change. They found the cause
+# (cmake/sso25_remote_layer.cmake). Once a second the panel's
 # render thread writes to the system log how many frames it drew and how the window stands
-# (visible, occluded, on screen); the Metal context says when the layer handed out no drawable and
+# (visible, occluded, on screen, its layer); the Metal context says when the layer handed out no
+# drawable and
 # how long it waited for one. Read in the job with
 #   log show --last 10m --predicate 'eventMessage CONTAINS "SSO25DIAG"'
 option (SSO25_MAC_RENDER_DIAG "Mac: log panel drawing to the system log (diagnostics)" OFF)
