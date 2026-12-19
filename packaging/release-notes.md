@@ -105,15 +105,16 @@ values are estimates. With the rocker on Mute, the sound is exactly as before.
   or click the title bar, to go back. The split point is saved with the keyboard layout in presets
   (a preset saved before it splits at C4), and notes held while it moves are released.
 
-## 32 new factory presets
+## 33 new factory presets
 
 Three new folders in BROWSE, after the existing ones (no older preset changes its number, so
 projects and MIDI Program Change still pick the same sounds):
 
-- **Rock Classics** (7): records known to have a Lowrey on them. "Baba O'Riley" is the author's own
+- **Rock Classics** (8): records known to have a Lowrey on them. "Baba O'Riley" is the author's own
   registration with the Marimba Repeat (a reading of the sound, not a documented setting), plus
   "Fooled Again Pulse", "Chest Fever" and "The Shape I'm In" (Garth Hudson's whole-tone glide),
-  "Before the Flood Strings", "Mr. Kite Fairground" and "Why Can't We Live Together". The names
+  "Before the Flood Strings", "Mr. Kite Fairground", "Why Can't We Live Together" and "Moon In June"
+  (also the author's own registration). The names
   point to a sound; the registrations are interpretations on the SSO-25's tabs.
 - **New Voices** (13): one preset per new feature: Kinura, Nazard, Golden Harp (hold a chord on the
   Great and press HARP), the Brass Symphonizer presets, Wow Wow, the String Symphonizer, the
@@ -212,7 +213,7 @@ audio output and MIDI keyboard in Settings).
 - Pedals with Bourdon and String Bass.
 - A Marimba Repeat, a true Nazard 2 2/3', a Kinura 8' and the Golden Harp, from a later Lowrey (the GAK25H).
 - A built-in Leslie (slow, stop, fast) with a choice of speakers, and a tube amplifier with Drive.
-- 107 factory presets, many from the registration books of the era, plus your own presets.
+- 108 factory presets, many from the registration books of the era, plus your own presets.
 - MIDI Learn with a right click, and a resizable panel.
 
 ## System requirements
