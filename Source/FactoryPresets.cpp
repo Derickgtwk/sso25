@@ -543,6 +543,20 @@ void LowreyAudioProcessor::loadFactoryPresets()
     make ("Kinura Buzz Lead", synth,     // Kinura, Trumpet and Nazard, bright and nasal, cuts through guitars
           { { "sw_kinura8", 1 }, { "sw_trumpet8", 1 }, { "sw_nazard223", 1 }, { "sw_solo8", 1 }, { "brilliance_full", 1 },
             { "glide_whole", 1 }, { "gr_cornet8", 1 } });
+    // The owner's own registration (2026-12-19, the owner's .fxp "Moon In June", copied value for value: every
+    // value that is not the default, the inert ones too; the split point and MIDI layout are left out, as in
+    // every factory preset). In "Rock Classics" but last of all, so no older preset changes its number. Mike
+    // Ratledge of Soft Machine played Lowrey organs (Wikipedia, "Lowrey organ"); nothing here says how he set
+    // his organ on the record. Leslie Internal, Slow, on the Radio/PA 50s speaker; tubes 12AX7/7591 (the default).
+    make ("Moon In June", rock,
+          { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "sw_nazard223", 1 },
+            { "gr_accomp8", 2 }, { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "aoc_full", 1 },
+            { "swell_vol_full", 1 }, { "organ_vol_solo", 1 }, { kParamPedLevel, 1 },
+            { "repeat_speed", 7.15525484085083f }, { "repeat_note", 4 },
+            { "harp_speed", 0.4055471122264862f }, { "brass_trem_depth", 0.3955811858177185f },
+            { "str_animation", 1 }, { "str_chorus", 0 }, { "str_volume", 1 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow },
+            { kPresetSpeaker, (float) lowrey::leslie::Speakers::RadioPA50s } });
     jassert (n == kNumFactoryPresets);
 }
 
