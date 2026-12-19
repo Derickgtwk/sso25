@@ -324,6 +324,7 @@ private:
     Piston brassLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
                            { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader, chorusSpeedFader;
+    yup::Rectangle<float> brassWindows[3];   // the black windows cut in the brass plate
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;

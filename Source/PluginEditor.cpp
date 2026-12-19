@@ -770,42 +770,64 @@ void Piston::paintRound (yup::Graphics& g)
 
 // The glide switch as a chrome toe stud set in the wood (on the organ it is a switch the foot
 // presses): a polished, slightly domed stud in a dark collar, lower and dimmer while held.
-// A square lit push button of the Brass Symphonizer (GAK25H panel): a coloured translucent cap in a
-// bright metal bezel; lit, the lamp behind it makes it glow and bleed light around the bezel.
+// A square lit push button of the Brass Symphonizer (after the GAK25H panel photo): a thick bright
+// metal bezel with a chamfer, a translucent coloured cap that keeps its colour unlit and, lit, glows
+// from a lamp behind it (brighter centre, light spilling round the bezel).
 void Piston::paintLamp (yup::Graphics& g)
 {
     lastLatched = isLatched && isLatched();
     const bool lit = lastLatched || (down && ! isLatched);
-    const auto b = getLocalBounds().reduced (3.0f);
+    const auto bez = getLocalBounds().reduced (3.0f);
 
-    if (lit)   // the glow around it
-    {
-        for (int i = 3; i >= 1; --i)
+    if (lit)   // light spilling round the bezel
+        for (int i = 4; i >= 1; --i)
         {
-            g.setFillColor (lampColor.withAlpha (0.09f));
-            g.fillRoundedRect (b.enlarged ((float) i * 1.6f), 4.0f + (float) i);
+            g.setFillColor (lampColor.withAlpha (0.10f));
+            g.fillRoundedRect (bez.enlarged ((float) i * 1.7f), 3.0f + (float) i);
+        }
+    // the bezel: a dark seat, then the chamfered frame lit from above
+    g.setFillColor (yup::Color (0xff1a1816));
+    g.fillRoundedRect (bez.enlarged (0.8f), 2.6f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xfff4f2ee), bez.getY(), yup::Color (0xff8e8a84), bez.getBottom()));
+    g.fillRoundedRect (bez, 2.2f);
+    const auto inner = bez.reduced (2.6f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff6f6b65), inner.getY(), yup::Color (0xffdedbd5), inner.getBottom()));
+    g.fillRoundedRect (inner.enlarged (1.0f), 1.8f);   // the chamfer, darker at the top inside edge
+    g.setFillColor (yup::Color (0xff0e0d0c));
+    g.fillRoundedRect (inner, 1.4f);
+
+    const auto cap = (down ? skin::moved (inner, 0.0f, 0.7f) : inner).reduced (0.9f);
+    auto shade = [this] (float toWhite, float toBlack)
+    {
+        auto c = skin::mix (lampColor, yup::Colors::white, toWhite);
+        return skin::mix (c, yup::Colors::black, toBlack);
+    };
+    if (lit)
+    {
+        g.setFillColorGradient (skin::vgrad (shade (0.12f, 0.0f), cap.getY(), shade (0.0f, 0.05f), cap.getBottom()));
+        g.fillRoundedRect (cap, 1.2f);
+        // the lamp behind: a soft, hotter centre in the cap's own colour
+        for (int i = 0; i < 4; ++i)
+        {
+            const float f = 0.14f + 0.08f * (float) i;
+            g.setFillColor (skin::mix (lampColor, yup::Colors::white, 0.35f + 0.1f * (float) i).withAlpha (0.18f));
+            g.fillRoundedRect (cap.reduced (cap.getWidth() * f, cap.getHeight() * f), 3.0f);
         }
     }
-    // bezel: bright metal, lit from above
-    const auto bez = b.enlarged (1.8f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xffe9e7e1), bez.getY(), yup::Color (0xff6d6a64), bez.getBottom()));
-    g.fillRoundedRect (bez, 3.2f);
-    g.setFillColor (yup::Color (0xff141210));
-    g.fillRoundedRect (b, 2.4f);
-
-    const auto cap = (down ? skin::moved (b, 0.0f, 0.8f) : b).reduced (1.2f);
-    const yup::Color top = lit ? skin::mix (lampColor, yup::Colors::white, 0.45f) : skin::mix (lampColor, yup::Colors::black, 0.42f);
-    const yup::Color bottom = lit ? lampColor : skin::mix (lampColor, yup::Colors::black, 0.62f);
-    g.setFillColorGradient (skin::vgrad (top, cap.getY(), bottom, cap.getBottom()));
-    g.fillRoundedRect (cap, 2.0f);
-    if (lit)   // the bulb's hot spot through the cap
+    else
     {
-        g.setFillColor (yup::Colors::white.withAlpha (0.35f));
-        g.fillEllipse (cap.reduced (cap.getWidth() * 0.28f, cap.getHeight() * 0.3f));
+        // unlit the plastic still shows its colour, deeper towards the bottom
+        g.setFillColorGradient (skin::vgrad (shade (0.08f, 0.22f), cap.getY(), shade (0.0f, 0.52f), cap.getBottom()));
+        g.fillRoundedRect (cap, 1.2f);
     }
-    // a glossy reflection on the upper half of the cap
-    g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.22f : 0.12f));
-    g.fillRoundedRect (cap.withHeight (cap.getHeight() * 0.42f).reduced (1.0f, 0.6f), 1.6f);
+    // the cap's moulded rim: a light top edge and a dark lower one
+    g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.45f : 0.28f));
+    g.fillRect (R (cap.getX() + 1.0f, cap.getY(), cap.getWidth() - 2.0f, 0.9f));
+    g.setFillColor (yup::Colors::black.withAlpha (0.25f));
+    g.fillRect (R (cap.getX() + 1.0f, cap.getBottom() - 0.9f, cap.getWidth() - 2.0f, 0.9f));
+    // gloss on the upper half
+    g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.18f : 0.10f));
+    g.fillRoundedRect (R (cap.getX() + 1.5f, cap.getY() + 1.2f, cap.getWidth() - 3.0f, cap.getHeight() * 0.36f), 1.0f);
 }
 
 void Piston::paintStud (yup::Graphics& g)
@@ -2570,21 +2592,26 @@ void LowreyAudioProcessorEditor::layout()
     const float left = panelUpper.getX() + panelPadX;
     brassPlate = { left, brandArea.getBottom(), inner, plateH };
     {
-        // levers left (Golden Harp Speed, Tremolo Speed, Tremolo Intensity), the six lit buttons, Brass Volume
-        const float leverW = 120.0f, gap = 10.0f, ly = brassPlate.getY() + 17.0f;
-        float x = brassPlate.getX() + 14.0f;
+        // the GAK panel: the plate's name top left; a black window with Golden Harp Speed, Tremolo Speed and
+        // Tremolo Intensity; the six lit buttons on the bare aluminium; a black window with the volume;
+        // the chorus speed (an addition) in a window of its own at the right end
+        const float leverW = 120.0f, gap = 12.0f, ly = brassPlate.getY() + 21.0f;
+        float x = brassPlate.getX() + 20.0f;
         for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader })
         {
-            f->setBounds ({ x, ly, leverW, 34.0f });
-            x += leverW + gap;
+            const float w = f == &harpSpeedFader ? 142.0f : leverW;   // its name is the longest
+            f->setBounds ({ x, ly, w, 34.0f });
+            x += w + gap;
         }
-        x += 10.0f;
-        const float lampW = 30.0f, lampGap = 13.0f, lampY = brassPlate.getY() + 23.0f;
-        for (auto& b : brassLamps) { b.setBounds ({ x, lampY, lampW, 22.0f }); x += lampW + lampGap; }
-        x += 10.0f - lampGap;
-        brassVolumeFader.setBounds ({ x, ly, leverW, 34.0f });
-        // the chorus speed (not brass: past the plate's name, after a rule) at the right end
-        chorusSpeedFader.setBounds ({ brassPlate.getRight() - 14.0f - leverW, ly, leverW, 34.0f });
+        brassWindows[0] = R (brassPlate.getX() + 8.0f, brassPlate.getY() + 17.0f, x - gap + 12.0f - brassPlate.getX() - 8.0f, plateH - 24.0f);
+        x = brassWindows[0].getRight() + 18.0f;
+        const float lampW = 30.0f, lampH = 26.0f, lampGap = 14.0f, lampY = brassPlate.getY() + 21.0f;
+        for (auto& b : brassLamps) { b.setBounds ({ x, lampY, lampW, lampH }); x += lampW + lampGap; }
+        x += 18.0f - lampGap;
+        brassVolumeFader.setBounds ({ x + 12.0f, ly, leverW, 34.0f });
+        brassWindows[1] = R (x, brassPlate.getY() + 8.0f, leverW + 24.0f, plateH - 15.0f);
+        chorusSpeedFader.setBounds ({ brassPlate.getRight() - 20.0f - leverW, ly, leverW, 34.0f });
+        brassWindows[2] = R (chorusSpeedFader.getX() - 12.0f, brassPlate.getY() + 8.0f, leverW + 24.0f, plateH - 15.0f);
     }
     float y = brassPlate.getBottom() + panelPadTop;
     place (swell, { left, y, inner, rowH }, false, false);
@@ -2662,23 +2689,55 @@ void LowreyAudioProcessorEditor::layout()
 
 // ------------------------------------------------------------------------------- display
 
-// The Brass Symphonizer plate (after the GAK25H's panel): a brushed aluminium frame round a black
-// band, the brackets naming the combinations above the buttons, the names under them.
+// The Brass Symphonizer plate, after the GAK25H panel photo: brushed aluminium edged with a fine black
+// line, black windows cut in it for the levers (white lettering), the lit buttons on the bare metal
+// with their names and the combination brackets printed in black.
 void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
 {
-    const auto plate = brassPlate.reduced (0.0f, 3.0f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xffd9d6cf), plate.getY(), yup::Color (0xff8d8a83), plate.getBottom()));
-    g.fillRoundedRect (plate, 3.0f);
-    for (float yy = plate.getY() + 1.0f; yy < plate.getBottom(); yy += 2.0f)   // brushing
+    const auto plate = brassPlate.reduced (0.0f, 2.0f);
+    // the aluminium: bright, cool, lit from above, brushed along its length
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xffe6e4df), 0.0f, plate.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffcfccc6), 0.0f, plate.getY() + plate.getHeight() * 0.45f, 0.45f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffb3b0a9), 0.0f, plate.getBottom(), 1.0f) }));
+    g.fillRect (plate);
+    for (float yy = plate.getY() + 0.5f; yy < plate.getBottom(); yy += 1.0f)
     {
-        g.setFillColor (yup::Colors::white.withAlpha (((int) yy % 3) == 0 ? 0.06f : 0.025f));
-        g.fillRect (R (plate.getX() + 2.0f, yy, plate.getWidth() - 4.0f, 0.6f));
+        const int k = (int) (yy * 7.31f) % 5;
+        g.setFillColor ((k < 2 ? yup::Colors::white : yup::Colors::black).withAlpha (k < 2 ? 0.07f : 0.035f));
+        g.fillRect (R (plate.getX(), yy, plate.getWidth(), 0.45f));
     }
-    const auto band = plate.reduced (4.0f, 4.0f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff1d1b19), band.getY(), yup::Color (0xff0b0a09), band.getBottom()));
-    g.fillRoundedRect (band, 2.0f);
+    // a bright top edge, a shadowed bottom one, and the fine black line printed inside the edge
+    g.setFillColor (yup::Colors::white.withAlpha (0.55f));
+    g.fillRect (plate.withHeight (1.0f));
+    g.setFillColor (yup::Colors::black.withAlpha (0.45f));
+    g.fillRect (R (plate.getX(), plate.getBottom() - 1.0f, plate.getWidth(), 1.0f));
+    {
+        const auto line = plate.reduced (3.5f, 3.5f);
+        g.setFillColor (yup::Color (0xff1b1a18));
+        g.fillRect (line.withHeight (0.9f));
+        g.fillRect (R (line.getX(), line.getBottom() - 0.9f, line.getWidth(), 0.9f));
+        g.fillRect (line.withWidth (0.9f));
+        g.fillRect (R (line.getRight() - 0.9f, line.getY(), 0.9f, line.getHeight()));
+    }
+    // the black windows
+    for (const auto& w : brassWindows)
+    {
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xff191816), w.getY(), yup::Color (0xff0c0b0a), w.getBottom()));
+        g.fillRect (w);
+        g.setFillColor (yup::Colors::black.withAlpha (0.5f));
+        g.fillRect (w.withHeight (0.8f));
+    }
 
-    const auto silk = sc::silk;
+    const yup::Color ink (0xff1c1b19);
+    // the plate's name, black italic on the metal above the first window
+    {
+        auto saved = g.saveState();
+        const R t (brassWindows[0].getX() + 6.0f, plate.getY() + 3.5f, 200.0f, 12.0f);
+        g.addTransform (yup::AffineTransform::shearing (-0.2f, 0.0f).translated (0.2f * t.getCenterY(), 0.0f));
+        g.setFillColor (ink);
+        skin::text (g, "Brass Symphonizer", skin::serif (11.5f), t, yup::Justification::centerLeft, 0.02f, 1.0f);
+    }
     auto centre = [this] (int i) { return brassLamps[i].getBounds().getCenterX(); };
     // brackets: SAXOPHONE (Flugel..Krumet) above, TUBA (Flugel..Cornet) and TRUMPET (Cornet..Post) below it
     auto bracket = [&] (int a, int b, float y, const char* name)
@@ -2686,7 +2745,7 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         const float x0 = centre (a), x1 = centre (b);
         const auto f = skin::sans (6.6f);
         const float tw = skin::textWidth (name, f, 0.12f) + 6.0f, mid = (x0 + x1) * 0.5f;
-        g.setFillColor (silk.withAlpha (0.85f));
+        g.setFillColor (ink);
         g.fillRect (R (x0, y, 0.9f, 3.0f));
         g.fillRect (R (x1 - 0.9f, y, 0.9f, 3.0f));
         g.fillRect (R (x0, y, mid - tw * 0.5f - x0, 0.9f));
@@ -2694,27 +2753,19 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         skin::text (g, name, f, R (mid - tw * 0.5f, y - 3.6f, tw, 7.0f), yup::Justification::center, 0.12f, 1.0f);
     };
     const float by = brassLamps[0].getY();
-    bracket (1, 3, by - 11.0f, "SAXOPHONE");
+    bracket (1, 3, by - 11.5f, "SAXOPHONE");
     bracket (1, 2, by - 4.5f, "TUBA");
     bracket (2, 4, by - 4.5f, "TRUMPET");
     static const char* names[6][2] = { { "CANCEL", "UPPER" }, { "FLUGEL", "HORN" }, { "CORNET", "" },
                                        { "KRUMET", "HORN" }, { "POST", "HORN" }, { "CANCEL", "PRESET" } };
-    g.setFillColor (silk);
+    g.setFillColor (ink);
     for (int i = 0; i < 6; ++i)
     {
         const auto bb = brassLamps[i].getBounds();
-        const R l1 (bb.getCenterX() - 24.0f, bb.getBottom() + 0.5f, 48.0f, 7.0f);
-        skin::text (g, names[i][0], skin::sans (6.4f), l1, yup::Justification::center, 0.1f, 1.0f);
-        if (*names[i][1] != 0) skin::text (g, names[i][1], skin::sans (6.4f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
+        const R l1 (bb.getCenterX() - 24.0f, bb.getBottom() - 0.5f, 48.0f, 7.0f);
+        skin::text (g, names[i][0], skin::sans (6.2f), l1, yup::Justification::center, 0.1f, 1.0f);
+        if (*names[i][1] != 0) skin::text (g, names[i][1], skin::sans (6.2f), l1.translated (0.0f, 6.2f), yup::Justification::center, 0.1f, 1.0f);
     }
-    // the plate's name, in the room after the volume lever
-    const float ruleX = chorusSpeedFader.getX() - 12.0f;
-    const R title (brassVolumeFader.getRight() + 14.0f, band.getY(), ruleX - brassVolumeFader.getRight() - 20.0f, band.getHeight());
-    g.setFillColor (silk.withAlpha (0.92f));
-    skin::text (g, "Brass Symphonizer", skin::serif (15.0f), title, yup::Justification::centerLeft, 0.02f, 0.8f);
-    // a rule parts the brass from the chorus speed
-    g.setFillColor (yup::Color (0xff5a5650));
-    g.fillRect (R (ruleX, band.getY() + 6.0f, 1.0f, band.getHeight() - 12.0f));
 }
 
 yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
