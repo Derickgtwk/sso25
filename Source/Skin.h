@@ -19,6 +19,13 @@ yup::Font serif (float height);   // the key slip's lettering
 // SSO-25's own Liberation fonts.
 void useOwnFontsWhereThemeHasNone();
 
+// The menus (right-click, BROWSE, SIZE) and the Standalone's own bar and windows in the console's
+// colours (owner, 2026-12-19): warm black, ivory letters, bordeaux for the item under the mouse,
+// brass section headings. A menu item whose text starts with kMenuHeading is drawn as a heading.
+void useOrganLook();
+inline const char* const kMenuHeading = "\xee\x80\x80";   // U+E000, never printed
+inline const char* const kMenuNote    = "\xee\x80\x81";   // U+E001: a small explanatory line
+
 namespace colours
 {
 inline const yup::Color panelTop (0xff181716), panelBottom (0xff0b0a0a);

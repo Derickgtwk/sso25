@@ -229,6 +229,7 @@ private:
         int* nextId = nullptr;
         void item (const yup::String& text, bool enabled, bool ticked, std::function<void()> fn);
         void header (const yup::String& text);
+        void note (const yup::String& text);   // a small explanatory line
         void separator() { menu->addSeparator(); }
         Menu sub();
         void addSub (const yup::String& text, Menu& m, bool enabled = true) { menu->addSubMenu (text, m.menu, enabled); }

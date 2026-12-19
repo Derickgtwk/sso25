@@ -1331,9 +1331,16 @@ void LowreyAudioProcessorEditor::Menu::item (const yup::String& text, bool enabl
     if (fn) (*actions)[id] = std::move (fn);
 }
 
+void LowreyAudioProcessorEditor::Menu::note (const yup::String& text)
+{
+    menu->addItem (yup::String::fromUTF8 (skin::kMenuNote) + text, (*nextId)++, false, false);
+}
+
 void LowreyAudioProcessorEditor::Menu::header (const yup::String& text)
 {
-    menu->addItem (text, (*nextId)++, false, false);
+    // a new section below the last one (not after a separator already there)
+    if (menu->begin() != menu->end() && ! (*std::prev (menu->end()))->isSeparator()) menu->addSeparator();
+    menu->addItem (yup::String::fromUTF8 (skin::kMenuHeading) + text, (*nextId)++, false, false);
 }
 
 LowreyAudioProcessorEditor::Menu LowreyAudioProcessorEditor::Menu::sub()
@@ -1474,6 +1481,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
 {
     lowrey::diagLog ("plugin window: opening");
     skin::useOwnFontsWhereThemeHasNone();
+    skin::useOrganLook();
     yup::Desktop::getInstance()->addInputFilter (&menuGuard);
     setOpaque (true);
     setWantsKeyboardFocus (true);
@@ -1776,7 +1784,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
 
     const int layoutChoice = yup::roundToInt (proc.getPlain (kParamMidiLayout));
     auto layoutMenu = m.sub();
-    layoutMenu.header ("Saved in presets (one without it leaves it as it is)");
+    layoutMenu.note ("Saved in presets (one without it leaves it as it is)");
     layoutMenu.item ("Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", true, layoutChoice == 0, [this] { proc.setPlain (kParamMidiLayout, 0.0f); });
     layoutMenu.item ("One channel, split at " + LowreyAudioProcessor::midiNoteName (proc.splitNote()) + " (pedal below C2)", true, layoutChoice == 1, [this] { proc.setPlain (kParamMidiLayout, 1.0f); });
     m.addSub ("Keyboard layout", layoutMenu);
@@ -1786,7 +1794,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
 
     const auto keys = proc.getMidiKeys();
     auto maps = m.sub();
-    maps.header ("Click one to forget it");
+    maps.note ("Click one to forget it");
     for (int key : keys)
         if (auto* prm = proc.paramAt (proc.getMidiMapParam (key)))
             maps.item (LowreyAudioProcessor::midiKeyName (key) + "  >  " + prm->getName() + (proc.isMidiToggle (key) ? "  (toggle)" : ""),
@@ -1795,7 +1803,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     m.item ("Forget all learned controls", ! keys.empty(), false, [this] { proc.clearMidiMap(); showLcdMessage ("MIDI - all learned controls forgotten", 3000); });
 
     m.separator();
-    m.header ("Right-click a tab or a control to learn a MIDI CC or note for it");
+    m.note ("Right-click a tab or a control to learn a MIDI CC or note for it");
 
     // Oversampling of the tube stages (owner, 2026-12-08: a choice, only in this menu). The CPU
     // figures are the tube stages alone, measured on one core at 48 kHz (2026-12-08); the whole
@@ -1804,8 +1812,8 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     m.header ("Sound");
     const int os = proc.getAmpOversampling();
     auto osMenu = m.sub();
-    osMenu.header ("Less aliasing in Drive, more CPU");
-    osMenu.header ("Your setting: every project on this computer, not in presets");
+    osMenu.note ("Less aliasing in Drive, more CPU");
+    osMenu.note ("Your setting: every project on this computer, not in presets");
     struct Choice { int f; const char* label; };
     for (auto c : { Choice { 1, "Off (default, ~0.2% CPU, rough highs)" }, Choice { 2, "2x (~0.7% CPU)" }, Choice { 4, "4x (~1.3% CPU)" },
                     Choice { 8, "8x (~2.2% CPU)" }, Choice { 16, "16x (~4.5% CPU)" } })
@@ -1825,7 +1833,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         { "KT88", "big: about 3.5 dB more headroom" } };
     const int pre = proc.getPreampTube(), pow = proc.getPowerTube();
     auto preMenu = m.sub();
-    preMenu.header ("Saved in presets");
+    preMenu.note ("Saved in presets");
     for (int i = 0; i < TubeAmp::numPreampTubes(); ++i)
     {
         yup::String label (TubeAmp::preampTubeName (i));
@@ -1834,7 +1842,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     }
     m.addSub (yup::String ("Pre-amp tube: ") + TubeAmp::preampTubeName (pre), preMenu);
     auto powMenu = m.sub();
-    powMenu.header ("Saved in presets");
+    powMenu.note ("Saved in presets");
     for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)
     {
         yup::String label (TubeAmp::powerTubeName (i));
@@ -1848,10 +1856,10 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     using lowrey::leslie::Speakers;
     const int spk = proc.getLeslieSpeaker();
     auto spkMenu = m.sub();
-    spkMenu.header ("Leslie Internal only. Saved in presets");
+    spkMenu.note ("Leslie Internal only. Saved in presets");
     spkMenu.item ("Jensen legacy  (the speaker before 0.8.4)", true, spk == Speakers::Festival, [this] { proc.setLeslieSpeaker (Speakers::Festival); });
     // more 8" drivers (owner, 2026-12-12): only the cone changes, the drum stays
-    spkMenu.header ("Other 8\" speakers (only the cone changes; \"ideal\" = a type, not a product):");
+    spkMenu.note ("Other 8\" speakers (only the cone changes; \"ideal\" = a type, not a product):");
     for (int v = Speakers::JensenIdeal; v < Speakers::kNumVoicings; ++v)
     {
         const auto* d = Speakers::driver (v);
@@ -2026,7 +2034,7 @@ void LowreyAudioProcessorEditor::showPresetMenu (bool fromButton)
         }
     }
     for (auto& [name, sub] : folders) m.addSub (name, sub);
-    if (! anyUser) { m.header ("USER"); m.header ("(none yet: SAVE makes one)"); }
+    if (! anyUser) { m.header ("USER"); m.note ("(none yet: SAVE makes one)"); }
 
     m.separator();
     const bool isUser = proc.getPresetFile().existsAsFile();

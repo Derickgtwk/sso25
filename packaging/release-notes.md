@@ -57,6 +57,14 @@ fixes. Projects and presets saved with earlier versions open with the settings t
   or click the title bar, to go back. The split point is saved with the keyboard layout in presets
   (a preset saved before it splits at C4), and notes held while it moves are released.
 
+## Menus and Standalone windows in the console's colours
+
+- **The right-click, BROWSE and SIZE menus** are now warm black with ivory letters, the item under
+  the mouse in bordeaux, brass section headings with a hairline, and small notes in a dimmer type.
+- **The Standalone app's bar, Settings window and Organ outputs card** use the same colours: raised
+  buttons with a brass edge, sunken choice boxes, and the outputs card as tall as the settings
+  beside it.
+
 ## Fewer, three-position rockers
 
 - **Five pairs of tabs are now one rocker each, with three positions** (click its top, middle or

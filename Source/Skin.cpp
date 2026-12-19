@@ -1,5 +1,6 @@
 #include "Skin.h"
 #include "BinaryData.h"
+#include <yup_gui_widgets/yup_gui_widgets.h>
 #include <cmath>
 #include <map>
 
@@ -217,6 +218,246 @@ void useOwnFontsWhereThemeHasNone()
         theme->setDefaultFont (typefaces().regular.withHeight (heightOf (theme->getDefaultFont())));
     if (theme->getDefaultMonospaceFont().isEmpty() && ! typefaces().mono.isEmpty())
         theme->setDefaultMonospaceFont (typefaces().mono.withHeight (heightOf (theme->getDefaultMonospaceFont())));
+}
+
+// ------------------------------------------------------------------ menus and Standalone windows
+
+namespace
+{
+const yup::Color menuTop (0xff2a231c), menuBottom (0xff1b1612), menuEdge (0xff6e5a39), menuHair (0xff3e3226);
+const yup::Color menuInk (0xffefe6d2), menuInkDim (0xff8f8371), menuBrass (0xffc9a660);
+const yup::Color menuHotTop (0xff962c33), menuHotBottom (0xff6e1a22), menuOpen (0xff4a2a24);
+
+void paintOrganMenu (yup::Graphics& g, const yup::ApplicationTheme&, const yup::PopupMenu& p)
+{
+    using R = yup::Rectangle<float>;
+    const auto bounds = p.getLocalBounds();
+    constexpr float radius = 5.0f;
+
+    // the drop shadow, in the margin the menu has around it inside a parent
+    if (const auto paint = p.getPaintBounds(); paint != bounds)
+    {
+        const float room = yup::jmin (bounds.getX() - paint.getX(), bounds.getY() - paint.getY(),
+                                      paint.getRight() - bounds.getRight(), paint.getBottom() - bounds.getBottom());
+        g.setFillColor (yup::Colors::black.withAlpha (0.65f));
+        g.setFeather (room * 0.6f);
+        g.fillRoundedRect (bounds.translated (0.0f, room * 0.3f), radius);
+        g.setFeather (0.0f);
+    }
+
+    // a warm black plate, lit a little from above, with a brass hairline round it
+    g.setFillColorGradient (vgrad (menuTop, bounds.getY(), menuBottom, bounds.getBottom()));
+    g.fillRoundedRect (bounds, radius);
+    g.setFillColorGradient (vgrad (yup::Colors::white.withAlpha (0.06f), bounds.getY(), yup::Colors::white.withAlpha (0.0f), bounds.getY() + 14.0f));
+    g.fillRoundedRect (bounds.reduced (1.0f), radius - 1.0f);
+    g.setStrokeColor (menuEdge.withAlpha (0.85f));
+    g.setStrokeWidth (1.0f);
+    g.strokeRoundedRect (bounds.reduced (0.5f), radius);
+
+    const auto font = sans (13.0f, false);
+    const auto headingFont = sans (10.0f, true);
+    const yup::String headingMark = yup::String::fromUTF8 (kMenuHeading), noteMark = yup::String::fromUTF8 (kMenuNote);
+    int index = -1;
+    for (const auto& item : p)
+    {
+        ++index;
+        const R area = item->area;
+        if (area.isEmpty() || item->isCustomComponent()) continue;
+        g.setOpacity (1.0f);
+
+        if (item->isSeparator())
+        {
+            const float y = std::floor (area.getCenterY()) + 0.5f;
+            g.setStrokeWidth (1.0f);
+            g.setStrokeColor (yup::Colors::black.withAlpha (0.5f));
+            g.strokeLine (area.getX() + 10.0f, y, area.getRight() - 10.0f, y);
+            g.setStrokeColor (menuHair);
+            g.strokeLine (area.getX() + 10.0f, y + 1.0f, area.getRight() - 10.0f, y + 1.0f);
+            continue;
+        }
+
+        const auto textArea = p.getItemTextBounds (index);
+        if (item->text.startsWith (noteMark))
+        {
+            // a short explanation under a heading: smaller, dimmer letters
+            g.setFillColor (menuInkDim);
+            text (g, item->text.substring (noteMark.length()), sans (11.5f, false),
+                  R (area.getX() + 12.0f, area.getY(), area.getWidth() - 24.0f, area.getHeight()), yup::Justification::centerLeft, 0.0f, 0.75f);
+            continue;
+        }
+        if (item->text.startsWith (headingMark))
+        {
+            // a section heading: small brass capitals, a hairline running on to the right edge
+            const auto label = item->text.substring (headingMark.length()).toUpperCase();
+            const R row (area.getX() + 12.0f, area.getY(), area.getWidth() - 24.0f, area.getHeight());
+            g.setFillColor (menuBrass);
+            text (g, label, headingFont, row.withTrimmedTop (2.0f), yup::Justification::centerLeft, 0.12f, 0.6f);
+            const float used = textWidth (label, headingFont, 0.12f) + 8.0f;
+            if (used < row.getWidth() - 6.0f)
+            {
+                g.setStrokeColor (menuBrass.withAlpha (0.25f));
+                g.setStrokeWidth (1.0f);
+                const float y = std::floor (row.getCenterY() + 1.0f) + 0.5f;
+                g.strokeLine (row.getX() + used, y, row.getRight(), y);
+            }
+            continue;
+        }
+
+        const bool open = item->isEnabled && p.isItemShowingSubmenu (index);
+        const bool hot = item->isHovered && item->isEnabled;
+        const R pill = area.reduced (4.0f, 1.0f);
+        if (hot && ! open)
+        {
+            g.setFillColorGradient (vgrad (menuHotTop, pill.getY(), menuHotBottom, pill.getBottom()));
+            g.fillRoundedRect (pill, 3.0f);
+            g.setFillColor (yup::Colors::white.withAlpha (0.10f));
+            g.fillRoundedRect (pill.withHeight (pill.getHeight() * 0.45f), 3.0f);
+        }
+        else if (open)
+        {
+            g.setFillColor (menuOpen);
+            g.fillRoundedRect (pill, 3.0f);
+        }
+
+        const auto ink = ! item->isEnabled ? menuInkDim : (hot ? yup::Color (0xfffff8ea) : item->textColor.value_or (menuInk));
+        g.setFillColor (ink);
+        text (g, item->text, font, textArea, yup::Justification::centerLeft, 0.0f, 0.8f);
+
+        if (item->isTicked)
+        {
+            // a brass tick (ivory on the highlight)
+            const auto c = p.getItemTickBounds (index).reduced (1.0f);
+            yup::Path tick;
+            tick.moveTo (c.getX() + 1.0f, c.getCenterY());
+            tick.lineTo (c.getX() + c.getWidth() * 0.42f, c.getBottom() - 2.0f);
+            tick.lineTo (c.getRight() - 1.0f, c.getY() + 2.0f);
+            g.setStrokeColor (hot ? ink : menuBrass);
+            g.setStrokeWidth (2.0f);
+            g.setStrokeJoin (yup::StrokeJoin::Round);
+            g.setStrokeCap (yup::StrokeCap::Round);
+            g.strokePath (tick);
+        }
+        if (item->shortcutKeyText.isNotEmpty())
+        {
+            g.setFillColor (ink.withAlpha (0.6f));
+            text (g, item->shortcutKeyText, sans (12.0f, false), p.getItemShortcutBounds (index), yup::Justification::centerRight, 0.0f, 0.8f);
+        }
+        if (item->isSubMenu())
+        {
+            const auto a = p.getItemArrowBounds (index).reduced (3.0f, 2.0f);
+            yup::Path chevron;
+            chevron.moveTo (a.getCenterX() - 2.0f, a.getY() + 1.0f);
+            chevron.lineTo (a.getCenterX() + 2.5f, a.getCenterY());
+            chevron.lineTo (a.getCenterX() - 2.0f, a.getBottom() - 1.0f);
+            g.setStrokeColor (hot || open ? ink : menuInkDim);
+            g.setStrokeWidth (1.6f);
+            g.setStrokeJoin (yup::StrokeJoin::Round);
+            g.setStrokeCap (yup::StrokeCap::Round);
+            g.strokePath (chevron);
+        }
+    }
+
+    if (p.needsScrolling())
+    {
+        g.setFillColor (menuBrass);
+        auto arrow = [&g] (yup::Point<float> c, float dir)
+        {
+            yup::Path t;
+            t.moveTo (c.getX(), c.getY() - 2.5f * dir);
+            t.lineTo (c.getX() - 4.5f, c.getY() + 2.5f * dir);
+            t.lineTo (c.getX() + 4.5f, c.getY() + 2.5f * dir);
+            t.close();
+            g.fillPath (t);
+        };
+        if (p.canScrollUp()) arrow (p.getScrollUpBounds().getCenter(), 1.0f);
+        if (p.canScrollDown()) arrow (p.getScrollDownBounds().getCenter(), -1.0f);
+    }
+}
+// the Standalone's buttons (MIDI, Keyboard, Settings, Test, Close): raised warm-black caps with a brass
+// edge, bordeaux while pressed
+void paintOrganButton (yup::Graphics& g, const yup::Rectangle<float>& bounds, bool down, bool over, bool lit)
+{
+    const auto r = bounds.reduced (1.0f);
+    if (down || lit) g.setFillColorGradient (vgrad (menuHotTop, r.getY(), menuHotBottom, r.getBottom()));
+    else g.setFillColorGradient (vgrad (over ? yup::Color (0xff463a30) : yup::Color (0xff3a3029), r.getY(),
+                                        over ? yup::Color (0xff2b231d) : yup::Color (0xff221c17), r.getBottom()));
+    g.fillRoundedRect (r, 4.0f);
+    g.setFillColorGradient (vgrad (yup::Colors::white.withAlpha (down ? 0.04f : 0.10f), r.getY(), yup::Colors::white.withAlpha (0.0f), r.getCenterY()));
+    g.fillRoundedRect (r.reduced (1.0f), 3.0f);
+    g.setStrokeColor ((down || lit ? yup::Color (0xffb4545b) : menuEdge).withAlpha (over ? 1.0f : 0.8f));
+    g.setStrokeWidth (1.0f);
+    g.strokeRoundedRect (r.reduced (0.5f), 4.0f);
+}
+
+void paintOrganTextButton (yup::Graphics& g, const yup::ApplicationTheme&, const yup::TextButton& b)
+{
+    paintOrganButton (g, b.getLocalBounds(), b.isButtonDown(), b.isButtonOver(), false);
+    g.setFillColor (b.isButtonDown() ? yup::Color (0xfffff8ea) : menuInk);
+    g.fillFittedText (b.getStyledText(), b.getTextBounds());
+}
+
+void paintOrganToggleButton (yup::Graphics& g, const yup::ApplicationTheme&, const yup::ToggleButton& b)
+{
+    paintOrganButton (g, b.getLocalBounds(), b.isButtonDown(), b.isButtonOver(), b.getToggleState());
+    g.setFillColor (b.getToggleState() ? yup::Color (0xfffff8ea) : menuInk);
+    if (b.getButtonText().isNotEmpty()) g.fillFittedText (b.getStyledText(), b.getLocalBounds());
+}
+
+// a choice box: a field sunk in the plate, brass chevron
+void paintOrganComboBox (yup::Graphics& g, const yup::ApplicationTheme&, const yup::ComboBox& c)
+{
+    const auto r = c.getLocalBounds().reduced (0.5f);
+    g.setFillColorGradient (vgrad (yup::Color (0xff0c0a08), r.getY(), yup::Color (0xff1a1511), r.getBottom()));
+    g.fillRoundedRect (r, 4.0f);
+    g.setFillColorGradient (vgrad (yup::Colors::black.withAlpha (0.45f), r.getY(), yup::Colors::black.withAlpha (0.0f), r.getY() + 5.0f));
+    g.fillRoundedRect (r, 4.0f);
+    const bool focus = c.hasKeyboardFocus() || c.isPopupShown();
+    g.setStrokeColor (focus ? menuBrass : yup::Color (0xff5c4a31));
+    g.setStrokeWidth (1.0f);
+    g.strokeRoundedRect (r, 4.0f);
+    g.setFillColor (c.isEnabled() ? menuInk : menuInkDim);
+    if (! c.getStyledText().isEmpty()) g.fillFittedText (c.getStyledText(), c.getTextBounds());
+    const auto a = c.getArrowBounds().getCenter();
+    yup::Path chevron;
+    chevron.moveTo (a.getX() - 4.0f, a.getY() - 2.0f);
+    chevron.lineTo (a.getX(), a.getY() + 2.5f);
+    chevron.lineTo (a.getX() + 4.0f, a.getY() - 2.0f);
+    g.setStrokeColor (menuBrass);
+    g.setStrokeWidth (1.6f);
+    g.setStrokeJoin (yup::StrokeJoin::Round);
+    g.setStrokeCap (yup::StrokeCap::Round);
+    g.strokePath (chevron);
+}
+} // namespace
+
+void useOrganLook()
+{
+    auto theme = yup::ApplicationTheme::getGlobalTheme();
+    if (theme == nullptr)
+        return;
+    static bool done = false;
+    if (done) return;
+    done = true;
+
+    // the Standalone's bar, Settings and MIDI windows take the palette
+    using Role = yup::ThemePalette::Role;
+    auto palette = theme->getPalette();
+    palette.setColor (Role::background, yup::Color (0xff17130f));
+    palette.setColor (Role::surface, yup::Color (0xff100d0a));
+    palette.setColor (Role::surfaceRaised, yup::Color (0xff2a231c));
+    palette.setColor (Role::outline, yup::Color (0xff5c4a31));
+    palette.setColor (Role::text, menuInk);
+    palette.setColor (Role::textMuted, menuInkDim);
+    palette.setColor (Role::accent, yup::Color (0xff9a2f36));
+    palette.setColor (Role::onAccent, yup::Color (0xfffff8ea));
+    theme->setPalette (palette);
+
+    theme->setProperty (yup::PopupMenu::Style::itemHeightId, 24.0f);
+    theme->setProperty (yup::PopupMenu::Style::verticalPaddingId, 6.0f);
+    theme->setComponentStyle<yup::PopupMenu> (yup::ComponentStyle::createStyle<yup::PopupMenu> (paintOrganMenu));
+    theme->setComponentStyle<yup::TextButton> (yup::ComponentStyle::createStyle<yup::TextButton> (paintOrganTextButton));
+    theme->setComponentStyle<yup::ToggleButton> (yup::ComponentStyle::createStyle<yup::ToggleButton> (paintOrganToggleButton));
+    theme->setComponentStyle<yup::ComboBox> (yup::ComponentStyle::createStyle<yup::ComboBox> (paintOrganComboBox));
 }
 
 // ------------------------------------------------------------------ colours
