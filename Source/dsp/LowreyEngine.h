@@ -396,11 +396,14 @@ public:
             brass.liveRange (upperHeld, blo, bhi);
             for (int k = blo; k < bhi; ++k) toneNeed[brassTone[k] >> 6] |= (uint64_t) 1 << (brassTone[k] & 63);
         }
+        // String Symphonizer: the organ's own tones of its keys (8' and the lower 4')
+        const bool stringsActive = strings.active();
+        if (stringsActive)
+            strings.neededTones (upperHeld, lowerHeld, [&toneNeed] (int t) { toneNeed[t >> 6] |= (uint64_t) 1 << (t & 63); });
         // Cancel Upper Manual: the relay works only while a brass preset is on
         const float upperCancelTarget = (settings.brassCancelUpper && settings.brassVoices != 0) ? 0.0f : 1.0f;
         // Cancel Lower (String Symphonizer): only while a lower string is on
         const float lowerCancelTarget = (settings.stringCancelLower && (settings.stringVoices & 3u) != 0) ? 0.0f : 1.0f;
-        const bool stringsActive = strings.active();
         // the keys whose state can change this block (outside them every level is 0 and stays 0)
         const KeyRange upperLive = liveKeys ([this] (int k) { return upperHeld[k] || envUpper[k] != 0.0f; });
         const KeyRange lowerLive = liveKeys ([this] (int k) { return lowerHeld[k] || envLower[k] != 0.0f; });
@@ -595,7 +598,7 @@ public:
                 lowerOut *= lowerCancelGain;
             }
             float strLower = 0.0f, strUpper = 0.0f;
-            if (stringsActive) strings.process (upperHeld, lowerHeld, lastPitchMul, strLower, strUpper);
+            if (stringsActive) strings.process (upperHeld, lowerHeld, gen.sq, strLower, strUpper);
 
             // ---------------- pedal
             const float pedalOut = renderPedal (pedSusDecay);

@@ -8,6 +8,9 @@
 #include <cstdint>
 #include <cstring>
 
+#include "MultiChannelChorus.h"
+#include "ToneGenerator.h"
+
 namespace lowrey
 {
 
@@ -17,22 +20,14 @@ namespace lowrey
 // "Model CSS" service manual, owner's upload): Schematic 1 (generators, animation, dividers),
 // Schematic 2 (string keying), Schematic 3 (pre-amps) and the circuit description.
 //
-//  - Three generator systems per note: the Top Octave Synthesizers (one steady crystal-like master,
-//    "TOS") and the twelve Channel 1 and twelve Channel 2 master oscillators, each with its own IC
-//    divider. Channel 2 always sounds; the Ensemble pushbutton (here CHORUS) adds the TOS and
-//    Channel 1. All three are divider squares.
-//  - Animation: six phase-shift oscillators Q8..Q19 (1.4 MFD, 10K / 3.3K / 1M: about 4.6 Hz;
-//    each a little apart, estimate 4.2 .. 5.3 Hz) move the Channel 1 and 2 masters (2 MFD + 100K),
-//    never the TOS. Which oscillator moves which master is the chart of Schematic 1:
-//      Q8&9:  Ch.1 G, B          Ch.2 D#, D, C, C#
-//      Q14&15: Ch.1 C, G#, E
-//      Q12&13:                   Ch.2 A, A#, B, G#
-//      Q10&11: Ch.1 D#            Ch.2 E, F, F#, G
-//      Q16&17: Ch.1 A, C#, F
-//      Q18&19: Ch.1 A#, F#, D
-//    So the three sources of a key drift against each other: the string-section "polyvoice" sound.
-//    The Animation control VR2 sets the oscillators' supply, i.e. their depth (largest swing not
-//    printed: up to 12 cents, estimate).
+//  - Tone source: the Freeman has three generator systems per note (a steady top-octave one and two
+//    animated channels: Schematic 1). Here, at the owner's request (2026-12-19: "use what we already
+//    have"), the strings take the organ's own tones, as the GAK's brass does: each key's 8' (Viola) or
+//    4' (Violin) divider tone, with the organ's vibrato and glide.
+//  - Chorus (the Freeman's Ensemble) and Animation: with no second and third generator, the movement
+//    comes from the GAK25H Multi-Channel Chorus circuit already in the plugin (two lamp-driven phasers,
+//    see MultiChannelChorus.h), a copy of it on the strings' own channel (lower, upper); the Animation
+//    lever sets its speed (the Freeman's Animation set the depth of its six oscillators: an adaptation).
 //  - Keying (Schematic 2): each source through 1K and its own coupling capacitor into 10K, then a
 //    diode into the String Keyer; per octave the capacitor is a high pass at about 2.3 times the
 //    octave's C (C-F) and 1.45 times higher for F#-B (chart: .1/.068 for C1, .047/.033 for C2,
@@ -60,12 +55,6 @@ public:
     void prepare (double sampleRate) noexcept
     {
         sr = sampleRate;
-        for (int fam = 0; fam < 12; ++fam)
-        {
-            const int m = (fam <= 4) ? 96 + fam : 84 + fam;   // the organ's own master layout (C7..E7, F6..B6)
-            masterMidi[fam] = m;
-            hz[fam] = 440.0 * std::pow (2.0, (m - 69) / 12.0);
-        }
         for (int k = 0; k < kNumKeys; ++k)
         {
             const int oct = std::min (k / 12, 4);
@@ -94,21 +83,13 @@ public:
         for (auto& t : trebSh) t.setHighShelf (3000.0, 0.0, sr);
         cVoice = coef (0.004);
         cFast = coef (0.020);
-        static constexpr double lfoHz[6] { 4.6, 5.1, 4.3, 5.3, 4.8, 4.2 };
-        for (int i = 0; i < 6; ++i) lfoInc[i] = lfoHz[i] / sr;
+        ensemble.prepare (sr);
         reset();
     }
 
     void reset() noexcept
     {
-        for (int c = 0; c < 3; ++c)
-            for (int fam = 0; fam < 12; ++fam)
-            {
-                phase[c][fam] = std::fmod (0.173 * (fam + 1) * (c + 2) * 3.17, 1.0);
-                counter[c][fam] = (uint32_t) (fam * 7 + c * 3) * 2654435761u;
-                inc[c][fam] = 0.0;
-            }
-        for (int i = 0; i < 6; ++i) lfoPh[i] = 0.17 * i;
+        ensemble.reset();
         std::memset (env, 0, sizeof (env));
         std::memset (hpZ, 0, sizeof (hpZ));
         std::memset (lpZ, 0, sizeof (lpZ));
@@ -116,7 +97,6 @@ public:
         for (auto& b : bassSh) b.reset();
         for (auto& t : trebSh) t.reset();
         for (auto& g : voiceGain) g = 0.0f;
-        ensGain = 0.0f;
         live = false;
     }
 
@@ -127,9 +107,9 @@ public:
               float bass, float treble) noexcept
     {
         voices = mask & 7u;
-        ens = ensemble;
+        const bool ensemble_ = ensemble;
         relCoef = coef (0.05 * std::pow (4.0 / 0.05, (double) std::clamp (sustain, 0.0f, 1.0f)));
-        depth = 0.012 * std::log (2.0) / 1.2 * (double) std::clamp (animation, 0.0f, 1.0f);   // up to 12 cents
+        this->ensemble.set (ensemble_, false, std::clamp (animation, 0.0f, 1.0f));
         vol = std::clamp (volume, 0.0f, 1.0f);
         const float bal = std::clamp (balance, 0.0f, 1.0f);
         balLower = std::min (1.0f, 2.0f * (1.0f - bal));
@@ -141,11 +121,29 @@ public:
     }
 
     bool active() const noexcept { return voices != 0 || live; }
+    // the keys that may sound this block: their tones must be worked out by the generator
+    template <typename Need> void neededTones (const bool* upperHeld, const bool* lowerHeld, Need&& need) const noexcept
+    {
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            if (upperHeld[k] || env[2][k] != 0.0) need (toneFor (k, 0));
+            if (lowerHeld[k] || env[0][k] != 0.0) need (toneFor (k, 0));
+            if (lowerHeld[k] || env[1][k] != 0.0) need (toneFor (k, 1));
+        }
+    }
+    // the organ's tone of key k at 8' (f 0) or 4' (f 1): bank tone = key (+12); past the bank's top, an
+    // octave down
+    static int toneFor (int k, int f) noexcept
+    {
+        int t = k + 12 * f;
+        while (t >= kNumTones) t -= 12;
+        return t;
+    }
     bool lowerOn() const noexcept { return (voices & 3u) != 0; }
 
     // One sample. pitchMul = the organ's pitch of the moment (glide), as the masters get it.
     // outLower / outUpper: the strings of each keyboard (in Line mode they go with their manual).
-    void process (const bool* upperHeld, const bool* lowerHeld, double pitchMul, float& outLower, float& outUpper) noexcept
+    void process (const bool* upperHeld, const bool* lowerHeld, const float* sq, float& outLower, float& outUpper) noexcept
     {
         bool anyVoice = false;
         for (int v = 0; v < kNumVoices; ++v)
@@ -155,35 +153,9 @@ public:
             if (voiceGain[v] < 1.0e-6f && ! lit) voiceGain[v] = 0.0f;
             anyVoice = anyVoice || voiceGain[v] != 0.0f;
         }
-        ensGain += ((ens ? 1.0f : 0.0f) - ensGain) * (float) cVoice;
-
-        // the animation oscillators and the masters
-        double lfo[6];
-        for (int i = 0; i < 6; ++i)
-        {
-            lfoPh[i] += lfoInc[i];
-            if (lfoPh[i] >= 1.0) lfoPh[i] -= 1.0;
-            lfo[i] = std::sin (6.283185307179586 * lfoPh[i]);
-        }
-        static constexpr int ch1Lfo[12] { 1, 4, 5, 3, 1, 4, 5, 0, 1, 4, 5, 0 };
-        static constexpr int ch2Lfo[12] { 0, 0, 0, 0, 3, 3, 3, 3, 2, 2, 2, 2 };
-        for (int fam = 0; fam < 12; ++fam)
-        {
-            const double base = hz[fam] / sr * pitchMul;
-            inc[0][fam] = base;                                     // TOS: steady
-            inc[1][fam] = base * (1.0 + depth * lfo[ch1Lfo[fam]]);
-            inc[2][fam] = base * (1.0 + depth * lfo[ch2Lfo[fam]]);
-            for (int c = 0; c < 3; ++c)
-            {
-                phase[c][fam] += inc[c][fam];
-                if (phase[c][fam] >= 1.0) { phase[c][fam] -= 1.0; ++counter[c][fam]; }
-            }
-        }
-
         // keyers, octave collectors
         double coll[2][5] {};
         bool anyKey = false;
-        const double eg = (double) ensGain;
         const float vLo = voiceGain[ViolaLower], vVn = voiceGain[ViolinLower], vUp = voiceGain[ViolaUpper];
         for (int m = 0; m < 2; ++m)   // 0 lower, 1 upper
         {
@@ -203,12 +175,7 @@ public:
                     env[slot][k] = e;
                     if (e == 0.0) continue;
                     anyKey = true;
-                    int midi = kFirstMidi + k + f * 12;
-                    const int fam = midi % 12;
-                    int n = (masterMidi[fam] - midi) / 12;
-                    if (n < 0) n = 0;
-                    double s = square (2, fam, n);
-                    if (eg != 0.0) s += eg * (square (0, fam, n) + square (1, fam, n));
+                    const double s = (double) sq[toneFor (k, f)];
                     // coupling high pass (1st order), then the keyer
                     const double a = f == 0 ? hpA[k] : hpA4[k];
                     const double lp = hpZ[slot][k] + a * (s - hpZ[slot][k]);
@@ -220,6 +187,8 @@ public:
         }
         double y[2] {};
         bool ringing = false;
+        const bool ensOn = ensemble.active();
+        if (ensOn) { ensemble.tick(); ringing = true; }
         for (int m = 0; m < 2; ++m)
         {
             for (int o = 0; o < 5; ++o)
@@ -230,6 +199,7 @@ public:
                 y[m] += lpZ[m][o];
             }
             y[m] = trebSh[m].process (bassSh[m].process (tee[m].process (y[m])));
+            if (ensOn) y[m] = 1.41 * (double) ensemble.process ((float) y[m], m);   // the phasers take about 3 dB: made up
             if (! tee[m].silent()) ringing = true;
         }
         live = anyVoice || anyKey || ringing;
@@ -290,43 +260,20 @@ private:
         void reset() noexcept { z1 = z2 = 0.0; }
     };
 
-    // divider stage n of channel c's master fam: a square, band-limited (PolyBLEP at both edges)
-    double square (int c, int fam, int n) const noexcept
-    {
-        const uint32_t mask = (1u << n) - 1u;
-        const double div = (double) (1u << n);
-        const double ph = ((double) (counter[c][fam] & mask) + phase[c][fam]) / div;
-        const double dt = inc[c][fam] / div;
-        double v = ph < 0.5 ? 1.0 : -1.0;
-        v += blep (ph, dt);
-        double p2 = ph + 0.5; if (p2 >= 1.0) p2 -= 1.0;
-        v -= blep (p2, dt);
-        return v;
-    }
-    static double blep (double t, double dt) noexcept
-    {
-        if (t < dt)       { t /= dt;           return t + t - t * t - 1.0; }
-        if (t > 1.0 - dt) { t = (t - 1.0) / dt; return t * t + t + t + 1.0; }
-        return 0.0;
-    }
     double onePoleA (double fc) const noexcept { return 1.0 - std::exp (-6.283185307179586 * fc / sr); }
     double coef (double tau) const noexcept { return 1.0 - std::exp (-1.0 / (tau * sr)); }
 
     double sr = 48000.0;
-    int masterMidi[12] {};
-    double hz[12] {};
-    double phase[3][12] {}, inc[3][12] {};
-    uint32_t counter[3][12] {};
-    double lfoPh[6] {}, lfoInc[6] {};
+    MultiChannelChorus ensemble;
     double env[4][kNumKeys] {}, hpZ[4][kNumKeys] {};
     double hpA[kNumKeys] {}, hpA4[kNumKeys] {}, atk[kNumKeys] {};
     double lpA[5] {}, lpZ[2][5] {};
     Section tee[2], bassSh[2], trebSh[2];
-    double relCoef = 0.0, cVoice = 0.0, cFast = 0.0, depth = 0.0;
+    double relCoef = 0.0, cVoice = 0.0, cFast = 0.0;
     double lastBass = 0.0, lastTreble = 0.0;
-    float voiceGain[kNumVoices] {}, ensGain = 0.0f, vol = 0.7f, balLower = 1.0f, balUpper = 1.0f;
+    float voiceGain[kNumVoices] {}, vol = 0.7f, balLower = 1.0f, balUpper = 1.0f;
     unsigned voices = 0;
-    bool ens = false, live = false;
+    bool live = false;
 };
 
 } // namespace lowrey
