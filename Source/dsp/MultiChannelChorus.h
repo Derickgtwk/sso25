@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "Filters.h"
 
 namespace lowrey
 {
@@ -124,7 +125,7 @@ private:
         }
     };
 
-    double coef (double tau) const noexcept { return 1.0 - std::exp (-1.0 / (tau * sr)); }
+    double coef (double tau) const noexcept { return timeCoef (tau, sr); }
     void setRateCoefs() noexcept
     {
         cLadder = coef (0.088 / rate);

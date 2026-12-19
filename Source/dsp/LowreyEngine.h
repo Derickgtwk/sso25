@@ -31,8 +31,7 @@
 #include "../tube/TubeAmp.h"
 #include "Voicing.h"
 #include "FluteGroups.h"
-#include "BrassSymphonizer.h"
-#include "StringSymphonizer.h"
+#include "Symphonizers.h"
 #include "MultiChannelChorus.h"
 #include <algorithm>
 #include <cmath>
@@ -220,10 +219,12 @@ public:
         cRepeatFall = (float) std::exp (-1.0 / (kRepeatFallTau * sr));
         cPedAtk    = tauCoef (0.004, sr);
         cPedRel    = tauCoef (0.025, sr);
-        brass.prepare (sr);
-        strings.prepare (sr);
+        {
+            int brassTone[kNumKeys] {};
+            for (int k = 0; k < kNumKeys; ++k) brassTone[k] = mapFootage (k, F8).tone; // the 1st divider: the key's 8'
+            sym.prepare (sr, brassTone);
+        }
         chorus.prepare (sr);
-        for (int k = 0; k < kNumKeys; ++k) brassTone[k] = mapFootage (k, F8).tone; // the 1st divider: the key's 8'
         updateSustainCoefs();
         reset();
     }
@@ -250,7 +251,7 @@ public:
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
-        brass.reset(); upperCancelGain = 1.0f; chorus.reset(); strings.reset(); lowerCancelGain = 1.0f;
+        sym.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
         lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
@@ -275,11 +276,8 @@ public:
         const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
         settings = s;
         ownTube.setDriveDb (s.driveDb);
-        brass.set (s.brassVoices, s.brassTremSpeed, s.brassTremDepth, s.brassVolume);
-        brass.setWow (s.wowMode, s.wowHigh, s.wowAttack, s.wowDecay);
+        sym.set (s);
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
-        strings.set (s.stringVoices, s.stringChorus, s.stringSustain, s.stringAnimation, s.stringVolume,
-                     s.stringBalance, s.stringBass, s.stringTreble);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -392,22 +390,10 @@ public:
         // the divider tones this block can read (the others are not worked out: see ToneGenerator::tick)
         uint64_t toneNeed[2] = { 0, 0 };
         computeToneNeed (footMask, toneNeed);
-        // Brass Symphonizer: only while a preset is on or still fading; then its keys need their 8' tones
-        const bool brassActive = brass.active();
-        if (brassActive)
-        {
-            int blo = 0, bhi = 0;
-            brass.liveRange (upperHeld, blo, bhi);
-            for (int k = blo; k < bhi; ++k) toneNeed[brassTone[k] >> 6] |= (uint64_t) 1 << (brassTone[k] & 63);
-        }
-        // String Symphonizer: the organ's own tones of its keys (8' and the lower 4')
-        const bool stringsActive = strings.active();
-        if (stringsActive)
-            strings.neededTones (upperHeld, lowerHeld, [&toneNeed] (int t) { toneNeed[t >> 6] |= (uint64_t) 1 << (t & 63); });
-        // Cancel Upper Manual: the relay works only while a brass preset (or the Wow Wow) is on
-        const float upperCancelTarget = (settings.brassCancelUpper && brass.anySounding()) ? 0.0f : 1.0f;
-        // Cancel Lower (String Symphonizer): only while a lower string is on
-        const float lowerCancelTarget = (settings.stringCancelLower && (settings.stringVoices & 3u) != 0) ? 0.0f : 1.0f;
+        // Brass and String Symphonizers: only while lit or still fading; their keys need the organ's tones
+        sym.prepareBlock (upperHeld, lowerHeld, toneNeed);
+        const bool brassActive = sym.brassRunning(), stringsActive = sym.stringsRunning();
+        const float upperCancelTarget = sym.upperCancelTarget(), lowerCancelTarget = sym.lowerCancelTarget();
         // the keys whose state can change this block (outside them every level is 0 and stays 0)
         const KeyRange upperLive = liveKeys ([this] (int k) { return upperHeld[k] || envUpper[k] != 0.0f; });
         const KeyRange lowerLive = liveKeys ([this] (int k) { return lowerHeld[k] || envLower[k] != 0.0f; });
@@ -591,7 +577,6 @@ public:
                 if (std::fabs (upperCancelGain - upperCancelTarget) < 1.0e-6f) upperCancelGain = upperCancelTarget;
                 upperOut *= upperCancelGain;
             }
-            const float brassOut = brassActive ? brass.process (upperHeld, gen.sq, brassTone) : 0.0f;
             const bool chorusActive = chorus.active();
             if (chorusActive) chorus.tick();
             float lowerOut = chassis[1].process();
@@ -601,8 +586,8 @@ public:
                 if (std::fabs (lowerCancelGain - lowerCancelTarget) < 1.0e-6f) lowerCancelGain = lowerCancelTarget;
                 lowerOut *= lowerCancelGain;
             }
-            float strLower = 0.0f, strUpper = 0.0f;
-            if (stringsActive) strings.process (upperHeld, lowerHeld, gen.sq, strLower, strUpper);
+            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq);
+            const float brassOut = ex.brass, strLower = ex.strLower, strUpper = ex.strUpper;
 
             // ---------------- pedal
             const float pedalOut = renderPedal (pedSusDecay);
@@ -703,8 +688,8 @@ public:
 
     // --------------------------------------------------------------- test hooks
     float firingLevel (int key) const { return point[key].amp; }
-    bool brassActive() const noexcept { return brass.active(); }   // tests: the brass still working
-    bool stringsActive() const noexcept { return strings.active(); }
+    bool brassActive() const noexcept { return sym.brassActive(); }   // tests: the brass still working
+    bool stringsActive() const noexcept { return sym.stringsActive(); }
     // keys of the two manuals whose direct keying envelope is not at rest (exactly 0), plus the pedal's
     int envelopesAwake() const noexcept
     {
@@ -1308,11 +1293,9 @@ private:
     float vibAmt = 0.0f, glideAmt = 0.0f, glideDrive = 0.0f, glideSoft = 0.0f;
     bool glideSwitch = false;
     bool harpSwitch = false;     // Golden Harp footswitch held
-    BrassSymphonizer brass;
+    Symphonizers sym;            // Brass (with Wow Wow) and String Symphonizers
     MultiChannelChorus chorus;
-    StringSymphonizer strings;
     float lowerCancelGain = 1.0f; // Cancel Lower (String Symphonizer), smoothed
-    int brassTone[kNumKeys] {};  // the 8' tone of each upper key (the brass keyers' source)
     float upperCancelGain = 1.0f; // Cancel Upper Manual (Brass Symphonizer), smoothed
     double harpTime = 0.0;       // since it was pressed
     unsigned harpMask = 0;       // harp groups pulsing now (bit g: group g, F2 + 3g)

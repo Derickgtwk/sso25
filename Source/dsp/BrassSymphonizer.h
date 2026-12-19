@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include "Filters.h"
 
 namespace lowrey
 {
@@ -235,7 +236,7 @@ public:
                 const double rT = 330.0e3 * arm / (330.0e3 + arm);
                 const double w = std::min (1.0 / (rT * 0.0022e-6), 2.0 * 3.14159265358979 * std::min (9000.0, 0.4 * sr));
                 const double A = wowMode == 2 ? 27.5 : 4.85;
-                wow.setAnalogKeep (A, 4.0 * w * A, A * w * w, 1.0 + A, 4.0 * w, (1.0 + A) * w * w, sr);
+                wow.setAnalog (A, 4.0 * w * A, A * w * w, 1.0 + A, 4.0 * w, (1.0 + A) * w * w, sr);
             }
             y += wow.process (coll * (double) wowGain) * kWowTrim;
             wowRinging = ! wow.silent() || wowGain != 0.0f;
@@ -261,53 +262,20 @@ public:
     static constexpr double kWowTrim = 0.437;
 
 private:
-    // a biquad from its s-domain coefficients, by the bilinear transform (double: the poles are low)
-    struct Section
-    {
-        double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
-        void setAnalog (double B2, double B1, double B0, double A2, double A1, double A0, double fs) noexcept
-        {
-            const double K = 2.0 * fs, K2 = K * K;
-            const double d = A2 * K2 + A1 * K + A0;
-            b0 = (B2 * K2 + B1 * K + B0) / d;
-            b1 = (2.0 * B0 - 2.0 * B2 * K2) / d;
-            b2 = (B2 * K2 - B1 * K + B0) / d;
-            a1 = (2.0 * A0 - 2.0 * A2 * K2) / d;
-            a2 = (A2 * K2 - A1 * K + A0) / d;
-            reset();
-        }
-        // the same, keeping the state (a filter that moves)
-        void setAnalogKeep (double B2, double B1, double B0, double A2, double A1, double A0, double fs) noexcept
-        {
-            const double z1s = z1, z2s = z2;
-            setAnalog (B2, B1, B0, A2, A1, A0, fs);
-            z1 = z1s; z2 = z2s;
-        }
-        double process (double x) noexcept
-        {
-            const double y = b0 * x + z1;
-            z1 = b1 * x - a1 * y + z2;
-            z2 = b2 * x - a2 * y;
-            return y;
-        }
-        bool silent() const noexcept { return std::fabs (z1) + std::fabs (z2) < 1.0e-9; }
-        void reset() noexcept { z1 = z2 = 0.0; }
-    };
-
     static double mag2 (double re, double im) noexcept { return re * re + im * im; }
-    double coef (double tau) const noexcept { return 1.0 - std::exp (-1.0 / (tau * sr)); }
+    double coef (double tau) const noexcept { return timeCoef (tau, sr); }
 
     double sr = 48000.0;
     double cAtk = 0, cHold = 0, cRel = 0, cTrem = 0, cTremKr = 0, cVoice = 0;
     double cap[kNumKeys] {};
-    Section flugel[4], cornet[2], post;
+    Biquad flugel[4], cornet[2], post;
     double flugelGain = 0, cornetGain = 0, postGain = 0;
     float voiceGain[kNumVoices] {};
     double bus = 31.0, trem = 31.0, phase = 0.0, tremHz = 5.0;
     float tremDepth = 0.0f, vol = 0.7f;
     unsigned voices = 0;
     bool live = false;
-    Section wow;
+    Biquad wow;
     int wowMode = 0, wowCount = 0;
     bool wowHigh = false, wowRunning = false, wowKeyDown = false;
     float wowGain = 0.0f, wowAtkV = 0.5f, wowDecV = 0.5f;

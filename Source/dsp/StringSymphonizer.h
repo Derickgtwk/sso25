@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "Filters.h"
 #include "MultiChannelChorus.h"
 #include "ToneGenerator.h"
 
@@ -69,6 +70,11 @@ public:
         {
             const int k4 = std::min (k + 12, kNumKeys - 1);
             hpA4[k] = hpA[k4];
+            for (int f = 0; f < 2; ++f)
+            {
+                toneOf[f][k] = toneFor (k, f);
+                octOf[f][k] = std::min ((k + f * 12) / 12, 4);
+            }
         }
         for (int o = 0; o < 5; ++o)
         {
@@ -124,13 +130,18 @@ public:
 
     bool active() const noexcept { return voices != 0 || live; }
     // the keys that may sound this block: their tones must be worked out by the generator
-    template <typename Need> void neededTones (const bool* upperHeld, const bool* lowerHeld, Need&& need) const noexcept
+    // Also notes each keyboard's live keys for the block: outside them every keyer is 0 and stays 0.
+    template <typename Need> void neededTones (const bool* upperHeld, const bool* lowerHeld, Need&& need) noexcept
     {
+        lo[0] = lo[1] = kNumKeys; hi[0] = hi[1] = 0;
         for (int k = 0; k < kNumKeys; ++k)
         {
-            if (upperHeld[k] || env[2][k] != 0.0) need (toneFor (k, 0));
-            if (lowerHeld[k] || env[0][k] != 0.0) need (toneFor (k, 0));
-            if (lowerHeld[k] || env[1][k] != 0.0) need (toneFor (k, 1));
+            const bool up = upperHeld[k] || env[2][k] != 0.0;
+            const bool l8 = lowerHeld[k] || env[0][k] != 0.0, l4 = lowerHeld[k] || env[1][k] != 0.0;
+            if (up) { need (toneOf[0][k]); lo[1] = std::min (lo[1], k); hi[1] = k + 1; }
+            if (l8) need (toneOf[0][k]);
+            if (l4) need (toneOf[1][k]);
+            if (l8 || l4) { lo[0] = std::min (lo[0], k); hi[0] = k + 1; }
         }
     }
     // the organ's tone of key k at 8' (f 0) or 4' (f 1): bank tone = key (+12); past the bank's top, an
@@ -167,7 +178,8 @@ public:
                 if (m == 1 && f == 1) continue;   // the upper keyboard has its Viola only
                 const float vg = m == 1 ? vUp : (f == 0 ? vLo : vVn);
                 const int slot = m * 2 + f;
-                for (int k = 0; k < kNumKeys; ++k)
+                const double* hpCoef = f == 0 ? hpA : hpA4;
+                for (int k = lo[m]; k < hi[m]; ++k)
                 {
                     double e = env[slot][k];
                     const bool on = held[k] && vg != 0.0f;
@@ -177,13 +189,12 @@ public:
                     env[slot][k] = e;
                     if (e == 0.0) continue;
                     anyKey = true;
-                    const double s = (double) sq[toneFor (k, f)];
+                    const double s = (double) sq[toneOf[f][k]];
                     // coupling high pass (1st order), then the keyer
-                    const double a = f == 0 ? hpA[k] : hpA4[k];
+                    const double a = hpCoef[k];
                     const double lp = hpZ[slot][k] + a * (s - hpZ[slot][k]);
                     hpZ[slot][k] = lp;
-                    const int oct = std::min ((k + f * 12) / 12, 4);
-                    coll[m][oct] += (s - lp) * e * (double) vg;
+                    coll[m][octOf[f][k]] += (s - lp) * e * (double) vg;
                 }
             }
         }
@@ -222,55 +233,17 @@ public:
     static constexpr double kOutputScale = 0.50;
 
 private:
-    struct Section
-    {
-        double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
-        void setAnalog (double B2, double B1, double B0, double A2, double A1, double A0, double fs) noexcept
-        {
-            const double K = 2.0 * fs, K2 = K * K;
-            const double d = A2 * K2 + A1 * K + A0;
-            b0 = (B2 * K2 + B1 * K + B0) / d;
-            b1 = (2.0 * B0 - 2.0 * B2 * K2) / d;
-            b2 = (B2 * K2 - B1 * K + B0) / d;
-            a1 = (2.0 * A0 - 2.0 * A2 * K2) / d;
-            a2 = (A2 * K2 - A1 * K + A0) / d;
-        }
-        // RBJ shelves (Q = 0.707)
-        void setLowShelf (double f, double dB, double fs) noexcept  { shelf (f, dB, fs, false); }
-        void setHighShelf (double f, double dB, double fs) noexcept { shelf (f, dB, fs, true); }
-        void shelf (double f, double dB, double fs, bool high) noexcept
-        {
-            const double A = std::pow (10.0, dB / 40.0), w = 6.283185307179586 * f / fs;
-            const double cw = std::cos (w), al = std::sin (w) / 2.0 * std::sqrt (2.0);
-            const double sA = 2.0 * std::sqrt (A) * al, s = high ? -1.0 : 1.0;
-            const double B0 = A * ((A + 1) - s * (A - 1) * cw + sA);
-            const double B1 = s * 2 * A * ((A - 1) - s * (A + 1) * cw);
-            const double B2 = A * ((A + 1) - s * (A - 1) * cw - sA);
-            const double A0 = (A + 1) + s * (A - 1) * cw + sA;
-            const double A1 = -s * 2 * ((A - 1) + s * (A + 1) * cw);
-            const double A2 = (A + 1) + s * (A - 1) * cw - sA;
-            b0 = B0 / A0; b1 = B1 / A0; b2 = B2 / A0; a1 = A1 / A0; a2 = A2 / A0;
-        }
-        double process (double x) noexcept
-        {
-            const double y = b0 * x + z1;
-            z1 = b1 * x - a1 * y + z2;
-            z2 = b2 * x - a2 * y;
-            return y;
-        }
-        bool silent() const noexcept { return std::fabs (z1) + std::fabs (z2) < 1.0e-9; }
-        void reset() noexcept { z1 = z2 = 0.0; }
-    };
-
     double onePoleA (double fc) const noexcept { return 1.0 - std::exp (-6.283185307179586 * fc / sr); }
-    double coef (double tau) const noexcept { return 1.0 - std::exp (-1.0 / (tau * sr)); }
+    double coef (double tau) const noexcept { return timeCoef (tau, sr); }
 
     double sr = 48000.0;
     MultiChannelChorus ensemble;
     double env[4][kNumKeys] {}, hpZ[4][kNumKeys] {};
     double hpA[kNumKeys] {}, hpA4[kNumKeys] {}, atk[kNumKeys] {};
     double lpA[5] {}, lpZ[2][5] {};
-    Section tee[2], bassSh[2], trebSh[2];
+    int toneOf[2][kNumKeys] {}, octOf[2][kNumKeys] {};
+    int lo[2] { 0, 0 }, hi[2] { kNumKeys, kNumKeys };   // live keys of the block, lower / upper
+    Biquad tee[2], bassSh[2], trebSh[2];
     double relCoef = 0.0, cVoice = 0.0, cFast = 0.0;
     double lastBass = 0.0, lastTreble = 0.0;
     float voiceGain[kNumVoices] {}, vol = 0.7f, balLower = 1.0f, balUpper = 1.0f;
