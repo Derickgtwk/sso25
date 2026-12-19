@@ -87,17 +87,19 @@ public:
         lo = hi = 0;
     }
 
-    // The settings of the moment: preset (Voice), Tremolo Speed and Depth (0..1), Volume (0..1).
-    void set (int voiceIn, float speed, float depth, float volume) noexcept
+    // The settings of the moment: the lit presets (bit v-1 for Voice v: several can be latched together,
+    // the panel's Tuba = Flugel + Cornet, Saxophone = Flugel + Krumet, Trumpet = Cornet + Post), Tremolo
+    // Speed and Depth (0..1), Volume (0..1).
+    void set (unsigned mask, float speed, float depth, float volume) noexcept
     {
-        voice = std::clamp (voiceIn, 0, kNumVoices - 1);
+        voices = mask & 15u;
         tremHz = 3.3 * std::pow (7.2 / 3.3, (double) std::clamp (speed, 0.0f, 1.0f));
         tremDepth = std::clamp (depth, 0.0f, 1.0f);
         vol = std::clamp (volume, 0.0f, 1.0f);
     }
 
     // Anything to work out (a preset on, or one fading out)? Off and faded, the organ is untouched.
-    bool active() const noexcept { return voice != Off || live; }
+    bool active() const noexcept { return voices != 0 || live; }
 
     // The keys that may sound this block (held, or a keyer capacitor still above zero).
     void liveRange (const bool* held, int& loOut, int& hiOut) noexcept
@@ -111,12 +113,13 @@ public:
     // One sample: held = the upper keys, keyTone[k] = the sample of key k's 8' tone (-1..1).
     float process (const bool* held, const float* sq, const int* keyTone) noexcept
     {
-        // the voices' switchers (one preset at a time), as a short fade
+        // the voices' switchers, as a short fade
         bool anyVoice = false;
         for (int v = 1; v < kNumVoices; ++v)
         {
-            voiceGain[v] += ((voice == v ? 1.0f : 0.0f) - voiceGain[v]) * (float) cVoice;
-            if (voiceGain[v] < 1.0e-6f && voice != v) voiceGain[v] = 0.0f;
+            const bool lit = ((voices >> (v - 1)) & 1u) != 0;
+            voiceGain[v] += ((lit ? 1.0f : 0.0f) - voiceGain[v]) * (float) cVoice;
+            if (voiceGain[v] < 1.0e-6f && ! lit) voiceGain[v] = 0.0f;
             anyVoice = anyVoice || voiceGain[v] != 0.0f;
         }
 
@@ -125,7 +128,7 @@ public:
         if (phase >= 1.0) phase -= 1.0;
         const double sqw = phase < 0.5 ? 1.0 : 0.0;
         const double drive = 31.0 * (1.0 - tremDepth * (1.0 - sqw));
-        if (voice == Krumet)
+        if ((voices & (1u << (Krumet - 1))) != 0)   // Q117 works whenever the Krumet Horn is lit
         {
             // Krumet: the 5.6K of Q117 and the 22K from the +9 V lamp line pull the buss down
             const double target = 1.4 + (8.5 - 1.4) * drive / 31.0;
@@ -225,7 +228,7 @@ private:
     float voiceGain[kNumVoices] {};
     double bus = 31.0, trem = 31.0, phase = 0.0, tremHz = 5.0;
     float tremDepth = 0.0f, vol = 0.7f;
-    int voice = Off;
+    unsigned voices = 0;
     bool live = false;
     int lo = 0, hi = 0;
 };

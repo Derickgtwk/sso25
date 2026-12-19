@@ -299,7 +299,7 @@ int main (int argc, char** argv)
         // firing point first passes 0.2.
         auto sweep = [] (bool fast, std::initializer_list<int> chord, double releaseAt, std::vector<double>& firstOn)
         {
-            Engine e; e.prepare (SR); Settings s; s.voice[5] = 1.0f; s.harpFast = fast; e.setSettings (s);
+            Engine e; e.prepare (SR); Settings s; s.voice[5] = 1.0f; s.harpSpeed = fast ? 1.0f : 0.0f; e.setSettings (s);
             for (int k : chord) e.noteOn (Engine::kLower, k);
             firstOn.assign (61, -1.0);
             std::vector<float> x (48);
@@ -339,7 +339,7 @@ int main (int argc, char** argv)
         auto rms = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };
         auto play = [&] (int voice, bool cancel, int swellVoice, float depth, double holdSec, double tailSec, double* tailRms = nullptr, bool* stillActive = nullptr)
         {
-            Engine e; e.prepare (SR); Settings s; s.brassVoice = voice; s.brassCancelUpper = cancel; s.brassTremDepth = depth;
+            Engine e; e.prepare (SR); Settings s; s.brassVoices = voice > 0 ? 1u << (voice - 1) : 0u; s.brassCancelUpper = cancel; s.brassTremDepth = depth;
             if (swellVoice >= 0) s.voice[swellVoice] = 1.0f;
             e.setSettings (s);
             e.noteOn (Engine::kUpper, 24);   // C4
@@ -366,7 +366,7 @@ int main (int argc, char** argv)
         CHECK (cancelNoPreset == trumpet, "Brass: Cancel Upper does nothing without a preset lit");
         // tremolo: the level swings with Depth full
         {
-            Engine e; e.prepare (SR); Settings s; s.brassVoice = 2; s.brassTremDepth = 1.0f; e.setSettings (s);
+            Engine e; e.prepare (SR); Settings s; s.brassVoices = 2u; s.brassTremDepth = 1.0f; e.setSettings (s);
             e.noteOn (Engine::kUpper, 24);
             std::vector<float> x ((size_t) SR); e.render (x.data(), (int) x.size());
             double lo = 1e9, hi = 0;
@@ -378,6 +378,32 @@ int main (int argc, char** argv)
             std::printf ("info: Brass tremolo, Depth full: level swings %.1f dB\n", 20 * std::log10 (hi / std::max (lo, 1e-9)));
             CHECK (hi / std::max (lo, 1e-9) > 2.0, "Brass: Tremolo Depth swings the level");
         }
+    }
+
+    // ------------------------------------------------ Brass combinations and Multi-Channel Chorus (GAK25H, 2026-12-19)
+    {
+        auto level = [] (unsigned brass, bool chorus, double& swingDb)
+        {
+            Engine e; e.prepare (SR); Settings s; s.brassVoices = brass; s.chorusOn = chorus;
+            if (brass == 0) s.voice[5] = 1.0f;   // Flute 8'
+            e.setSettings (s);
+            for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
+            std::vector<float> x ((size_t) (SR * 4)); e.render (x.data(), (int) x.size());
+            double lo = 1e9, hi = 0, all = 0;
+            for (size_t w = (size_t) SR; w + 2400 <= x.size(); w += 2400)
+            {
+                double a = 0; for (size_t i = w; i < w + 2400; ++i) a += (double) x[i] * x[i];
+                all += a; a = std::sqrt (a / 2400.0); lo = std::min (lo, a); hi = std::max (hi, a);
+            }
+            swingDb = 20 * std::log10 (hi / std::max (lo, 1e-12));
+            return std::sqrt (all / (double) (x.size() - (size_t) SR));
+        };
+        double sw = 0, swc = 0;
+        const double flugel = level (1u, false, sw), tuba = level (3u, false, sw);
+        CHECK (tuba > 0.0 && std::abs (tuba - flugel) > flugel * 0.05, "Brass: two presets lit together (Tuba) sound as their sum");
+        level (0u, false, sw); level (0u, true, swc);
+        std::printf ("info: Chorus on a held Flute 8' chord: level swing %.1f dB (off %.1f dB)\n", swc, sw);
+        CHECK (swc > sw + 2.0 && swc < 15.0, "Multi-Channel Chorus: the lamps move the phasers");
     }
 
     // ------------------------------------------------ Glide (Dwg. 6)

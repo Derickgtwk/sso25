@@ -32,6 +32,7 @@
 #include "Voicing.h"
 #include "FluteGroups.h"
 #include "BrassSymphonizer.h"
+#include "MultiChannelChorus.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -109,12 +110,15 @@ struct Settings
     int pedLevel = 1; // 0 soft, 1 med, 2 full
     bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
-    bool harpFast = false;              // Golden Harp speed Slow / Fast (not on the Festival: see tickHarp)
+    float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
     bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of a half step
     // Brass Symphonizer (GAK25H, not on the Festival: see BrassSymphonizer.h)
-    int brassVoice = 0;                 // 0 off, 1 Flugel Horn, 2 Cornet, 3 Krumet Horn, 4 Post Horn
+    unsigned brassVoices = 0;           // lit presets: bit 0 Flugel Horn, 1 Cornet, 2 Krumet Horn, 3 Post Horn
     bool brassCancelUpper = false;      // Cancel Upper Manual: only the brass on the upper manual
     float brassTremSpeed = 0.5f, brassTremDepth = 0.0f, brassVolume = 0.7f;
+    // Multi-Channel Chorus (GAK25H, not on the Festival: see MultiChannelChorus.h); chorusFast = the
+    // Leslie Trem at Fast (its tabswitch shorts one section of the chorus filter)
+    bool chorusOn = false, chorusFast = false;
     float tuneCents = 0.0f;
     float master = 0.7f;
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
@@ -206,6 +210,7 @@ public:
         cPedAtk    = tauCoef (0.004, sr);
         cPedRel    = tauCoef (0.025, sr);
         brass.prepare (sr);
+        chorus.prepare (sr);
         for (int k = 0; k < kNumKeys; ++k) brassTone[k] = mapFootage (k, F8).tone; // the 1st divider: the key's 8'
         updateSustainCoefs();
         reset();
@@ -233,7 +238,7 @@ public:
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
-        brass.reset(); upperCancelGain = 1.0f;
+        brass.reset(); upperCancelGain = 1.0f; chorus.reset();
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
         lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
@@ -258,7 +263,8 @@ public:
         const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
         settings = s;
         ownTube.setDriveDb (s.driveDb);
-        brass.set (s.brassVoice, s.brassTremSpeed, s.brassTremDepth, s.brassVolume);
+        brass.set (s.brassVoices, s.brassTremSpeed, s.brassTremDepth, s.brassVolume);
+        chorus.set (s.chorusOn, s.chorusFast);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -380,7 +386,7 @@ public:
             for (int k = blo; k < bhi; ++k) toneNeed[brassTone[k] >> 6] |= (uint64_t) 1 << (brassTone[k] & 63);
         }
         // Cancel Upper Manual: the relay works only while a brass preset is on
-        const float upperCancelTarget = (settings.brassCancelUpper && settings.brassVoice != 0) ? 0.0f : 1.0f;
+        const float upperCancelTarget = (settings.brassCancelUpper && settings.brassVoices != 0) ? 0.0f : 1.0f;
         // the keys whose state can change this block (outside them every level is 0 and stays 0)
         const KeyRange upperLive = liveKeys ([this] (int k) { return upperHeld[k] || envUpper[k] != 0.0f; });
         const KeyRange lowerLive = liveKeys ([this] (int k) { return lowerHeld[k] || envLower[k] != 0.0f; });
@@ -565,6 +571,8 @@ public:
                 upperOut *= upperCancelGain;
             }
             const float brassOut = brassActive ? brass.process (upperHeld, gen.sq, brassTone) : 0.0f;
+            const bool chorusActive = chorus.active();
+            if (chorusActive) chorus.tick();
             const float lowerOut = chassis[1].process();
 
             // ---------------- pedal
@@ -599,9 +607,12 @@ public:
                 };
                 brillianceLP.a = brillianceA;
                 // the brass joins the pedal at the mixing pre-amps: in Line, it goes with the Swell
-                out[n] = line (brassActive ? upperOut * swellGain + ped + brassOut * kLinePedal : upperOut * swellGain + ped,
+                // the chorus works on each manual's line (the flute and reed/string channels only)
+                const float swellLine = chorusActive ? chorus.process (upperOut * swellGain, 0) : upperOut * swellGain;
+                const float greatLine = chorusActive ? chorus.process (lowerOut * greatGain, 1) : lowerOut * greatGain;
+                out[n] = line (brassActive ? swellLine + ped + brassOut * kLinePedal : swellLine + ped,
                                brillianceLP, bassLP, dcHP);
-                lineGreat[n] = line (lowerOut * greatGain + ped, lineBrillianceLP, lineBassLP, lineDcHP);
+                lineGreat[n] = line (greatLine + ped, lineBrillianceLP, lineBassLP, lineDcHP);
                 if (linePedal != nullptr)
                     linePedal[n] = line (pedalOut, linePedalBrillianceLP, linePedalBassLP, linePedalDcHP);
                 continue;
@@ -610,6 +621,7 @@ public:
             // the manuals' pre-amp (one stage on their sum; on the organ, one per manual before the
             // volume tabs), with Drive at its grid; the pedal joins after it
             float x = upperOut * swellGain + lowerOut * greatGain;
+            if (chorusActive) x = chorus.process (x, 0);   // Multi-Channel Chorus: on the manuals only
             // the manuals' coupling into the switching pre-amp (Festival p. 319, DSO Dwg. 7A): .01 into
             // 470K + 22K, and the pre-amp's 680K feedback through .02: a bass shelf, down 0.8 dB at
             // 65 Hz and 2.4 dB at 33 Hz (the pedal comes in straight through its 470K)
@@ -963,7 +975,7 @@ private:
         unsigned mask = 0;
         if (harpSwitch)
         {
-            const double step = (settings.harpFast ? kHarpSweepFast : kHarpSweepSlow) / kHarpGroups;
+            const double step = kHarpSweepSlow * std::pow (kHarpSweepFast / kHarpSweepSlow, (double) std::clamp (settings.harpSpeed, 0.0f, 1.0f)) / kHarpGroups;
             for (int g = 0; g < kHarpGroups; ++g)
                 if (harpTime >= g * step && harpTime < g * step + kHarpPulse) mask |= 1u << g;
             if (harpTime < kHarpGroups * step + kHarpPulse) harpTime += 1.0 / sr;   // the ramp tops out
@@ -1260,6 +1272,7 @@ private:
     bool glideSwitch = false;
     bool harpSwitch = false;     // Golden Harp footswitch held
     BrassSymphonizer brass;
+    MultiChannelChorus chorus;
     int brassTone[kNumKeys] {};  // the 8' tone of each upper key (the brass keyers' source)
     float upperCancelGain = 1.0f; // Cancel Upper Manual (Brass Symphonizer), smoothed
     double harpTime = 0.0;       // since it was pressed

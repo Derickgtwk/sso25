@@ -84,6 +84,9 @@ public:
     yup::String hint;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
     bool stud = false;    // a chrome toe stud (the glide switch)
+    bool lamp = false;    // a square lit push button (Brass Symphonizer), in lampColor
+    yup::Color lampColor;
+    bool additive = false; // the last press came with Shift (or Cmd): add to the lit ones
     std::function<bool()> isLatched;   // a latching button (SYNC): drawn pushed in and lit while true
     bool lastLatched = false;          // as painted last
 
@@ -96,6 +99,7 @@ public:
 private:
     void paintRound (yup::Graphics&);
     void paintStud (yup::Graphics&);
+    void paintLamp (yup::Graphics&);
     yup::String text;
     Style style;
     bool menuClick = false, down = false, hover = false;
@@ -306,7 +310,7 @@ private:
 
     std::vector<std::unique_ptr<TabButton>> tabs;
     Section swell, effects, great, vibGlide, controls;
-    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, woodArea, presetBox, syncLabel, brassLabel;
+    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, woodArea, presetBox, syncLabel, brassPlate;
 
     Piston prevButton   { yup::String::fromUTF8 ("\xe2\x97\x80"), Piston::Black };
     Piston nextButton   { yup::String::fromUTF8 ("\xe2\x96\xb6"), Piston::Black };
@@ -316,8 +320,10 @@ private:
     Piston glideButton  { "GLIDE", Piston::Black };
     Piston harpButton   { "HARP", Piston::Bordo };
     Piston splitButton  { "SPLIT", Piston::Black };
-    // Brass Symphonizer presets (GAK25H): lit pistons, one at a time; the lit one pressed cancels it
-    Piston brassButtons[4] { { "FLUGEL", Piston::Black }, { "CORNET", Piston::Black }, { "KRUMET", Piston::Black }, { "POST", Piston::Black } };
+    // Brass Symphonizer plate (GAK25H): Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn, Cancel Preset
+    Piston brassLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
+                           { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader;
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;
@@ -328,10 +334,9 @@ private:
     bool showingLearn = false;
     // the display's KEYBOARD SPLIT page (owner, 2026-12-19), opened and closed by the SPLIT piston
     bool splitPage = false;
-    bool brassPage = false;     // the BRASS page on the display (Cancel Upper, tremolo, volume)
-    void showBrassMenu (yup::Component& from);
-    int lcdPageRow (yup::Point<float> at) const;   // the display row under a point of the display (0 = title bar)
-    void brassPageStep (int row, int delta);
+    int lcdPageRow (yup::Point<float> at) const;
+    void paintBrassPlate (yup::Graphics&);   // the display row under a point of the display (0 = title bar)
+
     void splitPageClick (yup::Point<float> at);
     void splitPageStep (int row, int delta);
     yup::StringArray lastLcd;

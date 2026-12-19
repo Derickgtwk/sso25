@@ -93,20 +93,23 @@ inline constexpr const char* kParamKinura = "sw_kinura8";
 inline constexpr TabDef kKinuraTab = { kParamKinura, "Kinura", "8'", "", "", C::Ivory, "" };
 
 // Golden Harp (owner, 2026-12-19), from the Lowrey GAK25H (service manual Dwg. 10): a footswitch that
-// sweeps the chord held on the lower manual up the Swell, and its Slow / Fast speed rocker (in the
-// AOC group). Both parameters come after every other one. The footswitch is momentary, like Glide:
+// sweeps the chord held on the lower manual up the Swell, and its speed (Slow .. Fast lever on the
+// brass plate, as on the GAK's panel). Both parameters come after every other one. The footswitch is momentary, like Glide:
 // a HARP piston on the hardware strip, MIDI-learnable, not part of a registration.
 inline constexpr const char* kParamHarp     = "golden_harp";
-inline constexpr const char* kParamHarpFast = "harp_fast";
+inline constexpr const char* kParamHarpSpeed = "harp_speed";
 // Glide depth (owner, 2026-12-19): Half (the stock Lowrey) or Whole, the mod Garth Hudson of The Band had on
 // his Lowreys (the glide bends a whole tone down). A rocker in the GLIDE group; parameter after every other one.
 inline constexpr const char* kParamGlideWhole = "glide_whole";
 inline constexpr TabDef kGlideDepthTab = { kParamGlideWhole, "Glide Depth", "", "Half", "Whole", C::Ivory, "" };
-inline constexpr TabDef kHarpSpeedTab = { kParamHarpFast, "Golden Harp", "", "Slow", "Fast", C::Bordo, "" };
-// Brass Symphonizer (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 11): four lit preset pistons
-// on the hardware strip (one at a time; pressing the lit one cancels it) and a BRASS page on the display
-// for Cancel Upper Manual, Tremolo Speed / Depth and Volume. All in a registration; after every other one.
-inline constexpr const char* kParamBrassVoice  = "brass_voice";
+// Multi-Channel Chorus (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 6): Off / On rocker next to AOC
+inline constexpr const char* kParamChorus = "multi_chorus";
+inline constexpr TabDef kChorusTab = { kParamChorus, "Chorus", "", "Off", "On", C::Ivory, "" };
+// Brass Symphonizer (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 11): its own plate under the
+// hardware strip, as on the GAK's panel: lit square buttons Cancel Upper, Flugel Horn, Cornet, Krumet Horn,
+// Post Horn, Cancel Preset (presets can be latched together: Tuba, Saxophone, Trumpet), levers Golden Harp
+// Speed, Tremolo Speed, Tremolo Intensity and Volume. All in a registration; after every other one.
+inline constexpr const char* kParamBrassVoiceIds[4] = { "brass_flugel", "brass_cornet", "brass_krumet", "brass_post" };
 inline constexpr const char* kParamBrassCancel = "brass_cancel_upper";
 inline constexpr const char* kParamBrassSpeed  = "brass_trem_speed";
 inline constexpr const char* kParamBrassDepth  = "brass_trem_depth";

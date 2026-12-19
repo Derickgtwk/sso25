@@ -35,25 +35,33 @@ fixes. Projects and presets saved with earlier versions open with the settings t
 
 ## New: Golden Harp
 
-- **A HARP footswitch and a Golden Harp Slow / Fast rocker**, from the Lowrey GAK25H. Hold a chord on
+- **A HARP footswitch and a Golden Harp Speed lever**, from the Lowrey GAK25H. Hold a chord on
   the Great and press HARP: the chord's notes sweep up the Swell once, from F2 to E5 (Lowrey names),
   in twelve steps of three semitones, and ring on with Sustain Medium while HARP is held. Letting go
   stops the sweep; press again for another. It plays through the Swell's 8'-4'-2' tabs, as the AOC
-  does. HARP sits next to GLIDE and takes MIDI Learn (right-click); the speed rocker sits next to AOC
-  and is saved with presets. The sweep times (about 1.1 s Slow, 0.4 s Fast) are estimates: the
+  does. HARP sits next to GLIDE and takes MIDI Learn (right-click); the speed lever sits on the Brass
+  Symphonizer plate (as on the GAK) and is saved with presets. The sweep times (about 1.1 s Slow, 0.4 s Fast) are estimates: the
   service manual does not print them.
 
 ## New: Brass Symphonizer
 
-- **Four brass presets on the Swell keys**, from the Lowrey GAK25H: Flugel Horn, Cornet, Krumet Horn
-  and Post Horn, on lit pistons on the hardware strip (one at a time; press the lit one to cancel).
-  Each Swell key has its own brass keyer with the circuit's attack and release, and each preset is
-  the GAK's own voicing network (worked out from the schematic). The brass joins the organ where the
-  pedal does, before the expression shoe; in Line mode it comes out with the Swell.
-- **The BRASS page on the display** (right-click a brass piston): Cancel Upper Manual (only the
-  brass plays on the Swell keys), Tremolo Speed and Depth, and Volume. Click the left or right half of
-  a line, or turn the wheel over it. Everything is saved in presets; MIDI Learn on the preset.
+- **A Brass Symphonizer plate**, after the Lowrey GAK25H's panel, under the hardware strip: lit
+  square buttons Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn and Cancel Preset, and
+  levers for Golden Harp Speed, Tremolo Speed, Tremolo Intensity and Brass Volume.
+- The four presets play on the Swell keys. Each key has its own brass keyer with the circuit's
+  attack and release, and each preset is the GAK's own voicing network (worked out from the
+  schematic). Presets can be lit together as on the GAK: Shift-click a second one for **Tuba**
+  (Flugel + Cornet), **Saxophone** (Flugel + Krumet) or **Trumpet** (Cornet + Post).
+- **Cancel Upper** silences the Swell's own voices while a preset is lit, so only the brass plays.
+- The brass joins the organ where the pedal does, before the expression shoe; in Line mode it comes
+  out with the Swell. Everything is saved in presets and takes MIDI Learn (right-click).
 - With no preset lit the organ sounds exactly as before.
+
+## New: Multi-Channel Chorus
+
+- **A Chorus Off / On rocker** next to AOC, from the Lowrey GAK25H: two lamp-driven phasers on the
+  manuals, swinging at random against each other as from the GAK's two speakers. Stronger with the
+  Leslie on Fast. Off, nothing changes.
 
 ## New: Glide Depth (Half / Whole)
 
