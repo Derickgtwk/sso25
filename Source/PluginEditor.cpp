@@ -22,7 +22,7 @@ constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, c
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
-constexpr float plateH = 66; // the Brass Symphonizer plate under it (GAK25H panel)
+constexpr float plateH = 84; // the Brass Symphonizer plate under it (GAK25H panel)
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
 } // namespace dims
@@ -2597,7 +2597,7 @@ void LowreyAudioProcessorEditor::layout()
         // Speed, Tremolo Speed and Tremolo Intensity on one black field with white lettering, the six lit
         // buttons on the bare aluminium with black lettering, the volume on a black field of its own, the
         // chorus speed (an addition) on another at the right end
-        const float leverW = 120.0f, gap = 12.0f, ly = brassPlate.getY() + 21.0f;
+        const float leverW = 120.0f, gap = 12.0f, ly = brassPlate.getY() + 24.5f;
         float x = brassPlate.getX() + 20.0f;
         for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader })
         {
@@ -2605,20 +2605,21 @@ void LowreyAudioProcessorEditor::layout()
             f->setBounds ({ x, ly, w, 34.0f });
             x += w + gap;
         }
-        const float wy = brassPlate.getY() + 16.5f, wh = brassPlate.getBottom() - 8.0f - wy;
+        const float wy = ly - 3.5f, wh = ly + 35.0f - wy;
         brassWindows[0] = R (brassPlate.getX() + 9.0f, wy, x - gap + 10.0f - brassPlate.getX() - 9.0f, wh);
         x = brassWindows[0].getRight() + 18.0f;
-        const float lampW = 30.0f, lampH = 26.0f, lampGap = 14.0f, lampY = brassPlate.getY() + 21.0f;
+        const float lampW = 30.0f, lampH = 24.0f, lampGap = 14.0f, lampY = wy + 5.0f;
         const float lampsX = x;
         for (auto& b : brassLamps) { b.setBounds ({ x, lampY, lampW, lampH }); x += lampW + lampGap; }
-        // the bare aluminium cut-out holding the buttons, their names and the brackets
-        brassWindows[1] = R (lampsX - 13.0f, brassPlate.getY() + 5.5f, x - lampGap + 13.0f - (lampsX - 13.0f), brassPlate.getBottom() - 5.5f - (brassPlate.getY() + 5.5f));
+        // (owner's photos) one black band across the whole plate holds the levers and the buttons; the
+        // aluminium above it carries the name and the brackets, below it the buttons' names
+        brassWindows[1] = brassWindows[2] = {};
         x += 18.0f - lampGap;
         brassVolumeFader.setBounds ({ x + 12.0f, ly, leverW, 34.0f });
         chorusSpeedFader.setBounds ({ brassPlate.getRight() - 20.0f - leverW, ly, leverW, 34.0f });
         // one black field from end to end behind the levers
         brassWindows[0] = brassWindows[0].withWidth (brassPlate.getRight() - 9.0f - brassWindows[0].getX());
-        brassWindows[2] = {};
+
     }
     float y = brassPlate.getBottom() + panelPadTop;
     place (swell, { left, y, inner, rowH }, false, false);
@@ -2737,9 +2738,10 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         g.setFillColor (yup::Colors::black.withAlpha (0.5f));
         g.fillRect (R (w.getX(), w.getBottom(), w.getWidth(), 0.8f));
     }
-    // the aluminium cut-out of the buttons, interrupting it
+    for (int i = 1; i < 3; ++i)
     {
-        const auto& w = brassWindows[1];
+        const auto& w = brassWindows[i];
+        if (w.isEmpty()) continue;
         g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
             yup::ColorGradient::ColorStop (yup::Color (0xffe2e0db), 0.0f, w.getY(), 0.0f),
             yup::ColorGradient::ColorStop (yup::Color (0xffb8b5ae), 0.0f, w.getBottom(), 1.0f) }));
@@ -2775,7 +2777,7 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         g.fillRect (R (mid + tw * 0.5f, y, x1 - mid - tw * 0.5f, 0.9f));
         skin::text (g, name, f, R (mid - tw * 0.5f, y - 3.6f, tw, 7.0f), yup::Justification::center, 0.12f, 1.0f);
     };
-    const float by = brassLamps[0].getY();
+    const float by = brassWindows[0].getY() + 1.5f;
     bracket (1, 3, by - 11.5f, "SAXOPHONE");
     bracket (1, 2, by - 4.5f, "TUBA");
     bracket (2, 4, by - 4.5f, "TRUMPET");
@@ -2785,9 +2787,9 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
     for (int i = 0; i < 6; ++i)
     {
         const auto bb = brassLamps[i].getBounds();
-        const R l1 (bb.getCenterX() - 24.0f, bb.getBottom() - 0.5f, 48.0f, 7.0f);
+        const R l1 (bb.getCenterX() - 24.0f, brassWindows[0].getBottom() + 1.5f, 48.0f, 6.5f);
         skin::text (g, names[i][0], skin::sans (6.2f), l1, yup::Justification::center, 0.1f, 1.0f);
-        if (*names[i][1] != 0) skin::text (g, names[i][1], skin::sans (6.2f), l1.translated (0.0f, 6.2f), yup::Justification::center, 0.1f, 1.0f);
+        if (*names[i][1] != 0) skin::text (g, names[i][1], skin::sans (6.2f), l1.translated (0.0f, 5.8f), yup::Justification::center, 0.1f, 1.0f);
     }
 }
 
