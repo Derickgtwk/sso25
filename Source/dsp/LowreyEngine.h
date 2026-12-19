@@ -117,6 +117,9 @@ struct Settings
     unsigned brassVoices = 0;           // lit presets: bit 0 Flugel Horn, 1 Cornet, 2 Krumet Horn, 3 Post Horn
     bool brassCancelUpper = false;      // Cancel Upper Manual: only the brass on the upper manual
     float brassTremSpeed = 0.5f, brassTremDepth = 0.0f, brassVolume = 0.7f;
+    int wowMode = 0;                    // Wow Wow: 0 Mute, 1 On, 2 Full
+    bool wowHigh = false;               // Wow Wow Range Low / High
+    float wowAttack = 0.5f, wowDecay = 0.5f;
     // Multi-Channel Chorus (GAK25H, not on the Festival: see MultiChannelChorus.h); chorusFast = the
     // Leslie Trem at Fast (its tabswitch shorts one section of the chorus filter)
     bool chorusOn = false, chorusFast = false;
@@ -273,6 +276,7 @@ public:
         settings = s;
         ownTube.setDriveDb (s.driveDb);
         brass.set (s.brassVoices, s.brassTremSpeed, s.brassTremDepth, s.brassVolume);
+        brass.setWow (s.wowMode, s.wowHigh, s.wowAttack, s.wowDecay);
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
         strings.set (s.stringVoices, s.stringChorus, s.stringSustain, s.stringAnimation, s.stringVolume,
                      s.stringBalance, s.stringBass, s.stringTreble);
@@ -400,8 +404,8 @@ public:
         const bool stringsActive = strings.active();
         if (stringsActive)
             strings.neededTones (upperHeld, lowerHeld, [&toneNeed] (int t) { toneNeed[t >> 6] |= (uint64_t) 1 << (t & 63); });
-        // Cancel Upper Manual: the relay works only while a brass preset is on
-        const float upperCancelTarget = (settings.brassCancelUpper && settings.brassVoices != 0) ? 0.0f : 1.0f;
+        // Cancel Upper Manual: the relay works only while a brass preset (or the Wow Wow) is on
+        const float upperCancelTarget = (settings.brassCancelUpper && brass.anySounding()) ? 0.0f : 1.0f;
         // Cancel Lower (String Symphonizer): only while a lower string is on
         const float lowerCancelTarget = (settings.stringCancelLower && (settings.stringVoices & 3u) != 0) ? 0.0f : 1.0f;
         // the keys whose state can change this block (outside them every level is 0 and stays 0)

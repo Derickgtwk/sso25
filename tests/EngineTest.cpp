@@ -378,6 +378,41 @@ int main (int argc, char** argv)
             std::printf ("info: Brass tremolo, Depth full: level swings %.1f dB\n", 20 * std::log10 (hi / std::max (lo, 1e-9)));
             CHECK (hi / std::max (lo, 1e-9) > 2.0, "Brass: Tremolo Depth swings the level");
         }
+        // Wow Wow: sounds with no preset lit, opens then closes, Full holds the tremolo off
+        {
+            auto wowRun = [&] (int mode, float depth, std::vector<float>& x)
+            {
+                Engine e; e.prepare (SR); Settings s; s.wowMode = mode; s.brassTremDepth = depth; e.setSettings (s);
+                e.noteOn (Engine::kUpper, 24);
+                x.assign ((size_t) (SR * 1.5), 0.0f); e.render (x.data(), (int) x.size());
+            };
+            std::vector<float> on, full;
+            wowRun (1, 0.0f, on);
+            // brightness: the share of the level above 1 kHz (one-pole high-pass), early, at the top, late
+            auto bright = [&] (const std::vector<float>& x, double t0)
+            {
+                const double c = std::exp (-2.0 * 3.14159265358979 * 1000.0 / SR);
+                double hp = 0, prev = 0, eh = 0, ea = 0;
+                for (size_t i = (size_t) (SR * t0); i < (size_t) (SR * (t0 + 0.1)); ++i)
+                {
+                    hp = c * (hp + x[i] - prev); prev = x[i];
+                    eh += hp * hp; ea += (double) x[i] * x[i];
+                }
+                return eh / std::max (ea, 1e-12);
+            };
+            const double b0 = bright (on, 0.0), b1 = bright (on, 0.6), b2 = bright (on, 1.35);
+            std::printf ("info: Wow Wow brightness (share above 1 kHz): start %.3f, top %.3f, late %.3f\n", b0, b1, b2);
+            CHECK (rms (on, 0) > 1e-3, "Wow Wow: sounds with no brass preset lit");
+            CHECK (b1 > 2.0 * b0 && b1 > 2.0 * b2, "Wow Wow: the filter opens, then closes again while the key is held");
+            wowRun (2, 1.0f, full);
+            double lo = 1e9, hi = 0;
+            for (size_t w = (size_t) (SR * 0.3); w + 480 <= (size_t) (SR * 0.6); w += 480)
+            {
+                double a = 0; for (size_t i = w; i < w + 480; ++i) a += (double) full[i] * full[i];
+                a = std::sqrt (a / 480.0); lo = std::min (lo, a); hi = std::max (hi, a);
+            }
+            CHECK (hi / std::max (lo, 1e-9) < 1.5, "Wow Wow Full holds the brass tremolo off");
+        }
     }
 
     // ------------------------------------------------ String Symphonizer (Freeman CSS, 2026-12-19)

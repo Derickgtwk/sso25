@@ -332,7 +332,7 @@ private:
     // Brass Symphonizer plate (GAK25H): Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn, Cancel Preset
     Piston brassLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
                            { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
-    Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader, chorusSpeedFader;
+    Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader, chorusSpeedFader, wowAttackFader, wowDecayFader;
     yup::Rectangle<float> brassWindows[3];   // the black windows cut in the brass plate
     Painter brassGlow;
     // String Symphonizer row of the plate (above the brass row, as on the Lowrey "Brass and String

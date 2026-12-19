@@ -41,7 +41,22 @@ namespace lowrey
 //    lamp line: the buss then sits between about 1.4 and 8.5 V, faster (6.9 ms): softer and choppier.
 //  - Cancel Upper Manual (latching), only while a preset is on: the relay stops the upper manual's
 //    own voices, so only the brass sounds (done in the engine).
-// The Wow Wow on the same board is not here.
+//  - Wow Wow (owner asked 2026-12-19), same board. Not a preset: its own voicing on the brass collector,
+//    summed into the brass output bus (so the Brass Volume VR19 sets it too), switched by the Wow Wow
+//    Mute tab (grounds its output). Voicing: pre-amp Q158 (33K collector) with a twin-T in its feedback
+//    (.0022 + .0022 with the 3.3K + photocells across; 330K + 330K with .0047 across, the photocells and
+//    6.8K / 22K in parallel with the 330Ks): a selective amplifier peaking where the twin-T nulls,
+//    H = A (s^2 + 4ws + w^2) / ((1+A) s^2 + 4ws + (1+A) w^2), w = 1 / (R x .0022). Dark cells: R near
+//    330K || 1M, about 290 Hz; lit: 330K || (6.8K + 22K + cell), about 2.6 kHz; Range High shorts the
+//    22Ks (lit: about 8 kHz, kept under 9 kHz). Gain A: 33K over the 6.8K emitter (about 4.9); Wow Wow
+//    Full bypasses it with 1.2K + 8 MFD (about 27): a sharper, louder peak, and it holds the tremolo
+//    off (its +V on the oscillator output). Cell values (1M dark, 1K lit) are estimates.
+//    Keying: any upper key (Key Down Detector Q139) starts the integrator Q142: its 3 MFD runs down
+//    through the Attack VR17 (33K + 0..100K: 0.1 .. 0.4 s); its output charges the .47 at the LED
+//    driver; at the top (Z9) Reset #2 stops it and the .47 runs down through the Decay VR18
+//    (100K + 0..1M: 0.05 .. 0.52 s): the filter opens, then closes, once per phrase (only after every
+//    key is up does a new key start it again). The cell's own lag (10 ms lit, 80 ms dark) is an
+//    estimate.
 class BrassSymphonizer
 {
 public:
@@ -57,6 +72,9 @@ public:
         cTrem    = coef (0.030);
         cTremKr  = coef (0.0069);
         cVoice   = coef (0.004);
+        cCellUp  = coef (0.010);
+        cCellDn  = coef (0.080);
+        setWow (wowMode, wowHigh, wowAtkV, wowDecV);
 
         // Flugel Horn: poles -20284.6, -423.3 +- 3352.2j, -2260.1 +- 2495.2j, -218.1;
         // zeros -1935.3 +- 2862.5j, -175.8; gain 6.946e11 (s-domain, from the network)
@@ -85,11 +103,23 @@ public:
         bus = 31.0; trem = 31.0; phase = 0.0;
         live = false;
         lo = hi = 0;
+        wow.reset(); wowGain = 0.0f; wowInteg = 0.0; wowLed = 0.0; wowCell = 0.0;
+        wowRunning = false; wowKeyDown = false; wowCount = 0;
     }
 
     // The settings of the moment: the lit presets (bit v-1 for Voice v: several can be latched together,
     // the panel's Tuba = Flugel + Cornet, Saxophone = Flugel + Krumet, Trumpet = Cornet + Post), Tremolo
     // Speed and Depth (0..1), Volume (0..1).
+    // Wow Wow: mode 0 Mute, 1 On, 2 Full; Range High; Attack and Decay (0..1).
+    void setWow (int mode, bool high, float attack, float decay) noexcept
+    {
+        wowMode = std::clamp (mode, 0, 2);
+        wowHigh = high;
+        wowAtkV = attack; wowDecV = decay;
+        cWowAtk = coef (3.0e-6 * (33.0e3 + 100.0e3 * (double) std::clamp (attack, 0.0f, 1.0f)));
+        cWowDec = coef (0.47e-6 * (100.0e3 + 1.0e6 * (double) std::clamp (decay, 0.0f, 1.0f)));
+    }
+
     void set (unsigned mask, float speed, float depth, float volume) noexcept
     {
         voices = mask & 15u;
@@ -99,7 +129,9 @@ public:
     }
 
     // Anything to work out (a preset on, or one fading out)? Off and faded, the organ is untouched.
-    bool active() const noexcept { return voices != 0 || live; }
+    bool active() const noexcept { return voices != 0 || wowMode != 0 || live; }
+    // a voice on the brass board sounding (a preset or the Wow Wow): the Cancel Upper relay may work
+    bool anySounding() const noexcept { return voices != 0 || wowMode != 0; }
 
     // The keys that may sound this block (held, or a keyer capacitor still above zero).
     void liveRange (const bool* held, int& loOut, int& hiOut) noexcept
@@ -127,7 +159,7 @@ public:
         phase += tremHz / sr;
         if (phase >= 1.0) phase -= 1.0;
         const double sqw = phase < 0.5 ? 1.0 : 0.0;
-        const double drive = 31.0 * (1.0 - tremDepth * (1.0 - sqw));
+        const double drive = wowMode == 2 ? 31.0 : 31.0 * (1.0 - tremDepth * (1.0 - sqw));
         if ((voices & (1u << (Krumet - 1))) != 0)   // Q117 works whenever the Krumet Horn is lit
         {
             // Krumet: the 5.6K of Q117 and the 22K from the +9 V lamp line pull the buss down
@@ -143,9 +175,10 @@ public:
 
         // keyers into the brass collector
         double coll = 0.0;
-        bool anyKey = false;
+        bool anyKey = false, anyHeld = false;
         for (int k = lo; k < hi; ++k)
         {
+            anyHeld = anyHeld || held[k];
             double c = cap[k];
             if (held[k]) c += (vKey - c) * (vKey > c ? cAtk : cHold);
             else         c -= c * cRel;
@@ -174,9 +207,44 @@ public:
             y += post.process (coll * (double) voiceGain[Post] * postGain * kTrim[Post]);
         y += coll * (double) voiceGain[Krumet] * 1.8 * kTrim[Krumet];
 
+        // Wow Wow: its Mute as a short fade, the keying, the photocell and the swept selective amplifier
+        wowGain += ((wowMode != 0 ? 1.0f : 0.0f) - wowGain) * (float) cVoice;
+        if (wowGain < 1.0e-6f && wowMode == 0) wowGain = 0.0f;
+        bool wowRinging = false;
+        if (wowGain != 0.0f || ! wow.silent())
+        {
+            if (anyHeld && ! wowKeyDown) { wowRunning = true; wowInteg = 0.0; }
+            wowKeyDown = anyHeld;
+            if (wowRunning)
+            {
+                wowInteg += (1.0 - wowInteg) * cWowAtk;
+                if (wowInteg > 0.95) wowRunning = false;   // Z9: Reset #2
+                wowLed = std::max (wowLed, wowInteg);
+            }
+            else wowInteg = 0.0;
+            wowLed -= wowLed * (wowRunning ? 0.0 : cWowDec);
+            wowCell += (wowLed - wowCell) * (wowLed > wowCell ? cCellUp : cCellDn);
+            if (wowLed < 1.0e-6) wowLed = 0.0;
+            if (wowCell < 1.0e-6) wowCell = 0.0;
+
+            if (wowCount-- <= 0)
+            {
+                wowCount = 15;
+                const double rCell = 1.0e6 * std::pow (1.0e-3, wowCell);           // 1M dark .. 1K lit
+                const double arm = (wowHigh ? 6.8e3 : 28.8e3) + rCell;
+                const double rT = 330.0e3 * arm / (330.0e3 + arm);
+                const double w = std::min (1.0 / (rT * 0.0022e-6), 2.0 * 3.14159265358979 * std::min (9000.0, 0.4 * sr));
+                const double A = wowMode == 2 ? 27.5 : 4.85;
+                wow.setAnalogKeep (A, 4.0 * w * A, A * w * w, 1.0 + A, 4.0 * w, (1.0 + A) * w * w, sr);
+            }
+            y += wow.process (coll * (double) wowGain) * kWowTrim;
+            wowRinging = ! wow.silent() || wowGain != 0.0f;
+            if (! wowRinging) wow.reset();
+        }
+
         const bool ringing = ! flugel[0].silent() || ! flugel[1].silent() || ! flugel[2].silent() || ! flugel[3].silent()
                           || ! cornet[0].silent() || ! cornet[1].silent() || ! post.silent();
-        live = anyVoice || anyKey || ringing;
+        live = anyVoice || anyKey || ringing || wowRinging;
         if (! live) { for (auto& f : flugel) f.reset(); for (auto& f : cornet) f.reset(); post.reset(); }
 
         // Volume VR19 (100K, audio taper: about the square) and the level into the mixing pre-amps
@@ -189,6 +257,8 @@ public:
     // (the Krumet Horn's lower buss alone would make it 12 dB softer). Shapes stay the circuit's.
     static constexpr double kOutputScale = 0.153;
     static constexpr double kTrim[kNumVoices] { 0.0, 0.479, 1.0, 1.95, 1.07 };
+    // Wow Wow (On) trimmed like the presets: about the Trumpet 8' over a held chord
+    static constexpr double kWowTrim = 0.437;
 
 private:
     // a biquad from its s-domain coefficients, by the bilinear transform (double: the poles are low)
@@ -205,6 +275,13 @@ private:
             a1 = (2.0 * A0 - 2.0 * A2 * K2) / d;
             a2 = (A2 * K2 - A1 * K + A0) / d;
             reset();
+        }
+        // the same, keeping the state (a filter that moves)
+        void setAnalogKeep (double B2, double B1, double B0, double A2, double A1, double A0, double fs) noexcept
+        {
+            const double z1s = z1, z2s = z2;
+            setAnalog (B2, B1, B0, A2, A1, A0, fs);
+            z1 = z1s; z2 = z2s;
         }
         double process (double x) noexcept
         {
@@ -230,6 +307,11 @@ private:
     float tremDepth = 0.0f, vol = 0.7f;
     unsigned voices = 0;
     bool live = false;
+    Section wow;
+    int wowMode = 0, wowCount = 0;
+    bool wowHigh = false, wowRunning = false, wowKeyDown = false;
+    float wowGain = 0.0f, wowAtkV = 0.5f, wowDecV = 0.5f;
+    double wowInteg = 0.0, wowLed = 0.0, wowCell = 0.0, cWowAtk = 0.0, cWowDec = 0.0, cCellUp = 0.0, cCellDn = 0.0;
     int lo = 0, hi = 0;
 };
 

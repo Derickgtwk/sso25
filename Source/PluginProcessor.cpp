@@ -190,6 +190,12 @@ void LowreyAudioProcessor::addParameters()
     add (plain (kParamStringBalance, "Strings Keyboard Balance", 0.0f, 1.0f, 0.5f), "String Symphonizer");
     add (plain (kParamStringBass, "Strings Bass", 0.0f, 1.0f, 0.5f), "String Symphonizer");
     add (plain (kParamStringTreble, "Strings Treble", 0.0f, 1.0f, 0.5f), "String Symphonizer");
+    // Wow Wow, added 2026-12-19 after every older parameter
+    add (choice (kParamWowOn, "Wow Wow", { "Mute", "On" }, 0), "Brass Symphonizer");
+    add (choice (kParamWowFull, "Wow Wow Full", { "Off", "On" }, 0), "Brass Symphonizer");
+    add (choice (kParamWowHigh, "Wow Wow Range", { "Low", "High" }, 0), "Brass Symphonizer");
+    add (plain (kParamWowAttack, "Wow Wow Attack", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
+    add (plain (kParamWowDecay, "Wow Wow Decay", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -257,6 +263,8 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.strChorus = P (kParamStringChorus);   ap.strCancel = P (kParamStringCancel);   ap.strSustain = P (kParamStringSustain);
     ap.strAnim = P (kParamStringAnim);       ap.strVolume = P (kParamStringVolume);   ap.strBalance = P (kParamStringBalance);
     ap.strBass = P (kParamStringBass);       ap.strTreble = P (kParamStringTreble);
+    ap.wowOn = P (kParamWowOn);   ap.wowFull = P (kParamWowFull);   ap.wowHigh = P (kParamWowHigh);
+    ap.wowAttack = P (kParamWowAttack);   ap.wowDecay = P (kParamWowDecay);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -368,6 +376,10 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.stringVolume = val (ap.strVolume);
     s.stringBalance = val (ap.strBalance);
     s.stringBass = val (ap.strBass);
+    s.wowMode = on (ap.wowOn) ? (on (ap.wowFull) ? 2 : 1) : 0;
+    s.wowHigh = on (ap.wowHigh);
+    s.wowAttack = val (ap.wowAttack);
+    s.wowDecay = val (ap.wowDecay);
     s.stringTreble = val (ap.strTreble);
     s.repeatPeriod = 1.0 / yup::jlimit (Engine::kRepeatHzMin, Engine::kRepeatHzMax, (double) val (ap.repeatSpeed));
 }
@@ -708,6 +720,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : kParamStringVoiceIds) a.add (id);
         for (auto* id : { kParamStringChorus, kParamStringCancel, kParamStringSustain, kParamStringAnim, kParamStringVolume,
                           kParamStringBalance, kParamStringBass, kParamStringTreble }) a.add (id);
+        for (auto* id : { kParamWowOn, kParamWowFull, kParamWowHigh, kParamWowAttack, kParamWowDecay }) a.add (id);
         return a;
     }();
     return ids;

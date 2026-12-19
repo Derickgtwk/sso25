@@ -57,6 +57,19 @@ fixes. Projects and presets saved with earlier versions open with the settings t
   out with the Swell. Everything is saved in presets and takes MIDI Learn (right-click).
 - With no preset lit the organ sounds exactly as before.
 
+## New: Wow Wow
+
+The Lowrey GAK25H's Wow Wow, from the same board as its Brass Symphonizer: a filter on the brass that
+opens with the first key you play and closes again, once per phrase (play detached to start it on every
+note). It sounds even with no brass preset lit.
+
+- **Wow Wow** rocker in the Controls: Mute, On, or Full (a sharper, louder sweep, and no brass tremolo).
+- **Wow Wow Range** rocker: Low, or High (sweeps higher, brighter).
+- **Wow Attack** and **Wow Decay** levers on the brass plate; Brass Volume sets it too.
+
+From the GAK's Schematic 11 (a twin-T selective amplifier swept by a lamp-lit photocell). The photocell's
+values are estimates. With the rocker on Mute, the sound is exactly as before.
+
 ## New: Multi-Channel Chorus
 
 - **A Chorus Off / On rocker** next to AOC, from the Lowrey GAK25H: two lamp-driven phasers on the

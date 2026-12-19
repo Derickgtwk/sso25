@@ -1344,7 +1344,13 @@ void Fader::paintLever (yup::Graphics& g)
     // the printing: name above, scale line with its end words below
     const yup::Color ink = darkInk ? yup::Color (0xff1c1b19) : sc::silk;
     g.setFillColor (ink);
-    skin::text (g, lastTitle, skin::sans (8.4f), { 0.0f, 0.0f, b.getWidth(), kLeverTitleH }, yup::Justification::centerTop, 0.3f, 1.0f);
+    {
+        // a narrow lever closes up its name's letters rather than cut it
+        auto tf = skin::sans (8.4f);
+        float sp = 0.3f;
+        while (sp > 0.06f && skin::textWidth (lastTitle, tf, sp) > b.getWidth() - 4.0f) sp -= 0.02f;
+        skin::text (g, lastTitle, tf, { 0.0f, 0.0f, b.getWidth(), kLeverTitleH }, yup::Justification::centerTop, sp, 1.0f);
+    }
     if (endLabel)
     {
         const auto f = leverEndFont();
@@ -1752,6 +1758,10 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setupFader (tremDepthFader, kParamBrassDepth, "Brass tremolo intensity (Off: none). Right-click: MIDI Learn.");
     setupFader (brassVolumeFader, kParamBrassVolume, "Brass Symphonizer volume. Right-click: MIDI Learn.");
     lever (chorusSpeedFader, "CHORUS SPEED", "SLOW", "FAST");
+    lever (wowAttackFader, "WOW ATTACK", "MIN", "MAX");
+    lever (wowDecayFader, "WOW DECAY", "MIN", "MAX");
+    setupFader (wowAttackFader, kParamWowAttack, "Wow Wow attack: how slowly the filter opens after the first key. Right-click: MIDI Learn.");
+    setupFader (wowDecayFader, kParamWowDecay, "Wow Wow decay: how slowly it closes again. Right-click: MIDI Learn.");
     // the String Symphonizer row's levers (the Freeman's own controls)
     lever (strBassFader, "BASS", "MIN", "MAX");
     lever (strTrebleFader, "TREBLE", "MIN", "MAX");
@@ -1924,6 +1934,8 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     if (tremDepthFader.getBounds().contains (p)) return ptr (kParamBrassDepth);
     if (brassVolumeFader.getBounds().contains (p)) return ptr (kParamBrassVolume);
     if (chorusSpeedFader.getBounds().contains (p)) return ptr (kParamChorusSpeed);
+    if (wowAttackFader.getBounds().contains (p)) return ptr (kParamWowAttack);
+    if (wowDecayFader.getBounds().contains (p)) return ptr (kParamWowDecay);
     {
         static const char* ids[5] = { kParamStringCancel, kParamStringChorus, kParamStringVoiceIds[0], kParamStringVoiceIds[1], kParamStringVoiceIds[2] };
         for (int i = 0; i < 5; ++i) if (strLamps[i].getBounds().contains (p)) return ptr (ids[i]);
@@ -2526,6 +2538,8 @@ void LowreyAudioProcessorEditor::buildTabs()
             else if (id == kParamGlideWhole)
                 t->hint = "Glide depth: Half, the stock Lowrey glide (a half step down), or Whole, the mod Garth Hudson "
                           "of The Band had on his Lowreys (a whole tone down).";
+            else if (id == kParamWowHigh)
+                t->hint = "Wow Wow range (Lowrey GAK25H): Low sweeps up to about 2.6 kHz, High higher and brighter.";
             else if (id == kParamChorus)
                 t->hint = "Multi-Channel Chorus (as on the Lowrey GAK25H, not on the Festival): two lamp-driven phasers on the "
                           "manuals, swinging at random against each other, as from the GAK's two speakers. Stronger with the "
@@ -2621,6 +2635,7 @@ void LowreyAudioProcessorEditor::buildTabs()
                         comboGroup ("SWELL TO GREAT - TREM - CANCEL", { addCombo (kComboS2g), add (kRockerTabs[9], true, false, false),
                                                                          add (kRockerTabs[10], true, false, false) }),
                         group ("VOLUME - TONE", kRockerTabs, 11, kFirstPedalRocker, true, false, false),
+                        comboGroup ("WOW WOW", { addCombo (kComboWow), add (kWowRangeTab, true, false, false) }),
                         group ("PEDAL", kRockerTabs, kFirstPedalRocker, kFirstPedalRocker + 2, true, false, false),
                         comboGroup ("PEDAL SUST. - VOL.", { addCombo (kComboPedSust), addCombo (kComboPedLevel) }) };
 }
@@ -2696,11 +2711,14 @@ void LowreyAudioProcessorEditor::layout()
         // Speed, Tremolo Speed and Tremolo Intensity on one black field with white lettering, the six lit
         // buttons on the bare aluminium with black lettering, the volume on a black field of its own, the
         // chorus speed (an addition) on another at the right end
-        const float leverW = 120.0f, gap = 12.0f, ly = brassPlate.getY() + kStringRowH + 24.5f;
+        // seven levers of one width (three left of the buttons, four right: with the Wow Wow's two)
+        const float gap = 12.0f, ly = brassPlate.getY() + kStringRowH + 24.5f;
+        const float lampsW = 6.0f * 32.0f + 5.0f * 12.0f;
+        const float leverW = (brassPlate.getWidth() - 40.0f - 2.0f * gap - 18.0f - lampsW - 18.0f - 12.0f - 3.0f * 10.0f) / 7.0f;
         float x = brassPlate.getX() + 20.0f;
         for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader })
         {
-            const float w = f == &harpSpeedFader ? 142.0f : leverW;   // its name is the longest
+            const float w = leverW;
             f->setBounds ({ x, ly, w, 34.0f });
             x += w + gap;
         }
@@ -2715,8 +2733,17 @@ void LowreyAudioProcessorEditor::layout()
         brassWindows[1] = brassWindows[2] = {};
         brassGlow.setBounds (R (lampsX - 14.0f, wy, x - lampGap + 14.0f - (lampsX - 14.0f), wh));
         x += 18.0f - lampGap;
-        brassVolumeFader.setBounds ({ x + 12.0f, ly, leverW, 34.0f });
-        chorusSpeedFader.setBounds ({ brassPlate.getRight() - 20.0f - leverW, ly, leverW, 34.0f });
+        {
+            // Brass Volume, Wow Attack, Wow Decay, Chorus Speed
+            const float bx = x + 12.0f, bEnd = brassPlate.getRight() - 20.0f;
+            const float bw = (bEnd - bx - 3.0f * 10.0f) / 4.0f;
+            float fx = bx;
+            for (auto* f : { &brassVolumeFader, &wowAttackFader, &wowDecayFader, &chorusSpeedFader })
+            {
+                f->setBounds ({ fx, ly, bw, 34.0f });
+                fx += bw + 10.0f;
+            }
+        }
         // one black field from end to end behind the levers
         brassWindows[0] = brassWindows[0].withWidth (brassPlate.getRight() - 9.0f - brassWindows[0].getX());
 
@@ -2985,6 +3012,7 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         }
         if (isOn (kParamGlideWhole)) on.add ("Glide Whole");
         if (isOn (kParamChorus)) on.add ("Chorus");
+        if (isOn (kParamWowOn)) on.add (yup::String (isOn (kParamWowFull) ? "Wow Full" : "Wow") + (isOn (kParamWowHigh) ? " High" : ""));
         static const char* lv[] = { "Ped Soft", "Ped Med.", "Ped Full" };
         on.add (lv[yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamPedLevel)))]);
         const int leslie = (int) std::lround (proc.getPlain (kParamLeslieExt));
@@ -3135,7 +3163,7 @@ void LowreyAudioProcessorEditor::timerCallback()
     for (auto& t : tabs) t->animate (dt);
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
     for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader, &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader, &chorusSpeedFader,
-                     &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader })
+                     &wowAttackFader, &wowDecayFader, &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader })
         if ((f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) || (f->isDisabled && f->isDisabled() != f->lastDisabled)
             || (f->title && f->title() != f->lastTitle))
             f->repaint();
