@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 #include "Filters.h"
 #include "ToneGenerator.h"
@@ -64,6 +65,9 @@ public:
     void prepare (double sampleRate) noexcept
     {
         sr = sampleRate;
+        // the delay lives on the heap: 64 KB inside the engine would overflow the stack of a
+        // caller that keeps an Engine there (1 MB on Windows)
+        dlv.assign (2 * (size_t) kDlSize, 0.0f);
         for (int k = 0; k < kNumKeys; ++k)
         {
             const int oct = std::min (k / 12, 4);
@@ -104,7 +108,7 @@ public:
 
     void reset() noexcept
     {
-        std::memset (dl, 0, sizeof (dl));
+        std::fill (dlv.begin(), dlv.end(), 0.0f);
         dlPos = 0; tail = 0;
         for (int i = 0; i < kNumLfo; ++i) lfoPh[i] = kLfoStart[i];
         ensGain = 0.0f;
@@ -227,7 +231,7 @@ public:
         live = anyVoice || anyKey || ringing;
         if (! live)
         {
-            std::memset (dl, 0, sizeof (dl));
+            if (dlDirty) { std::fill (dlv.begin(), dlv.end(), 0.0f); dlDirty = false; }
             for (auto& t : tee) t.reset();
             for (auto& b : bassSh) b.reset();
             for (auto& t : trebSh) t.reset();
@@ -267,7 +271,7 @@ private:
         d = std::clamp (d, 2.0, (double) (kDlSize - 3));
         const int di = (int) d;
         const double fr = d - (double) di;
-        auto at = [&] (int i) { return (double) dl[m][(dlPos - i) & (kDlSize - 1)]; };
+        auto at = [&] (int i) { return (double) dlv[(size_t) (m * kDlSize + ((dlPos - i) & (kDlSize - 1)))]; };
         const double xm1 = at (di - 1), x0 = at (di), x1 = at (di + 1), x2 = at (di + 2);
         // 4-point Hermite
         const double c1 = 0.5 * (x1 - xm1), c2 = xm1 - 2.5 * x0 + 2.0 * x1 - 0.5 * x2;
@@ -285,7 +289,7 @@ private:
         bool any = false;
         for (int m = 0; m < 2; ++m)
         {
-            dl[m][dlPos] = (float) y[m];
+            dlv[(size_t) (m * kDlSize + dlPos)] = (float) y[m];
             if (y[m] != 0.0) any = true;
             const double ch2 = tap (m, d2);
             const double e = (double) ensGain;
@@ -294,13 +298,15 @@ private:
             y[m] = e != 0.0 ? (ch2 + e * (y[m] + tap (m, d1))) / (1.0 + 0.732 * e) : ch2;
         }
         tail = any ? kDlSize : std::max (0, tail - 1);
+        dlDirty = true;
     }
 
     double onePoleA (double fc) const noexcept { return 1.0 - std::exp (-6.283185307179586 * fc / sr); }
     double coef (double tau) const noexcept { return timeCoef (tau, sr); }
 
     double sr = 48000.0;
-    float dl[2][kDlSize] {};
+    std::vector<float> dlv;
+    bool dlDirty = false;
     int dlPos = 0, tail = 0;
     double lfoPh[kNumLfo] {}, lfoInc[kNumLfo] {};
     double anim = 0.5, animTarget = 0.5, cAnim = 0.0;
