@@ -92,6 +92,14 @@ inline constexpr TabDef kNazardTab = { kParamNazard, "Nazard", "2 2/3'", "", "",
 inline constexpr const char* kParamKinura = "sw_kinura8";
 inline constexpr TabDef kKinuraTab = { kParamKinura, "Kinura", "8'", "", "", C::Ivory, "" };
 
+// Golden Harp (owner, 2026-12-19), from the Lowrey GAK25H (service manual Dwg. 10): a footswitch that
+// sweeps the chord held on the lower manual up the Swell, and its Slow / Fast speed rocker (in the
+// AOC group). Both parameters come after every other one. The footswitch is momentary, like Glide:
+// a HARP piston on the hardware strip, MIDI-learnable, not part of a registration.
+inline constexpr const char* kParamHarp     = "golden_harp";
+inline constexpr const char* kParamHarpFast = "harp_fast";
+inline constexpr TabDef kHarpSpeedTab = { kParamHarpFast, "Golden Harp", "", "Slow", "Fast", C::Bordo, "" };
+
 // ---------------------------------------------------------------- Great (lower manual), 14 tabs
 // The first one, Accomp 8', is a three-state choice (Off / Soft / Med.); the rest are on/off.
 inline constexpr TabDef kGreatTabs[] = {

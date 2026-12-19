@@ -1501,6 +1501,12 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     glideButton.onHover   = hoverFor (glideButton, "Glide switch (toe switch): hold to bend the pitch. Also MIDI CC 64. Right-click: MIDI Learn.");
     surface.addAndMakeVisible (glideButton);
 
+    harpButton.onPress   = [this] { proc.setPlain (kParamHarp, 1.0f); };
+    harpButton.onRelease = [this] { proc.setPlain (kParamHarp, 0.0f); };
+    harpButton.onMenu    = [this] { showParamMenu (kParamHarp, harpButton); };
+    harpButton.onHover   = hoverFor (harpButton, "Golden Harp (footswitch): hold to sweep the chord held on the Great up the Swell, once per press. Speed: the Golden Harp rocker. Right-click: MIDI Learn.");
+    surface.addAndMakeVisible (harpButton);
+
 
     sizeButton.onPress = [this] { showSizeMenu(); };
     sizeButton.onHover = hoverFor (sizeButton, "Console size. You can also drag the lower right corner, or use Ctrl/Cmd + and -.");
@@ -1680,6 +1686,7 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     if (repeatFader.getBounds().contains (p)) return ptr (proc.getPlain (kParamRepeatSync) >= 0.5f ? kParamRepeatNote : kParamRepeatSpeed);
     if (syncButton.getBounds().contains (p)) return ptr (kParamRepeatSync);
     if (glideButton.getBounds().contains (p)) return ptr (kParamGlide);
+    if (harpButton.getBounds().contains (p)) return ptr (kParamHarp);
     return nullptr;
 }
 
@@ -2235,6 +2242,9 @@ void LowreyAudioProcessorEditor::buildTabs()
             else if (id == kParamKinura)
                 t->hint = "Kinura 8' (as on the Lowrey GAK25H, not on the Festival): the 8' and 2' collectors through one "
                           "fixed coil peaking near 4.1 kHz, into the string preamp. A thin, buzzy theatre reed.";
+            else if (id == kParamHarpFast)
+                t->hint = "Golden Harp speed (as on the Lowrey GAK25H, not on the Festival): how fast the HARP footswitch "
+                          "sweeps the chord held on the Great up the Swell, F2 to E5 (Lowrey names).";
             else if (id == kParamMarimbaRepeat)
                 t->hint = "Marimba Repeat (as on the Lowrey GAK25H, not on the Festival): the Swell's notes repeat like mallets, "
                           "F F# G and B C C# on the beat, G# A A# and D D# E off it. Speed: the REPEAT fader, or the DAW's tempo "
@@ -2319,7 +2329,7 @@ void LowreyAudioProcessorEditor::buildTabs()
     // Swell to Great Off/Soft/Full, Pedal Sust. Off/Med./Long, Pedal volume Soft/Med./Full
     vibGlide.groups = { comboGroup ("VIBRATO", { add (kRockerTabs[0], true, false, false), addCombo (kComboVibrato) }),
                         group ("GLIDE", kRockerTabs, 3, kFirstControlRocker, true, false, false),
-                        comboGroup ("AOC", { addCombo (kComboAoc) }) };
+                        comboGroup ("AOC - HARP", { addCombo (kComboAoc), add (kHarpSpeedTab, true, false, false) }) };
     controls.silk = "CONTROLS";
     controls.groups = { group ("LESLIE", kLeslieTabs, 0, kNumLeslieTabs, true, false, false),
                         comboGroup ("SWELL TO GREAT - TREM - CANCEL", { addCombo (kComboS2g), add (kRockerTabs[9], true, false, false),
@@ -2463,6 +2473,7 @@ void LowreyAudioProcessorEditor::layout()
         right.removeFromRight (6.0f);
         sizeButton.setBounds ({ bar.getX(), btnY, 48.0f, btnH });
         glideButton.setBounds ({ bar.getX() + 48.0f + 8.0f, btnY, 56.0f, btnH });
+        harpButton.setBounds ({ bar.getX() + 48.0f + 8.0f + 56.0f + 8.0f, btnY, 52.0f, btnH });
     }
 }
 
@@ -2510,6 +2521,7 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
             if (pedalLevelOfTab (t.id) >= 0) continue;
             if (isOn (t.id)) on.add (*t.up != 0 ? shortName (unhyphenated (t.name)) + " " + t.dn : shortName (unhyphenated (t.name)));
         }
+        if (isOn (kParamHarpFast)) on.add ("Harp Fast");
         static const char* lv[] = { "Ped Soft", "Ped Med.", "Ped Full" };
         on.add (lv[yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamPedLevel)))]);
         const int leslie = (int) std::lround (proc.getPlain (kParamLeslieExt));

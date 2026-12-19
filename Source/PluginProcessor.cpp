@@ -159,6 +159,9 @@ void LowreyAudioProcessor::addParameters()
     add (tab (kNazardTab, "Swell "), "Swell");
     // added 2026-12-19, after every older parameter
     add (tab (kKinuraTab, "Swell "), "Swell");
+    // Golden Harp, added 2026-12-19 after every older parameter
+    add (choice (kParamHarp, "Golden Harp Switch", { "Off", "On" }, 0), "Global");
+    add (choice (kParamHarpFast, "Golden Harp Speed", { kHarpSpeedTab.up, kHarpSpeedTab.dn }, 0), "Vibrato - Glide");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -217,6 +220,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.leslieTrem = P (kParamLeslieTrem); ap.leslieExt = P (kParamLeslieExt); ap.drive = P (kParamDrive);
     ap.marimbaRepeat = P (kParamMarimbaRepeat); ap.repeatSpeed = P (kParamRepeatSpeed);
     ap.repeatSync = P (kParamRepeatSync);        ap.repeatNote = P (kParamRepeatNote);
+    ap.harp = P (kParamHarp);                    ap.harpFast = P (kParamHarpFast);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -307,6 +311,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.master = val (ap.master);
     s.driveDb = val (ap.drive);
     s.repeatOn = on (ap.marimbaRepeat);
+    s.harpFast = on (ap.harpFast);
     s.repeatPeriod = 1.0 / yup::jlimit (Engine::kRepeatHzMin, Engine::kRepeatHzMax, (double) val (ap.repeatSpeed));
 }
 
@@ -520,6 +525,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     {
         engine.setExpression (val (ap.expression) * ccExpression);
         engine.setGlideSwitch (on (ap.glide) || ccGlide);
+        engine.setHarpSwitch (on (ap.harp));
     };
     applyControls();
 
@@ -629,6 +635,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         a.add (kParamMarimbaRepeat); a.add (kParamRepeatSpeed); a.add (kParamRepeatSync); a.add (kParamRepeatNote);
         a.add (kParamNazard);
         a.add (kParamKinura);
+        a.add (kParamHarpFast);
         return a;
     }();
     return ids;

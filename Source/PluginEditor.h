@@ -312,6 +312,7 @@ private:
     Piston saveButton   { "SAVE", Piston::Bordo };
     Piston loadButton   { "LOAD", Piston::Black };
     Piston glideButton  { "GLIDE", Piston::Black };
+    Piston harpButton   { "HARP", Piston::Bordo };
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;

@@ -293,6 +293,47 @@ int main (int argc, char** argv)
         CHECK (fired (36, { 40, 44, 47 }).empty(), "AOC: lower keys above C4 (Lowrey) are not read");
     }
 
+    // ------------------------------------------------ Golden Harp (GAK25H Dwg. 10, 2026-12-19)
+    {
+        // C major held on the lower manual; the footswitch held for 2 s at Slow. Records the time each
+        // firing point first passes 0.2.
+        auto sweep = [] (bool fast, std::initializer_list<int> chord, double releaseAt, std::vector<double>& firstOn)
+        {
+            Engine e; e.prepare (SR); Settings s; s.voice[5] = 1.0f; s.harpFast = fast; e.setSettings (s);
+            for (int k : chord) e.noteOn (Engine::kLower, k);
+            firstOn.assign (61, -1.0);
+            std::vector<float> x (48);
+            e.setHarpSwitch (true);
+            float endLevel = 0.0f;
+            for (int b = 0; b < 2000; ++b)   // 2 s
+            {
+                if (b * 48 / SR >= releaseAt) e.setHarpSwitch (false);
+                e.render (x.data(), (int) x.size());
+                for (int k = 0; k < 61; ++k)
+                    if (firstOn[k] < 0.0 && e.firingLevel (k) > 0.2f) firstOn[k] = (b + 1) * 48 / SR;
+            }
+            for (int k = 0; k < 61; ++k) endLevel = std::max (endLevel, e.firingLevel (k));
+            return endLevel;
+        };
+        std::vector<double> t;
+        sweep (false, { 0, 4, 7 }, 10.0, t);
+        std::vector<int> keys; for (int k = 0; k < 61; ++k) if (t[k] >= 0.0) keys.push_back (k);
+        CHECK ((keys == std::vector<int> { 19, 24, 28, 31, 36, 40, 43, 48, 52 }),
+               "Golden Harp: sweeps the chord tones (C E G) from F2 to E5 (Lowrey), no others");
+        bool rising = true; for (size_t i = 1; i < keys.size(); ++i) rising = rising && t[keys[i]] > t[keys[i - 1]];
+        CHECK (rising, "Golden Harp: the notes come in order, upwards");
+        const double slowSpan = t[52] - t[19];
+        std::vector<double> tf; sweep (true, { 0, 4, 7 }, 10.0, tf);
+        const double fastSpan = tf[52] - tf[19];
+        std::printf ("info: Golden Harp sweep G2..E5: Slow %.3f s, Fast %.3f s\n", slowSpan, fastSpan);
+        CHECK (slowSpan > 0.8 && fastSpan < 0.5 && fastSpan > 0.2, "Golden Harp: Slow and Fast sweep times");
+        std::vector<double> tr; sweep (false, { 0, 4, 7 }, 0.3, tr);
+        CHECK (tr[19] >= 0.0 && tr[52] < 0.0, "Golden Harp: letting the footswitch go stops the sweep");
+        std::vector<double> tn; sweep (false, {}, 10.0, tn);
+        bool none = true; for (double v : tn) none = none && v < 0.0;
+        CHECK (none, "Golden Harp: no chord held, no notes");
+    }
+
     // ------------------------------------------------ Glide (Dwg. 6)
     {
         auto run = [] (Engine& e, double sec) { std::vector<float> x ((size_t) (SR * sec)); e.render (x.data(), (int) x.size()); };

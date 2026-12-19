@@ -108,6 +108,7 @@ struct Settings
     int pedLevel = 1; // 0 soft, 1 med, 2 full
     bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
+    bool harpFast = false;              // Golden Harp speed Slow / Fast (not on the Festival: see tickHarp)
     float tuneCents = 0.0f;
     float master = 0.7f;
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
@@ -223,6 +224,7 @@ public:
         pedEnv = 0.0f; pedTone = -1; pedLit = false;
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
+        harpSwitch = false; harpTime = 0.0; harpMask = 0;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
         lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
@@ -294,6 +296,15 @@ public:
         firingDirty = true;
     }
 
+    // Golden Harp footswitch (the GAK25H's, on the expression pedal): held, one sweep up the chord
+    void setHarpSwitch (bool on) noexcept
+    {
+        if (on == harpSwitch) return;
+        harpSwitch = on;
+        harpTime = 0.0;
+        if (! on && harpMask != 0) { harpMask = 0; firingDirty = true; }   // releasing it resets the ramp
+    }
+
     void setGlideSwitch (bool on)
     {
         if (on && ! glideSwitch) glideDrive = 1.0f; // AUTO: the 10 MFD glide capacitor starts charging
@@ -339,8 +350,11 @@ public:
         const float pedSusDecay = cPedSusDecay;
         // a key line holds its sustain capacitor only while the Manual Sustain tab is on
         // each key line holds its own sustain capacitor (.33, the top 8 keys .22) while Manual Sustain is on
-        const bool sus = settings.sustOn;
-        const float lineDecayLow = sus ? cSusDecay : cOffDecay, lineDecayTop = sus ? cSusDecayTop : cOffDecay;
+        // the Golden Harp footswitch also closes the Sustain Med contact (GAK25H Dwg. 1) while it is held
+        const bool harpSus = harpSwitch && ! settings.sustOn;
+        const bool sus = settings.sustOn || harpSus;
+        const float lineDecayLow = harpSus ? cHarpSusDecay : (sus ? cSusDecay : cOffDecay);
+        const float lineDecayTop = harpSus ? cHarpSusDecayTop : (sus ? cSusDecayTop : cOffDecay);
 
         unsigned footMask[3] = { 0, 0, 0 };
         computeFootageMasks (footMask);
@@ -350,7 +364,7 @@ public:
         // the keys whose state can change this block (outside them every level is 0 and stays 0)
         const KeyRange upperLive = liveKeys ([this] (int k) { return upperHeld[k] || envUpper[k] != 0.0f; });
         const KeyRange lowerLive = liveKeys ([this] (int k) { return lowerHeld[k] || envLower[k] != 0.0f; });
-        const KeyRange firingLive = liveKeys ([this] (int k) { return ! isParked (k); });
+        KeyRange firingLive = liveKeys ([this] (int k) { return ! isParked (k); });
         // Marimba Repeat: while its tab is on, or until the tab's switch-over has faded; otherwise
         // the upper collectors go straight to the tabs, as on the Festival, and nothing changes
         const bool repeatActive = settings.repeatOn || repeatMix != 0.0f;
@@ -405,6 +419,13 @@ public:
             for (int k = lowerLive.lo; k < lowerLive.hi; ++k)
                 envLower[k] = keyEnvelope (envLower[k], lowerHeld[k]);
             if (repeatActive) tickRepeat (repeatPeriod);
+
+            // Golden Harp: a group of keyers starts or ends its pulse: new drives for the firing points
+            if ((harpSwitch || harpMask != 0) && tickHarp())
+            {
+                updateFiring();
+                firingLive = liveKeys ([this] (int k) { return ! isParked (k); });
+            }
 
             // ---------------- keying: the 8'-4'-2' firing system (neons)
             // Swell Trem and Swell Cancel work on the upper key buss, so only on the keys held on it.
@@ -895,6 +916,37 @@ private:
     static constexpr double kRepeatRiseTau = 0.0026;                     // 22K x .12
     static constexpr double kRepeatFallTau = 0.050;                      // 500 MFD x 100 ohm
 
+    // Golden Harp (Lowrey GAK25H service manual, Dwg. 10 p. 26; not on the Festival). 36 keyers,
+    // one per upper note F2..E5 (Lowrey names; key 17..52 here), in 12 groups of three semitones in a
+    // row (F2 F#2 G2, G#2 A2 A#2 ... D5 D#5 E5). The emitter of every keyer hangs on the AOC
+    // intelligence bus of its note name, so it can only key a note of the chord held on the lower
+    // manual. The footswitch on the expression pedal starts one rising ramp (speed pot VR11 100K,
+    // 3 MFD; Slow / Fast in the specifications), and the ramp switchers I..XII fire the groups in
+    // that order, each through 1 MFD: a short pulse on the upper DC keyswitches. One sweep up the
+    // chord over three octaves per press; letting go resets the ramp. The sweep and pulse times
+    // are not printed (they hang on transistor gains): kHarpSweep* and kHarpPulse are estimates.
+    // Here the harp keys the Swell's firing points, as the AOC does. True when the pulsing groups changed.
+    bool tickHarp() noexcept
+    {
+        unsigned mask = 0;
+        if (harpSwitch)
+        {
+            const double step = (settings.harpFast ? kHarpSweepFast : kHarpSweepSlow) / kHarpGroups;
+            for (int g = 0; g < kHarpGroups; ++g)
+                if (harpTime >= g * step && harpTime < g * step + kHarpPulse) mask |= 1u << g;
+            if (harpTime < kHarpGroups * step + kHarpPulse) harpTime += 1.0 / sr;   // the ramp tops out
+        }
+        if (mask == harpMask) return false;
+        harpMask = mask;
+        return true;
+    }
+
+    static constexpr int    kHarpGroups    = 12;
+    static constexpr int    kHarpFirst     = 17;    // F2 (Lowrey), the lowest harp keyer
+    static constexpr double kHarpSweepSlow = 1.2;   // seconds from group I to group XII (estimate)
+    static constexpr double kHarpSweepFast = 0.45;  // (estimate)
+    static constexpr double kHarpPulse     = 0.06;  // one group's pulse through its 1 MFD (estimate)
+
     // Decide which firing points (one per key position) are keyed, and from where.
     void updateFiring()
     {
@@ -945,6 +997,17 @@ private:
                                 ext[n] = lineFor (settings.aocFull ? kFire430V : kFire330V);
                                 extG[n] = 1.0f / kRAoc;
                             }
+        }
+
+        // Golden Harp: the pulsing groups key the chord tones among their three notes (see tickHarp)
+        if (harpMask != 0)
+        {
+            bool pc[12] {};
+            for (int k = 0; k <= kAocLowerLast; ++k) if (lowerHeld[k]) pc[k % 12] = true;
+            for (int g = 0; g < kHarpGroups; ++g)
+                if (harpMask & (1u << g))
+                    for (int n = kHarpFirst + 3 * g; n < kHarpFirst + 3 * g + 3; ++n)
+                        if (pc[n % 12] && lineFor (kFireHarp) > ext[n]) { ext[n] = lineFor (kFireHarp); extG[n] = 1.0f / kRHarp; }
         }
 
         for (int k = 0; k < kNumKeys; ++k)
@@ -1053,6 +1116,8 @@ private:
     static constexpr float kFire430V  = 0.8f;  // Swell to Great and AOC, Full
     static constexpr float kFire330V  = 0.55f; // Swell to Great and AOC, Soft
     static constexpr float kFireChime = 0.7f;  // the chime sub-tones
+    static constexpr float kFireHarp  = 1.0f;  // Golden Harp: its keyers drive the keyswitch buses, as a key does
+    static constexpr float kRHarp     = 0.033f; // through the keyer (estimate: as the AOC's 33K)
 
     // Key ranges (key indices, key 0 = C2 = Lowrey C1; note names below are Lowrey names)
     static constexpr int kChimeFirst     = 36; // keys with chime sub-tones: C4..F5
@@ -1068,6 +1133,8 @@ private:
         const double tau = settings.sustLong ? kSustainTauLong : kSustainTauMed;
         cSusDecay    = (float) std::exp (-1.0 / (tau * sr));
         cSusDecayTop = (float) std::exp (-1.0 / (tau * (kCKeyTop / kCKeyLow) * sr));   // .22 instead of .33
+        cHarpSusDecay    = (float) std::exp (-1.0 / (kSustainTauMed * sr));   // Golden Harp: Sustain Med
+        cHarpSusDecayTop = (float) std::exp (-1.0 / (kSustainTauMed * (kCKeyTop / kCKeyLow) * sr));
         cPedSusDecay = (float) std::exp (-1.0 / ((settings.pedSustLong ? 1.3 : 0.45) * sr));
     }
 
@@ -1159,6 +1226,9 @@ private:
     float oscAmp = 1.0f; // V67B running (1) or stopped by the glide in the Vibrato position (0)
     float vibAmt = 0.0f, glideAmt = 0.0f, glideDrive = 0.0f, glideSoft = 0.0f;
     bool glideSwitch = false;
+    bool harpSwitch = false;     // Golden Harp footswitch held
+    double harpTime = 0.0;       // since it was pressed
+    unsigned harpMask = 0;       // harp groups pulsing now (bit g: group g, F2 + 3g)
 
     int pedTone = -1;
     float pedEnv = 0.0f;
@@ -1183,7 +1253,7 @@ private:
 
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;
     float cVibReturn = 0, cOscStop = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cGlideSoft = 0, cPedAtk = 0, cPedRel = 0;
-    float cSusDecay = 0, cSusDecayTop = 0, cPedSusDecay = 0;
+    float cSusDecay = 0, cSusDecayTop = 0, cPedSusDecay = 0, cHarpSusDecay = 0, cHarpSusDecayTop = 0;
     float cRepeatRise = 0, cRepeatFall = 0;
 };
 } // namespace lowrey
