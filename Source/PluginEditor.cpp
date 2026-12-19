@@ -2232,6 +2232,9 @@ void LowreyAudioProcessorEditor::buildTabs()
             else if (id == kParamNazard)
                 t->hint = "Nazard 2 2/3' (as on the Lowrey GAK25H, not on the Festival): the true 2 2/3', an octave and a fifth "
                           "above 8'. Sounds on its own; the top keys fold back through the doubler coils like the 2'.";
+            else if (id == kParamKinura)
+                t->hint = "Kinura 8' (as on the Lowrey GAK25H, not on the Festival): the 8' and 2' collectors through one "
+                          "fixed coil peaking near 4.1 kHz, into the string preamp. A thin, buzzy theatre reed.";
             else if (id == kParamMarimbaRepeat)
                 t->hint = "Marimba Repeat (as on the Lowrey GAK25H, not on the Festival): the Swell's notes repeat like mallets, "
                           "F F# G and B C C# on the beat, G# A A# and D D# E off it. Speed: the REPEAT fader, or the DAW's tempo "
@@ -2257,6 +2260,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     swell.groups = { group ("16'", kSwellTabs, 0, 4, false, false, false), group ("8'", kSwellTabs, 4, 11, false, false, false),
                      group ("4'", kSwellTabs, 11, 14, false, false, false), group ("2'", kSwellTabs, 14, 16, false, false, false),
                      group ("MUTATIONS", kSwellTabs, 16, kNumSwellTabs, false, false, false) };
+    // Kinura 8' (an addition, 2026-12-19) after Oboe, at the end of the 8' group
+    swell.groups[1].tabs.push_back (add (kKinuraTab, false, false, false));
     // Nazard 2 2/3' (an addition, 2026-12-18) next to Tone Color
     swell.groups.back().tabs.push_back (add (kNazardTab, false, false, false));
     effects.silk = "SPECIAL EFFECTS";
@@ -2424,6 +2429,7 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
     {
         for (auto& t : kSwellTabs) { if (isOn (t.id)) on.add (tabName (t)); }
         if (isOn (kParamNazard)) on.add (tabName (kNazardTab));
+        if (isOn (kParamKinura)) on.add (tabName (kKinuraTab));
     }
     if (which == 1)
     {

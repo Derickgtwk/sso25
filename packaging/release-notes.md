@@ -3,7 +3,7 @@ with two keyboards and pedals.
 
 ## What's new since 0.8.4
 
-Two new stops from a later Lowrey, a new look, sound refinements taken from the organ's drawings, and
+Three new stops from a later Lowrey, a new look, sound refinements taken from the organ's drawings, and
 fixes. Projects and presets saved with earlier versions open with the settings they were saved with
 (the new stops off).
 
@@ -25,6 +25,13 @@ fixes. Projects and presets saved with earlier versions open with the settings t
   the pitch of the Tibia 2 2/3' of the Lowrey GAK25H (the Festival's Quint and Tone Color sound a fifth
   above 8'). It plays on its own, has the Tone Color's flute filters, and folds back through the
   doubler coils at the top of the keyboard as the 2' does. Solo 5 1/3'-2 2/3' raises it too.
+
+## New: Kinura 8'
+
+- **A Kinura 8' tab** after Oboe in the Swell's 8' group, the thin, buzzy theatre reed of the Lowrey
+  GAK25H (no tube Lowrey has it). As on that organ, the 8' collector, with the 2' tied to it, goes
+  through one fixed coil that peaks near 4.1 kHz and on into the string preamp: no formant filter, so
+  the low notes are thin and the top is bright. Solo 8' raises it too.
 
 ## A new look
 
@@ -99,7 +106,7 @@ audio output and MIDI keyboard in Settings).
 - AOC (Automatic Orchestra Control), which fills in the harmony under the melody from the left-hand
   chord.
 - Pedals with Bourdon and String Bass.
-- A Marimba Repeat and a true Nazard 2 2/3', from a later Lowrey (the GAK25H).
+- A Marimba Repeat, a true Nazard 2 2/3' and a Kinura 8', from a later Lowrey (the GAK25H).
 - A built-in Leslie (slow, stop, fast) with a choice of speakers, and a tube amplifier with Drive.
 - 75 factory presets, many from the registration books of the era, plus your own presets.
 - MIDI Learn with a right click, and a resizable panel.

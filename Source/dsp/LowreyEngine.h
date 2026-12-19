@@ -509,6 +509,7 @@ public:
                         }
                         const float x = g * s;
                         if (cp.dest == StrAmp) ch.str += x;
+                        else if (cp.dest == KinuraCoil) ch.kin += x;
                         else ch.form[cp.dest - Form212] += x;
                     }
                 }
@@ -644,19 +645,22 @@ private:
             for (int i = 0; i < kNumFormants; ++i) formLP[i].set (kFormantHz[i], 0.5, sr);
             strHP.setLP (90.0, sr);
             strLP.setLP (7000.0, sr);
+            kinHP.setLP (kKinuraHpHz, sr);
+            kinBP.set (kKinuraHz, kKinuraQ, sr);
         }
         void reset()
         {
             for (auto& row : fl) for (auto& f : row) f.reset();
             for (auto& f : formLP) f.reset();
             strHP.reset(); strLP.reset();
+            kinHP.reset(); kinBP.reset();
             clearInputs();
         }
         void clearInputs()
         {
             for (auto& row : flute) for (auto& f : row) f = 0.0f;
             for (auto& f : form) f = 0.0f;
-            str = 0.0f;
+            str = kin = 0.0f;
         }
         float process() noexcept
         {
@@ -680,14 +684,28 @@ private:
                 if (std::fabs (form[i]) < kSilent && std::fabs (f.ic1) + std::fabs (f.ic2) < 1.0e-7f) { f.reset(); continue; }
                 y += f.lp (form[i]);
             }
-            y += strLP.lp (strHP.hp (str));
+            // Kinura 8' (GAK25H Dwg. 2): its coil network feeds the string preamp, like Cello and Violin
+            float s = str;
+            if (std::fabs (kin) >= kSilent || std::fabs (kinBP.ic1) + std::fabs (kinBP.ic2) + std::fabs (kinHP.z) >= 1.0e-7f)
+                s += kinBP.bp (kinHP.hp (kin)) * (float) (1.0 / kKinuraQ);   // unity gain at the coil's peak
+            else { kinHP.reset(); kinBP.reset(); }
+            y += strLP.lp (strHP.hp (s));
             return y;
         }
 
+        // Kinura's coil network (GAK25H Dwg. 2): from the 8' emitter follower Q22 through .033 uF and
+        // 6.8K into L2 (100 mH) with .015 uF and 10K to ground, then 390K to the string preamp.
+        // Resonance 1/(2 pi sqrt(0.1 H * 15 nF)) = 4.11 kHz; Q = (6.8K || 10K) / (2 pi f L) = 1.57, the
+        // most it can be (the coil's own resistance is not printed and would lower it). Below the
+        // resonance L2 shorts the node, so .033 uF against 6.8K adds a first-order cut at 709 Hz.
+        static constexpr double kKinuraHz   = 4109.0;
+        static constexpr double kKinuraQ    = 1.57;
+        static constexpr double kKinuraHpHz = 709.0;
+
         static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
-        float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f;
-        SVF fl[kNumFootages][kMaxFluteGroups], formLP[kNumFormants];
-        OnePole strHP, strLP;
+        float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f, kin = 0.0f;
+        SVF fl[kNumFootages][kMaxFluteGroups], formLP[kNumFormants], kinBP;
+        OnePole strHP, strLP, kinHP;
     };
 
     static bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223 || f == FNazard; }

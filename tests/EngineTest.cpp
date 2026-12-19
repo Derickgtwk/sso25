@@ -259,6 +259,16 @@ int main (int argc, char** argv)
         const double pB = rms (p6), pBb = rms (renderFlute (15, 82 - kBaseMidi));
         std::printf ("info: Piccolo 2' level A#5 (3400 coil) %.4f, B5 (4800 coil) %.4f\n", pBb, pB);
         CHECK (pB > 0.0005 && pBb > 0.0005, "Piccolo 2' sounds on both coils");
+
+        // Kinura 8' (GAK25H Dwg. 2, 2026-12-19): the 8' + 2' collectors through L2, a band-pass near 4.1 kHz.
+        // Against Clarinet 8' (the bare 8' collector in the string amp), on C4 (261.6 Hz) the 15th harmonic
+        // (3924 Hz) must gain at least 12 dB on the 3rd (785 Hz), and the fundamental must drop below the 3rd.
+        const auto kc4 = renderFlute (kVoiceKinura, 60 - kBaseMidi), cc4 = renderFlute (7 /* Clarinet 8' */, 60 - kBaseMidi);
+        const double k1 = goertzel (kc4, 261.63), k3 = goertzel (kc4, 784.9), k15 = goertzel (kc4, 3924.4);
+        const double c3 = goertzel (cc4, 784.9), c15 = goertzel (cc4, 3924.4);
+        const double lift = 20.0 * std::log10 ((k15 / k3) / (c15 / c3));
+        std::printf ("info: Kinura 8' C4: 1st %.5f, 3rd %.5f, 15th %.5f; 15th over 3rd vs Clarinet 8': %+.1f dB\n", k1, k3, k15, lift);
+        CHECK (lift > 12.0 && k1 < k3, "Kinura 8': the coil lifts the harmonics near 4.1 kHz over the low ones");
     }
 
     // ------------------------------------------------ Automatic Orchestra (Dwg. 4)

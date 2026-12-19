@@ -85,6 +85,13 @@ inline constexpr int kRepeatNoteDefault = 4;   // 1/16, as in "Baba O'Riley"
 inline constexpr const char* kParamNazard = "sw_nazard223";
 inline constexpr TabDef kNazardTab = { kParamNazard, "Nazard", "2 2/3'", "", "", C::Ivory, "" };
 
+// Kinura 8' (owner, 2026-12-19): not on the Festival nor on any tube Lowrey; the Lowrey GAK25H's (service
+// manual Dwg. 2: the upper 8' collector through one coil, L2, into the string preamp; see KinuraCoil in
+// dsp/Voicing.h). An ivory tab after Oboe in the Swell's 8' group. Engine voice kVoiceKinura; its
+// parameter comes after every other one, so saved projects and presets open as they were (with it Off).
+inline constexpr const char* kParamKinura = "sw_kinura8";
+inline constexpr TabDef kKinuraTab = { kParamKinura, "Kinura", "8'", "", "", C::Ivory, "" };
+
 // ---------------------------------------------------------------- Great (lower manual), 14 tabs
 // The first one, Accomp 8', is a three-state choice (Off / Soft / Med.); the rest are on/off.
 inline constexpr TabDef kGreatTabs[] = {
@@ -193,14 +200,15 @@ constexpr int pedalLevelOfTab (const char* id) noexcept
 
 // ---------------------------------------------------------------- tab of each engine voice
 // Voice order (dsp/Voicing.h): the Swell tabs, the effect voices, the Great tabs after Accomp,
-// Accomp 8', then Nazard 2 2/3'.
+// Accomp 8', then Nazard 2 2/3' and Kinura 8'.
 constexpr const char* voiceTabId (int voice) noexcept
 {
     return voice < kVoiceEffectBase ? kSwellTabs[voice - kVoiceSwellBase].id
          : voice < kVoiceGreatBase  ? kEffectTabs[kNumEffectSwitches + voice - kVoiceEffectBase].id
          : voice < kVoiceAccomp     ? kGreatTabs[1 + voice - kVoiceGreatBase].id
          : voice == kVoiceAccomp    ? kGreatTabs[0].id
-                                    : kNazardTab.id;
+         : voice == kVoiceNazard    ? kNazardTab.id
+                                    : kKinuraTab.id;
 }
 
 constexpr bool startsWith (const char* s, const char* prefix) noexcept
@@ -222,8 +230,10 @@ constexpr bool soloTabsMatchFamilies() noexcept
 static_assert (kNumSwellTabs == kVoiceEffectBase - kVoiceSwellBase, "one engine voice per Swell tab");
 static_assert (kNumEffectTabs - kNumEffectSwitches == kNumEffectVoices, "one engine voice per effect voice tab");
 static_assert (kNumGreatTabs - 1 == kVoiceAccomp - kVoiceGreatBase, "one engine voice per Great tab after Accomp");
-static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kNumVoices, "Accomp 8', then Nazard 2 2/3', are the last voices");
+static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kVoiceKinura && kVoiceKinura + 1 == kNumVoices,
+               "Accomp 8', then Nazard 2 2/3' and Kinura 8', are the last voices");
 static_assert (sameId (voiceTabId (kVoiceNazard), kParamNazard), "kVoiceNazard");
+static_assert (sameId (voiceTabId (kVoiceKinura), kParamKinura), "kVoiceKinura");
 static_assert (isAccompTab (voiceTabId (kVoiceAccomp)), "Accomp 8' is the first Great tab");
 static_assert (sameId (voiceTabId (kVoiceQuint), "sw_quint513"), "kVoiceQuint");
 static_assert (sameId (voiceTabId (kVoiceToneColor), "sw_tonecolor"), "kVoiceToneColor");
