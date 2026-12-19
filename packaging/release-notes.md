@@ -37,6 +37,12 @@ fixes. Projects and presets saved with earlier versions open with the settings t
 - **The top rail is a metal strip with T-handle slide levers** for EXPRESSION, DRIVE, MASTER and REPEAT
   SPEED, each with its name and the ends of its travel printed on the metal.
 - The maker's name and emblem on the Great's title line.
+- **Larger lettering on every tab and rocker**, easier to read when the window is small: bigger
+  names, footages and effect keying, footages printed as on the console (5⅓', 2⅔'), and the rocker
+  words that are not engaged less faded.
+- **The Tone Color tab reads 5⅓'-2⅔'**, as on the Festival's own tab (it sounds at the Quint's pitch
+  through the 2⅔' filters). Only the name changed: it sounds as before. Hosts show its parameter as
+  *Tone Color 5 1/3'-2 2/3'*.
 
 ## Sound
 

@@ -43,7 +43,7 @@ inline constexpr TabDef kSwellTabs[] = {
     { "sw_piccolo2",    "Piccolo",   "2'",        "", "", C::Ivory, "" },
     { "sw_solo513",     "Solo",      "5 1/3'-2 2/3'", "", "", C::Black, "" },
     { "sw_quint513",    "Quint",     "5 1/3'",    "", "", C::Ivory, "" },
-    { "sw_tonecolor",   "Tone Color","2 2/3'",    "", "", C::Black, "" },
+    { "sw_tonecolor",   "Tone Color","5 1/3'-2 2/3'", "", "", C::Black, "" },   // as printed on the Festival's tab
 };
 
 // ---------------------------------------------------------------- Special Effects, 9 tabs
@@ -124,7 +124,7 @@ inline constexpr TabDef kRockerTabs[] = {
     /*11*/ { "swell_vol_full", "Swell Volume",  "", "Soft",   "Full",    C::Black, "" },
     /*12*/ { "great_vol_full", "Great Volume",  "", "Soft",   "Full",    C::Black, "" },
     /*13*/ { "organ_vol_solo", "Organ Volume",  "", "Normal", "Solo",    C::Slate, "" },
-    /*14*/ { "brilliance_full","Brilliance",    "", "Normal", "Full",    C::Ivory, "" },
+    /*14*/ { "brilliance_full","Brill-iance",    "", "Normal", "Full",    C::Ivory, "" },
     /*15*/ { "ped_bourdon16",  "Pedal Bourdon 16'",     "", "", "",      C::Ivory, "" },
     /*16*/ { "ped_stringbass8","Pedal String Bass 8'",  "", "", "",      C::Ivory, "" },
     /*17*/ { "ped_sust_long",  "Pedal Sust.",   "", "Med.",   "Long",    C::Black, "" },

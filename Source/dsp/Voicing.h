@@ -30,8 +30,9 @@ namespace lowrey
 enum Footage { F16 = 0, F8, F4, F2, F513, F223, FNazard, kNumFootages };
 
 // Semitone offset of each footage from the 8' pitch of the key.
-// F223 is the Tone Color collector. The tab reads 2 2/3', but it is tuned like the Quint
-// (+7): the two differ only in their flute filters (owner, 2026-12-02).
+// F223 is the Tone Color collector. The tab reads 5 1/3'-2 2/3' (the Festival's lettering): it is
+// tuned like the Quint (+7) and goes through the 2 2/3' flute filters, so the two differ only in
+// their filters (owner, 2026-12-02).
 // FNazard is the true 2 2/3' (+19), taken from the Lowrey GAK25H, whose Tibia 2 2/3' has its own 61
 // keyswitches (service manual Dwg. 2). It is not on the Festival: added 2026-12-18 (owner). It has the
 // Tone Color's flute groups (owner: that table is the right one for it); where the generator runs
@@ -147,7 +148,7 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     /* Piccolo 2'    */ { Upper, 1, { { F2, Flute, .11f } } },
     /* Solo 5 1/3'-2 2/3' */ { Upper, 0, {} },                                                            // +8 dB on the mutations (owner)
     /* Quint 5 1/3'  */ { Upper, 1, { { F513, Flute, .1f } } },
-    /* Tone Color 2 2/3' */ { Upper, 1, { { F223, Flute, .09f } } },                             // flute groups (owner's table); only with Quint on
+    /* Tone Color 5 1/3'-2 2/3' */ { Upper, 1, { { F223, Flute, .09f } } },                             // flute groups (owner's table); only with Quint on
 
     // ------------------------------------------------ Special effect voices (upper manual, sustain-keyed)
     /* Accordion     */ { Upper, 2, { { F8, StrAmp, .06f }, { F4, StrAmp, .06f } } },   // chart: 4' + 8' coll (str. amp); slow attack
