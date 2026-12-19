@@ -1697,7 +1697,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         static const char* ids[5] = { kParamStringCancel, kParamStringChorus, kParamStringVoiceIds[0], kParamStringVoiceIds[1], kParamStringVoiceIds[2] };
         static const char* tips[5] = {
             "Cancel Lower: while a lower string is lit, the Great's own voices are silenced and only the strings play. Right-click: MIDI Learn.",
-            "Chorus: the strings through their own copy of the GAK's lamp phasers, for the movement of a string section (the Animation lever sets its speed). Right-click: MIDI Learn.",
+            "Chorus: the Freeman Ensemble, a straight channel and two animated channels together, for the sound of a string section. Right-click: MIDI Learn.",
             "Viola on the Great (lower) keys. Right-click: MIDI Learn.",
             "Violin on the Great (lower) keys: an octave above the Viola. Right-click: MIDI Learn.",
             "Viola on the Swell (upper) keys. Right-click: MIDI Learn." };
@@ -1773,7 +1773,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setupFader (strTrebleFader, kParamStringTreble, "Strings treble (middle: flat). Double-click: back to flat. Right-click: MIDI Learn.");
     setupFader (strSustainFader, kParamStringSustain, "Strings sustain: how long a string note keeps sounding after its key is released. Right-click: MIDI Learn.");
     setupFader (strVolumeFader, kParamStringVolume, "String Symphonizer volume. Right-click: MIDI Learn.");
-    setupFader (strAnimFader, kParamStringAnim, "Animation: how deep the strings' Chorus moves (only with Chorus lit); middle: the GAK chorus's own. Right-click: MIDI Learn.");
+    setupFader (strAnimFader, kParamStringAnim, "Animation: how deep the strings' pitch moves (the Freeman's animation oscillators); with Chorus off it is a vibrato. Right-click: MIDI Learn.");
     setupFader (strBalanceFader, kParamStringBalance, "Keyboard balance: the lower strings against the upper ones (middle: both full). Double-click: back to the middle. Right-click: MIDI Learn.");
     setupFader (chorusSpeedFader, kParamChorusSpeed, "Multi-Channel Chorus speed (the Chorus rocker by AOC switches it on). Middle: the GAK's own. Double-click: back to it. Right-click: MIDI Learn.");
     setupFader (driveFader, kParamDrive, "Drive: the tube amplification, before the Leslie (off while the Leslie rocker is on LINE). From the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");

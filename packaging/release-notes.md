@@ -84,9 +84,11 @@ values are estimates. With the rocker on Mute, the sound is exactly as before.
   Freeman String Symphonizer service manual: bright filtered tones, a soft attack, a sustain and a
   bridged-T voicing.
 - **Lit buttons:** Viola on the Great, Violin (an octave up) on the Great, Viola on the Swell, Chorus
-  (the strings through their own copy of the GAK's lamp-phaser chorus), Cancel Lower (only the strings on the
+  (the Freeman's Ensemble: a straight channel and two animated channels, each with its own slow and
+  vibrato-rate pitch movement, so the strings sound like a section), Cancel Lower (only the strings on the
   Great while a lower string is on) and Cancel Preset.
-- **Levers:** Bass, Treble, Sustain Length, String Volume, Animation (the Chorus depth) and Balance (lower against
+- **Levers:** Bass, Treble, Sustain Length, String Volume, Animation (how deep the
+  strings' pitch moves; it acts with the Chorus off too, as a vibrato on the one animated channel) and Balance (lower against
   upper strings). In Line mode the strings go out with their manual. Off, nothing changes.
 
 ## New: Glide Depth (Half / Whole)
