@@ -140,6 +140,13 @@ int main()
             CHECK (early > 2.0 && late < 0.05, "%.0f Hz: the vibrato fades with the line (up to %.2f cents 20-60 ms in, %.4f after 0.6 s)", sr, early, late);
         }
         CHECK (std::fabs (at (off.cents, sr, 0.39) + 100.0) < 0.01, "%.0f Hz: the glide holds a semitone down (%.4f cents)", sr, at (off.cents, sr, 0.39));
+        // Glide Depth Whole (Garth Hudson's mod): the same timing, twice as far down
+        Settings w = base(); w.glideWhole = true;
+        const Trace whole = glideTrace (sr, w, 0.1, 0.4, 1.0);
+        double shape = 0.0;
+        for (double u = 0.1; u < 1.0; u += 0.001) shape = std::max (shape, std::fabs (at (whole.cents, sr, u) - 2.0 * at (off.cents, sr, u)));
+        CHECK (std::fabs (at (whole.cents, sr, 0.39) + 200.0) < 0.02 && shape < 0.05,
+               "%.0f Hz: Glide Depth Whole holds a whole tone down, same timing (%.4f cents, shape %.4f)", sr, at (whole.cents, sr, 0.39), shape);
     }
 
     // ---------------------------------------------------------------- AUTO: through the 10 MFD glide capacitor

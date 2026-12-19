@@ -98,6 +98,10 @@ inline constexpr TabDef kKinuraTab = { kParamKinura, "Kinura", "8'", "", "", C::
 // a HARP piston on the hardware strip, MIDI-learnable, not part of a registration.
 inline constexpr const char* kParamHarp     = "golden_harp";
 inline constexpr const char* kParamHarpFast = "harp_fast";
+// Glide depth (owner, 2026-12-19): Half (the stock Lowrey) or Whole, the mod Garth Hudson of The Band had on
+// his Lowreys (the glide bends a whole tone down). A rocker in the GLIDE group; parameter after every other one.
+inline constexpr const char* kParamGlideWhole = "glide_whole";
+inline constexpr TabDef kGlideDepthTab = { kParamGlideWhole, "Glide Depth", "", "Half", "Whole", C::Ivory, "" };
 inline constexpr TabDef kHarpSpeedTab = { kParamHarpFast, "Golden Harp", "", "Slow", "Fast", C::Bordo, "" };
 
 // ---------------------------------------------------------------- Great (lower manual), 14 tabs

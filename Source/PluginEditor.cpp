@@ -2242,6 +2242,9 @@ void LowreyAudioProcessorEditor::buildTabs()
             else if (id == kParamKinura)
                 t->hint = "Kinura 8' (as on the Lowrey GAK25H, not on the Festival): the 8' and 2' collectors through one "
                           "fixed coil peaking near 4.1 kHz, into the string preamp. A thin, buzzy theatre reed.";
+            else if (id == kParamGlideWhole)
+                t->hint = "Glide depth: Half, the stock Lowrey glide (a half step down), or Whole, the mod Garth Hudson "
+                          "of The Band had on his Lowreys (a whole tone down).";
             else if (id == kParamHarpFast)
                 t->hint = "Golden Harp speed (as on the Lowrey GAK25H, not on the Festival): how fast the HARP footswitch "
                           "sweeps the chord held on the Great up the Swell, F2 to E5 (Lowrey names).";
@@ -2328,7 +2331,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     // three-position rockers (owner, 2026-12-19): Vibrato Off/Light/Heavy, AOC Off/Soft/Full,
     // Swell to Great Off/Soft/Full, Pedal Sust. Off/Med./Long, Pedal volume Soft/Med./Full
     vibGlide.groups = { comboGroup ("VIBRATO", { add (kRockerTabs[0], true, false, false), addCombo (kComboVibrato) }),
-                        group ("GLIDE", kRockerTabs, 3, kFirstControlRocker, true, false, false),
+                        comboGroup ("GLIDE", { add (kRockerTabs[3], true, false, false), add (kRockerTabs[4], true, false, false),
+                                               add (kGlideDepthTab, true, false, false) }),
                         comboGroup ("AOC - HARP", { addCombo (kComboAoc), add (kHarpSpeedTab, true, false, false) }) };
     controls.silk = "CONTROLS";
     controls.groups = { group ("LESLIE", kLeslieTabs, 0, kNumLeslieTabs, true, false, false),
@@ -2521,6 +2525,7 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
             if (pedalLevelOfTab (t.id) >= 0) continue;
             if (isOn (t.id)) on.add (*t.up != 0 ? shortName (unhyphenated (t.name)) + " " + t.dn : shortName (unhyphenated (t.name)));
         }
+        if (isOn (kParamGlideWhole)) on.add ("Glide Whole");
         if (isOn (kParamHarpFast)) on.add ("Harp Fast");
         static const char* lv[] = { "Ped Soft", "Ped Med.", "Ped Full" };
         on.add (lv[yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamPedLevel)))]);

@@ -108,7 +108,8 @@ struct Settings
     int pedLevel = 1; // 0 soft, 1 med, 2 full
     bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
-    bool harpFast = false;              // Golden Harp speed Slow / Fast (not on the Festival: see tickHarp)
+    bool harpFast = false;
+    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of a half step              // Golden Harp speed Slow / Fast (not on the Festival: see tickHarp)
     float tuneCents = 0.0f;
     float master = 0.7f;
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
@@ -402,7 +403,8 @@ public:
             // C2 diodes out of the vibrato as it goes (74 ms with the vibrato on), in the Vibrato
             // position the vibrato signal is V67B itself, so it dies with the oscillator (26 ms).
             const float vibDepth = vibAmt * oscAmp * (1.0f - glideAmt);
-            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * 100.0;
+            // the stock glide drops a half step; Garth Hudson (The Band) had his Lowreys set to a whole tone
+            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * (settings.glideWhole ? 200.0 : 100.0);
             if (cents != lastCents) { lastCents = cents; lastPitchMul = std::pow (2.0, cents / 1200.0); }
             gen.tick (lastPitchMul, toneNeed);
 
@@ -631,7 +633,7 @@ public:
         for (int k = 0; k < kNumKeys; ++k) n += (envUpper[k] != 0.0f) + (envLower[k] != 0.0f);
         return n;
     }
-    float glideCents() const { return glideSoft * 100.0f; } // how far the glide has pulled the pitch down
+    float glideCents() const { return glideSoft * (settings.glideWhole ? 200.0f : 100.0f); } // how far the glide has pulled the pitch down
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:

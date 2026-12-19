@@ -162,6 +162,8 @@ void LowreyAudioProcessor::addParameters()
     // Golden Harp, added 2026-12-19 after every older parameter
     add (choice (kParamHarp, "Golden Harp Switch", { "Off", "On" }, 0), "Global");
     add (choice (kParamHarpFast, "Golden Harp Speed", { kHarpSpeedTab.up, kHarpSpeedTab.dn }, 0), "Vibrato - Glide");
+    // Glide depth, added 2026-12-19 after every older parameter
+    add (choice (kParamGlideWhole, "Glide Depth", { "Half Step", "Whole Tone" }, 0), "Vibrato - Glide");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -221,6 +223,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.marimbaRepeat = P (kParamMarimbaRepeat); ap.repeatSpeed = P (kParamRepeatSpeed);
     ap.repeatSync = P (kParamRepeatSync);        ap.repeatNote = P (kParamRepeatNote);
     ap.harp = P (kParamHarp);                    ap.harpFast = P (kParamHarpFast);
+    ap.glideWhole = P (kParamGlideWhole);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -312,6 +315,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.driveDb = val (ap.drive);
     s.repeatOn = on (ap.marimbaRepeat);
     s.harpFast = on (ap.harpFast);
+    s.glideWhole = on (ap.glideWhole);
     s.repeatPeriod = 1.0 / yup::jlimit (Engine::kRepeatHzMin, Engine::kRepeatHzMax, (double) val (ap.repeatSpeed));
 }
 
@@ -636,6 +640,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         a.add (kParamNazard);
         a.add (kParamKinura);
         a.add (kParamHarpFast);
+        a.add (kParamGlideWhole);
         return a;
     }();
     return ids;

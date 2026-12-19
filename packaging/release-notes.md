@@ -43,6 +43,12 @@ fixes. Projects and presets saved with earlier versions open with the settings t
   and is saved with presets. The sweep times (about 1.1 s Slow, 0.4 s Fast) are estimates: the
   service manual does not print them.
 
+## New: Glide Depth (Half / Whole)
+
+- **A Glide Depth rocker** in the GLIDE group: Half is the stock Lowrey glide (a half step down);
+  Whole is the mod Garth Hudson of The Band had on his Lowreys, which bends a whole tone down. The
+  timing stays the same. Saved with presets.
+
 ## Fewer, three-position rockers
 
 - **Five pairs of tabs are now one rocker each, with three positions** (click its top, middle or
