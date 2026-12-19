@@ -1675,9 +1675,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setupFader (tremSpeedFader, kParamBrassSpeed, "Brass tremolo speed. Right-click: MIDI Learn.");
     setupFader (tremDepthFader, kParamBrassDepth, "Brass tremolo intensity (Off: none). Right-click: MIDI Learn.");
     setupFader (brassVolumeFader, kParamBrassVolume, "Brass Symphonizer volume. Right-click: MIDI Learn.");
-    for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader }) f->darkInk = true;
     lever (chorusSpeedFader, "CHORUS SPEED", "SLOW", "FAST");
-    chorusSpeedFader.darkInk = true;
     setupFader (chorusSpeedFader, kParamChorusSpeed, "Multi-Channel Chorus speed (the Chorus rocker by AOC switches it on). Middle: the GAK's own. Double-click: back to it. Right-click: MIDI Learn.");
     setupFader (driveFader, kParamDrive, "Drive: the tube amplification, before the Leslie (off while the Leslie rocker is on LINE). From the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
     // There is no CLEAN any more (owner, 2026-12-09): on Internal and External the signal goes from
@@ -2595,9 +2593,10 @@ void LowreyAudioProcessorEditor::layout()
     const float left = panelUpper.getX() + panelPadX;
     brassPlate = { left, brandArea.getBottom(), inner, plateH };
     {
-        // the GAK panel: all aluminium, lettering in black; the plate's name top left, Golden Harp Speed,
-        // Tremolo Speed and Tremolo Intensity on one black band, the six lit buttons, the volume on a band
-        // of its own, the chorus speed (an addition) on another at the right end
+        // the GAK panel (owner's photos): an aluminium frame with the plate's name top left; Golden Harp
+        // Speed, Tremolo Speed and Tremolo Intensity on one black field with white lettering, the six lit
+        // buttons on the bare aluminium with black lettering, the volume on a black field of its own, the
+        // chorus speed (an addition) on another at the right end
         const float leverW = 120.0f, gap = 12.0f, ly = brassPlate.getY() + 21.0f;
         float x = brassPlate.getX() + 20.0f;
         for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader })
@@ -2606,15 +2605,20 @@ void LowreyAudioProcessorEditor::layout()
             f->setBounds ({ x, ly, w, 34.0f });
             x += w + gap;
         }
-        brassWindows[0] = R (brassPlate.getX() + 10.0f, ly + kLeverSlotY - 5.0f, x - gap + 10.0f - brassPlate.getX() - 10.0f, 10.0f);
+        const float wy = brassPlate.getY() + 16.5f, wh = brassPlate.getBottom() - 8.0f - wy;
+        brassWindows[0] = R (brassPlate.getX() + 9.0f, wy, x - gap + 10.0f - brassPlate.getX() - 9.0f, wh);
         x = brassWindows[0].getRight() + 18.0f;
         const float lampW = 30.0f, lampH = 26.0f, lampGap = 14.0f, lampY = brassPlate.getY() + 21.0f;
+        const float lampsX = x;
         for (auto& b : brassLamps) { b.setBounds ({ x, lampY, lampW, lampH }); x += lampW + lampGap; }
+        // the bare aluminium cut-out holding the buttons, their names and the brackets
+        brassWindows[1] = R (lampsX - 13.0f, brassPlate.getY() + 5.5f, x - lampGap + 13.0f - (lampsX - 13.0f), brassPlate.getBottom() - 5.5f - (brassPlate.getY() + 5.5f));
         x += 18.0f - lampGap;
         brassVolumeFader.setBounds ({ x + 12.0f, ly, leverW, 34.0f });
-        brassWindows[1] = R (x + 2.0f, ly + kLeverSlotY - 5.0f, leverW + 20.0f, 10.0f);
         chorusSpeedFader.setBounds ({ brassPlate.getRight() - 20.0f - leverW, ly, leverW, 34.0f });
-        brassWindows[2] = R (chorusSpeedFader.getX() - 10.0f, ly + kLeverSlotY - 5.0f, leverW + 20.0f, 10.0f);
+        // one black field from end to end behind the levers
+        brassWindows[0] = brassWindows[0].withWidth (brassPlate.getRight() - 9.0f - brassWindows[0].getX());
+        brassWindows[2] = {};
     }
     float y = brassPlate.getBottom() + panelPadTop;
     place (swell, { left, y, inner, rowH }, false, false);
@@ -2723,21 +2727,39 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         g.fillRect (line.withWidth (0.9f));
         g.fillRect (R (line.getRight() - 0.9f, line.getY(), 0.9f, line.getHeight()));
     }
-    // the black band printed along each row of levers (their slots run in it)
-    for (const auto& w : brassWindows)
+    // the black field behind the levers, with a faint sheen at its top edge
     {
+        const auto& w = brassWindows[0];
         g.setFillColor (yup::Color (0xff141312));
         g.fillRect (w);
+        g.setFillColor (yup::Colors::white.withAlpha (0.06f));
+        g.fillRect (w.withHeight (w.getHeight() * 0.4f));
+        g.setFillColor (yup::Colors::black.withAlpha (0.5f));
+        g.fillRect (R (w.getX(), w.getBottom(), w.getWidth(), 0.8f));
+    }
+    // the aluminium cut-out of the buttons, interrupting it
+    {
+        const auto& w = brassWindows[1];
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Color (0xffe2e0db), 0.0f, w.getY(), 0.0f),
+            yup::ColorGradient::ColorStop (yup::Color (0xffb8b5ae), 0.0f, w.getBottom(), 1.0f) }));
+        g.fillRect (w);
+        for (float yy = w.getY() + 0.5f; yy < w.getBottom(); yy += 1.0f)
+        {
+            const int k = (int) (yy * 7.31f) % 5;
+            g.setFillColor ((k < 2 ? yup::Colors::white : yup::Colors::black).withAlpha (k < 2 ? 0.07f : 0.035f));
+            g.fillRect (R (w.getX(), yy, w.getWidth(), 0.45f));
+        }
     }
 
     const yup::Color ink (0xff1c1b19);
     // the plate's name, black italic on the metal above the first window
     {
         auto saved = g.saveState();
-        const R t (brassWindows[0].getX() + 6.0f, plate.getY() + 3.5f, 200.0f, 12.0f);
+        const R t (brassWindows[0].getX() + 4.0f, plate.getY() + 4.5f, 200.0f, 9.5f);
         g.addTransform (yup::AffineTransform::shearing (-0.2f, 0.0f).translated (0.2f * t.getCenterY(), 0.0f));
         g.setFillColor (ink);
-        skin::text (g, "Brass Symphonizer", skin::serif (11.5f), t, yup::Justification::centerLeft, 0.02f, 1.0f);
+        skin::text (g, "Brass Symphonizer", skin::serif (10.0f), t, yup::Justification::centerLeft, 0.02f, 1.0f);
     }
     auto centre = [this] (int i) { return brassLamps[i].getBounds().getCenterX(); };
     // brackets: SAXOPHONE (Flugel..Krumet) above, TUBA (Flugel..Cornet) and TRUMPET (Cornet..Post) below it
