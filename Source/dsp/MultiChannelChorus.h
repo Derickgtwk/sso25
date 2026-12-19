@@ -37,12 +37,7 @@ public:
     void prepare (double sampleRate) noexcept
     {
         sr = sampleRate;
-        cLadder  = coef (0.088);
-        cLast    = coef (0.188);
-        cCouple  = coef (0.3);
-        cLamp    = coef (0.040);
-        cCellOn  = coef (0.010);
-        cCellOff = coef (0.150);
+        setRateCoefs();
         cMix     = coef (0.020);
         reset();
     }
@@ -57,7 +52,15 @@ public:
         mix = 0.0f;
     }
 
-    void set (bool onIn, bool leslieFast) noexcept { on = onIn; fast = leslieFast; }
+    // speed 0..1: 0.5 is the circuit's own; the oscillator and its filter run from 3x slower to 3x faster
+    // (an addition: the GAK has no speed control for the chorus; owner, 2026-12-19). Every time constant
+    // of the swing scales with it, so its character stays and only its pace changes.
+    void set (bool onIn, bool leslieFast, float speed = 0.5f) noexcept
+    {
+        on = onIn; fast = leslieFast;
+        const double k = std::pow (3.0, 2.0 * ((double) std::clamp (speed, 0.0f, 1.0f) - 0.5));
+        if (k != rate) { rate = k; setRateCoefs(); }
+    }
     bool active() const noexcept { return on || mix != 0.0f; }
 
     // Once per sample, before process(): the oscillator, the filter and the lamps.
@@ -66,7 +69,7 @@ public:
         mix += ((on ? 1.0f : 0.0f) - mix) * (float) cMix;
         if (! on && mix < 1.0e-5f) { mix = 0.0f; return; }
 
-        const double dt = 1.0 / sr;
+        const double dt = rate / sr;
         tHalf += dt; tUjt1 += dt; tUjt2 += dt;
         if (tHalf >= kHalf) { q80On = ! q80On; tHalf = 0.0; }
         if (tUjt1 >= kUjt1) { tUjt1 = 0.0; if (q80On) { q80On = false; tHalf = 0.0; } }   // Q79 pulls Q80's base down
@@ -119,6 +122,16 @@ private:
     };
 
     double coef (double tau) const noexcept { return 1.0 - std::exp (-1.0 / (tau * sr)); }
+    void setRateCoefs() noexcept
+    {
+        cLadder = coef (0.088 / rate);
+        cLast   = coef (0.188 / rate);
+        cCouple = coef (0.3 / rate);
+        // the lamps and photocells too: left at their own times they would smooth a fast swing away
+        cLamp    = coef (0.040 / rate);
+        cCellOn  = coef (0.010 / rate);
+        cCellOff = coef (0.150 / rate);
+    }
 
     static constexpr double kHalf = 0.69 * 2.85e6 * 0.15e-6;           // multivibrator half period
     static constexpr double kUjt1 = 150.0e3 * 8.0e-6 * 0.916;           // Q76: ln (1 / (1 - 0.6))
@@ -129,7 +142,7 @@ private:
     // reflections), so the notches between them stay shallow (estimate: the Leslie 4.4 dB down)
     static constexpr double kSpeaker[2] { 0.6, 1.0 };
 
-    double sr = 48000.0;
+    double sr = 48000.0, rate = 1.0;
     double cLadder = 0, cLast = 0, cCouple = 0, cLamp = 0, cCellOn = 0, cCellOff = 0, cMix = 0;
     double tHalf = 0, tUjt1 = 0, tUjt2 = 0;
     bool q80On = false, on = false, fast = false;

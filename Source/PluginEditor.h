@@ -323,7 +323,7 @@ private:
     // Brass Symphonizer plate (GAK25H): Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn, Cancel Preset
     Piston brassLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
                            { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
-    Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader;
+    Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader, chorusSpeedFader;
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;

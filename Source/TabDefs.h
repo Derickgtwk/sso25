@@ -104,6 +104,7 @@ inline constexpr const char* kParamGlideWhole = "glide_whole";
 inline constexpr TabDef kGlideDepthTab = { kParamGlideWhole, "Glide Depth", "", "Half", "Whole", C::Ivory, "" };
 // Multi-Channel Chorus (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 6): Off / On rocker next to AOC
 inline constexpr const char* kParamChorus = "multi_chorus";
+inline constexpr const char* kParamChorusSpeed = "chorus_speed";   // CHORUS SPEED lever (an addition: the GAK has none)
 inline constexpr TabDef kChorusTab = { kParamChorus, "Chorus", "", "Off", "On", C::Ivory, "" };
 // Brass Symphonizer (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 11): its own plate under the
 // hardware strip, as on the GAK's panel: lit square buttons Cancel Upper, Flugel Horn, Cornet, Krumet Horn,

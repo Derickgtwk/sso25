@@ -61,7 +61,8 @@ fixes. Projects and presets saved with earlier versions open with the settings t
 
 - **A Chorus Off / On rocker** next to AOC, from the Lowrey GAK25H: two lamp-driven phasers on the
   manuals, swinging at random against each other as from the GAK's two speakers. Stronger with the
-  Leslie on Fast. Off, nothing changes.
+  Leslie on Fast. Off, nothing changes. A **CHORUS SPEED** lever (an addition: the GAK has none) at the
+  right end of the brass plate sets its pace; the middle is the GAK's own.
 
 ## New: Glide Depth (Half / Whole)
 

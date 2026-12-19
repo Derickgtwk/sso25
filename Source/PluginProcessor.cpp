@@ -178,6 +178,7 @@ void LowreyAudioProcessor::addParameters()
     add (plain (kParamBrassDepth, "Brass Tremolo Depth", 0.0f, 1.0f, 0.0f), "Brass Symphonizer");
     add (plain (kParamBrassVolume, "Brass Volume", 0.0f, 1.0f, 0.7f), "Brass Symphonizer");
     add (choice (kParamChorus, "Multi-Channel Chorus", { "Off", "On" }, 0), "Vibrato - Glide");
+    add (plain (kParamChorusSpeed, "Chorus Speed", 0.0f, 1.0f, 0.5f), "Vibrato - Glide");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -239,7 +240,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.harp = P (kParamHarp);                    ap.harpSpeed = P (kParamHarpSpeed);
     ap.glideWhole = P (kParamGlideWhole);         ap.splitNote = P (kParamSplitNote);
     for (int i = 0; i < 4; ++i) ap.brassVoices[i] = P (kParamBrassVoiceIds[i]);
-    ap.chorus = P (kParamChorus);           ap.brassCancel = P (kParamBrassCancel);
+    ap.chorus = P (kParamChorus);          ap.chorusSpeed = P (kParamChorusSpeed);           ap.brassCancel = P (kParamBrassCancel);
     ap.brassSpeed = P (kParamBrassSpeed);   ap.brassDepth = P (kParamBrassDepth);   ap.brassVolume = P (kParamBrassVolume);
 
     for (auto& m : midiMap) m = -1;
@@ -337,6 +338,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.brassVoices = 0;
     for (int i = 0; i < 4; ++i) if (on (ap.brassVoices[i])) s.brassVoices |= 1u << i;
     s.chorusOn = on (ap.chorus);
+    s.chorusSpeed = val (ap.chorusSpeed);
     s.chorusFast = (int) std::lround (val (ap.leslieTrem)) == kLeslieFast;
     s.brassCancelUpper = on (ap.brassCancel);
     s.brassTremSpeed = val (ap.brassSpeed);
@@ -677,7 +679,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         a.add (kParamHarpSpeed);
         a.add (kParamGlideWhole);
         for (auto* id : kParamBrassVoiceIds) a.add (id);
-        for (auto* id : { kParamBrassCancel, kParamBrassSpeed, kParamBrassDepth, kParamBrassVolume, kParamChorus }) a.add (id);
+        for (auto* id : { kParamBrassCancel, kParamBrassSpeed, kParamBrassDepth, kParamBrassVolume, kParamChorus, kParamChorusSpeed }) a.add (id);
         return a;
     }();
     return ids;

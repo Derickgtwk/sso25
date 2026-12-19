@@ -119,6 +119,7 @@ struct Settings
     // Multi-Channel Chorus (GAK25H, not on the Festival: see MultiChannelChorus.h); chorusFast = the
     // Leslie Trem at Fast (its tabswitch shorts one section of the chorus filter)
     bool chorusOn = false, chorusFast = false;
+    float chorusSpeed = 0.5f;            // 0.5 = the circuit's own speed
     float tuneCents = 0.0f;
     float master = 0.7f;
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
@@ -264,7 +265,7 @@ public:
         settings = s;
         ownTube.setDriveDb (s.driveDb);
         brass.set (s.brassVoices, s.brassTremSpeed, s.brassTremDepth, s.brassVolume);
-        chorus.set (s.chorusOn, s.chorusFast);
+        chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();

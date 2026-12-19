@@ -1652,6 +1652,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setupFader (tremSpeedFader, kParamBrassSpeed, "Brass tremolo speed. Right-click: MIDI Learn.");
     setupFader (tremDepthFader, kParamBrassDepth, "Brass tremolo intensity (Off: none). Right-click: MIDI Learn.");
     setupFader (brassVolumeFader, kParamBrassVolume, "Brass Symphonizer volume. Right-click: MIDI Learn.");
+    lever (chorusSpeedFader, "CHORUS SPEED", "SLOW", "FAST");
+    setupFader (chorusSpeedFader, kParamChorusSpeed, "Multi-Channel Chorus speed (the Chorus rocker by AOC switches it on). Middle: the GAK's own. Double-click: back to it. Right-click: MIDI Learn.");
     setupFader (driveFader, kParamDrive, "Drive: the tube amplification, before the Leslie (off while the Leslie rocker is on LINE). From the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
     // There is no CLEAN any more (owner, 2026-12-09): on Internal and External the signal goes from
     // the power amp into a speaker, so the tubes are always there; LINE is the clean signal. The
@@ -1809,6 +1811,7 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     if (tremSpeedFader.getBounds().contains (p)) return ptr (kParamBrassSpeed);
     if (tremDepthFader.getBounds().contains (p)) return ptr (kParamBrassDepth);
     if (brassVolumeFader.getBounds().contains (p)) return ptr (kParamBrassVolume);
+    if (chorusSpeedFader.getBounds().contains (p)) return ptr (kParamChorusSpeed);
     return nullptr;
 }
 
@@ -2568,7 +2571,7 @@ void LowreyAudioProcessorEditor::layout()
     brassPlate = { left, brandArea.getBottom(), inner, plateH };
     {
         // levers left (Golden Harp Speed, Tremolo Speed, Tremolo Intensity), the six lit buttons, Brass Volume
-        const float leverW = 128.0f, gap = 10.0f, ly = brassPlate.getY() + 17.0f;
+        const float leverW = 120.0f, gap = 10.0f, ly = brassPlate.getY() + 17.0f;
         float x = brassPlate.getX() + 14.0f;
         for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader })
         {
@@ -2576,10 +2579,12 @@ void LowreyAudioProcessorEditor::layout()
             x += leverW + gap;
         }
         x += 10.0f;
-        const float lampW = 30.0f, lampGap = 16.0f, lampY = brassPlate.getY() + 23.0f;
+        const float lampW = 30.0f, lampGap = 13.0f, lampY = brassPlate.getY() + 23.0f;
         for (auto& b : brassLamps) { b.setBounds ({ x, lampY, lampW, 22.0f }); x += lampW + lampGap; }
         x += 10.0f - lampGap;
         brassVolumeFader.setBounds ({ x, ly, leverW, 34.0f });
+        // the chorus speed (not brass: past the plate's name, after a rule) at the right end
+        chorusSpeedFader.setBounds ({ brassPlate.getRight() - 14.0f - leverW, ly, leverW, 34.0f });
     }
     float y = brassPlate.getBottom() + panelPadTop;
     place (swell, { left, y, inner, rowH }, false, false);
@@ -2703,9 +2708,13 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         if (*names[i][1] != 0) skin::text (g, names[i][1], skin::sans (6.4f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
     }
     // the plate's name, in the room after the volume lever
-    const R title (brassVolumeFader.getRight() + 16.0f, band.getY(), band.getRight() - brassVolumeFader.getRight() - 24.0f, band.getHeight());
+    const float ruleX = chorusSpeedFader.getX() - 12.0f;
+    const R title (brassVolumeFader.getRight() + 14.0f, band.getY(), ruleX - brassVolumeFader.getRight() - 20.0f, band.getHeight());
     g.setFillColor (silk.withAlpha (0.92f));
     skin::text (g, "Brass Symphonizer", skin::serif (15.0f), title, yup::Justification::centerLeft, 0.02f, 0.8f);
+    // a rule parts the brass from the chorus speed
+    g.setFillColor (yup::Color (0xff5a5650));
+    g.fillRect (R (ruleX, band.getY() + 6.0f, 1.0f, band.getHeight() - 12.0f));
 }
 
 yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
@@ -2904,7 +2913,7 @@ void LowreyAudioProcessorEditor::timerCallback()
 
     for (auto& t : tabs) t->animate (dt);
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
-    for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader, &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader })
+    for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader, &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader, &chorusSpeedFader })
         if ((f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) || (f->isDisabled && f->isDisabled() != f->lastDisabled)
             || (f->title && f->title() != f->lastTitle))
             f->repaint();
