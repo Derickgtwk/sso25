@@ -1449,8 +1449,17 @@ bool LowreyAudioProcessorEditor::mouseWheel (const yup::MouseEvent& e, const yup
     // hands every wheel event to the focused component (this editor, which takes the computer
     // keyboard), and the faders never saw the wheel again. Here it goes to the fader under the mouse.
     for (auto* c = findComponentAt (e.getPosition()); c != nullptr && c != this; c = c->getParentComponent())
+    {
+        // on the KEYBOARD SPLIT page the wheel moves the split point
+        if (c == &display && splitPage)
+        {
+            const float d = std::abs (wheel.getDeltaY()) >= std::abs (wheel.getDeltaX()) ? wheel.getDeltaY() : -wheel.getDeltaX();
+            if (d != 0.0f) { splitPageStep (2, d > 0.0f ? 1 : -1); timerCallback(); }
+            return true;
+        }
         if (auto* f = dynamic_cast<Fader*> (c))
             return f->mouseWheel (e.withPosition (f->getLocalPoint (this, e.getPosition())).withSourceComponent (f), wheel);
+    }
     return false;
 }
 
@@ -1506,6 +1515,12 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     harpButton.onMenu    = [this] { showParamMenu (kParamHarp, harpButton); };
     harpButton.onHover   = hoverFor (harpButton, "Golden Harp (footswitch): hold to sweep the chord held on the Great up the Swell, once per press. Speed: the Golden Harp rocker. Right-click: MIDI Learn.");
     surface.addAndMakeVisible (harpButton);
+
+    splitButton.isLatched = [this] { return splitPage; };
+    splitButton.onPress   = [this] { splitPage = ! splitPage; splitButton.repaint(); timerCallback(); };
+    splitButton.onHover   = hoverFor (splitButton, "Keyboard split: opens a page on the display to switch the one-channel "
+                                                   "split on or off and choose where the Swell starts. Press again to go back.");
+    surface.addAndMakeVisible (splitButton);
 
 
     sizeButton.onPress = [this] { showSizeMenu(); };
@@ -1763,7 +1778,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     auto layoutMenu = m.sub();
     layoutMenu.header ("Saved in presets (one without it leaves it as it is)");
     layoutMenu.item ("Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", true, layoutChoice == 0, [this] { proc.setPlain (kParamMidiLayout, 0.0f); });
-    layoutMenu.item ("One channel, split at C4 (pedal below C2)", true, layoutChoice == 1, [this] { proc.setPlain (kParamMidiLayout, 1.0f); });
+    layoutMenu.item ("One channel, split at " + LowreyAudioProcessor::midiNoteName (proc.splitNote()) + " (pedal below C2)", true, layoutChoice == 1, [this] { proc.setPlain (kParamMidiLayout, 1.0f); });
     m.addSub ("Keyboard layout", layoutMenu);
 
     if (proc.getMidiLearnParam() >= 0)
@@ -1856,7 +1871,36 @@ void LowreyAudioProcessorEditor::Background::mouseDown (const yup::MouseEvent& e
 void LowreyAudioProcessorEditor::Display::mouseDown (const yup::MouseEvent& e)
 {
     if (isMenuClick (e)) owner.showGlobalMenu ((e.getPosition() + getPosition()) * owner.getScale());
+    else if (owner.splitPage) owner.splitPageClick (e.getPosition());
     else owner.showPresetMenu (false);
+}
+
+bool LowreyAudioProcessorEditor::Display::mouseWheel (const yup::MouseEvent& e, const yup::MouseWheelData& wheel)
+{
+    // before the editor has the keyboard focus the wheel comes here, not to the editor
+    return owner.mouseWheel (e.withPosition (owner.getLocalPoint (this, e.getPosition())), wheel);
+}
+
+// KEYBOARD SPLIT page: the rows as paintDisplay draws them (0 the title bar, 1 SPL, 2 AT). The title
+// bar goes back; SPL switches the split; AT: the left half one semitone down, the right half up.
+void LowreyAudioProcessorEditor::splitPageClick (yup::Point<float> at)
+{
+    const auto text = R (0.5f, 0.5f, lcdArea.getWidth() + 5.0f, lcdArea.getHeight() + 5.0f).reduced (9.0f, 7.5f).reduced (6.0f, 3.0f);
+    const int row = (int) std::floor ((at.getY() - text.getY()) / (text.getHeight() / 5.0f));
+    if (row <= 0) { splitPage = false; splitButton.repaint(); }
+    else if (row == 1) splitPageStep (1, 1);
+    else if (row == 2) splitPageStep (2, at.getX() < text.getCenterX() ? -1 : 1);
+    timerCallback();
+}
+
+void LowreyAudioProcessorEditor::splitPageStep (int row, int delta)
+{
+    if (row == 1) proc.setPlain (kParamMidiLayout, proc.getPlain (kParamMidiLayout) >= 0.5f ? 0.0f : 1.0f);
+    if (row == 2)
+    {
+        const int i = yup::roundToInt (proc.getPlain (kParamSplitNote)) + delta;
+        proc.setPlain (kParamSplitNote, (float) yup::jlimit (0, kSplitLastMidi - kSplitFirstMidi, i));
+    }
 }
 
 void LowreyAudioProcessorEditor::showLcdMessage (const yup::String& text, int forMs)
@@ -2478,6 +2522,7 @@ void LowreyAudioProcessorEditor::layout()
         sizeButton.setBounds ({ bar.getX(), btnY, 48.0f, btnH });
         glideButton.setBounds ({ bar.getX() + 48.0f + 8.0f, btnY, 56.0f, btnH });
         harpButton.setBounds ({ bar.getX() + 48.0f + 8.0f + 56.0f + 8.0f, btnY, 52.0f, btnH });
+        splitButton.setBounds ({ harpButton.getRight() + 8.0f, btnY, 54.0f, btnH });
     }
 }
 
@@ -2543,6 +2588,19 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
 yup::StringArray LowreyAudioProcessorEditor::lcdText() const
 {
     yup::StringArray lines;
+    if (splitPage && lcdMessage.isEmpty())
+    {
+        const bool onOff = proc.getPlain (kParamMidiLayout) >= 0.5f;
+        const int at = proc.splitNote();
+        const auto name = LowreyAudioProcessor::midiNoteName (at);
+        lines.add ("KEYBOARD SPLIT");
+        lines.add (onOff ? "< ON  >  one MIDI channel" : "< OFF >  ch 1 Swell, 2 Great, 3 Pedal");
+        lines.add ("< " + name + " >  Swell from " + name + " up" + (onOff ? "" : " (when on)"));
+        lines.add ("C2 - " + LowreyAudioProcessor::midiNoteName (at - 1));
+        lines.add ("below C2");
+        lines.add ("SPLIT: BACK");
+        return lines;
+    }
     yup::String head = lcdMessage, where;
     if (head.isEmpty())
     {
@@ -2977,7 +3035,8 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
                 continue;
             }
             g.setFillColor (sc::lcdDim);
-            skin::text (g, labels[i - 1], font, row.removeFromLeft (34.0f), L, 0.0f, 1.0f);
+            static const char* splitLabels[] = { "SPL", "AT", "GRT", "PED" };
+            skin::text (g, (splitPage && lcdMessage.isEmpty() ? splitLabels : labels)[i - 1], font, row.removeFromLeft (34.0f), L, 0.0f, 1.0f);
             glowLine (clipped (lastLcd[i], row.getWidth()), row);
         }
     }

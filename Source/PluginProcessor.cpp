@@ -164,6 +164,12 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamHarpFast, "Golden Harp Speed", { kHarpSpeedTab.up, kHarpSpeedTab.dn }, 0), "Vibrato - Glide");
     // Glide depth, added 2026-12-19 after every older parameter
     add (choice (kParamGlideWhole, "Glide Depth", { "Half Step", "Whole Tone" }, 0), "Vibrato - Glide");
+    // split point of the one-channel layout, added 2026-12-19 after every older parameter
+    {
+        yup::StringArray notes;
+        for (int n = kSplitFirstMidi; n <= kSplitLastMidi; ++n) notes.add (midiNoteName (n));
+        add (choice (kParamSplitNote, "Split Point", notes, kSplitDefaultMidi - kSplitFirstMidi), "Global");
+    }
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -223,7 +229,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.marimbaRepeat = P (kParamMarimbaRepeat); ap.repeatSpeed = P (kParamRepeatSpeed);
     ap.repeatSync = P (kParamRepeatSync);        ap.repeatNote = P (kParamRepeatNote);
     ap.harp = P (kParamHarp);                    ap.harpFast = P (kParamHarpFast);
-    ap.glideWhole = P (kParamGlideWhole);
+    ap.glideWhole = P (kParamGlideWhole);         ap.splitNote = P (kParamSplitNote);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -233,6 +239,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
         if (auto* p = param (id)) p->setValue (v);
     current.values = captureRegistration();
     current.values.erase (kParamMidiLayout);   // Init leaves the keyboard layout as it is
+    current.values.erase (kParamSplitNote);
     refreshPresetList();
     jassert (getNumParams() <= kMaxLearnParams);
     startTimerHz (30);
@@ -418,6 +425,11 @@ void LowreyAudioProcessor::queueUiNote (int division, int key, bool isOn) noexce
     uiNotes.push (division, key, isOn);   // when full, the audio thread releases the editor's notes
 }
 
+int LowreyAudioProcessor::splitNote() const
+{
+    return yup::jlimit (kSplitFirstMidi, kSplitLastMidi, kSplitFirstMidi + (int) std::lround (val (ap.splitNote)));
+}
+
 void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
 {
     const bool split = on (ap.midiLayout);
@@ -456,8 +468,9 @@ void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
         }
         else
         {
-            if (note < 36)      { division = Engine::kPedal; key = note - 24; }
-            else if (note < 60) { division = Engine::kLower; key = note - kBaseMidi; }
+            const int splitAt = splitNote();
+            if (note < 36)           { division = Engine::kPedal; key = note - 24; }
+            else if (note < splitAt) { division = Engine::kLower; key = note - kBaseMidi; }
             else                { division = Engine::kUpper; key = note - kBaseMidi; }
         }
         if (division < 0) return;
@@ -520,6 +533,9 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
 
     const int layout = on (ap.midiLayout) ? 1 : 0;
     if (layout != lastMidiLayout) { if (lastMidiLayout >= 0) engine.allNotesOff(); lastMidiLayout = layout; }
+    // a new split point: a note held across it would get its note off on the other manual
+    const int splitAt = splitNote();
+    if (splitAt != lastSplitNote) { if (lastSplitNote >= 0 && layout == 1) engine.allNotesOff(); lastSplitNote = splitAt; }
 
     // notes played on the computer keyboard in the editor
     uiNotes.drain ([this] (int division, int key) { engine.noteOn (division, key); },
@@ -655,6 +671,7 @@ LowreyAudioProcessor::Registration LowreyAudioProcessor::captureRegistration() c
     r[kPresetPowerTube] = (float) getPowerTube();
     r[kPresetSpeaker] = (float) getLeslieSpeaker();
     if (auto* p = param (kParamMidiLayout)) r[kParamMidiLayout] = p->getValue();
+    if (auto* p = param (kParamSplitNote)) r[kParamSplitNote] = p->getValue();
     return r;
 }
 
@@ -678,7 +695,12 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     if (const auto it = values.find (kPresetSpeaker); it != values.end()) setLeslieSpeaker ((int) std::lround (it->second));
     else setLeslieSpeaker (kSpeakerWhenMissing);   // none (saved before 0.8.4): Jensen legacy
     if (const auto it = values.find (kParamMidiLayout); it != values.end())   // none: as it is
+    {
         setPlain (kParamMidiLayout, it->second);
+        // the split point goes with the layout; a preset saved before it had one split at C4
+        const auto sp = values.find (kParamSplitNote);
+        setPlain (kParamSplitNote, sp != values.end() ? sp->second : (float) (kSplitDefaultMidi - kSplitFirstMidi));
+    }
 }
 
 void LowreyAudioProcessor::setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout)
@@ -687,7 +709,7 @@ void LowreyAudioProcessor::setCurrent (const yup::String& name, int factoryIndex
     current.factory = factoryIndex;
     current.file = file;
     current.values = captureRegistration();
-    if (! holdsLayout) current.values.erase (kParamMidiLayout);   // the preset left the layout as it was
+    if (! holdsLayout) { current.values.erase (kParamMidiLayout); current.values.erase (kParamSplitNote); }   // the preset left the layout as it was
     updateHostDisplay (ChangeDetails().withProgramChanged (true));
 }
 
@@ -701,7 +723,7 @@ bool LowreyAudioProcessor::isPresetModified() const
         const auto it = current.values.find (id);
         const auto* p = param (id);
         const float was = it != current.values.end() ? it->second
-                        : (id == kParamMidiLayout ? v : id == kPresetSpeaker ? (float) kSpeakerWhenMissing
+                        : (id == kParamMidiLayout || id == kParamSplitNote ? v : id == kPresetSpeaker ? (float) kSpeakerWhenMissing
                                                       : (p != nullptr ? p->getDefaultValue() : 0.0f));
         if (std::abs (was - v) > 1.0e-4f) return true;
     }
@@ -858,7 +880,7 @@ bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Re
     for (auto* e : xml->getChildWithTagNameIterator ("PARAM"))
     {
         const auto id = e->getStringAttribute ("id");
-        if ((ids.contains (id) || id == kParamMidiLayout) && e->hasAttribute ("value")) out[id] = (float) e->getDoubleAttribute ("value");
+        if ((ids.contains (id) || id == kParamMidiLayout || id == kParamSplitNote) && e->hasAttribute ("value")) out[id] = (float) e->getDoubleAttribute ("value");
     }
     if (out.empty()) { error = "the preset holds no tabs"; return false; }
     // a tube this version does not know is left out, so the organ's own is used

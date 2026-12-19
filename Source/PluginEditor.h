@@ -190,6 +190,7 @@ private:
         explicit Display (LowreyAudioProcessorEditor& e) : owner (e) {}
         void paint (yup::Graphics& g) override { owner.paintDisplay (g); }
         void mouseDown (const yup::MouseEvent& e) override;
+        bool mouseWheel (const yup::MouseEvent& e, const yup::MouseWheelData& wheel) override;
         LowreyAudioProcessorEditor& owner;
     };
 
@@ -313,6 +314,7 @@ private:
     Piston loadButton   { "LOAD", Piston::Black };
     Piston glideButton  { "GLIDE", Piston::Black };
     Piston harpButton   { "HARP", Piston::Bordo };
+    Piston splitButton  { "SPLIT", Piston::Black };
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;
@@ -321,6 +323,10 @@ private:
     yup::String lcdMessage;
     yup::uint32 lcdMessageUntil = 0;
     bool showingLearn = false;
+    // the display's KEYBOARD SPLIT page (owner, 2026-12-19), opened and closed by the SPLIT piston
+    bool splitPage = false;
+    void splitPageClick (yup::Point<float> at);
+    void splitPageStep (int row, int delta);
     yup::StringArray lastLcd;
 
     yup::Component* hovered = nullptr;

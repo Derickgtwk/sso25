@@ -209,6 +209,10 @@ inline constexpr const char* kParamTune       = "tune";        // cents
 inline constexpr const char* kParamClean      = "clean";       // no longer used (2026-12-09); kept so old states load
 inline constexpr const char* kParamDrive      = "drive";       // power amp drive, dB (0.8.0)
 inline constexpr const char* kParamMidiLayout = "midi_layout"; // choice
+// Split point of the one-channel layout (owner, 2026-12-19): the lowest Swell note, C3..C6 (MIDI names;
+// value 0 = C3 = MIDI 48). Below it the Great, below C2 the pedal. Default C4, as before.
+inline constexpr const char* kParamSplitNote  = "split_note";
+inline constexpr int kSplitFirstMidi = 48, kSplitLastMidi = 84, kSplitDefaultMidi = 60;
 
 // ---------------------------------------------------------------- tabs that are not plain switches
 constexpr bool sameId (const char* a, const char* b) noexcept

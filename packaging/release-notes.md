@@ -49,6 +49,14 @@ fixes. Projects and presets saved with earlier versions open with the settings t
   Whole is the mod Garth Hudson of The Band had on his Lowreys, which bends a whole tone down. The
   timing stays the same. Saved with presets.
 
+## New: keyboard split on the display
+
+- **A SPLIT button** next to HARP opens a KEYBOARD SPLIT page on the display: click the SPL line to
+  switch the one-channel split on or off, and the AT line (left half down, right half up, or the
+  mouse wheel) to choose where the Swell starts, from C3 to C6 (C4 as before). Press SPLIT again,
+  or click the title bar, to go back. The split point is saved with the keyboard layout in presets
+  (a preset saved before it splits at C4), and notes held while it moves are released.
+
 ## Fewer, three-position rockers
 
 - **Five pairs of tabs are now one rocker each, with three positions** (click its top, middle or
