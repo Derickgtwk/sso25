@@ -74,7 +74,9 @@ public:
     // A preset without the tubes (every factory preset, every preset saved before 2026-12-08) has
     // the organ's own, 12AX7 and 7591, as it sounded when it was made. The MIDI keyboard layout
     // (kParamMidiLayout) is held by the presets saved since then, but a preset without it leaves
-    // the layout as it is: it is how the user's keyboards are wired, not part of the sound.
+    // the layout as it is: it is how the user's keyboards are wired, not part of the sound. The
+    // Drive (kParamDrive) is held by the presets saved since 2026-12-19, every factory preset and
+    // Init; an older user preset without it leaves the Drive as it is.
     using Registration = std::map<yup::String, float>;
     // MIDI note name, C4 = 60 (the plugin's naming)
     static yup::String midiNoteName (int note)
@@ -91,6 +93,12 @@ public:
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11 + 7 + 13 + 12 + 1;   // + Lucy in the Sky (0.8.0), + Harry Stoneham, + Rock Classics, New Voices, Modern Synth Layers (0.8.5), + Moon In June (0.8.5)
 
+    // The .fxp file for a name typed in the save window: ".fxp" is added, never put in place of what
+    // follows a dot ("Mr. Kite Fairground" was saved as "Mr.fxp")
+    static yup::File presetFileFor (const yup::File& typed)
+    {
+        return typed.hasFileExtension ("fxp") ? typed : typed.getSiblingFile (typed.getFileName() + ".fxp");
+    }
     const std::vector<PresetEntry>& getPresetList() const noexcept { return presetList; }
     void refreshPresetList();
     yup::File getUserPresetFolder() const;
@@ -191,7 +199,7 @@ private:
     void handleMidi (const yup::MidiMessage& m);
     void handleAsyncUpdate() override;
     bool registrationFromProgram (const fxp::Program&, Registration&, yup::String& error) const;
-    void setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout = true);
+    void setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout = true, bool holdsDrive = true);
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
     void timerCallback() override; // tells the host about the parameters MIDI learn moved
 

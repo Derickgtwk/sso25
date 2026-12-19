@@ -736,6 +736,7 @@ LowreyAudioProcessor::Registration LowreyAudioProcessor::captureRegistration() c
     r[kPresetSpeaker] = (float) getLeslieSpeaker();
     if (auto* p = param (kParamMidiLayout)) r[kParamMidiLayout] = p->getValue();
     if (auto* p = param (kParamSplitNote)) r[kParamSplitNote] = p->getValue();
+    if (auto* p = param (kParamDrive)) r[kParamDrive] = p->getValue();
     return r;
 }
 
@@ -765,15 +766,19 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
         const auto sp = values.find (kParamSplitNote);
         setPlain (kParamSplitNote, sp != values.end() ? sp->second : (float) (kSplitDefaultMidi - kSplitFirstMidi));
     }
+    // Drive (owner, 2026-12-19): held by the presets saved since then, by every factory preset and by
+    // Init; a user preset saved before it leaves the Drive as it is
+    if (const auto it = values.find (kParamDrive); it != values.end()) setPlain (kParamDrive, it->second);
 }
 
-void LowreyAudioProcessor::setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout)
+void LowreyAudioProcessor::setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout, bool holdsDrive)
 {
     current.name = name;
     current.factory = factoryIndex;
     current.file = file;
     current.values = captureRegistration();
     if (! holdsLayout) { current.values.erase (kParamMidiLayout); current.values.erase (kParamSplitNote); }   // the preset left the layout as it was
+    if (! holdsDrive) current.values.erase (kParamDrive);   // an older user preset: the Drive stayed as it was
     updateHostDisplay (ChangeDetails().withProgramChanged (true));
 }
 
@@ -783,11 +788,11 @@ bool LowreyAudioProcessor::isPresetModified() const
     for (auto& [id, v] : now)
     {
         // a tab the preset does not hold (saved before it existed) loads at its default, the tubes
-        // at the organ's own; the keyboard layout stays as it was, so it is not a change
+        // at the organ's own; the keyboard layout and the Drive stay as they were, so they are not a change
         const auto it = current.values.find (id);
         const auto* p = param (id);
         const float was = it != current.values.end() ? it->second
-                        : (id == kParamMidiLayout || id == kParamSplitNote ? v : id == kPresetSpeaker ? (float) kSpeakerWhenMissing
+                        : (id == kParamMidiLayout || id == kParamSplitNote || id == kParamDrive ? v : id == kPresetSpeaker ? (float) kSpeakerWhenMissing
                                                       : (p != nullptr ? p->getDefaultValue() : 0.0f));
         if (std::abs (was - v) > 1.0e-4f) return true;
     }
@@ -876,6 +881,7 @@ const LowreyAudioProcessor::Registration& LowreyAudioProcessor::initRegistration
         { "gr_melodia8", 1 }, { "gr_flute4", 1 },
         { "swell_vol_full", 1 }, { "great_vol_full", 1 }, { "organ_vol_solo", 1 }, { "brilliance_full", 1 },
         { kPresetSpeaker, (float) kDefaultSpeaker },   // Jensen ideal (owner, 2026-12-12)
+        { kParamDrive, 0 },                            // the amp as it is
     };
     return r;
 }
@@ -944,7 +950,7 @@ bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Re
     for (auto* e : xml->getChildWithTagNameIterator ("PARAM"))
     {
         const auto id = e->getStringAttribute ("id");
-        if ((ids.contains (id) || id == kParamMidiLayout || id == kParamSplitNote) && e->hasAttribute ("value")) out[id] = (float) e->getDoubleAttribute ("value");
+        if ((ids.contains (id) || id == kParamMidiLayout || id == kParamSplitNote || id == kParamDrive) && e->hasAttribute ("value")) out[id] = (float) e->getDoubleAttribute ("value");
     }
     if (out.empty()) { error = "the preset holds no tabs"; return false; }
     // a tube this version does not know is left out, so the organ's own is used
@@ -964,13 +970,13 @@ bool LowreyAudioProcessor::loadPresetFile (const yup::File& file, yup::String& e
     Registration r;
     if (! fxp::read (data, prog, error) || ! registrationFromProgram (prog, r, error)) return false;
     applyRegistration (r);
-    setCurrent (file.getFileNameWithoutExtension(), -1, file, r.count (kParamMidiLayout) > 0);
+    setCurrent (file.getFileNameWithoutExtension(), -1, file, r.count (kParamMidiLayout) > 0, r.count (kParamDrive) > 0);
     return true;
 }
 
 bool LowreyAudioProcessor::savePresetFile (const yup::File& target, yup::String& error)
 {
-    const auto file = target.withFileExtension ("fxp");
+    const auto file = presetFileFor (target);
     const auto name = file.getFileNameWithoutExtension();
     if (name.isEmpty()) { error = "the preset needs a name"; return false; }
 
