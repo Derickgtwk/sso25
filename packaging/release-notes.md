@@ -73,7 +73,7 @@ fixes. Projects and presets saved with earlier versions open with the settings t
 - **Lit buttons:** Viola on the Great, Violin (an octave up) on the Great, Viola on the Swell, Chorus
   (the strings through their own copy of the GAK's lamp-phaser chorus), Cancel Lower (only the strings on the
   Great while a lower string is on) and Cancel Preset.
-- **Levers:** Bass, Treble, Sustain Length, String Volume, Animation (the Chorus speed) and Balance (lower against
+- **Levers:** Bass, Treble, Sustain Length, String Volume, Animation (the Chorus depth) and Balance (lower against
   upper strings). In Line mode the strings go out with their manual. Off, nothing changes.
 
 ## New: Glide Depth (Half / Whole)

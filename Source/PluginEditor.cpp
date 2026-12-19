@@ -1763,7 +1763,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setupFader (strTrebleFader, kParamStringTreble, "Strings treble (middle: flat). Double-click: back to flat. Right-click: MIDI Learn.");
     setupFader (strSustainFader, kParamStringSustain, "Strings sustain: how long a string note keeps sounding after its key is released. Right-click: MIDI Learn.");
     setupFader (strVolumeFader, kParamStringVolume, "String Symphonizer volume. Right-click: MIDI Learn.");
-    setupFader (strAnimFader, kParamStringAnim, "Animation: the speed of the strings' Chorus (only with Chorus lit). Right-click: MIDI Learn.");
+    setupFader (strAnimFader, kParamStringAnim, "Animation: how deep the strings' Chorus moves (only with Chorus lit); middle: the GAK chorus's own. Right-click: MIDI Learn.");
     setupFader (strBalanceFader, kParamStringBalance, "Keyboard balance: the lower strings against the upper ones (middle: both full). Double-click: back to the middle. Right-click: MIDI Learn.");
     setupFader (chorusSpeedFader, kParamChorusSpeed, "Multi-Channel Chorus speed (the Chorus rocker by AOC switches it on). Middle: the GAK's own. Double-click: back to it. Right-click: MIDI Learn.");
     setupFader (driveFader, kParamDrive, "Drive: the tube amplification, before the Leslie (off while the Leslie rocker is on LINE). From the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");

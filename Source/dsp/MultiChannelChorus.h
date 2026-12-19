@@ -62,6 +62,9 @@ public:
         if (k != rate) { rate = k; setRateCoefs(); }
     }
     bool active() const noexcept { return on || mix != 0.0f; }
+    // depth of the lamps' swing: 1 = the circuit's own (the organ's chorus never changes it; the
+    // strings' copy uses it for their Animation lever, which on the Freeman sets the animation's depth)
+    void setDepth (double d) noexcept { depth = d; }
 
     // Once per sample, before process(): the oscillator, the filter and the lamps.
     void tick() noexcept
@@ -79,7 +82,7 @@ public:
         if (! fast) { last += (v - last) * cLast; v = last; }
         else last = v;
         couple += (v - couple) * cCouple;
-        const double swing = (v - couple) * kSwing;
+        const double swing = (v - couple) * kSwing * depth;
 
         // the lamps in opposite directions, their filaments, then the photocells (faster to lighter)
         const double target[2] = { std::clamp (kIdle + swing, 0.0, 1.0), std::clamp (kIdle - swing, 0.0, 1.0) };
@@ -137,6 +140,7 @@ private:
     static constexpr double kUjt1 = 150.0e3 * 8.0e-6 * 0.916;           // Q76: ln (1 / (1 - 0.6))
     static constexpr double kUjt2 = 150.0e3 * 4.0e-6 * 0.916;           // Q78
     static constexpr double kRLight = 4.7e3, kRDark = 220.0e3, kC = 0.0082e-6;
+    double depth = 1.0;
     static constexpr double kIdle = 0.5, kSwing = 1.4;
     // the two speakers as the listener hears them: never equal in a room (distance, the rotor, the
     // reflections), so the notches between them stay shallow (estimate: the Leslie 4.4 dB down)

@@ -26,8 +26,9 @@ namespace lowrey
 //    4' (Violin) divider tone, with the organ's vibrato and glide.
 //  - Chorus (the Freeman's Ensemble) and Animation: with no second and third generator, the movement
 //    comes from the GAK25H Multi-Channel Chorus circuit already in the plugin (two lamp-driven phasers,
-//    see MultiChannelChorus.h), a copy of it on the strings' own channel (lower, upper); the Animation
-//    lever sets its speed (the Freeman's Animation set the depth of its six oscillators: an adaptation).
+//    see MultiChannelChorus.h), a copy of it on the strings' own channel (lower, upper). The Animation
+//    lever sets its depth, as the Freeman's Animation control VR2 sets the depth of its animation (the
+//    supply of its oscillators, through the Animation Driver Q7): min = none, middle = the GAK's swing.
 //  - Keying (Schematic 2): each source through 1K and its own coupling capacitor into 10K, then a
 //    diode into the String Keyer; per octave the capacitor is a high pass at about 2.3 times the
 //    octave's C (C-F) and 1.45 times higher for F#-B (chart: .1/.068 for C1, .047/.033 for C2,
@@ -109,7 +110,8 @@ public:
         voices = mask & 7u;
         const bool ensemble_ = ensemble;
         relCoef = coef (0.05 * std::pow (4.0 / 0.05, (double) std::clamp (sustain, 0.0f, 1.0f)));
-        this->ensemble.set (ensemble_, false, std::clamp (animation, 0.0f, 1.0f));
+        this->ensemble.set (ensemble_, false, 0.5f);
+        this->ensemble.setDepth (2.0 * (double) std::clamp (animation, 0.0f, 1.0f));   // middle = the GAK's own swing
         vol = std::clamp (volume, 0.0f, 1.0f);
         const float bal = std::clamp (balance, 0.0f, 1.0f);
         balLower = std::min (1.0f, 2.0f * (1.0f - bal));
