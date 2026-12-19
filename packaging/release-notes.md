@@ -43,6 +43,18 @@ fixes. Projects and presets saved with earlier versions open with the settings t
   and is saved with presets. The sweep times (about 1.1 s Slow, 0.4 s Fast) are estimates: the
   service manual does not print them.
 
+## New: Brass Symphonizer
+
+- **Four brass presets on the Swell keys**, from the Lowrey GAK25H: Flugel Horn, Cornet, Krumet Horn
+  and Post Horn, on lit pistons on the hardware strip (one at a time; press the lit one to cancel).
+  Each Swell key has its own brass keyer with the circuit's attack and release, and each preset is
+  the GAK's own voicing network (worked out from the schematic). The brass joins the organ where the
+  pedal does, before the expression shoe; in Line mode it comes out with the Swell.
+- **The BRASS page on the display** (right-click a brass piston): Cancel Upper Manual (only the
+  brass plays on the Swell keys), Tremolo Speed and Depth, and Volume. Click the left or right half of
+  a line, or turn the wheel over it. Everything is saved in presets; MIDI Learn on the preset.
+- With no preset lit the organ sounds exactly as before.
+
 ## New: Glide Depth (Half / Whole)
 
 - **A Glide Depth rocker** in the GLIDE group: Half is the stock Lowrey glide (a half step down);

@@ -306,7 +306,7 @@ private:
 
     std::vector<std::unique_ptr<TabButton>> tabs;
     Section swell, effects, great, vibGlide, controls;
-    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, woodArea, presetBox, syncLabel;
+    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, woodArea, presetBox, syncLabel, brassLabel;
 
     Piston prevButton   { yup::String::fromUTF8 ("\xe2\x97\x80"), Piston::Black };
     Piston nextButton   { yup::String::fromUTF8 ("\xe2\x96\xb6"), Piston::Black };
@@ -316,6 +316,8 @@ private:
     Piston glideButton  { "GLIDE", Piston::Black };
     Piston harpButton   { "HARP", Piston::Bordo };
     Piston splitButton  { "SPLIT", Piston::Black };
+    // Brass Symphonizer presets (GAK25H): lit pistons, one at a time; the lit one pressed cancels it
+    Piston brassButtons[4] { { "FLUGEL", Piston::Black }, { "CORNET", Piston::Black }, { "KRUMET", Piston::Black }, { "POST", Piston::Black } };
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;
@@ -326,6 +328,10 @@ private:
     bool showingLearn = false;
     // the display's KEYBOARD SPLIT page (owner, 2026-12-19), opened and closed by the SPLIT piston
     bool splitPage = false;
+    bool brassPage = false;     // the BRASS page on the display (Cancel Upper, tremolo, volume)
+    void showBrassMenu (yup::Component& from);
+    int lcdPageRow (yup::Point<float> at) const;   // the display row under a point of the display (0 = title bar)
+    void brassPageStep (int row, int delta);
     void splitPageClick (yup::Point<float> at);
     void splitPageStep (int row, int delta);
     yup::StringArray lastLcd;

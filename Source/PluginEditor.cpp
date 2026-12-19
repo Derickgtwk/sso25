@@ -1458,6 +1458,13 @@ bool LowreyAudioProcessorEditor::mouseWheel (const yup::MouseEvent& e, const yup
     for (auto* c = findComponentAt (e.getPosition()); c != nullptr && c != this; c = c->getParentComponent())
     {
         // on the KEYBOARD SPLIT page the wheel moves the split point
+        if (c == &display && brassPage)
+        {
+            const float d = std::abs (wheel.getDeltaY()) >= std::abs (wheel.getDeltaX()) ? wheel.getDeltaY() : -wheel.getDeltaX();
+            const int row = lcdPageRow (display.getLocalPoint (this, e.getPosition()));
+            if (d != 0.0f && row >= 2) { brassPageStep (row, d > 0.0f ? 1 : -1); timerCallback(); }
+            return true;
+        }
         if (c == &display && splitPage)
         {
             const float d = std::abs (wheel.getDeltaY()) >= std::abs (wheel.getDeltaX()) ? wheel.getDeltaY() : -wheel.getDeltaX();
@@ -1525,10 +1532,28 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     surface.addAndMakeVisible (harpButton);
 
     splitButton.isLatched = [this] { return splitPage; };
-    splitButton.onPress   = [this] { splitPage = ! splitPage; splitButton.repaint(); timerCallback(); };
+    splitButton.onPress   = [this] { splitPage = ! splitPage; brassPage = false; splitButton.repaint(); timerCallback(); };
     splitButton.onHover   = hoverFor (splitButton, "Keyboard split: opens a page on the display to switch the one-channel "
                                                    "split on or off and choose where the Swell starts. Press again to go back.");
     surface.addAndMakeVisible (splitButton);
+
+    for (int i = 0; i < 4; ++i)
+    {
+        auto& b = brassButtons[i];
+        b.isLatched = [this, i] { return yup::roundToInt (proc.getPlain (kParamBrassVoice)) == i + 1; };
+        b.onPress   = [this, i]
+        {
+            const bool lit = yup::roundToInt (proc.getPlain (kParamBrassVoice)) == i + 1;
+            proc.setPlain (kParamBrassVoice, lit ? 0.0f : (float) (i + 1));   // the lit one: Cancel Preset
+            for (auto& o : brassButtons) o.repaint();
+            timerCallback();
+        };
+        b.onMenu    = [this, &b] { showBrassMenu (b); };
+        b.onHover   = hoverFor (b, yup::String ("Brass Symphonizer: ") + kBrassVoiceNames[i + 1]
+                                   + " on the Swell keys (press the lit one to cancel). Right-click: the BRASS page "
+                                     "(Cancel Upper Manual, tremolo, volume) and MIDI Learn.");
+        surface.addAndMakeVisible (b);
+    }
 
 
     sizeButton.onPress = [this] { showSizeMenu(); };
@@ -1710,6 +1735,7 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     if (syncButton.getBounds().contains (p)) return ptr (kParamRepeatSync);
     if (glideButton.getBounds().contains (p)) return ptr (kParamGlide);
     if (harpButton.getBounds().contains (p)) return ptr (kParamHarp);
+    for (auto& b : brassButtons) if (b.getBounds().contains (p)) return ptr (kParamBrassVoice);
     return nullptr;
 }
 
@@ -1732,6 +1758,17 @@ void LowreyAudioProcessorEditor::showSizeMenu()
 
 // Right-click on a tab, a rocker or a control: MIDI Learn for that parameter, its learned
 // controls, and the DAW's own menu for the parameter where the host offers one.
+void LowreyAudioProcessorEditor::showBrassMenu (yup::Component& from)
+{
+    auto m = newMenu (&from);
+    m.header ("Brass Symphonizer");
+    m.item (brassPage ? "Close the BRASS page" : "BRASS page: Cancel Upper Manual, tremolo, volume", true, brassPage,
+            [this] { brassPage = ! brassPage; if (brassPage) { splitPage = false; splitButton.repaint(); } timerCallback(); });
+    m.item ("Preset: MIDI Learn and more...", true, false, [this, &from] { showParamMenu (kParamBrassVoice, from); });
+    m.note ("The lit piston pressed again cancels the preset.");
+    showMenu (m);
+}
+
 void LowreyAudioProcessorEditor::showParamMenu (const yup::String& paramID, yup::Component& from)
 {
     auto* prm = proc.param (paramID);
@@ -1880,6 +1917,13 @@ void LowreyAudioProcessorEditor::Display::mouseDown (const yup::MouseEvent& e)
 {
     if (isMenuClick (e)) owner.showGlobalMenu ((e.getPosition() + getPosition()) * owner.getScale());
     else if (owner.splitPage) owner.splitPageClick (e.getPosition());
+    else if (owner.brassPage)
+    {
+        const int row = owner.lcdPageRow (e.getPosition());
+        if (row <= 0) owner.brassPage = false;
+        else owner.brassPageStep (row, row == 1 ? 1 : (e.getPosition().getX() < (owner.lcdArea.getWidth() + 5.0f) * 0.5f ? -1 : 1));
+        owner.timerCallback();
+    }
     else owner.showPresetMenu (false);
 }
 
@@ -1893,12 +1937,27 @@ bool LowreyAudioProcessorEditor::Display::mouseWheel (const yup::MouseEvent& e, 
 // bar goes back; SPL switches the split; AT: the left half one semitone down, the right half up.
 void LowreyAudioProcessorEditor::splitPageClick (yup::Point<float> at)
 {
-    const auto text = R (0.5f, 0.5f, lcdArea.getWidth() + 5.0f, lcdArea.getHeight() + 5.0f).reduced (9.0f, 7.5f).reduced (6.0f, 3.0f);
-    const int row = (int) std::floor ((at.getY() - text.getY()) / (text.getHeight() / 5.0f));
+    const int row = lcdPageRow (at);
     if (row <= 0) { splitPage = false; splitButton.repaint(); }
     else if (row == 1) splitPageStep (1, 1);
-    else if (row == 2) splitPageStep (2, at.getX() < text.getCenterX() ? -1 : 1);
+    else if (row == 2) splitPageStep (2, at.getX() < (lcdArea.getWidth() + 5.0f) * 0.5f ? -1 : 1);
     timerCallback();
+}
+
+int LowreyAudioProcessorEditor::lcdPageRow (yup::Point<float> at) const
+{
+    const auto text = R (0.5f, 0.5f, lcdArea.getWidth() + 5.0f, lcdArea.getHeight() + 5.0f).reduced (9.0f, 7.5f).reduced (6.0f, 3.0f);
+    return (int) std::floor ((at.getY() - text.getY()) / (text.getHeight() / 5.0f));
+}
+
+// BRASS page: 1 Cancel Upper Manual (switches), 2 tremolo speed, 3 tremolo depth, 4 volume (5 % steps)
+void LowreyAudioProcessorEditor::brassPageStep (int row, int delta)
+{
+    if (row == 1) { proc.setPlain (kParamBrassCancel, proc.getPlain (kParamBrassCancel) >= 0.5f ? 0.0f : 1.0f); return; }
+    const char* id = row == 2 ? kParamBrassSpeed : row == 3 ? kParamBrassDepth : row == 4 ? kParamBrassVolume : nullptr;
+    if (id == nullptr) return;
+    const float v = std::round (proc.getPlain (id) * 20.0f) / 20.0f + 0.05f * (float) delta;
+    proc.setPlain (id, yup::jlimit (0.0f, 1.0f, v));
 }
 
 void LowreyAudioProcessorEditor::splitPageStep (int row, int delta)
@@ -2515,7 +2574,7 @@ void LowreyAudioProcessorEditor::layout()
     // slide levers (EXPRESSION, DRIVE, MASTER, REPEAT SPEED) and the repeat's SYNC button
     {
         auto bar = brandArea.withTrimmedTop (4.0f).withTrimmedBottom (2.0f);
-        const float leverW = 142.0f, leverGap = 10.0f, btnY = bar.getY() + 10.0f, btnH = 20.0f;
+        const float leverW = 128.0f, leverGap = 10.0f, btnY = bar.getY() + 10.0f, btnH = 20.0f;
         auto right = bar;
         const R syncCol = right.removeFromRight (48.0f);
         syncLabel = syncCol.withHeight (9.0f);
@@ -2531,6 +2590,12 @@ void LowreyAudioProcessorEditor::layout()
         glideButton.setBounds ({ bar.getX() + 48.0f + 8.0f, btnY, 56.0f, btnH });
         harpButton.setBounds ({ bar.getX() + 48.0f + 8.0f + 56.0f + 8.0f, btnY, 52.0f, btnH });
         splitButton.setBounds ({ harpButton.getRight() + 8.0f, btnY, 54.0f, btnH });
+        // the Brass Symphonizer's four presets, in the room left before the levers
+        const float bx = splitButton.getRight() + 12.0f, gap = 4.0f;
+        const float bw = std::min (52.0f, (expressionFader.getX() - 10.0f - bx - 3.0f * gap) / 4.0f);
+        for (int i = 0; i < 4; ++i)
+            brassButtons[i].setBounds ({ bx + (float) i * (bw + gap), btnY, bw, btnH });
+        brassLabel = R (bx, bar.getY(), 4.0f * bw + 3.0f * gap, 9.0f);
     }
 }
 
@@ -2551,6 +2616,8 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
     {
         for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? tabName (t) + " " + t.dn : tabName (t)); }
         if (isOn (kParamMarimbaRepeat)) on.add (tabName (kMarimbaRepeatTab));
+        const int brass = yup::roundToInt (proc.getPlain (kParamBrassVoice));
+        if (brass > 0 && brass < 5) on.add (yup::String ("Brass ") + kBrassVoiceNames[brass] + (isOn (kParamBrassCancel) ? " Solo" : ""));
     }
     if (which == 2)
         for (auto& t : kGreatTabs)
@@ -2607,6 +2674,19 @@ yup::StringArray LowreyAudioProcessorEditor::lcdText() const
         lines.add ("C2 - " + LowreyAudioProcessor::midiNoteName (at - 1));
         lines.add ("below C2");
         lines.add ("SPLIT: BACK");
+        return lines;
+    }
+    if (brassPage && lcdMessage.isEmpty())
+    {
+        const int v = yup::jlimit (0, 4, yup::roundToInt (proc.getPlain (kParamBrassVoice)));
+        auto pct = [this] (const char* id) { return yup::String (yup::roundToInt (proc.getPlain (id) * 100.0f)) + "%"; };
+        const double hz = 3.3 * std::pow (7.2 / 3.3, (double) proc.getPlain (kParamBrassSpeed));
+        lines.add (v > 0 ? yup::String ("BRASS: ") + kBrassVoiceNames[v] : yup::String ("BRASS: no preset lit"));
+        lines.add (proc.getPlain (kParamBrassCancel) >= 0.5f ? "< ON  >  Cancel Upper Manual" : "< OFF >  Cancel Upper Manual");
+        lines.add ("< " + pct (kParamBrassSpeed) + " >  tremolo speed " + yup::String (hz, 1) + " Hz");
+        lines.add ("< " + pct (kParamBrassDepth) + " >  tremolo depth");
+        lines.add ("< " + pct (kParamBrassVolume) + " >  volume");
+        lines.add ("TITLE: BACK");
         return lines;
     }
     yup::String head = lcdMessage, where;
@@ -2734,6 +2814,7 @@ void LowreyAudioProcessorEditor::timerCallback()
             || (f->title && f->title() != f->lastTitle))
             f->repaint();
     if (syncButton.isLatched() != syncButton.lastLatched) syncButton.repaint();
+    for (auto& b : brassButtons) if (b.isLatched() != b.lastLatched) b.repaint();
 
     // the help bubble, after the pointer has rested on a control for a moment
     if (hovered != nullptr && (! bubble.isVisible() || bubble.textToShow == noticeText) && nowMs() - hoverSince > 900)
@@ -2804,6 +2885,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     {
         g.setFillColor (sc::silk);
         skin::text (g, "TEMPO", skin::sans (8.4f), syncLabel, yup::Justification::centerTop, 0.3f, 1.0f);
+        skin::text (g, "BRASS SYMPHONIZER", skin::sans (8.4f), brassLabel, yup::Justification::centerTop, 0.3f, 1.0f);
     }
     skin::drawKeySlip (g, keySlipArea, "derickgtwk");
 
@@ -3044,7 +3126,9 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
             }
             g.setFillColor (sc::lcdDim);
             static const char* splitLabels[] = { "SPL", "AT", "GRT", "PED" };
-            skin::text (g, (splitPage && lcdMessage.isEmpty() ? splitLabels : labels)[i - 1], font, row.removeFromLeft (34.0f), L, 0.0f, 1.0f);
+            static const char* brassLabels[] = { "CAN", "SPD", "DEP", "VOL" };
+            const bool page = lcdMessage.isEmpty() && (splitPage || brassPage);
+            skin::text (g, (page ? (brassPage ? brassLabels : splitLabels) : labels)[i - 1], font, row.removeFromLeft (34.0f), L, 0.0f, 1.0f);
             glowLine (clipped (lastLcd[i], row.getWidth()), row);
         }
     }

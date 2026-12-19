@@ -31,6 +31,7 @@
 #include "../tube/TubeAmp.h"
 #include "Voicing.h"
 #include "FluteGroups.h"
+#include "BrassSymphonizer.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -108,8 +109,12 @@ struct Settings
     int pedLevel = 1; // 0 soft, 1 med, 2 full
     bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
-    bool harpFast = false;
-    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of a half step              // Golden Harp speed Slow / Fast (not on the Festival: see tickHarp)
+    bool harpFast = false;              // Golden Harp speed Slow / Fast (not on the Festival: see tickHarp)
+    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of a half step
+    // Brass Symphonizer (GAK25H, not on the Festival: see BrassSymphonizer.h)
+    int brassVoice = 0;                 // 0 off, 1 Flugel Horn, 2 Cornet, 3 Krumet Horn, 4 Post Horn
+    bool brassCancelUpper = false;      // Cancel Upper Manual: only the brass on the upper manual
+    float brassTremSpeed = 0.5f, brassTremDepth = 0.0f, brassVolume = 0.7f;
     float tuneCents = 0.0f;
     float master = 0.7f;
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
@@ -200,6 +205,8 @@ public:
         cRepeatFall = (float) std::exp (-1.0 / (kRepeatFallTau * sr));
         cPedAtk    = tauCoef (0.004, sr);
         cPedRel    = tauCoef (0.025, sr);
+        brass.prepare (sr);
+        for (int k = 0; k < kNumKeys; ++k) brassTone[k] = mapFootage (k, F8).tone; // the 1st divider: the key's 8'
         updateSustainCoefs();
         reset();
     }
@@ -226,6 +233,7 @@ public:
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
+        brass.reset(); upperCancelGain = 1.0f;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
         lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
@@ -250,6 +258,7 @@ public:
         const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
         settings = s;
         ownTube.setDriveDb (s.driveDb);
+        brass.set (s.brassVoice, s.brassTremSpeed, s.brassTremDepth, s.brassVolume);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -362,6 +371,16 @@ public:
         // the divider tones this block can read (the others are not worked out: see ToneGenerator::tick)
         uint64_t toneNeed[2] = { 0, 0 };
         computeToneNeed (footMask, toneNeed);
+        // Brass Symphonizer: only while a preset is on or still fading; then its keys need their 8' tones
+        const bool brassActive = brass.active();
+        if (brassActive)
+        {
+            int blo = 0, bhi = 0;
+            brass.liveRange (upperHeld, blo, bhi);
+            for (int k = blo; k < bhi; ++k) toneNeed[brassTone[k] >> 6] |= (uint64_t) 1 << (brassTone[k] & 63);
+        }
+        // Cancel Upper Manual: the relay works only while a brass preset is on
+        const float upperCancelTarget = (settings.brassCancelUpper && settings.brassVoice != 0) ? 0.0f : 1.0f;
         // the keys whose state can change this block (outside them every level is 0 and stays 0)
         const KeyRange upperLive = liveKeys ([this] (int k) { return upperHeld[k] || envUpper[k] != 0.0f; });
         const KeyRange lowerLive = liveKeys ([this] (int k) { return lowerHeld[k] || envLower[k] != 0.0f; });
@@ -538,7 +557,14 @@ public:
                 }
             }
 
-            const float upperOut = chassis[0].process();
+            float upperOut = chassis[0].process();
+            if (upperCancelGain != 1.0f || upperCancelTarget != 1.0f)
+            {
+                upperCancelGain += (upperCancelTarget - upperCancelGain) * cSmooth;
+                if (std::fabs (upperCancelGain - upperCancelTarget) < 1.0e-6f) upperCancelGain = upperCancelTarget;
+                upperOut *= upperCancelGain;
+            }
+            const float brassOut = brassActive ? brass.process (upperHeld, gen.sq, brassTone) : 0.0f;
             const float lowerOut = chassis[1].process();
 
             // ---------------- pedal
@@ -555,7 +581,7 @@ public:
             // master (the shoe's gain of the sample before); only read here, the sound is untouched
             {
                 const float m = lastExpressionGain * masterGain;
-                meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain) * m);
+                meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain + brassOut) * m);
                 meterLower = std::max (meterLower, std::fabs (lowerOut * greatGain) * m);
             }
             if (lineGreat != nullptr)
@@ -572,7 +598,9 @@ public:
                     return dc.hp (v * eGain) * masterGain;
                 };
                 brillianceLP.a = brillianceA;
-                out[n] = line (upperOut * swellGain + ped, brillianceLP, bassLP, dcHP);
+                // the brass joins the pedal at the mixing pre-amps: in Line, it goes with the Swell
+                out[n] = line (brassActive ? upperOut * swellGain + ped + brassOut * kLinePedal : upperOut * swellGain + ped,
+                               brillianceLP, bassLP, dcHP);
                 lineGreat[n] = line (lowerOut * greatGain + ped, lineBrillianceLP, lineBassLP, lineDcHP);
                 if (linePedal != nullptr)
                     linePedal[n] = line (pedalOut, linePedalBrillianceLP, linePedalBassLP, linePedalDcHP);
@@ -587,7 +615,8 @@ public:
             // 65 Hz and 2.4 dB at 33 Hz (the pedal comes in straight through its 470K)
             x -= manualCouplingLP.lp (x) * kManualCouplingCut;
             x = tube.manuals (x);
-            x += tube.pedal (pedalOut);
+            // the brass comes in with the pedal, at the main mixing pre-amps (GAK25H Schematic 11)
+            x += tube.pedal (brassActive ? pedalOut + brassOut : pedalOut);
 
             expression += (expressionTarget - expression) * cSlow;
             const float eGain = expressionGain();
@@ -626,6 +655,7 @@ public:
 
     // --------------------------------------------------------------- test hooks
     float firingLevel (int key) const { return point[key].amp; }
+    bool brassActive() const noexcept { return brass.active(); }   // tests: the brass still working
     // keys of the two manuals whose direct keying envelope is not at rest (exactly 0), plus the pedal's
     int envelopesAwake() const noexcept
     {
@@ -1229,6 +1259,9 @@ private:
     float vibAmt = 0.0f, glideAmt = 0.0f, glideDrive = 0.0f, glideSoft = 0.0f;
     bool glideSwitch = false;
     bool harpSwitch = false;     // Golden Harp footswitch held
+    BrassSymphonizer brass;
+    int brassTone[kNumKeys] {};  // the 8' tone of each upper key (the brass keyers' source)
+    float upperCancelGain = 1.0f; // Cancel Upper Manual (Brass Symphonizer), smoothed
     double harpTime = 0.0;       // since it was pressed
     unsigned harpMask = 0;       // harp groups pulsing now (bit g: group g, F2 + 3g)
 

@@ -170,6 +170,16 @@ void LowreyAudioProcessor::addParameters()
         for (int n = kSplitFirstMidi; n <= kSplitLastMidi; ++n) notes.add (midiNoteName (n));
         add (choice (kParamSplitNote, "Split Point", notes, kSplitDefaultMidi - kSplitFirstMidi), "Global");
     }
+    // Brass Symphonizer, added 2026-12-19 after every older parameter
+    {
+        yup::StringArray voices;
+        for (auto* n : kBrassVoiceNames) voices.add (n);
+        add (choice (kParamBrassVoice, "Brass Symphonizer Preset", voices, 0), "Brass Symphonizer");
+    }
+    add (choice (kParamBrassCancel, "Brass Cancel Upper Manual", { "Off", "On" }, 0), "Brass Symphonizer");
+    add (plain (kParamBrassSpeed, "Brass Tremolo Speed", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
+    add (plain (kParamBrassDepth, "Brass Tremolo Depth", 0.0f, 1.0f, 0.0f), "Brass Symphonizer");
+    add (plain (kParamBrassVolume, "Brass Volume", 0.0f, 1.0f, 0.7f), "Brass Symphonizer");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -230,6 +240,8 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.repeatSync = P (kParamRepeatSync);        ap.repeatNote = P (kParamRepeatNote);
     ap.harp = P (kParamHarp);                    ap.harpFast = P (kParamHarpFast);
     ap.glideWhole = P (kParamGlideWhole);         ap.splitNote = P (kParamSplitNote);
+    ap.brassVoice = P (kParamBrassVoice);   ap.brassCancel = P (kParamBrassCancel);
+    ap.brassSpeed = P (kParamBrassSpeed);   ap.brassDepth = P (kParamBrassDepth);   ap.brassVolume = P (kParamBrassVolume);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -323,6 +335,11 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.repeatOn = on (ap.marimbaRepeat);
     s.harpFast = on (ap.harpFast);
     s.glideWhole = on (ap.glideWhole);
+    s.brassVoice = (int) std::lround (val (ap.brassVoice));
+    s.brassCancelUpper = on (ap.brassCancel);
+    s.brassTremSpeed = val (ap.brassSpeed);
+    s.brassTremDepth = val (ap.brassDepth);
+    s.brassVolume = val (ap.brassVolume);
     s.repeatPeriod = 1.0 / yup::jlimit (Engine::kRepeatHzMin, Engine::kRepeatHzMax, (double) val (ap.repeatSpeed));
 }
 
@@ -657,6 +674,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         a.add (kParamKinura);
         a.add (kParamHarpFast);
         a.add (kParamGlideWhole);
+        for (auto* id : { kParamBrassVoice, kParamBrassCancel, kParamBrassSpeed, kParamBrassDepth, kParamBrassVolume }) a.add (id);
         return a;
     }();
     return ids;

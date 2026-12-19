@@ -334,6 +334,52 @@ int main (int argc, char** argv)
         CHECK (none, "Golden Harp: no chord held, no notes");
     }
 
+    // ------------------------------------------------ Brass Symphonizer (GAK25H Schematic 11, 2026-12-19)
+    {
+        auto rms = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };
+        auto play = [&] (int voice, bool cancel, int swellVoice, float depth, double holdSec, double tailSec, double* tailRms = nullptr, bool* stillActive = nullptr)
+        {
+            Engine e; e.prepare (SR); Settings s; s.brassVoice = voice; s.brassCancelUpper = cancel; s.brassTremDepth = depth;
+            if (swellVoice >= 0) s.voice[swellVoice] = 1.0f;
+            e.setSettings (s);
+            e.noteOn (Engine::kUpper, 24);   // C4
+            std::vector<float> x ((size_t) (SR * holdSec)); e.render (x.data(), (int) x.size());
+            e.noteOff (Engine::kUpper, 24);
+            std::vector<float> t ((size_t) (SR * tailSec)); e.render (t.data(), (int) t.size());
+            if (tailRms != nullptr) *tailRms = rms (t, t.size() - (size_t) (SR * 0.1));
+            if (stillActive != nullptr) *stillActive = e.brassActive();
+            return rms (x, (size_t) (SR * 0.2));
+        };
+        const double silent = play (0, false, -1, 0.0f, 0.5, 0.1);
+        CHECK (silent == 0.0, "Brass: no preset lit, no sound from the brass keyers");
+        double tail = 1.0; bool active = true;
+        double lv[5] {};
+        for (int v = 1; v <= 4; ++v) lv[v] = play (v, false, -1, 0.0f, 0.5, 1.0, &tail, &active);
+        std::printf ("info: Brass C4 RMS: Flugel %.1f dB, Cornet %.1f, Krumet %.1f, Post %.1f\n",
+                     20 * std::log10 (lv[1]), 20 * std::log10 (lv[2]), 20 * std::log10 (lv[3]), 20 * std::log10 (lv[4]));
+        CHECK (lv[1] > 1e-3 && lv[2] > 1e-3 && lv[3] > 1e-3 && lv[4] > 1e-3, "Brass: every preset sounds on an upper key");
+        std::printf ("info: Brass, 0.9 s after the release: %.2g RMS\n", tail);
+        CHECK (tail < 1e-6 && active, "Brass: a released key fades out to nothing (the preset stays lit)");
+        const double trumpet = play (0, false, 8, 0.0f, 0.5, 0.1), trumpetCancelled = play (2, true, 8, 0.0f, 0.5, 0.1), cornet = play (2, false, -1, 0.0f, 0.5, 0.1);
+        CHECK (trumpet > 1e-3 && std::abs (trumpetCancelled - cornet) < cornet * 0.02, "Brass: Cancel Upper Manual leaves only the brass");
+        const double cancelNoPreset = play (0, true, 8, 0.0f, 0.5, 0.1);
+        CHECK (cancelNoPreset == trumpet, "Brass: Cancel Upper does nothing without a preset lit");
+        // tremolo: the level swings with Depth full
+        {
+            Engine e; e.prepare (SR); Settings s; s.brassVoice = 2; s.brassTremDepth = 1.0f; e.setSettings (s);
+            e.noteOn (Engine::kUpper, 24);
+            std::vector<float> x ((size_t) SR); e.render (x.data(), (int) x.size());
+            double lo = 1e9, hi = 0;
+            for (size_t w = (size_t) (SR * 0.3); w + 480 <= x.size(); w += 480)
+            {
+                double a = 0; for (size_t i = w; i < w + 480; ++i) a += (double) x[i] * x[i];
+                a = std::sqrt (a / 480.0); lo = std::min (lo, a); hi = std::max (hi, a);
+            }
+            std::printf ("info: Brass tremolo, Depth full: level swings %.1f dB\n", 20 * std::log10 (hi / std::max (lo, 1e-9)));
+            CHECK (hi / std::max (lo, 1e-9) > 2.0, "Brass: Tremolo Depth swings the level");
+        }
+    }
+
     // ------------------------------------------------ Glide (Dwg. 6)
     {
         auto run = [] (Engine& e, double sec) { std::vector<float> x ((size_t) (SR * sec)); e.render (x.data(), (int) x.size()); };

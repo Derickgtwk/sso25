@@ -103,6 +103,15 @@ inline constexpr const char* kParamHarpFast = "harp_fast";
 inline constexpr const char* kParamGlideWhole = "glide_whole";
 inline constexpr TabDef kGlideDepthTab = { kParamGlideWhole, "Glide Depth", "", "Half", "Whole", C::Ivory, "" };
 inline constexpr TabDef kHarpSpeedTab = { kParamHarpFast, "Golden Harp", "", "Slow", "Fast", C::Bordo, "" };
+// Brass Symphonizer (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 11): four lit preset pistons
+// on the hardware strip (one at a time; pressing the lit one cancels it) and a BRASS page on the display
+// for Cancel Upper Manual, Tremolo Speed / Depth and Volume. All in a registration; after every other one.
+inline constexpr const char* kParamBrassVoice  = "brass_voice";
+inline constexpr const char* kParamBrassCancel = "brass_cancel_upper";
+inline constexpr const char* kParamBrassSpeed  = "brass_trem_speed";
+inline constexpr const char* kParamBrassDepth  = "brass_trem_depth";
+inline constexpr const char* kParamBrassVolume = "brass_volume";
+inline constexpr const char* kBrassVoiceNames[] = { "Off", "Flugel Horn", "Cornet", "Krumet Horn", "Post Horn" };
 
 // ---------------------------------------------------------------- Great (lower manual), 14 tabs
 // The first one, Accomp 8', is a three-state choice (Off / Soft / Med.); the rest are on/off.
