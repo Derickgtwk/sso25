@@ -775,59 +775,74 @@ void Piston::paintRound (yup::Graphics& g)
 // from a lamp behind it (brighter centre, light spilling round the bezel).
 void Piston::paintLamp (yup::Graphics& g)
 {
+    // a square lit push button of the GAK's brass plate: a bright chamfered metal bezel round a
+    // translucent coloured cap with a lamp behind it (the glow spilling onto the plate is painted by
+    // the plate, which sits behind this button)
     lastLatched = isLatched && isLatched();
     const bool lit = lastLatched || (down && ! isLatched);
-    const auto bez = getLocalBounds().reduced (3.0f);
-
-    if (lit)   // light spilling round the bezel
-        for (int i = 4; i >= 1; --i)
-        {
-            g.setFillColor (lampColor.withAlpha (0.10f));
-            g.fillRoundedRect (bez.enlarged ((float) i * 1.7f), 3.0f + (float) i);
-        }
-    // the bezel: a dark seat, then the chamfered frame lit from above
-    g.setFillColor (yup::Color (0xff1a1816));
-    g.fillRoundedRect (bez.enlarged (0.8f), 2.6f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xfff4f2ee), bez.getY(), yup::Color (0xff8e8a84), bez.getBottom()));
-    g.fillRoundedRect (bez, 2.2f);
-    const auto inner = bez.reduced (2.6f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff6f6b65), inner.getY(), yup::Color (0xffdedbd5), inner.getBottom()));
-    g.fillRoundedRect (inner.enlarged (1.0f), 1.8f);   // the chamfer, darker at the top inside edge
-    g.setFillColor (yup::Color (0xff0e0d0c));
-    g.fillRoundedRect (inner, 1.4f);
-
-    const auto cap = (down ? skin::moved (inner, 0.0f, 0.7f) : inner).reduced (0.9f);
-    auto shade = [this] (float toWhite, float toBlack)
+    const auto bez = getLocalBounds().reduced (1.5f);
+    auto tint = [this] (float toWhite, float toBlack)
     {
-        auto c = skin::mix (lampColor, yup::Colors::white, toWhite);
-        return skin::mix (c, yup::Colors::black, toBlack);
+        return skin::mix (skin::mix (lampColor, yup::Colors::white, toWhite), yup::Colors::black, toBlack);
     };
+
+    // seat and bezel: bright on top, darker below, a dark line where the cap goes in
+    g.setFillColor (yup::Color (0xff050505));
+    g.fillRoundedRect (bez.enlarged (1.0f), 2.2f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xfff7f6f2), bez.getY(), yup::Color (0xff7d7a74), bez.getBottom()));
+    g.fillRoundedRect (bez, 1.8f);
+    if (lit)   // the bezel catches the lamp's colour
+    {
+        g.setFillColor (lampColor.withAlpha (0.18f));
+        g.fillRoundedRect (bez, 1.8f);
+    }
+    const auto well = bez.reduced (3.2f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff5c5954), well.getY() - 1.2f, yup::Color (0xffe9e7e2), well.getBottom() + 1.2f));
+    g.fillRoundedRect (well.enlarged (1.2f), 1.4f);   // the inner chamfer, shadowed at the top
+    g.setFillColor (yup::Color (0xff080807));
+    g.fillRect (well);
+
+    // the cap: square, a hair smaller than its well, sinks a little when pressed
+    const auto cap = (down ? skin::moved (well, 0.0f, 0.6f) : well).reduced (0.8f);
+    const auto c = cap.getCenter();
+    const float rad = cap.getWidth() * 0.75f;
     if (lit)
     {
-        g.setFillColorGradient (skin::vgrad (shade (0.12f, 0.0f), cap.getY(), shade (0.0f, 0.05f), cap.getBottom()));
-        g.fillRoundedRect (cap, 1.2f);
-        // the lamp behind: a soft, hotter centre in the cap's own colour
-        for (int i = 0; i < 4; ++i)
-        {
-            const float f = 0.14f + 0.08f * (float) i;
-            g.setFillColor (skin::mix (lampColor, yup::Colors::white, 0.35f + 0.1f * (float) i).withAlpha (0.18f));
-            g.fillRoundedRect (cap.reduced (cap.getWidth() * f, cap.getHeight() * f), 3.0f);
-        }
+        // the plastic lit through: saturated at the edges, a hot pale centre where the bulb is
+        g.setFillColor (tint (0.22f, 0.0f));
+        g.fillRect (cap);
+        g.setFillColorGradient (yup::ColorGradient (tint (0.62f, 0.0f), c.getX(), c.getY() + 1.0f,
+                                                    tint (0.22f, 0.0f).withAlpha (0.0f), c.getX() + rad * 1.1f, c.getY() + 1.0f,
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (cap);
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.35f), c.getX(), c.getY() + 1.0f,
+                                                    yup::Colors::white.withAlpha (0.0f), c.getX() + rad * 0.7f, c.getY() + 1.0f,
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (cap);
+        // the edges of the cap catch less light
+        g.setFillColor (tint (0.0f, 0.25f).withAlpha (0.5f));
+        g.fillRect (R (cap.getX(), cap.getY(), cap.getWidth(), 1.0f));
+        g.fillRect (R (cap.getX(), cap.getY(), 1.0f, cap.getHeight()));
+        g.fillRect (R (cap.getRight() - 1.0f, cap.getY(), 1.0f, cap.getHeight()));
     }
     else
     {
-        // unlit the plastic still shows its colour, deeper towards the bottom
-        g.setFillColorGradient (skin::vgrad (shade (0.08f, 0.22f), cap.getY(), shade (0.0f, 0.52f), cap.getBottom()));
-        g.fillRoundedRect (cap, 1.2f);
+        // dark, the colour still shows deep in the plastic: lighter at the centre, deeper at the edges
+        g.setFillColor (tint (0.0f, 0.55f));
+        g.fillRect (cap);
+        g.setFillColorGradient (yup::ColorGradient (tint (0.10f, 0.18f), c.getX(), c.getY() + 2.0f,
+                                                    tint (0.0f, 0.55f).withAlpha (0.0f), c.getX() + rad, c.getY() + 2.0f,
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (cap);
     }
-    // the cap's moulded rim: a light top edge and a dark lower one
-    g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.45f : 0.28f));
-    g.fillRect (R (cap.getX() + 1.0f, cap.getY(), cap.getWidth() - 2.0f, 0.9f));
-    g.setFillColor (yup::Colors::black.withAlpha (0.25f));
-    g.fillRect (R (cap.getX() + 1.0f, cap.getBottom() - 0.9f, cap.getWidth() - 2.0f, 0.9f));
-    // gloss on the upper half
-    g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.18f : 0.10f));
-    g.fillRoundedRect (R (cap.getX() + 1.5f, cap.getY() + 1.2f, cap.getWidth() - 3.0f, cap.getHeight() * 0.36f), 1.0f);
+    // the moulded surface: a soft reflection on the upper part and a bright top edge
+    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (lit ? 0.30f : 0.22f), cap.getY(),
+                                         yup::Colors::white.withAlpha (0.0f), cap.getY() + cap.getHeight() * 0.45f));
+    g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, cap.getHeight() * 0.45f));
+    g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.6f : 0.35f));
+    g.fillRect (R (cap.getX() + 1.5f, cap.getY() + 0.6f, cap.getWidth() - 3.0f, 0.8f));
+    g.setFillColor (yup::Colors::black.withAlpha (0.35f));
+    g.fillRect (R (cap.getX(), cap.getBottom() - 0.8f, cap.getWidth(), 0.8f));
 }
 
 void Piston::paintStud (yup::Graphics& g)
@@ -1601,6 +1616,22 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     {
         static const yup::Color colours[6] = { yup::Color (0xfff3ee8a), yup::Color (0xff2f63b8), yup::Color (0xffb0202c),
                                                yup::Color (0xff22a35a), yup::Color (0xfff2c418), yup::Color (0xfff1efe6) };
+        // the light of the lit buttons spilling onto the black round them
+        brassGlow.fn = [this] (yup::Graphics& g)
+        {
+            const auto off = brassGlow.getBounds().getTopLeft();
+            for (auto& b : brassLamps)
+                if (b.isLatched && b.isLatched())
+                {
+                    const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
+                    const auto c = bb.getCenter();
+                    g.setFillColorGradient (yup::ColorGradient (b.lampColor.withAlpha (0.8f), c.getX(), c.getY(),
+                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 0.9f, c.getY(),
+                                                                yup::ColorGradient::Radial));
+                    g.fillRect (bb.enlarged (bb.getWidth() * 0.45f, 3.0f));
+                }
+        };
+        surface.addAndMakeVisible (brassGlow);
         for (int i = 0; i < 6; ++i)
         {
             auto& b = brassLamps[i];
@@ -1608,7 +1639,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             b.lampColor = colours[i];
             surface.addAndMakeVisible (b);
         }
-        auto lampsRepaint = [this] { for (auto& o : brassLamps) o.repaint(); timerCallback(); };
+        auto lampsRepaint = [this] { for (auto& o : brassLamps) o.repaint(); brassGlow.repaint(); timerCallback(); };
         brassLamps[0].isLatched = [this] { return proc.getPlain (kParamBrassCancel) >= 0.5f; };
         brassLamps[0].onPress   = [this, lampsRepaint] { proc.setPlain (kParamBrassCancel, proc.getPlain (kParamBrassCancel) >= 0.5f ? 0.0f : 1.0f); lampsRepaint(); };
         brassLamps[0].onMenu    = [this] { showParamMenu (kParamBrassCancel, brassLamps[0]); };
@@ -2608,12 +2639,13 @@ void LowreyAudioProcessorEditor::layout()
         const float wy = ly - 3.5f, wh = ly + 35.0f - wy;
         brassWindows[0] = R (brassPlate.getX() + 9.0f, wy, x - gap + 10.0f - brassPlate.getX() - 9.0f, wh);
         x = brassWindows[0].getRight() + 18.0f;
-        const float lampW = 30.0f, lampH = 24.0f, lampGap = 14.0f, lampY = wy + 5.0f;
+        const float lampW = 32.0f, lampH = 32.0f, lampGap = 12.0f, lampY = wy + 3.0f;
         const float lampsX = x;
         for (auto& b : brassLamps) { b.setBounds ({ x, lampY, lampW, lampH }); x += lampW + lampGap; }
         // (owner's photos) one black band across the whole plate holds the levers and the buttons; the
         // aluminium above it carries the name and the brackets, below it the buttons' names
         brassWindows[1] = brassWindows[2] = {};
+        brassGlow.setBounds (R (lampsX - 14.0f, wy, x - lampGap + 14.0f - (lampsX - 14.0f), wh));
         x += 18.0f - lampGap;
         brassVolumeFader.setBounds ({ x + 12.0f, ly, leverW, 34.0f });
         chorusSpeedFader.setBounds ({ brassPlate.getRight() - 20.0f - leverW, ly, leverW, 34.0f });
@@ -2994,7 +3026,7 @@ void LowreyAudioProcessorEditor::timerCallback()
             || (f->title && f->title() != f->lastTitle))
             f->repaint();
     if (syncButton.isLatched() != syncButton.lastLatched) syncButton.repaint();
-    for (auto& b : brassLamps) if (b.isLatched && b.isLatched() != b.lastLatched) b.repaint();
+    for (auto& b : brassLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); brassGlow.repaint(); }
 
     // the help bubble, after the pointer has rested on a control for a moment
     if (hovered != nullptr && (! bubble.isVisible() || bubble.textToShow == noticeText) && nowMs() - hoverSince > 900)

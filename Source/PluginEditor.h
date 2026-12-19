@@ -220,6 +220,14 @@ private:
         void paint (yup::Graphics& g) override;
     };
 
+    // A see-through layer that only paints (the light of the brass buttons on the plate).
+    struct Painter : public yup::Component
+    {
+        std::function<void (yup::Graphics&)> fn;
+        void paint (yup::Graphics& g) override { if (fn) fn (g); }
+        bool hitTest (float, float) override { return false; }
+    };
+
     // The whole console at its base size; the editor scales it.
     struct Surface : public yup::Component
     {
@@ -326,6 +334,7 @@ private:
                            { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader, chorusSpeedFader;
     yup::Rectangle<float> brassWindows[3];   // the black windows cut in the brass plate
+    Painter brassGlow;
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;
