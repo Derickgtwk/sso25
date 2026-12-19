@@ -91,7 +91,7 @@ public:
     // legacy (kSpeakerWhenMissing); new instances, Init and the factory presets Jensen ideal.
     static constexpr const char* kPresetSpeaker    = "leslieSpeaker";
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
-    static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11 + 7 + 13 + 12 + 1;   // + Lucy in the Sky (0.8.0), + Harry Stoneham, + Rock Classics, New Voices, Modern Synth Layers (0.8.5), + Moon In June (0.8.5)
+    static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11 + 7 + 13 + 12 + 1;   // + Lucy in the Sky (0.8.0), + Harry Stoneham, + Rock Classics, New Voices, Modern Synth Layers (0.8.4.9), + Moon In June (0.8.4.9)
 
     // The .fxp file for a name typed in the save window: ".fxp" is added, never put in place of what
     // follows a dot ("Mr. Kite Fairground" was saved as "Mr.fxp")

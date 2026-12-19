@@ -347,9 +347,11 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     pump (3.0);
     dumpWindows ("after open");
 
-    // centres of the first three Swell tabs at 100%: 671 points is the panel's design height
-    const CGFloat s = NSHeight ([view bounds]) / 671.0;
-    const NSPoint tabs[] = { { 55 * s, 134 * s }, { 104 * s, 134 * s }, { 153 * s, 134 * s } };
+    // the first three Swell tabs at 100%: 823 points is the panel's design height (671 before the
+    // 152-point Brass and String Symphonizer plate went in above the Swell, which moved the tabs down
+    // by as much)
+    const CGFloat s = NSHeight ([view bounds]) / 823.0;
+    const NSPoint tabs[] = { { 55 * s, 286 * s }, { 104 * s, 286 * s }, { 153 * s, 286 * s } };
 
     // the windows of the hosting service, each captured on its own (out of process only)
     const auto services = prefix == "out-of-process-" ? serviceWindows() : std::vector<std::pair<int, CGRect>> {};
