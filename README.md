@@ -44,8 +44,8 @@ ahead of the latest release.
   speaker (Internal), the output without it (External), so you can use your own Leslie, plugin or
   real, and a clean output with each keyboard on its own DAW output (Line). LESLIE TREM has three positions: SLOW (chorus), STOP (the rotor coasts to a halt) and
   FAST (tremolo). DRIVE pushes the amplifier into distortion, before the Leslie.
-- **75 factory presets**, many of them taken from the registration books of the era, plus your
-  own presets, which can be organized in folders.
+- **107 factory presets**, many of them taken from the registration books of the era, a folder of
+  rock classics and one of modern synth layers, plus your own presets, which can be organized in folders.
 - **MIDI Learn** on any tab or control, with a right click.
 - **Resizable panel**, from 75% to 250%.
 
