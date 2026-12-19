@@ -24,6 +24,9 @@ void LowreyAudioProcessor::loadFactoryPresets()
         // owner, 2026-12-12: every factory preset plays Jensen ideal on Leslie Internal, but "Lucy in
         // the Sky", which holds its own speaker
         if (f.values.find (kPresetSpeaker) == f.values.end()) f.values[kPresetSpeaker] = (float) kDefaultSpeaker;
+        // owner, 2026-12-19: presets hold the Drive. Every factory preset sets it, at 0 dB (the amp as it
+        // is) unless it gives its own, so going through them never keeps the last one's distortion
+        if (f.values.find (kParamDrive) == f.values.end()) f.values[kParamDrive] = 0.0f;
     };
     // The Festival has no memory pistons, so these first 8 do not come from Lowrey literature. They
     // are starting points; the user saves their own registrations as .fxp files.
@@ -374,75 +377,73 @@ void LowreyAudioProcessor::loadFactoryPresets()
     //
     // "Rock Classics": records known to have a Lowrey on them.
     const char* rock = "Rock Classics";
-    // The owner's own registration (2026-12-19, the owner's .fxp, copied value for value: every value that is not
-    // the default, the inert ones too), the owner's reading of the sound; nothing here says Pete Townshend set
-    // his organ this way. What is documented: a Lowrey (thewho.net names a Berkshire Deluxe TBO-1) on
-    // its "marimba repeat" setting, which repeats some notes on the beat and others off it (Rich Rowley
-    // and Townshend's own note, thewho.net/whotabs/equip-baba.htm). The file is on Leslie LINE (each
-    // manual dry on its own output, no Drive, no Leslie), and so is this preset.
+    // From here to "Why Can't We Live Together", and "Moon In June" at the end: the owner's own
+    // registrations (2026-12-19, the owner's .fxp files, copied value for value: every value that is not
+    // the default, the inert ones too; tubes 12AX7/7591; the split point and MIDI layout are left out, as
+    // in every factory preset). They are the owner's reading of each sound: nothing here says how any of
+    // these musicians set an organ. The comments only name the documented gear.
+    //
+    // A Lowrey (thewho.net names a Berkshire Deluxe TBO-1) on its "marimba repeat" setting, which repeats
+    // some notes on the beat and others off it (thewho.net/whotabs/equip-baba.htm). On Leslie LINE (each
+    // manual dry on its own output, no Drive, no Leslie), as the file is.
     make ("Baba O'Riley", rock,
-          { { "sw_trombone16", 1 }, { "sw_string8", 1 }, { "sw_trumpet8", 1 }, { "sw_kinura8", 1 }, { "sw_flute4", 1 },
-            { "sw_nazard223", 1 }, { "gr_viola8", 1 }, { "gr_englishhorn8", 1 }, { "gr_flute4", 1 }, { "gr_string4", 1 },
-            { "marimba_repeat", 1 }, { "repeat_speed", 7.15525484085083f }, { "repeat_note", 4 },
-            { "swell_vol_full", 1 }, { "great_vol_full", 1 }, { "organ_vol_solo", 1 }, { "brilliance_full", 1 },
-            { kParamPedLevel, 1 }, { kParamLeslieExt, (float) kLeslieLine }, { kParamLeslieTrem, (float) kLeslieFast },
-            { "harp_speed", 0.4055471122264862f }, { "brass_trem_depth", 0.3955811858177185f },
-            { "str_animation", 1 }, { "str_chorus", 0 } });
-    // The same Lowrey went into an EMS VCS3 whose LFOs swept a filter and gated the volume (Townshend:
-    // "a gated Lowrey organ", no sequencer; same page). The SSO-25 has no VCS3: here the brass
-    // Trumpet (Cornet + Post) with the deep brass tremolo as the gate, Wow Wow opening each phrase,
-    // and the Swell's own String 8' / Trumpet 8' chords under it, split over both keyboards as he
-    // played it. Leslie off.
-    make ("Fooled Again Pulse", rock,
-          { { "brass_cornet", 1 }, { "brass_post", 1 }, { "brass_trem_depth", 1 }, { "brass_trem_speed", 0.75f },
-            { "brass_volume", 0.6f }, { "wow_on", 1 }, { "wow_high", 1 }, { "wow_attack", 0.7f }, { "wow_decay", 0.8f },
-            { "sw_string8", 1 }, { "sw_trumpet8", 1 }, { "swell_trem", 1 }, { "vib_fast", 1 },
-            { "gr_viola8", 1 }, { "gr_cornet8", 1 }, { "gr_string4", 1 }, { "brilliance_full", 1 },
-            { "ped_bourdon16", 1 } });
+          { { "brass_trem_depth", 0.3955811858177185f }, { "brilliance_full", 1 }, { "gr_englishhorn8", 1 },
+            { "gr_flute4", 1 }, { "gr_string4", 1 }, { "gr_viola8", 1 }, { "great_vol_full", 1 },
+            { "harp_speed", 0.4055471122264862f }, { kParamLeslieExt, (float) kLeslieLine },
+            { kParamLeslieTrem, (float) kLeslieFast }, { "marimba_repeat", 1 }, { "organ_vol_solo", 1 },
+            { "repeat_speed", 7.15525484085083f }, { "str_animation", 1 }, { "str_chorus", 0 }, { "str_sustain", 0 },
+            { "str_volume", 1 }, { "sw_flute4", 1 }, { "sw_kinura8", 1 }, { "sw_nazard223", 1 }, { "sw_string8", 1 },
+            { "sw_trombone16", 1 }, { "sw_trumpet8", 1 }, { "swell_vol_full", 1 } });
+    // Index 76 was "Fooled Again Pulse" until the owner's files (2026-12-19): that one cannot be made
+    // without an LFO the SSO-25 does not have, so it became the owner's "Pure And Easy" in the same
+    // place (projects and Program Change that point at 76 get this one). Leslie LINE, as the file is.
+    make ("Pure And Easy", rock,
+          { { "brass_volume", 0.6000000238418579f }, { "gr_cornet8", 1 }, { "gr_string4", 1 }, { "gr_viola8", 1 },
+            { "great_vol_full", 1 }, { kParamLeslieExt, (float) kLeslieLine }, { "organ_vol_solo", 1 },
+            { "ped_bourdon16", 1 }, { "str_chorus", 0 }, { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 },
+            { "swell_vol_full", 1 }, { "vib_heavy", 1 }, { "wow_attack", 0.699999988079071f },
+            { "wow_decay", 0.800000011920929f } });
     // Garth Hudson of The Band played a Lowrey Festival (the organ the SSO-25 comes from) through
     // Leslie cabinets ("The sound on 'Chest Fever', that was a 145 Leslie cabinet", quoted at
-    // theband.hiof.no, Garth's Gear) and had its glide changed to bend a whole tone. A big, bright
-    // registration on the Leslie, fast, with Organ Volume Solo, which on the Festival can push the
-    // amplifier into distortion (same page); Glide Depth Whole.
+    // theband.hiof.no, Garth's Gear) and had its glide changed to bend a whole tone.
     make ("Chest Fever", rock,
-          { { "sw_flute16", 1 }, { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_trumpet8", 1 },
-            { "sw_flute4", 1 }, { "sw_piccolo2", 1 }, { "gr_accomp8", 2 }, { "gr_diapason8", 1 }, { "gr_melodia8", 1 },
-            { "gr_cornet8", 1 }, { "gr_flute4", 1 }, { "organ_vol_solo", 1 }, { "brilliance_full", 1 },
-            { "glide_whole", 1 }, { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 2 },
-            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieFast } });
+          { { "brilliance_full", 1 }, { "glide_whole", 1 }, { "gr_accomp8", 2 }, { "gr_flute4", 1 },
+            { "gr_melodia8", 1 }, { "great_vol_full", 1 }, { kParamLeslieExt, (float) kLeslieInternal },
+            { "organ_vol_solo", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 2 }, { "ped_stringbass8", 1 },
+            { "str_chorus", 0 }, { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_piccolo2", 1 }, { "sw_quint513", 1 },
+            { "swell_vol_full", 1 },
+            { kParamDrive, 18.0f } });   // owner, 2026-12-19: Drive at 75 % of the fader (0 to +24 dB)
     // Garth's whole-tone glide is heard in his solo on "The Shape I'm In" (The Last Waltz; same page).
-    // A reedy solo voice for the lead, Glide Depth Whole (press GLIDE, or CC 64, to bend down),
-    // Leslie slow.
     make ("The Shape I'm In", rock,
-          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_trumpet8", 1 }, { "sw_oboe8", 1 }, { "sw_flute4", 1 },
-            { "gr_accomp8", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 },
-            { "glide_whole", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 },
-            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+          { { "glide_whole", 1 }, { "gr_melodia8", 1 }, { "great_vol_full", 1 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieFast },
+            { "organ_vol_solo", 1 }, { "ped_stringbass8", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 },
+            { "sw_nazard223", 1 }, { "swell_vol_full", 1 } });
     // From 1974 Garth toured a Lowrey Symphonic Theatre Console H25-3 whose string symphonizer is
-    // prominent on "Before the Flood" (same page). The String Symphonizer on both keyboards with its
-    // Chorus, a soft flute under it, Leslie slow.
+    // prominent on "Before the Flood" (same page).
     make ("Before the Flood Strings", rock,
-          { { "str_viola_upper", 1 }, { "str_violin_lower", 1 }, { "str_chorus", 1 }, { "str_animation", 0.6f },
-            { "str_sustain", 0.55f }, { "str_volume", 0.8f }, { "sw_flute8", 1 }, { "gr_melodia8", 1 },
-            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 },
-            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+          { { "brilliance_full", 1 }, { "fx_attack_slow", 1 }, { "fx_sust_on", 1 }, { "glide_whole", 1 },
+            { "gr_melodia8", 1 }, { "great_vol_full", 1 }, { kParamLeslieTrem, (float) kLeslieStop },
+            { "multi_chorus", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 },
+            { "str_sustain", 0.550000011920929f }, { "str_viola_upper", 1 }, { "str_violin_lower", 1 },
+            { "sw_piccolo2", 1 }, { "sw_string8", 1 }, { "swell_vol_full", 1 } });
     // A Lowrey is one of the organs of the Beatles' "Being for the Benefit of Mr. Kite!" (1967;
-    // Wikipedia, Lowrey organ). A fairground calliope: bright flutes with Nazard, heavy fast vibrato
-    // and Swell Trem, Leslie fast.
+    // Wikipedia, Lowrey organ). The owner's file is "Mr.fxp": saving cut the name at its dot (fixed in
+    // savePresetFile), so the preset keeps its full name.
     make ("Mr. Kite Fairground", rock,
-          { { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 }, { "sw_nazard223", 1 }, { "sw_solo4", 1 },
-            { "vib_on", 1 }, { "vib_heavy", 1 }, { "vib_fast", 1 }, { "swell_trem", 1 },
-            { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "organ_vol_solo", 1 }, { "brilliance_full", 1 },
-            { "ped_bourdon16", 1 }, { kParamPedLevel, 1 },
-            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieFast } });
+          { { "brilliance_full", 1 }, { "gr_flute4", 1 }, { "gr_melodia8", 1 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieStop },
+            { "organ_vol_solo", 1 }, { "ped_bourdon16", 1 }, { "sw_clarinet8", 1 }, { "sw_nazard223", 1 },
+            { "sw_string4", 1 }, { "swell_trem", 1 }, { "vib_fast", 1 }, { "vib_heavy", 1 }, { "vib_on", 1 } });
     // Timmy Thomas's "Why Can't We Live Together" (1972) is a Lowrey with its rhythm unit (Wikipedia,
-    // Lowrey organ; model not named). The SSO-25 has no rhythm unit: a soft, round flute chord
-    // with light vibrato on the Leslie, slow, and a Bourdon for the bass line.
+    // Lowrey organ; model not named). The owner's file plays the JBL LE8T speaker.
     make ("Why Can't We Live Together", rock,
-          { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 },
-            { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "gr_accomp8", 1 },
-            { "ped_bourdon16", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 },
-            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+          { { "brilliance_full", 1 }, { "gr_accomp8", 1 }, { "gr_flute4", 1 }, { "gr_melodia8", 1 },
+            { "great_vol_full", 1 }, { kParamLeslieExt, (float) kLeslieInternal }, { "organ_vol_solo", 1 },
+            { "ped_bourdon16", 1 }, { "ped_sust_on", 1 }, { "str_chorus", 0 }, { "sw_flute16", 1 },
+            { "sw_flute8", 1 }, { "sw_piccolo2", 1 }, { "sw_solo2", 1 }, { "sw_string4", 1 }, { "swell_vol_full", 1 },
+            { "vib_on", 1 }, { "wow_attack", 0 }, { "wow_decay", 0 },
+            { kPresetSpeaker, (float) lowrey::leslie::Speakers::JblLE8T } });
 
     // "New Voices": one preset per feature that came with 0.8.5, to show what it does.
     const char* gak = "New Voices";
@@ -549,14 +550,13 @@ void LowreyAudioProcessor::loadFactoryPresets()
     // Ratledge of Soft Machine played Lowrey organs (Wikipedia, "Lowrey organ"); nothing here says how he set
     // his organ on the record. Leslie Internal, Slow, on the Radio/PA 50s speaker; tubes 12AX7/7591 (the default).
     make ("Moon In June", rock,
-          { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "sw_nazard223", 1 },
-            { "gr_accomp8", 2 }, { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "aoc_full", 1 },
-            { "swell_vol_full", 1 }, { "organ_vol_solo", 1 }, { kParamPedLevel, 1 },
-            { "repeat_speed", 7.15525484085083f }, { "repeat_note", 4 },
-            { "harp_speed", 0.4055471122264862f }, { "brass_trem_depth", 0.3955811858177185f },
-            { "str_animation", 1 }, { "str_chorus", 0 }, { "str_volume", 1 },
-            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow },
-            { kPresetSpeaker, (float) lowrey::leslie::Speakers::RadioPA50s } });
+          { { "aoc_full", 1 }, { "brass_trem_depth", 0.3955811858177185f }, { "gr_accomp8", 2 },
+            { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "harp_speed", 0.4055471122264862f },
+            { kParamLeslieExt, (float) kLeslieInternal }, { "organ_vol_solo", 1 },
+            { "repeat_speed", 7.15525484085083f }, { "str_animation", 1 }, { "str_chorus", 0 }, { "str_sustain", 0 },
+            { "str_volume", 1 }, { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 }, { "sw_nazard223", 1 },
+            { "swell_vol_full", 1 }, { kPresetSpeaker, (float) lowrey::leslie::Speakers::RadioPA50s },
+            { kParamDrive, 14.4f } });   // owner, 2026-12-19: Drive at 60 % of the fader (0 to +24 dB)
     jassert (n == kNumFactoryPresets);
 }
 

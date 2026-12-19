@@ -110,17 +110,25 @@ values are estimates. With the rocker on Mute, the sound is exactly as before.
 Three new folders in BROWSE, after the existing ones (no older preset changes its number, so
 projects and MIDI Program Change still pick the same sounds):
 
-- **Rock Classics** (8): records known to have a Lowrey on them. "Baba O'Riley" is the author's own
-  registration with the Marimba Repeat (a reading of the sound, not a documented setting), plus
-  "Fooled Again Pulse", "Chest Fever" and "The Shape I'm In" (Garth Hudson's whole-tone glide),
-  "Before the Flood Strings", "Mr. Kite Fairground", "Why Can't We Live Together" and "Moon In June"
-  (also the author's own registration). The names
-  point to a sound; the registrations are interpretations on the SSO-25's tabs.
+- **Rock Classics** (8): records known to have a Lowrey on them, all the author's own registrations:
+  "Baba O'Riley" (with the Marimba Repeat), "Pure And Easy", "Chest Fever" and "The Shape I'm In"
+  (Garth Hudson's whole-tone glide), "Before the Flood Strings", "Mr. Kite Fairground", "Why Can't We
+  Live Together" and "Moon In June". The names point to a sound; the registrations are readings of it
+  on the SSO-25's tabs, not documented settings.
 - **New Voices** (13): one preset per new feature: Kinura, Nazard, Golden Harp (hold a chord on the
   Great and press HARP), the Brass Symphonizer presets, Wow Wow, the String Symphonizer, the
   Multi-Channel Chorus, the Marimba Repeat and the three-position rockers.
 - **Modern Synth Layers** (12): pads, pulses, sweeps and two leads for playing behind a band. The
   pulsing ones use the Marimba Repeat with SYNC on, so they follow the DAW's tempo.
+
+## Presets keep the Drive
+
+- **Presets now save and load the DRIVE fader.** Every factory preset and Init set it (to 0 dB, the
+  amplifier as it is, unless the preset gives its own), so going from one preset to the next never
+  keeps the last one's distortion. A preset saved before 0.8.5 has no Drive and leaves it where it is.
+- Saving a preset whose name has a dot in it ("Mr. Kite") no longer cuts the name at the dot.
+- BROWSE showed "Rock Classics" twice (the last preset of the folder came after the other new
+  folders); it is one submenu again.
 
 ## Menus and Standalone windows in the console's colours
 

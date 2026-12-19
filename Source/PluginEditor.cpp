@@ -2,6 +2,7 @@
 #include "DiagLog.h"
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 #include <cmath>
 #include <iterator>
 #include <memory>
@@ -2253,9 +2254,12 @@ void LowreyAudioProcessorEditor::showPresetMenu (bool fromButton)
         const auto& e = list[(size_t) i];
         if (e.factory < 0) continue;
         if (e.folder.isEmpty()) { m.item (e.name, true, i == cur, load (i)); continue; }
-        if (books.empty() || books.back().name != e.folder) books.push_back ({ e.folder, m.sub(), false });
-        books.back().menu.item (e.name, true, i == cur, load (i));
-        books.back().current = books.back().current || i == cur;
+        // one submenu per folder, also when a later preset of a folder comes after other folders
+        // (Moon In June, last of all, is in Rock Classics): it made a second "Rock Classics" before
+        auto b = std::find_if (books.begin(), books.end(), [&e] (const Book& x) { return x.name == e.folder; });
+        if (b == books.end()) { books.push_back ({ e.folder, m.sub(), false }); b = books.end() - 1; }
+        b->menu.item (e.name, true, i == cur, load (i));
+        b->current = b->current || i == cur;
     }
     for (auto& b : books) m.addSub (b.current ? yup::String::fromUTF8 ("\xe2\x9c\x93 ") + b.name : b.name, b.menu);
 
@@ -2348,7 +2352,7 @@ void LowreyAudioProcessorEditor::savePresetAs()
             return;
         }
         if (safe == nullptr) return;
-        const auto f = results.getFirst().withFileExtension ("fxp");
+        const auto f = LowreyAudioProcessor::presetFileFor (results.getFirst());
         yup::String error;
         const bool ok = safe->proc.savePresetFile (f, error);
         safe->presetDone (ok, "SAVED " + f.getFileNameWithoutExtension(), error);
