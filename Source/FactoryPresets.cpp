@@ -366,6 +366,183 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { "gr_solo8", 1 }, { kParamLeslieExt, 0 }, { kParamPedLevel, 0 }, { "ped_stringbass8", 1 },
             { "ped_sust_on", 1 }, { "sw_flute16", 1 }, { "sw_solo16", 1 }, { "sw_solo4", 1 }, { "sw_tonecolor", 1 },
             { "sw_trombone16", 1 } });
+
+    // ---------------------------------------------------------------- 0.8.5: three new folders (owner, 2026-12-19)
+    // All after "Harry Stoneham", so no older preset changes its number (projects, Program Change).
+    // Names of songs are a pointer to a sound, not a claim of how the record was registered: unless a
+    // comment says otherwise, the registration is an interpretation on the SSO-25's tabs.
+    //
+    // "Rock Classics": records known to have a Lowrey on them.
+    const char* rock = "Rock Classics";
+    // The owner's own registration (2026-12-19, the owner's .fxp, copied value for value: every value that is not
+    // the default, the inert ones too), the owner's reading of the sound; nothing here says Pete Townshend set
+    // his organ this way. What is documented: a Lowrey (thewho.net names a Berkshire Deluxe TBO-1) on
+    // its "marimba repeat" setting, which repeats some notes on the beat and others off it (Rich Rowley
+    // and Townshend's own note, thewho.net/whotabs/equip-baba.htm). The file is on Leslie LINE (each
+    // manual dry on its own output, no Drive, no Leslie), and so is this preset.
+    make ("Baba O'Riley", rock,
+          { { "sw_trombone16", 1 }, { "sw_string8", 1 }, { "sw_trumpet8", 1 }, { "sw_kinura8", 1 }, { "sw_flute4", 1 },
+            { "sw_nazard223", 1 }, { "gr_viola8", 1 }, { "gr_englishhorn8", 1 }, { "gr_flute4", 1 }, { "gr_string4", 1 },
+            { "marimba_repeat", 1 }, { "repeat_speed", 7.15525484085083f }, { "repeat_note", 4 },
+            { "swell_vol_full", 1 }, { "great_vol_full", 1 }, { "organ_vol_solo", 1 }, { "brilliance_full", 1 },
+            { kParamPedLevel, 1 }, { kParamLeslieExt, (float) kLeslieLine }, { kParamLeslieTrem, (float) kLeslieFast },
+            { "harp_speed", 0.4055471122264862f }, { "brass_trem_depth", 0.3955811858177185f },
+            { "str_animation", 1 }, { "str_chorus", 0 } });
+    // The same Lowrey went into an EMS VCS3 whose LFOs swept a filter and gated the volume (Townshend:
+    // "a gated Lowrey organ", no sequencer; same page). The SSO-25 has no VCS3: here the brass
+    // Trumpet (Cornet + Post) with the deep brass tremolo as the gate, Wow Wow opening each phrase,
+    // and the Swell's own String 8' / Trumpet 8' chords under it, split over both keyboards as he
+    // played it. Leslie off.
+    make ("Fooled Again Pulse", rock,
+          { { "brass_cornet", 1 }, { "brass_post", 1 }, { "brass_trem_depth", 1 }, { "brass_trem_speed", 0.75f },
+            { "brass_volume", 0.6f }, { "wow_on", 1 }, { "wow_high", 1 }, { "wow_attack", 0.7f }, { "wow_decay", 0.8f },
+            { "sw_string8", 1 }, { "sw_trumpet8", 1 }, { "swell_trem", 1 }, { "vib_fast", 1 },
+            { "gr_viola8", 1 }, { "gr_cornet8", 1 }, { "gr_string4", 1 }, { "brilliance_full", 1 },
+            { "ped_bourdon16", 1 } });
+    // Garth Hudson of The Band played a Lowrey Festival (the organ the SSO-25 comes from) through
+    // Leslie cabinets ("The sound on 'Chest Fever', that was a 145 Leslie cabinet", quoted at
+    // theband.hiof.no, Garth's Gear) and had its glide changed to bend a whole tone. A big, bright
+    // registration on the Leslie, fast, with Organ Volume Solo, which on the Festival can push the
+    // amplifier into distortion (same page); Glide Depth Whole.
+    make ("Chest Fever", rock,
+          { { "sw_flute16", 1 }, { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_trumpet8", 1 },
+            { "sw_flute4", 1 }, { "sw_piccolo2", 1 }, { "gr_accomp8", 2 }, { "gr_diapason8", 1 }, { "gr_melodia8", 1 },
+            { "gr_cornet8", 1 }, { "gr_flute4", 1 }, { "organ_vol_solo", 1 }, { "brilliance_full", 1 },
+            { "glide_whole", 1 }, { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 2 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieFast } });
+    // Garth's whole-tone glide is heard in his solo on "The Shape I'm In" (The Last Waltz; same page).
+    // A reedy solo voice for the lead, Glide Depth Whole (press GLIDE, or CC 64, to bend down),
+    // Leslie slow.
+    make ("The Shape I'm In", rock,
+          { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_trumpet8", 1 }, { "sw_oboe8", 1 }, { "sw_flute4", 1 },
+            { "gr_accomp8", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 },
+            { "glide_whole", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+    // From 1974 Garth toured a Lowrey Symphonic Theatre Console H25-3 whose string symphonizer is
+    // prominent on "Before the Flood" (same page). The String Symphonizer on both keyboards with its
+    // Chorus, a soft flute under it, Leslie slow.
+    make ("Before the Flood Strings", rock,
+          { { "str_viola_upper", 1 }, { "str_violin_lower", 1 }, { "str_chorus", 1 }, { "str_animation", 0.6f },
+            { "str_sustain", 0.55f }, { "str_volume", 0.8f }, { "sw_flute8", 1 }, { "gr_melodia8", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+    // A Lowrey is one of the organs of the Beatles' "Being for the Benefit of Mr. Kite!" (1967;
+    // Wikipedia, Lowrey organ). A fairground calliope: bright flutes with Nazard, heavy fast vibrato
+    // and Swell Trem, Leslie fast.
+    make ("Mr. Kite Fairground", rock,
+          { { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 }, { "sw_nazard223", 1 }, { "sw_solo4", 1 },
+            { "vib_on", 1 }, { "vib_heavy", 1 }, { "vib_fast", 1 }, { "swell_trem", 1 },
+            { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "organ_vol_solo", 1 }, { "brilliance_full", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 1 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieFast } });
+    // Timmy Thomas's "Why Can't We Live Together" (1972) is a Lowrey with its rhythm unit (Wikipedia,
+    // Lowrey organ; model not named). The SSO-25 has no rhythm unit: a soft, round flute chord
+    // with light vibrato on the Leslie, slow, and a Bourdon for the bass line.
+    make ("Why Can't We Live Together", rock,
+          { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 },
+            { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "gr_accomp8", 1 },
+            { "ped_bourdon16", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+
+    // "New Voices": one preset per feature that came with 0.8.5, to show what it does.
+    const char* gak = "New Voices";
+    make ("Kinura Theatre Solo", gak,    // the buzzy Kinura over theatre flutes, heavy fast vibrato
+          { { "sw_kinura8", 1 }, { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 },
+            { "vib_on", 1 }, { "vib_heavy", 1 }, { "vib_fast", 1 },
+            { "gr_accomp8", 2 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 1 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+    make ("Sesquialtera (Nazard)", gak,  // the classical solo combination: 8' + 4' + 2 2/3' + 2', straight
+          { { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "sw_nazard223", 1 }, { "sw_piccolo2", 1 }, { "swell_vol_full", 1 },
+            { "gr_diapason8", 1 }, { "gr_flute4", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieStop } });
+    make ("Golden Harp Sweep", gak,      // hold a chord on the Great and press HARP: it sweeps up the Swell
+          { { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
+            { "harp_speed", 0.6f }, { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "vib_on", 1 },
+            { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+    make ("Brass Trumpet Section", gak,  // brass Trumpet (Cornet + Post) alone on the Swell, Chorus on
+          { { "brass_cornet", 1 }, { "brass_post", 1 }, { "brass_cancel_upper", 1 }, { "multi_chorus", 1 },
+            { "gr_trombone8", 1 }, { "gr_frenchhorn8", 1 }, { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 } });
+    make ("Flugel Horn Ballad", gak,     // Flugel Horn with a gentle brass tremolo over Flute 8'
+          { { "brass_flugel", 1 }, { "brass_trem_depth", 0.35f }, { "brass_trem_speed", 0.35f }, { "brass_volume", 0.55f }, { "sw_flute8", 1 },
+            { "vib_on", 1 }, { "gr_melodia8", 1 }, { "gr_frenchhorn8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 },
+            { "ped_sust_on", 1 }, { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+    make ("Big Band Saxes (AOC)", gak,   // brass Saxophone (Flugel + Krumet); AOC fills the harmony under the melody
+          { { "brass_flugel", 1 }, { "brass_krumet", 1 }, { "sw_sax8", 1 }, { "sw_clarinet8", 1 }, { "aoc_on", 1 },
+            { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 } });
+    make ("Tuba & Trombone", gak,        // brass Tuba (Flugel + Cornet) with Trombone 16': play it low on the Swell
+          { { "brass_flugel", 1 }, { "brass_cornet", 1 }, { "brass_volume", 0.55f }, { "sw_trombone16", 1 }, { "gr_trombone8", 1 },
+            { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 2 } });
+    make ("Wow Wow Krumet", gak,         // Krumet Horn through the Wow Wow: it opens on the first key of each phrase
+          { { "brass_krumet", 1 }, { "brass_cancel_upper", 1 }, { "wow_on", 1 }, { "wow_attack", 0.4f }, { "wow_decay", 0.6f },
+            { "gr_cornet8", 1 }, { "gr_englishhorn8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 } });
+    make ("String Symphonizer", gak,     // strings alone on both keyboards (Cancel Lower), Chorus on
+          { { "str_viola_upper", 1 }, { "str_viola_lower", 1 }, { "str_cancel_lower", 1 }, { "str_chorus", 1 },
+            { "str_animation", 0.6f }, { "str_sustain", 0.5f }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 },
+            { "ped_sust_on", 1 }, { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieStop } });
+    make ("Strings & Flutes", gak,       // the upper strings over a flute registration
+          { { "str_viola_upper", 1 }, { "str_chorus", 1 }, { "str_volume", 0.6f }, { "sw_flute16", 1 }, { "sw_flute8", 1 },
+            { "sw_flute4", 1 }, { "vib_on", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+    make ("Chorus Flutes", gak,          // the Multi-Channel Chorus on the flutes, no vibrato, no Leslie
+          { { "multi_chorus", 1 }, { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 },
+            { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
+    make ("Marimba Repeat Vibes", gak,   // Vibra-Harp with Marimba Repeat: hold a chord and it ripples on and off the beat
+          { { "fx_vibraharp", 1 }, { "sw_flute4", 1 }, { "marimba_repeat", 1 }, { "repeat_speed", 6 },
+            { "gr_melodia8", 1 }, { "gr_voxhumana8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+    make ("Full Orchestra (AOC Full)", gak, // AOC Full, Swell to Great Soft, Pedal Sust. Long and Pedal Full
+          { { "sw_flute16", 1 }, { "sw_trumpet8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "aoc_on", 1 }, { "aoc_full", 1 },
+            { "s2g_on", 1 }, { "gr_diapason8", 1 }, { "gr_viola8", 1 }, { "gr_cornet8", 1 },
+            { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 2 }, { "ped_sust_on", 1 }, { "ped_sust_long", 1 },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+
+    // "Modern Synth Layers": parts that sit behind a band (pads, pulses, sweeps) rather than lead it.
+    // No Leslie on most (External): the DAW's own effects come after. The repeats with SYNC on follow
+    // the DAW's tempo (the Standalone runs at 120 BPM).
+    const char* synth = "Modern Synth Layers";
+    make ("Sync Pulse Pad", synth,       // a 1/16 pulse in time with the song: hold chords on the Swell
+          { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_string4", 1 }, { "marimba_repeat", 1 },
+            { "repeat_sync", 1 }, { "repeat_note", 4 }, { "multi_chorus", 1 }, { "brilliance_full", 1 }, { "swell_vol_full", 1 }, { "organ_vol_solo", 1 },
+            { "gr_melodia8", 1 }, { "gr_viola8", 1 } });
+    make ("Eighth Gate Saw", synth,      // reeds and strings (the most saw-like tones) pulsing in eighths
+          { { "sw_trombone16", 1 }, { "sw_string8", 1 }, { "sw_trumpet8", 1 }, { "sw_string4", 1 }, { "marimba_repeat", 1 },
+            { "repeat_sync", 1 }, { "repeat_note", 2 }, { "brilliance_full", 1 }, { "swell_vol_full", 1 }, { "organ_vol_solo", 1 }, { "gr_viola8", 1 }, { "gr_string4", 1 } });
+    make ("Pluck Sequence", synth,       // harpsichord plucks on dotted eighths: an echo-like pattern from one chord
+          { { "fx_harpsichord", 1 }, { "sw_nazard223", 1 }, { "marimba_repeat", 1 }, { "repeat_sync", 1 }, { "repeat_note", 1 },
+            { "multi_chorus", 1 }, { "swell_vol_full", 1 }, { "organ_vol_solo", 1 }, { "gr_melodia8", 1 } });
+    make ("Glass Bell Arp", synth,       // music box and Nazard in 1/16 triplets, bright and small
+          { { "fx_musicbox", 1 }, { "sw_nazard223", 1 }, { "sw_piccolo2", 1 }, { "marimba_repeat", 1 }, { "repeat_sync", 1 },
+            { "repeat_note", 5 }, { "multi_chorus", 1 }, { "swell_vol_full", 1 }, { "organ_vol_solo", 1 }, { "gr_flute4", 1 } });
+    make ("Chime Ostinato", synth,       // chimes on quarter notes: a slow bell bed
+          { { "fx_chimes", 1 }, { "sw_flute4", 1 }, { "marimba_repeat", 1 }, { "repeat_sync", 1 }, { "repeat_note", 0 }, { "swell_vol_full", 1 }, { "organ_vol_solo", 1 },
+            { "gr_melodia8", 1 } });
+    make ("Wide Saw Pad", synth,         // strings of the organ and of the Symphonizer, Chorus, slow attack, long release
+          { { "sw_cello16", 1 }, { "sw_string8", 1 }, { "sw_string4", 1 }, { "str_viola_upper", 1 }, { "str_chorus", 1 },
+            { "str_animation", 0.7f }, { "str_sustain", 0.7f }, { "str_volume", 0.6f }, { "multi_chorus", 1 },
+            { "fx_attack_slow", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "gr_viola8", 1 }, { "gr_string4", 1 } });
+    make ("Ambient String Wash", synth,  // Symphonizer strings only, deep animation, long sustain
+          { { "str_viola_upper", 1 }, { "str_violin_lower", 1 }, { "str_cancel_lower", 1 }, { "str_chorus", 1 },
+            { "str_animation", 0.75f }, { "str_sustain", 0.9f }, { "str_treble", 0.35f },
+            { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
+    make ("Dark Drone Pad", synth,       // low, dark and still: 16' flutes and cello, lower strings, Leslie stopped
+          { { "sw_flute16", 1 }, { "sw_cello16", 1 }, { "sw_flute8", 1 }, { "str_viola_lower", 1 }, { "str_chorus", 1 },
+            { "str_animation", 0.65f }, { "str_sustain", 0.8f }, { "str_treble", 0.3f }, { "fx_attack_slow", 1 },
+            { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 },
+            { "ped_sust_long", 1 }, { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieStop } });
+    make ("Filter Sweep Brass", synth,   // brass Trumpet through Wow Wow Full, High range: a slow sweep on each phrase
+          { { "brass_cornet", 1 }, { "brass_post", 1 }, { "brass_cancel_upper", 1 }, { "wow_on", 1 }, { "wow_full", 1 },
+            { "wow_high", 1 }, { "wow_attack", 0.85f }, { "wow_decay", 0.85f }, { "brass_volume", 0.6f }, { "multi_chorus", 1 },
+            { "gr_viola8", 1 }, { "gr_string4", 1 } });
+    make ("Tremolo Keys", synth,         // Vibra-Harp with Swell Trem: a tremolo electric-piano bed
+          { { "fx_vibraharp", 1 }, { "sw_flute8", 1 }, { "swell_trem", 1 }, { "multi_chorus", 1 }, { "swell_vol_full", 1 }, { "organ_vol_solo", 1 },
+            { "gr_melodia8", 1 }, { "gr_flute4", 1 } });
+    make ("Square Lead", synth,          // hollow clarinet square with Glide Whole: a lead that cuts
+          { { "sw_solo8", 1 }, { "sw_clarinet8", 1 }, { "sw_flute4", 1 }, { "brilliance_full", 1 }, { "glide_whole", 1 },
+            { "glide_auto", 1 }, { "organ_vol_solo", 1 }, { "gr_melodia8", 1 } });
+    make ("Kinura Buzz Lead", synth,     // Kinura, Trumpet and Nazard, bright and nasal, cuts through guitars
+          { { "sw_kinura8", 1 }, { "sw_trumpet8", 1 }, { "sw_nazard223", 1 }, { "sw_solo8", 1 }, { "brilliance_full", 1 },
+            { "glide_whole", 1 }, { "gr_cornet8", 1 } });
     jassert (n == kNumFactoryPresets);
 }
 
