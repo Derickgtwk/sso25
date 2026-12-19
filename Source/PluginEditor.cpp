@@ -2249,6 +2249,49 @@ void LowreyAudioProcessorEditor::buildTabs()
         return raw;
     };
 
+    // a three-position rocker made of two old tabs (see ComboRocker in TabDefs.h)
+    auto addCombo = [this] (const ComboRocker& c) -> TabButton*
+    {
+        auto t = std::make_unique<TabButton> (c.def, true, false, false);
+        auto* raw = t.get();
+        const yup::String onId (c.onId), levelId (c.levelId != nullptr ? c.levelId : "");
+        t->paramID = onId;
+        t->onMenu = [this, raw] { showParamMenu (raw->paramID, *raw); };
+        raw->threeWay = true;
+        raw->threeWords = c.words;
+        if (levelId.isEmpty())
+            t->getState = [this, onId] { return yup::jlimit (0, 2, (int) std::lround (proc.getPlain (onId))); };
+        else
+            t->getState = [this, onId, levelId]
+            {
+                if (proc.getPlain (onId) <= 0.5f) return 0;
+                return proc.getPlain (levelId) > 0.5f ? 2 : 1;
+            };
+        t->onPress = [this, onId, levelId, raw]
+        {
+            const float y = raw->pressY();
+            const int pos = y < 1.0f / 3.0f ? 0 : (y < 2.0f / 3.0f ? 1 : 2);
+            if (levelId.isEmpty()) proc.setPlain (onId, (float) pos);
+            else
+            {
+                if (pos > 0) proc.setPlain (levelId, pos == 2 ? 1.0f : 0.0f);
+                proc.setPlain (onId, pos > 0 ? 1.0f : 0.0f);
+            }
+            sweep = -1;
+        };
+        t->hint = c.hint;
+        t->onHover = [this, raw] (bool in) { hoverChanged (raw, raw->hint, in); };
+        surface.addAndMakeVisible (*t);
+        tabs.push_back (std::move (t));
+        return raw;
+    };
+    auto comboGroup = [&] (const char* label, std::initializer_list<TabButton*> list)
+    {
+        Group g; g.label = yup::String::fromUTF8 (label);
+        for (auto* t : list) g.tabs.push_back (t);
+        return g;
+    };
+
     auto group = [&] (const char* label, const TabDef* defs, int from, int to, bool rocker, bool fx, bool gr)
     {
         Group g; g.label = yup::String::fromUTF8 (label);
@@ -2272,13 +2315,18 @@ void LowreyAudioProcessorEditor::buildTabs()
     great.silk = "GREAT";
     great.groups = { group ("8'", kGreatTabs, 0, 11, false, false, true), group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true) };
     vibGlide.silk = "VIBRATO - GLIDE";
-    vibGlide.groups = { group ("VIBRATO", kRockerTabs, 0, 3, true, false, false), group ("GLIDE", kRockerTabs, 3, kFirstControlRocker, true, false, false) };
+    // three-position rockers (owner, 2026-12-19): Vibrato Off/Light/Heavy, AOC Off/Soft/Full,
+    // Swell to Great Off/Soft/Full, Pedal Sust. Off/Med./Long, Pedal volume Soft/Med./Full
+    vibGlide.groups = { comboGroup ("VIBRATO", { add (kRockerTabs[0], true, false, false), addCombo (kComboVibrato) }),
+                        group ("GLIDE", kRockerTabs, 3, kFirstControlRocker, true, false, false),
+                        comboGroup ("AOC", { addCombo (kComboAoc) }) };
     controls.silk = "CONTROLS";
     controls.groups = { group ("LESLIE", kLeslieTabs, 0, kNumLeslieTabs, true, false, false),
-                        group ("AUTO ORCH. (AOC)", kRockerTabs, kFirstControlRocker, 7, true, false, false),
-                        group ("SWELL TO GREAT - TREM - CANCEL", kRockerTabs, 7, 11, true, false, false),
+                        comboGroup ("SWELL TO GREAT - TREM - CANCEL", { addCombo (kComboS2g), add (kRockerTabs[9], true, false, false),
+                                                                         add (kRockerTabs[10], true, false, false) }),
                         group ("VOLUME - TONE", kRockerTabs, 11, kFirstPedalRocker, true, false, false),
-                        group ("PEDAL", kRockerTabs, kFirstPedalRocker, kNumRockerTabs, true, false, false) };
+                        group ("PEDAL", kRockerTabs, kFirstPedalRocker, kFirstPedalRocker + 2, true, false, false),
+                        comboGroup ("PEDAL SUST. - VOL.", { addCombo (kComboPedSust), addCombo (kComboPedLevel) }) };
 }
 
 float LowreyAudioProcessorEditor::groupWidth (const Group& g) const

@@ -33,6 +33,14 @@ fixes. Projects and presets saved with earlier versions open with the settings t
   through one fixed coil that peaks near 4.1 kHz and on into the string preamp: no formant filter, so
   the low notes are thin and the top is bright. Solo 8' raises it too.
 
+## Fewer, three-position rockers
+
+- **Five pairs of tabs are now one rocker each, with three positions** (click its top, middle or
+  bottom), as the Leslie speed rocker already was: Vibrato Off / Light / Heavy, AOC Off / Soft /
+  Full, Swell to Great Off / Soft / Full, Pedal Sustain Off / Medium / Long and Pedal volume Soft /
+  Medium / Full. AOC moves next to Vibrato and Glide. The rockers set the same parameters as the
+  old tabs, so projects, presets, automation and MIDI Learn work as before.
+
 ## A new look
 
 - **Tabs and rockers** in new, clean ivory plastic, with darker metal and centred lettering.

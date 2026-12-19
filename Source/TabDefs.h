@@ -164,6 +164,24 @@ inline constexpr int kLeslieInternal = 0, kLeslieExternal = 1, kLeslieLine = 2;
 inline constexpr int kLeslieSlow = 0, kLeslieFast = 1, kLeslieStop = 2;
 inline constexpr const char* kLeslieTremWords[3] = { "Slow", "Stop", "Fast" };   // top, middle, bottom
 
+// ---------------------------------------------------------------- three-position rockers (2026-12-19)
+// The owner asked to save room as on the Leslie Trem rocker: each pair "Off/On + level" (and the
+// three pedal volume tabs) is one rocker with three positions, top / middle / bottom. The rocker
+// sets the same parameters the old tabs did, so projects, presets, automation and MIDI Learn are
+// unchanged: top = onId off; middle = onId on with levelId at its first value; bottom = onId on with
+// levelId at its second. With levelId null, onId is one parameter of three values (0, 1, 2).
+struct ComboRocker { TabDef def; const char* onId; const char* levelId; const char* words[3]; const char* hint; };
+inline constexpr ComboRocker kComboVibrato = { { "vib_on", "Vibrato", "", "Off", "On", C::Black, "" }, "vib_on", "vib_heavy",
+    { "Off", "Light", "Heavy" }, "Vibrato: click the top, middle or bottom of the rocker. Off, Light or Heavy." };
+inline constexpr ComboRocker kComboAoc = { { "aoc_on", "Auto Orch.", "", "Off", "On", C::Bordo, "" }, "aoc_on", "aoc_full",
+    { "Off", "Soft", "Full" }, "Automatic Orchestra Control: click the top, middle or bottom of the rocker. Off, Soft or Full." };
+inline constexpr ComboRocker kComboS2g = { { "s2g_on", "Swell to Great 8'-4'-2'", "", "Off", "On", C::Bordo, "" }, "s2g_on", "s2g_full",
+    { "Off", "Soft", "Full" }, "Swell to Great 8'-4'-2': click the top, middle or bottom of the rocker. Off, Soft or Full." };
+inline constexpr ComboRocker kComboPedSust = { { "ped_sust_on", "Pedal Sust.", "", "Off", "On", C::Black, "" }, "ped_sust_on", "ped_sust_long",
+    { "Off", "Med.", "Long" }, "Pedal Sustain: click the top, middle or bottom of the rocker. Off, Medium or Long." };
+inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "", "Soft", "Full", C::Ivory, "" }, "ped_level", nullptr,
+    { "Soft", "Med.", "Full" }, "Pedal volume: click the top, middle or bottom of the rocker. Soft, Medium or Full." };
+
 inline constexpr int kNumSwellTabs  = (int) (sizeof (kSwellTabs)  / sizeof (TabDef));
 inline constexpr int kNumEffectTabs = (int) (sizeof (kEffectTabs) / sizeof (TabDef));
 inline constexpr int kNumGreatTabs  = (int) (sizeof (kGreatTabs)  / sizeof (TabDef));
