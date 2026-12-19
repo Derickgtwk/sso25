@@ -206,12 +206,16 @@ public:
     {
         setOpaque (false);
 
-        title.setText ("Organ outputs", dontSendNotification);
+        title.setText ("ORGAN OUTPUTS", dontSendNotification);
+        title.setColor (Label::Style::textFillColorId, Color (0xffc9a660));   // brass, as the menus' headings
         addAndMakeVisible (title);
         hint1.setText ("Great and Pedal sound only with the Leslie rocker on Line.", dontSendNotification);
         hint2.setText ("Turn on more device outputs to send them there.", dontSendNotification);
-        addAndMakeVisible (hint1);
-        addAndMakeVisible (hint2);
+        for (auto* hint : { &hint1, &hint2 })
+        {
+            hint->setColor (Label::Style::textFillColorId, Color (0xff8f8371));
+            addAndMakeVisible (*hint);
+        }
 
         const auto& routing = StandaloneOutputRouting::get();
         for (int bus = 0; bus < routing.getNumBuses(); ++bus)

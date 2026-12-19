@@ -85,6 +85,60 @@ inline constexpr int kRepeatNoteDefault = 4;   // 1/16, as in "Baba O'Riley"
 inline constexpr const char* kParamNazard = "sw_nazard223";
 inline constexpr TabDef kNazardTab = { kParamNazard, "Nazard", "2 2/3'", "", "", C::Ivory, "" };
 
+// Kinura 8' (owner, 2026-12-19): not on the Festival nor on any tube Lowrey; the Lowrey GAK25H's (service
+// manual Dwg. 2: the upper 8' collector through one coil, L2, into the string preamp; see KinuraCoil in
+// dsp/Voicing.h). An ivory tab after Oboe in the Swell's 8' group. Engine voice kVoiceKinura; its
+// parameter comes after every other one, so saved projects and presets open as they were (with it Off).
+inline constexpr const char* kParamKinura = "sw_kinura8";
+inline constexpr TabDef kKinuraTab = { kParamKinura, "Kinura", "8'", "", "", C::Ivory, "" };
+
+// Golden Harp (owner, 2026-12-19), from the Lowrey GAK25H (service manual Dwg. 10): a footswitch that
+// sweeps the chord held on the lower manual up the Swell, and its speed (Slow .. Fast lever on the
+// brass plate, as on the GAK's panel). Both parameters come after every other one. The footswitch is momentary, like Glide:
+// a HARP piston on the hardware strip, MIDI-learnable, not part of a registration.
+inline constexpr const char* kParamHarp     = "golden_harp";
+inline constexpr const char* kParamHarpSpeed = "harp_speed";
+// Glide depth (owner, 2026-12-19): Half (the stock Lowrey) or Whole, the mod Garth Hudson of The Band had on
+// his Lowreys (the glide bends a whole tone down). A rocker in the GLIDE group; parameter after every other one.
+inline constexpr const char* kParamGlideWhole = "glide_whole";
+inline constexpr TabDef kGlideDepthTab = { kParamGlideWhole, "Glide Depth", "", "Half", "Whole", C::Ivory, "" };
+// Multi-Channel Chorus (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 6): Off / On rocker next to AOC
+inline constexpr const char* kParamChorus = "multi_chorus";
+inline constexpr const char* kParamChorusSpeed = "chorus_speed";   // CHORUS SPEED lever (an addition: the GAK has none)
+inline constexpr TabDef kChorusTab = { kParamChorus, "Chorus", "", "Off", "On", C::Ivory, "" };
+// Brass Symphonizer (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 11): its own plate under the
+// hardware strip, as on the GAK's panel: lit square buttons Cancel Upper, Flugel Horn, Cornet, Krumet Horn,
+// Post Horn, Cancel Preset (presets can be latched together: Tuba, Saxophone, Trumpet), levers Golden Harp
+// Speed, Tremolo Speed, Tremolo Intensity and Volume. All in a registration; after every other one.
+inline constexpr const char* kParamBrassVoiceIds[4] = { "brass_flugel", "brass_cornet", "brass_krumet", "brass_post" };
+inline constexpr const char* kParamBrassCancel = "brass_cancel_upper";
+inline constexpr const char* kParamBrassSpeed  = "brass_trem_speed";
+inline constexpr const char* kParamBrassDepth  = "brass_trem_depth";
+inline constexpr const char* kParamBrassVolume = "brass_volume";
+// Wow Wow (owner, 2026-12-19), same GAK board: tabs Mute / Full (one three-position rocker Mute / On /
+// Full here) and Range Low / High in the Controls, Attack and Decay levers on the brass plate.
+inline constexpr const char* kParamWowOn     = "wow_on";
+inline constexpr const char* kParamWowFull   = "wow_full";
+inline constexpr const char* kParamWowHigh   = "wow_high";
+inline constexpr const char* kParamWowAttack = "wow_attack";
+inline constexpr const char* kParamWowDecay  = "wow_decay";
+inline constexpr TabDef kWowRangeTab = { kParamWowHigh, "Wow Wow Range", "", "Low", "High", C::Ivory, "" };
+inline constexpr const char* kBrassVoiceNames[] = { "Off", "Flugel Horn", "Cornet", "Krumet Horn", "Post Horn" };
+// String Symphonizer (owner, 2026-12-19), from the Freeman String Symphonizer (see StringSymphonizer.h), on
+// a plate above the brass one as on the Lowrey "Brass and String Symphonizer": lit buttons Cancel Lower,
+// Chorus, Viola (lower), Violin (lower), Viola (upper), Cancel Preset; levers Bass, Treble, Sustain Length,
+// String Volume, Animation, Keyboard Balance. All in a registration; after every other one.
+inline constexpr const char* kParamStringVoiceIds[3] = { "str_viola_lower", "str_violin_lower", "str_viola_upper" };
+inline constexpr const char* kStringVoiceNames[3] = { "Viola (lower)", "Violin (lower)", "Viola (upper)" };
+inline constexpr const char* kParamStringChorus   = "str_chorus";
+inline constexpr const char* kParamStringCancel   = "str_cancel_lower";
+inline constexpr const char* kParamStringSustain  = "str_sustain";
+inline constexpr const char* kParamStringAnim     = "str_animation";
+inline constexpr const char* kParamStringVolume   = "str_volume";
+inline constexpr const char* kParamStringBalance  = "str_balance";
+inline constexpr const char* kParamStringBass     = "str_bass";
+inline constexpr const char* kParamStringTreble   = "str_treble";
+
 // ---------------------------------------------------------------- Great (lower manual), 14 tabs
 // The first one, Accomp 8', is a three-state choice (Off / Soft / Med.); the rest are on/off.
 inline constexpr TabDef kGreatTabs[] = {
@@ -157,6 +211,27 @@ inline constexpr int kLeslieInternal = 0, kLeslieExternal = 1, kLeslieLine = 2;
 inline constexpr int kLeslieSlow = 0, kLeslieFast = 1, kLeslieStop = 2;
 inline constexpr const char* kLeslieTremWords[3] = { "Slow", "Stop", "Fast" };   // top, middle, bottom
 
+// ---------------------------------------------------------------- three-position rockers (2026-12-19)
+// The owner asked to save room as on the Leslie Trem rocker: each pair "Off/On + level" (and the
+// three pedal volume tabs) is one rocker with three positions, top / middle / bottom. The rocker
+// sets the same parameters the old tabs did, so projects, presets, automation and MIDI Learn are
+// unchanged: top = onId off; middle = onId on with levelId at its first value; bottom = onId on with
+// levelId at its second. With levelId null, onId is one parameter of three values (0, 1, 2).
+struct ComboRocker { TabDef def; const char* onId; const char* levelId; const char* words[3]; const char* hint; };
+inline constexpr ComboRocker kComboVibrato = { { "vib_on", "Vibrato", "", "Off", "On", C::Black, "" }, "vib_on", "vib_heavy",
+    { "Off", "Light", "Heavy" }, "Vibrato: click the top, middle or bottom of the rocker. Off, Light or Heavy." };
+inline constexpr ComboRocker kComboAoc = { { "aoc_on", "Auto Orch.", "", "Off", "On", C::Bordo, "" }, "aoc_on", "aoc_full",
+    { "Off", "Soft", "Full" }, "Automatic Orchestra Control: click the top, middle or bottom of the rocker. Off, Soft or Full." };
+inline constexpr ComboRocker kComboS2g = { { "s2g_on", "Swell to Great 8'-4'-2'", "", "Off", "On", C::Bordo, "" }, "s2g_on", "s2g_full",
+    { "Off", "Soft", "Full" }, "Swell to Great 8'-4'-2': click the top, middle or bottom of the rocker. Off, Soft or Full." };
+inline constexpr ComboRocker kComboPedSust = { { "ped_sust_on", "Pedal Sust.", "", "Off", "On", C::Black, "" }, "ped_sust_on", "ped_sust_long",
+    { "Off", "Med.", "Long" }, "Pedal Sustain: click the top, middle or bottom of the rocker. Off, Medium or Long." };
+inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "", "Soft", "Full", C::Ivory, "" }, "ped_level", nullptr,
+    { "Soft", "Med.", "Full" }, "Pedal volume: click the top, middle or bottom of the rocker. Soft, Medium or Full." };
+inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Ivory, "" }, "wow_on", "wow_full",
+    { "Mute", "On", "Full" }, "Wow Wow (as on the Lowrey GAK25H): a filter on the brass that opens with the first key and closes "
+    "again (Attack and Decay on the brass plate). Mute, On, or Full (sharper, louder, and no brass tremolo)." };
+
 inline constexpr int kNumSwellTabs  = (int) (sizeof (kSwellTabs)  / sizeof (TabDef));
 inline constexpr int kNumEffectTabs = (int) (sizeof (kEffectTabs) / sizeof (TabDef));
 inline constexpr int kNumGreatTabs  = (int) (sizeof (kGreatTabs)  / sizeof (TabDef));
@@ -172,6 +247,10 @@ inline constexpr const char* kParamTune       = "tune";        // cents
 inline constexpr const char* kParamClean      = "clean";       // no longer used (2026-12-09); kept so old states load
 inline constexpr const char* kParamDrive      = "drive";       // power amp drive, dB (0.8.0)
 inline constexpr const char* kParamMidiLayout = "midi_layout"; // choice
+// Split point of the one-channel layout (owner, 2026-12-19): the lowest Swell note, C3..C6 (MIDI names;
+// value 0 = C3 = MIDI 48). Below it the Great, below C2 the pedal. Default C4, as before.
+inline constexpr const char* kParamSplitNote  = "split_note";
+inline constexpr int kSplitFirstMidi = 48, kSplitLastMidi = 84, kSplitDefaultMidi = 60;
 
 // ---------------------------------------------------------------- tabs that are not plain switches
 constexpr bool sameId (const char* a, const char* b) noexcept
@@ -193,14 +272,15 @@ constexpr int pedalLevelOfTab (const char* id) noexcept
 
 // ---------------------------------------------------------------- tab of each engine voice
 // Voice order (dsp/Voicing.h): the Swell tabs, the effect voices, the Great tabs after Accomp,
-// Accomp 8', then Nazard 2 2/3'.
+// Accomp 8', then Nazard 2 2/3' and Kinura 8'.
 constexpr const char* voiceTabId (int voice) noexcept
 {
     return voice < kVoiceEffectBase ? kSwellTabs[voice - kVoiceSwellBase].id
          : voice < kVoiceGreatBase  ? kEffectTabs[kNumEffectSwitches + voice - kVoiceEffectBase].id
          : voice < kVoiceAccomp     ? kGreatTabs[1 + voice - kVoiceGreatBase].id
          : voice == kVoiceAccomp    ? kGreatTabs[0].id
-                                    : kNazardTab.id;
+         : voice == kVoiceNazard    ? kNazardTab.id
+                                    : kKinuraTab.id;
 }
 
 constexpr bool startsWith (const char* s, const char* prefix) noexcept
@@ -222,8 +302,10 @@ constexpr bool soloTabsMatchFamilies() noexcept
 static_assert (kNumSwellTabs == kVoiceEffectBase - kVoiceSwellBase, "one engine voice per Swell tab");
 static_assert (kNumEffectTabs - kNumEffectSwitches == kNumEffectVoices, "one engine voice per effect voice tab");
 static_assert (kNumGreatTabs - 1 == kVoiceAccomp - kVoiceGreatBase, "one engine voice per Great tab after Accomp");
-static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kNumVoices, "Accomp 8', then Nazard 2 2/3', are the last voices");
+static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kVoiceKinura && kVoiceKinura + 1 == kNumVoices,
+               "Accomp 8', then Nazard 2 2/3' and Kinura 8', are the last voices");
 static_assert (sameId (voiceTabId (kVoiceNazard), kParamNazard), "kVoiceNazard");
+static_assert (sameId (voiceTabId (kVoiceKinura), kParamKinura), "kVoiceKinura");
 static_assert (isAccompTab (voiceTabId (kVoiceAccomp)), "Accomp 8' is the first Great tab");
 static_assert (sameId (voiceTabId (kVoiceQuint), "sw_quint513"), "kVoiceQuint");
 static_assert (sameId (voiceTabId (kVoiceToneColor), "sw_tonecolor"), "kVoiceToneColor");

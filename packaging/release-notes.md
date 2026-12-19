@@ -3,7 +3,7 @@ with two keyboards and pedals.
 
 ## What's new since 0.8.4
 
-Two new stops from a later Lowrey, a new look, sound refinements taken from the organ's drawings, and
+Three new stops and the Golden Harp from a later Lowrey, a new look, sound refinements taken from the organ's drawings, and
 fixes. Projects and presets saved with earlier versions open with the settings they were saved with
 (the new stops off).
 
@@ -25,6 +25,99 @@ fixes. Projects and presets saved with earlier versions open with the settings t
   the pitch of the Tibia 2 2/3' of the Lowrey GAK25H (the Festival's Quint and Tone Color sound a fifth
   above 8'). It plays on its own, has the Tone Color's flute filters, and folds back through the
   doubler coils at the top of the keyboard as the 2' does. Solo 5 1/3'-2 2/3' raises it too.
+
+## New: Kinura 8'
+
+- **A Kinura 8' tab** after Oboe in the Swell's 8' group, the thin, buzzy theatre reed of the Lowrey
+  GAK25H (no tube Lowrey has it). As on that organ, the 8' collector, with the 2' tied to it, goes
+  through one fixed coil that peaks near 4.1 kHz and on into the string preamp: no formant filter, so
+  the low notes are thin and the top is bright. Solo 8' raises it too.
+
+## New: Golden Harp
+
+- **A HARP footswitch and a Golden Harp Speed lever**, from the Lowrey GAK25H. Hold a chord on
+  the Great and press HARP: the chord's notes sweep up the Swell once, from F2 to E5 (Lowrey names),
+  in twelve steps of three semitones, and ring on with Sustain Medium while HARP is held. Letting go
+  stops the sweep; press again for another. It plays through the Swell's 8'-4'-2' tabs, as the AOC
+  does. HARP sits next to GLIDE and takes MIDI Learn (right-click); the speed lever sits on the Brass
+  Symphonizer plate (as on the GAK) and is saved with presets. The sweep times (about 1.1 s Slow, 0.4 s Fast) are estimates: the
+  service manual does not print them.
+
+## New: Brass Symphonizer
+
+- **A Brass Symphonizer plate**, after the Lowrey GAK25H's panel, under the hardware strip: lit
+  square buttons Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn and Cancel Preset, and
+  levers for Golden Harp Speed, Tremolo Speed, Tremolo Intensity and Brass Volume.
+- The four presets play on the Swell keys. Each key has its own brass keyer with the circuit's
+  attack and release, and each preset is the GAK's own voicing network (worked out from the
+  schematic). Presets can be lit together as on the GAK: Shift-click a second one for **Tuba**
+  (Flugel + Cornet), **Saxophone** (Flugel + Krumet) or **Trumpet** (Cornet + Post).
+- **Cancel Upper** silences the Swell's own voices while a preset is lit, so only the brass plays.
+- The brass joins the organ where the pedal does, before the expression shoe; in Line mode it comes
+  out with the Swell. Everything is saved in presets and takes MIDI Learn (right-click).
+- With no preset lit the organ sounds exactly as before.
+
+## New: Wow Wow
+
+The Lowrey GAK25H's Wow Wow, from the same board as its Brass Symphonizer: a filter on the brass that
+opens with the first key you play and closes again, once per phrase (play detached to start it on every
+note). It sounds even with no brass preset lit.
+
+- **Wow Wow** rocker in the Controls: Mute, On, or Full (a sharper, louder sweep, and no brass tremolo).
+- **Wow Wow Range** rocker: Low, or High (sweeps higher, brighter).
+- **Wow Attack** and **Wow Decay** levers on the brass plate; Brass Volume sets it too.
+
+From the GAK's Schematic 11 (a twin-T selective amplifier swept by a lamp-lit photocell). The photocell's
+values are estimates. With the rocker on Mute, the sound is exactly as before.
+
+## New: Multi-Channel Chorus
+
+- **A Chorus Off / On rocker** next to AOC, from the Lowrey GAK25H: two lamp-driven phasers on the
+  manuals, swinging at random against each other as from the GAK's two speakers. Stronger with the
+  Leslie on Fast. Off, nothing changes. A **CHORUS SPEED** lever (an addition: the GAK has none) at the
+  right end of the brass plate sets its pace; the middle is the GAK's own.
+
+## New: String Symphonizer
+
+- **A String Symphonizer row** on the plate, above the brass, laid out like the Lowrey "Brass and String
+  Symphonizer" panel. It plays the organ's own tones through the string keying and voicing of the
+  Freeman String Symphonizer service manual: bright filtered tones, a soft attack, a sustain and a
+  bridged-T voicing.
+- **Lit buttons:** Viola on the Great, Violin (an octave up) on the Great, Viola on the Swell, Chorus
+  (the strings through their own copy of the GAK's lamp-phaser chorus), Cancel Lower (only the strings on the
+  Great while a lower string is on) and Cancel Preset.
+- **Levers:** Bass, Treble, Sustain Length, String Volume, Animation (the Chorus depth) and Balance (lower against
+  upper strings). In Line mode the strings go out with their manual. Off, nothing changes.
+
+## New: Glide Depth (Half / Whole)
+
+- **A Glide Depth rocker** in the GLIDE group: Half is the stock Lowrey glide (a half step down);
+  Whole is the mod Garth Hudson of The Band had on his Lowreys, which bends a whole tone down. The
+  timing stays the same. Saved with presets.
+
+## New: keyboard split on the display
+
+- **A SPLIT button** next to HARP opens a KEYBOARD SPLIT page on the display: click the SPL line to
+  switch the one-channel split on or off, and the AT line (left half down, right half up, or the
+  mouse wheel) to choose where the Swell starts, from C3 to C6 (C4 as before). Press SPLIT again,
+  or click the title bar, to go back. The split point is saved with the keyboard layout in presets
+  (a preset saved before it splits at C4), and notes held while it moves are released.
+
+## Menus and Standalone windows in the console's colours
+
+- **The right-click, BROWSE and SIZE menus** are now warm black with ivory letters, the item under
+  the mouse in bordeaux, brass section headings with a hairline, and small notes in a dimmer type.
+- **The Standalone app's bar, Settings window and Organ outputs card** use the same colours: raised
+  buttons with a brass edge, sunken choice boxes, and the outputs card as tall as the settings
+  beside it.
+
+## Fewer, three-position rockers
+
+- **Five pairs of tabs are now one rocker each, with three positions** (click its top, middle or
+  bottom), as the Leslie speed rocker already was: Vibrato Off / Light / Heavy, AOC Off / Soft /
+  Full, Swell to Great Off / Soft / Full, Pedal Sustain Off / Medium / Long and Pedal volume Soft /
+  Medium / Full. AOC moves next to Vibrato and Glide. The rockers set the same parameters as the
+  old tabs, so projects, presets, automation and MIDI Learn work as before.
 
 ## A new look
 
@@ -99,7 +192,7 @@ audio output and MIDI keyboard in Settings).
 - AOC (Automatic Orchestra Control), which fills in the harmony under the melody from the left-hand
   chord.
 - Pedals with Bourdon and String Bass.
-- A Marimba Repeat and a true Nazard 2 2/3', from a later Lowrey (the GAK25H).
+- A Marimba Repeat, a true Nazard 2 2/3', a Kinura 8' and the Golden Harp, from a later Lowrey (the GAK25H).
 - A built-in Leslie (slow, stop, fast) with a choice of speakers, and a tube amplifier with Drive.
 - 75 factory presets, many from the registration books of the era, plus your own presets.
 - MIDI Learn with a right click, and a resizable panel.

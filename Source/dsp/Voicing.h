@@ -24,6 +24,9 @@
 //    the string amp. Accordion and Harpsichord have the same routing as String 8' in the
 //    voice chart (4' + 8' collectors, string amp): what sets them apart is the keying their
 //    effect tab switches on (see kEffectKeying).
+//  - Kinura 8' (an addition, 2026-12-19, not on the Festival) is the Lowrey GAK25H's: the upper 8'
+//    collector, with the 2' collector tied to it, through one fixed coil (L2) into the string
+//    preamp: see KinuraCoil and kVoiceKinura.
 
 namespace lowrey
 {
@@ -44,7 +47,8 @@ enum Dest
 {
     Flute = 0,               // flute filters: one low-pass per key-range collector group
     Form212, Form300, Form425, Form600, Form850, Form1200, Form1700, Form2400, // triode tone filters
-    StrAmp                   // string doubler amplifier (broadband)
+    StrAmp,                  // string doubler amplifier (broadband)
+    KinuraCoil               // Kinura 8' (GAK25H): a fixed coil band-pass, then the string amp (see Chassis)
 };
 inline constexpr int kNumFormants = 8;
 inline constexpr double kFormantHz[kNumFormants] = { 212, 300, 425, 600, 850, 1200, 1700, 2400 };
@@ -86,14 +90,15 @@ struct VoiceDef
 };
 
 // Index order = kSwellTabs (0..18), the six effect voices (19..24), kGreatTabs[1..13] (25..37), Accomp 8' (38),
-// then the voices added later, whose parameters come after every older one: Nazard 2 2/3' (39).
+// then the voices added later, whose parameters come after every older one: Nazard 2 2/3' (39), Kinura 8' (40).
 // TabDefs.h checks these indices against the tabs when the plugin is built.
 inline constexpr int kVoiceSwellBase  = 0;
 inline constexpr int kVoiceEffectBase = 19;
 inline constexpr int kVoiceGreatBase  = 25;
 inline constexpr int kVoiceAccomp     = 38;
 inline constexpr int kVoiceNazard     = 39;
-inline constexpr int kNumVoices       = 40;
+inline constexpr int kVoiceKinura     = 40;
+inline constexpr int kNumVoices       = 41;
 inline constexpr int kNumEffectVoices = kVoiceGreatBase - kVoiceEffectBase;
 inline constexpr int kVoiceChimes     = kVoiceEffectBase + 5;
 inline constexpr int kVoiceQuint      = 17;
@@ -113,7 +118,8 @@ inline constexpr Family kVoiceFamily[kNumVoices] = {
     NoFamily, FamGr8, FamGr8, FamGr8, FamGr8, FamGr8, FamGr8, FamGr8, FamGr8, FamGr8, // Great Solo 8', Melodia .. Vox Humana
     NoFamily, FamGr4, FamGr4,                                              // Great Solo 4', Flute 4', String 4'
     NoFamily,                                                              // Accomp 8'
-    FamSwMut                                                               // Nazard 2 2/3' (a mutation: Solo 5 1/3'-2 2/3' raises it)
+    FamSwMut,                                                              // Nazard 2 2/3' (a mutation: Solo 5 1/3'-2 2/3' raises it)
+    FamSw8                                                                 // Kinura 8' (a Swell 8' voice: Solo 8' raises it)
 };
 
 // Keying that each special effect tab switches on while it is down, as printed on the tab
@@ -176,5 +182,9 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
 
     // ------------------------------------------------ added later (upper manual)
     /* Nazard 2 2/3' */ { Upper, 1, { { FNazard, Flute, .09f } } },   // true 2 2/3' (GAK25H Tibia 2 2/3'), Tone Color's flute groups; sounds on its own
+    // Kinura 8' (GAK25H Dwg. 2): the U.M. 8' collector (Q21/Q22), which has the 2' reed/string collector
+    // tied to it, into L2. The 2' groups reach the collector through 4K against the 8' groups' 1K
+    // (each 2' group also has 1.3K to ground), so the 2' is about a quarter of the 8' (estimate).
+    /* Kinura 8'     */ { Upper, 2, { { F8, KinuraCoil, .376f }, { F2, KinuraCoil, .094f } } },
 };
 } // namespace lowrey

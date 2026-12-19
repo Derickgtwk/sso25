@@ -31,6 +31,8 @@
 #include "../tube/TubeAmp.h"
 #include "Voicing.h"
 #include "FluteGroups.h"
+#include "Symphonizers.h"
+#include "MultiChannelChorus.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -108,6 +110,25 @@ struct Settings
     int pedLevel = 1; // 0 soft, 1 med, 2 full
     bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
+    float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
+    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of a half step
+    // Brass Symphonizer (GAK25H, not on the Festival: see BrassSymphonizer.h)
+    unsigned brassVoices = 0;           // lit presets: bit 0 Flugel Horn, 1 Cornet, 2 Krumet Horn, 3 Post Horn
+    bool brassCancelUpper = false;      // Cancel Upper Manual: only the brass on the upper manual
+    float brassTremSpeed = 0.5f, brassTremDepth = 0.0f, brassVolume = 0.7f;
+    int wowMode = 0;                    // Wow Wow: 0 Mute, 1 On, 2 Full
+    bool wowHigh = false;               // Wow Wow Range Low / High
+    float wowAttack = 0.5f, wowDecay = 0.5f;
+    // Multi-Channel Chorus (GAK25H, not on the Festival: see MultiChannelChorus.h); chorusFast = the
+    // Leslie Trem at Fast (its tabswitch shorts one section of the chorus filter)
+    bool chorusOn = false, chorusFast = false;
+    float chorusSpeed = 0.5f;            // 0.5 = the circuit's own speed
+    // String Symphonizer (from the Freeman String Symphonizer, see StringSymphonizer.h): bit 0 Viola
+    // (lower), bit 1 Violin (lower), bit 2 Viola (upper); Chorus = the Freeman's Ensemble
+    unsigned stringVoices = 0;
+    bool stringChorus = false, stringCancelLower = false;
+    float stringSustain = 0.4f, stringAnimation = 0.5f, stringVolume = 0.7f, stringBalance = 0.5f;
+    float stringBass = 0.5f, stringTreble = 0.5f;
     float tuneCents = 0.0f;
     float master = 0.7f;
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
@@ -198,6 +219,12 @@ public:
         cRepeatFall = (float) std::exp (-1.0 / (kRepeatFallTau * sr));
         cPedAtk    = tauCoef (0.004, sr);
         cPedRel    = tauCoef (0.025, sr);
+        {
+            int brassTone[kNumKeys] {};
+            for (int k = 0; k < kNumKeys; ++k) brassTone[k] = mapFootage (k, F8).tone; // the 1st divider: the key's 8'
+            sym.prepare (sr, brassTone);
+        }
+        chorus.prepare (sr);
         updateSustainCoefs();
         reset();
     }
@@ -223,6 +250,8 @@ public:
         pedEnv = 0.0f; pedTone = -1; pedLit = false;
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
+        harpSwitch = false; harpTime = 0.0; harpMask = 0;
+        sym.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
         lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
@@ -247,6 +276,8 @@ public:
         const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
         settings = s;
         ownTube.setDriveDb (s.driveDb);
+        sym.set (s);
+        chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -294,6 +325,15 @@ public:
         firingDirty = true;
     }
 
+    // Golden Harp footswitch (the GAK25H's, on the expression pedal): held, one sweep up the chord
+    void setHarpSwitch (bool on) noexcept
+    {
+        if (on == harpSwitch) return;
+        harpSwitch = on;
+        harpTime = 0.0;
+        if (! on && harpMask != 0) { harpMask = 0; firingDirty = true; }   // releasing it resets the ramp
+    }
+
     void setGlideSwitch (bool on)
     {
         if (on && ! glideSwitch) glideDrive = 1.0f; // AUTO: the 10 MFD glide capacitor starts charging
@@ -339,18 +379,25 @@ public:
         const float pedSusDecay = cPedSusDecay;
         // a key line holds its sustain capacitor only while the Manual Sustain tab is on
         // each key line holds its own sustain capacitor (.33, the top 8 keys .22) while Manual Sustain is on
-        const bool sus = settings.sustOn;
-        const float lineDecayLow = sus ? cSusDecay : cOffDecay, lineDecayTop = sus ? cSusDecayTop : cOffDecay;
+        // the Golden Harp footswitch also closes the Sustain Med contact (GAK25H Dwg. 1) while it is held
+        const bool harpSus = harpSwitch && ! settings.sustOn;
+        const bool sus = settings.sustOn || harpSus;
+        const float lineDecayLow = harpSus ? cHarpSusDecay : (sus ? cSusDecay : cOffDecay);
+        const float lineDecayTop = harpSus ? cHarpSusDecayTop : (sus ? cSusDecayTop : cOffDecay);
 
         unsigned footMask[3] = { 0, 0, 0 };
         computeFootageMasks (footMask);
         // the divider tones this block can read (the others are not worked out: see ToneGenerator::tick)
         uint64_t toneNeed[2] = { 0, 0 };
         computeToneNeed (footMask, toneNeed);
+        // Brass and String Symphonizers: only while lit or still fading; their keys need the organ's tones
+        sym.prepareBlock (upperHeld, lowerHeld, toneNeed);
+        const bool brassActive = sym.brassRunning(), stringsActive = sym.stringsRunning();
+        const float upperCancelTarget = sym.upperCancelTarget(), lowerCancelTarget = sym.lowerCancelTarget();
         // the keys whose state can change this block (outside them every level is 0 and stays 0)
         const KeyRange upperLive = liveKeys ([this] (int k) { return upperHeld[k] || envUpper[k] != 0.0f; });
         const KeyRange lowerLive = liveKeys ([this] (int k) { return lowerHeld[k] || envLower[k] != 0.0f; });
-        const KeyRange firingLive = liveKeys ([this] (int k) { return ! isParked (k); });
+        KeyRange firingLive = liveKeys ([this] (int k) { return ! isParked (k); });
         // Marimba Repeat: while its tab is on, or until the tab's switch-over has faded; otherwise
         // the upper collectors go straight to the tabs, as on the Festival, and nothing changes
         const bool repeatActive = settings.repeatOn || repeatMix != 0.0f;
@@ -388,7 +435,8 @@ public:
             // C2 diodes out of the vibrato as it goes (74 ms with the vibrato on), in the Vibrato
             // position the vibrato signal is V67B itself, so it dies with the oscillator (26 ms).
             const float vibDepth = vibAmt * oscAmp * (1.0f - glideAmt);
-            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * 100.0;
+            // the stock glide drops a half step; Garth Hudson (The Band) had his Lowreys set to a whole tone
+            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * (settings.glideWhole ? 200.0 : 100.0);
             if (cents != lastCents) { lastCents = cents; lastPitchMul = std::pow (2.0, cents / 1200.0); }
             gen.tick (lastPitchMul, toneNeed);
 
@@ -405,6 +453,13 @@ public:
             for (int k = lowerLive.lo; k < lowerLive.hi; ++k)
                 envLower[k] = keyEnvelope (envLower[k], lowerHeld[k]);
             if (repeatActive) tickRepeat (repeatPeriod);
+
+            // Golden Harp: a group of keyers starts or ends its pulse: new drives for the firing points
+            if ((harpSwitch || harpMask != 0) && tickHarp())
+            {
+                updateFiring();
+                firingLive = liveKeys ([this] (int k) { return ! isParked (k); });
+            }
 
             // ---------------- keying: the 8'-4'-2' firing system (neons)
             // Swell Trem and Swell Cancel work on the upper key buss, so only on the keys held on it.
@@ -509,13 +564,30 @@ public:
                         }
                         const float x = g * s;
                         if (cp.dest == StrAmp) ch.str += x;
+                        else if (cp.dest == KinuraCoil) ch.kin += x;
                         else ch.form[cp.dest - Form212] += x;
                     }
                 }
             }
 
-            const float upperOut = chassis[0].process();
-            const float lowerOut = chassis[1].process();
+            float upperOut = chassis[0].process();
+            if (upperCancelGain != 1.0f || upperCancelTarget != 1.0f)
+            {
+                upperCancelGain += (upperCancelTarget - upperCancelGain) * cSmooth;
+                if (std::fabs (upperCancelGain - upperCancelTarget) < 1.0e-6f) upperCancelGain = upperCancelTarget;
+                upperOut *= upperCancelGain;
+            }
+            const bool chorusActive = chorus.active();
+            if (chorusActive) chorus.tick();
+            float lowerOut = chassis[1].process();
+            if (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f)
+            {
+                lowerCancelGain += (lowerCancelTarget - lowerCancelGain) * cSmooth;
+                if (std::fabs (lowerCancelGain - lowerCancelTarget) < 1.0e-6f) lowerCancelGain = lowerCancelTarget;
+                lowerOut *= lowerCancelGain;
+            }
+            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq);
+            const float brassOut = ex.brass, strLower = ex.strLower, strUpper = ex.strUpper;
 
             // ---------------- pedal
             const float pedalOut = renderPedal (pedSusDecay);
@@ -531,8 +603,8 @@ public:
             // master (the shoe's gain of the sample before); only read here, the sound is untouched
             {
                 const float m = lastExpressionGain * masterGain;
-                meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain) * m);
-                meterLower = std::max (meterLower, std::fabs (lowerOut * greatGain) * m);
+                meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain + brassOut + strUpper) * m);
+                meterLower = std::max (meterLower, std::fabs (lowerOut * greatGain + strLower) * m);
             }
             if (lineGreat != nullptr)
             {
@@ -548,8 +620,16 @@ public:
                     return dc.hp (v * eGain) * masterGain;
                 };
                 brillianceLP.a = brillianceA;
-                out[n] = line (upperOut * swellGain + ped, brillianceLP, bassLP, dcHP);
-                lineGreat[n] = line (lowerOut * greatGain + ped, lineBrillianceLP, lineBassLP, lineDcHP);
+                // the brass joins the pedal at the mixing pre-amps: in Line, it goes with the Swell
+                // the chorus works on each manual's line (the flute and reed/string channels only)
+                const float swellLine = chorusActive ? chorus.process (upperOut * swellGain, 0) : upperOut * swellGain;
+                const float greatLine = chorusActive ? chorus.process (lowerOut * greatGain, 1) : lowerOut * greatGain;
+                // the strings go with their keyboard's line, at the level the pedal has there
+                float swellIn = brassActive ? swellLine + ped + brassOut * kLinePedal : swellLine + ped;
+                float greatIn = greatLine + ped;
+                if (stringsActive) { swellIn += strUpper * kLinePedal; greatIn += strLower * kLinePedal; }
+                out[n] = line (swellIn, brillianceLP, bassLP, dcHP);
+                lineGreat[n] = line (greatIn, lineBrillianceLP, lineBassLP, lineDcHP);
                 if (linePedal != nullptr)
                     linePedal[n] = line (pedalOut, linePedalBrillianceLP, linePedalBassLP, linePedalDcHP);
                 continue;
@@ -558,12 +638,18 @@ public:
             // the manuals' pre-amp (one stage on their sum; on the organ, one per manual before the
             // volume tabs), with Drive at its grid; the pedal joins after it
             float x = upperOut * swellGain + lowerOut * greatGain;
+            if (chorusActive) x = chorus.process (x, 0);   // Multi-Channel Chorus: on the manuals only
             // the manuals' coupling into the switching pre-amp (Festival p. 319, DSO Dwg. 7A): .01 into
             // 470K + 22K, and the pre-amp's 680K feedback through .02: a bass shelf, down 0.8 dB at
             // 65 Hz and 2.4 dB at 33 Hz (the pedal comes in straight through its 470K)
             x -= manualCouplingLP.lp (x) * kManualCouplingCut;
             x = tube.manuals (x);
-            x += tube.pedal (pedalOut);
+            // the brass comes in with the pedal, at the main mixing pre-amps (GAK25H Schematic 11)
+            // the strings likewise (the Freeman's output goes into an amplifier's input, not the manuals')
+            float extra = pedalOut;
+            if (brassActive) extra += brassOut;
+            if (stringsActive) extra += strLower + strUpper;
+            x += tube.pedal (extra);
 
             expression += (expressionTarget - expression) * cSlow;
             const float eGain = expressionGain();
@@ -602,6 +688,8 @@ public:
 
     // --------------------------------------------------------------- test hooks
     float firingLevel (int key) const { return point[key].amp; }
+    bool brassActive() const noexcept { return sym.brassActive(); }   // tests: the brass still working
+    bool stringsActive() const noexcept { return sym.stringsActive(); }
     // keys of the two manuals whose direct keying envelope is not at rest (exactly 0), plus the pedal's
     int envelopesAwake() const noexcept
     {
@@ -609,7 +697,7 @@ public:
         for (int k = 0; k < kNumKeys; ++k) n += (envUpper[k] != 0.0f) + (envLower[k] != 0.0f);
         return n;
     }
-    float glideCents() const { return glideSoft * 100.0f; } // how far the glide has pulled the pitch down
+    float glideCents() const { return glideSoft * (settings.glideWhole ? 200.0f : 100.0f); } // how far the glide has pulled the pitch down
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:
@@ -644,19 +732,22 @@ private:
             for (int i = 0; i < kNumFormants; ++i) formLP[i].set (kFormantHz[i], 0.5, sr);
             strHP.setLP (90.0, sr);
             strLP.setLP (7000.0, sr);
+            kinHP.setLP (kKinuraHpHz, sr);
+            kinBP.set (kKinuraHz, kKinuraQ, sr);
         }
         void reset()
         {
             for (auto& row : fl) for (auto& f : row) f.reset();
             for (auto& f : formLP) f.reset();
             strHP.reset(); strLP.reset();
+            kinHP.reset(); kinBP.reset();
             clearInputs();
         }
         void clearInputs()
         {
             for (auto& row : flute) for (auto& f : row) f = 0.0f;
             for (auto& f : form) f = 0.0f;
-            str = 0.0f;
+            str = kin = 0.0f;
         }
         float process() noexcept
         {
@@ -680,14 +771,28 @@ private:
                 if (std::fabs (form[i]) < kSilent && std::fabs (f.ic1) + std::fabs (f.ic2) < 1.0e-7f) { f.reset(); continue; }
                 y += f.lp (form[i]);
             }
-            y += strLP.lp (strHP.hp (str));
+            // Kinura 8' (GAK25H Dwg. 2): its coil network feeds the string preamp, like Cello and Violin
+            float s = str;
+            if (std::fabs (kin) >= kSilent || std::fabs (kinBP.ic1) + std::fabs (kinBP.ic2) + std::fabs (kinHP.z) >= 1.0e-7f)
+                s += kinBP.bp (kinHP.hp (kin)) * (float) (1.0 / kKinuraQ);   // unity gain at the coil's peak
+            else { kinHP.reset(); kinBP.reset(); }
+            y += strLP.lp (strHP.hp (s));
             return y;
         }
 
+        // Kinura's coil network (GAK25H Dwg. 2): from the 8' emitter follower Q22 through .033 uF and
+        // 6.8K into L2 (100 mH) with .015 uF and 10K to ground, then 390K to the string preamp.
+        // Resonance 1/(2 pi sqrt(0.1 H * 15 nF)) = 4.11 kHz; Q = (6.8K || 10K) / (2 pi f L) = 1.57, the
+        // most it can be (the coil's own resistance is not printed and would lower it). Below the
+        // resonance L2 shorts the node, so .033 uF against 6.8K adds a first-order cut at 709 Hz.
+        static constexpr double kKinuraHz   = 4109.0;
+        static constexpr double kKinuraQ    = 1.57;
+        static constexpr double kKinuraHpHz = 709.0;
+
         static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
-        float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f;
-        SVF fl[kNumFootages][kMaxFluteGroups], formLP[kNumFormants];
-        OnePole strHP, strLP;
+        float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f, kin = 0.0f;
+        SVF fl[kNumFootages][kMaxFluteGroups], formLP[kNumFormants], kinBP;
+        OnePole strHP, strLP, kinHP;
     };
 
     static bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223 || f == FNazard; }
@@ -877,6 +982,37 @@ private:
     static constexpr double kRepeatRiseTau = 0.0026;                     // 22K x .12
     static constexpr double kRepeatFallTau = 0.050;                      // 500 MFD x 100 ohm
 
+    // Golden Harp (Lowrey GAK25H service manual, Dwg. 10 p. 26; not on the Festival). 36 keyers,
+    // one per upper note F2..E5 (Lowrey names; key 17..52 here), in 12 groups of three semitones in a
+    // row (F2 F#2 G2, G#2 A2 A#2 ... D5 D#5 E5). The emitter of every keyer hangs on the AOC
+    // intelligence bus of its note name, so it can only key a note of the chord held on the lower
+    // manual. The footswitch on the expression pedal starts one rising ramp (speed pot VR11 100K,
+    // 3 MFD; Slow / Fast in the specifications), and the ramp switchers I..XII fire the groups in
+    // that order, each through 1 MFD: a short pulse on the upper DC keyswitches. One sweep up the
+    // chord over three octaves per press; letting go resets the ramp. The sweep and pulse times
+    // are not printed (they hang on transistor gains): kHarpSweep* and kHarpPulse are estimates.
+    // Here the harp keys the Swell's firing points, as the AOC does. True when the pulsing groups changed.
+    bool tickHarp() noexcept
+    {
+        unsigned mask = 0;
+        if (harpSwitch)
+        {
+            const double step = kHarpSweepSlow * std::pow (kHarpSweepFast / kHarpSweepSlow, (double) std::clamp (settings.harpSpeed, 0.0f, 1.0f)) / kHarpGroups;
+            for (int g = 0; g < kHarpGroups; ++g)
+                if (harpTime >= g * step && harpTime < g * step + kHarpPulse) mask |= 1u << g;
+            if (harpTime < kHarpGroups * step + kHarpPulse) harpTime += 1.0 / sr;   // the ramp tops out
+        }
+        if (mask == harpMask) return false;
+        harpMask = mask;
+        return true;
+    }
+
+    static constexpr int    kHarpGroups    = 12;
+    static constexpr int    kHarpFirst     = 17;    // F2 (Lowrey), the lowest harp keyer
+    static constexpr double kHarpSweepSlow = 1.2;   // seconds from group I to group XII (estimate)
+    static constexpr double kHarpSweepFast = 0.45;  // (estimate)
+    static constexpr double kHarpPulse     = 0.06;  // one group's pulse through its 1 MFD (estimate)
+
     // Decide which firing points (one per key position) are keyed, and from where.
     void updateFiring()
     {
@@ -927,6 +1063,17 @@ private:
                                 ext[n] = lineFor (settings.aocFull ? kFire430V : kFire330V);
                                 extG[n] = 1.0f / kRAoc;
                             }
+        }
+
+        // Golden Harp: the pulsing groups key the chord tones among their three notes (see tickHarp)
+        if (harpMask != 0)
+        {
+            bool pc[12] {};
+            for (int k = 0; k <= kAocLowerLast; ++k) if (lowerHeld[k]) pc[k % 12] = true;
+            for (int g = 0; g < kHarpGroups; ++g)
+                if (harpMask & (1u << g))
+                    for (int n = kHarpFirst + 3 * g; n < kHarpFirst + 3 * g + 3; ++n)
+                        if (pc[n % 12] && lineFor (kFireHarp) > ext[n]) { ext[n] = lineFor (kFireHarp); extG[n] = 1.0f / kRHarp; }
         }
 
         for (int k = 0; k < kNumKeys; ++k)
@@ -1035,6 +1182,8 @@ private:
     static constexpr float kFire430V  = 0.8f;  // Swell to Great and AOC, Full
     static constexpr float kFire330V  = 0.55f; // Swell to Great and AOC, Soft
     static constexpr float kFireChime = 0.7f;  // the chime sub-tones
+    static constexpr float kFireHarp  = 1.0f;  // Golden Harp: its keyers drive the keyswitch buses, as a key does
+    static constexpr float kRHarp     = 0.033f; // through the keyer (estimate: as the AOC's 33K)
 
     // Key ranges (key indices, key 0 = C2 = Lowrey C1; note names below are Lowrey names)
     static constexpr int kChimeFirst     = 36; // keys with chime sub-tones: C4..F5
@@ -1050,6 +1199,8 @@ private:
         const double tau = settings.sustLong ? kSustainTauLong : kSustainTauMed;
         cSusDecay    = (float) std::exp (-1.0 / (tau * sr));
         cSusDecayTop = (float) std::exp (-1.0 / (tau * (kCKeyTop / kCKeyLow) * sr));   // .22 instead of .33
+        cHarpSusDecay    = (float) std::exp (-1.0 / (kSustainTauMed * sr));   // Golden Harp: Sustain Med
+        cHarpSusDecayTop = (float) std::exp (-1.0 / (kSustainTauMed * (kCKeyTop / kCKeyLow) * sr));
         cPedSusDecay = (float) std::exp (-1.0 / ((settings.pedSustLong ? 1.3 : 0.45) * sr));
     }
 
@@ -1141,6 +1292,13 @@ private:
     float oscAmp = 1.0f; // V67B running (1) or stopped by the glide in the Vibrato position (0)
     float vibAmt = 0.0f, glideAmt = 0.0f, glideDrive = 0.0f, glideSoft = 0.0f;
     bool glideSwitch = false;
+    bool harpSwitch = false;     // Golden Harp footswitch held
+    Symphonizers sym;            // Brass (with Wow Wow) and String Symphonizers
+    MultiChannelChorus chorus;
+    float lowerCancelGain = 1.0f; // Cancel Lower (String Symphonizer), smoothed
+    float upperCancelGain = 1.0f; // Cancel Upper Manual (Brass Symphonizer), smoothed
+    double harpTime = 0.0;       // since it was pressed
+    unsigned harpMask = 0;       // harp groups pulsing now (bit g: group g, F2 + 3g)
 
     int pedTone = -1;
     float pedEnv = 0.0f;
@@ -1165,7 +1323,7 @@ private:
 
     float dt = 0, cDirectAtk = 0, cDirectRel = 0, cPac = 0, cNeon = 0, cOffDecay = 0, cGrid = 0, cSmooth = 0, cSlow = 0;
     float cVibReturn = 0, cOscStop = 0, cGlideDown[2] {}, cGlideUp[2] {}, cGlideAuto = 0, cGlideSoft = 0, cPedAtk = 0, cPedRel = 0;
-    float cSusDecay = 0, cSusDecayTop = 0, cPedSusDecay = 0;
+    float cSusDecay = 0, cSusDecayTop = 0, cPedSusDecay = 0, cHarpSusDecay = 0, cHarpSusDecayTop = 0;
     float cRepeatRise = 0, cRepeatFall = 0;
 };
 } // namespace lowrey

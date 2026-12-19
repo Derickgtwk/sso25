@@ -84,6 +84,9 @@ public:
     yup::String hint;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
     bool stud = false;    // a chrome toe stud (the glide switch)
+    bool lamp = false;    // a square lit push button (Brass Symphonizer), in lampColor
+    yup::Color lampColor;
+    bool additive = false; // the last press came with Shift (or Cmd): add to the lit ones
     std::function<bool()> isLatched;   // a latching button (SYNC): drawn pushed in and lit while true
     bool lastLatched = false;          // as painted last
 
@@ -96,6 +99,7 @@ public:
 private:
     void paintRound (yup::Graphics&);
     void paintStud (yup::Graphics&);
+    void paintLamp (yup::Graphics&);
     yup::String text;
     Style style;
     bool menuClick = false, down = false, hover = false;
@@ -122,6 +126,7 @@ public:
     bool lastDisabled = false;                    // as painted last
     std::function<yup::String()> title;           // Lever: the name printed above it
     std::function<yup::String (bool)> endLabel;   // Lever: the words at the low (false) and high (true) ends
+    bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last
     std::function<int()> steps;                   // > 0: the value moves in that many steps (a wheel notch = one)
 
@@ -190,6 +195,7 @@ private:
         explicit Display (LowreyAudioProcessorEditor& e) : owner (e) {}
         void paint (yup::Graphics& g) override { owner.paintDisplay (g); }
         void mouseDown (const yup::MouseEvent& e) override;
+        bool mouseWheel (const yup::MouseEvent& e, const yup::MouseWheelData& wheel) override;
         LowreyAudioProcessorEditor& owner;
     };
 
@@ -214,6 +220,14 @@ private:
         void paint (yup::Graphics& g) override;
     };
 
+    // A see-through layer that only paints (the light of the brass buttons on the plate).
+    struct Painter : public yup::Component
+    {
+        std::function<void (yup::Graphics&)> fn;
+        void paint (yup::Graphics& g) override { if (fn) fn (g); }
+        bool hitTest (float, float) override { return false; }
+    };
+
     // The whole console at its base size; the editor scales it.
     struct Surface : public yup::Component
     {
@@ -228,6 +242,7 @@ private:
         int* nextId = nullptr;
         void item (const yup::String& text, bool enabled, bool ticked, std::function<void()> fn);
         void header (const yup::String& text);
+        void note (const yup::String& text);   // a small explanatory line
         void separator() { menu->addSeparator(); }
         Menu sub();
         void addSub (const yup::String& text, Menu& m, bool enabled = true) { menu->addSubMenu (text, m.menu, enabled); }
@@ -304,7 +319,7 @@ private:
 
     std::vector<std::unique_ptr<TabButton>> tabs;
     Section swell, effects, great, vibGlide, controls;
-    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, woodArea, presetBox, syncLabel;
+    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, woodArea, presetBox, syncLabel, brassPlate;
 
     Piston prevButton   { yup::String::fromUTF8 ("\xe2\x97\x80"), Piston::Black };
     Piston nextButton   { yup::String::fromUTF8 ("\xe2\x96\xb6"), Piston::Black };
@@ -312,6 +327,21 @@ private:
     Piston saveButton   { "SAVE", Piston::Bordo };
     Piston loadButton   { "LOAD", Piston::Black };
     Piston glideButton  { "GLIDE", Piston::Black };
+    Piston harpButton   { "HARP", Piston::Bordo };
+    Piston splitButton  { "SPLIT", Piston::Black };
+    // Brass Symphonizer plate (GAK25H): Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn, Cancel Preset
+    Piston brassLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
+                           { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader, chorusSpeedFader, wowAttackFader, wowDecayFader;
+    yup::Rectangle<float> brassWindows[3];   // the black windows cut in the brass plate
+    Painter brassGlow;
+    // String Symphonizer row of the plate (above the brass row, as on the Lowrey "Brass and String
+    // Symphonizer"): Cancel Lower, Chorus, Viola (lower), Violin (lower), Viola (upper), Cancel Preset
+    Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
+                         { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader;
+    yup::Rectangle<float> stringBand;
+    Painter strGlow;
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;
@@ -320,6 +350,13 @@ private:
     yup::String lcdMessage;
     yup::uint32 lcdMessageUntil = 0;
     bool showingLearn = false;
+    // the display's KEYBOARD SPLIT page (owner, 2026-12-19), opened and closed by the SPLIT piston
+    bool splitPage = false;
+    int lcdPageRow (yup::Point<float> at) const;
+    void paintBrassPlate (yup::Graphics&);   // the display row under a point of the display (0 = title bar)
+
+    void splitPageClick (yup::Point<float> at);
+    void splitPageStep (int row, int delta);
     yup::StringArray lastLcd;
 
     yup::Component* hovered = nullptr;

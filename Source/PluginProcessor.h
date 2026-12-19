@@ -76,6 +76,13 @@ public:
     // (kParamMidiLayout) is held by the presets saved since then, but a preset without it leaves
     // the layout as it is: it is how the user's keyboards are wired, not part of the sound.
     using Registration = std::map<yup::String, float>;
+    // MIDI note name, C4 = 60 (the plugin's naming)
+    static yup::String midiNoteName (int note)
+    {
+        static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        return yup::String (names[((note % 12) + 12) % 12]) + yup::String (note / 12 - 1);
+    }
+    int splitNote() const;   // the lowest Swell note of the one-channel layout (MIDI)
     static constexpr const char* kPresetPreampTube = "preampTube";
     static constexpr const char* kPresetPowerTube  = "powerTube";
     // The Leslie Internal speaker voicing, saved by name. A preset or project without it gets Jensen
@@ -210,7 +217,11 @@ private:
                             *brillianceFull {}, *pedBourdon {}, *pedStringBass {}, *pedSustOn {}, *pedSustLong {},
                             *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {},
                             *leslieTrem {}, *leslieExt {}, *drive {}, *marimbaRepeat {},
-                            *repeatSpeed {}, *repeatSync {}, *repeatNote {};
+                            *repeatSpeed {}, *repeatSync {}, *repeatNote {}, *harp {}, *harpSpeed {}, *glideWhole {}, *splitNote {},
+                            *brassVoices[4] {}, *chorus {}, *chorusSpeed {}, *brassCancel {}, *brassSpeed {}, *brassDepth {}, *brassVolume {},
+                            *strVoices[3] {}, *strChorus {}, *strCancel {}, *strSustain {}, *strAnim {}, *strVolume {},
+                            *strBalance {}, *strBass {}, *strTreble {},
+                            *wowOn {}, *wowFull {}, *wowHigh {}, *wowAttack {}, *wowDecay {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }
@@ -247,6 +258,7 @@ private:
     float ccExpression = 1.0f;
     bool ccGlide = false;
     int lastMidiLayout = -1;
+    int lastSplitNote = -1;
     int settingsPoll = 0;   // timer ticks until the user settings file is looked at again
 
     YUP_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LowreyAudioProcessor)

@@ -259,6 +259,16 @@ int main (int argc, char** argv)
         const double pB = rms (p6), pBb = rms (renderFlute (15, 82 - kBaseMidi));
         std::printf ("info: Piccolo 2' level A#5 (3400 coil) %.4f, B5 (4800 coil) %.4f\n", pBb, pB);
         CHECK (pB > 0.0005 && pBb > 0.0005, "Piccolo 2' sounds on both coils");
+
+        // Kinura 8' (GAK25H Dwg. 2, 2026-12-19): the 8' + 2' collectors through L2, a band-pass near 4.1 kHz.
+        // Against Clarinet 8' (the bare 8' collector in the string amp), on C4 (261.6 Hz) the 15th harmonic
+        // (3924 Hz) must gain at least 12 dB on the 3rd (785 Hz), and the fundamental must drop below the 3rd.
+        const auto kc4 = renderFlute (kVoiceKinura, 60 - kBaseMidi), cc4 = renderFlute (7 /* Clarinet 8' */, 60 - kBaseMidi);
+        const double k1 = goertzel (kc4, 261.63), k3 = goertzel (kc4, 784.9), k15 = goertzel (kc4, 3924.4);
+        const double c3 = goertzel (cc4, 784.9), c15 = goertzel (cc4, 3924.4);
+        const double lift = 20.0 * std::log10 ((k15 / k3) / (c15 / c3));
+        std::printf ("info: Kinura 8' C4: 1st %.5f, 3rd %.5f, 15th %.5f; 15th over 3rd vs Clarinet 8': %+.1f dB\n", k1, k3, k15, lift);
+        CHECK (lift > 12.0 && k1 < k3, "Kinura 8': the coil lifts the harmonics near 4.1 kHz over the low ones");
     }
 
     // ------------------------------------------------ Automatic Orchestra (Dwg. 4)
@@ -281,6 +291,187 @@ int main (int argc, char** argv)
         CHECK ((fired (24, { 5, 9, 12 }) == std::vector<int> { 17, 21 }), "AOC: melody C3 (Lowrey) reaches down to F2");
         CHECK (fired (23, { 5, 9, 12 }).empty(), "AOC: no harmony below C3 (Lowrey) on the upper manual");
         CHECK (fired (36, { 40, 44, 47 }).empty(), "AOC: lower keys above C4 (Lowrey) are not read");
+    }
+
+    // ------------------------------------------------ Golden Harp (GAK25H Dwg. 10, 2026-12-19)
+    {
+        // C major held on the lower manual; the footswitch held for 2 s at Slow. Records the time each
+        // firing point first passes 0.2.
+        auto sweep = [] (bool fast, std::initializer_list<int> chord, double releaseAt, std::vector<double>& firstOn)
+        {
+            Engine e; e.prepare (SR); Settings s; s.voice[5] = 1.0f; s.harpSpeed = fast ? 1.0f : 0.0f; e.setSettings (s);
+            for (int k : chord) e.noteOn (Engine::kLower, k);
+            firstOn.assign (61, -1.0);
+            std::vector<float> x (48);
+            e.setHarpSwitch (true);
+            float endLevel = 0.0f;
+            for (int b = 0; b < 2000; ++b)   // 2 s
+            {
+                if (b * 48 / SR >= releaseAt) e.setHarpSwitch (false);
+                e.render (x.data(), (int) x.size());
+                for (int k = 0; k < 61; ++k)
+                    if (firstOn[k] < 0.0 && e.firingLevel (k) > 0.2f) firstOn[k] = (b + 1) * 48 / SR;
+            }
+            for (int k = 0; k < 61; ++k) endLevel = std::max (endLevel, e.firingLevel (k));
+            return endLevel;
+        };
+        std::vector<double> t;
+        sweep (false, { 0, 4, 7 }, 10.0, t);
+        std::vector<int> keys; for (int k = 0; k < 61; ++k) if (t[k] >= 0.0) keys.push_back (k);
+        CHECK ((keys == std::vector<int> { 19, 24, 28, 31, 36, 40, 43, 48, 52 }),
+               "Golden Harp: sweeps the chord tones (C E G) from F2 to E5 (Lowrey), no others");
+        bool rising = true; for (size_t i = 1; i < keys.size(); ++i) rising = rising && t[keys[i]] > t[keys[i - 1]];
+        CHECK (rising, "Golden Harp: the notes come in order, upwards");
+        const double slowSpan = t[52] - t[19];
+        std::vector<double> tf; sweep (true, { 0, 4, 7 }, 10.0, tf);
+        const double fastSpan = tf[52] - tf[19];
+        std::printf ("info: Golden Harp sweep G2..E5: Slow %.3f s, Fast %.3f s\n", slowSpan, fastSpan);
+        CHECK (slowSpan > 0.8 && fastSpan < 0.5 && fastSpan > 0.2, "Golden Harp: Slow and Fast sweep times");
+        std::vector<double> tr; sweep (false, { 0, 4, 7 }, 0.3, tr);
+        CHECK (tr[19] >= 0.0 && tr[52] < 0.0, "Golden Harp: letting the footswitch go stops the sweep");
+        std::vector<double> tn; sweep (false, {}, 10.0, tn);
+        bool none = true; for (double v : tn) none = none && v < 0.0;
+        CHECK (none, "Golden Harp: no chord held, no notes");
+    }
+
+    // ------------------------------------------------ Brass Symphonizer (GAK25H Schematic 11, 2026-12-19)
+    {
+        auto rms = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };
+        auto play = [&] (int voice, bool cancel, int swellVoice, float depth, double holdSec, double tailSec, double* tailRms = nullptr, bool* stillActive = nullptr)
+        {
+            Engine e; e.prepare (SR); Settings s; s.brassVoices = voice > 0 ? 1u << (voice - 1) : 0u; s.brassCancelUpper = cancel; s.brassTremDepth = depth;
+            if (swellVoice >= 0) s.voice[swellVoice] = 1.0f;
+            e.setSettings (s);
+            e.noteOn (Engine::kUpper, 24);   // C4
+            std::vector<float> x ((size_t) (SR * holdSec)); e.render (x.data(), (int) x.size());
+            e.noteOff (Engine::kUpper, 24);
+            std::vector<float> t ((size_t) (SR * tailSec)); e.render (t.data(), (int) t.size());
+            if (tailRms != nullptr) *tailRms = rms (t, t.size() - (size_t) (SR * 0.1));
+            if (stillActive != nullptr) *stillActive = e.brassActive();
+            return rms (x, (size_t) (SR * 0.2));
+        };
+        const double silent = play (0, false, -1, 0.0f, 0.5, 0.1);
+        CHECK (silent == 0.0, "Brass: no preset lit, no sound from the brass keyers");
+        double tail = 1.0; bool active = true;
+        double lv[5] {};
+        for (int v = 1; v <= 4; ++v) lv[v] = play (v, false, -1, 0.0f, 0.5, 1.0, &tail, &active);
+        std::printf ("info: Brass C4 RMS: Flugel %.1f dB, Cornet %.1f, Krumet %.1f, Post %.1f\n",
+                     20 * std::log10 (lv[1]), 20 * std::log10 (lv[2]), 20 * std::log10 (lv[3]), 20 * std::log10 (lv[4]));
+        CHECK (lv[1] > 1e-3 && lv[2] > 1e-3 && lv[3] > 1e-3 && lv[4] > 1e-3, "Brass: every preset sounds on an upper key");
+        std::printf ("info: Brass, 0.9 s after the release: %.2g RMS\n", tail);
+        CHECK (tail < 1e-6 && active, "Brass: a released key fades out to nothing (the preset stays lit)");
+        const double trumpet = play (0, false, 8, 0.0f, 0.5, 0.1), trumpetCancelled = play (2, true, 8, 0.0f, 0.5, 0.1), cornet = play (2, false, -1, 0.0f, 0.5, 0.1);
+        CHECK (trumpet > 1e-3 && std::abs (trumpetCancelled - cornet) < cornet * 0.02, "Brass: Cancel Upper Manual leaves only the brass");
+        const double cancelNoPreset = play (0, true, 8, 0.0f, 0.5, 0.1);
+        CHECK (cancelNoPreset == trumpet, "Brass: Cancel Upper does nothing without a preset lit");
+        // tremolo: the level swings with Depth full
+        {
+            Engine e; e.prepare (SR); Settings s; s.brassVoices = 2u; s.brassTremDepth = 1.0f; e.setSettings (s);
+            e.noteOn (Engine::kUpper, 24);
+            std::vector<float> x ((size_t) SR); e.render (x.data(), (int) x.size());
+            double lo = 1e9, hi = 0;
+            for (size_t w = (size_t) (SR * 0.3); w + 480 <= x.size(); w += 480)
+            {
+                double a = 0; for (size_t i = w; i < w + 480; ++i) a += (double) x[i] * x[i];
+                a = std::sqrt (a / 480.0); lo = std::min (lo, a); hi = std::max (hi, a);
+            }
+            std::printf ("info: Brass tremolo, Depth full: level swings %.1f dB\n", 20 * std::log10 (hi / std::max (lo, 1e-9)));
+            CHECK (hi / std::max (lo, 1e-9) > 2.0, "Brass: Tremolo Depth swings the level");
+        }
+        // Wow Wow: sounds with no preset lit, opens then closes, Full holds the tremolo off
+        {
+            auto wowRun = [&] (int mode, float depth, std::vector<float>& x)
+            {
+                Engine e; e.prepare (SR); Settings s; s.wowMode = mode; s.brassTremDepth = depth; e.setSettings (s);
+                e.noteOn (Engine::kUpper, 24);
+                x.assign ((size_t) (SR * 1.5), 0.0f); e.render (x.data(), (int) x.size());
+            };
+            std::vector<float> on, full;
+            wowRun (1, 0.0f, on);
+            // brightness: the share of the level above 1 kHz (one-pole high-pass), early, at the top, late
+            auto bright = [&] (const std::vector<float>& x, double t0)
+            {
+                const double c = std::exp (-2.0 * 3.14159265358979 * 1000.0 / SR);
+                double hp = 0, prev = 0, eh = 0, ea = 0;
+                for (size_t i = (size_t) (SR * t0); i < (size_t) (SR * (t0 + 0.1)); ++i)
+                {
+                    hp = c * (hp + x[i] - prev); prev = x[i];
+                    eh += hp * hp; ea += (double) x[i] * x[i];
+                }
+                return eh / std::max (ea, 1e-12);
+            };
+            const double b0 = bright (on, 0.0), b1 = bright (on, 0.6), b2 = bright (on, 1.35);
+            std::printf ("info: Wow Wow brightness (share above 1 kHz): start %.3f, top %.3f, late %.3f\n", b0, b1, b2);
+            CHECK (rms (on, 0) > 1e-3, "Wow Wow: sounds with no brass preset lit");
+            CHECK (b1 > 2.0 * b0 && b1 > 2.0 * b2, "Wow Wow: the filter opens, then closes again while the key is held");
+            wowRun (2, 1.0f, full);
+            double lo = 1e9, hi = 0;
+            for (size_t w = (size_t) (SR * 0.3); w + 480 <= (size_t) (SR * 0.6); w += 480)
+            {
+                double a = 0; for (size_t i = w; i < w + 480; ++i) a += (double) full[i] * full[i];
+                a = std::sqrt (a / 480.0); lo = std::min (lo, a); hi = std::max (hi, a);
+            }
+            CHECK (hi / std::max (lo, 1e-9) < 1.5, "Wow Wow Full holds the brass tremolo off");
+        }
+    }
+
+    // ------------------------------------------------ String Symphonizer (Freeman CSS, 2026-12-19)
+    {
+        auto rms = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };
+        auto play = [&] (unsigned voices, bool chorus, bool cancel, int greatVoice, int division, double* tailRms = nullptr, bool* stillActive = nullptr)
+        {
+            Engine e; e.prepare (SR); Settings s; s.stringVoices = voices; s.stringChorus = chorus; s.stringCancelLower = cancel; s.stringSustain = 0.0f;
+            if (greatVoice >= 0) s.voice[greatVoice] = 1.0f;
+            e.setSettings (s);
+            e.noteOn (division, 24);
+            std::vector<float> x ((size_t) (SR * 0.6)); e.render (x.data(), (int) x.size());
+            e.noteOff (division, 24);
+            std::vector<float> t ((size_t) (SR * 1.0)); e.render (t.data(), (int) t.size());
+            if (tailRms != nullptr) *tailRms = rms (t, t.size() - (size_t) (SR * 0.1));
+            if (stillActive != nullptr) *stillActive = e.stringsActive();
+            return rms (x, (size_t) (SR * 0.3));
+        };
+        CHECK (play (0, true, false, -1, Engine::kLower) == 0.0, "Strings: no string lit, no sound from the string keyers");
+        double tail = 1.0; bool active = true;
+        const double violaL = play (1u, false, false, -1, Engine::kLower, &tail, &active);
+        const double violinL = play (2u, false, false, -1, Engine::kLower);
+        const double violaU = play (4u, false, false, -1, Engine::kUpper);
+        const double ens = play (4u, true, false, -1, Engine::kUpper);
+        std::printf ("info: Strings C4 RMS: Viola lower %.1f dB, Violin lower %.1f, Viola upper %.1f, with Chorus %.1f\n",
+                     20 * std::log10 (violaL), 20 * std::log10 (violinL), 20 * std::log10 (violaU), 20 * std::log10 (ens));
+        CHECK (violaL > 1e-3 && violinL > 1e-3 && violaU > 1e-3 && ens > 1e-3, "Strings: every string sounds on its keyboard");
+        CHECK (play (4u, false, false, -1, Engine::kLower) == 0.0, "Strings: the upper Viola does not sound on the lower keys");
+        CHECK (tail < 1e-6 && active, "Strings: a released key fades out to nothing (the string stays lit)");
+        const double greatAlone = play (0, false, false, kVoiceGreatBase + 1, Engine::kLower);
+        const double cancelled = play (1u, false, true, kVoiceGreatBase + 1, Engine::kLower);
+        CHECK (greatAlone > 1e-3 && std::abs (cancelled - violaL) < violaL * 0.02, "Strings: Cancel Lower leaves only the strings");
+        CHECK (play (0, false, true, kVoiceGreatBase + 1, Engine::kLower) == greatAlone, "Strings: Cancel Lower does nothing without a lower string lit");
+    }
+
+    // ------------------------------------------------ Brass combinations and Multi-Channel Chorus (GAK25H, 2026-12-19)
+    {
+        auto level = [] (unsigned brass, bool chorus, double& swingDb)
+        {
+            Engine e; e.prepare (SR); Settings s; s.brassVoices = brass; s.chorusOn = chorus;
+            if (brass == 0) s.voice[5] = 1.0f;   // Flute 8'
+            e.setSettings (s);
+            for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
+            std::vector<float> x ((size_t) (SR * 4)); e.render (x.data(), (int) x.size());
+            double lo = 1e9, hi = 0, all = 0;
+            for (size_t w = (size_t) SR; w + 2400 <= x.size(); w += 2400)
+            {
+                double a = 0; for (size_t i = w; i < w + 2400; ++i) a += (double) x[i] * x[i];
+                all += a; a = std::sqrt (a / 2400.0); lo = std::min (lo, a); hi = std::max (hi, a);
+            }
+            swingDb = 20 * std::log10 (hi / std::max (lo, 1e-12));
+            return std::sqrt (all / (double) (x.size() - (size_t) SR));
+        };
+        double sw = 0, swc = 0;
+        const double flugel = level (1u, false, sw), tuba = level (3u, false, sw);
+        CHECK (tuba > 0.0 && std::abs (tuba - flugel) > flugel * 0.05, "Brass: two presets lit together (Tuba) sound as their sum");
+        level (0u, false, sw); level (0u, true, swc);
+        std::printf ("info: Chorus on a held Flute 8' chord: level swing %.1f dB (off %.1f dB)\n", swc, sw);
+        CHECK (swc > sw + 2.0 && swc < 15.0, "Multi-Channel Chorus: the lamps move the phasers");
     }
 
     // ------------------------------------------------ Glide (Dwg. 6)
