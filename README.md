@@ -40,12 +40,23 @@ ahead of the latest release.
 - **AOC (Automatic Orchestra Control)**: you play the melody on top and the chord below, and the
   organ fills in the harmony under each melody note, like a small orchestra.
 - **Pedalboard** with Bourdon and String Bass, for the low end.
+- **From a later Lowrey, the GAK25H**: the **Marimba Repeat** (half of a chord strikes on the beat,
+  half off it, free or in time with the DAW), a true **Nazard 2 2/3'**, the buzzy theatre reed
+  **Kinura 8'** and the **Golden Harp** (hold a chord on the Great, press HARP, and it sweeps up the
+  Swell).
+- **The Brass and String Symphonizer plate**: four brass presets on the Swell keys (Flugel Horn,
+  Cornet, Krumet Horn, Post Horn, and Tuba, Saxophone and Trumpet by lighting two), the **Wow Wow**
+  filter, the **Multi-Channel Chorus**, and strings played from the organ's own tones through the
+  keying and voicing of the Freeman String Symphonizer, with its ensemble.
+- **Glide Depth**: Half is the stock Lowrey glide, Whole the whole-tone bend Garth Hudson of The
+  Band had on his Lowreys.
 - **The Lincolnwood's built-in Leslie**: the LESLIE rocker chooses between the organ's own rotating
   speaker (Internal), the output without it (External), so you can use your own Leslie, plugin or
   real, and a clean output with each keyboard on its own DAW output (Line). LESLIE TREM has three positions: SLOW (chorus), STOP (the rotor coasts to a halt) and
   FAST (tremolo). DRIVE pushes the amplifier into distortion, before the Leslie.
 - **108 factory presets**, many of them taken from the registration books of the era, a folder of
-  rock classics and one of modern synth layers, plus your own presets, which can be organized in folders.
+  rock classics, one with a preset for each new voice (New Voices) and one of modern synth layers,
+  plus your own presets, which can be organized in folders. Presets keep the DRIVE too.
 - **MIDI Learn** on any tab or control, with a right click.
 - **Resizable panel**, from 75% to 250%.
 
@@ -112,10 +123,13 @@ SSO-25 has three divisions, each answering its own MIDI channel:
 | 2 | Lower keyboard (**Great**) | C2 to C7 (notes 36–96) |
 | 3 | **Pedals** | from C2 (note 36) up |
 
-Notes on other channels are ignored. With **one keyboard**, right-click the panel >
-**Keyboard layout** > **One channel, split at C4**: below C2 plays the pedals, C2 to B3 the Great,
-C4 and up the Swell, all on any channel. The layout is saved in presets (a preset without it leaves
-yours as it is).
+Notes on other channels are ignored. With **one keyboard**, press **SPLIT** (next to HARP): the
+display shows the KEYBOARD SPLIT page. Click the SPL line to switch the split on, and the AT line
+(or the mouse wheel over it) to choose where the Swell starts, from C3 to C6 (C4 by default).
+Below C2 plays the pedals, from C2 up to the split the Great, and from the split up the Swell, all
+on any channel. Press SPLIT again to go back. The same choice is in the right-click menu >
+**Keyboard layout**. The layout and split point are saved in presets (a preset without them leaves
+yours as they are).
 
 Built-in controllers, on any channel:
 
@@ -138,7 +152,7 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
     setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, 12AT7, 6SN7, 300B),
     **Power tubes** (7591, 6L6GC, KT88) and the **Leslie speaker** used by Leslie Internal. Tubes
     and speaker are saved in presets.
-- **Right-click a tab, a rocker, a fader or GLIDE**: **MIDI Learn** for that control, then move a
+- **Right-click a tab, a rocker, a lever, a lit button of the plate, GLIDE or HARP**: **MIDI Learn** for that control, then move a
   knob or press a key or pad. Each learned control gets a submenu: *Switch/Follow* (on while held,
   or the knob follows) or *Toggle* (every press flips it), and *Forget this control*. Rockers and
   faders also have **Reset to default**, and in a DAW **DAW menu for this parameter...** opens the
@@ -149,6 +163,21 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
 Other shortcuts: the **left/right arrow keys** step through presets, **Ctrl/Cmd +** and **-**
 change the size (or use SIZE), and **double-click a fader** to put it back. In the Standalone app,
 the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
+
+### Tabs, rockers and the plate
+
+- **Tabs** tip down when on. The Great's Accomp 8' tab drops in two steps: half way is Soft, all the way Medium.
+- **Rockers** have two or three positions: click the top, middle or bottom. The three-position
+  ones are Vibrato (Off / Light / Heavy), AOC (Off / Soft / Full), Swell to Great (Off / Soft /
+  Full), Pedal Sustain (Off / Medium / Long), Pedal volume (Soft / Medium / Full), LESLIE TREM and
+  Wow Wow (Mute / On / Full).
+- **The Symphonizer plate**, under the levers at the top: click a lit button to turn a brass or
+  string voice on; **Shift-click** a second brass preset to light two at once (Tuba, Saxophone,
+  Trumpet). Cancel Upper and Cancel Lower leave only the Symphonizer on that keyboard; Cancel Preset
+  turns the plate's voices off.
+- **The levers** (EXPRESSION, DRIVE, MASTER, REPEAT SPEED and the plate's) move with a drag or the
+  mouse wheel.
+- **REPEAT SPEED** with **SYNC** on picks a note value (1/4 to 1/32) and follows the DAW's tempo.
 
 ### Outputs
 
@@ -204,7 +233,9 @@ organ. Learned controls are saved with your DAW project.
   folder name is kept from earlier versions so your saved presets keep working). After saving, the
   full path of the file is shown under the display.
 - **DRIVE**: at the far left is the organ's own tube amplifier as it is; to the right it distorts
-  more and more. There is no clean setting on Internal/External (the amp always drives a speaker);
+  more and more. Presets save it (factory presets and Init set it, to 0 dB unless the preset needs
+  more), so the next preset never keeps the last one's distortion; a preset saved before 0.8.4.9
+  leaves it where it is. There is no clean setting on Internal/External (the amp always drives a speaker);
   the Leslie rocker's LINE position is the clean signal, and there DRIVE is off.
 
 ## For those who want the details
