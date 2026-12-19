@@ -411,7 +411,8 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { "gr_melodia8", 1 }, { "great_vol_full", 1 }, { kParamLeslieExt, (float) kLeslieInternal },
             { "organ_vol_solo", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 2 }, { "ped_stringbass8", 1 },
             { "str_chorus", 0 }, { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_piccolo2", 1 }, { "sw_quint513", 1 },
-            { "swell_vol_full", 1 } });
+            { "swell_vol_full", 1 },
+            { kParamDrive, 18.0f } });   // owner, 2026-12-19: Drive at 75 % of the fader (0 to +24 dB)
     // Garth's whole-tone glide is heard in his solo on "The Shape I'm In" (The Last Waltz; same page).
     make ("The Shape I'm In", rock,
           { { "glide_whole", 1 }, { "gr_melodia8", 1 }, { "great_vol_full", 1 },
@@ -554,7 +555,8 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { kParamLeslieExt, (float) kLeslieInternal }, { "organ_vol_solo", 1 },
             { "repeat_speed", 7.15525484085083f }, { "str_animation", 1 }, { "str_chorus", 0 }, { "str_sustain", 0 },
             { "str_volume", 1 }, { "sw_flute16", 1 }, { "sw_flute4", 1 }, { "sw_flute8", 1 }, { "sw_nazard223", 1 },
-            { "swell_vol_full", 1 }, { kPresetSpeaker, (float) lowrey::leslie::Speakers::RadioPA50s } });
+            { "swell_vol_full", 1 }, { kPresetSpeaker, (float) lowrey::leslie::Speakers::RadioPA50s },
+            { kParamDrive, 14.4f } });   // owner, 2026-12-19: Drive at 60 % of the fader (0 to +24 dB)
     jassert (n == kNumFactoryPresets);
 }
 
