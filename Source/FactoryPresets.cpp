@@ -370,7 +370,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { "ped_sust_on", 1 }, { "sw_flute16", 1 }, { "sw_solo16", 1 }, { "sw_solo4", 1 }, { "sw_tonecolor", 1 },
             { "sw_trombone16", 1 } });
 
-    // ---------------------------------------------------------------- 0.8.5: three new folders (owner, 2026-12-19)
+    // ---------------------------------------------------------------- 0.8.9: three new folders (owner, 2026-12-19)
     // All after "Harry Stoneham", so no older preset changes its number (projects, Program Change).
     // Names of songs are a pointer to a sound, not a claim of how the record was registered: unless a
     // comment says otherwise, the registration is an interpretation on the SSO-25's tabs.
@@ -445,7 +445,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { "vib_on", 1 }, { "wow_attack", 0 }, { "wow_decay", 0 },
             { kPresetSpeaker, (float) lowrey::leslie::Speakers::JblLE8T } });
 
-    // "New Voices": one preset per feature that came with 0.8.5, to show what it does.
+    // "New Voices": one preset per feature that came with 0.8.9, to show what it does.
     const char* gak = "New Voices";
     make ("Kinura Theatre Solo", gak,    // the buzzy Kinura over theatre flutes, heavy fast vibrato
           { { "sw_kinura8", 1 }, { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 },

@@ -1,10 +1,10 @@
-**SSO-25** 0.8.5, a free organ plugin that recreates the Lowrey Lincolnwood, the 1960s American home organ
+**SSO-25** 0.8.9, a free organ plugin that recreates the Lowrey Lincolnwood, the 1960s American home organ
 with two keyboards and pedals.
 
 ## What's new since 0.8.4
 
-Three new stops and the Golden Harp from a later Lowrey, a new look, sound refinements taken from the organ's drawings, and
-fixes. Projects and presets saved with earlier versions open with the settings they were saved with
+Three new stops and the Golden Harp from a later Lowrey, two Symphonizers, a new look, sound
+refinements taken from the organ's drawings, and fixes. Projects and presets saved with earlier versions open with the settings they were saved with
 (the new stops off).
 
 ## New: Marimba Repeat
@@ -125,7 +125,7 @@ projects and MIDI Program Change still pick the same sounds):
 
 - **Presets now save and load the DRIVE fader.** Every factory preset and Init set it (to 0 dB, the
   amplifier as it is, unless the preset gives its own), so going from one preset to the next never
-  keeps the last one's distortion. A preset saved before 0.8.5 has no Drive and leaves it where it is.
+  keeps the last one's distortion. A preset saved before 0.8.9 has no Drive and leaves it where it is.
 - Saving a preset whose name has a dot in it ("Mr. Kite") no longer cuts the name at the dot.
 - BROWSE showed "Rock Classics" twice (the last preset of the folder came after the other new
   folders); it is one submenu again.

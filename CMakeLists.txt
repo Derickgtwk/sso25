@@ -16,7 +16,7 @@ if (NOT CMAKE_TOOLCHAIN_FILE)
 endif()
 
 set (target_name sso25)
-set (target_version "0.8.5")
+set (target_version "0.8.9")
 project (${target_name} VERSION ${target_version})
 if (APPLE)
     enable_language (OBJC OBJCXX)   # YUP's Apple sources are Objective-C++
