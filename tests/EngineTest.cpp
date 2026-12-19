@@ -446,6 +446,33 @@ int main (int argc, char** argv)
         const double cancelled = play (1u, false, true, kVoiceGreatBase + 1, Engine::kLower);
         CHECK (greatAlone > 1e-3 && std::abs (cancelled - violaL) < violaL * 0.02, "Strings: Cancel Lower leaves only the strings");
         CHECK (play (0, false, true, kVoiceGreatBase + 1, Engine::kLower) == greatAlone, "Strings: Cancel Lower does nothing without a lower string lit");
+
+        // Animation: the pitch spread of the upper Viola's C4 (zero crossings of a low-passed copy;
+        // Chorus off, one channel, so there is no beating to fool the count)
+        auto spread = [&] (float animation)
+        {
+            Engine e; e.prepare (SR); Settings s; s.stringVoices = 4u; s.stringChorus = false; s.stringAnimation = animation;
+            e.setSettings (s);
+            e.noteOn (Engine::kUpper, 24);
+            std::vector<float> x ((size_t) (SR * 4)); e.render (x.data(), (int) x.size());
+            const double c = 1.0 - std::exp (-2.0 * 3.141592653589793 * 400.0 / SR);
+            double y1 = 0, y2 = 0, prev = 0, prevT = -1, mn = 1e9, mx = 0;
+            for (size_t i = (size_t) SR; i < x.size(); ++i)
+            {
+                y1 += c * (x[i] - y1); y2 += c * (y1 - y2);
+                if (prev < 0 && y2 >= 0)
+                {
+                    const double t = (double) i - 1.0 + (-prev) / (y2 - prev);
+                    if (prevT > 0) { mn = std::min (mn, t - prevT); mx = std::max (mx, t - prevT); }
+                    prevT = t;
+                }
+                prev = y2;
+            }
+            return 1200.0 * std::log2 (mx / mn);
+        };
+        const double still = spread (0.0f), moving = spread (1.0f);
+        std::printf ("info: Strings pitch spread, Animation min %.1f cents, max %.1f cents\n", still, moving);
+        CHECK (still < 10.0 && moving > 30.0 && moving < 120.0, "Strings: the Animation lever sets how far the pitch moves");
     }
 
     // ------------------------------------------------ Brass combinations and Multi-Channel Chorus (GAK25H, 2026-12-19)

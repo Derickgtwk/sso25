@@ -9,7 +9,6 @@
 #include <cstring>
 
 #include "Filters.h"
-#include "MultiChannelChorus.h"
 #include "ToneGenerator.h"
 
 namespace lowrey
@@ -25,11 +24,19 @@ namespace lowrey
 //    animated channels: Schematic 1). Here, at the owner's request (2026-12-19: "use what we already
 //    have"), the strings take the organ's own tones, as the GAK's brass does: each key's 8' (Viola) or
 //    4' (Violin) divider tone, with the organ's vibrato and glide.
-//  - Chorus (the Freeman's Ensemble) and Animation: with no second and third generator, the movement
-//    comes from the GAK25H Multi-Channel Chorus circuit already in the plugin (two lamp-driven phasers,
-//    see MultiChannelChorus.h), a copy of it on the strings' own channel (lower, upper). The Animation
-//    lever sets its depth, as the Freeman's Animation control VR2 sets the depth of its animation (the
-//    supply of its oscillators, through the Animation Driver Q7): min = none, middle = the GAK's swing.
+//  - Chorus (the Freeman's Ensemble) and Animation (Schematic 1, circuit description): Channel 2
+//    always sounds; the steady top-octave generator (TOS) and Channel 1 join it only with Ensemble on.
+//    The animation oscillators Q8-Q19 swing the masters of Channels 1 and 2 up and down in pitch,
+//    each its own way, so with Ensemble three slightly different "players" sound each note: the
+//    string section. The Animation control VR2 sets how hard (the supply of those oscillators, through
+//    the Animation Driver Q7). Here, with the organ's tones as the source (owner, 2026-12-19: the
+//    lamp-phaser chorus used before gave no string-section effect), the two animated channels are two
+//    taps of a short delay line on each keyboard's string signal, each swept by three slow oscillators
+//    at their own rates (a delay that moves shifts the pitch, as the animated masters do): Channel 1
+//    and Channel 2; the TOS is the signal straight. Ensemble off: Channel 2 alone (the Freeman's
+//    vibrato); on: TOS + Channel 1 + Channel 2. Animation: from a bare drift (the masters are never
+//    locked to the TOS) to about 20 cents. Rates and depths are estimates (the oscillators' values
+//    are not printed legibly).
 //  - Keying (Schematic 2): each source through 1K and its own coupling capacitor into 10K, then a
 //    diode into the String Keyer; per octave the capacitor is a high pass at about 2.3 times the
 //    octave's C (C-F) and 1.45 times higher for F#-B (chart: .1/.068 for C1, .047/.033 for C2,
@@ -90,13 +97,17 @@ public:
         for (auto& t : trebSh) t.setHighShelf (3000.0, 0.0, sr);
         cVoice = coef (0.004);
         cFast = coef (0.020);
-        ensemble.prepare (sr);
+        cAnim = coef (0.050);
+        for (int i = 0; i < kNumLfo; ++i) lfoInc[i] = kLfoHz[i] / sr;
         reset();
     }
 
     void reset() noexcept
     {
-        ensemble.reset();
+        std::memset (dl, 0, sizeof (dl));
+        dlPos = 0; tail = 0;
+        for (int i = 0; i < kNumLfo; ++i) lfoPh[i] = kLfoStart[i];
+        ensGain = 0.0f;
         std::memset (env, 0, sizeof (env));
         std::memset (hpZ, 0, sizeof (hpZ));
         std::memset (lpZ, 0, sizeof (lpZ));
@@ -114,10 +125,9 @@ public:
               float bass, float treble) noexcept
     {
         voices = mask & 7u;
-        const bool ensemble_ = ensemble;
+        ensOn = ensemble;
         relCoef = coef (0.05 * std::pow (4.0 / 0.05, (double) std::clamp (sustain, 0.0f, 1.0f)));
-        this->ensemble.set (ensemble_, false, 0.5f);
-        this->ensemble.setDepth (2.0 * (double) std::clamp (animation, 0.0f, 1.0f));   // middle = the GAK's own swing
+        animTarget = std::clamp ((double) animation, 0.0, 1.0);
         vol = std::clamp (volume, 0.0f, 1.0f);
         const float bal = std::clamp (balance, 0.0f, 1.0f);
         balLower = std::min (1.0f, 2.0f * (1.0f - bal));
@@ -200,8 +210,6 @@ public:
         }
         double y[2] {};
         bool ringing = false;
-        const bool ensOn = ensemble.active();
-        if (ensOn) { ensemble.tick(); ringing = true; }
         for (int m = 0; m < 2; ++m)
         {
             for (int o = 0; o < 5; ++o)
@@ -212,12 +220,14 @@ public:
                 y[m] += lpZ[m][o];
             }
             y[m] = trebSh[m].process (bassSh[m].process (tee[m].process (y[m])));
-            if (ensOn) y[m] = 1.41 * (double) ensemble.process ((float) y[m], m);   // the phasers take about 3 dB: made up
             if (! tee[m].silent()) ringing = true;
         }
+        animate (y);
+        if (tail > 0) ringing = true;
         live = anyVoice || anyKey || ringing;
         if (! live)
         {
+            std::memset (dl, 0, sizeof (dl));
             for (auto& t : tee) t.reset();
             for (auto& b : bassSh) b.reset();
             for (auto& t : trebSh) t.reset();
@@ -233,11 +243,69 @@ public:
     static constexpr double kOutputScale = 0.50;
 
 private:
+    // ---- the Ensemble and the Animation: Channel 1 and Channel 2 as two swept taps of a short delay
+    static constexpr int kDlSize = 8192;                 // > 20 ms at 192 kHz
+    static constexpr int kNumLfo = 6;                    // three per channel
+    static constexpr double kLfoHz[kNumLfo]    { 5.3, 6.7, 0.63,   5.9, 7.3, 0.41 };
+    static constexpr double kLfoStart[kNumLfo] { 0.0, 0.31, 0.55,  0.5, 0.83, 0.12 };
+    static constexpr double kBaseDelay[2] { 0.0070, 0.0105 };   // s, Channel 1, Channel 2
+
+    // Each channel's delay sweep, in seconds: two vibrato-rate oscillators (pitch swing ~ 2 pi f A)
+    // and a slow one; at Animation full about +-20 cents in all, at its bottom a bare drift.
+    double sweep (int ch) const noexcept
+    {
+        const double* ph = lfoPh + ch * 3;
+        const double tp = 6.283185307179586;
+        const double fast = 0.00022 * std::sin (tp * ph[0]) + 0.00016 * std::sin (tp * ph[1]);
+        const double slow = 0.0016 * std::sin (tp * ph[2]);
+        return anim * (fast + slow) + 0.00035 * std::sin (tp * ph[2] + 1.3);
+    }
+
+    double tap (int m, double delaySec) const noexcept
+    {
+        double d = delaySec * sr;
+        d = std::clamp (d, 2.0, (double) (kDlSize - 3));
+        const int di = (int) d;
+        const double fr = d - (double) di;
+        auto at = [&] (int i) { return (double) dl[m][(dlPos - i) & (kDlSize - 1)]; };
+        const double xm1 = at (di - 1), x0 = at (di), x1 = at (di + 1), x2 = at (di + 2);
+        // 4-point Hermite
+        const double c1 = 0.5 * (x1 - xm1), c2 = xm1 - 2.5 * x0 + 2.0 * x1 - 0.5 * x2;
+        const double c3 = 0.5 * (x2 - xm1) + 1.5 * (x0 - x1);
+        return ((c3 * fr + c2) * fr + c1) * fr + x0;
+    }
+
+    void animate (double* y) noexcept
+    {
+        anim += (animTarget - anim) * cAnim;
+        ensGain += ((ensOn ? 1.0f : 0.0f) - ensGain) * (float) cVoice;
+        for (int i = 0; i < kNumLfo; ++i) { lfoPh[i] += lfoInc[i]; if (lfoPh[i] >= 1.0) lfoPh[i] -= 1.0; }
+        const double d1 = kBaseDelay[0] + sweep (0), d2 = kBaseDelay[1] + sweep (1);
+        dlPos = (dlPos + 1) & (kDlSize - 1);
+        bool any = false;
+        for (int m = 0; m < 2; ++m)
+        {
+            dl[m][dlPos] = (float) y[m];
+            if (y[m] != 0.0) any = true;
+            const double ch2 = tap (m, d2);
+            const double e = (double) ensGain;
+            // TOS (straight) and Channel 1 only with the Ensemble; three about equal players add to
+            // about sqrt 3 of one: kept as loud as Channel 2 alone
+            y[m] = e != 0.0 ? (ch2 + e * (y[m] + tap (m, d1))) / (1.0 + 0.732 * e) : ch2;
+        }
+        tail = any ? kDlSize : std::max (0, tail - 1);
+    }
+
     double onePoleA (double fc) const noexcept { return 1.0 - std::exp (-6.283185307179586 * fc / sr); }
     double coef (double tau) const noexcept { return timeCoef (tau, sr); }
 
     double sr = 48000.0;
-    MultiChannelChorus ensemble;
+    float dl[2][kDlSize] {};
+    int dlPos = 0, tail = 0;
+    double lfoPh[kNumLfo] {}, lfoInc[kNumLfo] {};
+    double anim = 0.5, animTarget = 0.5, cAnim = 0.0;
+    float ensGain = 0.0f;
+    bool ensOn = false;
     double env[4][kNumKeys] {}, hpZ[4][kNumKeys] {};
     double hpA[kNumKeys] {}, hpA4[kNumKeys] {}, atk[kNumKeys] {};
     double lpA[5] {}, lpZ[2][5] {};
