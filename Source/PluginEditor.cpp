@@ -1326,7 +1326,8 @@ void Fader::paintLever (yup::Graphics& g)
     const float lineX0 = travel.getStart() - kLeverCapHalf, lineX1 = travel.getEnd() + kLeverCapHalf;
 
     // the printing: name above, scale line with its end words below
-    g.setFillColor (sc::silk);
+    const yup::Color ink = darkInk ? yup::Color (0xff1c1b19) : sc::silk;
+    g.setFillColor (ink);
     skin::text (g, lastTitle, skin::sans (8.4f), { 0.0f, 0.0f, b.getWidth(), kLeverTitleH }, yup::Justification::centerTop, 0.3f, 1.0f);
     if (endLabel)
     {
@@ -1335,7 +1336,7 @@ void Fader::paintLever (yup::Graphics& g)
         skin::text (g, endLabel (false), f, ends, yup::Justification::centerLeft, 0.12f, 1.0f);
         skin::text (g, endLabel (true), f, ends, yup::Justification::centerRight, 0.12f, 1.0f);
     }
-    g.setStrokeColor (sc::silk.withAlpha (0.85f));
+    g.setStrokeColor (ink.withAlpha (0.85f));
     g.setStrokeWidth (1.0f);
     g.strokeLine (lineX0, kLeverLineY + 0.5f, lineX1, kLeverLineY + 0.5f);
 
@@ -1674,7 +1675,9 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setupFader (tremSpeedFader, kParamBrassSpeed, "Brass tremolo speed. Right-click: MIDI Learn.");
     setupFader (tremDepthFader, kParamBrassDepth, "Brass tremolo intensity (Off: none). Right-click: MIDI Learn.");
     setupFader (brassVolumeFader, kParamBrassVolume, "Brass Symphonizer volume. Right-click: MIDI Learn.");
+    for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader }) f->darkInk = true;
     lever (chorusSpeedFader, "CHORUS SPEED", "SLOW", "FAST");
+    chorusSpeedFader.darkInk = true;
     setupFader (chorusSpeedFader, kParamChorusSpeed, "Multi-Channel Chorus speed (the Chorus rocker by AOC switches it on). Middle: the GAK's own. Double-click: back to it. Right-click: MIDI Learn.");
     setupFader (driveFader, kParamDrive, "Drive: the tube amplification, before the Leslie (off while the Leslie rocker is on LINE). From the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
     // There is no CLEAN any more (owner, 2026-12-09): on Internal and External the signal goes from
@@ -2592,9 +2595,9 @@ void LowreyAudioProcessorEditor::layout()
     const float left = panelUpper.getX() + panelPadX;
     brassPlate = { left, brandArea.getBottom(), inner, plateH };
     {
-        // the GAK panel: the plate's name top left; a black window with Golden Harp Speed, Tremolo Speed and
-        // Tremolo Intensity; the six lit buttons on the bare aluminium; a black window with the volume;
-        // the chorus speed (an addition) in a window of its own at the right end
+        // the GAK panel: all aluminium, lettering in black; the plate's name top left, Golden Harp Speed,
+        // Tremolo Speed and Tremolo Intensity on one black band, the six lit buttons, the volume on a band
+        // of its own, the chorus speed (an addition) on another at the right end
         const float leverW = 120.0f, gap = 12.0f, ly = brassPlate.getY() + 21.0f;
         float x = brassPlate.getX() + 20.0f;
         for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader })
@@ -2603,15 +2606,15 @@ void LowreyAudioProcessorEditor::layout()
             f->setBounds ({ x, ly, w, 34.0f });
             x += w + gap;
         }
-        brassWindows[0] = R (brassPlate.getX() + 8.0f, brassPlate.getY() + 17.0f, x - gap + 12.0f - brassPlate.getX() - 8.0f, plateH - 24.0f);
+        brassWindows[0] = R (brassPlate.getX() + 10.0f, ly + kLeverSlotY - 5.0f, x - gap + 10.0f - brassPlate.getX() - 10.0f, 10.0f);
         x = brassWindows[0].getRight() + 18.0f;
         const float lampW = 30.0f, lampH = 26.0f, lampGap = 14.0f, lampY = brassPlate.getY() + 21.0f;
         for (auto& b : brassLamps) { b.setBounds ({ x, lampY, lampW, lampH }); x += lampW + lampGap; }
         x += 18.0f - lampGap;
         brassVolumeFader.setBounds ({ x + 12.0f, ly, leverW, 34.0f });
-        brassWindows[1] = R (x, brassPlate.getY() + 8.0f, leverW + 24.0f, plateH - 15.0f);
+        brassWindows[1] = R (x + 2.0f, ly + kLeverSlotY - 5.0f, leverW + 20.0f, 10.0f);
         chorusSpeedFader.setBounds ({ brassPlate.getRight() - 20.0f - leverW, ly, leverW, 34.0f });
-        brassWindows[2] = R (chorusSpeedFader.getX() - 12.0f, brassPlate.getY() + 8.0f, leverW + 24.0f, plateH - 15.0f);
+        brassWindows[2] = R (chorusSpeedFader.getX() - 10.0f, ly + kLeverSlotY - 5.0f, leverW + 20.0f, 10.0f);
     }
     float y = brassPlate.getBottom() + panelPadTop;
     place (swell, { left, y, inner, rowH }, false, false);
@@ -2689,9 +2692,9 @@ void LowreyAudioProcessorEditor::layout()
 
 // ------------------------------------------------------------------------------- display
 
-// The Brass Symphonizer plate, after the GAK25H panel photo: brushed aluminium edged with a fine black
-// line, black windows cut in it for the levers (white lettering), the lit buttons on the bare metal
-// with their names and the combination brackets printed in black.
+// The Brass Symphonizer plate, after the GAK25H panel photo (owner: "a black line on something
+// silver"): brushed aluminium edged with a fine black line, everything printed on it in black, the
+// levers' slots running in thin black bands, the lit buttons with their names and combination brackets.
 void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
 {
     const auto plate = brassPlate.reduced (0.0f, 2.0f);
@@ -2720,13 +2723,11 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         g.fillRect (line.withWidth (0.9f));
         g.fillRect (R (line.getRight() - 0.9f, line.getY(), 0.9f, line.getHeight()));
     }
-    // the black windows
+    // the black band printed along each row of levers (their slots run in it)
     for (const auto& w : brassWindows)
     {
-        g.setFillColorGradient (skin::vgrad (yup::Color (0xff191816), w.getY(), yup::Color (0xff0c0b0a), w.getBottom()));
+        g.setFillColor (yup::Color (0xff141312));
         g.fillRect (w);
-        g.setFillColor (yup::Colors::black.withAlpha (0.5f));
-        g.fillRect (w.withHeight (0.8f));
     }
 
     const yup::Color ink (0xff1c1b19);

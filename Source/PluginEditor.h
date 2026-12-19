@@ -126,6 +126,7 @@ public:
     bool lastDisabled = false;                    // as painted last
     std::function<yup::String()> title;           // Lever: the name printed above it
     std::function<yup::String (bool)> endLabel;   // Lever: the words at the low (false) and high (true) ends
+    bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last
     std::function<int()> steps;                   // > 0: the value moves in that many steps (a wheel notch = one)
 
