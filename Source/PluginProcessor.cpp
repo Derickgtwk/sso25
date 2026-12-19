@@ -179,6 +179,17 @@ void LowreyAudioProcessor::addParameters()
     add (plain (kParamBrassVolume, "Brass Volume", 0.0f, 1.0f, 0.7f), "Brass Symphonizer");
     add (choice (kParamChorus, "Multi-Channel Chorus", { "Off", "On" }, 0), "Vibrato - Glide");
     add (plain (kParamChorusSpeed, "Chorus Speed", 0.0f, 1.0f, 0.5f), "Vibrato - Glide");
+    // String Symphonizer, added 2026-12-19 after every older parameter
+    for (int i = 0; i < 3; ++i)
+        add (choice (kParamStringVoiceIds[i], yup::String ("Strings ") + kStringVoiceNames[i], { "Off", "On" }, 0), "String Symphonizer");
+    add (choice (kParamStringChorus, "Strings Chorus", { "Off", "On" }, 1), "String Symphonizer");
+    add (choice (kParamStringCancel, "Strings Cancel Lower Manual", { "Off", "On" }, 0), "String Symphonizer");
+    add (plain (kParamStringSustain, "Strings Sustain Length", 0.0f, 1.0f, 0.4f), "String Symphonizer");
+    add (plain (kParamStringAnim, "Strings Animation", 0.0f, 1.0f, 0.5f), "String Symphonizer");
+    add (plain (kParamStringVolume, "String Volume", 0.0f, 1.0f, 0.7f), "String Symphonizer");
+    add (plain (kParamStringBalance, "Strings Keyboard Balance", 0.0f, 1.0f, 0.5f), "String Symphonizer");
+    add (plain (kParamStringBass, "Strings Bass", 0.0f, 1.0f, 0.5f), "String Symphonizer");
+    add (plain (kParamStringTreble, "Strings Treble", 0.0f, 1.0f, 0.5f), "String Symphonizer");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -242,6 +253,10 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     for (int i = 0; i < 4; ++i) ap.brassVoices[i] = P (kParamBrassVoiceIds[i]);
     ap.chorus = P (kParamChorus);          ap.chorusSpeed = P (kParamChorusSpeed);           ap.brassCancel = P (kParamBrassCancel);
     ap.brassSpeed = P (kParamBrassSpeed);   ap.brassDepth = P (kParamBrassDepth);   ap.brassVolume = P (kParamBrassVolume);
+    for (int i = 0; i < 3; ++i) ap.strVoices[i] = P (kParamStringVoiceIds[i]);
+    ap.strChorus = P (kParamStringChorus);   ap.strCancel = P (kParamStringCancel);   ap.strSustain = P (kParamStringSustain);
+    ap.strAnim = P (kParamStringAnim);       ap.strVolume = P (kParamStringVolume);   ap.strBalance = P (kParamStringBalance);
+    ap.strBass = P (kParamStringBass);       ap.strTreble = P (kParamStringTreble);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -344,6 +359,16 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.brassTremSpeed = val (ap.brassSpeed);
     s.brassTremDepth = val (ap.brassDepth);
     s.brassVolume = val (ap.brassVolume);
+    s.stringVoices = 0;
+    for (int i = 0; i < 3; ++i) if (on (ap.strVoices[i])) s.stringVoices |= 1u << i;
+    s.stringChorus = on (ap.strChorus);
+    s.stringCancelLower = on (ap.strCancel);
+    s.stringSustain = val (ap.strSustain);
+    s.stringAnimation = val (ap.strAnim);
+    s.stringVolume = val (ap.strVolume);
+    s.stringBalance = val (ap.strBalance);
+    s.stringBass = val (ap.strBass);
+    s.stringTreble = val (ap.strTreble);
     s.repeatPeriod = 1.0 / yup::jlimit (Engine::kRepeatHzMin, Engine::kRepeatHzMax, (double) val (ap.repeatSpeed));
 }
 
@@ -680,6 +705,9 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         a.add (kParamGlideWhole);
         for (auto* id : kParamBrassVoiceIds) a.add (id);
         for (auto* id : { kParamBrassCancel, kParamBrassSpeed, kParamBrassDepth, kParamBrassVolume, kParamChorus, kParamChorusSpeed }) a.add (id);
+        for (auto* id : kParamStringVoiceIds) a.add (id);
+        for (auto* id : { kParamStringChorus, kParamStringCancel, kParamStringSustain, kParamStringAnim, kParamStringVolume,
+                          kParamStringBalance, kParamStringBass, kParamStringTreble }) a.add (id);
         return a;
     }();
     return ids;

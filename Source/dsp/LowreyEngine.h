@@ -32,6 +32,7 @@
 #include "Voicing.h"
 #include "FluteGroups.h"
 #include "BrassSymphonizer.h"
+#include "StringSymphonizer.h"
 #include "MultiChannelChorus.h"
 #include <algorithm>
 #include <cmath>
@@ -120,6 +121,12 @@ struct Settings
     // Leslie Trem at Fast (its tabswitch shorts one section of the chorus filter)
     bool chorusOn = false, chorusFast = false;
     float chorusSpeed = 0.5f;            // 0.5 = the circuit's own speed
+    // String Symphonizer (from the Freeman String Symphonizer, see StringSymphonizer.h): bit 0 Viola
+    // (lower), bit 1 Violin (lower), bit 2 Viola (upper); Chorus = the Freeman's Ensemble
+    unsigned stringVoices = 0;
+    bool stringChorus = false, stringCancelLower = false;
+    float stringSustain = 0.4f, stringAnimation = 0.5f, stringVolume = 0.7f, stringBalance = 0.5f;
+    float stringBass = 0.5f, stringTreble = 0.5f;
     float tuneCents = 0.0f;
     float master = 0.7f;
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
@@ -211,6 +218,7 @@ public:
         cPedAtk    = tauCoef (0.004, sr);
         cPedRel    = tauCoef (0.025, sr);
         brass.prepare (sr);
+        strings.prepare (sr);
         chorus.prepare (sr);
         for (int k = 0; k < kNumKeys; ++k) brassTone[k] = mapFootage (k, F8).tone; // the 1st divider: the key's 8'
         updateSustainCoefs();
@@ -239,7 +247,7 @@ public:
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
-        brass.reset(); upperCancelGain = 1.0f; chorus.reset();
+        brass.reset(); upperCancelGain = 1.0f; chorus.reset(); strings.reset(); lowerCancelGain = 1.0f;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
         lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
@@ -266,6 +274,8 @@ public:
         ownTube.setDriveDb (s.driveDb);
         brass.set (s.brassVoices, s.brassTremSpeed, s.brassTremDepth, s.brassVolume);
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
+        strings.set (s.stringVoices, s.stringChorus, s.stringSustain, s.stringAnimation, s.stringVolume,
+                     s.stringBalance, s.stringBass, s.stringTreble);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -388,6 +398,9 @@ public:
         }
         // Cancel Upper Manual: the relay works only while a brass preset is on
         const float upperCancelTarget = (settings.brassCancelUpper && settings.brassVoices != 0) ? 0.0f : 1.0f;
+        // Cancel Lower (String Symphonizer): only while a lower string is on
+        const float lowerCancelTarget = (settings.stringCancelLower && (settings.stringVoices & 3u) != 0) ? 0.0f : 1.0f;
+        const bool stringsActive = strings.active();
         // the keys whose state can change this block (outside them every level is 0 and stays 0)
         const KeyRange upperLive = liveKeys ([this] (int k) { return upperHeld[k] || envUpper[k] != 0.0f; });
         const KeyRange lowerLive = liveKeys ([this] (int k) { return lowerHeld[k] || envLower[k] != 0.0f; });
@@ -574,7 +587,15 @@ public:
             const float brassOut = brassActive ? brass.process (upperHeld, gen.sq, brassTone) : 0.0f;
             const bool chorusActive = chorus.active();
             if (chorusActive) chorus.tick();
-            const float lowerOut = chassis[1].process();
+            float lowerOut = chassis[1].process();
+            if (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f)
+            {
+                lowerCancelGain += (lowerCancelTarget - lowerCancelGain) * cSmooth;
+                if (std::fabs (lowerCancelGain - lowerCancelTarget) < 1.0e-6f) lowerCancelGain = lowerCancelTarget;
+                lowerOut *= lowerCancelGain;
+            }
+            float strLower = 0.0f, strUpper = 0.0f;
+            if (stringsActive) strings.process (upperHeld, lowerHeld, lastPitchMul, strLower, strUpper);
 
             // ---------------- pedal
             const float pedalOut = renderPedal (pedSusDecay);
@@ -590,8 +611,8 @@ public:
             // master (the shoe's gain of the sample before); only read here, the sound is untouched
             {
                 const float m = lastExpressionGain * masterGain;
-                meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain + brassOut) * m);
-                meterLower = std::max (meterLower, std::fabs (lowerOut * greatGain) * m);
+                meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain + brassOut + strUpper) * m);
+                meterLower = std::max (meterLower, std::fabs (lowerOut * greatGain + strLower) * m);
             }
             if (lineGreat != nullptr)
             {
@@ -611,9 +632,12 @@ public:
                 // the chorus works on each manual's line (the flute and reed/string channels only)
                 const float swellLine = chorusActive ? chorus.process (upperOut * swellGain, 0) : upperOut * swellGain;
                 const float greatLine = chorusActive ? chorus.process (lowerOut * greatGain, 1) : lowerOut * greatGain;
-                out[n] = line (brassActive ? swellLine + ped + brassOut * kLinePedal : swellLine + ped,
-                               brillianceLP, bassLP, dcHP);
-                lineGreat[n] = line (greatLine + ped, lineBrillianceLP, lineBassLP, lineDcHP);
+                // the strings go with their keyboard's line, at the level the pedal has there
+                float swellIn = brassActive ? swellLine + ped + brassOut * kLinePedal : swellLine + ped;
+                float greatIn = greatLine + ped;
+                if (stringsActive) { swellIn += strUpper * kLinePedal; greatIn += strLower * kLinePedal; }
+                out[n] = line (swellIn, brillianceLP, bassLP, dcHP);
+                lineGreat[n] = line (greatIn, lineBrillianceLP, lineBassLP, lineDcHP);
                 if (linePedal != nullptr)
                     linePedal[n] = line (pedalOut, linePedalBrillianceLP, linePedalBassLP, linePedalDcHP);
                 continue;
@@ -629,7 +653,11 @@ public:
             x -= manualCouplingLP.lp (x) * kManualCouplingCut;
             x = tube.manuals (x);
             // the brass comes in with the pedal, at the main mixing pre-amps (GAK25H Schematic 11)
-            x += tube.pedal (brassActive ? pedalOut + brassOut : pedalOut);
+            // the strings likewise (the Freeman's output goes into an amplifier's input, not the manuals')
+            float extra = pedalOut;
+            if (brassActive) extra += brassOut;
+            if (stringsActive) extra += strLower + strUpper;
+            x += tube.pedal (extra);
 
             expression += (expressionTarget - expression) * cSlow;
             const float eGain = expressionGain();
@@ -669,6 +697,7 @@ public:
     // --------------------------------------------------------------- test hooks
     float firingLevel (int key) const { return point[key].amp; }
     bool brassActive() const noexcept { return brass.active(); }   // tests: the brass still working
+    bool stringsActive() const noexcept { return strings.active(); }
     // keys of the two manuals whose direct keying envelope is not at rest (exactly 0), plus the pedal's
     int envelopesAwake() const noexcept
     {
@@ -1274,6 +1303,8 @@ private:
     bool harpSwitch = false;     // Golden Harp footswitch held
     BrassSymphonizer brass;
     MultiChannelChorus chorus;
+    StringSymphonizer strings;
+    float lowerCancelGain = 1.0f; // Cancel Lower (String Symphonizer), smoothed
     int brassTone[kNumKeys] {};  // the 8' tone of each upper key (the brass keyers' source)
     float upperCancelGain = 1.0f; // Cancel Upper Manual (Brass Symphonizer), smoothed
     double harpTime = 0.0;       // since it was pressed

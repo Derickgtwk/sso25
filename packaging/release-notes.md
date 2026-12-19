@@ -64,6 +64,18 @@ fixes. Projects and presets saved with earlier versions open with the settings t
   Leslie on Fast. Off, nothing changes. A **CHORUS SPEED** lever (an addition: the GAK has none) at the
   right end of the brass plate sets its pace; the middle is the GAK's own.
 
+## New: String Symphonizer
+
+- **A String Symphonizer row** on the plate, above the brass, laid out like the Lowrey "Brass and String
+  Symphonizer" panel. Its sound comes from the service manual of the Freeman String Symphonizer: three
+  tone generators per note (a steady top-octave one and two animated channels, moved by six slow
+  oscillators), bright filtered square waves, a soft attack and a bridged-T voicing.
+- **Lit buttons:** Viola on the Great, Violin (an octave up) on the Great, Viola on the Swell, Chorus
+  (the Freeman's Ensemble: all three generators instead of one), Cancel Lower (only the strings on the
+  Great while a lower string is on) and Cancel Preset.
+- **Levers:** Bass, Treble, Sustain Length, String Volume, Animation and Balance (lower against
+  upper strings). In Line mode the strings go out with their manual. Off, nothing changes.
+
 ## New: Glide Depth (Half / Whole)
 
 - **A Glide Depth rocker** in the GLIDE group: Half is the stock Lowrey glide (a half step down);

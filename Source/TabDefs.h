@@ -116,6 +116,20 @@ inline constexpr const char* kParamBrassSpeed  = "brass_trem_speed";
 inline constexpr const char* kParamBrassDepth  = "brass_trem_depth";
 inline constexpr const char* kParamBrassVolume = "brass_volume";
 inline constexpr const char* kBrassVoiceNames[] = { "Off", "Flugel Horn", "Cornet", "Krumet Horn", "Post Horn" };
+// String Symphonizer (owner, 2026-12-19), from the Freeman String Symphonizer (see StringSymphonizer.h), on
+// a plate above the brass one as on the Lowrey "Brass and String Symphonizer": lit buttons Cancel Lower,
+// Chorus, Viola (lower), Violin (lower), Viola (upper), Cancel Preset; levers Bass, Treble, Sustain Length,
+// String Volume, Animation, Keyboard Balance. All in a registration; after every other one.
+inline constexpr const char* kParamStringVoiceIds[3] = { "str_viola_lower", "str_violin_lower", "str_viola_upper" };
+inline constexpr const char* kStringVoiceNames[3] = { "Viola (lower)", "Violin (lower)", "Viola (upper)" };
+inline constexpr const char* kParamStringChorus   = "str_chorus";
+inline constexpr const char* kParamStringCancel   = "str_cancel_lower";
+inline constexpr const char* kParamStringSustain  = "str_sustain";
+inline constexpr const char* kParamStringAnim     = "str_animation";
+inline constexpr const char* kParamStringVolume   = "str_volume";
+inline constexpr const char* kParamStringBalance  = "str_balance";
+inline constexpr const char* kParamStringBass     = "str_bass";
+inline constexpr const char* kParamStringTreble   = "str_treble";
 
 // ---------------------------------------------------------------- Great (lower manual), 14 tabs
 // The first one, Accomp 8', is a three-state choice (Off / Soft / Med.); the rest are on/off.

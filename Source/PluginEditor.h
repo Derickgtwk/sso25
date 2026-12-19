@@ -335,6 +335,13 @@ private:
     Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader, chorusSpeedFader;
     yup::Rectangle<float> brassWindows[3];   // the black windows cut in the brass plate
     Painter brassGlow;
+    // String Symphonizer row of the plate (above the brass row, as on the Lowrey "Brass and String
+    // Symphonizer"): Cancel Lower, Chorus, Viola (lower), Violin (lower), Viola (upper), Cancel Preset
+    Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
+                         { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader;
+    yup::Rectangle<float> stringBand;
+    Painter strGlow;
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;

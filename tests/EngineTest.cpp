@@ -380,6 +380,39 @@ int main (int argc, char** argv)
         }
     }
 
+    // ------------------------------------------------ String Symphonizer (Freeman CSS, 2026-12-19)
+    {
+        auto rms = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };
+        auto play = [&] (unsigned voices, bool chorus, bool cancel, int greatVoice, int division, double* tailRms = nullptr, bool* stillActive = nullptr)
+        {
+            Engine e; e.prepare (SR); Settings s; s.stringVoices = voices; s.stringChorus = chorus; s.stringCancelLower = cancel; s.stringSustain = 0.0f;
+            if (greatVoice >= 0) s.voice[greatVoice] = 1.0f;
+            e.setSettings (s);
+            e.noteOn (division, 24);
+            std::vector<float> x ((size_t) (SR * 0.6)); e.render (x.data(), (int) x.size());
+            e.noteOff (division, 24);
+            std::vector<float> t ((size_t) (SR * 1.0)); e.render (t.data(), (int) t.size());
+            if (tailRms != nullptr) *tailRms = rms (t, t.size() - (size_t) (SR * 0.1));
+            if (stillActive != nullptr) *stillActive = e.stringsActive();
+            return rms (x, (size_t) (SR * 0.3));
+        };
+        CHECK (play (0, true, false, -1, Engine::kLower) == 0.0, "Strings: no string lit, no sound from the string keyers");
+        double tail = 1.0; bool active = true;
+        const double violaL = play (1u, false, false, -1, Engine::kLower, &tail, &active);
+        const double violinL = play (2u, false, false, -1, Engine::kLower);
+        const double violaU = play (4u, false, false, -1, Engine::kUpper);
+        const double ens = play (4u, true, false, -1, Engine::kUpper);
+        std::printf ("info: Strings C4 RMS: Viola lower %.1f dB, Violin lower %.1f, Viola upper %.1f, with Chorus %.1f\n",
+                     20 * std::log10 (violaL), 20 * std::log10 (violinL), 20 * std::log10 (violaU), 20 * std::log10 (ens));
+        CHECK (violaL > 1e-3 && violinL > 1e-3 && violaU > 1e-3 && ens > 1e-3, "Strings: every string sounds on its keyboard");
+        CHECK (play (4u, false, false, -1, Engine::kLower) == 0.0, "Strings: the upper Viola does not sound on the lower keys");
+        CHECK (tail < 1e-6 && active, "Strings: a released key fades out to nothing (the string stays lit)");
+        const double greatAlone = play (0, false, false, kVoiceGreatBase + 1, Engine::kLower);
+        const double cancelled = play (1u, false, true, kVoiceGreatBase + 1, Engine::kLower);
+        CHECK (greatAlone > 1e-3 && std::abs (cancelled - violaL) < violaL * 0.02, "Strings: Cancel Lower leaves only the strings");
+        CHECK (play (0, false, true, kVoiceGreatBase + 1, Engine::kLower) == greatAlone, "Strings: Cancel Lower does nothing without a lower string lit");
+    }
+
     // ------------------------------------------------ Brass combinations and Multi-Channel Chorus (GAK25H, 2026-12-19)
     {
         auto level = [] (unsigned brass, bool chorus, double& swingDb)
