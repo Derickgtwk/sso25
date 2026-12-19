@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release (e.g. 1.0.0). Leave blank to just build.'
+        description: 'Version to release (e.g. 1.0.0 or 0.8.4.9). Leave blank to just build.'
         required: false
         default: ''
 
@@ -133,7 +133,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then ver="${GITHUB_REF_NAME#v}"
           elif [[ -n "$INPUT_VERSION" ]]; then ver="${INPUT_VERSION#v}"
           else ver="dev-${GITHUB_SHA::7}"; fi
-          [[ "$ver" =~ ^([0-9]+\.[0-9]+\.[0-9]+|dev-[0-9a-f]+)$ ]] || { echo "invalid version: $ver"; exit 1; }
+          [[ "$ver" =~ ^([0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?|dev-[0-9a-f]+)$ ]] || { echo "invalid version: $ver"; exit 1; }
           find build -path build/_deps -prune -o -name 'SSO-25*' -print | grep -v '/_deps/' | sort
           # the first match outside _deps and outside another bundle (a .vst3 has SSO-25.* inside)
           pick() { find build -path build/_deps -prune -o "$@" -print | { grep -v -E '/_deps/|\.(vst3|clap|component|app)/' || true; } | head -1; }
@@ -349,7 +349,7 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then tag="$GITHUB_REF_NAME"; else tag="v${INPUT_VERSION#v}"; fi
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "invalid version: $tag"; exit 1; }
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "invalid version: $tag"; exit 1; }
           ls -l dist
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$tag" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber

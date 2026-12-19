@@ -16,7 +16,7 @@ if (NOT CMAKE_TOOLCHAIN_FILE)
 endif()
 
 set (target_name sso25)
-set (target_version "0.8.9")
+set (target_version "0.8.4.9")   # four parts are fine; the AU number: cmake/sso25_au_version.cmake
 project (${target_name} VERSION ${target_version})
 if (APPLE)
     enable_language (OBJC OBJCXX)   # YUP's Apple sources are Objective-C++
@@ -118,6 +118,10 @@ yup_audio_plugin (
         yup::yup_gui_dialogs
         yup::yup_gui_theme
         yup::yup_audio_processors)
+if (APPLE AND NOT EMSCRIPTEN AND NOT IOS)
+    include (cmake/sso25_au_version.cmake)
+    sso25_fix_au_version ("${CMAKE_CURRENT_BINARY_DIR}/${target_name}_au_plugin.plist" "${target_version}")
+endif()
 sso25_patch_sdl()   # SDL exists from here on (cmake/sso25_host_fixes.cmake)
 sso25_patch_sdl_graphics()   # (cmake/sso25_linux_graphics.cmake)
 
