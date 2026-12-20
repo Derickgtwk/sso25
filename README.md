@@ -192,10 +192,9 @@ The **STEREO** rockers next to it are the organ's two amplifiers, Main and Lesli
 **Great** (the Lincolnwood's) send each manual to the Main, the Leslie or Both; **Tibia** and
 **Reeds** (from the Lowrey GAK25H) do the same for the flutes and for the reeds, strings and
 diapasons. On INTERNAL the Leslie amplifier plays the rotor and the Main the stationary speakers; on
-EXTERNAL the Main comes out on the left and the Leslie on the right (LINE has no amplifiers, so they
-do nothing there). **Main Chorus Reverb**
-(no reverb in it) swaps them on INTERNAL with the Leslie at Slow or Stop. All at Leslie (the default):
-one amplifier, as before.
+EXTERNAL each rocker pans: Main on the left, Both in the middle, Leslie on the right (LINE has no
+amplifiers, so they do nothing there). All in the middle (Both, the default): the two amplifiers hear
+the same, as before.
 
 In a DAW SSO-25 has three stereo outputs: **Main / Swell**, **Great (Line)** and **Pedal (Line)**.
 On INTERNAL and EXTERNAL everything comes out of Main and the other two are silent. On LINE, Main

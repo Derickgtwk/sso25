@@ -196,12 +196,11 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamWowHigh, "Wow Wow Range", { "Low", "High" }, 0), "Brass Symphonizer");
     add (plain (kParamWowAttack, "Wow Wow Attack", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
     add (plain (kParamWowDecay, "Wow Wow Decay", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
-    // the two amplifiers (stereo), added 2026-12-20 after every older parameter: Leslie by default
-    add (choice (kParamStereoSwell, "Main/Leslie Swell", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
-    add (choice (kParamStereoGreat, "Main/Leslie Great", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
-    add (choice (kParamStereoTibia, "Tibia Main/Leslie", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
-    add (choice (kParamStereoReed, "Reed/String Main/Leslie", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
-    add (choice (kParamMainChorus, "Main Chorus Reverb", { "Off", "On" }, 0), "Leslie");
+    // the two amplifiers (stereo), added 2026-12-20 after every older parameter: Both by default (the neutral)
+    add (choice (kParamStereoSwell, "Main/Leslie Swell", { "Main", "Both", "Leslie" }, kStereoBoth), "Leslie");
+    add (choice (kParamStereoGreat, "Main/Leslie Great", { "Main", "Both", "Leslie" }, kStereoBoth), "Leslie");
+    add (choice (kParamStereoTibia, "Tibia Main/Leslie", { "Main", "Both", "Leslie" }, kStereoBoth), "Leslie");
+    add (choice (kParamStereoReed, "Reed/String Main/Leslie", { "Main", "Both", "Leslie" }, kStereoBoth), "Leslie");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -273,7 +272,6 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.wowAttack = P (kParamWowAttack);   ap.wowDecay = P (kParamWowDecay);
     ap.stereo[0] = P (kParamStereoSwell); ap.stereo[1] = P (kParamStereoGreat);
     ap.stereo[2] = P (kParamStereoTibia); ap.stereo[3] = P (kParamStereoReed);
-    ap.mainChorus = P (kParamMainChorus);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -599,7 +597,6 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     const int mode = leslieMode();
     const bool line = mode == kLeslieLine;
     leslie.setInternal (mode == kLeslieInternal);
-    leslie.setMainChorus (on (ap.mainChorus));
     leslie.setSpeed (leslieSpeed());
     leslie.setSpeakerVoicing (leslieSpeaker.load());   // new coefficients only when it changed
 
@@ -744,7 +741,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : { kParamStringChorus, kParamStringCancel, kParamStringSustain, kParamStringAnim, kParamStringVolume,
                           kParamStringBalance, kParamStringBass, kParamStringTreble }) a.add (id);
         for (auto* id : { kParamWowOn, kParamWowFull, kParamWowHigh, kParamWowAttack, kParamWowDecay }) a.add (id);
-        for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed, kParamMainChorus }) a.add (id);
+        for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed }) a.add (id);
         return a;
     }();
     return ids;

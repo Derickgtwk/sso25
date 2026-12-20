@@ -588,8 +588,17 @@ int main (int argc, char** argv)
         const int L = Settings::kAmpLeslie, M = Settings::kAmpMain, Bo = Settings::kAmpBoth;
         std::vector<float> a0, b0, a1, b1;
         bool ran = false;
-        run (L, L, L, L, a0, b0, ran);
-        CHECK (! ran && a0 == b0, "Two amplifiers: every rocker at Leslie, the Main amplifier stays idle (one amplifier, as before)");
+        run (Bo, Bo, Bo, Bo, a0, b0, ran);
+        CHECK (! ran && a0 == b0, "Two amplifiers: every rocker at Both (the neutral), the Main amplifier stays idle (one amplifier, as before)");
+        {
+            // outside the built-in Leslie, every rocker at Leslie is strict: the Leslie side as it was, the Main side silent
+            std::vector<float> aL, bL;
+            bool ranL = false;
+            run (L, L, L, L, aL, bL, ranL);
+            { double md = 0; for (size_t i = (size_t) (SR * 0.5); i < aL.size(); ++i) md = std::max (md, (double) std::fabs (aL[i] - a0[i]));
+              std::printf ("info: all Leslie outside: ran %d, Leslie-side max diff %.3g, Main side rms %.3g\n", (int) ranL, md, rmsOf (bL)); }
+            CHECK (ranL && aL == a0 && rmsOf (bL) < 1.0e-6, "Two amplifiers: every rocker at Leslie, outside the Leslie: the Leslie side as in the neutral, the Main side silent");
+        }
         // the Swell on the Main, the Great on the Leslie
         std::vector<float> aG, bG, aS, bS;
         run (M, L, L, L, aS, bS, ran);
@@ -623,12 +632,11 @@ int main (int argc, char** argv)
         bool fin = true; for (auto* v : { &aS, &bS, &aG, &bG, &a1, &b1, &aB, &bB }) for (float x : *v) fin = fin && std::isfinite (x);
         CHECK (fin, "Two amplifiers: every output finite");
     }
-    // the built-in Leslie with the Main amplifier: its stationary speakers, Main Chorus Reverb
+    // the built-in Leslie with the Main amplifier: its stationary speakers
     {
-        auto play = [] (bool withMain, bool mainChorus, double& l, double& r)
+        auto play = [] (bool withMain, double& l, double& r)
         {
             leslie::LeslieEngine les; les.setInternal (true); les.setSpeed (leslie::LeslieEngine::Slow); les.prepare (SR);
-            les.setMainChorus (mainChorus);
             const int n = (int) SR, blk = 256;
             std::vector<float> a (blk), b (blk), L (blk), R (blk);
             double sl = 0, sr2 = 0; int cnt = 0; double ph = 0;
@@ -640,13 +648,11 @@ int main (int argc, char** argv)
             }
             l = std::sqrt (sl / cnt); r = std::sqrt (sr2 / cnt);
         };
-        double l0, r0, l1, r1, l2, r2;
-        play (false, false, l0, r0);
-        play (true, false, l1, r1);
-        play (true, true, l2, r2);
-        std::printf ("info: Internal, Main amplifier alone (440 Hz): none %.2g, stationary %.1f dB, Main Chorus Reverb %.1f dB\n", l0, 20 * std::log10 (l1), 20 * std::log10 (l2));
+        double l0, r0, l1, r1;
+        play (false, l0, r0);
+        play (true, l1, r1);
+        std::printf ("info: Internal, Main amplifier alone (440 Hz): none %.2g, stationary %.1f dB\n", l0, 20 * std::log10 (l1));
         CHECK (l0 == 0.0 && l1 > 0.05 && std::abs (l1 - r1) < 1e-6 * l1, "Built-in Leslie: the Main amplifier plays the stationary speakers, in the middle");
-        CHECK (l2 > 0.02 && std::abs (l2 - r2) > 1e-4, "Built-in Leslie: Main Chorus Reverb sends the Main amplifier to the turning Leslie");
     }
 
     // ------------------------------------------------ Glide (Dwg. 6)
