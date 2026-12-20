@@ -201,7 +201,6 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamStereoGreat, "Main/Leslie Great", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
     add (choice (kParamStereoTibia, "Tibia Main/Leslie", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
     add (choice (kParamStereoReed, "Reed/String Main/Leslie", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
-    add (choice (kParamMainChorus, "Main Chorus Reverb", { "Off", "On" }, 0), "Leslie");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -273,7 +272,6 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.wowAttack = P (kParamWowAttack);   ap.wowDecay = P (kParamWowDecay);
     ap.stereo[0] = P (kParamStereoSwell); ap.stereo[1] = P (kParamStereoGreat);
     ap.stereo[2] = P (kParamStereoTibia); ap.stereo[3] = P (kParamStereoReed);
-    ap.mainChorus = P (kParamMainChorus);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -599,7 +597,6 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     const int mode = leslieMode();
     const bool line = mode == kLeslieLine;
     leslie.setInternal (mode == kLeslieInternal);
-    leslie.setMainChorus (on (ap.mainChorus));
     leslie.setSpeed (leslieSpeed());
     leslie.setSpeakerVoicing (leslieSpeaker.load());   // new coefficients only when it changed
 
@@ -744,7 +741,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : { kParamStringChorus, kParamStringCancel, kParamStringSustain, kParamStringAnim, kParamStringVolume,
                           kParamStringBalance, kParamStringBass, kParamStringTreble }) a.add (id);
         for (auto* id : { kParamWowOn, kParamWowFull, kParamWowHigh, kParamWowAttack, kParamWowDecay }) a.add (id);
-        for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed, kParamMainChorus }) a.add (id);
+        for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed }) a.add (id);
         return a;
     }();
     return ids;

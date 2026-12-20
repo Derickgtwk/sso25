@@ -2562,9 +2562,6 @@ void LowreyAudioProcessorEditor::buildTabs()
                           "of The Band had on his Lowreys (a whole tone down).";
             else if (id == kParamWowHigh)
                 t->hint = "Wow Wow range (Lowrey GAK25H): Low sweeps up to about 2.6 kHz, High higher and brighter.";
-            else if (id == kParamMainChorus)
-                t->hint = "Main Chorus Reverb (Lowrey Lincolnwood; no reverb in it): with the Leslie at Slow or Stop, the Main "
-                          "amplifier plays the turning Leslie and the Leslie amplifier the stationary speakers. Leslie Internal only.";
             else if (id == kParamChorus)
                 t->hint = "Multi-Channel Chorus (as on the Lowrey GAK25H, not on the Festival): two lamp-driven phasers on the "
                           "manuals, swinging at random against each other, as from the GAK's two speakers. Stronger with the "
@@ -2658,11 +2655,10 @@ void LowreyAudioProcessorEditor::buildTabs()
                         comboGroup ("AOC - CHORUS", { addCombo (kComboAoc), add (kChorusTab, true, false, false) }) };
     controls.silk = "CONTROLS";
     // the two amplifiers (stereo, 2026-12-20): Lincolnwood Main/Leslie Swell and Great, GAK Tibia and
-    // Reed/String (Both = Add Main to Leslie), and the Lincolnwood's Main Chorus Reverb
+    // Reed/String (Both = Add Main to Leslie)
     controls.groups = { group ("LESLIE", kLeslieTabs, 0, kNumLeslieTabs, true, false, false),
                         comboGroup ("STEREO", { addCombo (kComboStereoSwell), addCombo (kComboStereoGreat),
-                                                                addCombo (kComboStereoTibia), addCombo (kComboStereoReed),
-                                                                add (kMainChorusTab, true, false, false) }),
+                                                                addCombo (kComboStereoTibia), addCombo (kComboStereoReed) }),
                         comboGroup ("SWELL TO GREAT - TREM - CANCEL", { addCombo (kComboS2g), add (kRockerTabs[9], true, false, false),
                                                                          add (kRockerTabs[10], true, false, false) }),
                         group ("VOLUME - TONE", kRockerTabs, 11, kFirstPedalRocker, true, false, false),
@@ -2676,7 +2672,7 @@ void LowreyAudioProcessorEditor::buildTabs()
     for (auto& t : tabs)
     {
         const yup::String id = t->paramID;
-        if (id == kParamStereoSwell || id == kParamStereoGreat || id == kParamStereoTibia || id == kParamStereoReed || id == kParamMainChorus)
+        if (id == kParamStereoSwell || id == kParamStereoGreat || id == kParamStereoTibia || id == kParamStereoReed)
         {
             t->isDisabled = [this] { return (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine; };
             t->hint += " Does nothing on LINE (no amplifiers there).";
@@ -3065,7 +3061,7 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         if (isOn (kParamGlideWhole)) on.add ("Glide Whole");
         if (isOn (kParamChorus)) on.add ("Chorus");
         {
-            // the stereo rockers away from Leslie, and Main Chorus Reverb
+            // the stereo rockers away from Leslie
             static const char* who[4] = { "Swell", "Great", "Tibia", "Reeds" };
             const char* ids[4] = { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed };
             for (int i = 0; i < 4; ++i)
@@ -3074,7 +3070,6 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
                 if (v == kStereoMain) on.add (yup::String (who[i]) + " Main");
                 else if (v == kStereoBoth) on.add (yup::String (who[i]) + " Both");
             }
-            if (isOn (kParamMainChorus)) on.add ("Main Chorus");
         }
         if (isOn (kParamWowOn)) on.add (yup::String (isOn (kParamWowFull) ? "Wow Full" : "Wow") + (isOn (kParamWowHigh) ? " High" : ""));
         static const char* lv[] = { "Ped Soft", "Ped Med.", "Ped Full" };

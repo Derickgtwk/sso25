@@ -100,10 +100,8 @@ stereo features". Until now everything went through one. A new **STEREO** group 
   amplifier the stationary 12" and 8" speakers, in the middle. At External the Main comes out on the
   left and the Leslie on the right, like the GAK25H's stereo headphone jack. Line has no amplifiers:
   the rockers do nothing there.
-- **Main Chorus Reverb** (the Lincolnwood's; there is no reverb in it): with the Leslie at Slow or
-  Stop, the Main amplifier plays the turning Leslie and the Leslie amplifier the stationary speakers.
 - **On LINE** (no amplifiers, no Leslie) the controls that do nothing there are drawn faded, as the
-  Drive fader already was: the four STEREO rockers and Main Chorus Reverb, and in the right-click menu
+  Drive fader already was: the four STEREO rockers, and in the right-click menu
   the amp oversampling, the tubes and the Leslie speaker.
 - Every rocker at Leslie (the default, and every project and preset saved before) sounds exactly as
   before. Each amplifier has its own pre-amp and 7591 power stage, both set by the Drive.

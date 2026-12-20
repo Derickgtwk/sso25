@@ -124,7 +124,6 @@ public:
         std::fill (wooferLine.begin(), wooferLine.end(), 0.0f);
         speakers.reset();
         stationary.reset();
-        swap = 0.0f;
         for (auto& m : dir) for (auto& z : m) z = 0.0f;
         pos = 0;
         angle = 0.0;
@@ -135,9 +134,6 @@ public:
     }
 
     void setInternal (bool on) noexcept { internal = on; }
-    // Main Chorus Reverb (Lincolnwood, pp. 321-322): with the Leslie Trem not at Fast, the Main
-    // signal goes to the 12" and the slow-turning Leslie, the Leslie signal to the stationary 12" + 8"
-    void setMainChorus (bool on) noexcept { mainChorus = on; }
     void setSpeed (int s) noexcept      { speed = s == Fast ? Fast : (s == Stop ? Stop : Slow); }
     void setFast (bool on) noexcept     { setSpeed (on ? Fast : Slow); }
     void setSpeakerVoicing (int v) noexcept { speakers.setVoicing (v); }   // Speakers::Festival / Lucy
@@ -150,12 +146,11 @@ public:
 
     // The two amplifiers (2026-12-20): 'leslieAmp' and, when mainAmp is given, 'mainAmp'. Internal:
     // the Leslie amplifier plays the built-in Leslie and the Main amplifier the stationary speakers
-    // (centred), or the other way round with Main Chorus Reverb. External: Main left, Leslie right
+    // (centred). External: Main left, Leslie right
     // (as the GAK's stereo headphone jack); without mainAmp both sides are the Leslie amplifier.
     void process (const float* leslieAmp, const float* mainAmp, float* left, float* right, int n) noexcept
     {
         const float target = internal ? 1.0f : 0.0f;
-        const float swapTarget = internal && mainChorus && speed != Fast ? 1.0f : 0.0f;
         // near field (as setBfree's whirl and Smith et al. DAFx-02 lay it out): the real distance from
         // the turning window to each microphone (or its image behind a wall), not the far-field
         // cosine. The window passing close to the grille is louder (1/distance) and sharper than it
@@ -173,14 +168,8 @@ public:
             const float xa = leslieAmp[i];
             const float xb = mainAmp != nullptr ? mainAmp[i] : 0.0f;
             const float dryL = mainAmp != nullptr ? xb : xa, dryR = xa;
-            // which amplifier the rotor plays, and which the stationary speakers
-            if (swap != swapTarget)
-            {
-                swap += (swapTarget - swap) * cMix;
-                if (std::abs (swapTarget - swap) < 1.0e-5f) swap = swapTarget;
-            }
-            const float x = swap == 0.0f ? xa : xa + swap * (xb - xa);
-            const float statIn = swap == 0.0f ? xb : xb + swap * (xa - xb);
+            // the Leslie amplifier plays the rotor, the Main amplifier the stationary speakers
+            const float x = xa, statIn = xb;
             if (--driftCount <= 0) { driftCount = driftEvery; driftTarget = kDrift * (2.0 * random() - 1.0); }
             drift += (driftTarget - drift) * cDrift;
             if (stop && ! parking && speedHz <= kSlowHz)
@@ -291,8 +280,6 @@ private:
     double sr = 48000.0;
     Speakers speakers;
     StationarySpeakers stationary;   // the Main amplifier's (Internal)
-    float swap = 0.0f;               // Main Chorus Reverb: 0 = Leslie amplifier on the rotor, 1 = Main
-    bool mainChorus = false;
     std::vector<float> rotorLine, wooferLine;
     int size = 1, pos = 0;
     float dir[2][kNumPaths] {};
