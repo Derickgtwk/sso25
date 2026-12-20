@@ -93,6 +93,16 @@ public:
         return -1;
     }
 
+    // The settings of another amp (Drive target, oversampling, tubes), not its state: the second
+    // amp of the stereo chorus follows the first with this (nothing is allocated).
+    void followSettings (const TubeAmp& o) noexcept
+    {
+        driveTarget = o.driveTarget;
+        if (oversampling != o.oversampling) setOversampling (o.oversampling);
+        if (preTube != o.preTube) setPreampTube (o.preTube);
+        if (powerTube != o.powerTube) setPowerTube (o.powerTube);
+    }
+
     inline float manuals (float x) noexcept
     {
         drive += (driveTarget - drive) * cSlow;

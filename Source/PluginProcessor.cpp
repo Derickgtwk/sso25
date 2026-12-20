@@ -312,7 +312,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     // lines computed for such a rate read outside their memory and crashed the DAW.
     if (! (spec.sampleRate >= kMinSampleRate && spec.sampleRate <= kMaxSampleRate))
     {
-        mono.clear(); left.clear(); right.clear(); lineGreat.clear(); linePedal.clear();
+        mono.clear(); monoR.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear();
         return;
     }
     engine.prepare (spec.sampleRate);
@@ -326,7 +326,9 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     mono.assign ((size_t) yup::jlimit (64, kMaxChunk, spec.maxBlockSize), 0.0f);
     left.assign (mono.size(), 0.0f);
     right.assign (mono.size(), 0.0f);
+    monoR.assign (mono.size(), 0.0f);
     lineGreat.assign (mono.size(), 0.0f);
+    lineGreatR.assign (mono.size(), 0.0f);
     linePedal.assign (mono.size(), 0.0f);
     leslie.setInternal (leslieMode() == kLeslieInternal);
     leslie.setSpeed (leslieSpeed());
@@ -363,6 +365,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusOn = on (ap.chorus);
     s.chorusSpeed = val (ap.chorusSpeed);
     s.chorusFast = (int) std::lround (val (ap.leslieTrem)) == kLeslieFast;
+    s.chorusStereo = leslieMode() != kLeslieInternal;   // stereo where no built-in rotor takes it in mono
     s.brassCancelUpper = on (ap.brassCancel);
     s.brassTremSpeed = val (ap.brassSpeed);
     s.brassTremDepth = val (ap.brassDepth);
@@ -629,9 +632,11 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
             const int n = yup::jmin (end - pos, (int) mono.size());
             if (! line)
             {
-                engine.render (mono.data(), n, tube);   // the organ, with the tube stages at their places
+                // the organ, with the tube stages at their places (monoR: the right channel, which only
+                // the stereo chorus makes differ)
+                engine.render (mono.data(), n, tube, nullptr, nullptr, monoR.data());
                 // the built-in rotating speaker (Leslie Int.); on External it passes the organ through
-                leslie.process (mono.data(), left.data(), right.data(), n);
+                leslie.process (mono.data(), left.data(), right.data(), n, monoR.data());
                 if (haveBuses)
                 {
                     writeBus (mainBus, pos, left.data(), right.data(), n);
@@ -650,19 +655,25 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
                 // is then taken apart and added once, not at -3 dB on both manual lines, which
                 // summed would make it 3 dB louder than outside Line)
                 const bool pedalApart = pedalOut || ! greatOut;
-                engine.render (mono.data(), n, tube, lineGreat.data(), pedalApart ? linePedal.data() : nullptr);
+                engine.render (mono.data(), n, tube, lineGreat.data(), pedalApart ? linePedal.data() : nullptr,
+                               monoR.data(), lineGreatR.data());
                 if (pedalOut) writeBus (pedalBus, pos, linePedal.data(), linePedal.data(), n);
                 else          writeBus (pedalBus, pos, nullptr, nullptr, n);
-                if (greatOut) writeBus (greatBus, pos, lineGreat.data(), lineGreat.data(), n);
+                if (greatOut) writeBus (greatBus, pos, lineGreat.data(), lineGreatR.data(), n);
                 else
                 {
                     writeBus (greatBus, pos, nullptr, nullptr, n);
-                    for (int i = 0; i < n; ++i) mono[(size_t) i] += lineGreat[(size_t) i] + (pedalOut ? 0.0f : linePedal[(size_t) i]);
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float ped = pedalOut ? 0.0f : linePedal[(size_t) i];
+                        mono[(size_t) i] += lineGreat[(size_t) i] + ped;
+                        monoR[(size_t) i] += lineGreatR[(size_t) i] + ped;
+                    }
                 }
-                if (haveBuses) writeBus (mainBus, pos, mono.data(), mono.data(), n);
+                if (haveBuses) writeBus (mainBus, pos, mono.data(), monoR.data(), n);
                 else
                     for (int c = 0; c < buffer.getNumChannels(); ++c)
-                        buffer.copyFrom (c, pos, mono.data(), n);
+                        buffer.copyFrom (c, pos, (c % 2) == 0 ? mono.data() : monoR.data(), n);
             }
             pos += n;
         }

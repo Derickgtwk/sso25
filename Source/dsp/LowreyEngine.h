@@ -123,6 +123,10 @@ struct Settings
     // Leslie Trem at Fast (its tabswitch shorts one section of the chorus filter)
     bool chorusOn = false, chorusFast = false;
     float chorusSpeed = 0.5f;            // 0.5 = the circuit's own speed
+    // the chorus in stereo (owner, 2026-12-20): Main phaser left, Leslie phaser right, as the GAK's
+    // two amplifiers have them; asked for outside the built-in Leslie (External, Line), whose rotor
+    // keeps the mono sum. Only acts while the chorus sounds and render() is given right channels.
+    bool chorusStereo = false;
     // String Symphonizer (from the Freeman String Symphonizer, see StringSymphonizer.h): bit 0 Viola
     // (lower), bit 1 Violin (lower), bit 2 Viola (upper); Chorus = the Freeman's Ensemble
     unsigned stringVoices = 0;
@@ -225,6 +229,8 @@ public:
             sym.prepare (sr, brassTone);
         }
         chorus.prepare (sr);
+        cWidth = (float) timeCoef (0.020, sr);
+        stereoTailLen = (int) (2.0 * sr);
         updateSustainCoefs();
         reset();
     }
@@ -252,6 +258,7 @@ public:
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
         sym.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
+        width = 0.0f; stereoTail = 0;
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
         lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
@@ -370,9 +377,19 @@ public:
     // With linePedal too (owner, 2026-12-10: "an individual output" for the pedal) the pedal leaves
     // both manual lines and comes out alone on linePedal, at full level (as it sits in the whole
     // organ), through the same Brilliance / shoe / master chain with filters of its own.
-    void render (float* out, int numSamples, tube::TubeAmp& tube, float* lineGreat = nullptr, float* linePedal = nullptr)
+    //
+    // Stereo (owner, 2026-12-20): with outR (and lineGreatR in Line) the right channels are written
+    // too. They equal the left ones, bit for bit, except while the Multi-Channel Chorus sounds with
+    // settings.chorusStereo: then everything after the chorus (pre-amp, Brilliance, shoe, power amp,
+    // or the line chain) runs twice, the left on the Main phaser, the right on the Leslie phaser,
+    // like the GAK's two amplifiers. The second chain starts as a copy of the first and runs on
+    // for 2 s after the chorus has faded, so the two meet again before it stops.
+    void render (float* out, int numSamples, tube::TubeAmp& tube, float* lineGreat = nullptr, float* linePedal = nullptr,
+                 float* outR = nullptr, float* lineGreatR = nullptr)
     {
         if (firingDirty) updateFiring();
+        const bool stereoOk = outR != nullptr && (lineGreat == nullptr || lineGreatR != nullptr);
+        if (stereoTail > 0) tubeR.followSettings (tube);
 
         const double vibRate = settings.vibFast ? 7.0 : 5.6;
         const float vibDepthCents = settings.vibHeavy ? 20.0f : 9.0f;
@@ -579,6 +596,7 @@ public:
             }
             const bool chorusActive = chorus.active();
             if (chorusActive) chorus.tick();
+            const bool st = stereoOk && stereoStep (chorusActive, tube);
             float lowerOut = chassis[1].process();
             if (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f)
             {
@@ -622,8 +640,17 @@ public:
                 brillianceLP.a = brillianceA;
                 // the brass joins the pedal at the mixing pre-amps: in Line, it goes with the Swell
                 // the chorus works on each manual's line (the flute and reed/string channels only)
-                const float swellLine = chorusActive ? chorus.process (upperOut * swellGain, 0) : upperOut * swellGain;
-                const float greatLine = chorusActive ? chorus.process (lowerOut * greatGain, 1) : lowerOut * greatGain;
+                float swellLine, greatLine, swellLineR = 0.0f, greatLineR = 0.0f;
+                if (st)
+                {
+                    chorus.processPair (upperOut * swellGain, 0, width, swellLine, swellLineR);
+                    chorus.processPair (lowerOut * greatGain, 1, width, greatLine, greatLineR);
+                }
+                else
+                {
+                    swellLine = chorusActive ? chorus.process (upperOut * swellGain, 0) : upperOut * swellGain;
+                    greatLine = chorusActive ? chorus.process (lowerOut * greatGain, 1) : lowerOut * greatGain;
+                }
                 // the strings go with their keyboard's line, at the level the pedal has there
                 float swellIn = brassActive ? swellLine + ped + brassOut * kLinePedal : swellLine + ped;
                 float greatIn = greatLine + ped;
@@ -632,13 +659,25 @@ public:
                 lineGreat[n] = line (greatIn, lineBrillianceLP, lineBassLP, lineDcHP);
                 if (linePedal != nullptr)
                     linePedal[n] = line (pedalOut, linePedalBrillianceLP, linePedalBassLP, linePedalDcHP);
+                if (st)
+                {
+                    float swellInR = brassActive ? swellLineR + ped + brassOut * kLinePedal : swellLineR + ped;
+                    float greatInR = greatLineR + ped;
+                    if (stringsActive) { swellInR += strUpper * kLinePedal; greatInR += strLower * kLinePedal; }
+                    brillianceR.a = brillianceA;
+                    outR[n] = line (swellInR, brillianceR, bassR, dcR);
+                    lineGreatR[n] = line (greatInR, lineBrillianceR, lineBassR, lineDcR);
+                }
+                else if (stereoOk) { outR[n] = out[n]; lineGreatR[n] = lineGreat[n]; }
                 continue;
             }
 
             // the manuals' pre-amp (one stage on their sum; on the organ, one per manual before the
             // volume tabs), with Drive at its grid; the pedal joins after it
             float x = upperOut * swellGain + lowerOut * greatGain;
-            if (chorusActive) x = chorus.process (x, 0);   // Multi-Channel Chorus: on the manuals only
+            float xR = 0.0f;
+            if (st) chorus.processPair (x, 0, width, x, xR);   // stereo: Main left, Leslie right
+            else if (chorusActive) x = chorus.process (x, 0);   // Multi-Channel Chorus: on the manuals only
             // the manuals' coupling into the switching pre-amp (Festival p. 319, DSO Dwg. 7A): .01 into
             // 470K + 22K, and the pre-amp's 680K feedback through .02: a bass shelf, down 0.8 dB at
             // 65 Hz and 2.4 dB at 33 Hz (the pedal comes in straight through its 470K)
@@ -671,8 +710,27 @@ public:
             // power amp: the 7591 push-pull with its feedback; the output comes down by half the Drive
             x = tube.power (x);
             out[n] = x * masterGain;
+
+            if (st)
+            {
+                // the same chain for the right channel, with states of its own (the Leslie amplifier)
+                xR -= manualCouplingR.lp (xR) * kManualCouplingCut;
+                xR = tubeR.manuals (xR);
+                xR += tubeR.pedal (extra);
+                brillianceR.a = lastBrillianceA;
+                const float darkR = brillianceR.lp (xR);
+                xR = darkR + (xR - darkR) * brillianceMix;
+                xR += bassR.lp (xR) * (1.0f - expression) * 1.2f;
+                xR *= eGain;
+                xR = dcR.hp (xR);
+                xR = tubeR.power (xR);
+                outR[n] = xR * masterGain;
+            }
+            else if (stereoOk) outR[n] = out[n];
         }
     }
+
+    bool chorusStereoRunning() const noexcept { return stereoTail > 0; }   // tests
 
     // Marimba Repeat speed: the GAK's range per bus (VR3), and the periods tempo sync may ask for
     static constexpr double kRepeatHzMin = 4.3, kRepeatHzMax = 10.6;     // the GAK's range, per bus (VR3)
@@ -701,6 +759,32 @@ public:
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:
+    // Once per sample: the stereo width glides to its target while the chorus sounds; true while the
+    // two chains run (the chorus wide, or the 2 s after). Their start copies the left chain's state.
+    bool stereoStep (bool chorusActive, const tube::TubeAmp& tube) noexcept
+    {
+        const float target = settings.chorusStereo ? 1.0f : 0.0f;
+        if (! chorusActive) width = target;   // nothing of it is heard: it may jump
+        else if (width != target)
+        {
+            width += (target - width) * cWidth;
+            if (std::fabs (target - width) < 1.0e-5f) width = target;
+        }
+        if (chorusActive && width > 0.0f)
+        {
+            if (stereoTail == 0)
+            {
+                tubeR = tube;   // a plain copy: the tube models are shared, nothing is allocated
+                manualCouplingR = manualCouplingLP; brillianceR = brillianceLP; bassR = bassLP; dcR = dcHP;
+                lineBrillianceR = lineBrillianceLP; lineBassR = lineBassLP; lineDcR = lineDcHP;
+            }
+            stereoTail = stereoTailLen;
+            return true;
+        }
+        if (stereoTail > 0) { --stereoTail; return true; }
+        return false;
+    }
+
     struct Proj { float sq = 0; float grp[kMaxFluteGroups] {}; };
     struct KeyRange { int lo = 0, hi = 0; };   // keys lo .. hi - 1
 
@@ -1313,6 +1397,11 @@ private:
     static constexpr float kLinePedal = 0.70710678f;  // -3 dB: the pedal goes to both lines
     float brillianceMix = 0.0f;
     tube::TubeAmp ownTube;
+    // the stereo chorus's right channel: its own amplifier and filters (copies while it runs)
+    tube::TubeAmp tubeR;
+    OnePole manualCouplingR, brillianceR, bassR, dcR, lineBrillianceR, lineBassR, lineDcR;
+    float width = 0.0f, cWidth = 0.0f;
+    int stereoTail = 0, stereoTailLen = 96000;
     float swellGain = 1.0f, greatGain = 1.0f, masterGain = 0.7f, pedLevelGain = 0.7f; // smoothed volume tabs and master
     static constexpr float kPedLevels[3] = { 0.45f, 0.7f, 1.0f }; // Pedal Volume Soft / Med. / Full
     float expression = 1.0f, expressionTarget = 1.0f;

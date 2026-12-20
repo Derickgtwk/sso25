@@ -501,6 +501,65 @@ int main (int argc, char** argv)
         CHECK (swc > sw + 2.0 && swc < 15.0, "Multi-Channel Chorus: the lamps move the phasers");
     }
 
+    // ------------------------------------------------ the chorus in stereo (2026-12-20): Main left, Leslie right
+    {
+        // whole organ and Line; chorus plan: 0 off, 1 on, 2 on then off at 1 s; stereo asked or not
+        auto run = [] (bool lineMode, int plan, bool stereo, std::vector<float>& L, std::vector<float>& R, bool withR = true)
+        {
+            Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
+            Settings s; s.voice[5] = 1.0f; s.chorusOn = plan != 0; s.chorusStereo = stereo; e.setSettings (s);
+            for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
+            for (int k : { 12, 16 }) e.noteOn (Engine::kLower, k);
+            const int n = (int) (SR * 4), blk = 256;
+            L.assign ((size_t) n, 0.0f); R.assign ((size_t) n, 0.0f);
+            std::vector<float> g (blk), gR (blk), m (blk), mR (blk);
+            for (int pos = 0; pos < n; pos += blk)
+            {
+                if (plan == 2 && pos <= (int) SR && pos + blk > (int) SR) { s.chorusOn = false; e.setSettings (s); }
+                if (lineMode) e.render (m.data(), blk, t, g.data(), nullptr, withR ? mR.data() : nullptr, withR ? gR.data() : nullptr);
+                else          e.render (m.data(), blk, t, nullptr, nullptr, withR ? mR.data() : nullptr);
+                for (int i = 0; i < blk; ++i)
+                {
+                    L[(size_t) (pos + i)] = m[(size_t) i] + (lineMode ? g[(size_t) i] : 0.0f);
+                    R[(size_t) (pos + i)] = withR ? mR[(size_t) i] + (lineMode ? gR[(size_t) i] : 0.0f) : L[(size_t) (pos + i)];
+                }
+            }
+            return e.chorusStereoRunning();
+        };
+        for (bool lineMode : { false, true })
+        {
+            const char* where = lineMode ? "Line" : "whole organ";
+            std::vector<float> L0, R0, L1, R1;
+            // chorus off, stereo asked: both sides the old mono, bit for bit
+            run (lineMode, 0, false, L0, R0, false);
+            run (lineMode, 0, true, L1, R1);
+            CHECK (L0 == L1 && R1 == L1, "Stereo chorus, %s: chorus off gives the mono organ on both sides, bit for bit", where);
+            // chorus on without stereo (Leslie Int.): the old mono chorus on both sides
+            run (lineMode, 1, false, L0, R0, false);
+            run (lineMode, 1, false, L1, R1);
+            CHECK (L0 == L1 && R1 == L1, "Stereo chorus, %s: chorus on in mono (Leslie Int.) unchanged, bit for bit", where);
+            // chorus on in stereo: the sides differ (the side well under the middle, not silent)
+            run (lineMode, 1, true, L1, R1);
+            double side = 0, mid = 0;
+            bool finite = true;
+            for (size_t i = (size_t) SR; i < L1.size(); ++i)
+            {
+                const double a = L1[i], b = R1[i];
+                finite = finite && std::isfinite (a) && std::isfinite (b);
+                side += (a - b) * (a - b); mid += (a + b) * (a + b);
+            }
+            const double sideDb = 10 * std::log10 (side / std::max (mid, 1e-30));
+            std::printf ("info: stereo chorus, %s: side %.1f dB under the middle\n", where, -sideDb);
+            CHECK (finite && sideDb > -20.0 && sideDb < -3.0, "Stereo chorus, %s: Main and Leslie phasers apart", where);
+            // on, then off at 1 s: after the fade and the second chain's 2 s the sides are equal again
+            const bool still = run (lineMode, 2, true, L1, R1);
+            size_t lastDiff = 0;
+            for (size_t i = 0; i < L1.size(); ++i) if (L1[i] != R1[i]) lastDiff = i;
+            std::printf ("info: stereo chorus, %s: sides equal again from %.2f s (chorus off at 1 s)\n", where, lastDiff / SR);
+            CHECK (! still && lastDiff < (size_t) (SR * 3.1), "Stereo chorus, %s: switched off, both sides meet again and the second chain stops", where);
+        }
+    }
+
     // ------------------------------------------------ Glide (Dwg. 6)
     {
         auto run = [] (Engine& e, double sec) { std::vector<float> x ((size_t) (SR * sec)); e.render (x.data(), (int) x.size()); };

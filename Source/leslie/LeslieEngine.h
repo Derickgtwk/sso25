@@ -140,7 +140,9 @@ public:
     double rotorAngle() const noexcept  { return angle; }     // rad, 0 = the window facing the grille
 
     // in -> left/right. While External (and after its crossfade) the output is the input itself.
-    void process (const float* in, float* left, float* right, int n) noexcept
+    // With inR (the stereo chorus, 2026-12-20) 'in' is the left input and inR the right: External
+    // passes each through on its side, and the rotor takes their middle (equal inputs: exactly 'in').
+    void process (const float* in, float* left, float* right, int n, const float* inR = nullptr) noexcept
     {
         const float target = internal ? 1.0f : 0.0f;
         // near field (as setBfree's whirl and Smith et al. DAFx-02 lay it out): the real distance from
@@ -157,7 +159,9 @@ public:
 
         for (int i = 0; i < n; ++i)
         {
-            const float x = in[i];
+            const float xL = in[i];
+            const float xR = inR != nullptr ? inR[i] : xL;
+            const float x = inR != nullptr ? 0.5f * (xL + xR) : xL;
             if (--driftCount <= 0) { driftCount = driftEvery; driftTarget = kDrift * (2.0 * random() - 1.0); }
             drift += (driftTarget - drift) * cDrift;
             if (stop && ! parking && speedHz <= kSlowHz)
@@ -197,7 +201,7 @@ public:
             {
                 // External: the rotor keeps turning and the lines stay filled, but nothing is heard of them
                 pos = (pos + 1) & (size - 1);
-                left[i] = x; right[i] = x;
+                left[i] = xL; right[i] = xR;
                 continue;
             }
 
@@ -226,12 +230,12 @@ public:
 
             mix += (target - mix) * cMix;
             if (std::abs (target - mix) < 1.0e-5f) mix = target;
-            if (mix == 0.0f)      { left[i] = x; right[i] = x; }
+            if (mix == 0.0f)      { left[i] = xL; right[i] = xR; }
             else if (mix == 1.0f) { left[i] = out[0]; right[i] = out[1]; }
             else
             {
-                left[i]  = x + (out[0] - x) * mix;
-                right[i] = x + (out[1] - x) * mix;
+                left[i]  = xL + (out[0] - xL) * mix;
+                right[i] = xR + (out[1] - xR) * mix;
             }
         }
     }
