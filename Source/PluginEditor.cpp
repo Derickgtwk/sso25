@@ -2122,7 +2122,9 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         spkMenu.item (yup::String (d->name) + "  (" + d->note + (isDefault ? "; default)" : ")"), true, spk == v, [this, v] { proc.setLeslieSpeaker (v); });
     }
     spkMenu.item ("Lucy  (bright, thin: the Lucy in the Sky record)", true, spk == Speakers::Lucy, [this] { proc.setLeslieSpeaker (Speakers::Lucy); });
-    m.addSub (yup::String ("Leslie speaker: ") + LowreyAudioProcessor::speakerName (spk) + offLine, spkMenu, ! onLine);
+    // the speaker is the built-in Leslie's: External sends the amplifier's output on, with no speaker
+    const bool internal = (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieInternal;
+    m.addSub (yup::String ("Leslie speaker: ") + LowreyAudioProcessor::speakerName (spk) + (onLine ? offLine : internal ? yup::String() : yup::String ("  (Internal only)")), spkMenu, ! onLine);
     showMenu (m);
 }
 
