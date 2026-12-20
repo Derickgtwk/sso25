@@ -97,9 +97,11 @@ stereo features". Until now everything went through one. A new **STEREO** group 
   its output goes to the Main pre-amps), and the String Symphonizer's Ensemble splits: its Channel 1
   through the Main, Channel 2 through the Leslie (an addition: the Freeman unit sums them).
 - **Where they sound**: with the built-in Leslie, the Leslie amplifier plays the Leslie and the Main
-  amplifier the stationary 12" and 8" speakers, in the middle. At External each rocker is a pan:
-  Main on the left, Both in the middle, Leslie on the right (like the GAK25H's stereo headphone
-  jack), per manual or per family. Line has no amplifiers: the rockers do nothing there.
+  amplifier the stationary 12" and 8" speakers, in the middle. At External the same four rockers
+  become pans, Left / Centre / Right (like the GAK25H's stereo headphone jack), per manual or per
+  family. Each mode keeps its own setting: switching the Leslie rocker swaps them in place, and
+  switching back finds the other set as you left it. Line has no amplifiers: the rockers do nothing
+  there.
 - **On LINE** (no amplifiers, no Leslie) the controls that do nothing there are drawn faded, as the
   Drive fader already was: the four STEREO rockers, and in the right-click menu
   the amp oversampling, the tubes and the Leslie speaker.
