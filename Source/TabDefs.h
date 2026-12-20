@@ -217,7 +217,8 @@ inline constexpr const char* kLeslieTremWords[3] = { "Slow", "Stop", "Fast" };  
 // sets the same parameters the old tabs did, so projects, presets, automation and MIDI Learn are
 // unchanged: top = onId off; middle = onId on with levelId at its first value; bottom = onId on with
 // levelId at its second. With levelId null, onId is one parameter of three values (0, 1, 2).
-struct ComboRocker { TabDef def; const char* onId; const char* levelId; const char* words[3]; const char* hint; };
+struct ComboRocker { TabDef def; const char* onId; const char* levelId; const char* words[3]; const char* hint;
+                     bool showName = false; };   // showName: def.name printed between the top and middle words
 inline constexpr ComboRocker kComboVibrato = { { "vib_on", "Vibrato", "", "Off", "On", C::Black, "" }, "vib_on", "vib_heavy",
     { "Off", "Light", "Heavy" }, "Vibrato: click the top, middle or bottom of the rocker. Off, Light or Heavy." };
 inline constexpr ComboRocker kComboAoc = { { "aoc_on", "Auto Orch.", "", "Off", "On", C::Bordo, "" }, "aoc_on", "aoc_full",
@@ -231,6 +232,37 @@ inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "
 inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Ivory, "" }, "wow_on", "wow_full",
     { "Mute", "On", "Full" }, "Wow Wow (as on the Lowrey GAK25H): a filter on the brass that opens with the first key and closes "
     "again (Attack and Decay on the brass plate). Mute, On, or Full (sharper, louder, and no brass tremolo)." };
+
+// ---------------------------------------------------------------- the two amplifiers (stereo, 2026-12-20)
+// The owner asked for a plugin strong in stereo, from what the organs had. The Lincolnwood / Festival
+// has two 36 W amplifiers, Main and Leslie, fed by two separate quality-control chassis "for the
+// stereo features" (service manual pp. 318-322): Main/Leslie Swell and Main/Leslie Great send each
+// manual to one amplifier, Add Main to Leslie also to the Main; the pedal goes to both. The Main plays
+// the stationary 12" + 8", the Leslie the built-in Leslie. The GAK25H switches by family instead:
+// Tibia Main/Leslie and Reed/String/Diapason Main/Leslie. Here each is a three-position rocker:
+// Main at the top, Both in the middle (Add Main to Leslie, one rocker per source), Leslie at the
+// bottom, the default, so saved projects and presets sound as before. Main Chorus Reverb (the
+// Lincolnwood's, no reverb in it: the slow motor turns the Leslie and the Main and Leslie signals
+// swap speakers) is an Off/On tab.
+inline constexpr const char* kParamStereoSwell = "stereo_swell";
+inline constexpr const char* kParamStereoGreat = "stereo_great";
+inline constexpr const char* kParamStereoTibia = "stereo_tibia";
+inline constexpr const char* kParamStereoReed  = "stereo_reed";
+inline constexpr const char* kParamMainChorus  = "main_chorus";
+inline constexpr int kStereoMain = 0, kStereoBoth = 1, kStereoLeslie = 2;
+inline constexpr ComboRocker kComboStereoSwell = { { kParamStereoSwell, "Swell", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoSwell, nullptr,
+    { "Main", "Both", "Leslie" }, "Main/Leslie Swell (Lowrey Lincolnwood): the Swell through the Main amplifier (the stationary "
+    "speakers), both (Add Main to Leslie), or the Leslie amplifier. Outside the built-in Leslie: Main left, Leslie right.", true };
+inline constexpr ComboRocker kComboStereoGreat = { { kParamStereoGreat, "Great", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoGreat, nullptr,
+    { "Main", "Both", "Leslie" }, "Main/Leslie Great (Lowrey Lincolnwood): the Great through the Main amplifier (the stationary "
+    "speakers), both (Add Main to Leslie), or the Leslie amplifier. Outside the built-in Leslie: Main left, Leslie right.", true };
+inline constexpr ComboRocker kComboStereoTibia = { { kParamStereoTibia, "Tibia", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoTibia, nullptr,
+    { "Main", "Both", "Leslie" }, "Tibia Main/Leslie (Lowrey GAK25H): the flutes of both manuals through the Main amplifier, both, "
+    "or the Leslie amplifier. Leslie leaves them to the Swell and Great rockers.", true };
+inline constexpr ComboRocker kComboStereoReed = { { kParamStereoReed, "Reeds", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoReed, nullptr,
+    { "Main", "Both", "Leslie" }, "Reed/String/Diapason Main/Leslie (Lowrey GAK25H): the reeds, strings and diapasons of both manuals "
+    "through the Main amplifier, both, or the Leslie amplifier. Leslie leaves them to the Swell and Great rockers.", true };
+inline constexpr TabDef kMainChorusTab = { kParamMainChorus, "Main Chorus Reverb", "", "Off", "On", C::Black, "" };
 
 inline constexpr int kNumSwellTabs  = (int) (sizeof (kSwellTabs)  / sizeof (TabDef));
 inline constexpr int kNumEffectTabs = (int) (sizeof (kEffectTabs) / sizeof (TabDef));

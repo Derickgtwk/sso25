@@ -206,7 +206,7 @@ private:
     lowrey::Engine engine;                 // the organ
     lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive)
     lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
-    std::vector<float> mono, left, right, lineGreat, linePedal;
+    std::vector<float> mono, monoR, left, right, lineGreat, lineGreatR, linePedal;   // monoR, lineGreatR: the stereo chorus's right channels
     float loggedSampleRate = -1.0f; int loggedBlockSize = -1;   // last values written to the Windows log
     // sample rates the organ runs at (outside them it stays silent), and the work buffers' length
     static constexpr double kMinSampleRate = 8000.0, kMaxSampleRate = 1536000.0;
@@ -224,7 +224,7 @@ private:
                             *swellTrem {}, *swellCancel {}, *swellVolFull {}, *greatVolFull {}, *organVolSolo {},
                             *brillianceFull {}, *pedBourdon {}, *pedStringBass {}, *pedSustOn {}, *pedSustLong {},
                             *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {},
-                            *leslieTrem {}, *leslieExt {}, *drive {}, *marimbaRepeat {},
+                            *leslieTrem {}, *leslieExt {}, *drive {}, *marimbaRepeat {}, *stereo[4] {}, *mainChorus {},
                             *repeatSpeed {}, *repeatSync {}, *repeatNote {}, *harp {}, *harpSpeed {}, *glideWhole {}, *splitNote {},
                             *brassVoices[4] {}, *chorus {}, *chorusSpeed {}, *brassCancel {}, *brassSpeed {}, *brassDepth {}, *brassVolume {},
                             *strVoices[3] {}, *strChorus {}, *strCancel {}, *strSustain {}, *strAnim {}, *strVolume {},

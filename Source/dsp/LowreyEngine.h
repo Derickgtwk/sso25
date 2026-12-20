@@ -123,6 +123,14 @@ struct Settings
     // Leslie Trem at Fast (its tabswitch shorts one section of the chorus filter)
     bool chorusOn = false, chorusFast = false;
     float chorusSpeed = 0.5f;            // 0.5 = the circuit's own speed
+    // the chorus in stereo (owner, 2026-12-20): Main phaser left, Leslie phaser right, as the GAK's
+    // two amplifiers have them; asked for outside the built-in Leslie (External, Line), whose rotor
+    // keeps the mono sum. Only acts while the chorus sounds and render() is given right channels.
+    bool chorusStereo = false;
+    // the two amplifiers (2026-12-20, see kParamStereoSwell in TabDefs.h): Main/Leslie Swell, Great,
+    // Tibia, Reed/String, each kStereoMain (0), kStereoBoth (1) or kStereoLeslie (2, the default)
+    static constexpr int kAmpMain = 0, kAmpBoth = 1, kAmpLeslie = 2;   // = kStereoMain/Both/Leslie (TabDefs.h)
+    int stereo[4] { kAmpLeslie, kAmpLeslie, kAmpLeslie, kAmpLeslie };
     // String Symphonizer (from the Freeman String Symphonizer, see StringSymphonizer.h): bit 0 Viola
     // (lower), bit 1 Violin (lower), bit 2 Viola (upper); Chorus = the Freeman's Ensemble
     unsigned stringVoices = 0;
@@ -225,6 +233,8 @@ public:
             sym.prepare (sr, brassTone);
         }
         chorus.prepare (sr);
+        cWidth = (float) timeCoef (0.020, sr);
+        stereoTailLen = (int) (2.0 * sr);
         updateSustainCoefs();
         reset();
     }
@@ -252,6 +262,9 @@ public:
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
         sym.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
+        width = 0.0f; stereoTail = 0;
+        mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f;
+        for (int i = 0; i < 4; ++i) { gainL[i] = targetL[i] = 1.0f; gainM[i] = targetM[i] = 0.0f; }
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
         lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
@@ -370,9 +383,23 @@ public:
     // With linePedal too (owner, 2026-12-10: "an individual output" for the pedal) the pedal leaves
     // both manual lines and comes out alone on linePedal, at full level (as it sits in the whole
     // organ), through the same Brilliance / shoe / master chain with filters of its own.
-    void render (float* out, int numSamples, tube::TubeAmp& tube, float* lineGreat = nullptr, float* linePedal = nullptr)
+    //
+    // Stereo (owner, 2026-12-20): with outR (and lineGreatR in Line) the right channels are written
+    // too. They equal the left ones, bit for bit, except while the Multi-Channel Chorus sounds with
+    // settings.chorusStereo: then everything after the chorus (pre-amp, Brilliance, shoe, power amp,
+    // or the line chain) runs twice, the left on the Main phaser, the right on the Leslie phaser,
+    // like the GAK's two amplifiers. The second chain starts as a copy of the first and runs on
+    // for 2 s after the chorus has faded, so the two meet again before it stops.
+    void render (float* out, int numSamples, tube::TubeAmp& tube, float* lineGreat = nullptr, float* linePedal = nullptr,
+                 float* outR = nullptr, float* lineGreatR = nullptr)
     {
         if (firingDirty) updateFiring();
+        const bool stereoOk = outR != nullptr && (lineGreat == nullptr || lineGreatR != nullptr);
+        if (stereoTail > 0 || mainRun) tubeR.followSettings (tube);
+        // the two amplifiers (whole organ only): where each source goes, and whether the Main
+        // amplifier's chain runs this block (see ampBlock)
+        if (lineGreat == nullptr) ampBlock (stereoOk, tube, numSamples);
+        else mainRun = false;
 
         const double vibRate = settings.vibFast ? 7.0 : 5.6;
         const float vibDepthCents = settings.vibHeavy ? 20.0f : 9.0f;
@@ -579,6 +606,18 @@ public:
             }
             const bool chorusActive = chorus.active();
             if (chorusActive) chorus.tick();
+            // the stereo width glides to its target while the chorus sounds (nothing of it is heard otherwise)
+            {
+                const float target = settings.chorusStereo ? 1.0f : 0.0f;
+                if (! chorusActive) width = target;
+                else if (width != target)
+                {
+                    width += (target - width) * cWidth;
+                    if (std::fabs (target - width) < 1.0e-5f) width = target;
+                }
+            }
+            const bool st = stereoOk && lineGreat != nullptr && stereoStep (chorusActive, tube);
+            const float upperFlute = chassis[0].fluteSum * (upperCancelGain != 1.0f || upperCancelTarget != 1.0f ? upperCancelGain : 1.0f);
             float lowerOut = chassis[1].process();
             if (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f)
             {
@@ -586,8 +625,10 @@ public:
                 if (std::fabs (lowerCancelGain - lowerCancelTarget) < 1.0e-6f) lowerCancelGain = lowerCancelTarget;
                 lowerOut *= lowerCancelGain;
             }
+            const float lowerFlute = chassis[1].fluteSum * (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f ? lowerCancelGain : 1.0f);
             const auto ex = sym.process (upperHeld, lowerHeld, gen.sq);
             const float brassOut = ex.brass, strLower = ex.strLower, strUpper = ex.strUpper;
+            const float strMain = ex.strMainLower + ex.strMainUpper;   // the Ensemble's Channel 1 share
 
             // ---------------- pedal
             const float pedalOut = renderPedal (pedSusDecay);
@@ -622,8 +663,17 @@ public:
                 brillianceLP.a = brillianceA;
                 // the brass joins the pedal at the mixing pre-amps: in Line, it goes with the Swell
                 // the chorus works on each manual's line (the flute and reed/string channels only)
-                const float swellLine = chorusActive ? chorus.process (upperOut * swellGain, 0) : upperOut * swellGain;
-                const float greatLine = chorusActive ? chorus.process (lowerOut * greatGain, 1) : lowerOut * greatGain;
+                float swellLine, greatLine, swellLineR = 0.0f, greatLineR = 0.0f;
+                if (st)
+                {
+                    chorus.processPair (upperOut * swellGain, 0, width, swellLine, swellLineR);
+                    chorus.processPair (lowerOut * greatGain, 1, width, greatLine, greatLineR);
+                }
+                else
+                {
+                    swellLine = chorusActive ? chorus.process (upperOut * swellGain, 0) : upperOut * swellGain;
+                    greatLine = chorusActive ? chorus.process (lowerOut * greatGain, 1) : lowerOut * greatGain;
+                }
                 // the strings go with their keyboard's line, at the level the pedal has there
                 float swellIn = brassActive ? swellLine + ped + brassOut * kLinePedal : swellLine + ped;
                 float greatIn = greatLine + ped;
@@ -632,23 +682,92 @@ public:
                 lineGreat[n] = line (greatIn, lineBrillianceLP, lineBassLP, lineDcHP);
                 if (linePedal != nullptr)
                     linePedal[n] = line (pedalOut, linePedalBrillianceLP, linePedalBassLP, linePedalDcHP);
+                if (st)
+                {
+                    float swellInR = brassActive ? swellLineR + ped + brassOut * kLinePedal : swellLineR + ped;
+                    float greatInR = greatLineR + ped;
+                    if (stringsActive) { swellInR += strUpper * kLinePedal; greatInR += strLower * kLinePedal; }
+                    brillianceR.a = brillianceA;
+                    outR[n] = line (swellInR, brillianceR, bassR, dcR);
+                    lineGreatR[n] = line (greatInR, lineBrillianceR, lineBassR, lineDcR);
+                }
+                else if (stereoOk) { outR[n] = out[n]; lineGreatR[n] = lineGreat[n]; }
                 continue;
             }
 
             // the manuals' pre-amp (one stage on their sum; on the organ, one per manual before the
             // volume tabs), with Drive at its grid; the pedal joins after it
-            float x = upperOut * swellGain + lowerOut * greatGain;
-            if (chorusActive) x = chorus.process (x, 0);   // Multi-Channel Chorus: on the manuals only
+            float x, xR = 0.0f, extraR = 0.0f;
+            float extra = pedalOut;
+            if (! mainRun && ampDefault)
+            {
+                // one amplifier, as before the stereo rockers (everything on the Leslie amplifier)
+                x = upperOut * swellGain + lowerOut * greatGain;
+                if (chorusActive) x = chorus.process (x, 0);   // Multi-Channel Chorus: on the manuals only
+                // the brass comes in with the pedal, at the main mixing pre-amps (GAK25H Schematic 11)
+                // the strings likewise (the Freeman's output goes into an amplifier's input, not the manuals')
+                if (brassActive) extra += brassOut;
+                if (stringsActive) extra += strLower + strUpper;
+            }
+            else
+            {
+                // the two amplifiers: each source's share for the Leslie (x) and the Main (xR)
+                const float S = upperOut * swellGain, G = lowerOut * greatGain;
+                for (int i = 0; i < 4; ++i)
+                {
+                    gainL[i] += (targetL[i] - gainL[i]) * cWidth;
+                    gainM[i] += (targetM[i] - gainM[i]) * cWidth;
+                    if (std::fabs (targetL[i] - gainL[i]) < 1.0e-5f) gainL[i] = targetL[i];
+                    if (std::fabs (targetM[i] - gainM[i]) < 1.0e-5f) gainM[i] = targetM[i];
+                }
+                mainMix += (mainTarget - mainMix) * cWidth;
+                if (std::fabs (mainTarget - mainMix) < 1.0e-5f) mainMix = mainTarget;
+                ampDefault = ! mainRun && mainMix == 0.0f && gainsAtDefault();
+                float a, b;
+                if (gainL[0] == gainL[1] && gainM[0] == gainM[1] && gainL[2] == gainL[3] && gainM[2] == gainM[3])
+                {
+                    a = gainL[0] * S + gainL[2] * G;   // by manual (the Lincolnwood's rockers)
+                    b = gainM[0] * S + gainM[2] * G;
+                }
+                else
+                {
+                    // by family too (the GAK's): the flutes (Tibia) and the rest (Reed/String/Diapason)
+                    const float SF = upperFlute * swellGain, GF = lowerFlute * greatGain;
+                    const float SR = S - SF, GR = G - GF;
+                    a = gainL[0] * SF + gainL[1] * SR + gainL[2] * GF + gainL[3] * GR;
+                    b = gainM[0] * SF + gainM[1] * SR + gainM[2] * GF + gainM[3] * GR;
+                }
+                const float d = mainMix;
+                // outside the built-in Leslie, the Main side plays the Leslie's sound while it has
+                // nothing of its own (so the chorus there has its two phasers, and the switch is smooth)
+                const float mirror = settings.chorusStereo ? 1.0f - d : 0.0f;
+                if (mainRun) b += mirror * a;
+                if (chorusActive)
+                {
+                    // each amplifier its own phaser (GAK25H Dwg. 6); one amplifier alone: as before
+                    const float w = std::max (width, d);
+                    if (mainRun)
+                    {
+                        float unused;
+                        chorus.processPair (a, 0, w, unused, a);
+                        chorus.processPair (b, 1, w, b, unused);
+                    }
+                    else a = chorus.process (a, 0);
+                }
+                x = a; xR = b;
+                // the pedal to both amplifiers (Lincolnwood p. 319); the brass to the Main (GAK25H:
+                // its output goes to the Main pre-amps Q62, Q63); the strings' Ensemble apart, its
+                // Channel 1 on the Main. With the Main amplifier idle, all of them on the Leslie.
+                float brass = brassActive ? brassOut : 0.0f;
+                float strAll = stringsActive ? strLower + strUpper : 0.0f, strM = stringsActive ? strMain : 0.0f;
+                extra += brass * (1.0f - d) + (strAll - strM * d);
+                extraR = d * (pedalOut + brass + strM) + mirror * extra;
+            }
             // the manuals' coupling into the switching pre-amp (Festival p. 319, DSO Dwg. 7A): .01 into
             // 470K + 22K, and the pre-amp's 680K feedback through .02: a bass shelf, down 0.8 dB at
             // 65 Hz and 2.4 dB at 33 Hz (the pedal comes in straight through its 470K)
             x -= manualCouplingLP.lp (x) * kManualCouplingCut;
             x = tube.manuals (x);
-            // the brass comes in with the pedal, at the main mixing pre-amps (GAK25H Schematic 11)
-            // the strings likewise (the Freeman's output goes into an amplifier's input, not the manuals')
-            float extra = pedalOut;
-            if (brassActive) extra += brassOut;
-            if (stringsActive) extra += strLower + strUpper;
             x += tube.pedal (extra);
 
             expression += (expressionTarget - expression) * cSlow;
@@ -671,8 +790,30 @@ public:
             // power amp: the 7591 push-pull with its feedback; the output comes down by half the Drive
             x = tube.power (x);
             out[n] = x * masterGain;
+
+            if (mainRun)
+            {
+                // the Main amplifier: the same chain with states of its own
+                xR -= manualCouplingR.lp (xR) * kManualCouplingCut;
+                xR = tubeR.manuals (xR);
+                xR += tubeR.pedal (extraR);
+                brillianceR.a = lastBrillianceA;
+                const float darkR = brillianceR.lp (xR);
+                xR = darkR + (xR - darkR) * brillianceMix;
+                xR += bassR.lp (xR) * (1.0f - expression) * 1.2f;
+                xR *= eGain;
+                xR = dcR.hp (xR);
+                xR = tubeR.power (xR);
+                outR[n] = xR * masterGain;
+            }
+            else if (stereoOk) outR[n] = out[n];
         }
     }
+
+    // The Main amplifier's chain runs this block (whole organ): its output is in outR. Otherwise
+    // outR is a copy of out and the Main amplifier is silent.
+    bool mainAmpRunning() const noexcept { return mainRun; }
+    bool chorusStereoRunning() const noexcept { return stereoTail > 0 || mainRun; }   // tests
 
     // Marimba Repeat speed: the GAK's range per bus (VR3), and the periods tempo sync may ask for
     static constexpr double kRepeatHzMin = 4.3, kRepeatHzMax = 10.6;     // the GAK's range, per bus (VR3)
@@ -701,6 +842,89 @@ public:
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:
+    // Once per block (whole organ): each source's targets for the two amplifiers, from the rockers,
+    // and whether the Main amplifier's chain runs. Sources: 0 Swell flutes, 1 Swell reeds (and the
+    // rest), 2 Great flutes, 3 Great reeds. A source goes where its manual's rocker and its family's
+    // rocker send it: at Leslie (the default) a rocker leaves it to the other; Main and Both add up
+    // (Main + Both = both). The chain starts as a copy of the Leslie amplifier's outside the built-in
+    // Leslie (its side plays the same until it has something of its own), from rest inside it; it
+    // runs on 2 s after it is no longer needed, so it can fall silent (or meet the Leslie side).
+    void ampBlock (bool stereoOk, const tube::TubeAmp& tube, int numSamples) noexcept
+    {
+        static constexpr int kManualOf[4] = { 0, 0, 1, 1 }, kFamilyOf[4] = { 2, 3, 2, 3 };
+        bool anyMain = false;
+        for (int i = 0; i < 4; ++i)
+        {
+            const int m = settings.stereo[kManualOf[i]], f = settings.stereo[kFamilyOf[i]];
+            bool toMain, toLeslie;
+            if (m == Settings::kAmpLeslie && f == Settings::kAmpLeslie) { toMain = false; toLeslie = true; }
+            else
+            {
+                toMain = m != Settings::kAmpLeslie || f != Settings::kAmpLeslie;     // Main or Both on either rocker
+                toLeslie = m == Settings::kAmpBoth || f == Settings::kAmpBoth;
+            }
+            if (! stereoOk) { toMain = false; toLeslie = true; }   // one output: everything on one amplifier
+            targetL[i] = toLeslie ? 1.0f : 0.0f;
+            targetM[i] = toMain ? 1.0f : 0.0f;
+            anyMain = anyMain || toMain;
+        }
+        mainTarget = anyMain ? 1.0f : 0.0f;
+        const bool chorusPair = settings.chorusStereo && chorus.active();
+        const bool need = stereoOk && (anyMain || mainMix != 0.0f || chorusPair);
+        if (! stereoOk) { mainRun = false; mainTail = 0; }
+        else if (need)
+        {
+            if (! mainRun)
+            {
+                if (settings.chorusStereo)
+                {
+                    tubeR = tube;   // a plain copy: the tube models are shared, nothing is allocated
+                    manualCouplingR = manualCouplingLP; brillianceR = brillianceLP; bassR = bassLP; dcR = dcHP;
+                    chorus.copyChain (0, 1);
+                }
+                else
+                {
+                    tubeR = tube; tubeR.reset();
+                    manualCouplingR.reset(); bassR.reset(); dcR.reset(); brillianceR.reset();
+                }
+            }
+            mainRun = true;
+            mainTail = stereoTailLen;
+        }
+        else if (mainRun)
+        {
+            mainTail -= numSamples;
+            if (mainTail <= 0) { mainRun = false; mainTail = 0; }
+        }
+        if (! gainsAtDefault() || mainMix != 0.0f || mainRun) ampDefault = false;
+    }
+
+    bool gainsAtDefault() const noexcept
+    {
+        for (int i = 0; i < 4; ++i)
+            if (gainL[i] != 1.0f || gainM[i] != 0.0f || targetL[i] != 1.0f || targetM[i] != 0.0f) return false;
+        return true;
+    }
+
+    // Line mode, once per sample: true while the two chains of each line run (the chorus wide, or the
+    // 2 s after). Their start copies the left chain's state.
+    bool stereoStep (bool chorusActive, const tube::TubeAmp& tube) noexcept
+    {
+        if (chorusActive && width > 0.0f)
+        {
+            if (stereoTail == 0)
+            {
+                tubeR = tube;   // a plain copy: the tube models are shared, nothing is allocated
+                manualCouplingR = manualCouplingLP; brillianceR = brillianceLP; bassR = bassLP; dcR = dcHP;
+                lineBrillianceR = lineBrillianceLP; lineBassR = lineBassLP; lineDcR = lineDcHP;
+            }
+            stereoTail = stereoTailLen;
+            return true;
+        }
+        if (stereoTail > 0) { --stereoTail; return true; }
+        return false;
+    }
+
     struct Proj { float sq = 0; float grp[kMaxFluteGroups] {}; };
     struct KeyRange { int lo = 0, hi = 0; };   // keys lo .. hi - 1
 
@@ -765,6 +989,7 @@ private:
                     }
                     y += a.lp (in) * kFluteGroups[f].g[i].gain;
                 }
+            fluteSum = y;   // the flutes alone (the GAK's Tibia channel)
             for (int i = 0; i < kNumFormants; ++i)
             {
                 SVF& f = formLP[i];
@@ -791,6 +1016,7 @@ private:
 
         static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
         float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f, kin = 0.0f;
+        float fluteSum = 0.0f;   // last process(): its flute part (the rest are reeds, strings, diapasons)
         SVF fl[kNumFootages][kMaxFluteGroups], formLP[kNumFormants], kinBP;
         OnePole strHP, strLP, kinHP;
     };
@@ -1313,6 +1539,16 @@ private:
     static constexpr float kLinePedal = 0.70710678f;  // -3 dB: the pedal goes to both lines
     float brillianceMix = 0.0f;
     tube::TubeAmp ownTube;
+    // the stereo chorus's right channel: its own amplifier and filters (copies while it runs)
+    tube::TubeAmp tubeR;
+    OnePole manualCouplingR, brillianceR, bassR, dcR, lineBrillianceR, lineBassR, lineDcR;
+    float width = 0.0f, cWidth = 0.0f;
+    int stereoTail = 0, stereoTailLen = 96000;
+    // the two amplifiers: each source's gain into the Leslie (L) and Main (M) amplifier, their
+    // targets, how far the Main amplifier is in use (pedal, brass, strings follow it), its chain
+    bool mainRun = false, ampDefault = true;
+    int mainTail = 0;
+    float gainL[4] { 1, 1, 1, 1 }, gainM[4] {}, targetL[4] { 1, 1, 1, 1 }, targetM[4] {}, mainMix = 0.0f, mainTarget = 0.0f;
     float swellGain = 1.0f, greatGain = 1.0f, masterGain = 0.7f, pedLevelGain = 0.7f; // smoothed volume tabs and master
     static constexpr float kPedLevels[3] = { 0.45f, 0.7f, 1.0f }; // Pedal Volume Soft / Med. / Full
     float expression = 1.0f, expressionTarget = 1.0f;

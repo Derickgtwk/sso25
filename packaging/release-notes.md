@@ -3,7 +3,8 @@ with two keyboards and pedals.
 
 ## What's new since 0.8.4
 
-Three new stops and the Golden Harp from a later Lowrey, two Symphonizers, a new look, sound
+Three new stops and the Golden Harp from a later Lowrey, two Symphonizers, stereo from the organ's two
+amplifiers, a new look, sound
 refinements taken from the organ's drawings, and fixes. Projects and presets saved with earlier versions open with the settings they were saved with
 (the new stops off).
 
@@ -76,6 +77,33 @@ values are estimates. With the rocker on Mute, the sound is exactly as before.
   manuals, swinging at random against each other as from the GAK's two speakers. Stronger with the
   Leslie on Fast. Off, nothing changes. A **CHORUS SPEED** lever (an addition: the GAK has none) at the
   right end of the brass plate sets its pace; the middle is the GAK's own.
+- **In stereo** outside the built-in Leslie (Leslie at External or Line): each phaser on its own
+  side, the Main phaser on the left and the Leslie phaser on the right, as the GAK's two amplifiers
+  have them. With the built-in Leslie the rotor takes the two together, as before.
+
+## New: stereo, the organ's two amplifiers
+
+The Lincolnwood has two amplifiers, Main and Leslie, fed by two separate tone chassis "for the
+stereo features". Until now everything went through one. A new **STEREO** group in the controls row:
+
+- **Swell** and **Great** rockers (the Lincolnwood's Main/Leslie Swell and Main/Leslie Great): each
+  manual through the **Main** amplifier, the **Leslie** amplifier, or **Both** (the Lincolnwood's
+  Add Main to Leslie, here one per manual). With the Main in use the pedal goes through both amplifiers,
+  as on the organ.
+- **Tibia** and **Reeds** rockers, from the Lowrey GAK25H: the flutes, or the reeds, strings and
+  diapasons, of both manuals through the Main, the Leslie or both. At Leslie each leaves the choice to
+  the Swell and Great rockers.
+- With the Main amplifier in use, the brass of the Brass Symphonizer plays through it (on the GAK25H
+  its output goes to the Main pre-amps), and the String Symphonizer's Ensemble splits: its Channel 1
+  through the Main, Channel 2 through the Leslie (an addition: the Freeman unit sums them).
+- **Where they sound**: with the built-in Leslie, the Leslie amplifier plays the Leslie and the Main
+  amplifier the stationary 12" and 8" speakers, in the middle. At External the Main comes out on the
+  left and the Leslie on the right, like the GAK25H's stereo headphone jack. Line has no amplifiers:
+  the rockers do nothing there.
+- **Main Chorus Reverb** (the Lincolnwood's; there is no reverb in it): with the Leslie at Slow or
+  Stop, the Main amplifier plays the turning Leslie and the Leslie amplifier the stationary speakers.
+- Every rocker at Leslie (the default, and every project and preset saved before) sounds exactly as
+  before. Each amplifier has its own pre-amp and 7591 power stage, both set by the Drive.
 
 ## New: String Symphonizer
 

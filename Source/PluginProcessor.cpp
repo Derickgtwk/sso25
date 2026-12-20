@@ -196,6 +196,12 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamWowHigh, "Wow Wow Range", { "Low", "High" }, 0), "Brass Symphonizer");
     add (plain (kParamWowAttack, "Wow Wow Attack", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
     add (plain (kParamWowDecay, "Wow Wow Decay", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
+    // the two amplifiers (stereo), added 2026-12-20 after every older parameter: Leslie by default
+    add (choice (kParamStereoSwell, "Main/Leslie Swell", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
+    add (choice (kParamStereoGreat, "Main/Leslie Great", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
+    add (choice (kParamStereoTibia, "Tibia Main/Leslie", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
+    add (choice (kParamStereoReed, "Reed/String Main/Leslie", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
+    add (choice (kParamMainChorus, "Main Chorus Reverb", { "Off", "On" }, 0), "Leslie");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -265,6 +271,9 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.strBass = P (kParamStringBass);       ap.strTreble = P (kParamStringTreble);
     ap.wowOn = P (kParamWowOn);   ap.wowFull = P (kParamWowFull);   ap.wowHigh = P (kParamWowHigh);
     ap.wowAttack = P (kParamWowAttack);   ap.wowDecay = P (kParamWowDecay);
+    ap.stereo[0] = P (kParamStereoSwell); ap.stereo[1] = P (kParamStereoGreat);
+    ap.stereo[2] = P (kParamStereoTibia); ap.stereo[3] = P (kParamStereoReed);
+    ap.mainChorus = P (kParamMainChorus);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -312,7 +321,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     // lines computed for such a rate read outside their memory and crashed the DAW.
     if (! (spec.sampleRate >= kMinSampleRate && spec.sampleRate <= kMaxSampleRate))
     {
-        mono.clear(); left.clear(); right.clear(); lineGreat.clear(); linePedal.clear();
+        mono.clear(); monoR.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear();
         return;
     }
     engine.prepare (spec.sampleRate);
@@ -326,7 +335,9 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     mono.assign ((size_t) yup::jlimit (64, kMaxChunk, spec.maxBlockSize), 0.0f);
     left.assign (mono.size(), 0.0f);
     right.assign (mono.size(), 0.0f);
+    monoR.assign (mono.size(), 0.0f);
     lineGreat.assign (mono.size(), 0.0f);
+    lineGreatR.assign (mono.size(), 0.0f);
     linePedal.assign (mono.size(), 0.0f);
     leslie.setInternal (leslieMode() == kLeslieInternal);
     leslie.setSpeed (leslieSpeed());
@@ -363,6 +374,8 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusOn = on (ap.chorus);
     s.chorusSpeed = val (ap.chorusSpeed);
     s.chorusFast = (int) std::lround (val (ap.leslieTrem)) == kLeslieFast;
+    s.chorusStereo = leslieMode() != kLeslieInternal;   // stereo where no built-in rotor takes it in mono
+    for (int i = 0; i < 4; ++i) s.stereo[i] = yup::jlimit (0, 2, (int) std::lround (val (ap.stereo[i])));
     s.brassCancelUpper = on (ap.brassCancel);
     s.brassTremSpeed = val (ap.brassSpeed);
     s.brassTremDepth = val (ap.brassDepth);
@@ -586,6 +599,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     const int mode = leslieMode();
     const bool line = mode == kLeslieLine;
     leslie.setInternal (mode == kLeslieInternal);
+    leslie.setMainChorus (on (ap.mainChorus));
     leslie.setSpeed (leslieSpeed());
     leslie.setSpeakerVoicing (leslieSpeaker.load());   // new coefficients only when it changed
 
@@ -629,9 +643,12 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
             const int n = yup::jmin (end - pos, (int) mono.size());
             if (! line)
             {
-                engine.render (mono.data(), n, tube);   // the organ, with the tube stages at their places
-                // the built-in rotating speaker (Leslie Int.); on External it passes the organ through
-                leslie.process (mono.data(), left.data(), right.data(), n);
+                // the organ, with the tube stages at their places: the Leslie amplifier in mono, the
+                // Main amplifier in monoR when it runs (stereo rockers, stereo chorus)
+                engine.render (mono.data(), n, tube, nullptr, nullptr, monoR.data());
+                // the built-in rotating speaker (Leslie Int.) and the Main's stationary speakers; on
+                // External the amplifiers pass through, Main left and Leslie right
+                leslie.process (mono.data(), engine.mainAmpRunning() ? monoR.data() : nullptr, left.data(), right.data(), n);
                 if (haveBuses)
                 {
                     writeBus (mainBus, pos, left.data(), right.data(), n);
@@ -650,19 +667,25 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
                 // is then taken apart and added once, not at -3 dB on both manual lines, which
                 // summed would make it 3 dB louder than outside Line)
                 const bool pedalApart = pedalOut || ! greatOut;
-                engine.render (mono.data(), n, tube, lineGreat.data(), pedalApart ? linePedal.data() : nullptr);
+                engine.render (mono.data(), n, tube, lineGreat.data(), pedalApart ? linePedal.data() : nullptr,
+                               monoR.data(), lineGreatR.data());
                 if (pedalOut) writeBus (pedalBus, pos, linePedal.data(), linePedal.data(), n);
                 else          writeBus (pedalBus, pos, nullptr, nullptr, n);
-                if (greatOut) writeBus (greatBus, pos, lineGreat.data(), lineGreat.data(), n);
+                if (greatOut) writeBus (greatBus, pos, lineGreat.data(), lineGreatR.data(), n);
                 else
                 {
                     writeBus (greatBus, pos, nullptr, nullptr, n);
-                    for (int i = 0; i < n; ++i) mono[(size_t) i] += lineGreat[(size_t) i] + (pedalOut ? 0.0f : linePedal[(size_t) i]);
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float ped = pedalOut ? 0.0f : linePedal[(size_t) i];
+                        mono[(size_t) i] += lineGreat[(size_t) i] + ped;
+                        monoR[(size_t) i] += lineGreatR[(size_t) i] + ped;
+                    }
                 }
-                if (haveBuses) writeBus (mainBus, pos, mono.data(), mono.data(), n);
+                if (haveBuses) writeBus (mainBus, pos, mono.data(), monoR.data(), n);
                 else
                     for (int c = 0; c < buffer.getNumChannels(); ++c)
-                        buffer.copyFrom (c, pos, mono.data(), n);
+                        buffer.copyFrom (c, pos, (c % 2) == 0 ? mono.data() : monoR.data(), n);
             }
             pos += n;
         }
@@ -721,6 +744,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : { kParamStringChorus, kParamStringCancel, kParamStringSustain, kParamStringAnim, kParamStringVolume,
                           kParamStringBalance, kParamStringBass, kParamStringTreble }) a.add (id);
         for (auto* id : { kParamWowOn, kParamWowFull, kParamWowHigh, kParamWowAttack, kParamWowDecay }) a.add (id);
+        for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed, kParamMainChorus }) a.add (id);
         return a;
     }();
     return ids;

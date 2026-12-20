@@ -248,4 +248,49 @@ private:
     double rate = 0.0;
     int voicing = Festival;   // owner, 2026-12-11: Festival ("Jensen legacy") is the default; Lucy is a choice
 };
+
+// The Main amplifier's stationary speakers (Lincolnwood / Festival, stereo since 2026-12-20): a 12"
+// (5 ohm) with 50 MFD across it in series with an 8" (P-8715, 8 ohm) with the coil P-8721 across it,
+// the same series crossover as the Leslie's (Dwg. 7B; 640 Hz, see Speakers). The 12" taken as the
+// Jensen P12Q of the owner's research (fs 90 Hz, Qts 2.03: a 2-pole roll-off at 90 Hz, Q 1.5, open
+// back, no box hump; its top one pole at 4 kHz); the 8" as a Jensen C8R heard straight through the
+// open back, not through a drum (fs 125 Hz, Q 1.2; its paper-cone presence +4 dB near 3 kHz; top
+// 6.5 kHz + one pole at 9 kHz). My reading of published data, not measurements of a Lincolnwood.
+class StationarySpeakers
+{
+public:
+    void prepare (double sr)
+    {
+        const double R12 = 5.0, R8 = Speakers::kR8, C = Speakers::kC, L = Speakers::kL;
+        const double A0 = R12 * R8, A1 = L * (R12 + R8), A2 = L * R8 * R12 * C;
+        xLP.setAnalog (R12 * R8, R12 * L, 0.0, A0, A1, A2, Speakers::kCrossoverHz, sr);
+        xHP.setAnalog (0.0, L * R8, L * R8 * R12 * C, A0, A1, A2, Speakers::kCrossoverHz, sr);
+        twelve.set (Biquad::HP, 90.0, 1.5, 0.0, sr);
+        twelveTop.setLP (4000.0, sr);
+        eight[0].set (Biquad::HP, 125.0, 1.2, 0.0, sr);
+        eight[1].set (Biquad::Peak, 3000.0, 0.9, 4.0, sr);
+        eight[2].set (Biquad::LP, 6500.0, 0.7071, 0.0, sr);
+        eightTop.setLP (9000.0, sr);
+        reset();
+    }
+    void reset()
+    {
+        xLP.reset(); xHP.reset(); twelve.reset(); for (auto& b : eight) b.reset();
+        twelveTop.reset(); eightTop.reset(); quiet = 0;
+    }
+    inline float process (float x) noexcept
+    {
+        // silent in, silent out (nothing on the Main): skipped once its filters have rung out
+        if (x == 0.0f) { if (quiet > kRingOut) return 0.0f; ++quiet; } else quiet = 0;
+        const float lo = twelveTop.lp (twelve.process (xLP.process (x)));
+        float hi = xHP.process (x);
+        for (auto& b : eight) hi = b.process (hi);
+        return lo + eightTop.lp (hi);
+    }
+private:
+    static constexpr int kRingOut = 48000;   // samples of silence before it rests (about 1 s)
+    Biquad xLP, xHP, twelve, eight[3];
+    OnePole twelveTop, eightTop;
+    int quiet = kRingOut + 1;
+};
 } // namespace lowrey::leslie

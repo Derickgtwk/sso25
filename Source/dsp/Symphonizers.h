@@ -23,7 +23,11 @@ class Symphonizers
 public:
     static constexpr int kNumKeys = BrassSymphonizer::kNumKeys;
 
-    struct Out { float brass = 0.0f, strLower = 0.0f, strUpper = 0.0f; };
+    struct Out
+    {
+        float brass = 0.0f, strLower = 0.0f, strUpper = 0.0f;
+        float strMainLower = 0.0f, strMainUpper = 0.0f;   // of strLower / strUpper, the Ensemble's Channel 1 share (stereo)
+    };
 
     // brassTones[k]: the 8' divider tone of upper key k (the brass keyers' source)
     void prepare (double sr, const int* brassTones) noexcept
@@ -68,7 +72,7 @@ public:
     {
         Out o;
         if (brassOn) o.brass = brass.process (upperHeld, sq, brassTone);
-        if (stringsOn) strings.process (upperHeld, lowerHeld, sq, o.strLower, o.strUpper);
+        if (stringsOn) strings.process (upperHeld, lowerHeld, sq, o.strLower, o.strUpper, &o.strMainLower, &o.strMainUpper);
         return o;
     }
 

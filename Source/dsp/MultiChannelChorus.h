@@ -113,6 +113,31 @@ public:
         return x + mix * ((float) (y / (kSpeaker[0] + kSpeaker[1])) - x);
     }
 
+    // Both phasers apart (stereo, owner 2026-12-20). On the GAK the two never meet in a wire: the
+    // Main phaser feeds the Main amplifier and speakers, the Leslie phaser the Leslie amplifier and
+    // rotor (manual pp. 9-10, Drawings 6-7), and only the room adds them. 'mainOut' and 'leslieOut'
+    // get each phaser's own channel, 'w' (0..1) of the way from the mono sum process() gives; at
+    // w = 0 both are exactly that sum.
+    void processPair (float x, int chain, float w, float& mainOut, float& leslieOut) noexcept
+    {
+        if (mix == 0.0f) { mainOut = leslieOut = x; return; }
+        Stage* s = chains[chain];
+        double v[2];
+        for (int c = 0; c < 2; ++c)
+        {
+            v[c] = x;
+            for (int k = 0; k < 2; ++k) v[c] = s[c * 2 + k].allpass (v[c], apCoef[c]);
+        }
+        const float sum = (float) ((v[0] * kSpeaker[0] + v[1] * kSpeaker[1]) / (kSpeaker[0] + kSpeaker[1]));
+        const float mono = x + mix * (sum - x);
+        const float k = mix * w;
+        mainOut = mono + k * ((float) v[1] - sum);     // channel 1: the Main phaser (Q83, Q84)
+        leslieOut = mono + k * ((float) v[0] - sum);   // channel 0: the Leslie phaser (Q72, Q73)
+    }
+
+    // chain 'to' takes chain 'from''s filter states (the Main amplifier's chain starting as a copy)
+    void copyChain (int from, int to) noexcept { for (int k = 0; k < 4; ++k) chains[to][k] = chains[from][k]; }
+
 private:
     struct Stage
     {
