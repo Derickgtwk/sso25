@@ -8,7 +8,7 @@ Lowrey Lincolnwood, a tube electronic organ found in countless American living r
 The sound was built from the original service manual and checked against recordings of real
 organs.
 
-[![The SSO-25 panel: click to play it in your browser](docs/sso-25.png)](https://derickgtwk.github.io/sso25/)
+[![The SSO-25 panel: click to play it in your browser](docs/sso-25-panel.png)](https://derickgtwk.github.io/sso25/)
 
 **[Download the latest version](https://github.com/Derickgtwk/sso25/releases/latest)** ·
 **[Try it in your browser](https://derickgtwk.github.io/sso25/)**
@@ -158,7 +158,7 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
   faders also have **Reset to default**, and in a DAW **DAW menu for this parameter...** opens the
   host's own menu (automation and so on).
 
-![The panel's right-click menu](docs/menu-panel.png)
+![The panel's right-click menu](docs/menu-panel-right-click.png)
 
 Other shortcuts: the **left/right arrow keys** step through presets, **Ctrl/Cmd +** and **-**
 change the size (or use SIZE), and **double-click a fader** to put it back. In the Standalone app,
