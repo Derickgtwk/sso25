@@ -588,8 +588,17 @@ int main (int argc, char** argv)
         const int L = Settings::kAmpLeslie, M = Settings::kAmpMain, Bo = Settings::kAmpBoth;
         std::vector<float> a0, b0, a1, b1;
         bool ran = false;
-        run (L, L, L, L, a0, b0, ran);
-        CHECK (! ran && a0 == b0, "Two amplifiers: every rocker at Leslie, the Main amplifier stays idle (one amplifier, as before)");
+        run (Bo, Bo, Bo, Bo, a0, b0, ran);
+        CHECK (! ran && a0 == b0, "Two amplifiers: every rocker at Both (the neutral), the Main amplifier stays idle (one amplifier, as before)");
+        {
+            // outside the built-in Leslie, every rocker at Leslie is strict: the Leslie side as it was, the Main side silent
+            std::vector<float> aL, bL;
+            bool ranL = false;
+            run (L, L, L, L, aL, bL, ranL);
+            { double md = 0; for (size_t i = (size_t) (SR * 0.5); i < aL.size(); ++i) md = std::max (md, (double) std::fabs (aL[i] - a0[i]));
+              std::printf ("info: all Leslie outside: ran %d, Leslie-side max diff %.3g, Main side rms %.3g\n", (int) ranL, md, rmsOf (bL)); }
+            CHECK (ranL && aL == a0 && rmsOf (bL) < 1.0e-6, "Two amplifiers: every rocker at Leslie, outside the Leslie: the Leslie side as in the neutral, the Main side silent");
+        }
         // the Swell on the Main, the Great on the Leslie
         std::vector<float> aG, bG, aS, bS;
         run (M, L, L, L, aS, bS, ran);

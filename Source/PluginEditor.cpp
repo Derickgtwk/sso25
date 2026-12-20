@@ -3061,14 +3061,14 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         if (isOn (kParamGlideWhole)) on.add ("Glide Whole");
         if (isOn (kParamChorus)) on.add ("Chorus");
         {
-            // the stereo rockers away from Leslie
+            // the stereo rockers away from the neutral (Both)
             static const char* who[4] = { "Swell", "Great", "Tibia", "Reeds" };
             const char* ids[4] = { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed };
             for (int i = 0; i < 4; ++i)
             {
                 const int v = (int) std::lround (proc.getPlain (ids[i]));
                 if (v == kStereoMain) on.add (yup::String (who[i]) + " Main");
-                else if (v == kStereoBoth) on.add (yup::String (who[i]) + " Both");
+                else if (v == kStereoLeslie) on.add (yup::String (who[i]) + " Leslie");
             }
         }
         if (isOn (kParamWowOn)) on.add (yup::String (isOn (kParamWowFull) ? "Wow Full" : "Wow") + (isOn (kParamWowHigh) ? " High" : ""));

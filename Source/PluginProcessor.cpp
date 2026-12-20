@@ -196,11 +196,11 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamWowHigh, "Wow Wow Range", { "Low", "High" }, 0), "Brass Symphonizer");
     add (plain (kParamWowAttack, "Wow Wow Attack", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
     add (plain (kParamWowDecay, "Wow Wow Decay", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
-    // the two amplifiers (stereo), added 2026-12-20 after every older parameter: Leslie by default
-    add (choice (kParamStereoSwell, "Main/Leslie Swell", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
-    add (choice (kParamStereoGreat, "Main/Leslie Great", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
-    add (choice (kParamStereoTibia, "Tibia Main/Leslie", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
-    add (choice (kParamStereoReed, "Reed/String Main/Leslie", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
+    // the two amplifiers (stereo), added 2026-12-20 after every older parameter: Both by default (the neutral)
+    add (choice (kParamStereoSwell, "Main/Leslie Swell", { "Main", "Both", "Leslie" }, kStereoBoth), "Leslie");
+    add (choice (kParamStereoGreat, "Main/Leslie Great", { "Main", "Both", "Leslie" }, kStereoBoth), "Leslie");
+    add (choice (kParamStereoTibia, "Tibia Main/Leslie", { "Main", "Both", "Leslie" }, kStereoBoth), "Leslie");
+    add (choice (kParamStereoReed, "Reed/String Main/Leslie", { "Main", "Both", "Leslie" }, kStereoBoth), "Leslie");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const

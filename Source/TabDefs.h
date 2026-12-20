@@ -241,7 +241,8 @@ inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "O
 // the stationary 12" + 8", the Leslie the built-in Leslie. The GAK25H switches by family instead:
 // Tibia Main/Leslie and Reed/String/Diapason Main/Leslie. Here each is a three-position rocker:
 // Main at the top, Both in the middle (Add Main to Leslie, one rocker per source), Leslie at the
-// bottom, the default, so saved projects and presets sound as before. (The Lincolnwood's Main Chorus
+// bottom. All four in the middle (Both) is the neutral and the default: both amplifiers hear the same, so
+// saved projects and presets sound as before; the left and right of External part once one is moved. (The Lincolnwood's Main Chorus
 // Reverb tab, no reverb in it, is not here: its slow motor is the Leslie Trem rocker's Slow, and the
 // swap of the two amplifiers' speakers it does is what the rockers do, flipped.)
 inline constexpr const char* kParamStereoSwell = "stereo_swell";
@@ -251,16 +252,16 @@ inline constexpr const char* kParamStereoReed  = "stereo_reed";
 inline constexpr int kStereoMain = 0, kStereoBoth = 1, kStereoLeslie = 2;
 inline constexpr ComboRocker kComboStereoSwell = { { kParamStereoSwell, "Swell", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoSwell, nullptr,
     { "Main", "Both", "Leslie" }, "Main/Leslie Swell (Lowrey Lincolnwood): the Swell through the Main amplifier (the stationary "
-    "speakers), both (Add Main to Leslie), or the Leslie amplifier. Outside the built-in Leslie: Main left, Leslie right.", true };
+    "speakers), both (Add Main to Leslie), or the Leslie amplifier. Outside the built-in Leslie: Main left, Both centre, Leslie right.", true };
 inline constexpr ComboRocker kComboStereoGreat = { { kParamStereoGreat, "Great", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoGreat, nullptr,
     { "Main", "Both", "Leslie" }, "Main/Leslie Great (Lowrey Lincolnwood): the Great through the Main amplifier (the stationary "
-    "speakers), both (Add Main to Leslie), or the Leslie amplifier. Outside the built-in Leslie: Main left, Leslie right.", true };
+    "speakers), both (Add Main to Leslie), or the Leslie amplifier. Outside the built-in Leslie: Main left, Both centre, Leslie right.", true };
 inline constexpr ComboRocker kComboStereoTibia = { { kParamStereoTibia, "Tibia", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoTibia, nullptr,
     { "Main", "Both", "Leslie" }, "Tibia Main/Leslie (Lowrey GAK25H): the flutes of both manuals through the Main amplifier, both, "
-    "or the Leslie amplifier. Leslie leaves them to the Swell and Great rockers.", true };
+    "or the Leslie amplifier. Leslie leaves them to the Swell and Great rockers (all four at Both: the neutral).", true };
 inline constexpr ComboRocker kComboStereoReed = { { kParamStereoReed, "Reeds", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoReed, nullptr,
     { "Main", "Both", "Leslie" }, "Reed/String/Diapason Main/Leslie (Lowrey GAK25H): the reeds, strings and diapasons of both manuals "
-    "through the Main amplifier, both, or the Leslie amplifier. Leslie leaves them to the Swell and Great rockers.", true };
+    "through the Main amplifier, both, or the Leslie amplifier. Leslie leaves them to the Swell and Great rockers (all four at Both: the neutral).", true };
 
 inline constexpr int kNumSwellTabs  = (int) (sizeof (kSwellTabs)  / sizeof (TabDef));
 inline constexpr int kNumEffectTabs = (int) (sizeof (kEffectTabs) / sizeof (TabDef));

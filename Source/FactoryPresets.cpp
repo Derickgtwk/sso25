@@ -21,6 +21,22 @@ void LowreyAudioProcessor::loadFactoryPresets()
                                              "Music of Hawaii", "Melody Masterpieces", "Famous Song Hits" };
         for (auto* b : books)
             if (f.folder == b) { f.values[kParamLeslieExt] = (float) kLeslieInternal; f.values[kParamLeslieTrem] = (float) kLeslieStop; }
+        // owner, 2026-12-20: the Main/Leslie rockers. The method books were written for the 1950s
+        // Lowreys, before any Leslie: all on the Main (the stationary speakers). Records with the
+        // Leslie (The Band, Soft Machine) and the Beatles' two (Leslie, rotor stopped): all on the
+        // Leslie. Everything else stays neutral (Both), as does the Line, where the rockers do nothing.
+        {
+            int amp = Settings::kAmpBoth;
+            for (auto* b : books)
+                if (f.folder == b) amp = Settings::kAmpMain;
+            static const char* const leslieOnly[] = { "Chest Fever", "The Shape I'm In", "Before the Flood Strings", "Moon In June" };
+            static const char* const leslieStopped[] = { "Mr. Kite Fairground", "Lucy in the Sky" };
+            for (auto* nm : leslieOnly) if (f.name == nm) amp = Settings::kAmpLeslie;
+            for (auto* nm : leslieStopped)
+                if (f.name == nm) { amp = Settings::kAmpLeslie; f.values[kParamLeslieExt] = (float) kLeslieInternal; f.values[kParamLeslieTrem] = (float) kLeslieStop; }
+            for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed })
+                if (f.values.find (id) == f.values.end()) f.values[id] = (float) amp;
+        }
         // owner, 2026-12-12: every factory preset plays Jensen ideal on Leslie Internal, but "Lucy in
         // the Sky", which holds its own speaker
         if (f.values.find (kPresetSpeaker) == f.values.end()) f.values[kPresetSpeaker] = (float) kDefaultSpeaker;

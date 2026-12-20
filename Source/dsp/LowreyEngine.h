@@ -128,9 +128,9 @@ struct Settings
     // keeps the mono sum. Only acts while the chorus sounds and render() is given right channels.
     bool chorusStereo = false;
     // the two amplifiers (2026-12-20, see kParamStereoSwell in TabDefs.h): Main/Leslie Swell, Great,
-    // Tibia, Reed/String, each kStereoMain (0), kStereoBoth (1) or kStereoLeslie (2, the default)
+    // Tibia, Reed/String, each kStereoMain (0), kStereoBoth (1) or kStereoLeslie (2); Both is the neutral and the default
     static constexpr int kAmpMain = 0, kAmpBoth = 1, kAmpLeslie = 2;   // = kStereoMain/Both/Leslie (TabDefs.h)
-    int stereo[4] { kAmpLeslie, kAmpLeslie, kAmpLeslie, kAmpLeslie };
+    int stereo[4] { kAmpBoth, kAmpBoth, kAmpBoth, kAmpBoth };   // all Both = the neutral: the sound before the rockers existed
     // String Symphonizer (from the Freeman String Symphonizer, see StringSymphonizer.h): bit 0 Viola
     // (lower), bit 1 Violin (lower), bit 2 Viola (upper); Chorus = the Freeman's Ensemble
     unsigned stringVoices = 0;
@@ -263,7 +263,7 @@ public:
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
         sym.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
         width = 0.0f; stereoTail = 0;
-        mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f;
+        mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f; mirrorMix = mirrorTarget = 1.0f;
         for (int i = 0; i < 4; ++i) { gainL[i] = targetL[i] = 1.0f; gainM[i] = targetM[i] = 0.0f; }
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
         brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
@@ -722,7 +722,9 @@ public:
                 }
                 mainMix += (mainTarget - mainMix) * cWidth;
                 if (std::fabs (mainTarget - mainMix) < 1.0e-5f) mainMix = mainTarget;
-                ampDefault = ! mainRun && mainMix == 0.0f && gainsAtDefault();
+                mirrorMix += (mirrorTarget - mirrorMix) * cWidth;
+                if (std::fabs (mirrorTarget - mirrorMix) < 1.0e-5f) mirrorMix = mirrorTarget;
+                ampDefault = ! mainRun && mainMix == 0.0f && mirrorMix == mirrorTarget && gainsAtDefault();
                 float a, b;
                 if (gainL[0] == gainL[1] && gainM[0] == gainM[1] && gainL[2] == gainL[3] && gainM[2] == gainM[3])
                 {
@@ -740,7 +742,7 @@ public:
                 const float d = mainMix;
                 // outside the built-in Leslie, the Main side plays the Leslie's sound while it has
                 // nothing of its own (so the chorus there has its two phasers, and the switch is smooth)
-                const float mirror = settings.chorusStereo ? 1.0f - d : 0.0f;
+                const float mirror = settings.chorusStereo ? mirrorMix : 0.0f;
                 if (mainRun) b += mirror * a;
                 if (chorusActive)
                 {
@@ -845,7 +847,7 @@ private:
     // Once per block (whole organ): each source's targets for the two amplifiers, from the rockers,
     // and whether the Main amplifier's chain runs. Sources: 0 Swell flutes, 1 Swell reeds (and the
     // rest), 2 Great flutes, 3 Great reeds. A source goes where its manual's rocker and its family's
-    // rocker send it: at Leslie (the default) a rocker leaves it to the other; Main and Both add up
+    // rocker send it: at Leslie a rocker leaves it to the other; Main and Both add up
     // (Main + Both = both). The chain starts as a copy of the Leslie amplifier's outside the built-in
     // Leslie (its side plays the same until it has something of its own), from rest inside it; it
     // runs on 2 s after it is no longer needed, so it can fall silent (or meet the Leslie side).
@@ -853,11 +855,16 @@ private:
     {
         static constexpr int kManualOf[4] = { 0, 0, 1, 1 }, kFamilyOf[4] = { 2, 3, 2, 3 };
         bool anyMain = false;
+        // All four rockers on Both is the neutral: the sound as it was before them (both amplifiers
+        // hear the same, so outside the built-in Leslie the two sides are equal). Any other setting is
+        // strict outside the built-in Leslie: Main on the left, Leslie on the right, Both on both.
+        const bool neutral = settings.stereo[0] == Settings::kAmpBoth && settings.stereo[1] == Settings::kAmpBoth
+                             && settings.stereo[2] == Settings::kAmpBoth && settings.stereo[3] == Settings::kAmpBoth;
         for (int i = 0; i < 4; ++i)
         {
             const int m = settings.stereo[kManualOf[i]], f = settings.stereo[kFamilyOf[i]];
             bool toMain, toLeslie;
-            if (m == Settings::kAmpLeslie && f == Settings::kAmpLeslie) { toMain = false; toLeslie = true; }
+            if (neutral || (m == Settings::kAmpLeslie && f == Settings::kAmpLeslie)) { toMain = false; toLeslie = true; }
             else
             {
                 toMain = m != Settings::kAmpLeslie || f != Settings::kAmpLeslie;     // Main or Both on either rocker
@@ -869,8 +876,10 @@ private:
             anyMain = anyMain || toMain;
         }
         mainTarget = anyMain ? 1.0f : 0.0f;
+        mirrorTarget = neutral ? 1.0f : 0.0f;
         const bool chorusPair = settings.chorusStereo && chorus.active();
-        const bool need = stereoOk && (anyMain || mainMix != 0.0f || chorusPair);
+        const bool strictOutside = settings.chorusStereo && ! neutral;   // Leslie alone on the right, the left silent
+        const bool need = stereoOk && (anyMain || mainMix != 0.0f || chorusPair || strictOutside || (settings.chorusStereo && mirrorMix != mirrorTarget));
         if (! stereoOk) { mainRun = false; mainTail = 0; }
         else if (need)
         {
@@ -1549,6 +1558,7 @@ private:
     bool mainRun = false, ampDefault = true;
     int mainTail = 0;
     float gainL[4] { 1, 1, 1, 1 }, gainM[4] {}, targetL[4] { 1, 1, 1, 1 }, targetM[4] {}, mainMix = 0.0f, mainTarget = 0.0f;
+    float mirrorMix = 1.0f, mirrorTarget = 1.0f;   // outside the built-in Leslie: the Main side repeats the Leslie's (the neutral)
     float swellGain = 1.0f, greatGain = 1.0f, masterGain = 0.7f, pedLevelGain = 0.7f; // smoothed volume tabs and master
     static constexpr float kPedLevels[3] = { 0.45f, 0.7f, 1.0f }; // Pedal Volume Soft / Med. / Full
     float expression = 1.0f, expressionTarget = 1.0f;
