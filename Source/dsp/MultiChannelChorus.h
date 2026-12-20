@@ -135,6 +135,9 @@ public:
         leslieOut = mono + k * ((float) v[0] - sum);   // channel 0: the Leslie phaser (Q72, Q73)
     }
 
+    // chain 'to' takes chain 'from''s filter states (the Main amplifier's chain starting as a copy)
+    void copyChain (int from, int to) noexcept { for (int k = 0; k < 4; ++k) chains[to][k] = chains[from][k]; }
+
 private:
     struct Stage
     {

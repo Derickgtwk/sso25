@@ -510,6 +510,14 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
             g.setFillColor (ink.withAlpha (state == i + 1 ? 1.0f : kWordOff));
             skin::text (g, yup::String (words[i]).toUpperCase(), wf, where[i], C, 0.06f);
         }
+        if (threeName != nullptr)
+        {
+            // the name, as printed on the Lincolnwood's tab (MAIN / SWELL / LESLIE), between the top and middle words
+            const float fs = kTabName - 0.4f;
+            const R nameR (area.getX(), (top.getBottom() + middle.getY()) * 0.5f - (fs + 1.4f) * 0.5f, area.getWidth(), fs + 1.4f);
+            g.setFillColor (ink);
+            skin::text (g, yup::String (unhyphenated (threeName)).toUpperCase(), skin::sans (fs), nameR, C, 0.05f, 0.7f);
+        }
         return;
     }
 
@@ -2544,6 +2552,9 @@ void LowreyAudioProcessorEditor::buildTabs()
                           "of The Band had on his Lowreys (a whole tone down).";
             else if (id == kParamWowHigh)
                 t->hint = "Wow Wow range (Lowrey GAK25H): Low sweeps up to about 2.6 kHz, High higher and brighter.";
+            else if (id == kParamMainChorus)
+                t->hint = "Main Chorus Reverb (Lowrey Lincolnwood; no reverb in it): with the Leslie at Slow or Stop, the Main "
+                          "amplifier plays the turning Leslie and the Leslie amplifier the stationary speakers. Leslie Internal only.";
             else if (id == kParamChorus)
                 t->hint = "Multi-Channel Chorus (as on the Lowrey GAK25H, not on the Festival): two lamp-driven phasers on the "
                           "manuals, swinging at random against each other, as from the GAK's two speakers. Stronger with the "
@@ -2572,6 +2583,7 @@ void LowreyAudioProcessorEditor::buildTabs()
         t->onMenu = [this, raw] { showParamMenu (raw->paramID, *raw); };
         raw->threeWay = true;
         raw->threeWords = c.words;
+        if (c.showName) raw->threeName = c.def.name;
         if (levelId.isEmpty())
             t->getState = [this, onId] { return yup::jlimit (0, 2, (int) std::lround (proc.getPlain (onId))); };
         else
@@ -2635,7 +2647,12 @@ void LowreyAudioProcessorEditor::buildTabs()
                                                add (kGlideDepthTab, true, false, false) }),
                         comboGroup ("AOC - CHORUS", { addCombo (kComboAoc), add (kChorusTab, true, false, false) }) };
     controls.silk = "CONTROLS";
+    // the two amplifiers (stereo, 2026-12-20): Lincolnwood Main/Leslie Swell and Great, GAK Tibia and
+    // Reed/String (Both = Add Main to Leslie), and the Lincolnwood's Main Chorus Reverb
     controls.groups = { group ("LESLIE", kLeslieTabs, 0, kNumLeslieTabs, true, false, false),
+                        comboGroup ("STEREO", { addCombo (kComboStereoSwell), addCombo (kComboStereoGreat),
+                                                                addCombo (kComboStereoTibia), addCombo (kComboStereoReed),
+                                                                add (kMainChorusTab, true, false, false) }),
                         comboGroup ("SWELL TO GREAT - TREM - CANCEL", { addCombo (kComboS2g), add (kRockerTabs[9], true, false, false),
                                                                          add (kRockerTabs[10], true, false, false) }),
                         group ("VOLUME - TONE", kRockerTabs, 11, kFirstPedalRocker, true, false, false),
@@ -2651,6 +2668,14 @@ float LowreyAudioProcessorEditor::groupWidth (const Group& g) const
     return (float) g.tabs.size() * w + ((float) g.tabs.size() - 1) * dims::railGap + 2 * dims::railPadX;
 }
 
+// The room a group takes in its row: its rail, or its engraving if that is longer (with the stereo
+// rockers the controls row has no slack left, and a long label ran into the next group's)
+float LowreyAudioProcessorEditor::groupAdvance (const Group& g) const
+{
+    const float labelW = skin::textWidth (g.label, skin::sans (9.2f, false), 0.14f) + 8.0f;
+    return std::max (groupWidth (g), labelW);
+}
+
 void LowreyAudioProcessorEditor::layout()
 {
     using namespace dims;
@@ -2663,7 +2688,7 @@ void LowreyAudioProcessorEditor::layout()
     auto sectionWidth = [this] (const Section& s, float gap)
     {
         float w = 0;
-        for (auto& g : s.groups) w += groupWidth (g);
+        for (auto& g : s.groups) w += groupAdvance (g);
         return w + gap * ((float) s.groups.size() - 1);
     };
 
@@ -2704,7 +2729,7 @@ void LowreyAudioProcessorEditor::layout()
             g.rail = { x, railY, gw, railPadTop + th + railPadBottom };
             float tx = x + railPadX;
             for (auto* t : g.tabs) { t->setTopLeft ({ tx, railY + railPadTop }); tx += t->getWidth() + railGap; }
-            x += gw + gap;
+            x += groupAdvance (g) + gap;
         }
     };
 
@@ -3016,6 +3041,18 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         }
         if (isOn (kParamGlideWhole)) on.add ("Glide Whole");
         if (isOn (kParamChorus)) on.add ("Chorus");
+        {
+            // the stereo rockers away from Leslie, and Main Chorus Reverb
+            static const char* who[4] = { "Swell", "Great", "Tibia", "Reeds" };
+            const char* ids[4] = { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed };
+            for (int i = 0; i < 4; ++i)
+            {
+                const int v = (int) std::lround (proc.getPlain (ids[i]));
+                if (v == kStereoMain) on.add (yup::String (who[i]) + " Main");
+                else if (v == kStereoBoth) on.add (yup::String (who[i]) + " Both");
+            }
+            if (isOn (kParamMainChorus)) on.add ("Main Chorus");
+        }
         if (isOn (kParamWowOn)) on.add (yup::String (isOn (kParamWowFull) ? "Wow Full" : "Wow") + (isOn (kParamWowHigh) ? " High" : ""));
         static const char* lv[] = { "Ped Soft", "Ped Med.", "Ped Full" };
         on.add (lv[yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamPedLevel)))]);

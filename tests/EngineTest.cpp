@@ -560,6 +560,95 @@ int main (int argc, char** argv)
         }
     }
 
+    // ------------------------------------------------ the two amplifiers (2026-12-20): Main / Leslie rockers
+    {
+        // Swell: Flute 8' (a flute) + Trumpet 8' (a reed); Great: Melodia 8'. Leslie amplifier in L, Main in R.
+        auto run = [] (int sw, int gr, int tib, int reed, std::vector<float>& A, std::vector<float>& B, bool& mainRan, bool brass = false)
+        {
+            Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
+            Settings s; s.voice[5] = 1.0f; s.voice[8] = 1.0f; s.voice[kVoiceGreatBase + 1] = 1.0f;
+            s.stereo[0] = sw; s.stereo[1] = gr; s.stereo[2] = tib; s.stereo[3] = reed;
+            s.chorusStereo = true;
+            if (brass) s.brassVoices = 2u;
+            e.setSettings (s);
+            for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
+            for (int k : { 12, 16 }) e.noteOn (Engine::kLower, k);
+            const int blk = 256, n = (int) (SR * 1.5) / blk * blk;
+            A.assign ((size_t) n, 0.0f); B.assign ((size_t) n, 0.0f);
+            std::vector<float> m (blk), mR (blk);
+            mainRan = false;
+            for (int pos = 0; pos < n; pos += blk)
+            {
+                e.render (m.data(), blk, t, nullptr, nullptr, mR.data());
+                mainRan = mainRan || e.mainAmpRunning();
+                for (int i = 0; i < blk; ++i) { A[(size_t) (pos + i)] = m[(size_t) i]; B[(size_t) (pos + i)] = mR[(size_t) i]; }
+            }
+        };
+        auto rmsOf = [] (const std::vector<float>& x) { double a = 0; for (size_t i = (size_t) (SR * 0.5); i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - (size_t) (SR * 0.5))); };
+        const int L = Settings::kAmpLeslie, M = Settings::kAmpMain, Bo = Settings::kAmpBoth;
+        std::vector<float> a0, b0, a1, b1;
+        bool ran = false;
+        run (L, L, L, L, a0, b0, ran);
+        CHECK (! ran && a0 == b0, "Two amplifiers: every rocker at Leslie, the Main amplifier stays idle (one amplifier, as before)");
+        // the Swell on the Main, the Great on the Leslie
+        std::vector<float> aG, bG, aS, bS;
+        run (M, L, L, L, aS, bS, ran);
+        const double sMainL = rmsOf (aS), sMainM = rmsOf (bS);
+        run (L, M, L, L, aG, bG, ran);
+        const double gMainL = rmsOf (aG), gMainM = rmsOf (bG);
+        std::printf ("info: Swell on Main: Leslie amp %.1f dB, Main amp %.1f dB; Great on Main: Leslie %.1f dB, Main %.1f dB\n",
+                     20 * std::log10 (sMainL), 20 * std::log10 (sMainM), 20 * std::log10 (gMainL), 20 * std::log10 (gMainM));
+        CHECK (ran && sMainL > 1e-4 && sMainM > 1e-4 && std::abs (sMainL - sMainM) > 0.1 * std::max (sMainL, sMainM)
+               && std::abs (gMainL - sMainM) < 0.2 * sMainM && std::abs (gMainM - sMainL) < 0.2 * sMainL,
+               "Two amplifiers: Main/Leslie Swell and Great send each manual to its own amplifier");
+        // Both = Add Main to Leslie: the same on the two amplifiers
+        run (Bo, Bo, L, L, a1, b1, ran);
+        double diff = 0; for (size_t i = (size_t) (SR * 0.5); i < a1.size(); ++i) diff = std::max (diff, (double) std::fabs (a1[i] - b1[i]));
+        CHECK (ran && diff < 1e-4 && rmsOf (a1) > 1e-4, "Two amplifiers: Both on the two manuals (Add Main to Leslie) gives the two amplifiers the same (max diff %.1e)", diff);
+        // GAK: Tibia on the Main takes the flutes; Reeds on the Main the reeds
+        run (L, L, M, L, a1, b1, ran);
+        const double tibL = rmsOf (a1), tibM = rmsOf (b1);
+        run (L, L, L, M, a1, b1, ran);
+        const double reedL = rmsOf (a1), reedM = rmsOf (b1);
+        std::printf ("info: Tibia on Main: Leslie %.1f dB, Main %.1f dB; Reeds on Main: Leslie %.1f dB, Main %.1f dB\n",
+                     20 * std::log10 (tibL), 20 * std::log10 (tibM), 20 * std::log10 (reedL), 20 * std::log10 (reedM));
+        CHECK (tibM > 1e-4 && reedM > 1e-4 && std::abs (tibM - reedM) > 0.1 * std::max (tibM, reedM),
+               "Two amplifiers: GAK Tibia and Reeds rockers split the flutes from the reeds");
+        // brass to the Main when the Main amplifier is in use
+        std::vector<float> aB, bB;
+        run (L, M, L, L, aB, bB, ran, true);
+        const double brassM = rmsOf (bB) - gMainM, brassL = rmsOf (aB) - gMainL;
+        CHECK (brassM > 1e-4 && std::abs (brassL) < 0.05 * brassM, "Two amplifiers: the brass plays through the Main amplifier (GAK25H)");
+        // every output finite
+        bool fin = true; for (auto* v : { &aS, &bS, &aG, &bG, &a1, &b1, &aB, &bB }) for (float x : *v) fin = fin && std::isfinite (x);
+        CHECK (fin, "Two amplifiers: every output finite");
+    }
+    // the built-in Leslie with the Main amplifier: its stationary speakers, Main Chorus Reverb
+    {
+        auto play = [] (bool withMain, bool mainChorus, double& l, double& r)
+        {
+            leslie::LeslieEngine les; les.setInternal (true); les.setSpeed (leslie::LeslieEngine::Slow); les.prepare (SR);
+            les.setMainChorus (mainChorus);
+            const int n = (int) SR, blk = 256;
+            std::vector<float> a (blk), b (blk), L (blk), R (blk);
+            double sl = 0, sr2 = 0; int cnt = 0; double ph = 0;
+            for (int pos = 0; pos < n; pos += blk)
+            {
+                for (int i = 0; i < blk; ++i) { a[(size_t) i] = 0.0f; b[(size_t) i] = (float) (0.3 * std::sin (ph)); ph += 2 * 3.14159265358979 * 440.0 / SR; }
+                les.process (a.data(), withMain ? b.data() : nullptr, L.data(), R.data(), blk);
+                if (pos > n / 2) for (int i = 0; i < blk; ++i) { sl += (double) L[(size_t) i] * L[(size_t) i]; sr2 += (double) R[(size_t) i] * R[(size_t) i]; ++cnt; }
+            }
+            l = std::sqrt (sl / cnt); r = std::sqrt (sr2 / cnt);
+        };
+        double l0, r0, l1, r1, l2, r2;
+        play (false, false, l0, r0);
+        play (true, false, l1, r1);
+        play (true, true, l2, r2);
+        std::printf ("info: Internal, Main amplifier alone (440 Hz): none %.2g, stationary %.1f dB, Main Chorus Reverb %.1f dB\n", l0, 20 * std::log10 (l1), 20 * std::log10 (l2));
+        CHECK (l0 == 0.0 && l1 > 0.05 && std::abs (l1 - r1) < 1e-6 * l1, "Built-in Leslie: the Main amplifier plays the stationary speakers, in the middle");
+        CHECK (l2 > 0.02 && std::abs (l2 - r2) > 1e-4, "Built-in Leslie: Main Chorus Reverb sends the Main amplifier to the turning Leslie");
+    }
+
     // ------------------------------------------------ Glide (Dwg. 6)
     {
         auto run = [] (Engine& e, double sec) { std::vector<float> x ((size_t) (SR * sec)); e.render (x.data(), (int) x.size()); };

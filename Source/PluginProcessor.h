@@ -224,7 +224,7 @@ private:
                             *swellTrem {}, *swellCancel {}, *swellVolFull {}, *greatVolFull {}, *organVolSolo {},
                             *brillianceFull {}, *pedBourdon {}, *pedStringBass {}, *pedSustOn {}, *pedSustLong {},
                             *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {},
-                            *leslieTrem {}, *leslieExt {}, *drive {}, *marimbaRepeat {},
+                            *leslieTrem {}, *leslieExt {}, *drive {}, *marimbaRepeat {}, *stereo[4] {}, *mainChorus {},
                             *repeatSpeed {}, *repeatSync {}, *repeatNote {}, *harp {}, *harpSpeed {}, *glideWhole {}, *splitNote {},
                             *brassVoices[4] {}, *chorus {}, *chorusSpeed {}, *brassCancel {}, *brassSpeed {}, *brassDepth {}, *brassVolume {},
                             *strVoices[3] {}, *strChorus {}, *strCancel {}, *strSustain {}, *strAnim {}, *strVolume {},

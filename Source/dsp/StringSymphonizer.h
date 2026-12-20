@@ -170,7 +170,10 @@ public:
 
     // One sample. pitchMul = the organ's pitch of the moment (glide), as the masters get it.
     // outLower / outUpper: the strings of each keyboard (in Line mode they go with their manual).
-    void process (const bool* upperHeld, const bool* lowerHeld, const float* sq, float& outLower, float& outUpper) noexcept
+    // mainLower / mainUpper (if given): of the outputs, the Ensemble's Channel 1 with half the TOS, which the
+    // stereo amplifiers send to the Main (2026-12-20: an addition, the Freeman sums its channels)
+    void process (const bool* upperHeld, const bool* lowerHeld, const float* sq, float& outLower, float& outUpper,
+                  float* mainLower = nullptr, float* mainUpper = nullptr) noexcept
     {
         bool anyVoice = false;
         for (int v = 0; v < kNumVoices; ++v)
@@ -226,7 +229,8 @@ public:
             y[m] = trebSh[m].process (bassSh[m].process (tee[m].process (y[m])));
             if (! tee[m].silent()) ringing = true;
         }
-        animate (y);
+        double ch1[2] {};
+        animate (y, ch1);
         if (tail > 0) ringing = true;
         live = anyVoice || anyKey || ringing;
         if (! live)
@@ -240,6 +244,8 @@ public:
         const double g = (double) (vol * vol) * kOutputScale;
         outLower = (float) (y[0] * g * balLower);
         outUpper = (float) (y[1] * g * balUpper);
+        if (mainLower != nullptr) *mainLower = (float) (ch1[0] * g * balLower);
+        if (mainUpper != nullptr) *mainUpper = (float) (ch1[1] * g * balUpper);
     }
 
     // level into the mixing pre-amps: at Volume 0.7, Chorus on, a held chord about as loud as the
@@ -279,7 +285,7 @@ private:
         return ((c3 * fr + c2) * fr + c1) * fr + x0;
     }
 
-    void animate (double* y) noexcept
+    void animate (double* y, double* ch1Share) noexcept
     {
         anim += (animTarget - anim) * cAnim;
         ensGain += ((ensOn ? 1.0f : 0.0f) - ensGain) * (float) cVoice;
@@ -295,7 +301,13 @@ private:
             const double e = (double) ensGain;
             // TOS (straight) and Channel 1 only with the Ensemble; three about equal players add to
             // about sqrt 3 of one: kept as loud as Channel 2 alone
-            y[m] = e != 0.0 ? (ch2 + e * (y[m] + tap (m, d1))) / (1.0 + 0.732 * e) : ch2;
+            if (e != 0.0)
+            {
+                const double ch1 = tap (m, d1);
+                ch1Share[m] = e * (0.5 * y[m] + ch1) / (1.0 + 0.732 * e);
+                y[m] = (ch2 + e * (y[m] + ch1)) / (1.0 + 0.732 * e);
+            }
+            else y[m] = ch2;
         }
         tail = any ? kDlSize : std::max (0, tail - 1);
         dlDirty = true;

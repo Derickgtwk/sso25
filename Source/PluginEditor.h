@@ -40,7 +40,8 @@ public:
     // in, level, lower end in. A press picks the position by where it lands (upper, middle or
     // lower third of the tablet); pressY() is that place, 0 top .. 1 bottom.
     bool threeWay = false;
-    const char* const* threeWords = nullptr;   // a three-way rocker's words, top/middle/bottom (null: Internal/External/Line)
+    const char* const* threeWords = nullptr;
+    const char* threeName = nullptr;           // a three-way rocker's name, printed between its top and middle words   // a three-way rocker's words, top/middle/bottom (null: Internal/External/Line)
     float pressY() const noexcept { return lastPressY; }
     float pressPixelY() const noexcept { return lastPressPixelY; } // where the press landed, in the tab's own pixels
     yup::String paramID;                   // the parameter this tab drives
@@ -282,6 +283,7 @@ private:
     void buildTabs();
     void layout();
     float groupWidth (const Group& g) const;
+    float groupAdvance (const Group& g) const;
     yup::String lcdLine (int which) const;
     yup::StringArray lcdText() const;
     void showPresetMenu (bool fromButton);

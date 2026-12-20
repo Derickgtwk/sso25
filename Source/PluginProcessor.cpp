@@ -196,6 +196,12 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamWowHigh, "Wow Wow Range", { "Low", "High" }, 0), "Brass Symphonizer");
     add (plain (kParamWowAttack, "Wow Wow Attack", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
     add (plain (kParamWowDecay, "Wow Wow Decay", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
+    // the two amplifiers (stereo), added 2026-12-20 after every older parameter: Leslie by default
+    add (choice (kParamStereoSwell, "Main/Leslie Swell", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
+    add (choice (kParamStereoGreat, "Main/Leslie Great", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
+    add (choice (kParamStereoTibia, "Tibia Main/Leslie", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
+    add (choice (kParamStereoReed, "Reed/String Main/Leslie", { "Main", "Both", "Leslie" }, kStereoLeslie), "Leslie");
+    add (choice (kParamMainChorus, "Main Chorus Reverb", { "Off", "On" }, 0), "Leslie");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -265,6 +271,9 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.strBass = P (kParamStringBass);       ap.strTreble = P (kParamStringTreble);
     ap.wowOn = P (kParamWowOn);   ap.wowFull = P (kParamWowFull);   ap.wowHigh = P (kParamWowHigh);
     ap.wowAttack = P (kParamWowAttack);   ap.wowDecay = P (kParamWowDecay);
+    ap.stereo[0] = P (kParamStereoSwell); ap.stereo[1] = P (kParamStereoGreat);
+    ap.stereo[2] = P (kParamStereoTibia); ap.stereo[3] = P (kParamStereoReed);
+    ap.mainChorus = P (kParamMainChorus);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -366,6 +375,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusSpeed = val (ap.chorusSpeed);
     s.chorusFast = (int) std::lround (val (ap.leslieTrem)) == kLeslieFast;
     s.chorusStereo = leslieMode() != kLeslieInternal;   // stereo where no built-in rotor takes it in mono
+    for (int i = 0; i < 4; ++i) s.stereo[i] = yup::jlimit (0, 2, (int) std::lround (val (ap.stereo[i])));
     s.brassCancelUpper = on (ap.brassCancel);
     s.brassTremSpeed = val (ap.brassSpeed);
     s.brassTremDepth = val (ap.brassDepth);
@@ -589,6 +599,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     const int mode = leslieMode();
     const bool line = mode == kLeslieLine;
     leslie.setInternal (mode == kLeslieInternal);
+    leslie.setMainChorus (on (ap.mainChorus));
     leslie.setSpeed (leslieSpeed());
     leslie.setSpeakerVoicing (leslieSpeaker.load());   // new coefficients only when it changed
 
@@ -632,11 +643,12 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
             const int n = yup::jmin (end - pos, (int) mono.size());
             if (! line)
             {
-                // the organ, with the tube stages at their places (monoR: the right channel, which only
-                // the stereo chorus makes differ)
+                // the organ, with the tube stages at their places: the Leslie amplifier in mono, the
+                // Main amplifier in monoR when it runs (stereo rockers, stereo chorus)
                 engine.render (mono.data(), n, tube, nullptr, nullptr, monoR.data());
-                // the built-in rotating speaker (Leslie Int.); on External it passes the organ through
-                leslie.process (mono.data(), left.data(), right.data(), n, monoR.data());
+                // the built-in rotating speaker (Leslie Int.) and the Main's stationary speakers; on
+                // External the amplifiers pass through, Main left and Leslie right
+                leslie.process (mono.data(), engine.mainAmpRunning() ? monoR.data() : nullptr, left.data(), right.data(), n);
                 if (haveBuses)
                 {
                     writeBus (mainBus, pos, left.data(), right.data(), n);
@@ -732,6 +744,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : { kParamStringChorus, kParamStringCancel, kParamStringSustain, kParamStringAnim, kParamStringVolume,
                           kParamStringBalance, kParamStringBass, kParamStringTreble }) a.add (id);
         for (auto* id : { kParamWowOn, kParamWowFull, kParamWowHigh, kParamWowAttack, kParamWowDecay }) a.add (id);
+        for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed, kParamMainChorus }) a.add (id);
         return a;
     }();
     return ids;
