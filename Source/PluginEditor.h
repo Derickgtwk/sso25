@@ -40,10 +40,13 @@ public:
     // in, level, lower end in. A press picks the position by where it lands (upper, middle or
     // lower third of the tablet); pressY() is that place, 0 top .. 1 bottom.
     bool threeWay = false;
-    const char* const* threeWords = nullptr;
-    const char* threeName = nullptr;           // a three-way rocker's name, printed between its top and middle words   // a three-way rocker's words, top/middle/bottom (null: Internal/External/Line)
+    const char* const* threeWords = nullptr;   // a three-way rocker's words, top/middle/bottom (null: Internal/External/Line)
+    const char* threeName = nullptr;           // a three-way rocker's name, printed between its top and middle words
     float pressY() const noexcept { return lastPressY; }
     float pressPixelY() const noexcept { return lastPressPixelY; } // where the press landed, in the tab's own pixels
+    // true: drawn faded and not moved by a click (the STEREO rockers while the Leslie rocker is on
+    // LINE, which has no amplifiers); the pointer still rests on it for its help
+    std::function<bool()> isDisabled;
     yup::String paramID;                   // the parameter this tab drives
     yup::String hint;                      // help text
 
@@ -68,6 +71,7 @@ private:
     const lowrey::TabDef& def;
     bool rocker, effect, great, menuClick = false, hover = false;
     float age = 0.0f, lastPressY = 0.5f, lastPressPixelY = 0.0f;
+    bool lastDisabled = false;            // as painted last
     int shownMode = -99, fromMode = -99;
     float progress = 1.0f;                // 0..1 from fromMode to shownMode
 };

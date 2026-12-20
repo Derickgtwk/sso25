@@ -165,6 +165,7 @@ TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGrea
 
 void TabButton::mouseDown (const yup::MouseEvent& e)
 {
+    if (isDisabled && isDisabled()) { menuClick = true; return; }   // (menuClick: the release does nothing either)
     menuClick = isMenuClick (e);
     lastPressY = getHeight() > 0.0f ? yup::jlimit (0.0f, 1.0f, e.getPosition().getY() / getHeight()) : 0.5f;
     lastPressPixelY = e.getPosition().getY();
@@ -231,6 +232,7 @@ void TabButton::jumpToState()
 
 bool TabButton::animate (float dt)
 {
+    if (isDisabled && isDisabled() != lastDisabled) repaint();
     const int target = modeForState (getState ? getState() : 0);
     if (shownMode == -99) { jumpToState(); return false; }
     if (target != shownMode)
@@ -248,6 +250,10 @@ bool TabButton::animate (float dt)
 
 void TabButton::paint (yup::Graphics& g)
 {
+    // disabled (as DRIVE on LINE): the whole tab faded into the panel
+    lastDisabled = isDisabled && isDisabled();
+    auto fade = g.saveState();
+    if (lastDisabled) g.setOpacity (0.35f);
     if (shownMode == -99) shownMode = fromMode = modeForState (getState ? getState() : 0);
     // ease in and out: the tablet starts and stops softly
     const float t = progress * progress * (3.0f - 2.0f * progress);
@@ -2063,7 +2069,11 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     for (auto c : { Choice { 1, "Off (default, ~0.2% CPU, rough highs)" }, Choice { 2, "2x (~0.7% CPU)" }, Choice { 4, "4x (~1.3% CPU)" },
                     Choice { 8, "8x (~2.2% CPU)" }, Choice { 16, "16x (~4.5% CPU)" } })
         osMenu.item (c.label, true, os == c.f, [this, f = c.f] { proc.setAmpOversampling (f); });
-    m.addSub ("Amp oversampling: " + (os == 1 ? yup::String ("Off") : yup::String (os) + "x"), osMenu);
+    // a line output has no amplifier (owner, 2026-12-09), so with the Leslie rocker on LINE the tubes,
+    // their oversampling and the Leslie's speaker do nothing: their entries are greyed
+    const bool onLine = (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine;
+    const yup::String offLine = onLine ? "  (off on LINE)" : "";
+    m.addSub ("Amp oversampling: " + (os == 1 ? yup::String ("Off") : yup::String (os) + "x") + offLine, osMenu, ! onLine);
 
     // the tubes (owner, 2026-12-08): Drive keeps its travel, the tube decides how it sounds; the
     // level is matched, and the pre-amp tubes all saturate at the 12AX7's point, so only the
@@ -2085,7 +2095,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         for (auto& n : preNotes) if (label == n.name) label = label + "  (" + n.note + ")";
         preMenu.item (label, true, pre == i, [this, i] { proc.setPreampTube (i); });
     }
-    m.addSub (yup::String ("Pre-amp tube: ") + TubeAmp::preampTubeName (pre), preMenu);
+    m.addSub (yup::String ("Pre-amp tube: ") + TubeAmp::preampTubeName (pre) + offLine, preMenu, ! onLine);
     auto powMenu = m.sub();
     powMenu.note ("Saved in presets");
     for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)
@@ -2094,7 +2104,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         for (auto& n : powNotes) if (label == n.name) label = label + "  (" + n.note + ")";
         powMenu.item (label, true, pow == i, [this, i] { proc.setPowerTube (i); });
     }
-    m.addSub (yup::String ("Power tubes: ") + TubeAmp::powerTubeName (pow), powMenu);
+    m.addSub (yup::String ("Power tubes: ") + TubeAmp::powerTubeName (pow) + offLine, powMenu, ! onLine);
 
     // the speaker response of Leslie Internal (owner, 2026-12-11): the Festival curves from before
     // PR #76, named "Jensen legacy", or Lucy (PR #76/#78); since 2026-12-12 Jensen ideal is the default
@@ -2112,7 +2122,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         spkMenu.item (yup::String (d->name) + "  (" + d->note + (isDefault ? "; default)" : ")"), true, spk == v, [this, v] { proc.setLeslieSpeaker (v); });
     }
     spkMenu.item ("Lucy  (bright, thin: the Lucy in the Sky record)", true, spk == Speakers::Lucy, [this] { proc.setLeslieSpeaker (Speakers::Lucy); });
-    m.addSub (yup::String ("Leslie speaker: ") + LowreyAudioProcessor::speakerName (spk), spkMenu);
+    m.addSub (yup::String ("Leslie speaker: ") + LowreyAudioProcessor::speakerName (spk) + offLine, spkMenu, ! onLine);
     showMenu (m);
 }
 
@@ -2659,6 +2669,19 @@ void LowreyAudioProcessorEditor::buildTabs()
                         comboGroup ("WOW WOW", { addCombo (kComboWow), add (kWowRangeTab, true, false, false) }),
                         group ("PEDAL", kRockerTabs, kFirstPedalRocker, kFirstPedalRocker + 2, true, false, false),
                         comboGroup ("PEDAL SUST. - VOL.", { addCombo (kComboPedSust), addCombo (kComboPedLevel) }) };
+
+    // A line output has no amplifier and no Leslie (owner, 2026-12-09), so with the Leslie rocker on
+    // LINE the two amplifiers' controls do nothing: they are drawn faded, like the DRIVE fader
+    // (owner, 2026-12-20), and say so in their help.
+    for (auto& t : tabs)
+    {
+        const yup::String id = t->paramID;
+        if (id == kParamStereoSwell || id == kParamStereoGreat || id == kParamStereoTibia || id == kParamStereoReed || id == kParamMainChorus)
+        {
+            t->isDisabled = [this] { return (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine; };
+            t->hint += " Does nothing on LINE (no amplifiers there).";
+        }
+    }
 }
 
 float LowreyAudioProcessorEditor::groupWidth (const Group& g) const
