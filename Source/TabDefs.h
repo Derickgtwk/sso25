@@ -249,6 +249,13 @@ inline constexpr const char* kParamStereoSwell = "stereo_swell";
 inline constexpr const char* kParamStereoGreat = "stereo_great";
 inline constexpr const char* kParamStereoTibia = "stereo_tibia";
 inline constexpr const char* kParamStereoReed  = "stereo_reed";
+// The same four rockers outside the built-in Leslie (External): pan, Left / Centre / Right (the same three
+// places, 0 / 1 / 2). Each mode keeps its own values; the rocker shows the set of the mode it is in.
+inline constexpr const char* kParamPanSwell = "pan_swell";
+inline constexpr const char* kParamPanGreat = "pan_great";
+inline constexpr const char* kParamPanTibia = "pan_tibia";
+inline constexpr const char* kParamPanReed  = "pan_reed";
+inline constexpr const char* kPanWords[3] = { "Left", "Centre", "Right" };
 inline constexpr int kStereoMain = 0, kStereoBoth = 1, kStereoLeslie = 2;
 inline constexpr ComboRocker kComboStereoSwell = { { kParamStereoSwell, "Swell", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoSwell, nullptr,
     { "Main", "Both", "Leslie" }, "Main/Leslie Swell (Lowrey Lincolnwood): the Swell through the Main amplifier (the stationary "

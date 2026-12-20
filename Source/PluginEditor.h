@@ -48,6 +48,15 @@ public:
     // LINE, which has no amplifiers); the pointer still rests on it for its help
     std::function<bool()> isDisabled;
     yup::String paramID;                   // the parameter this tab drives
+    // a rocker with a second set of values for another mode (the STEREO rockers: Main/Both/Leslie inside the
+    // built-in Leslie, Left/Centre/Right pan outside it): while useAlt() is true it drives altParamID and
+    // shows altWords
+    yup::String altParamID;
+    const char* const* altWords = nullptr;
+    std::function<bool()> useAlt;
+    bool lastAlt = false;
+    bool alt() const { return useAlt && ! altParamID.isEmpty() && useAlt(); }
+    const yup::String& activeId() const { return alt() ? altParamID : paramID; }
     yup::String hint;                      // help text
 
 private:

@@ -201,6 +201,11 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamStereoGreat, "Main/Leslie Great", { "Main", "Both", "Leslie" }, kStereoBoth), "Leslie");
     add (choice (kParamStereoTibia, "Tibia Main/Leslie", { "Main", "Both", "Leslie" }, kStereoBoth), "Leslie");
     add (choice (kParamStereoReed, "Reed/String Main/Leslie", { "Main", "Both", "Leslie" }, kStereoBoth), "Leslie");
+    // the same four rockers outside the built-in Leslie (External): pan, Left / Centre / Right
+    add (choice (kParamPanSwell, "Pan Swell", { "Left", "Centre", "Right" }, kStereoBoth), "Leslie");
+    add (choice (kParamPanGreat, "Pan Great", { "Left", "Centre", "Right" }, kStereoBoth), "Leslie");
+    add (choice (kParamPanTibia, "Pan Tibia", { "Left", "Centre", "Right" }, kStereoBoth), "Leslie");
+    add (choice (kParamPanReed, "Pan Reeds", { "Left", "Centre", "Right" }, kStereoBoth), "Leslie");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -272,6 +277,8 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.wowAttack = P (kParamWowAttack);   ap.wowDecay = P (kParamWowDecay);
     ap.stereo[0] = P (kParamStereoSwell); ap.stereo[1] = P (kParamStereoGreat);
     ap.stereo[2] = P (kParamStereoTibia); ap.stereo[3] = P (kParamStereoReed);
+    ap.pan[0] = P (kParamPanSwell); ap.pan[1] = P (kParamPanGreat);
+    ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -373,7 +380,10 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusSpeed = val (ap.chorusSpeed);
     s.chorusFast = (int) std::lround (val (ap.leslieTrem)) == kLeslieFast;
     s.chorusStereo = leslieMode() != kLeslieInternal;   // stereo where no built-in rotor takes it in mono
-    for (int i = 0; i < 4; ++i) s.stereo[i] = yup::jlimit (0, 2, (int) std::lround (val (ap.stereo[i])));
+    // the rockers have two sets of values: Main/Both/Leslie inside the built-in Leslie, Left/Centre/Right
+    // (the same three places, 0/1/2) outside it; the mode picks the set, each keeps its own
+    for (int i = 0; i < 4; ++i)
+        s.stereo[i] = yup::jlimit (0, 2, (int) std::lround (val (leslieMode() == kLeslieInternal ? ap.stereo[i] : ap.pan[i])));
     s.brassCancelUpper = on (ap.brassCancel);
     s.brassTremSpeed = val (ap.brassSpeed);
     s.brassTremDepth = val (ap.brassDepth);
@@ -742,6 +752,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
                           kParamStringBalance, kParamStringBass, kParamStringTreble }) a.add (id);
         for (auto* id : { kParamWowOn, kParamWowFull, kParamWowHigh, kParamWowAttack, kParamWowDecay }) a.add (id);
         for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed }) a.add (id);
+        for (auto* id : { kParamPanSwell, kParamPanGreat, kParamPanTibia, kParamPanReed }) a.add (id);
         return a;
     }();
     return ids;

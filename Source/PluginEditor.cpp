@@ -233,6 +233,7 @@ void TabButton::jumpToState()
 bool TabButton::animate (float dt)
 {
     if (isDisabled && isDisabled() != lastDisabled) repaint();
+    if (alt() != lastAlt) { lastAlt = alt(); repaint(); }
     const int target = modeForState (getState ? getState() : 0);
     if (shownMode == -99) { jumpToState(); return false; }
     if (target != shownMode)
@@ -509,7 +510,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const R middle (area.getX(), face.getCenterY() - hW * 0.5f, area.getWidth(), hW);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.07f - hW, area.getWidth(), hW);
         const char* words[3] = { def.up, def.dn, kLeslieLineLabel };
-        if (threeWords != nullptr) for (int i = 0; i < 3; ++i) words[i] = threeWords[i];
+        if (const auto* w = alt() && altWords != nullptr ? altWords : threeWords) for (int i = 0; i < 3; ++i) words[i] = w[i];
         const R where[3] = { top, middle, bottom };
         for (int i = 0; i < 3; ++i)
         {
@@ -1934,7 +1935,7 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
         const int i = proc.paramIndex (id);
         return i >= 0 ? proc.getParameters()[(size_t) i] : nullptr;
     };
-    for (auto& t : tabs) if (t->getBounds().contains (p)) return ptr (t->paramID);
+    for (auto& t : tabs) if (t->getBounds().contains (p)) return ptr (t->activeId());
     if (expressionFader.getBounds().contains (p)) return ptr (kParamExpression);
     if (masterFader.getBounds().contains (p)) return ptr (kParamMaster);
     if (driveFader.getBounds().contains (p)) return ptr (kParamDrive);
@@ -2589,12 +2590,12 @@ void LowreyAudioProcessorEditor::buildTabs()
         auto* raw = t.get();
         const yup::String onId (c.onId), levelId (c.levelId != nullptr ? c.levelId : "");
         t->paramID = onId;
-        t->onMenu = [this, raw] { showParamMenu (raw->paramID, *raw); };
+        t->onMenu = [this, raw] { showParamMenu (raw->activeId(), *raw); };
         raw->threeWay = true;
         raw->threeWords = c.words;
         if (c.showName) raw->threeName = c.def.name;
         if (levelId.isEmpty())
-            t->getState = [this, onId] { return yup::jlimit (0, 2, (int) std::lround (proc.getPlain (onId))); };
+            t->getState = [this, raw] { return yup::jlimit (0, 2, (int) std::lround (proc.getPlain (raw->activeId()))); };
         else
             t->getState = [this, onId, levelId]
             {
@@ -2605,7 +2606,7 @@ void LowreyAudioProcessorEditor::buildTabs()
         {
             const float y = raw->pressY();
             const int pos = y < 1.0f / 3.0f ? 0 : (y < 2.0f / 3.0f ? 1 : 2);
-            if (levelId.isEmpty()) proc.setPlain (onId, (float) pos);
+            if (levelId.isEmpty()) proc.setPlain (raw->activeId(), (float) pos);
             else
             {
                 if (pos > 0) proc.setPlain (levelId, pos == 2 ? 1.0f : 0.0f);
@@ -2677,7 +2678,12 @@ void LowreyAudioProcessorEditor::buildTabs()
         if (id == kParamStereoSwell || id == kParamStereoGreat || id == kParamStereoTibia || id == kParamStereoReed)
         {
             t->isDisabled = [this] { return (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine; };
-            t->hint += " Does nothing on LINE (no amplifiers there).";
+            // outside the built-in Leslie the same rocker pans, with a setting of its own
+            t->altParamID = id == kParamStereoSwell ? kParamPanSwell : id == kParamStereoGreat ? kParamPanGreat
+                          : id == kParamStereoTibia ? kParamPanTibia : kParamPanReed;
+            t->altWords = kPanWords;
+            t->useAlt = [this] { return (int) std::lround (proc.getPlain (kParamLeslieExt)) != kLeslieInternal; };
+            t->hint += " On External it pans instead: Left, Centre or Right, with a setting of its own. Does nothing on LINE (no amplifiers there).";
         }
     }
 }
@@ -3065,12 +3071,14 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         {
             // the stereo rockers away from the neutral (Both)
             static const char* who[4] = { "Swell", "Great", "Tibia", "Reeds" };
+            const bool pan = (int) std::lround (proc.getPlain (kParamLeslieExt)) != kLeslieInternal;
             const char* ids[4] = { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed };
+            const char* panIds[4] = { kParamPanSwell, kParamPanGreat, kParamPanTibia, kParamPanReed };
             for (int i = 0; i < 4; ++i)
             {
-                const int v = (int) std::lround (proc.getPlain (ids[i]));
-                if (v == kStereoMain) on.add (yup::String (who[i]) + " Main");
-                else if (v == kStereoLeslie) on.add (yup::String (who[i]) + " Leslie");
+                const int v = (int) std::lround (proc.getPlain (pan ? panIds[i] : ids[i]));
+                if (v == kStereoMain) on.add (yup::String (who[i]) + (pan ? " Left" : " Main"));
+                else if (v == kStereoLeslie) on.add (yup::String (who[i]) + (pan ? " Right" : " Leslie"));
             }
         }
         if (isOn (kParamWowOn)) on.add (yup::String (isOn (kParamWowFull) ? "Wow Full" : "Wow") + (isOn (kParamWowHigh) ? " High" : ""));
