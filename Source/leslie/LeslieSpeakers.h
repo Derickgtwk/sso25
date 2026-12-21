@@ -70,6 +70,7 @@
 #include "LeslieFilters.h"
 #include "LeslieConvolver.h"
 #include "JensenIdealIR.h"
+#include "CtsStationaryIR.h"
 
 namespace lowrey::leslie
 {
@@ -251,46 +252,38 @@ private:
 
 // The Main amplifier's stationary speakers (Lincolnwood / Festival, stereo since 2026-12-20): a 12"
 // (5 ohm) with 50 MFD across it in series with an 8" (P-8715, 8 ohm) with the coil P-8721 across it,
-// the same series crossover as the Leslie's (Dwg. 7B; 640 Hz, see Speakers). The 12" taken as the
-// Jensen P12Q of the owner's research (fs 90 Hz, Qts 2.03: a 2-pole roll-off at 90 Hz, Q 1.5, open
-// back, no box hump; its top one pole at 4 kHz); the 8" as a Jensen C8R heard straight through the
-// open back, not through a drum (fs 125 Hz, Q 1.2; its paper-cone presence +4 dB near 3 kHz; top
-// 6.5 kHz + one pole at 9 kHz). My reading of published data, not measurements of a Lincolnwood.
+// the same series crossover as the Leslie's (Dwg. 7B; 640 Hz, see Speakers).
+// Since 2026-12-21 they are the owner's own impulse response, "Ideal CTS" (CtsStationaryIR.h): made
+// to sound as close as possible to the console's fixed speakers with a microphone in front of them,
+// the bass included, so it stands for the whole pair, crossover and all. Convolved (Convolver, zero
+// latency), levelled by kTrim so organ-like noise comes out where the modelled pair had it (until
+// 2026-12-21: a Jensen P12Q 12" and a C8R 8" read from published data, in the git history).
+// The Leslie's microphones hear the rotor later than this pair (the drum's window sits behind the
+// grille): LeslieEngine delays the pair by kAlignDelay so the two sum in phase (no comb).
 class StationarySpeakers
 {
 public:
+    static constexpr float kTrim = 0.13967f;   // -17.1 dB: pink noise comes out as from the modelled pair (-1.9 dB)
     void prepare (double sr)
     {
-        const double R12 = 5.0, R8 = Speakers::kR8, C = Speakers::kC, L = Speakers::kL;
-        const double A0 = R12 * R8, A1 = L * (R12 + R8), A2 = L * R8 * R12 * C;
-        xLP.setAnalog (R12 * R8, R12 * L, 0.0, A0, A1, A2, Speakers::kCrossoverHz, sr);
-        xHP.setAnalog (0.0, L * R8, L * R8 * R12 * C, A0, A1, A2, Speakers::kCrossoverHz, sr);
-        twelve.set (Biquad::HP, 90.0, 1.5, 0.0, sr);
-        twelveTop.setLP (4000.0, sr);
-        eight[0].set (Biquad::HP, 125.0, 1.2, 0.0, sr);
-        eight[1].set (Biquad::Peak, 3000.0, 0.9, 4.0, sr);
-        eight[2].set (Biquad::LP, 6500.0, 0.7071, 0.0, sr);
-        eightTop.setLP (9000.0, sr);
+        // allocates: only here
+        ir.prepare (kCtsStationaryIR, kCtsStationaryIRLength, kCtsStationaryIRRate, sr);
         reset();
     }
     void reset()
     {
-        xLP.reset(); xHP.reset(); twelve.reset(); for (auto& b : eight) b.reset();
-        twelveTop.reset(); eightTop.reset(); quiet = 0;
+        if (ir.irLength() > 0) ir.reset();
+        quiet = kRingOut + 1;
     }
     inline float process (float x) noexcept
     {
-        // silent in, silent out (nothing on the Main): skipped once its filters have rung out
+        // silent in, silent out (nothing on the Main): skipped once the response has rung out
         if (x == 0.0f) { if (quiet > kRingOut) return 0.0f; ++quiet; } else quiet = 0;
-        const float lo = twelveTop.lp (twelve.process (xLP.process (x)));
-        float hi = xHP.process (x);
-        for (auto& b : eight) hi = b.process (hi);
-        return lo + eightTop.lp (hi);
+        return ir.irLength() > 0 ? ir.process (x) * kTrim : 0.0f;
     }
 private:
-    static constexpr int kRingOut = 48000;   // samples of silence before it rests (about 1 s)
-    Biquad xLP, xHP, twelve, eight[3];
-    OnePole twelveTop, eightTop;
+    static constexpr int kRingOut = 48000;   // samples of silence before it rests (about 1 s; the response is under 0.1 s)
+    Convolver ir;
     int quiet = kRingOut + 1;
 };
 } // namespace lowrey::leslie

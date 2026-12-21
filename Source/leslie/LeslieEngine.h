@@ -78,6 +78,22 @@ public:
     // kParkMinTurn more, so the last stretch is never abrupt: from the slow speed it rests within
     // 0.7-3.5 s; from fast about 5 s more of coasting first, 6-9 s in all, like the real wind-down.
     static constexpr double kParkMinTurn = 0.25;   // of a turn
+    // The Main amplifier's stationary speakers against the Leslie (owner, 2026-12-21: with the rotor
+    // stopped the two summed into a comb). The microphones hear the rotor's window kBaseDelay late
+    // (plus its speaker's own response), the stationary pair at once: 1.15 ms apart, a comb with its
+    // first notch near 430 Hz. The pair is delayed by the lag that best lines it up with the stopped
+    // Leslie (window at the grille), measured per rotor speaker as the peak of the two responses'
+    // cross-correlation over 150 Hz - 6 kHz at 48 kHz (the same within 0.01 ms at 44.1 and 96 kHz).
+    // Indexed by Speakers::Voicing.
+    static constexpr double kStatAlign[Speakers::kNumVoicings] = {
+        0.0009510,   // Festival ("Jensen legacy")
+        0.0009042,   // Lucy
+        0.0010417,   // Jensen ideal
+        0.0009646,   // Celestion Eight 15
+        0.0009906,   // Radio/PA 50s
+        0.0009188,   // JBL LE8T
+        0.0009354,   // Altec 403A
+    };
 
     enum Speed { Slow = 0, Fast = 1, Stop = 2 };   // the LESLIE TREM parameter's values
 
@@ -98,11 +114,14 @@ public:
         sr = sampleRate;
         double maxExtra = 0.0;
         for (auto& p : kPaths) maxExtra = std::fmax (maxExtra, p.extra);
-        const double maxDelay = kBaseDelay + maxExtra + 2.0 * kRadius / kSoundSpeed + 0.001;
+        double maxAlign = 0.0;
+        for (double a : kStatAlign) maxAlign = std::fmax (maxAlign, a);
+        const double maxDelay = std::fmax (kBaseDelay + maxExtra + 2.0 * kRadius / kSoundSpeed, maxAlign) + 0.001;
         size = 1;
         while (size < (int) std::ceil (maxDelay * sr) + 8) size <<= 1;
         rotorLine.assign ((size_t) size, 0.0f);
         wooferLine.assign ((size_t) size, 0.0f);
+        statLine.assign ((size_t) size, 0.0f);
         speakers.prepare (sr);
         stationary.prepare (sr);
         for (int k = 0; k < kNumPaths; ++k)
@@ -122,6 +141,8 @@ public:
     {
         std::fill (rotorLine.begin(), rotorLine.end(), 0.0f);
         std::fill (wooferLine.begin(), wooferLine.end(), 0.0f);
+        std::fill (statLine.begin(), statLine.end(), 0.0f);
+        statDelay = statAlignSamples();
         speakers.reset();
         stationary.reset();
         for (auto& m : dir) for (auto& z : m) z = 0.0f;
@@ -158,6 +179,7 @@ public:
         const double toSamples = sr / kSoundSpeed;
         const double nearest = kMicDist - kRadius;                 // m
         const double wooferDelay = kBaseDelay * sr + kRadius * toSamples;
+        const double statTarget = statAlignSamples();   // follows the rotor speaker (glides over 30 ms when it changes)
         const bool stop = speed == Stop;
         const double speedTarget = speed == Fast ? kFastHz : (stop ? 0.0 : kSlowHz);
         const double c = speedTarget > speedHz ? cUp : cDown;
@@ -208,6 +230,7 @@ public:
             if (mix == 0.0f && target == 0.0f)
             {
                 // External: the rotor keeps turning and the lines stay filled, but nothing is heard of them
+                statLine[(size_t) pos] = 0.0f;   // (the stationary pair is not played: no stale samples later)
                 pos = (pos + 1) & (size - 1);
                 left[i] = dryL; right[i] = dryR;
                 continue;
@@ -234,8 +257,11 @@ public:
                 }
                 out[m] = lowOut + hi * kMakeup;
             }
-            // the stationary speakers, in the middle (nothing while the Main amplifier is silent)
-            const float stat = stationary.process (statIn);
+            // the stationary speakers, in the middle (nothing while the Main amplifier is silent), lined
+            // up with the stopped rotor
+            statLine[(size_t) pos] = stationary.process (statIn);
+            statDelay += (statTarget - statDelay) * cMix;
+            const float stat = read (statLine, statDelay);
             if (stat != 0.0f) { out[0] += stat; out[1] += stat; }
             pos = (pos + 1) & (size - 1);
 
@@ -254,6 +280,8 @@ public:
 private:
     static constexpr double kPi = 3.14159265358979323846;
     static constexpr double kSoundSpeed = 343.0;
+
+    double statAlignSamples() const noexcept { return kStatAlign[Speakers::clampVoicing (speakers.getVoicing())] * sr; }
 
     double random() noexcept   // xorshift32, 0..1: the same "random" turns every time
     {
@@ -280,7 +308,8 @@ private:
     double sr = 48000.0;
     Speakers speakers;
     StationarySpeakers stationary;   // the Main amplifier's (Internal)
-    std::vector<float> rotorLine, wooferLine;
+    std::vector<float> rotorLine, wooferLine, statLine;   // statLine: the stationary speakers (kStatAlign)
+    double statDelay = 0.0;
     int size = 1, pos = 0;
     float dir[2][kNumPaths] {};
     float aNear[kNumPaths] {}, aFar[kNumPaths] {};

@@ -91,13 +91,17 @@ stereo features". Until now everything went through one. A new **STEREO** group 
   Add Main to Leslie, here one per manual). With the Main in use the pedal goes through both amplifiers,
   as on the organ.
 - **Tibia** and **Reeds** rockers, from the Lowrey GAK25H: the flutes, or the reeds, strings and
-  diapasons, of both manuals through the Main, the Leslie or both. At Leslie each leaves the choice to
-  the Swell and Great rockers.
+  diapasons, of both manuals through the Main, the Leslie or both. A rocker in the middle (Both,
+  Centre) leaves the choice to the others, so one rocker moved alone moves only what it names; a
+  manual rocker and a family rocker that disagree send their notes to both.
 - With the Main amplifier in use, the brass of the Brass Symphonizer plays through it (on the GAK25H
   its output goes to the Main pre-amps), and the String Symphonizer's Ensemble splits: its Channel 1
   through the Main, Channel 2 through the Leslie (an addition: the Freeman unit sums them).
 - **Where they sound**: with the built-in Leslie, the Leslie amplifier plays the Leslie and the Main
-  amplifier the stationary 12" and 8" speakers, in the middle. At External the same four rockers
+  amplifier the stationary 12" and 8" speakers, in the middle. The stationary speakers are an impulse
+  response made to sound like the console's fixed speakers with a microphone in front of them, bass
+  included, and they are lined up in time with the Leslie: with the rotor stopped the two add up
+  without the comb (hollow, phasey notches) they had before. At External the same four rockers
   become pans, Left / Centre / Right (like the GAK25H's stereo headphone jack), per manual or per
   family. Each mode keeps its own setting: switching the Leslie rocker swaps them in place, and
   switching back finds the other set as you left it. Line has no amplifiers: the rockers do nothing
