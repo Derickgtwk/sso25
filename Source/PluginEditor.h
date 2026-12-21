@@ -26,8 +26,8 @@ public:
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
-    void mouseDrag (const yup::MouseEvent& e) override { if (! menuClick && onDrag) onDrag (e); }
-    void mouseUp (const yup::MouseEvent&) override { if (! menuClick && onRelease) onRelease(); menuClick = false; }
+    void mouseDrag (const yup::MouseEvent& e) override;
+    void mouseUp (const yup::MouseEvent& e) override;
     void mouseEnter (const yup::MouseEvent&) override { hover = true; repaint(); if (onHover) onHover (true); }
     void mouseExit (const yup::MouseEvent&) override { hover = false; repaint(); if (onHover) onHover (false); }
 
@@ -59,6 +59,12 @@ public:
     const yup::String& activeId() const { return alt() ? altParamID : paramID; }
     yup::String hint;                      // help text
 
+    // Touch screens (the browser version on phones and tablets): a finger acts when it lifts, or
+    // when it slides on (a sweep, the Accomp 8' drag), not when it lands, so that a finger which
+    // lands on a tab to start a pinch or a hold for the menu leaves the tab alone. The editor
+    // counts those gestures here; a finger that saw one go by since it landed does nothing.
+    static inline int touchGestures = 0;
+
 private:
     // A tablet's look for one resting position; positions in between are interpolated.
     struct Pose
@@ -80,6 +86,10 @@ private:
     const lowrey::TabDef& def;
     bool rocker, effect, great, menuClick = false, hover = false;
     float age = 0.0f, lastPressY = 0.5f, lastPressPixelY = 0.0f;
+    bool touchPending = false;            // a finger landed and has not acted yet (see touchGestures)
+    int touchGesturesAtPress = 0;
+    yup::Point<float> touchPressAt;
+    bool commitTouchPress();              // acts for the pending finger; false if a gesture took it
     bool lastDisabled = false;            // as painted last
     int shownMode = -99, fromMode = -99;
     float progress = 1.0f;                // 0..1 from fromMode to shownMode
@@ -172,7 +182,13 @@ public:
     bool isResizable() const override { return true; }
     yup::Size<int> getPreferredSize() const override;
     yup::Size<int> getInitialSize() const override;
+    // In the browser the page decides the window's shape (a phone held sideways is far wider than
+    // the console): the console is centred in it and a touch screen can zoom into it.
+#if YUP_EMSCRIPTEN
+    bool shouldPreserveAspectRatio() const override { return false; }
+#else
     bool shouldPreserveAspectRatio() const override { return true; }
+#endif
     yup::AudioParameter::Ptr getParameterAt (yup::Point<float> position) const override;
 
     void resized() override;
@@ -201,7 +217,9 @@ private:
         explicit Background (LowreyAudioProcessorEditor& e) : owner (e) { setOpaque (true); setCachedToTexture (true); }
         void paint (yup::Graphics& g) override { owner.paintBackground (g); }
         void mouseDown (const yup::MouseEvent& e) override;
+        void mouseDrag (const yup::MouseEvent& e) override;          // touch: one finger moves a zoomed console
         LowreyAudioProcessorEditor& owner;
+        yup::Point<float> lastTouch;   // the finger, in the editor's coordinates
     };
 
     struct Display : public yup::Component
@@ -287,6 +305,24 @@ private:
     void dismissMenuOnForeignPress (double nowMs);
     bool isMenuShowing();
     bool isInMenu (yup::Component& root, yup::Point<float> position);
+
+    // Touch zoom (phones and tablets): pinch anywhere on the console, move it with two fingers (or
+    // one on the wood and metal), double tap the wood or metal to zoom in or back out, hold a tab
+    // or the wood for its menu. viewZoom 1 shows the whole console; viewOrigin is where its top
+    // left corner is drawn. Mouse and trackpad use stays as it was.
+    float viewZoom = 1.0f;
+    yup::Point<float> viewOrigin;
+    float viewScale = 1.0f;          // console units -> editor pixels, zoom included
+    float fitScale() const;
+    void applyView();
+    void zoomAround (yup::Point<float> at, float factor);
+    void moveView (yup::Point<float> delta);
+    yup::Point<float> toEditor (yup::Point<float> consolePoint) const { return consolePoint * viewScale + viewOrigin; }
+    void gesturePinch (const yup::GestureEvent& e) override;
+    void gesturePan (const yup::GestureEvent& e) override;
+    void gestureLongPress (const yup::GestureEvent& e) override;
+    void gestureTap (const yup::GestureEvent& e) override;
+    static constexpr float kMaxTouchZoom = 4.0f;
 
     void timerCallback() override;
     void paintBackground (yup::Graphics&);

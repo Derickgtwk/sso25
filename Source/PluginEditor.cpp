@@ -169,8 +169,40 @@ void TabButton::mouseDown (const yup::MouseEvent& e)
     menuClick = isMenuClick (e);
     lastPressY = getHeight() > 0.0f ? yup::jlimit (0.0f, 1.0f, e.getPosition().getY() / getHeight()) : 0.5f;
     lastPressPixelY = e.getPosition().getY();
+    touchPending = false;
     if (menuClick) { if (onMenu) onMenu(); }
+    else if (e.isTouch())
+    {
+        // a finger waits: see touchGestures
+        touchPending = true;
+        touchGesturesAtPress = touchGestures;
+        touchPressAt = e.getPosition();
+    }
     else if (onPress) onPress();
+}
+
+bool TabButton::commitTouchPress()
+{
+    if (! touchPending) return true;
+    touchPending = false;
+    if (touchGestures != touchGesturesAtPress) { menuClick = true; return false; } // a pinch or a hold took the finger
+    if (onPress) onPress();
+    return true;
+}
+
+void TabButton::mouseDrag (const yup::MouseEvent& e)
+{
+    if (menuClick) return;
+    // a finger that slides on is a sweep (or the Accomp 8' drag): the press comes first, as with the mouse
+    if (touchPending && (e.getPosition().distanceTo (touchPressAt) < 6.0f || ! commitTouchPress())) return;
+    if (onDrag) onDrag (e);
+}
+
+void TabButton::mouseUp (const yup::MouseEvent&)
+{
+    if (! menuClick && commitTouchPress() && ! menuClick && onRelease) onRelease();
+    menuClick = false;
+    touchPending = false;
 }
 
 // Resting positions. Stop tablets: -1 level (off); 2 on: tipped down, the lower end swings in
@@ -1589,6 +1621,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setWantsKeyboardFocus (true);
     addAndMakeVisible (surface);
     surface.addAndMakeVisible (background);
+    setWantedGestures (yup::GestureType::pinch | yup::GestureType::pan | yup::GestureType::longPress | yup::GestureType::tap);
     buildTabs();
     surface.addAndMakeVisible (display);
     surface.addAndMakeVisible (vuUpper);
@@ -1910,14 +1943,96 @@ void LowreyAudioProcessorEditor::resized()
 {
     if (baseW <= 0) return;
     // the console scales as a whole; if a host forces another aspect ratio it is centred
-    const float s = yup::jmin (getWidth() / (float) baseW, getHeight() / (float) baseH);
-    const float ox = (getWidth() - (float) baseW * s) * 0.5f, oy = (getHeight() - (float) baseH * s) * 0.5f;
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
-    surface.setTransform (yup::AffineTransform::scaling (s).translated (ox, oy));
-    proc.setUiScale (s);
+    applyView();
+    proc.setUiScale (fitScale());
     // the help bubble waits until the size stops changing, or it flashed on and off while dragging
     bubble.setVisible (false);
     hoverSince = nowMs();
+}
+
+float LowreyAudioProcessorEditor::fitScale() const
+{
+    return baseW > 0 ? yup::jmin (getWidth() / (float) baseW, getHeight() / (float) baseH) : 1.0f;
+}
+
+// Places the console: whole and centred at zoom 1; zoomed in, it covers the window and stays
+// where it was moved to, never showing beyond its edges.
+void LowreyAudioProcessorEditor::applyView()
+{
+    if (baseW <= 0) return;
+    viewZoom = yup::jlimit (1.0f, kMaxTouchZoom, viewZoom);
+    viewScale = fitScale() * viewZoom;
+    auto place = [] (float origin, float window, float content)
+    {
+        return content <= window ? (window - content) * 0.5f : yup::jlimit (window - content, 0.0f, origin);
+    };
+    viewOrigin = { place (viewOrigin.getX(), getWidth(), (float) baseW * viewScale),
+                   place (viewOrigin.getY(), getHeight(), (float) baseH * viewScale) };
+    surface.setTransform (yup::AffineTransform::scaling (viewScale).translated (viewOrigin.getX(), viewOrigin.getY()));
+}
+
+void LowreyAudioProcessorEditor::zoomAround (yup::Point<float> at, float factor)
+{
+    if (baseW <= 0 || ! std::isfinite (factor) || factor <= 0.0f) return;
+    const auto consolePoint = (at - viewOrigin) / viewScale;   // stays under the fingers
+    viewZoom = yup::jlimit (1.0f, kMaxTouchZoom, viewZoom * factor);
+    viewOrigin = at - consolePoint * (fitScale() * viewZoom);
+    applyView();
+    bubble.setVisible (false);
+}
+
+void LowreyAudioProcessorEditor::moveView (yup::Point<float> delta)
+{
+    if (viewZoom <= 1.0f) return;
+    viewOrigin += delta;
+    applyView();
+    bubble.setVisible (false);
+}
+
+void LowreyAudioProcessorEditor::gesturePinch (const yup::GestureEvent& e)
+{
+    if (e.isTrackpad()) return;   // a trackpad pinch (Mac) leaves the window as it was
+    if (e.getPhase() == yup::GestureEvent::Phase::began) ++TabButton::touchGestures;
+    if (e.getPhase() == yup::GestureEvent::Phase::began || e.getPhase() == yup::GestureEvent::Phase::changed)
+        zoomAround (e.getPosition(), e.getScaleDelta());
+}
+
+void LowreyAudioProcessorEditor::gesturePan (const yup::GestureEvent& e)
+{
+    if (e.getPhase() == yup::GestureEvent::Phase::began) ++TabButton::touchGestures;
+    if (e.getPhase() == yup::GestureEvent::Phase::began || e.getPhase() == yup::GestureEvent::Phase::changed)
+        moveView (e.getTranslationDelta());
+}
+
+// A double tap on the wood or metal zooms in there, or back out to the whole console. (YUP's double
+// click wants the second release within 200 ms of the first, too quick for a finger.)
+void LowreyAudioProcessorEditor::gestureTap (const yup::GestureEvent& e)
+{
+    if (e.getTapCount() != 2 || e.getTouchCount() != 1 || findComponentAt (e.getPosition()) != &background) return;
+    zoomAround (e.getPosition(), viewZoom > 1.05f ? 1.0f / viewZoom : 2.5f);
+}
+
+// A finger held still: the menu a right-click opens there (a tab's MIDI Learn, the wood's main menu)
+void LowreyAudioProcessorEditor::gestureLongPress (const yup::GestureEvent& e)
+{
+    if (e.getPhase() != yup::GestureEvent::Phase::began || isMenuShowing()) return;
+    for (auto* c = findComponentAt (e.getPosition()); c != nullptr && c != this; c = c->getParentComponent())
+    {
+        if (auto* t = dynamic_cast<TabButton*> (c))
+        {
+            ++TabButton::touchGestures;   // the finger's release must not flip the tab too
+            if (t->onMenu) t->onMenu();
+            return;
+        }
+        if (c == &background)
+        {
+            showGlobalMenu (e.getPosition());
+            return;
+        }
+        if (dynamic_cast<Fader*> (c) != nullptr || dynamic_cast<Piston*> (c) != nullptr || c == &display)
+            return;   // a finger resting on a fader is still moving it
+    }
 }
 
 void LowreyAudioProcessorEditor::paint (yup::Graphics& g)
@@ -1928,8 +2043,7 @@ void LowreyAudioProcessorEditor::paint (yup::Graphics& g)
 
 yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<float> position) const
 {
-    const float s = getScale();
-    const yup::Point<float> p (position.getX() / s, position.getY() / s);
+    const auto p = (position - viewOrigin) / viewScale;
     auto ptr = [this] (const yup::String& id) -> yup::AudioParameter::Ptr
     {
         const int i = proc.paramIndex (id);
@@ -2131,12 +2245,23 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
 
 void LowreyAudioProcessorEditor::Background::mouseDown (const yup::MouseEvent& e)
 {
-    if (isMenuClick (e)) owner.showGlobalMenu (e.getPosition() * owner.getScale());
+    lastTouch = owner.getLocalPoint (this, e.getPosition());
+    if (isMenuClick (e)) owner.showGlobalMenu (owner.toEditor (e.getPosition()));
 }
+
+void LowreyAudioProcessorEditor::Background::mouseDrag (const yup::MouseEvent& e)
+{
+    if (! e.isTouch()) return;
+    // the console moves under the finger, so the finger's place is taken in the editor's coordinates
+    const auto at = owner.getLocalPoint (this, e.getPosition());
+    owner.moveView (at - lastTouch);
+    lastTouch = at;
+}
+
 
 void LowreyAudioProcessorEditor::Display::mouseDown (const yup::MouseEvent& e)
 {
-    if (isMenuClick (e)) owner.showGlobalMenu ((e.getPosition() + getPosition()) * owner.getScale());
+    if (isMenuClick (e)) owner.showGlobalMenu (owner.toEditor (e.getPosition() + getPosition()));
     else if (owner.splitPage) owner.splitPageClick (e.getPosition());
     else owner.showPresetMenu (false);
 }
@@ -2456,7 +2581,7 @@ void LowreyAudioProcessorEditor::buildTabs()
             t->onDrag = [this, id, raw, from] (const yup::MouseEvent& e)
             {
                 if (*from < 0) return;
-                if (! yup::Desktop::getInstance()->isMouseButtonDown()) { *from = -1; return; }
+                if (! e.isTouch() && ! yup::Desktop::getInstance()->isMouseButtonDown()) { *from = -1; return; }
                 const float dy = e.getPosition().getY() - raw->pressPixelY();
                 const float threshold = 5.0f, step = yup::jmax (8.0f, raw->getHeight() * 0.22f);
                 if (std::abs (dy) < threshold) return;    // still a click
@@ -2494,7 +2619,8 @@ void LowreyAudioProcessorEditor::buildTabs()
             {
                 if (sweep < 0) return;
                 // a press whose release went to another window (the DAW) ends the sweep: moving the mouse later sets nothing
-                if (! yup::Desktop::getInstance()->isMouseButtonDown()) { sweep = -1; return; }
+                // (a finger is no mouse button: its release always comes back here)
+                if (! e.isTouch() && ! yup::Desktop::getInstance()->isMouseButtonDown()) { sweep = -1; return; }
                 // The drag comes in the pressed tab's own coordinates. YUP's withRelativePositionTo()
                 // reads a position as window coordinates, so it used to land near the console's top
                 // left corner and switch Solo 16' (that tab) on or off. Tabs sit untransformed in
@@ -3135,13 +3261,14 @@ void LowreyAudioProcessorEditor::showNotice (const yup::String& text, int forMs)
 
 void LowreyAudioProcessorEditor::placeBubble (const yup::Component& anchor, const yup::String& text)
 {
-    const float s = getScale();
+    const float s = viewScale;
+    const auto o = viewOrigin;
     const auto b = anchor.getBounds();
     const float w = 300.0f, h = 30.0f + 16.0f * std::floor (skin::textWidth (text, skin::sans (13.0f, false)) / 270.0f)
                                       + 16.0f * (float) text.retainCharacters ("\n").length();
-    float x = (b.getCenterX() + 18.0f) * s, yy = (b.getBottom() + 4.0f) * s;
-    if (x + w > getWidth()) x = (b.getCenterX() - 18.0f) * s - w;
-    if (yy + h > getHeight()) yy = b.getY() * s - h - 4.0f;
+    float x = (b.getCenterX() + 18.0f) * s + o.getX(), yy = (b.getBottom() + 4.0f) * s + o.getY();
+    if (x + w > getWidth()) x = (b.getCenterX() - 18.0f) * s + o.getX() - w;
+    if (yy + h > getHeight()) yy = b.getY() * s + o.getY() - h - 4.0f;
     bubble.textToShow = text;
     bubble.setBounds (yup::jmax (0.0f, x), yup::jmax (0.0f, yy), w, h);
     bubble.setVisible (true);

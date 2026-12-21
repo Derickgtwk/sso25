@@ -21,10 +21,16 @@ MIDI keyboard (Chrome, Edge, Opera and Firefox; Safari has no Web MIDI) and allo
 browser asks. SAVE downloads your preset as an .fxp file, which LOAD opens again here or in the
 plugin.
 
+On a phone or tablet, hold it sideways and tap the organ to turn on the sound. The on-screen
+keyboard takes several fingers at once (its arrows change the octave). Pinch to zoom into the
+console and move it with two fingers, double-tap the wood to zoom in or back out, and hold a tab
+for its menu (what a right-click opens on a computer). On Android, Full screen hides the browser's
+bars, and a USB MIDI keyboard plays in Chrome; the iPhone and iPad have no Web MIDI.
+
 It is the Standalone app built for the web (WebAssembly), with the same sound. The browser adds
 some delay between key and sound, so for playing and recording use the plugin or the Standalone
-app. It needs a recent desktop browser; the page is rebuilt from the main branch, so it can be
-ahead of the latest release.
+app. It needs a recent browser; the page is rebuilt from the main branch, so it can be ahead of
+the latest release.
 
 ## What it has
 
