@@ -68,6 +68,10 @@ inline yup::ColorGradient vgrad (yup::Color top, float y0, yup::Color bottom, fl
 void text (yup::Graphics& g, const yup::String& s, const yup::Font& f, yup::Rectangle<float> r,
            yup::Justification j, float spacing = 0.0f, float minScale = 0.7f);
 float textWidth (const yup::String& s, const yup::Font& f, float spacing = 0.0f);
+// The same, without keeping the laid out line: for text that keeps changing (the display's lines)
+float textWidthOnce (const yup::String& s, const yup::Font& f, float spacing = 0.0f);
+// s, or its longest start that fits in width followed by an ellipsis
+yup::String fitText (const yup::String& s, const yup::Font& f, float width, float spacing = 0.0f);
 
 // Wood and metal for a console of w x h units, rendered on a background thread at kPxPerUnit
 // pixels per unit. ready() turns true once both are there.

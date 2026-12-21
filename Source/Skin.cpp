@@ -499,8 +499,25 @@ struct TextKey
     }
 };
 
+void fillLayout (yup::StyledText& st, const yup::String& s, const yup::Font& f, float spacing, yup::Justification j)
+{
+    auto m = st.startUpdate();
+    m.setWrap (yup::StyledText::noWrap);
+    m.setMaxSize ({ -1.0f, 0.0f });
+    m.setHorizontalAlign (yup::StyledText::left);
+    m.setVerticalAlign (j.testFlags (yup::Justification::top) ? yup::StyledText::top
+                        : j.testFlags (yup::Justification::bottom) ? yup::StyledText::bottom : yup::StyledText::middle);
+    m.appendText (s, f, -1.0f, spacing * f.getHeight());
+}
+
 // Laying out text is the slow part of drawing it, and the panel prints the same words again
-// and again: the laid out lines are kept (the panel has a few hundred of them).
+// and again: the laid out lines are kept (the panel has a few hundred of them). Not forever:
+// a laid out line takes about 50 KB, and the display prints a new one for every registration,
+// so with the tabs automated or browsed through presets the cache grew by megabytes a second
+// until the DAW ran out of memory (2026-12-21). Past kMaxCachedLines it starts again empty;
+// the panel's own few hundred lines are laid out again on the next frame.
+constexpr size_t kMaxCachedLines = 1500;
+
 const yup::StyledText& layout (const yup::String& s, const yup::Font& f, float spacing, yup::Justification j)
 {
     static std::map<TextKey, std::unique_ptr<yup::StyledText>> cache;
@@ -510,18 +527,12 @@ const yup::StyledText& layout (const yup::String& s, const yup::Font& f, float s
     else if (f.getWeight() == tf.bold.getWeight()) id = &tf.bold;
     else id = &tf.regular;
     TextKey key { s, id, f.getHeight(), spacing, (int) j.getFlags() };
+    if (const auto it = cache.find (key); it != cache.end()) return *it->second;
+    // (a reference handed out earlier is never kept past the call that asked for it)
+    if (cache.size() >= kMaxCachedLines) cache.clear();
     auto& entry = cache[key];
-    if (entry == nullptr)
-    {
-        entry = std::make_unique<yup::StyledText>();
-        auto m = entry->startUpdate();
-        m.setWrap (yup::StyledText::noWrap);
-        m.setMaxSize ({ -1.0f, 0.0f });
-        m.setHorizontalAlign (yup::StyledText::left);
-        m.setVerticalAlign (j.testFlags (yup::Justification::top) ? yup::StyledText::top
-                            : j.testFlags (yup::Justification::bottom) ? yup::StyledText::bottom : yup::StyledText::middle);
-        m.appendText (s, f, -1.0f, spacing * f.getHeight());
-    }
+    entry = std::make_unique<yup::StyledText>();
+    fillLayout (*entry, s, f, spacing, j);
     return *entry;
 }
 } // namespace
@@ -530,6 +541,30 @@ float textWidth (const yup::String& s, const yup::Font& f, float spacing)
 {
     if (s.isEmpty()) return 0.0f;
     return layout (s, f, spacing, yup::Justification::centerLeft).getComputedTextBounds().getWidth();
+}
+
+float textWidthOnce (const yup::String& s, const yup::Font& f, float spacing)
+{
+    if (s.isEmpty()) return 0.0f;
+    yup::StyledText st;
+    fillLayout (st, s, f, spacing, yup::Justification::centerLeft);
+    return st.getComputedTextBounds().getWidth();
+}
+
+yup::String fitText (const yup::String& s, const yup::Font& f, float width, float spacing)
+{
+    if (textWidthOnce (s, f, spacing) <= width) return s;
+    // the longest start of s that fits with the ellipsis after it, found by halving (each try is
+    // laid out once and thrown away: kept, every shorter start of every line filled the cache)
+    const auto ellipsis = yup::String::fromUTF8 ("\xe2\x80\xa6");
+    int lo = 0, hi = s.length();   // s.substring (0, lo) + ellipsis fits (or lo is 0); hi does not
+    while (hi - lo > 1)
+    {
+        const int mid = (lo + hi) / 2;
+        if (textWidthOnce (s.substring (0, mid) + ellipsis, f, spacing) <= width) lo = mid;
+        else hi = mid;
+    }
+    return s.substring (0, lo) + ellipsis;
 }
 
 void text (yup::Graphics& g, const yup::String& s, const yup::Font& f, yup::Rectangle<float> r,
