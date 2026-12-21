@@ -238,7 +238,10 @@ TabButton::Pose TabButton::poseFor (int mode) const
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
         case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Accomp Soft: half way down
         case 4:  p = poseFor (2); p.label = 2; break;                           // Accomp Med.: all the way down
-        default: break;
+        // off: the upper end sits back under the black rail. An "on" tablet pivots: its lower end
+        // goes in while the upper end rises out of the rail in front of it (owner's Lincolnwood
+        // photo, 2026-12-21), so modes 2 and 1 keep dropTop 0.
+        default: p.dropTop = h * 0.065f; p.shadowLift = 0.6f; break;
     }
     return p;
 }
