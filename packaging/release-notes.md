@@ -188,9 +188,9 @@ projects and MIDI Program Change still pick the same sounds):
 - **The Symphonizer plate looks like the GAK25H's**: bright brushed aluminium, slide levers with a
   flared metal head on a polished stem (as on the organ; the levers of the top strip too), and lit
   buttons with domed, ribbed translucent caps that glow white-hot at the centre when on.
-- **The stop tabs stand straight on the metal**, casting a clear shadow on it, without the dark slot
-  round each group or the dark band across their lower end; the rockers keep their slot, about half
-  as wide, and a lower edge half as thick. Every tab and rocker has a light outline.
+- **Stop tabs shaped after the Lincolnwood's**: they come out from under a black rail at their upper
+  end, slope down towards the player, and end in a round-cornered tip that shows its thick end face,
+  with a clear shadow on the metal below; the rockers keep their slot, about half as wide.
 - **The display is a green phosphor computer screen** of the 1970s in a beige case: the preset name in
   inverse video, a blinking cursor, soft glass.
 - **LED level meters** for the upper and lower keyboards next to the preset buttons: what you hear of
