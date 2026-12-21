@@ -226,12 +226,12 @@ TabButton::Pose TabButton::poseFor (int mode) const
     Pose p;
     switch (mode)
     {
-        case 2:  p.insetBottom = w * 0.075f; p.liftBottom = h * 0.05f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.30f;
+        case 2:  p.insetBottom = w * 0.13f; p.liftBottom = h * 0.09f; p.shadeBottom = 0.85f; p.shadeBottomFrom = 0.25f;
                  p.bandCentre = 0.10f; p.bandH = 0.24f; p.bandAlpha = 0.20f; p.bandAdd = 0.05f; p.glint = 0.3f; p.topEdge = 1.3f;
                  p.shadowLift = 0.0f; break;
-        case 1:  p.insetBottom = w * 0.06f; p.liftBottom = h * 0.03f; p.shadeBottom = 0.55f; p.shadeBottomFrom = 0.50f;
+        case 1:  p.insetBottom = w * 0.10f; p.liftBottom = h * 0.055f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.50f;
                  p.bandCentre = 0.14f; p.glint = 0.3f; p.shadowLift = 0.0f; p.label = 2; break;
-        case 0:  p.insetTop = w * 0.06f; p.dropTop = h * 0.03f; p.shadeTop = 0.55f; p.shadeTopTo = 0.50f;
+        case 0:  p.insetTop = w * 0.10f; p.dropTop = h * 0.055f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
         case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Accomp Soft: half way down
         case 4:  p = poseFor (2); p.label = 2; break;                           // Accomp Med.: all the way down
@@ -376,22 +376,7 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
         g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.55f), face.getY(), yup::Colors::black.withAlpha (0.0f), face.getY() + face.getHeight() * 0.14f));
         g.fillRect ({ face.getX(), face.getY(), face.getWidth(), face.getHeight() * 0.14f });
 
-        // the lower end: a thin end face under a bright edge where the face turns over (owner,
-        // 2026-12-21: the tablet is straight, its tip thin and well rounded); thinner once the
-        // lower end has swung in.
-        {
-            const float endH = yup::jmax (2.5f, face.getHeight() * 0.035f) * (0.6f + 0.4f * yup::jlimit (0.0f, 1.0f, p.glint));
-            const float ey = face.getBottom() - endH;
-            const bool pale = c.getLuminance() > 0.45f;
-            const auto endTop = pale ? skin::mix (skin::darker (c, 0.22f), yup::Color (0xffcdbfa5), 0.3f) : skin::brighter (c, 0.10f);
-            const auto endBot = pale ? skin::darker (c, 0.42f) : skin::darker (c, 0.35f);
-            g.setFillColorGradient (skin::vgrad (endTop, ey, endBot, face.getBottom()));
-            g.fillRect (skin::edges (face.getX(), ey, face.getRight(), face.getBottom()));
-            g.setFillColor (yup::Colors::white.withAlpha (yup::jlimit (0.0f, 1.0f, (0.35f + 0.35f * look.gloss) * (0.5f + 0.5f * p.glint))));
-            g.fillRect ({ face.getX(), ey - 1.2f, face.getWidth(), 1.0f });
-            g.setFillColor (skin::darker (c, 0.6f).withAlpha (0.6f));
-            g.fillRect ({ face.getX(), ey - 0.2f, face.getWidth(), 0.6f });
-        }
+        // the lower end: plain, the tablet is straight to its rounded tip (owner, 2026-12-21)
 
         // fine top edge: the hinge end catches the light
         g.setStrokeColor (yup::Colors::white.withAlpha (yup::jlimit (0.0f, 1.0f, (0.12f + 0.30f * look.gloss) * p.topEdge)));
