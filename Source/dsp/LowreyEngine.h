@@ -847,8 +847,8 @@ private:
     // Once per block (whole organ): each source's targets for the two amplifiers, from the rockers,
     // and whether the Main amplifier's chain runs. Sources: 0 Swell flutes, 1 Swell reeds (and the
     // rest), 2 Great flutes, 3 Great reeds. A source goes where its manual's rocker and its family's
-    // rocker send it: at Leslie a rocker leaves it to the other; Main and Both add up
-    // (Main + Both = both). The chain starts as a copy of the Leslie amplifier's outside the built-in
+    // rocker send it: at Both (Centre) a rocker leaves it to the other; Main and Leslie together
+    // (Left and Right) give both. The chain starts as a copy of the Leslie amplifier's outside the built-in
     // Leslie (its side plays the same until it has something of its own), from rest inside it; it
     // runs on 2 s after it is no longer needed, so it can fall silent (or meet the Leslie side).
     void ampBlock (bool stereoOk, const tube::TubeAmp& tube, int numSamples) noexcept
@@ -863,12 +863,17 @@ private:
         for (int i = 0; i < 4; ++i)
         {
             const int m = settings.stereo[kManualOf[i]], f = settings.stereo[kFamilyOf[i]];
+            // Both (Centre outside the built-in Leslie) leaves the source to the other rocker; two that
+            // disagree (Main and Leslie, Left and Right) give both. Until 2026-12-21 Leslie was the one
+            // that left it to the other and Both added the Leslie: with Both the default, one rocker moved
+            // alone changed nothing (owner: the pan rockers left everything in the centre).
+            const int place = m == Settings::kAmpBoth ? f : (f == Settings::kAmpBoth || f == m ? m : Settings::kAmpBoth);
             bool toMain, toLeslie;
-            if (neutral || (m == Settings::kAmpLeslie && f == Settings::kAmpLeslie)) { toMain = false; toLeslie = true; }
+            if (neutral) { toMain = false; toLeslie = true; }
             else
             {
-                toMain = m != Settings::kAmpLeslie || f != Settings::kAmpLeslie;     // Main or Both on either rocker
-                toLeslie = m == Settings::kAmpBoth || f == Settings::kAmpBoth;
+                toMain = place != Settings::kAmpLeslie;
+                toLeslie = place != Settings::kAmpMain;
             }
             if (! stereoOk) { toMain = false; toLeslie = true; }   // one output: everything on one amplifier
             targetL[i] = toLeslie ? 1.0f : 0.0f;

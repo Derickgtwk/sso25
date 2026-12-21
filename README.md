@@ -200,7 +200,9 @@ The **STEREO** rockers next to it are the organ's two amplifiers, Main and Lesli
 diapasons. On INTERNAL the Leslie amplifier plays the rotor and the Main the stationary speakers; on
 EXTERNAL the same rockers pan: Left, Centre or Right (LINE has no amplifiers, so they do nothing
 there). Each mode keeps its own setting, swapped in place when you change the Leslie rocker. All in
-the middle (Both / Centre, the default): the two amplifiers hear the same, as before.
+the middle (Both / Centre, the default): the two amplifiers hear the same, as before. A rocker in the
+middle leaves its notes to the other rockers, so moving one alone (say Swell to Left) moves only
+what it names; a manual rocker and a family rocker that disagree send their notes to both.
 
 In a DAW SSO-25 has three stereo outputs: **Main / Swell**, **Great (Line)** and **Pedal (Line)**.
 On INTERNAL and EXTERNAL everything comes out of Main and the other two are silent. On LINE, Main

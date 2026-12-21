@@ -265,10 +265,10 @@ inline constexpr ComboRocker kComboStereoGreat = { { kParamStereoGreat, "Great",
     "speakers), both (Add Main to Leslie), or the Leslie amplifier. Outside the built-in Leslie: Main left, Both centre, Leslie right.", true };
 inline constexpr ComboRocker kComboStereoTibia = { { kParamStereoTibia, "Tibia", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoTibia, nullptr,
     { "Main", "Both", "Leslie" }, "Tibia Main/Leslie (Lowrey GAK25H): the flutes of both manuals through the Main amplifier, both, "
-    "or the Leslie amplifier. Leslie leaves them to the Swell and Great rockers (all four at Both: the neutral).", true };
+    "or the Leslie amplifier. Both leaves them to the Swell and Great rockers (all four at Both: the neutral).", true };
 inline constexpr ComboRocker kComboStereoReed = { { kParamStereoReed, "Reeds", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoReed, nullptr,
     { "Main", "Both", "Leslie" }, "Reed/String/Diapason Main/Leslie (Lowrey GAK25H): the reeds, strings and diapasons of both manuals "
-    "through the Main amplifier, both, or the Leslie amplifier. Leslie leaves them to the Swell and Great rockers (all four at Both: the neutral).", true };
+    "through the Main amplifier, both, or the Leslie amplifier. Both leaves them to the Swell and Great rockers (all four at Both: the neutral).", true };
 
 inline constexpr int kNumSwellTabs  = (int) (sizeof (kSwellTabs)  / sizeof (TabDef));
 inline constexpr int kNumEffectTabs = (int) (sizeof (kEffectTabs) / sizeof (TabDef));

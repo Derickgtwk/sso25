@@ -599,25 +599,25 @@ int main (int argc, char** argv)
               std::printf ("info: all Leslie outside: ran %d, Leslie-side max diff %.3g, Main side rms %.3g\n", (int) ranL, md, rmsOf (bL)); }
             CHECK (ranL && aL == a0 && rmsOf (bL) < 1.0e-6, "Two amplifiers: every rocker at Leslie, outside the Leslie: the Leslie side as in the neutral, the Main side silent");
         }
-        // the Swell on the Main, the Great on the Leslie
+        // the Swell on the Main, the Great on the Leslie (the family rockers at Both leave it to them)
         std::vector<float> aG, bG, aS, bS;
-        run (M, L, L, L, aS, bS, ran);
+        run (M, L, Bo, Bo, aS, bS, ran);
         const double sMainL = rmsOf (aS), sMainM = rmsOf (bS);
-        run (L, M, L, L, aG, bG, ran);
+        run (L, M, Bo, Bo, aG, bG, ran);
         const double gMainL = rmsOf (aG), gMainM = rmsOf (bG);
         std::printf ("info: Swell on Main: Leslie amp %.1f dB, Main amp %.1f dB; Great on Main: Leslie %.1f dB, Main %.1f dB\n",
                      20 * std::log10 (sMainL), 20 * std::log10 (sMainM), 20 * std::log10 (gMainL), 20 * std::log10 (gMainM));
         CHECK (ran && sMainL > 1e-4 && sMainM > 1e-4 && std::abs (sMainL - sMainM) > 0.1 * std::max (sMainL, sMainM)
                && std::abs (gMainL - sMainM) < 0.2 * sMainM && std::abs (gMainM - sMainL) < 0.2 * sMainL,
                "Two amplifiers: Main/Leslie Swell and Great send each manual to its own amplifier");
-        // Both = Add Main to Leslie: the same on the two amplifiers
-        run (Bo, Bo, L, L, a1, b1, ran);
+        // manual and family rockers that disagree (Main and Leslie) give both: the same on the two amplifiers
+        run (M, M, L, L, a1, b1, ran);
         double diff = 0; for (size_t i = (size_t) (SR * 0.5); i < a1.size(); ++i) diff = std::max (diff, (double) std::fabs (a1[i] - b1[i]));
-        CHECK (ran && diff < 1e-4 && rmsOf (a1) > 1e-4, "Two amplifiers: Both on the two manuals (Add Main to Leslie) gives the two amplifiers the same (max diff %.1e)", diff);
-        // GAK: Tibia on the Main takes the flutes; Reeds on the Main the reeds
-        run (L, L, M, L, a1, b1, ran);
+        CHECK (ran && diff < 1e-4 && rmsOf (a1) > 1e-4, "Two amplifiers: Main and Leslie rockers on the same source give it to both amplifiers alike (max diff %.1e)", diff);
+        // GAK: Tibia on the Main takes the flutes; Reeds on the Main the reeds (the manual rockers at Both)
+        run (Bo, Bo, M, L, a1, b1, ran);
         const double tibL = rmsOf (a1), tibM = rmsOf (b1);
-        run (L, L, L, M, a1, b1, ran);
+        run (Bo, Bo, L, M, a1, b1, ran);
         const double reedL = rmsOf (a1), reedM = rmsOf (b1);
         std::printf ("info: Tibia on Main: Leslie %.1f dB, Main %.1f dB; Reeds on Main: Leslie %.1f dB, Main %.1f dB\n",
                      20 * std::log10 (tibL), 20 * std::log10 (tibM), 20 * std::log10 (reedL), 20 * std::log10 (reedM));
@@ -625,9 +625,28 @@ int main (int argc, char** argv)
                "Two amplifiers: GAK Tibia and Reeds rockers split the flutes from the reeds");
         // brass to the Main when the Main amplifier is in use
         std::vector<float> aB, bB;
-        run (L, M, L, L, aB, bB, ran, true);
+        run (L, M, Bo, Bo, aB, bB, ran, true);
         const double brassM = rmsOf (bB) - gMainM, brassL = rmsOf (aB) - gMainL;
         CHECK (brassM > 1e-4 && std::abs (brassL) < 0.05 * brassM, "Two amplifiers: the brass plays through the Main amplifier (GAK25H)");
+        // owner, 2026-12-21 ("the L/R on External does nothing, everything is in the centre"): one rocker
+        // moved alone, the others at Both (Centre): that manual alone leaves the middle. Swell Main (Left):
+        // the Leslie (right) side has only the Great; Swell Leslie (Right): the Main (left) side has only
+        // the Great; the two are the same Great
+        {
+            std::vector<float> aL1, bL1, aR1, bR1;
+            run (M, Bo, Bo, Bo, aL1, bL1, ran);
+            run (L, Bo, Bo, Bo, aR1, bR1, ran);
+            double greatDiff = 0, sideDiff = 0;
+            for (size_t i = (size_t) (SR * 0.5); i < aL1.size(); ++i)
+            {
+                greatDiff = std::max (greatDiff, (double) std::fabs (aL1[i] - bR1[i]));
+                sideDiff = std::max (sideDiff, (double) std::fabs (aL1[i] - bL1[i]));
+            }
+            std::printf ("info: Swell alone panned: Great-only sides differ by %.2g, panned side vs other %.3g (rms Great %.3g, Swell+Great %.3g)\n",
+                         greatDiff, sideDiff, rmsOf (aL1), rmsOf (bL1));
+            CHECK (greatDiff < 1e-4 && sideDiff > 0.01 && rmsOf (bL1) > 1.2 * rmsOf (aL1),
+                   "Two amplifiers: one rocker moved alone (the others at Both/Centre) takes its manual out of the middle");
+        }
         // every output finite
         bool fin = true; for (auto* v : { &aS, &bS, &aG, &bG, &a1, &b1, &aB, &bB }) for (float x : *v) fin = fin && std::isfinite (x);
         CHECK (fin, "Two amplifiers: every output finite");
@@ -654,6 +673,39 @@ int main (int argc, char** argv)
         std::printf ("info: Internal, Main amplifier alone (440 Hz): none %.2g, stationary %.1f dB\n", l0, 20 * std::log10 (l1));
         CHECK (l0 == 0.0 && l1 > 0.05 && std::abs (l1 - r1) < 1e-6 * l1, "Built-in Leslie: the Main amplifier plays the stationary speakers, in the middle");
     }
+    // owner, 2026-12-21: the stationary speakers in phase with the stopped Leslie (no comb). Impulse into
+    // each amplifier alone, the rotor at rest facing the grille: the peak of the two responses'
+    // cross-correlation within 3 samples of zero (it was 55 samples, 1.15 ms, before the alignment)
+    for (int voicing : { leslie::Speakers::JensenIdeal, leslie::Speakers::Festival })
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+        {
+            auto ir = [&] (bool main)
+            {
+                leslie::LeslieEngine les; les.setInternal (true); les.setSpeed (leslie::LeslieEngine::Stop);
+                les.setSpeakerVoicing (voicing); les.prepare (rate);
+                const int n = (int) (rate * 0.1);
+                std::vector<float> a ((size_t) n, 0.0f), b ((size_t) n, 0.0f), L ((size_t) n), R ((size_t) n);
+                (main ? b : a)[0] = 1.0f;
+                les.process (a.data(), b.data(), L.data(), R.data(), n);
+                return L;
+            };
+            const auto les = ir (false), st = ir (true);
+            const int maxLag = (int) (rate * 0.003);
+            int best = 0; double bestV = -1e30;
+            for (int lag = -maxLag; lag <= maxLag; ++lag)
+            {
+                double acc = 0;
+                for (size_t i = 0; i < les.size(); ++i)
+                {
+                    const long j = (long) i - lag;
+                    if (j >= 0 && j < (long) st.size()) acc += (double) les[i] * st[(size_t) j];
+                }
+                if (acc > bestV) { bestV = acc; best = lag; }
+            }
+            const int scaled = (int) std::lround (best * 48000.0 / rate);
+            std::printf ("info: stationary vs stopped Leslie (speaker %d, %.0f Hz): lag %d samples\n", voicing, rate, best);
+            CHECK (bestV > 0.0 && std::abs (scaled) <= 3, "Built-in Leslie stopped: the stationary speakers in phase with the rotor (speaker %d, %.0f Hz, lag %d)", voicing, rate, best);
+        }
 
     // ------------------------------------------------ Glide (Dwg. 6)
     {
