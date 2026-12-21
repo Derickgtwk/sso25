@@ -316,8 +316,8 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
     // shadow: soft while the tablet stands out, tight once an end has swung in. Since 2026-12-21
     // the stop tabs stand on the bare metal (no dark slot round them), so this is their shadow on
     // it; it must fit in the 3.5 units under the tablet, where the tab's own bounds end.
-    skin::softShadow (g, shape, 0.0f, 1.1f + 0.9f * p.shadowLift, 1.0f + 0.6f * p.shadowLift, 0.40f + 0.15f * p.shadowLift);
-    skin::softShadow (g, shape, 0.0f, 0.6f + 0.5f * p.shadowLift, 0.7f, 0.50f + 0.15f * p.shadowLift);
+    skin::softShadow (g, shape, 0.0f, 1.1f + 0.9f * p.shadowLift, 1.0f + 0.6f * p.shadowLift, 0.50f + 0.15f * p.shadowLift);
+    skin::softShadow (g, shape, 0.0f, 0.6f + 0.5f * p.shadowLift, 0.7f, 0.60f + 0.15f * p.shadowLift);
 
     // flat, even plastic, a touch darker towards the curled lower end
     {
@@ -370,13 +370,7 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
             slantedSheen (g, face, 0.015f + 0.045f * look.gloss);
         }
 
-        // the curled lower end: a thin glint, then the edge turning away
-        const float ly = face.getBottom() - yup::jmax (2.5f, face.getHeight() * 0.03f);
-        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 2.5f,
-                                             yup::Colors::white.withAlpha ((0.12f + 0.30f * look.gloss) * p.glint), ly));
-        g.fillRect ({ face.getX(), ly - 2.5f, face.getWidth(), 2.5f });
-        g.setFillColor (skin::darker (c, 0.5f).withAlpha (0.85f));
-        g.fillRect (skin::edges (face.getX(), ly + 0.5f, face.getRight(), face.getBottom()));
+        // the lower end: no opaque edge band (owner, 2026-12-21); its shadow on the metal says where it ends
 
         // fine top edge: the hinge end catches the light
         g.setStrokeColor (yup::Colors::white.withAlpha (yup::jlimit (0.0f, 1.0f, (0.12f + 0.30f * look.gloss) * p.topEdge)));
@@ -384,8 +378,10 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
         g.strokeLine (face.getX() + p.insetTop + r, face.getY() + 0.6f, face.getRight() - p.insetTop - r, face.getY() + 0.6f);
     }
 
-    g.setStrokeColor (skin::darker (c, 0.8f).withAlpha (0.55f));
-    g.setStrokeWidth (0.6f);
+    // a light outline (owner, 2026-12-21): dark round the pale plastic, a faint light rim round the
+    // dark tabs, which would otherwise melt into the black metal
+    g.setStrokeColor (c.getLuminance() > 0.45f ? skin::darker (c, 0.9f).withAlpha (0.80f) : yup::Colors::white.withAlpha (0.20f));
+    g.setStrokeWidth (0.9f);
     g.strokePath (shape);
     if (hover)
     {
@@ -423,8 +419,8 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
     const auto shape = tabletPath (face, r, inset * ua, inset * la);
 
     // the end that stands out casts its shadow down onto the rail
-    skin::softShadow (g, shape, 0.0f, 2.0f + 1.2f * u, 2.6f, 0.26f + 0.12f * u);
-    skin::softShadow (g, shape, 0.0f, 1.0f + 0.6f * u, 0.8f, 0.55f);
+    skin::softShadow (g, shape, 0.0f, 2.0f + 1.2f * u, 2.6f, 0.40f + 0.15f * u);
+    skin::softShadow (g, shape, 0.0f, 1.0f + 0.6f * u, 0.8f, 0.70f);
 
     // The two halves are two flat planes of moulded plastic meeting at the pivot. The half that
     // stands out faces the light above; the pressed one turns away from it, darkest at its end,
@@ -496,10 +492,11 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         // then the shaded curve. Bigger when the lower end stands out.
         {
             const float out = 0.45f + 0.55f * ua;
-            const float capB = yup::jmax (2.5f, fh * 0.06f) * (0.55f + 0.45f * ua);
+            // thin (owner, 2026-12-21: it was twice this)
+            const float capB = yup::jmax (1.3f, fh * 0.03f) * (0.55f + 0.45f * ua);
             const float ly = y1 - capB;
-            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 5.0f, yup::Colors::white.withAlpha ((0.06f + 0.16f * gl) * out), ly));
-            g.fillRect ({ x0, ly - 5.0f, fw, 5.0f });
+            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 3.0f, yup::Colors::white.withAlpha ((0.06f + 0.16f * gl) * out), ly));
+            g.fillRect ({ x0, ly - 3.0f, fw, 3.0f });
             const auto a = pale ? skin::darker (c, 0.18f) : skin::darker (c, 0.45f);
             const auto b = pale ? skin::darker (c, 0.40f) : skin::darker (c, 0.95f);
             g.setFillColorGradient (skin::vgrad (a.withAlpha (0.9f * out), ly + 0.3f, b.withAlpha (0.95f * out), y1));
@@ -508,8 +505,10 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
     }
 
     // a crisp outline: the plastic is new, its edges sharp
-    g.setStrokeColor (skin::mix (skin::darker (c, 1.0f), yup::Colors::black, 0.3f).withAlpha (0.75f));
-    g.setStrokeWidth (0.7f);
+    // (owner, 2026-12-21: a light outline; a faint light rim on the dark ones)
+    g.setStrokeColor (pale ? skin::mix (skin::darker (c, 1.0f), yup::Colors::black, 0.3f).withAlpha (0.85f)
+                           : (c.getLuminance() > 0.45f ? skin::darker (c, 0.9f).withAlpha (0.8f) : yup::Colors::white.withAlpha (0.20f)));
+    g.setStrokeWidth (0.9f);
     g.strokePath (shape);
     if (hover)
     {
@@ -3454,6 +3453,17 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
             // stand straight on the metal and cast their own shadow on it; round the rockers it
             // stays, about half as wide on every side (its outline hugs the tablets closer).
             const bool rockers = s == &vibGlide || s == &controls;
+            if (! rockers)
+                // each stop tab's longer shadow on the metal, below and a little to the right (the tab
+                // itself can only draw 3.5 units under its tablet; this one is drawn once, here)
+                for (auto* t : grp.tabs)
+                {
+                    const auto b = t->getBounds();
+                    const R tablet (b.getX() + 1.0f, b.getY() + 1.0f, b.getWidth() - 2.0f, b.getHeight() - 4.5f);
+                    const auto shape = tabletPath (tablet, tablet.getWidth() * 0.12f, 0.0f, 0.0f);
+                    skin::softShadow (g, shape, 1.2f, 4.5f, 5.0f, 0.55f);
+                    skin::softShadow (g, shape, 0.4f, 2.0f, 1.8f, 0.45f);
+                }
             if (rockers && ! grp.tabs.empty())
             {
                 // the tablets: 1 unit in from their bounds at the sides, 1.5 at the top, 3.5 at the bottom

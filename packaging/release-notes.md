@@ -185,8 +185,9 @@ projects and MIDI Program Change still pick the same sounds):
 ## A new look
 
 - **Tabs and rockers** in new, clean ivory plastic, with darker metal and centred lettering.
-- **The stop tabs stand straight on the metal**, casting their own shadow on it, without the dark
-  slot round each group; the rockers keep theirs, about half as wide.
+- **The stop tabs stand straight on the metal**, casting a clear shadow on it, without the dark slot
+  round each group or the dark band across their lower end; the rockers keep their slot, about half
+  as wide, and a lower edge half as thick. Every tab and rocker has a light outline.
 - **The display is a green phosphor computer screen** of the 1970s in a beige case: the preset name in
   inverse video, a blinking cursor, soft glass.
 - **LED level meters** for the upper and lower keyboards next to the preset buttons: what you hear of
