@@ -229,10 +229,10 @@ TabButton::Pose TabButton::poseFor (int mode) const
     Pose p;
     switch (mode)
     {
-        case 2:  p.insetBottom = w * 0.08f; p.liftBottom = h * 0.16f; p.shadeBottom = 0.85f; p.shadeBottomFrom = 0.25f;
+        case 2:  p.insetBottom = w * 0.13f; p.liftBottom = h * 0.16f; p.shadeBottom = 0.85f; p.shadeBottomFrom = 0.25f;
                  p.bandCentre = 0.10f; p.bandH = 0.24f; p.bandAlpha = 0.20f; p.bandAdd = 0.05f; p.glint = 0.3f; p.topEdge = 1.3f;
                  p.shadowLift = 0.0f; break;
-        case 1:  p.insetBottom = w * 0.06f; p.liftBottom = h * 0.09f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.50f;
+        case 1:  p.insetBottom = w * 0.10f; p.liftBottom = h * 0.09f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.50f;
                  p.bandCentre = 0.14f; p.glint = 0.3f; p.shadowLift = 0.0f; p.label = 2; break;
         case 0:  p.insetTop = w * 0.10f; p.dropTop = h * 0.09f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
@@ -318,7 +318,7 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
     const auto shade = c.getLuminance() > 0.6f ? skin::mix (skin::darker (c, 0.30f), yup::Color (0xffc9bca4), 0.35f) : skin::darker (c, 1.2f);
     const R full (1.0f, 1.0f, w - 2.0f, h - 4.5f);
     const R face = skin::edges (full.getX(), full.getY() + p.dropTop, full.getRight(), full.getBottom() - p.liftBottom);
-    const auto shape = tabletPath (face, r, p.insetTop, p.insetBottom, rb, p.insetBottom > p.insetTop ? 0.15f : 0.0f);   // a tipped tablet narrows only towards its lower end
+    const auto shape = tabletPath (face, r, p.insetTop, p.insetBottom, rb);
 
     // its shadow on the metal follows the tablet: long under a raised lower end, short once it is in
     skin::softShadow (g, shape, 0.6f, 1.2f + 1.6f * p.shadowLift, 1.2f + 0.8f * p.shadowLift, 0.60f + 0.15f * p.shadowLift);
