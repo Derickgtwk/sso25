@@ -52,6 +52,20 @@ Look lookFor (const TabDef& d, bool effect, bool great, bool rocker, float age)
 }
 
 // a tablet seen in perspective: the end that swings away is narrower (insets per side)
+// the black rail the stop tabs come out from under: it covers their upper ends to this depth below
+// the top of the tab bounds (drawn across the group in the background and over each tab's top)
+constexpr float kRailCover = 6.5f, kRailAbove = 1.5f;
+inline void paintRailSegment (yup::Graphics& g, R r)
+{
+    g.setFillColor (yup::Color (0xff070707));
+    g.fillRect (r);
+    // a faint sheen along it and its lower lip catching the light
+    g.setFillColor (yup::Colors::white.withAlpha (0.05f));
+    g.fillRect (R (r.getX(), r.getBottom() - 5.0f, r.getWidth(), 2.0f));
+    g.setFillColor (yup::Colors::white.withAlpha (0.16f));
+    g.fillRect (R (r.getX(), r.getBottom() - 1.0f, r.getWidth(), 0.7f));
+}
+
 yup::Path tabletPath (R f, float r, float insetTop, float insetBottom, float rBottom = -1.0f)
 {
     const float rb = rBottom < 0.0f ? r : rBottom;
@@ -372,9 +386,28 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
             slantedSheen (g, face, 0.015f + 0.045f * look.gloss);
         }
 
-        // the upper end under the black rail: deep shade fading down the tablet
-        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.55f), face.getY(), yup::Colors::black.withAlpha (0.0f), face.getY() + face.getHeight() * 0.14f));
-        g.fillRect ({ face.getX(), face.getY(), face.getWidth(), face.getHeight() * 0.14f });
+        // polished plastic: a long soft reflection of a window running down the left third, brightest
+        // in the middle of the tablet, and the rounded tip catching a rim of light
+        {
+            const float sx = face.getX() + face.getWidth() * 0.08f, sw = face.getWidth() * 0.30f;
+            const float sy0 = kRailCover + 1.0f, sy1 = face.getBottom() - face.getHeight() * 0.12f;
+            const float a = c.getLuminance() > 0.45f ? 0.10f + 0.25f * look.gloss : 0.05f + 0.10f * look.gloss;
+            g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+                yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), sx, 0.0f, 0.0f),
+                yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (a * 0.7f), sx + sw * 0.3f, 0.0f, 0.3f),
+                yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (a), sx + sw * 0.45f, 0.0f, 0.45f),
+                yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), sx + sw, 0.0f, 1.0f) }));
+            g.fillRect ({ sx, sy0, sw, sy1 - sy0 });
+            auto saved2 = g.saveState();
+            g.setClipPath (R (face.getX(), face.getBottom() - face.getWidth() * 0.4f, face.getWidth(), face.getWidth() * 0.4f));
+            g.setStrokeColor (yup::Colors::white.withAlpha ((0.04f + 0.08f * look.gloss) * (0.4f + 0.6f * yup::jlimit (0.0f, 1.0f, p.glint))));
+            g.setStrokeWidth (2.2f);
+            g.strokePath (tabletPath (face.reduced (0.9f), r, p.insetTop, p.insetBottom, rb - 0.9f));
+        }
+
+        // the upper end in the shadow of the black rail over it
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.6f), kRailCover, yup::Colors::black.withAlpha (0.0f), kRailCover + face.getHeight() * 0.10f));
+        g.fillRect ({ face.getX(), kRailCover, face.getWidth(), face.getHeight() * 0.10f });
 
         // the lower end: plain, the tablet is straight to its rounded tip (owner, 2026-12-21)
 
@@ -393,6 +426,9 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
         g.setFillColor (yup::Colors::white.withAlpha (0.05f));
         g.fillPath (shape);
     }
+
+    // the black rail across the top of the tab: the tablet's upper end goes in under it
+    paintRailSegment (g, R (0.0f, 0.0f, w, kRailCover));
 
     // the lettering follows the tablet: squeezed towards the end that swung away
     auto saved = g.saveState();
@@ -3564,11 +3600,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
                 // the group at the tablets' upper end, its lower lip catching a little light
                 auto tabs = grp.tabs.front()->getBounds();
                 for (auto* t : grp.tabs) tabs = tabs.unionWith (t->getBounds());
-                const R railBlock (tabs.getX() - 3.0f, tabs.getY() - 3.0f, tabs.getWidth() + 6.0f, 7.0f);
-                g.setFillColor (yup::Color (0xff070707));
-                g.fillRoundedRect (railBlock, 1.5f);
-                g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), railBlock.getY(), yup::Colors::white.withAlpha (0.10f), railBlock.getBottom()));
-                g.fillRect (railBlock.reduced (1.0f, 0.0f).withTrimmedTop (railBlock.getHeight() - 1.2f));
+                paintRailSegment (g, R (tabs.getX() - 2.0f, tabs.getY() - kRailAbove, tabs.getWidth() + 4.0f, kRailCover + kRailAbove));
             }
             if (! rockers)
                 // each stop tab's longer shadow on the metal, below and a little to the right (the tab
