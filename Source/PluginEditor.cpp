@@ -52,9 +52,10 @@ Look lookFor (const TabDef& d, bool effect, bool great, bool rocker, float age)
 }
 
 // a tablet seen in perspective: the end that swings away is narrower (insets per side)
-yup::Path tabletPath (R f, float r, float insetTop, float insetBottom, float rBottom = -1.0f)
+yup::Path tabletPath (R f, float r, float insetTop, float insetBottom, float rBottom = -1.0f, float taperFrom = 0.0f)
 {
     const float rb = rBottom < 0.0f ? r : rBottom;
+    const float yT = f.getY() + f.getHeight() * taperFrom;   // the sides stay straight down to here
     const float x0t = f.getX() + insetTop, x1t = f.getRight() - insetTop;
     const float x0b = f.getX() + insetBottom, x1b = f.getRight() - insetBottom;
     const float y0 = f.getY(), y1 = f.getBottom();
@@ -62,10 +63,12 @@ yup::Path tabletPath (R f, float r, float insetTop, float insetBottom, float rBo
     p.moveTo (x0t + r, y0);
     p.lineTo (x1t - r, y0);
     p.quadTo (x1t, y0 + r, x1t, y0);
-    p.lineTo (x1b, y1 - rb);
+    if (taperFrom > 0.0f) { p.lineTo (x1t, yT); p.quadTo (x1b, y1 - rb, x1t, yT + (y1 - rb - yT) * 0.6f); }   // straight at the top, curving in lower down
+    else p.lineTo (x1b, y1 - rb);
     p.quadTo (x1b - rb, y1, x1b, y1);
     p.lineTo (x0b + rb, y1);
     p.quadTo (x0b, y1 - rb, x0b, y1);
+    if (taperFrom > 0.0f) p.quadTo (x0t, yT, x0t, yT + (y1 - rb - yT) * 0.6f);
     p.lineTo (x0t, y0 + r);
     p.quadTo (x0t + r, y0, x0t, y0);
     p.close();
@@ -226,10 +229,10 @@ TabButton::Pose TabButton::poseFor (int mode) const
     Pose p;
     switch (mode)
     {
-        case 2:  p.insetBottom = w * 0.13f; p.liftBottom = h * 0.16f; p.shadeBottom = 0.85f; p.shadeBottomFrom = 0.25f;
+        case 2:  p.insetBottom = w * 0.08f; p.liftBottom = h * 0.16f; p.shadeBottom = 0.85f; p.shadeBottomFrom = 0.25f;
                  p.bandCentre = 0.10f; p.bandH = 0.24f; p.bandAlpha = 0.20f; p.bandAdd = 0.05f; p.glint = 0.3f; p.topEdge = 1.3f;
                  p.shadowLift = 0.0f; break;
-        case 1:  p.insetBottom = w * 0.10f; p.liftBottom = h * 0.09f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.50f;
+        case 1:  p.insetBottom = w * 0.06f; p.liftBottom = h * 0.09f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.50f;
                  p.bandCentre = 0.14f; p.glint = 0.3f; p.shadowLift = 0.0f; p.label = 2; break;
         case 0:  p.insetTop = w * 0.10f; p.dropTop = h * 0.09f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
@@ -315,11 +318,11 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
     const auto shade = c.getLuminance() > 0.6f ? skin::mix (skin::darker (c, 0.30f), yup::Color (0xffc9bca4), 0.35f) : skin::darker (c, 1.2f);
     const R full (1.0f, 1.0f, w - 2.0f, h - 4.5f);
     const R face = skin::edges (full.getX(), full.getY() + p.dropTop, full.getRight(), full.getBottom() - p.liftBottom);
-    const auto shape = tabletPath (face, r, p.insetTop, p.insetBottom, rb);
+    const auto shape = tabletPath (face, r, p.insetTop, p.insetBottom, rb, p.insetBottom > p.insetTop ? 0.15f : 0.0f);   // a tipped tablet narrows only towards its lower end
 
-    // its shadow on the metal under the raised lower end (the longer one is drawn in the background)
-    skin::softShadow (g, shape, 0.0f, 1.1f + 0.9f * p.shadowLift, 1.0f + 0.6f * p.shadowLift, 0.55f + 0.15f * p.shadowLift);
-    skin::softShadow (g, shape, 0.0f, 0.6f + 0.5f * p.shadowLift, 0.7f, 0.65f + 0.15f * p.shadowLift);
+    // its shadow on the metal follows the tablet: long under a raised lower end, short once it is in
+    skin::softShadow (g, shape, 0.6f, 1.2f + 1.6f * p.shadowLift, 1.2f + 0.8f * p.shadowLift, 0.60f + 0.15f * p.shadowLift);
+    skin::softShadow (g, shape, 0.2f, 0.6f + 0.6f * p.shadowLift, 0.7f, 0.65f + 0.15f * p.shadowLift);
 
     // flat, even plastic (the tablet is straight), a touch darker towards the lower end
     {
@@ -3573,17 +3576,6 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
                 g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), railBlock.getY(), yup::Colors::white.withAlpha (0.10f), railBlock.getBottom()));
                 g.fillRect (railBlock.reduced (1.0f, 0.0f).withTrimmedTop (railBlock.getHeight() - 1.2f));
             }
-            if (! rockers)
-                // each stop tab's longer shadow on the metal, below and a little to the right (the tab
-                // itself can only draw 3.5 units under its tablet; this one is drawn once, here)
-                for (auto* t : grp.tabs)
-                {
-                    const auto b = t->getBounds();
-                    const R tablet (b.getX() + 1.0f, b.getY() + 1.0f, b.getWidth() - 2.0f, b.getHeight() - 4.5f);
-                    const auto shape = tabletPath (tablet, tablet.getWidth() * 0.05f, 0.0f, 0.0f, tablet.getWidth() * 0.36f);
-                    skin::softShadow (g, shape, 1.0f, 5.5f, 5.0f, 0.70f);
-                    skin::softShadow (g, shape, 0.4f, 2.4f, 1.8f, 0.55f);
-                }
             if (rockers && ! grp.tabs.empty())
             {
                 // the tablets: 1 unit in from their bounds at the sides, 1.5 at the top, 3.5 at the bottom
