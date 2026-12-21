@@ -3136,11 +3136,11 @@ static void paintBrushedMetal (yup::Graphics& g, R r, uint32_t seed)
     // the grain
     uint32_t h = seed * 2654435761u + 12345u;
     auto rnd = [&h] { h = h * 1664525u + 1013904223u; return (float) (h >> 8) / 16777216.0f; };
-    for (float yy = r.getY(); yy < r.getBottom(); yy += 0.5f)
+    for (float yy = r.getY(); yy < r.getBottom(); yy += 0.8f)
     {
         g.setFillColor ((rnd() < 0.5f ? yup::Colors::white : yup::Colors::black).withAlpha (0.02f + 0.05f * rnd()));
-        g.fillRect (R (x0, yy, w, yup::jmin (0.5f, r.getBottom() - yy)));
-        for (int k = 0; k < 4; ++k)
+        g.fillRect (R (x0, yy, w, yup::jmin (0.6f, r.getBottom() - yy)));
+        for (int k = 0; k < 2; ++k)
         {
             const float len = w * (0.04f + 0.30f * rnd()), s0 = x0 + (w + len) * rnd() - len;
             const float sx = yup::jmax (x0, s0), ex = yup::jmin (x0 + w, s0 + len);
