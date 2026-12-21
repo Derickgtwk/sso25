@@ -514,9 +514,9 @@ void fillLayout (yup::StyledText& st, const yup::String& s, const yup::Font& f, 
 // and again: the laid out lines are kept (the panel has a few hundred of them). Not forever:
 // a laid out line takes about 50 KB, and the display prints a new one for every registration,
 // so with the tabs automated or browsed through presets the cache grew by megabytes a second
-// until the DAW ran out of memory (2026-12-21). Past kMaxCachedLines it starts again empty;
+// until the DAW ran out of memory (2026-12-21). Past kMaxCachedLines (about 40 MB) it starts again empty;
 // the panel's own few hundred lines are laid out again on the next frame.
-constexpr size_t kMaxCachedLines = 1500;
+constexpr size_t kMaxCachedLines = 800;   // the panel's own: about 350
 
 const yup::StyledText& layout (const yup::String& s, const yup::Font& f, float spacing, yup::Justification j)
 {
