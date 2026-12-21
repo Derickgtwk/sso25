@@ -214,6 +214,11 @@ projects and MIDI Program Change still pick the same sounds):
 
 ## Fixes
 
+- **No more memory growing without end while the plugin window is open.** Every new line the display
+  printed (each registration, each preset browsed, each tab moved by automation or MIDI) was kept in
+  memory, and a long line once more for every letter cut off (several MB each time): with tabs automated,
+  the DAW grew by up to 25 MB a second until it slowed down, froze or closed. Already so in 0.8.4. The
+  plugin now keeps a bounded set of lines, and its memory stays flat.
 - **Mac, Logic and GarageBand: the panel changes on screen when you click it.** In Logic the tabs
   changed the sound but the panel kept its old picture (reported with 0.8.4). The panel is now drawn
   into the view Logic shows from Apple's hosting service.

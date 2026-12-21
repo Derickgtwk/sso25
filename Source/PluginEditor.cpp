@@ -3264,7 +3264,7 @@ void LowreyAudioProcessorEditor::placeBubble (const yup::Component& anchor, cons
     const float s = viewScale;
     const auto o = viewOrigin;
     const auto b = anchor.getBounds();
-    const float w = 300.0f, h = 30.0f + 16.0f * std::floor (skin::textWidth (text, skin::sans (13.0f, false)) / 270.0f)
+    const float w = 300.0f, h = 30.0f + 16.0f * std::floor (skin::textWidthOnce (text, skin::sans (13.0f, false)) / 270.0f)
                                       + 16.0f * (float) text.retainCharacters ("\n").length();
     float x = (b.getCenterX() + 18.0f) * s + o.getX(), yy = (b.getBottom() + 4.0f) * s + o.getY();
     if (x + w > getWidth()) x = (b.getCenterX() - 18.0f) * s + o.getX() - w;
@@ -3617,13 +3617,7 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
         g.setFillColor (skin::mix (sc::lcd, yup::Colors::white, 0.30f).withAlpha (0.40f));
         skin::text (g, s, font, row, L, 0.0f, 1.0f);
     };
-    auto clipped = [&font] (const yup::String& s, float width)
-    {
-        if (skin::textWidth (s, font) <= width) return s;
-        yup::String t = s;
-        while (t.isNotEmpty() && skin::textWidth (t + yup::String::fromUTF8 ("\xe2\x80\xa6"), font) > width) t = t.dropLastCharacters (1);
-        return t + yup::String::fromUTF8 ("\xe2\x80\xa6");
-    };
+    auto clipped = [&font] (const yup::String& s, float width) { return skin::fitText (s, font, width); };
 
     {
         auto saved = g.saveState();

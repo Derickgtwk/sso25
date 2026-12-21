@@ -502,6 +502,78 @@ static bool hostEditorX11()
     return ! bad && runLoop.offThread == 0;
 }
 
+// The editor open while the organ plays loud (the VU meters move, the display blinks), as a DAW
+// shows it for minutes: the plugin draws on its own thread but holds the DAW's UI thread (YUP's
+// message manager lock) while it paints, so a slow frame is a frozen DAW. Times every UI-thread
+// turn of the run loop (FAIL if 1 % of them take over 100 ms). The registration changes 20 times
+// a second meanwhile (automation, MIDI-learned tabs), and the plugin's memory must not keep
+// growing (FAIL > 64 MB over the last 4 s or more). ZOO_NO_CHANGES=1: no changes.
+static bool hostEditorPlaying()
+{
+    const char* H = "editor-playing";
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    Plug p; if (! p.open (gPath)) return false;
+    prepare (p);
+    std::atomic<bool> stop { false }, bad { false };
+    const bool changes = std::getenv ("ZOO_NO_CHANGES") == nullptr;
+    std::thread audio ([&] {
+        Bus b; Events on; chord (on, true);
+        auto full = fullRegistration (p, 1.0);
+        run (p, b, 256, &on, &full);
+        auto next = Clock::now();
+        Rng r (31); int n = 0;
+        while (! stop)
+        {
+            // a registration that keeps changing (automation, MIDI-learned tabs): 20 changes a second
+            Changes ch;
+            if (changes && ++n % 10 == 0 && ! gParams.empty()) ch.q.emplace_back (gParams[r() % gParams.size()].first, (r() % 3) * 0.5);
+            run (p, b, 256, nullptr, &ch); if (! b.finite (256)) bad = true;
+            next += std::chrono::microseconds (5333);   // in real time, as a sound card asks
+            std::this_thread::sleep_until (next);
+        }
+    });
+    IPlugView* v = p.ctrl->createView (ViewType::kEditor);
+    if (! v) { stop = true; audio.join(); p.close(); fail (H, "no editor"); return false; }
+    ViewRect r {}; v->getSize (&r);
+    Win w (r.getWidth(), r.getHeight());
+    Frame frame; v->setFrame (&frame);
+    if (v->attached ((void*) w.w, kPlatformTypeX11EmbedWindowID) != kResultOk) { v->release(); stop = true; audio.join(); p.close(); fail (H, "attached failed"); return false; }
+    std::vector<double> turns;
+    pumpUi (3000);   // the first frames and the textures arriving (a whole redraw) are not what is measured
+    double rss0 = -1.0;   // taken 2 s in, so the cache is past its first lines
+    auto t0 = Clock::now();
+    while (ms (t0, Clock::now()) < std::max (6.0, gSecs * 6.0) * 1000.0)
+    {
+        if (rss0 < 0.0 && ms (t0, Clock::now()) > 2000.0) rss0 = rssMB();
+        const auto a = Clock::now();
+        pumpMessages();
+        turns.push_back (ms (a, Clock::now()));
+        while (XPending (dpy())) { XEvent e; XNextEvent (dpy(), &e); }
+        std::this_thread::sleep_for (std::chrono::milliseconds (4));
+    }
+    const double rss1 = rssMB();
+    const auto c0 = Clock::now();
+    v->removed(); v->setFrame (nullptr); v->release();
+    const double closeMs = ms (c0, Clock::now());
+    stop = true; audio.join();
+    pumpUi (50);
+    p.close();
+    std::vector<double> sorted = turns; std::sort (sorted.begin(), sorted.end());
+    double total = 0.0; for (double t : turns) total += t;
+    const double maxMs = sorted.empty() ? 0.0 : sorted.back();
+    const double p99 = sorted.empty() ? 0.0 : sorted[sorted.size() * 99 / 100];
+    printf ("  UI thread turns %zu, held %.1f%% of the time, median %.2f ms, p99 %.2f ms, max %.1f ms; window closed in %.1f ms; memory %+.1f MB\n", turns.size(),
+            100.0 * total / ms (t0, Clock::now()), sorted.empty() ? 0.0 : sorted[sorted.size() / 2],
+            p99, maxMs, closeMs, rss1 - rss0);
+    // until 2026-12-21 every new line of the display stayed in a text cache: ~25 MB more each second
+    const bool grew = rss1 - rss0 > 64.0;
+    // one slow frame can be a whole redraw on a slow software renderer (CI); every frame slow is a frozen DAW
+    if (p99 > 100.0) fail (H, "the plugin held the DAW's UI thread for more than 100 ms in 1 % of its turns");
+    if (grew) fail (H, "the plugin's memory keeps growing while its window is open");
+    if (bad) fail (H, "non-finite output");
+    return ! bad && p99 <= 100.0 && ! grew;
+}
+
 // The editor resized as a musician does it (user report on 0.8.2, CLAP: "shows but can't be
 // resized"; the window code is shared with VST3): the host's frame dragged (checkSizeConstraint +
 // onSize), and the plugin's own Size choice (resizeView; the host's window follows, then onSize).
@@ -809,6 +881,7 @@ static void addHosts()
         { "fl-like", "a different block size every call, one sample over the max, state read constantly", hostFlLike },
 #ifndef _WIN32
         { "editor-x11", "editor opened/closed/resized/scaled while playing, two editors at once", hostEditorX11 },
+        { "editor-playing", "editor open while the organ plays and its tabs change: the DAW's UI thread held, memory growth", hostEditorPlaying },
         { "editor-resize", "editor resized by the host's frame and by the plugin's Size choice", hostEditorResize },
         { "teardown-orders", "every order VST3 allows for closing the plugin with its editor open, then invalid ones", hostTeardownOrders },
         { "first-instance-deleted", "two instances, the first deleted: the second keeps its run loop timer (Linux)", hostFirstInstanceDeleted },

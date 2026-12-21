@@ -1159,6 +1159,51 @@ int main (int argc, char** argv)
         p.close();
         return 0;
     }
+    if (mode == "stressall")
+    {
+        // Like stress, with every parameter of the organ (stress stops at the Drive, so the effects
+        // added since 0.8.4 (Marimba Repeat, Symphonizers, Wow Wow, chorus, STEREO/pan rockers)
+        // were never thrown about), rockers flipped back and forth in the same block, notes held
+        // through it all, and the slowest block timed: a block that takes longer than its own
+        // length is a dropout, one far longer a frozen DAW. [seconds] of audio, default 60.
+        const double secs = argc > 3 ? std::max (1.0, atof (argv[3])) : 60.0;
+        Events on; chord (on, true); Events off; chord (off, false);
+        std::vector<std::pair<ParamID, std::string>> ids;
+        for (auto& pr : p.params())
+            if (pr.first < 0x6d636d00u && pr.second != "Bypass" && pr.second.find ("Program") == std::string::npos
+                && pr.second.find ("Master") == std::string::npos && pr.second.find ("Tun") == std::string::npos)
+                ids.push_back (pr);
+        unsigned seed = 7;
+        auto rnd = [&seed] { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+        float peak = 0; int bad = 0; double worst = 0.0; int worstAt = -1;
+        const int blocks = (int) (secs * SR / BS);
+        const double rss0 = rssMB();
+        auto a = Clock::now();
+        for (int b = 0; b < blocks; ++b)
+        {
+            Changes c;
+            const int n = (b % 97 == 0) ? (int) ids.size() : 1 + (int) (rnd() % 8);   // now and then every parameter at once
+            for (int k = 0; k < n && ! ids.empty(); ++k)
+            {
+                auto& [id, t] = b % 97 == 0 ? ids[(size_t) k] : ids[rnd() % ids.size()];
+                const double v = (double) (rnd() % 3) * 0.5;   // 0, 0.5, 1: every step of a 3-way rocker
+                c.q.emplace_back (id, rnd() % 4 == 0 ? (double) (rnd() % 1000) / 999.0 : v);
+                if (rnd() % 8 == 0) c.q.emplace_back (id, 1.0 - v);   // and back again in the same block
+            }
+            Events* e = (b % 40 == 0) ? &on : (b % 40 == 30) ? &off : nullptr;
+            const auto t0 = Clock::now();
+            const float pk = p.block (e, &c);
+            const double t = ms (t0, Clock::now());
+            if (t > worst) { worst = t; worstAt = b; }
+            for (int i = 0; i < BS; ++i) if (! std::isfinite (p.L[(size_t) i]) || ! std::isfinite (p.R[(size_t) i])) ++bad;
+            peak = std::max (peak, pk);
+        }
+        const double blockMs = BS / SR * 1000.0;
+        printf ("stressall_cpu_pct %.2f worst_block_ms %.2f (block %.2f ms, at %d) nonfinite %d peak %.3f nparams %zu memory %+.1f MB\n",
+                100.0 * ms (a, Clock::now()) / (blocks * blockMs), worst, blockMs, worstAt, bad, peak, ids.size(), rssMB() - rss0);
+        p.close();
+        return bad == 0 ? 0 : 3;
+    }
     return 1;
 }
 #endif

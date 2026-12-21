@@ -244,6 +244,8 @@ jobs:
             "$dumpbin" -nologo -dependents "$mod" || true
           fi
           for mode in buses params load play state stress midi hostbuses; do echo "== $mode"; "$host" "$mod" $mode; done
+          # every parameter (the effects added since 0.8.4 too), rockers flipped back and forth, slowest block timed
+          echo "== stressall"; "$host" "$mod" stressall 30
           # odd hosts and broken projects (layouts, rates, block sizes, events, states): the last
           # lines name the case if it crashes; a crash here is a crash in the DAW
           echo "== hostfuzz"; "$host" "$mod" hostfuzz | tail -n 5
