@@ -226,12 +226,12 @@ TabButton::Pose TabButton::poseFor (int mode) const
     Pose p;
     switch (mode)
     {
-        case 2:  p.insetBottom = w * 0.13f; p.liftBottom = h * 0.09f; p.shadeBottom = 0.85f; p.shadeBottomFrom = 0.25f;
+        case 2:  p.insetBottom = w * 0.13f; p.liftBottom = h * 0.16f; p.shadeBottom = 0.85f; p.shadeBottomFrom = 0.25f;
                  p.bandCentre = 0.10f; p.bandH = 0.24f; p.bandAlpha = 0.20f; p.bandAdd = 0.05f; p.glint = 0.3f; p.topEdge = 1.3f;
                  p.shadowLift = 0.0f; break;
-        case 1:  p.insetBottom = w * 0.10f; p.liftBottom = h * 0.055f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.50f;
+        case 1:  p.insetBottom = w * 0.10f; p.liftBottom = h * 0.09f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.50f;
                  p.bandCentre = 0.14f; p.glint = 0.3f; p.shadowLift = 0.0f; p.label = 2; break;
-        case 0:  p.insetTop = w * 0.10f; p.dropTop = h * 0.055f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
+        case 0:  p.insetTop = w * 0.10f; p.dropTop = h * 0.09f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
         case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Accomp Soft: half way down
         case 4:  p = poseFor (2); p.label = 2; break;                           // Accomp Med.: all the way down
