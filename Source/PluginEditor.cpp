@@ -313,9 +313,11 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
     const R face = skin::edges (full.getX(), full.getY() + p.dropTop, full.getRight(), full.getBottom() - p.liftBottom);
     const auto shape = tabletPath (face, r, p.insetTop, p.insetBottom);
 
-    // shadow: soft and long while the tablet stands out, tight once an end has swung in
-    skin::softShadow (g, shape, 0.0f, 0.8f + 2.4f * p.shadowLift, 1.2f + 3.0f * p.shadowLift, 0.30f + 0.12f * p.shadowLift);
-    skin::softShadow (g, shape, 0.0f, 0.6f + 0.9f * p.shadowLift, 0.8f, 0.45f + 0.15f * p.shadowLift);
+    // shadow: soft and long while the tablet stands out, tight once an end has swung in. Below
+    // the lower end it shows as the tablet's own shadow on the panel (owner, 2026-12-21: no
+    // opaque band painted on the plastic's lower end any more)
+    skin::softShadow (g, shape, 0.0f, 1.6f + 2.6f * p.shadowLift, 1.6f + 3.0f * p.shadowLift, 0.34f + 0.12f * p.shadowLift);
+    skin::softShadow (g, shape, 0.0f, 0.9f + 0.9f * p.shadowLift, 0.9f, 0.45f + 0.15f * p.shadowLift);
 
     // flat, even plastic, a touch darker towards the curled lower end
     {
@@ -368,13 +370,7 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
             slantedSheen (g, face, 0.015f + 0.045f * look.gloss);
         }
 
-        // the curled lower end: a thin glint, then the edge turning away
-        const float ly = face.getBottom() - yup::jmax (2.5f, face.getHeight() * 0.03f);
-        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 2.5f,
-                                             yup::Colors::white.withAlpha ((0.12f + 0.30f * look.gloss) * p.glint), ly));
-        g.fillRect ({ face.getX(), ly - 2.5f, face.getWidth(), 2.5f });
-        g.setFillColor (skin::darker (c, 0.5f).withAlpha (0.85f));
-        g.fillRect (skin::edges (face.getX(), ly + 0.5f, face.getRight(), face.getBottom()));
+        // the lower end: no opaque edge band (owner, 2026-12-21); the shadow under it says where it ends
 
         // fine top edge: the hinge end catches the light
         g.setStrokeColor (yup::Colors::white.withAlpha (yup::jlimit (0.0f, 1.0f, (0.12f + 0.30f * look.gloss) * p.topEdge)));
@@ -494,10 +490,11 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         // then the shaded curve. Bigger when the lower end stands out.
         {
             const float out = 0.45f + 0.55f * ua;
-            const float capB = yup::jmax (2.5f, fh * 0.06f) * (0.55f + 0.45f * ua);
+            // thin (owner, 2026-12-21: it was twice this)
+            const float capB = yup::jmax (1.3f, fh * 0.03f) * (0.55f + 0.45f * ua);
             const float ly = y1 - capB;
-            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 5.0f, yup::Colors::white.withAlpha ((0.06f + 0.16f * gl) * out), ly));
-            g.fillRect ({ x0, ly - 5.0f, fw, 5.0f });
+            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 3.0f, yup::Colors::white.withAlpha ((0.06f + 0.16f * gl) * out), ly));
+            g.fillRect ({ x0, ly - 3.0f, fw, 3.0f });
             const auto a = pale ? skin::darker (c, 0.18f) : skin::darker (c, 0.45f);
             const auto b = pale ? skin::darker (c, 0.40f) : skin::darker (c, 0.95f);
             g.setFillColorGradient (skin::vgrad (a.withAlpha (0.9f * out), ly + 0.3f, b.withAlpha (0.95f * out), y1));
