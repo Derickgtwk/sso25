@@ -309,7 +309,7 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
     // after the owner's Lincolnwood photos (2026-12-21): the upper end goes in under the black rail
     // (small corners, in its shadow), the lower end is round-cornered and shows its thick end face
     // as the tablet slopes down and out towards the player
-    const float r = w * 0.05f, rb = w * 0.20f;
+    const float r = w * 0.05f, rb = w * 0.36f;
     const auto c = look.base;
     // pale plastic in shadow stays warm (cream), never grey
     const auto shade = c.getLuminance() > 0.6f ? skin::mix (skin::darker (c, 0.30f), yup::Color (0xffc9bca4), 0.35f) : skin::darker (c, 1.2f);
@@ -321,13 +321,12 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
     skin::softShadow (g, shape, 0.0f, 1.1f + 0.9f * p.shadowLift, 1.0f + 0.6f * p.shadowLift, 0.55f + 0.15f * p.shadowLift);
     skin::softShadow (g, shape, 0.0f, 0.6f + 0.5f * p.shadowLift, 0.7f, 0.65f + 0.15f * p.shadowLift);
 
-    // the plastic: in the rail's shade at the top, brightening down the slope towards the light
+    // flat, even plastic (the tablet is straight), a touch darker towards the lower end
     {
         yup::ColorGradient body (yup::ColorGradient::Linear, {
-            yup::ColorGradient::ColorStop (skin::darker (c, 0.16f), 0.0f, face.getY(), 0.0f),
-            yup::ColorGradient::ColorStop (skin::darker (c, 0.03f), 0.0f, face.getY() + face.getHeight() * 0.35f, 0.35f),
-            yup::ColorGradient::ColorStop (skin::brighter (c, 0.05f), 0.0f, face.getY() + face.getHeight() * 0.82f, 0.82f),
-            yup::ColorGradient::ColorStop (skin::brighter (c, 0.07f), 0.0f, face.getBottom(), 1.0f) });
+            yup::ColorGradient::ColorStop (skin::brighter (c, 0.04f), 0.0f, face.getY(), 0.0f),
+            yup::ColorGradient::ColorStop (skin::darker (c, 0.02f), 0.0f, face.getY() + face.getHeight() * 0.8f, 0.8f),
+            yup::ColorGradient::ColorStop (skin::darker (c, 0.10f), 0.0f, face.getBottom(), 1.0f) });
         g.setFillColorGradient (body);
         g.fillPath (shape);
     }
@@ -377,12 +376,11 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
         g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.55f), face.getY(), yup::Colors::black.withAlpha (0.0f), face.getY() + face.getHeight() * 0.14f));
         g.fillRect ({ face.getX(), face.getY(), face.getWidth(), face.getHeight() * 0.14f });
 
-        // the lower end: the tablet's thick end face, seen as it slopes down and out (owner's
-        // Lincolnwood photos: a strong band with round corners). A bright edge where the top face
-        // turns over, the end face itself darker and shaded towards the bottom; smaller once the
+        // the lower end: a thin end face under a bright edge where the face turns over (owner,
+        // 2026-12-21: the tablet is straight, its tip thin and well rounded); thinner once the
         // lower end has swung in.
         {
-            const float endH = yup::jmax (3.0f, face.getHeight() * 0.13f) * (0.55f + 0.45f * yup::jlimit (0.0f, 1.0f, p.glint));
+            const float endH = yup::jmax (2.5f, face.getHeight() * 0.035f) * (0.6f + 0.4f * yup::jlimit (0.0f, 1.0f, p.glint));
             const float ey = face.getBottom() - endH;
             const bool pale = c.getLuminance() > 0.45f;
             const auto endTop = pale ? skin::mix (skin::darker (c, 0.22f), yup::Color (0xffcdbfa5), 0.3f) : skin::brighter (c, 0.10f);
@@ -589,7 +587,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const float fsWord = kRockWord, fs = kTabName - 0.4f;
         const auto wf = skin::sans (fsWord);
         const R top (area.getX(), area.getY() + face.getHeight() * 0.07f, area.getWidth(), fsWord + 3.0f);
-        const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.165f - (fsWord + 3.0f), area.getWidth(), fsWord + 3.0f);
+        const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.12f - (fsWord + 3.0f), area.getWidth(), fsWord + 3.0f);
         g.setFillColor (ink.withAlpha (state == 1 ? 1.0f : kWordOff));
         skin::text (g, yup::String (def.up).toUpperCase(), wf, top, C, 0.08f);
         g.setFillColor (ink.withAlpha (state == 2 ? 1.0f : kWordOff));
@@ -3594,7 +3592,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
                 {
                     const auto b = t->getBounds();
                     const R tablet (b.getX() + 1.0f, b.getY() + 1.0f, b.getWidth() - 2.0f, b.getHeight() - 4.5f);
-                    const auto shape = tabletPath (tablet, tablet.getWidth() * 0.05f, 0.0f, 0.0f, tablet.getWidth() * 0.2f);
+                    const auto shape = tabletPath (tablet, tablet.getWidth() * 0.05f, 0.0f, 0.0f, tablet.getWidth() * 0.36f);
                     skin::softShadow (g, shape, 1.0f, 5.5f, 5.0f, 0.70f);
                     skin::softShadow (g, shape, 0.4f, 2.4f, 1.8f, 0.55f);
                 }
