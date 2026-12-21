@@ -305,6 +305,37 @@ void TabButton::paint (yup::Graphics& g)
     paintTablet (g, pose, shownMode == -1 && t > 0.5f);
 }
 
+// The tablet's shadow on the metal, painted by the editor's layer behind the tabs (it can reach
+// further than the tab's own bounds) at the tab's place. Owner, 2026-12-21: a tablet standing out
+// throws a soft, spread shadow from further away; one tipped in lies close and throws a hard one.
+void TabButton::paintShadow (yup::Graphics& g)
+{
+    if (rocker || ! isVisible()) return;
+    if (shownMode == -99) shownMode = fromMode = modeForState (getState ? getState() : 0);
+    const float t = progress * progress * (3.0f - 2.0f * progress);
+    const auto p = lerp (poseFor (fromMode), poseFor (shownMode), t);
+    const float w = getWidth(), h = getHeight();
+    const R full (1.0f, 1.0f, w - 2.0f, h - 4.5f);
+    const R face = skin::edges (full.getX(), full.getY() + p.dropTop, full.getRight(), full.getBottom() - p.liftBottom);
+    auto shape = tabletPath (face, w * 0.05f, p.insetTop, p.insetBottom, w * 0.36f);
+    shape.transform (yup::AffineTransform::translation (getX(), getY()));
+    const float u = yup::jlimit (0.0f, 1.0f, p.shadowLift);   // 1 stands out, 0 tipped in
+    auto fade = g.saveState();
+    if (isDisabled && isDisabled()) g.setOpacity (0.35f);
+    // the cast shadow: soft and long when raised, tight and dark when tipped in
+    skin::softShadow (g, shape, 0.6f + 0.8f * u, 2.2f + 3.8f * u, 0.7f + 5.8f * u, 0.90f - 0.25f * u);
+    // where the tablet meets the rail and its edges come close to the metal
+    skin::softShadow (g, shape, 0.2f, 0.5f + 0.7f * u, 0.5f + 0.6f * u, 0.55f + 0.10f * (1.0f - u));
+}
+
+bool TabButton::takeShadowChange()
+{
+    const float key = (float) shownMode * 1000.0f + (float) fromMode * 10.0f + progress + (isDisabled && isDisabled() ? 0.5f : 0.0f);
+    if (key == lastShadowKey) return false;
+    lastShadowKey = key;
+    return true;
+}
+
 void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
 {
     const auto look = lookFor (def, effect, great, rocker, age);
@@ -320,9 +351,7 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
     const R face = skin::edges (full.getX(), full.getY() + p.dropTop, full.getRight(), full.getBottom() - p.liftBottom);
     const auto shape = tabletPath (face, r, p.insetTop, p.insetBottom, rb);
 
-    // its shadow on the metal follows the tablet: long under a raised lower end, short once it is in
-    skin::softShadow (g, shape, 0.6f, 1.2f + 1.6f * p.shadowLift, 1.2f + 0.8f * p.shadowLift, 0.60f + 0.15f * p.shadowLift);
-    skin::softShadow (g, shape, 0.2f, 0.6f + 0.6f * p.shadowLift, 0.7f, 0.65f + 0.15f * p.shadowLift);
+    // its shadow on the metal is drawn by the editor's shadow layer behind the tabs (paintShadow)
 
     // flat, even plastic (the tablet is straight), a touch darker towards the lower end
     {
@@ -1775,6 +1804,11 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                 }
         };
         surface.addAndMakeVisible (brassGlow);
+        // the stop tabs' shadows on the metal, behind every tab (they follow each tablet as it moves)
+        tabShadows.fn = [this] (yup::Graphics& g) { for (auto& t : tabs) t->paintShadow (g); };
+        surface.addAndMakeVisible (tabShadows);
+        tabShadows.toBack();
+        background.toBack();   // the console's cached painting stays at the very back
         strGlow.fn = [this] (yup::Graphics& g)
         {
             const auto off = strGlow.getBounds().getTopLeft();
@@ -2031,6 +2065,7 @@ void LowreyAudioProcessorEditor::resized()
     if (baseW <= 0) return;
     // the console scales as a whole; if a host forces another aspect ratio it is centred
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
+    tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     applyView();
     proc.setUiScale (fitScale());
     // the help bubble waits until the size stops changing, or it flashed on and off while dragging
@@ -2945,6 +2980,7 @@ void LowreyAudioProcessorEditor::layout()
     baseW = (int) (panelW + 2 * frameX);
     baseH = (int) (frameTop + woodH + upperH + panelGap + lowerH + frameBottom);
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
+    tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     background.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
 
     woodArea   = { frameX, frameTop, panelW, woodH };
@@ -3468,7 +3504,11 @@ void LowreyAudioProcessorEditor::timerCallback()
     updateVu (vuUpper, proc.takeMeterUpper(), now, dt);
     updateVu (vuLower, proc.takeMeterLower(), now, dt);
 
-    for (auto& t : tabs) t->animate (dt);
+    for (auto& t : tabs)
+    {
+        t->animate (dt);
+        if (t->takeShadowChange()) tabShadows.repaint (t->getBounds().enlarged (8.0f, 10.0f));
+    }
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
     for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader, &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader, &chorusSpeedFader,
                      &wowAttackFader, &wowDecayFader, &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader })
