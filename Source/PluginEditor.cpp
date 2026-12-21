@@ -836,63 +836,90 @@ void Piston::paintLamp (yup::Graphics& g)
         return skin::mix (skin::mix (lampColor, yup::Colors::white, toWhite), yup::Colors::black, toBlack);
     };
 
-    // seat and bezel: bright on top, darker below, a dark line where the cap goes in
+    // seat and bezel: a satin metal collar with a chamfer, bright on top, darker below
     g.setFillColor (yup::Color (0xff050505));
     g.fillRoundedRect (bez.enlarged (1.0f), 2.2f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xfff7f6f2), bez.getY(), yup::Color (0xff7d7a74), bez.getBottom()));
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xfffbfaf7), 0.0f, bez.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffc4c1bb), 0.0f, bez.getY() + bez.getHeight() * 0.35f, 0.35f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffe1dfda), 0.0f, bez.getY() + bez.getHeight() * 0.55f, 0.55f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff6c6964), 0.0f, bez.getBottom(), 1.0f) }));
     g.fillRoundedRect (bez, 1.8f);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.7f));
+    g.setStrokeWidth (0.6f);
+    g.strokeLine (bez.getX() + 1.5f, bez.getY() + 0.4f, bez.getRight() - 1.5f, bez.getY() + 0.4f);
     if (lit)   // the bezel catches the lamp's colour
     {
-        g.setFillColor (lampColor.withAlpha (0.18f));
+        g.setFillColor (lampColor.withAlpha (0.22f));
         g.fillRoundedRect (bez, 1.8f);
     }
     const auto well = bez.reduced (3.2f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff5c5954), well.getY() - 1.2f, yup::Color (0xffe9e7e2), well.getBottom() + 1.2f));
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff4a4844), well.getY() - 1.2f, yup::Color (0xfff1efea), well.getBottom() + 1.2f));
     g.fillRoundedRect (well.enlarged (1.2f), 1.4f);   // the inner chamfer, shadowed at the top
-    g.setFillColor (yup::Color (0xff080807));
+    g.setFillColor (lit ? tint (0.1f, 0.2f) : yup::Color (0xff080807));   // the gap round the cap: lamp light leaks out of it
     g.fillRect (well);
 
-    // the cap: square, a hair smaller than its well, sinks a little when pressed
+    // the cap: square, a hair smaller than its well, sinks a little when pressed; translucent
+    // moulded plastic with a slightly domed face
     const auto cap = (down ? skin::moved (well, 0.0f, 0.6f) : well).reduced (0.8f);
     const auto c = cap.getCenter();
     const float rad = cap.getWidth() * 0.75f;
     if (lit)
     {
-        // the plastic lit through: saturated at the edges, a hot pale centre where the bulb is
-        g.setFillColor (tint (0.22f, 0.0f));
+        // lit through: saturated at the edges, a hot, almost white centre where the bulb is
+        g.setFillColor (tint (0.18f, 0.0f));
         g.fillRect (cap);
-        g.setFillColorGradient (yup::ColorGradient (tint (0.62f, 0.0f), c.getX(), c.getY() + 1.0f,
-                                                    tint (0.22f, 0.0f).withAlpha (0.0f), c.getX() + rad * 1.1f, c.getY() + 1.0f,
+        g.setFillColorGradient (yup::ColorGradient (tint (0.80f, 0.0f), c.getX(), c.getY() + 1.0f,
+                                                    tint (0.25f, 0.0f).withAlpha (0.0f), c.getX() + rad * 1.05f, c.getY() + 1.0f,
                                                     yup::ColorGradient::Radial));
         g.fillRect (cap);
-        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.35f), c.getX(), c.getY() + 1.0f,
-                                                    yup::Colors::white.withAlpha (0.0f), c.getX() + rad * 0.7f, c.getY() + 1.0f,
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.6f), c.getX(), c.getY() + 1.0f,
+                                                    yup::Colors::white.withAlpha (0.0f), c.getX() + rad * 0.55f, c.getY() + 1.0f,
                                                     yup::ColorGradient::Radial));
         g.fillRect (cap);
-        // the edges of the cap catch less light
-        g.setFillColor (tint (0.0f, 0.25f).withAlpha (0.5f));
-        g.fillRect (R (cap.getX(), cap.getY(), cap.getWidth(), 1.0f));
-        g.fillRect (R (cap.getX(), cap.getY(), 1.0f, cap.getHeight()));
-        g.fillRect (R (cap.getRight() - 1.0f, cap.getY(), 1.0f, cap.getHeight()));
+        // the thicker plastic at the edges glows deeper
+        g.setStrokeColor (tint (0.0f, 0.15f).withAlpha (0.7f));
+        g.setStrokeWidth (1.2f);
+        g.strokeRect (cap.reduced (0.6f));
     }
     else
     {
-        // dark, the colour still shows deep in the plastic: lighter at the centre, deeper at the edges
-        g.setFillColor (tint (0.0f, 0.55f));
+        // dark: the colour still shows deep in the plastic, lit a little by the room from above
+        g.setFillColor (tint (0.0f, 0.62f));
         g.fillRect (cap);
-        g.setFillColorGradient (yup::ColorGradient (tint (0.10f, 0.18f), c.getX(), c.getY() + 2.0f,
-                                                    tint (0.0f, 0.55f).withAlpha (0.0f), c.getX() + rad, c.getY() + 2.0f,
+        g.setFillColorGradient (yup::ColorGradient (tint (0.12f, 0.12f), c.getX(), c.getY() - 1.0f,
+                                                    tint (0.0f, 0.62f).withAlpha (0.0f), c.getX() + rad, c.getY() - 1.0f,
                                                     yup::ColorGradient::Radial));
         g.fillRect (cap);
+        g.setStrokeColor (yup::Colors::black.withAlpha (0.35f));
+        g.setStrokeWidth (1.2f);
+        g.strokeRect (cap.reduced (0.6f));
     }
-    // the moulded surface: a soft reflection on the upper part and a bright top edge
-    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (lit ? 0.30f : 0.22f), cap.getY(),
-                                         yup::Colors::white.withAlpha (0.0f), cap.getY() + cap.getHeight() * 0.45f));
-    g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, cap.getHeight() * 0.45f));
-    g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.6f : 0.35f));
-    g.fillRect (R (cap.getX() + 1.5f, cap.getY() + 0.6f, cap.getWidth() - 3.0f, 0.8f));
-    g.setFillColor (yup::Colors::black.withAlpha (0.35f));
-    g.fillRect (R (cap.getX(), cap.getBottom() - 0.8f, cap.getWidth(), 0.8f));
+    // the moulding: fine upright ribs that break up the light (seen on the GAK's lit buttons)
+    for (float xx = cap.getX() + 1.2f; xx < cap.getRight() - 1.0f; xx += 1.6f)
+    {
+        g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.07f : 0.04f));
+        g.fillRect (R (xx, cap.getY() + 1.0f, 0.5f, cap.getHeight() - 2.0f));
+        g.setFillColor (yup::Colors::black.withAlpha (lit ? 0.05f : 0.08f));
+        g.fillRect (R (xx + 0.7f, cap.getY() + 1.0f, 0.4f, cap.getHeight() - 2.0f));
+    }
+    // the domed face: the room's window mirrored up and to the left, a shine along the top edge,
+    // a dark lower rim where the face turns away
+    {
+        const float hx = cap.getX() + cap.getWidth() * 0.34f, hy = cap.getY() + cap.getHeight() * 0.26f;
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (lit ? 0.42f : 0.34f), hx, hy,
+                                                    yup::Colors::white.withAlpha (0.0f), hx + cap.getWidth() * 0.42f, hy,
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, cap.getHeight() * 0.6f));
+    }
+    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (lit ? 0.32f : 0.24f), cap.getY(),
+                                         yup::Colors::white.withAlpha (0.0f), cap.getY() + cap.getHeight() * 0.4f));
+    g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, cap.getHeight() * 0.4f));
+    g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.75f : 0.5f));
+    g.fillRect (R (cap.getX() + 1.5f, cap.getY() + 0.6f, cap.getWidth() - 3.0f, 0.7f));
+    g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.0f), cap.getBottom() - cap.getHeight() * 0.25f,
+                                         yup::Colors::black.withAlpha (lit ? 0.22f : 0.4f), cap.getBottom()));
+    g.fillRect (R (cap.getX(), cap.getBottom() - cap.getHeight() * 0.25f, cap.getWidth(), cap.getHeight() * 0.25f));
 }
 
 void Piston::paintStud (yup::Graphics& g)
@@ -1407,54 +1434,105 @@ void Fader::paintLever (yup::Graphics& g)
         skin::text (g, endLabel (false), f, ends, yup::Justification::centerLeft, 0.12f, 1.0f);
         skin::text (g, endLabel (true), f, ends, yup::Justification::centerRight, 0.12f, 1.0f);
     }
-    g.setStrokeColor (ink.withAlpha (0.85f));
-    g.setStrokeWidth (1.0f);
-    g.strokeLine (lineX0, kLeverLineY + 0.5f, lineX1, kLeverLineY + 0.5f);
+    // the scale line: printed ink on the aluminium; on the black band a bright silver strip, as on the GAK
+    if (darkInk)
+    {
+        g.setStrokeColor (ink.withAlpha (0.85f));
+        g.setStrokeWidth (1.0f);
+        g.strokeLine (lineX0, kLeverLineY + 0.5f, lineX1, kLeverLineY + 0.5f);
+    }
+    else
+    {
+        const R line (lineX0, kLeverLineY - 0.2f, lineX1 - lineX0, 1.5f);
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xfff4f3ef), line.getY(), yup::Color (0xff8f8d88), line.getBottom()));
+        g.fillRect (line);
+    }
 
-    // the slot: black, its lower lip catching the light
+    // the slot: a dark groove, shaded under its upper lip, its lower lip catching the light
     const R slot (lineX0, kLeverSlotY - 2.0f, lineX1 - lineX0, 4.0f);
     g.setFillColor (yup::Colors::black);
     g.fillRoundedRect (slot, 1.5f);
-    g.setStrokeColor (yup::Colors::white.withAlpha (0.16f));
+    g.setFillColorGradient (skin::vgrad (yup::Colors::black, slot.getY(), yup::Color (0xff26262a), slot.getBottom()));
+    g.fillRoundedRect (slot.reduced (0.6f, 0.5f), 1.2f);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.18f));
     g.setStrokeWidth (0.8f);
     g.strokeLine (slot.getX() + 1.5f, slot.getBottom() + 0.4f, slot.getRight() - 1.5f, slot.getBottom() + 0.4f);
 
-    // the T-handle
+    // the handle, after the GAK25H's (owner's photos, 2026-12-21): a cast metal head that flares out
+    // from a thin stem with hollow sides, ridged down the middle (the left face lit, the right one in
+    // shade), the stem running down past the scale line to a polished tip, a black carriage behind it
     const float cx = travel.getStart() + travel.getLength() * lastDrawn;
-    const float topY = kLeverTitleH + 1.5f, faceY = topY + 5.5f, footY = kLeverSlotY + 1.0f;
-    const R top (cx - kLeverCapHalf, topY, 2.0f * kLeverCapHalf, faceY - topY);
-    yup::Path front;
-    front.moveTo (cx - kLeverCapHalf, faceY);
-    front.lineTo (cx + kLeverCapHalf, faceY);
-    front.lineTo (cx + 5.0f, footY);
-    front.lineTo (cx - 5.0f, footY);
-    front.close();
-    yup::Path whole;
-    whole.addRoundedRectangle (top, 1.5f);
-    whole.appendPath (front);
-    skin::softShadow (g, whole, 1.2f, 2.2f, 2.2f, 0.7f);
-
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff2c2c2e), faceY, yup::Color (0xff060606), footY));
-    g.fillPath (front);
+    const float hw = kLeverCapHalf, y0 = kLeverTitleH + 0.8f, yNeck = kLeverSlotY + 2.0f, yTip = b.getHeight() - 0.8f;
+    const float stem = 1.9f, tipHalf = 1.5f;
+    auto face = [&] (bool left)
     {
-        // a soft sheen down the middle of the front face, as on the photo's moulded handles
+        // one half of the head and stem, from the ridge outwards
+        const float s = left ? -1.0f : 1.0f;
+        yup::Path p;
+        p.moveTo (cx, y0);
+        p.lineTo (cx + s * (hw - 1.2f), y0);
+        p.quadTo (cx + s * hw, y0 + 1.4f, cx + s * hw, y0);
+        p.lineTo (cx + s * hw, y0 + 2.4f);
+        p.quadTo (cx + s * stem, yNeck, cx + s * (stem + 2.2f), yNeck - 1.8f);
+        p.lineTo (cx + s * tipHalf, yTip);
+        p.lineTo (cx, yTip);
+        p.close();
+        return p;
+    };
+    const auto leftFace = face (true), rightFace = face (false);
+    yup::Path whole (leftFace);
+    whole.appendPath (rightFace);
+
+    // the black carriage seen through the slot, and the handle's shadow on the panel
+    g.setFillColor (yup::Color (0xff050505));
+    g.fillRoundedRect (R (cx - 6.0f, y0 + 3.0f, 14.0f, yTip - y0 - 4.0f), 2.0f);
+    skin::softShadow (g, whole, 2.2f, 2.4f, 2.6f, 0.75f);
+
+    // the faces: satin cast metal, bright at the top edge, the left face lit, the right one darker
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xfff2f1ec), 0.0f, y0, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffc3c1bb), 0.0f, y0 + 3.0f, 0.3f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff8d8b86), 0.0f, yNeck, 1.0f) }));
+    g.fillPath (leftFace);
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xffd9d7d1), 0.0f, y0, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff8e8c87), 0.0f, y0 + 3.0f, 0.3f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff4f4e4b), 0.0f, yNeck, 1.0f) }));
+    g.fillPath (rightFace);
+    {
+        // the stem polished: dark at its edges, a bright line down its lit side
         auto saved = g.saveState();
-        g.setClipPath (front);
-        yup::ColorGradient sheen (yup::ColorGradient::Linear, {
-            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), cx - kLeverCapHalf, 0.0f, 0.0f),
-            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.16f), cx - 2.0f, 0.0f, 0.45f),
-            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), cx + kLeverCapHalf, 0.0f, 1.0f) });
-        g.setFillColorGradient (sheen);
-        g.fillRect (R (cx - kLeverCapHalf, faceY, 2.0f * kLeverCapHalf, footY - faceY));
+        g.setClipPath (whole);
+        const R st (cx - stem - 0.5f, yNeck - 2.0f, 2.0f * stem + 1.0f, yTip - yNeck + 2.0f);
+        yup::ColorGradient chrome (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Color (0xff2a2a2a), st.getX(), 0.0f, 0.0f),
+            yup::ColorGradient::ColorStop (yup::Color (0xfffbfbf9), st.getX() + st.getWidth() * 0.32f, 0.0f, 0.32f),
+            yup::ColorGradient::ColorStop (yup::Color (0xff8a8a8a), st.getX() + st.getWidth() * 0.55f, 0.0f, 0.55f),
+            yup::ColorGradient::ColorStop (yup::Color (0xff1c1c1c), st.getRight(), 0.0f, 1.0f) });
+        g.setFillColorGradient (chrome);
+        g.fillRect (st.withTrimmedTop (2.0f));
+        // the hollow sides catch a rim of light along the left one
+        g.setStrokeColor (yup::Colors::white.withAlpha (0.45f));
+        g.setStrokeWidth (0.7f);
+        yup::Path rim;
+        rim.moveTo (cx - hw + 0.3f, y0 + 2.4f);
+        rim.quadTo (cx - stem + 0.3f, yNeck, cx - stem - 2.2f + 0.4f, yNeck - 1.8f);
+        g.strokePath (rim);
+        // the ridge: a sharp light edge on the lit face against the shaded one
+        g.setFillColor (yup::Colors::white.withAlpha (0.55f));
+        g.fillRect (R (cx - 0.7f, y0 + 0.8f, 0.6f, yNeck - y0 - 1.5f));
+        g.setFillColor (yup::Colors::black.withAlpha (0.35f));
+        g.fillRect (R (cx, y0 + 0.8f, 0.6f, yNeck - y0 - 1.5f));
     }
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xffb4b4b6), top.getY(), yup::Color (0xff38383a), top.getBottom()));
-    g.fillRoundedRect (top, 1.5f);
-    g.setStrokeColor (yup::Colors::white.withAlpha (0.55f));
-    g.setStrokeWidth (0.8f);
-    g.strokeLine (top.getX() + 1.5f, top.getY() + 0.4f, top.getRight() - 1.5f, top.getY() + 0.4f);
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.8f));
-    g.setStrokeWidth (0.6f);
-    g.strokeRoundedRect (top, 1.5f);
+    // the flat top of the head catching the light, and a dark outline round the whole casting
+    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.9f), y0, yup::Colors::white.withAlpha (0.0f), y0 + 1.8f));
+    g.fillRect (R (cx - hw + 1.0f, y0 + 0.2f, 2.0f * hw - 2.0f, 1.6f));
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.7f));
+    g.setStrokeWidth (0.55f);
+    g.strokePath (whole);
+    // the polished tip
+    g.setFillColor (yup::Colors::white.withAlpha (0.85f));
+    g.fillRect (R (cx - tipHalf + 0.6f, yTip - 2.2f, 0.8f, 1.8f));
 }
 
 // ===================================================================================== Editor
@@ -1682,8 +1760,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                 {
                     const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
                     const auto c = bb.getCenter();
-                    g.setFillColorGradient (yup::ColorGradient (b.lampColor.withAlpha (0.8f), c.getX(), c.getY(),
-                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 0.9f, c.getY(),
+                    g.setFillColorGradient (yup::ColorGradient (b.lampColor.withAlpha (0.95f), c.getX(), c.getY(),
+                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.05f, c.getY(),
                                                                 yup::ColorGradient::Radial));
                     g.fillRect (bb.enlarged (bb.getWidth() * 0.45f, 3.0f));
                 }
@@ -1697,8 +1775,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                 {
                     const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
                     const auto c = bb.getCenter();
-                    g.setFillColorGradient (yup::ColorGradient (b.lampColor.withAlpha (0.8f), c.getX(), c.getY(),
-                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 0.9f, c.getY(),
+                    g.setFillColorGradient (yup::ColorGradient (b.lampColor.withAlpha (0.95f), c.getX(), c.getY(),
+                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.05f, c.getY(),
                                                                 yup::ColorGradient::Radial));
                     g.fillRect (bb.enlarged (bb.getWidth() * 0.45f, 3.0f));
                 }
@@ -3022,24 +3100,55 @@ void LowreyAudioProcessorEditor::layout()
 
 // ------------------------------------------------------------------------------- display
 
+// Bright brushed aluminium (the Symphonizer plate, owner 2026-12-21: "metal escovado brilhante"): a
+// cool polished base lit from above, the broad soft reflections a brushed sheet throws back along its
+// grain, and the grain itself: fine streaks of uneven length, lighter and darker, all running across.
+static void paintBrushedMetal (yup::Graphics& g, R r, uint32_t seed)
+{
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xfff3f2ee), 0.0f, r.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffd2cfc9), 0.0f, r.getY() + r.getHeight() * 0.38f, 0.38f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffe4e2dd), 0.0f, r.getY() + r.getHeight() * 0.62f, 0.62f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffaaa7a0), 0.0f, r.getBottom(), 1.0f) }));
+    g.fillRect (r);
+    // the reflections: soft bright bands across the grain, as a brushed sheet shows under a lamp
+    const float x0 = r.getX(), w = r.getWidth();
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.00f), x0, 0.0f, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.38f), x0 + w * 0.16f, 0.0f, 0.16f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.00f), x0 + w * 0.33f, 0.0f, 0.33f),
+        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.06f), x0 + w * 0.46f, 0.0f, 0.46f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.45f), x0 + w * 0.64f, 0.0f, 0.64f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.00f), x0 + w * 0.80f, 0.0f, 0.80f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.20f), x0 + w, 0.0f, 1.0f) }));
+    g.fillRect (r);
+    // the grain
+    uint32_t h = seed * 2654435761u + 12345u;
+    auto rnd = [&h] { h = h * 1664525u + 1013904223u; return (float) (h >> 8) / 16777216.0f; };
+    for (float yy = r.getY(); yy < r.getBottom(); yy += 0.5f)
+    {
+        g.setFillColor ((rnd() < 0.5f ? yup::Colors::white : yup::Colors::black).withAlpha (0.02f + 0.05f * rnd()));
+        g.fillRect (R (x0, yy, w, yup::jmin (0.5f, r.getBottom() - yy)));
+        for (int k = 0; k < 4; ++k)
+        {
+            const float len = w * (0.04f + 0.30f * rnd()), s0 = x0 + (w + len) * rnd() - len;
+            const float sx = yup::jmax (x0, s0), ex = yup::jmin (x0 + w, s0 + len);
+            if (ex <= sx) continue;
+            const bool light = rnd() < 0.55f;
+            g.setFillColor ((light ? yup::Colors::white : yup::Colors::black).withAlpha (light ? 0.10f + 0.18f * rnd() : 0.05f + 0.09f * rnd()));
+            g.fillRect (R (sx, yy, ex - sx, yup::jmin (0.4f, r.getBottom() - yy)));
+        }
+    }
+}
+
 // The Brass Symphonizer plate, after the GAK25H panel photo (owner: "a black line on something
 // silver"): brushed aluminium edged with a fine black line, everything printed on it in black, the
 // levers' slots running in thin black bands, the lit buttons with their names and combination brackets.
 void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
 {
     const auto plate = brassPlate.reduced (0.0f, 2.0f);
-    // the aluminium: bright, cool, lit from above, brushed along its length
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xffe6e4df), 0.0f, plate.getY(), 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffcfccc6), 0.0f, plate.getY() + plate.getHeight() * 0.45f, 0.45f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffb3b0a9), 0.0f, plate.getBottom(), 1.0f) }));
-    g.fillRect (plate);
-    for (float yy = plate.getY() + 0.5f; yy < plate.getBottom(); yy += 1.0f)
-    {
-        const int k = (int) (yy * 7.31f) % 5;
-        g.setFillColor ((k < 2 ? yup::Colors::white : yup::Colors::black).withAlpha (k < 2 ? 0.07f : 0.035f));
-        g.fillRect (R (plate.getX(), yy, plate.getWidth(), 0.45f));
-    }
+    // the aluminium: bright brushed metal, lit from above
+    paintBrushedMetal (g, plate, 1u);
     // a bright top edge, a shadowed bottom one, and the fine black line printed inside the edge
     g.setFillColor (yup::Colors::white.withAlpha (0.55f));
     g.fillRect (plate.withHeight (1.0f));
@@ -3068,16 +3177,7 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
     {
         const auto& w = brassWindows[i];
         if (w.isEmpty()) continue;
-        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-            yup::ColorGradient::ColorStop (yup::Color (0xffe2e0db), 0.0f, w.getY(), 0.0f),
-            yup::ColorGradient::ColorStop (yup::Color (0xffb8b5ae), 0.0f, w.getBottom(), 1.0f) }));
-        g.fillRect (w);
-        for (float yy = w.getY() + 0.5f; yy < w.getBottom(); yy += 1.0f)
-        {
-            const int k = (int) (yy * 7.31f) % 5;
-            g.setFillColor ((k < 2 ? yup::Colors::white : yup::Colors::black).withAlpha (k < 2 ? 0.07f : 0.035f));
-            g.fillRect (R (w.getX(), yy, w.getWidth(), 0.45f));
-        }
+        paintBrushedMetal (g, w, (uint32_t) (i + 7));
     }
 
     const yup::Color ink (0xff1c1b19);
