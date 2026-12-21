@@ -2965,7 +2965,10 @@ void LowreyAudioProcessorEditor::layout()
             const float th = g.tabs.front()->getHeight();
             g.rail = { x, railY, gw, railPadTop + th + railPadBottom };
             float tx = x + railPadX;
-            for (auto* t : g.tabs) { t->setTopLeft ({ tx, railY + railPadTop }); tx += t->getWidth() + railGap; }
+            // stop tabs sit higher, their black rail just under the group's name (owner, 2026-12-21)
+            const bool stops = &s != &vibGlide && &s != &controls;
+            const float ty = railY + railPadTop - (stops ? 4.0f : 0.0f);
+            for (auto* t : g.tabs) { t->setTopLeft ({ tx, ty }); tx += t->getWidth() + railGap; }
             x += groupAdvance (g) + gap;
         }
     };
