@@ -442,7 +442,8 @@ private:
     bool symphShown() const;
     void hidePlate();
     int shownPlate = -1;                      // the Symphonizer model parameter
-    void applyPlateFace();                      // shows the chosen face's controls, places the H25-4's
+    void applyPlateFace();
+    static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;

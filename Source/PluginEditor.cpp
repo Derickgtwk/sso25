@@ -1904,8 +1904,6 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     // six buttons are Cancel Lower and its five Symphonic Strings (Cello 16', Viola 8', Violina 4' upper,
     // Viola 8', Violina 4' lower).
     {
-        static const yup::Color colours[6] = { yup::Color (0xfff1efe6), yup::Color (0xff9a1c2c), yup::Color (0xff2f63b8),
-                                               yup::Color (0xfff2c418), yup::Color (0xff1fa08a), yup::Color (0xfff1efe6) };
         static const char* ids[6] = { kParamStringCancel, kParamStringLow, kParamStringHigh, kParamStringChorus, kParamStringTouchVib, nullptr };
         static const char* h25Ids[6] = { kParamStringCancel, kParamH25StringIds[0], kParamH25StringIds[1], kParamH25StringIds[2],
                                          kParamH25StringIds[3], kParamH25StringIds[4] };
@@ -1928,7 +1926,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         {
             auto& b = strLamps[i];
             b.lamp = true;
-            b.lampColor = colours[i];
+            b.lampColor = stringLampColour (false, i);
             surface.addAndMakeVisible (b);
             auto idOf = [this, i] { return h25Model() ? h25Ids[i] : ids[i]; };
             b.isLatched = [this, idOf] { const char* id = idOf(); return id != nullptr && proc.getPlain (id) >= 0.5f; };
@@ -3457,10 +3455,20 @@ void LowreyAudioProcessorEditor::hidePlate()
 // The plate's two faces (owner, 2026-12-22): the GAK25H's (as before) or the H25-4's, whose twenty lamps
 // take the place of the GAK's tremolo levers, its six buttons and the Wow Attack lever (the Brass Volume
 // moves to the Wow Decay's place); the strings' row loses the Freeman's Bass, Treble and Animation.
+// The strings' buttons: on the GAK25H face the Freeman's own, milky white lamps that glow warm
+// (owner's photo of a Freeman String Symphonizer); on the H25-4 face one colour per voice.
+yup::Color LowreyAudioProcessorEditor::stringLampColour (bool h25, int i)
+{
+    static const yup::Color h25Colours[6] = { yup::Color (0xfff1efe6), yup::Color (0xff9a1c2c), yup::Color (0xff2f63b8),
+                                              yup::Color (0xfff2c418), yup::Color (0xff1fa08a), yup::Color (0xfff1efe6) };
+    return h25 ? h25Colours[i] : yup::Color (0xfff4e6cf);
+}
+
 void LowreyAudioProcessorEditor::applyPlateFace()
 {
     const bool h = h25Model();
     plateFace = h ? 1 : 0;
+    for (int i = 0; i < 6; ++i) strLamps[i].lampColor = stringLampColour (h, i);
     for (auto& b : brassLamps) b.setVisible (! h);
     for (auto& b : strLamps) b.setVisible (true);
     for (auto& b : choirLamps) b.setVisible (true);
