@@ -134,6 +134,23 @@ private:
     bool menuClick = false, down = false, hover = false;
 };
 
+// A small two-way slide switch printed on the Symphonizer plate's title line (owner, 2026-12-22): the
+// Symphonizer model, GAK25H (the GAK25H Brass and the Freeman strings) or H25-4
+class ModelSwitch : public yup::Component
+{
+public:
+    std::function<int()> get;
+    std::function<void (int)> set;
+    std::function<void()> onMenu;
+    std::function<void (bool)> onHover;
+    int lastDrawn = -1;
+
+    void paint (yup::Graphics&) override;
+    void mouseDown (const yup::MouseEvent& e) override;
+    void mouseEnter (const yup::MouseEvent&) override { if (onHover) onHover (true); }
+    void mouseExit (const yup::MouseEvent&) override { if (onHover) onHover (false); }
+};
+
 // A fader cut into the wood: dark groove, brass fill, ivory cap. Double-click: default.
 class Fader : public yup::Component
 {
@@ -400,6 +417,18 @@ private:
     Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader;
     yup::Rectangle<float> stringBand;
     Painter strGlow;
+    // the plate's H25-4 face (Symphonizer model H25-4, owner 2026-12-22): Cancel Upper, the 16 Orchestral
+    // presets, the octave coupler (8', 16': both lit = 8'+16'), Orchestral to Lower; the strings' row
+    // keeps its six buttons (Cancel Lower and the five Symphonic Strings)
+#define SSO25_LAMP { "", Piston::Black }
+    Piston orchLamps[20] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP,
+                           SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
+#undef SSO25_LAMP
+    Painter orchGlow;
+    ModelSwitch modelSwitch;
+    int plateFace = -1;                         // the face laid out: 0 GAK25H, 1 H25-4
+    bool h25Model() const;                      // the Symphonizer model parameter
+    void applyPlateFace();                      // shows the chosen face's controls, places the H25-4's
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;

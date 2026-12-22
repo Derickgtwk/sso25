@@ -113,7 +113,9 @@ zener that sets the top of the ramp are estimates. With the rocker on Mute, the 
 
 A new **Symphonizer Model** parameter chooses between the set the plugin already had (the GAK25H Brass
 Symphonizer with its Wow Wow, and the Freeman-style String Symphonizer) and the Lowrey H25-4's own
-pair, read from the H25-4 / C500 service manual:
+pair, read from the H25-4 / C500 service manual. The choice is a small **GAK25H / H25-4** switch on
+the Symphonizer plate's title line; the plate changes its face with it (the H25-4 face has the 16
+Orchestral preset lamps, the octave coupler and To Lower, and the five Symphonic Strings buttons):
 
 - **Orchestral Symphonizer**: 16 presets, one at a time (Grand Piano, Honky Tonk, Harpsichord, Clavecin,
   Classic Guitar, Electric Guitar, French Horn, Trombone, Post Horn, Trumpet, Trumpet Mute, Saxophone,
