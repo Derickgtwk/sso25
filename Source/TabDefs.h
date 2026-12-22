@@ -241,8 +241,8 @@ inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "
 // see dsp/EnsembleBBD.h): Off / Ensemble / Celeste, on every tab of both manuals and the String
 // Symphonizer (the H25's Flute Chorus took only its flutes; owner 2026-12-22: every tab), and Chorus Celeste. One choice parameter, after every other one.
 inline constexpr const char* kParamEnsemble = "ensemble";
-// the Symphonizer model (owner, 2026-12-22): the GAK25H Brass + Freeman strings, or the Lowrey H25-4's
-// Orchestral Symphonizer and Symphonic Strings (dsp/SymphonizersH25.h)
+// the Symphonizer model (owner, 2026-12-22): once the Orchestral Symphonizer's (GAK25H, H25-4, D575); since
+// the synthesizer took the Orchestral's place it is hidden, only read by the migrations of older presets
 inline constexpr const char* kParamSymphModel = "symph_model";
 // the whole Symphonizer section on or off (owner, 2026-12-22): off, its plate leaves the panel (the
 // window gets shorter) and none of it plays
@@ -251,7 +251,8 @@ inline constexpr const char* kParamSymphOn = "symph_on";
 inline constexpr const char* kParamChoirIds[3] = { "choir_upper", "choir_lower", "choir_solo" };
 inline constexpr const char* kChoirNames[3] = { "Upper Choir", "Lower Choir", "Solo Voice" };
 inline constexpr const char* kParamChoirVolume = "choir_volume";
-// the Lowrey D575 Cotillion's Symphonizers (owner, 2026-12-22: the third model; dsp/SymphonizersD575.h)
+// the Lowrey D575 Cotillion's Orchestral and Solo Symphonizers and Double Bass (2026-12-22): gone into the
+// synthesizer the same day; hidden, read only by the migration of older presets
 inline constexpr const char* kParamD575Orch = "d575_orch";
 inline constexpr const char* kD575OrchNames[20] = { "Off", "Hawaiian Guitar", "Harpsichord", "Piano", "Clavecin", "Banjo",
     "Xylophone/Bells", "Guitar", "Mandolin", "Harmonic 2 2/3", "Harmonic 4", "Vibes/Marimba", "Trombone", "Post Horn",
@@ -286,7 +287,9 @@ inline constexpr const char* kParamGenieBassVolume = "genie_bass_volume";
 inline constexpr const char* kParamStringsModel = "strings_model";
 // The Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place, SynthSymphonizer.h):
 // a strip of faders, no preset buttons. Faders 0..1; wave 0 Square 1 Saw 2 Pulse; filter 0 Low 1 Band 2 High;
-// mode 0 Poly 1 Solo; manual 0 Lower 1 Upper.
+// mode 0 Poly 1 Solo; manual 0 Lower 1 Upper 2 Pedals; cancel: the organ on its manual silenced while it sounds.
+// The H25-4 and D575 Orchestral Symphonizers went into it too (owner, 2026-12-22): their params below stay,
+// hidden, for presets and projects saved before (LowreyAudioProcessor::migrateLegacyBrass).
 struct SynthFaderDef { const char* id; const char* name; const char* label; float def; const char* hint; };
 inline constexpr SynthFaderDef kSynthFaders[] = {
     { "synth_16", "Synth 16'", "16'", 0.0f, "The 16' footage: the level of the oscillator an octave below." },
@@ -308,6 +311,7 @@ inline constexpr SynthFaderDef kSynthFaders[] = {
     { "synth_ar", "Synth Release", "R", 0.3f, "Volume envelope release." },
     { "synth_trem_speed", "Synth Tremolo Speed", "SPEED", 0.5f, "Tremolo speed (2 to 9 Hz)." },
     { "synth_trem_depth", "Synth Tremolo Depth", "DEPTH", 0.0f, "Tremolo depth: how far the volume pulses." },
+    { "synth_repeat", "Synth Repeat", "REPEAT", 0.0f, "Repeat (the Orchestral Symphonizers' Mandolin and Banjo): the held notes struck again and again, faster up the fader (bottom: off)." },
     { "synth_vib_delay", "Synth Vibrato Delay", "DELAY", 0.4f, "How long after the key the vibrato comes in (up to 2 s)." },
     { "synth_vib_depth", "Synth Vibrato Depth", "DEPTH", 0.0f, "Vibrato depth (up to 40 cents)." },
     { "synth_volume", "Synth Volume", "VOLUME", 0.0f, "The synthesizer's volume (bottom: silent, off)." },
@@ -318,6 +322,7 @@ inline constexpr const char* kParamSynthWave = "synth_wave";
 inline constexpr const char* kParamSynthFilter = "synth_ftype";
 inline constexpr const char* kParamSynthMode = "synth_mode";
 inline constexpr const char* kParamSynthManual = "synth_manual";
+inline constexpr const char* kParamSynthCancel = "synth_cancel";
 inline constexpr const char* kParamOrchPreset = "orch_preset";
 inline constexpr const char* kParamOrchOctave = "orch_octave";
 inline constexpr const char* kParamOrchToLower = "orch_to_lower";

@@ -48,21 +48,24 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
 
 A synthesizer on a strip of small faders at the foot of the Symphonizer plate, with no preset buttons:
 the sound is made with the faders. It is built from the parts of the Lowrey Symphonizers (the GAK25H's
-divider squares, keyer and Wow Wow, the H25-4 and D575's stairstep and percussion, the D575 Solo's pulse
-and delayed vibrato):
+divider squares, keyer and Wow Wow; the H25-4 and D575 Orchestral Symphonizers' stairstep, percussion and
+brass keying, octave coupler, filter envelope and Repeat; the D575 Solo's pulse and delayed vibrato; the
+D575's Double Bass on the pedals):
 
 - **Oscillator**: 16', 8' and 4' levels; Square, Saw or Pulse, with Width and a slow PWM sweep.
 - **Filter**: low pass, band pass or high pass, with Cutoff, Resonance, Envelope amount and Keyboard
   tracking.
 - **Filter envelope (Wow)** and **Volume envelope**: Attack, Decay, Sustain, Release each.
-- **Tremolo** (speed, depth) and **Vibrato** (delay, depth).
+- **Tremolo** (speed, depth), **Repeat** (the held notes struck again and again, as the Orchestral
+  Symphonizers' Mandolin and Banjo) and **Vibrato** (delay, depth).
 - **Output**: Volume, a share through the Ensemble's three speakers, Poly (eight keys) or Solo (the
-  highest key), and the manual it plays (Lower or Upper).
+  highest key), where it plays (the lower or upper manual, or the pedals: the lowest pedal key), and
+  **Cancel**, which silences the organ's own voices on its manual while it sounds.
 
 It comes in where the pedal does, before the expression shoe. Every fader is saved in presets and takes
 MIDI Learn (right-click). With its Volume at the bottom (the default) the organ sounds exactly as without
-it. Presets and projects saved with the earlier brass buttons, Wow Wow or D575 Solo presets open with the
-faders set near that sound.
+it. Presets and projects saved with the earlier brass buttons, Wow Wow, or an H25-4 or D575 Orchestral,
+Solo or Double Bass preset open with the faders set near that sound.
 
 ## New: GAK25H envelope
 
@@ -81,7 +84,7 @@ Festival's). Saved in presets and projects; anything saved before it plays Linco
   manuals, swinging against each other as from the GAK's two speakers, in the uneven rhythm of its oscillator
   (a multivibrator whose halves two unijunction oscillators stretch and cut short). Stronger with the
   Leslie on Fast. Off, nothing changes. A **CHORUS SPEED** lever (an addition: the GAK has none) at the
-  right end of the Orchestral row of the Symphonizer plate sets its pace; the middle is the GAK's own.
+  right end of the Choir's row of the Symphonizer plate sets its pace; the middle is the GAK's own.
 - **In stereo** outside the built-in Leslie (Leslie at External or Line): each phaser on its own
   side, the Main phaser on the left and the Leslie phaser on the right, as the GAK's two amplifiers
   have them. With the built-in Leslie the rotor takes the two together, as before.
@@ -101,12 +104,12 @@ Festival's). Saved in presets and projects; anything saved before it plays Linco
 
 ## New: Choir (after the Lowrey D575 Cotillion)
 
-A third row on the Symphonizer plate: **Upper Choir**, **Lower Choir** and **Solo Voice**, with a Choir
+A row on the Symphonizer plate: **Upper Choir**, **Lower Choir** and **Solo Voice**, with a Choir
 Volume lever and a display of the vowel of the moment. As on the D575, every note held sings through one
 bank of three formant filters, and each new key steps to the next of six vowels (AE, AA, OH, UU, EE, AH).
 The vowels' filter settings, the filters and their order come from the D575's Schematic 17; the voices are
 the organ's own divider tones mixed into a stairstep sawtooth, as the D575's TEK footages are. It sounds
-from the Ensemble (switched on for it), works with either Symphonizer model, and the plate's Sustain Length
+from the Ensemble (switched on for it), and the plate's Sustain Length
 sets its release.
 
 ## New: Symphonizers on/off
@@ -116,52 +119,19 @@ leaves the panel and the window gets shorter, and none of it plays (the organ so
 it). The Golden Harp speed and chorus speed levers live on that plate too, so they leave with it and
 keep their settings.
 
-## New: Orchestral Symphonizer (H25-4 and D575 models)
+## New: Symphonic Strings (H25-4 and D575)
 
-The Symphonizer plate's Orchestral row follows the Lowrey H25-4 or the Lowrey D575, chosen with a small
-**H25-4 / D575** switch on the plate's title line. The H25-4 model, read from the H25-4 / C500 service manual:
-
-- **Orchestral Symphonizer**: 16 presets, one at a time (Grand Piano, Honky Tonk, Harpsichord, Clavecin,
-  Classic Guitar, Electric Guitar, French Horn, Trombone, Post Horn, Trumpet, Trumpet Mute, Saxophone,
-  Krumet Horn, Oboe, Mandolin, Banjo), octave coupler 8' / 16' / 8'+16' and Orchestral to Lower.
-  Each key has its own keyer: the brass voices start with the board's wide-to-narrow "breathy" pulse,
-  the pianos and guitars strike and die away, the low-voltage voices (Clavecin, Sax, Krumet, Oboe) are
-  reedier, and each preset has its own filter network from Schematic 25. The brass voices sound from
-  the chorus speakers, as on the H25; the others from the organ, with the board's own bucket-brigade
-  chorus (three depths) on the chorus speakers. Mandolin and Banjo repeat with the Repeat tab; the
-  glide switch sustains the pianos; the vibrato gives the brass its tremolo.
-- **Symphonic Strings**: Cello 16', Viola 8' and Violina 4' on the upper manual, Viola 8' and Violina 4'
-  on the lower: the organ's own tones through the H25's half-octave string networks, always through the
-  Ensemble (which is how the H25 makes its string section).
-
-The volume, sustain, balance and Cancel controls are shared by both models. With no preset lit the
-organ sounds exactly as before.
+The Symphonic Strings of the Lowrey H25-4 (read from its H25-4 / C500 service manual) and D575 (the same
+circuit): Cello 16', Viola 8' and Violina 4' on the upper manual, Viola 8' and Violina 4' on the lower,
+the organ's own tones through the H25's half-octave string networks, always through the Ensemble (which
+is how the H25 makes its string section). They share the volume, sustain, balance and Cancel controls
+with the Freeman strings. With no voice lit the organ sounds exactly as before.
 
 ## New: the strings' own model switch
 
-The String Symphonizer row has its own **FREEMAN | SYMPHONIC** switch on the plate's title line, apart
-from the H25-4 / D575 one: the Freeman String Symphonizer or the Symphonic Strings of the H25-4
-and D575 (the same circuit), with either Orchestral model. Presets and projects saved before keep the
-strings their model brought.
-
-## New: D575 Orchestral Symphonizer
-
-With the switch on **D575** the Orchestral row follows the Lowrey D575 Cotillion's service manual
-(Schematics 6 to 12):
-
-- **Orchestral Symphonizer**: 19 presets, one at a time (Hawaiian Guitar, Harpsichord, Piano,
-  Clavecin, Banjo, Xylophone/Bells, Guitar, Mandolin, Harmonic 2 2/3 and 4, Vibes/Marimba,
-  Trombone, Post Horn, Trumpet, Clarinet, Wow, Bassoon, Accordion, French Accordion), eight notes
-  shared out one per key, delayed vibrato, brass tremolo, and a four-pole filter with its own
-  envelope on Wow, Trumpet, Trombone and Guitar. **Repeat** repeats the plucked and struck presets
-  at the organ's Repeat Speed (Xylophone, Mandolin and Vibes alternate), and **Orch. Chorus** also
-  sends them through the Ensemble's speakers.
-- **Double Bass** on the pedals, through the Ensemble, on a row of its own with the Orchestral
-  Sustain and Vibrato levers. The plate (and the window) grow by that row only while the D575 is chosen.
-- The D575 uses the same Symphonic Strings as the H25-4.
-
-The voicing corners, filter envelopes, percussion decays and levels are estimates where the
-scanned manual gives no value. With the H25-4 chosen, the sound is exactly as before.
+The String Symphonizer row has a **FREEMAN | SYMPHONIC** switch on the plate's title line: the Freeman
+String Symphonizer or the Symphonic Strings of the H25-4 and D575. Presets and projects saved before keep
+the strings they had.
 
 ## New: Magic Genie (after the D575, no drums)
 

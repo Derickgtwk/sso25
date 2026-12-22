@@ -117,8 +117,7 @@ struct Settings
     bool gakKeying = false;             // upper manual keyed as on the GAK25H (diode keying) instead of the Festival's
     // the Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place: see SynthSymphonizer.h)
     SynthSymphonizer::Params synth;
-    bool brassCancelUpper = false;      // Cancel Upper Manual (the Orchestral's)
-    float brassVolume = 0.7f;           // the Orchestral's volume
+    bool synthCancel = false;           // the organ on the synthesizer's manual silenced while it sounds
     // Multi-Channel Chorus (GAK25H, not on the Festival: see MultiChannelChorus.h); chorusFast = the
     // Leslie Trem at Fast (its tabswitch shorts one section of the chorus filter)
     bool chorusOn = false, chorusFast = false;
@@ -140,19 +139,12 @@ struct Settings
     int stringManual = 1;
     bool stringChorus = false, stringCancelLower = false, stringTouchVibrato = false;
     float stringReverb = 0.0f;
-    // the Symphonizer model (owner, 2026-12-22): 0 the GAK25H brass + Freeman strings above, 1 the
-    // Lowrey H25-4's (SymphonizersH25.h): its Orchestral Symphonizer (preset 0 off, 1..16; octave 0 8',
-    // 1 16', 2 both; to the lower manual) and Symphonic Strings (bits: 0 Cello 16', 1 Viola 8', 2 Violina
-    // 4' upper, 3 Viola 8', 4 Violina 4' lower). The volume, sustain, balance and Cancel controls are shared.
+    // the Symphonic Strings of the H25-4 and D575 (SymphonizersH25.h; bits: 0 Cello 16', 1 Viola 8',
+    // 2 Violina 4' upper, 3 Viola 8', 4 Violina 4' lower): the volume, sustain, balance and Cancel controls
+    // are the Freeman's
     unsigned choirMask = 0;   // the D575 Choir: 1 Upper, 2 Lower, 4 Solo Voice
     float choirVolume = 0.7f;
     bool symphOn = true;   // the whole Symphonizer section (off: none of it plays)
-    // the D575 model (symphModel 2): Orchestral preset 0 off .. 19, Repeat, Orch. Chorus, Sustain, Vibrato;
-    // Double Bass (its Solo Symphonizer gave its place to the synthesizer)
-    int d575Orch = 0;
-    bool d575Repeat = false, d575OrchChorus = false, d575DoubleBass = false;
-    float d575Sustain = 0.5f, d575Vibrato = 0.3f;
-    int symphModel = 0;
     int stringsModel = 0;   // the strings: 0 the Freeman, 1 the Symphonic Strings (H25-4 / D575)
     // the D575's Magic Genie (owner, 2026-12-22; no drums): the section, the Music Chord System, the rhythm
     // (0..17, genie::kPatterns), its Start, its own tempo (when not following the DAW), Piano/Guitar/Banjo
@@ -161,8 +153,6 @@ struct Settings
     int genieRhythm = 0;
     unsigned genieVoices = 0;
     float genieBpm = 100.0f, genieVolume = 0.7f, genieBassVolume = 0.7f;
-    int orchPreset = 0, orchOctave = 0;
-    bool orchToLower = false;
     unsigned h25Strings = 0;
     float stringSustain = 0.4f, stringAnimation = 0.5f, stringVolume = 0.7f, stringBalance = 0.5f;
     float stringBass = 0.5f, stringTreble = 0.5f;
@@ -483,10 +473,9 @@ public:
         ensFluteTarget = settings.ensembleMode != 0 ? 1.0f : 0.0f;
         if (! ensemble.active()) ensFluteGain = ensFluteTarget;   // silent: nothing to fade
         ensemble.setMode (settings.ensembleMode != 0 ? settings.ensembleMode : (sym.h25StringsActive() ? 1 : 0));
-        // the Ensemble's speakers this block (written only while they sound; the caller adds them): the
-        // Ensemble, and the H25-4's Orchestral chorus channel (its chorus speakers)
+        // the Ensemble's speakers this block (written only while they sound; the caller adds them)
         ensBuffers = ensOutL != nullptr && ensOutR != nullptr;
-        ensWrote = ensBuffers && (ensemble.active() || sym.sideActive());
+        ensWrote = ensBuffers && ensemble.active();
         if (stereoTail > 0 || mainRun) tubeR.followSettings (tube);
         // the two amplifiers (whole organ only): where each source goes, and whether the Main
         // amplifier's chain runs this block (see ampBlock)
@@ -511,7 +500,6 @@ public:
         computeToneNeed (footMask, toneNeed);
         // Brass and String Symphonizers: only while lit or still fading; their keys need the organ's tones
         sym.prepareBlock (upperHeld, lowerHeld, toneNeed);
-        sym.setModulation (settings.repeatOn, std::clamp (settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod), glideSwitch);
         {
             int lowest = -1;
             for (int p = 0; p < kNumPedals; ++p) if (pedalHeld[p]) { lowest = p; break; }
@@ -759,11 +747,11 @@ public:
             // the Genie's accompaniment and bass: lower keyboard voices, so they go the Great's way
             if (genieRunning) lowerOut += genie.process (gen.sq);
             const float lowerFlute = chassis[1].fluteSum * (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f ? lowerCancelGain : 1.0f);
-            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq, vibSin * vibAmt * oscAmp);
-            // without the speaker channels (no right outputs), the H25's chorus channel and strings join the brass
-            const float brassOut = ensBuffers ? ex.brass : ex.brass + ex.side + ex.ensStrings;
+            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq);
+            // without the speaker channels (no right outputs), what goes only through the Ensemble joins the brass
+            const float brassOut = ensBuffers ? ex.brass : ex.brass + ex.ensStrings;
             const float strLower = ex.strLower, strUpper = ex.strUpper;
-            ensSide = ex.side; ensStrings = ex.ensStrings;
+            ensStrings = ex.ensStrings;
             const float strMain = ex.strMainLower + ex.strMainUpper;   // the Ensemble's Channel 1 share
 
             // ---------------- pedal
@@ -1012,10 +1000,8 @@ private:
             l = (o[0] * 0.7071f + o[1]) * g;
             r = (o[0] * 0.7071f + o[2]) * g;
         }
-        // the H25's Orchestral chorus channel: both chorus speakers alike, after the shoe and the master
-        const float side = ensSide * eGain * masterGain;
-        ensOutL[n] = l + side;
-        ensOutR[n] = r + side;
+        ensOutL[n] = l;
+        ensOutR[n] = r;
     }
 
     // Once per block (whole organ): each source's targets for the two amplifiers, from the rockers,
@@ -1775,7 +1761,7 @@ private:
     MultiChannelChorus chorus;
     EnsembleBBD ensemble;
     bool ensBuffers = false;
-    float ensFluteGain = 0.0f, ensFluteTarget = 0.0f, ensSide = 0.0f, ensStrings = 0.0f;
+    float ensFluteGain = 0.0f, ensFluteTarget = 0.0f, ensStrings = 0.0f;
     float* ensOutL = nullptr;   // where render writes the Ensemble's speakers (set per block, may be null)
     float* ensOutR = nullptr;
     bool ensWrote = false;

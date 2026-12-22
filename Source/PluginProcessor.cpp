@@ -176,7 +176,7 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamBrassCancel, "Brass Cancel Upper Manual", { "Off", "On" }, 0), "Brass Symphonizer");
     add (plain (kParamBrassSpeed, "Brass Tremolo Speed", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
     add (plain (kParamBrassDepth, "Brass Tremolo Depth", 0.0f, 1.0f, 0.0f), "Brass Symphonizer");
-    add (plain (kParamBrassVolume, "Orchestral Volume", 0.0f, 1.0f, 0.7f), "Orchestral Symphonizer");
+    add (plain (kParamBrassVolume, "Brass Volume (old)", 0.0f, 1.0f, 0.7f), "Brass Symphonizer");
     add (choice (kParamChorus, "Multi-Channel Chorus", { "Off", "On" }, 0), "Vibrato - Glide");
     add (plain (kParamChorusSpeed, "Chorus Speed", 0.0f, 1.0f, 0.5f), "Vibrato - Glide");
     // String Symphonizer, added 2026-12-19 after every older parameter
@@ -268,7 +268,8 @@ void LowreyAudioProcessor::addParameters()
         add (choice (kParamSynthWave, "Synth Wave", { "Square", "Saw", "Pulse" }, 1), "Symphonizer Synth");
         add (choice (kParamSynthFilter, "Synth Filter", { "Low Pass", "Band Pass", "High Pass" }, 0), "Symphonizer Synth");
         add (choice (kParamSynthMode, "Synth Mode", { "Poly", "Solo" }, 0), "Symphonizer Synth");
-        add (choice (kParamSynthManual, "Synth Manual", { "Lower", "Upper" }, 1), "Symphonizer Synth");
+        add (choice (kParamSynthManual, "Synth Manual", { "Lower", "Upper", "Pedals" }, 1), "Symphonizer Synth");
+        add (choice (kParamSynthCancel, "Synth Cancel Organ", { "Off", "On" }, 0), "Symphonizer Synth");
     }
 }
 
@@ -363,7 +364,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.genieBass = P (kParamGenieBass);   ap.genieVolume = P (kParamGenieVolume);   ap.genieBassVolume = P (kParamGenieBassVolume);
     for (int i = 0; i < kNumSynthFaders; ++i) ap.synthF[i] = P (kSynthFaders[i].id);
     ap.synthWave = P (kParamSynthWave);   ap.synthFilter = P (kParamSynthFilter);
-    ap.synthMode = P (kParamSynthMode);   ap.synthManual = P (kParamSynthManual);
+    ap.synthMode = P (kParamSynthMode);   ap.synthManual = P (kParamSynthManual);   ap.synthCancel = P (kParamSynthCancel);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -472,12 +473,12 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
         y.cutoff = f[5]; y.res = f[6]; y.envAmt = f[7]; y.kbd = f[8];
         y.fA = f[9]; y.fD = f[10]; y.fS = f[11]; y.fR = f[12];
         y.aA = f[13]; y.aD = f[14]; y.aS = f[15]; y.aR = f[16];
-        y.tremSpeed = f[17]; y.tremDepth = f[18]; y.vibDelay = f[19]; y.vibDepth = f[20];
-        y.volume = f[21]; y.ensemble = f[22];
+        y.tremSpeed = f[17]; y.tremDepth = f[18]; y.repeat = f[19]; y.vibDelay = f[20]; y.vibDepth = f[21];
+        y.volume = f[22]; y.ensemble = f[23];
         y.wave = yup::jlimit (0, 2, (int) std::lround (val (ap.synthWave)));
         y.ftype = yup::jlimit (0, 2, (int) std::lround (val (ap.synthFilter)));
         y.solo = on (ap.synthMode);
-        y.upper = on (ap.synthManual);
+        y.manual = yup::jlimit (0, 2, (int) std::lround (val (ap.synthManual)));
     }
     s.chorusOn = on (ap.chorus);
     s.chorusSpeed = val (ap.chorusSpeed);
@@ -488,26 +489,18 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.choirMask = 0;
     for (int i = 0; i < 3; ++i) if (on (ap.choir[i])) s.choirMask |= 1u << i;
     s.choirVolume = val (ap.choirVolume);
-    s.symphModel = yup::jlimit (0, 2, (int) std::lround (val (ap.symphModel)));
     s.stringsModel = val (ap.stringsModel) >= 0.5f ? 1 : 0;
-    s.d575Orch = yup::jlimit (0, 19, (int) std::lround (val (ap.d575Orch)));
-    s.d575Repeat = on (ap.d575Repeat);   s.d575OrchChorus = on (ap.d575OrchChorus);   s.d575DoubleBass = on (ap.d575DoubleBass);
-    s.d575Sustain = val (ap.d575Sustain);   s.d575Vibrato = val (ap.d575Vibrato);
     s.genieOn = on (ap.genieOn);   s.genieMcs = on (ap.genieMcs);   s.genieRun = on (ap.genieStart);   s.genieBass = on (ap.genieBass);
     s.genieRhythm = yup::jlimit (0, genie::kNumRhythms - 1, (int) std::lround (val (ap.genieRhythm)));
     s.genieVoices = (on (ap.geniePiano) ? 1u : 0u) | (on (ap.genieGuitar) ? 2u : 0u) | (on (ap.genieBanjo) ? 4u : 0u);
     s.genieBpm = val (ap.genieTempo);   s.genieVolume = val (ap.genieVolume);   s.genieBassVolume = val (ap.genieBassVolume);
-    s.orchPreset = yup::jlimit (0, 16, (int) std::lround (val (ap.orchPreset)));
-    s.orchOctave = yup::jlimit (0, 2, (int) std::lround (val (ap.orchOctave)));
-    s.orchToLower = on (ap.orchToLower);
     s.h25Strings = 0;
     for (int i = 0; i < 5; ++i) if (on (ap.h25Strings[i])) s.h25Strings |= 1u << i;   // stereo where no built-in rotor takes it in mono
     // the rockers have two sets of values: Main/Both/Leslie inside the built-in Leslie, Left/Centre/Right
     // (the same three places, 0/1/2) outside it; the mode picks the set, each keeps its own
     for (int i = 0; i < 4; ++i)
         s.stereo[i] = yup::jlimit (0, 2, (int) std::lround (val (leslieMode() == kLeslieInternal ? ap.stereo[i] : ap.pan[i])));
-    s.brassCancelUpper = on (ap.brassCancel);
-    s.brassVolume = val (ap.brassVolume);
+    s.synthCancel = on (ap.synthCancel);
     s.stringVoices = (on (ap.strLow) ? 1u : 0u) | (on (ap.strHigh) ? 2u : 0u);
     s.stringManual = on (ap.strManual) ? 1 : 0;
     s.stringTouchVibrato = on (ap.strTouchVib);
@@ -904,7 +897,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : { kParamGenieOn, kParamGenieMcs, kParamGenieRhythm, kParamGenieSync, kParamGenieTempo, kParamGeniePiano,
                           kParamGenieGuitar, kParamGenieBanjo, kParamGenieBass, kParamGenieVolume, kParamGenieBassVolume }) a.add (id);
         for (auto& f : kSynthFaders) a.add (f.id);
-        for (auto* id : { kParamSynthWave, kParamSynthFilter, kParamSynthMode, kParamSynthManual }) a.add (id);
+        for (auto* id : { kParamSynthWave, kParamSynthFilter, kParamSynthMode, kParamSynthManual, kParamSynthCancel }) a.add (id);
         for (auto* id : { kParamD575Orch, kParamD575Repeat, kParamD575OrchChorus, kParamD575Sustain, kParamD575Vibrato, kParamD575Solo,
                           kParamD575SoloTuning, kParamD575SoloTremDepth, kParamD575SoloTremSpeed, kParamD575SoloVolume, kParamD575DoubleBass }) a.add (id);
         return a;
@@ -987,25 +980,133 @@ void LowreyAudioProcessor::migrateLegacyStrings()
     for (auto* id : kParamStringVoiceIds) setPlain (id, 0.0f);
 }
 
-// The GAK25H Brass Symphonizer, its Wow Wow and the D575 Solo Symphonizer gave their place to the synthesizer
-// on 2026-12-22 (owner). A preset or project that holds them gets the synthesizer set as near that sound as
-// its faders go (an ESTIMATE, by ear and from the GAK voicing nets' corners: Flugel ~530 Hz peak, Cornet ~1.6 kHz, Krumet
-// flat, Post 3.4 kHz), and the
-// old controls are cleared, so this happens once.
+// The Orchestral Symphonizers in the synthesizer (owner, 2026-12-22): one preset as a set of faders.
+// ESTIMATES, from the manuals' descriptions of each preset (source, footage, keying) and by ear.
+namespace
+{
+struct OrchPatch
+{
+    const char* name;
+    int wave;               // 0 square, 1 saw, 2 pulse
+    float f16, f8, f4, pw;
+    double cutoffHz;        // at C5, with the patch's key tracking
+    float res, kbd, env, fa, fd, fs;
+    float aa, ad, as, ar;
+    int ftype;              // 0 low, 1 band, 2 high
+    float tremDepth, vibDepth, ens;
+    bool perc, vibOk;       // percussive (Repeat applies), vibrato allowed (the D575 holds it off for some)
+};
+//                                   name              w   16    8    4   pw    Hz     res  kbd  env   fa   fd   fs    aa    ad   as   ar  ft trem  vib  ens  perc  vib
+constexpr OrchPatch kH25Patches[17] = {
+    { "Off",               1, 0.f, 1.f, 0.f, .5f,  2000., .2f, .5f, .3f, .1f, .4f, .5f,  .05f, .4f, .8f, .3f, 0, 0.f, 0.f, 0.f, false, true },
+    { "Grand Piano",       1, 0.f, 1.f, 0.f, .5f,  2500., .1f, .6f, .3f, .0f, .5f, .2f,  .0f, .65f, .0f, .35f, 0, 0.f, 0.f, .3f, true, false },
+    { "Honky Tonk",        1, 0.f, 1.f, 0.f, .5f,  2800., .1f, .6f, .3f, .0f, .5f, .2f,  .0f, .6f, .0f, .35f, 0, 0.f, 0.f, .7f, true, false },
+    { "Harpsichord",       2, 0.f, 1.f, 0.f, .3f,  4500., .1f, .5f, .2f, .0f, .4f, .3f,  .0f, .5f, .0f, .2f, 0, 0.f, 0.f, .3f, true, false },
+    { "Clavecin",          2, 0.f, 1.f, 0.f, .2f,  3500., .2f, .5f, .2f, .0f, .35f, .2f, .0f, .45f, .0f, .2f, 0, 0.f, 0.f, .3f, true, false },
+    { "Classic Guitar",    1, 0.f, 1.f, 0.f, .5f,  1500., .1f, .6f, .3f, .0f, .45f, .2f, .0f, .6f, .0f, .3f, 0, 0.f, 0.f, .4f, true, false },
+    { "Electric Guitar",   0, 0.f, 1.f, 0.f, .5f,  1800., .3f, .5f, .3f, .0f, .5f, .3f,  .0f, .7f, .2f, .3f, 0, 0.f, 0.f, .3f, true, false },
+    { "French Horn",       1, 0.f, 1.f, 0.f, .5f,   700., .1f, .4f, .2f, .3f, .5f, .6f,  .3f, .4f, .9f, .3f, 0, .2f, 0.f, .5f, false, true },
+    { "Trombone",          1, 0.f, 1.f, 0.f, .5f,  1000., .2f, .3f, .35f, .25f, .5f, .5f, .2f, .4f, 1.f, .25f, 0, .25f, 0.f, 0.f, false, true },
+    { "Post Horn",         2, 0.f, 1.f, 0.f, .7f,  3000., .2f, .3f, .3f, .15f, .4f, .6f, .12f, .4f, 1.f, .25f, 0, .25f, 0.f, 0.f, false, true },
+    { "Trumpet",           1, 0.f, 1.f, 0.f, .5f,  1600., .2f, .3f, .4f, .15f, .4f, .5f, .15f, .4f, 1.f, .25f, 0, .25f, 0.f, 0.f, false, true },
+    { "Trumpet Mute",      1, 0.f, 1.f, 0.f, .5f,  1200., .5f, .3f, .2f, .15f, .4f, .5f, .15f, .4f, 1.f, .25f, 1, .25f, 0.f, 0.f, false, true },
+    { "Saxophone",         2, 0.f, 1.f, 0.f, .75f, 1400., .3f, .3f, .3f, .3f, .5f, .5f,  .2f, .4f, .9f, .3f, 0, .2f, .3f, 0.f, false, true },
+    { "Krumet Horn",       0, 0.f, 1.f, 0.f, .5f,  5000., .1f, .3f, .1f, .1f, .4f, .8f,  .12f, .4f, 1.f, .25f, 0, .25f, 0.f, 0.f, false, true },
+    { "Oboe",              2, 0.f, 1.f, 0.f, .3f,  2000., .35f, .3f, .2f, .2f, .4f, .6f, .15f, .4f, .95f, .25f, 1, .2f, .2f, 0.f, false, true },
+    { "Mandolin",          1, 0.f, 1.f, 0.f, .5f,  2500., .1f, .5f, .3f, .0f, .4f, .2f,  .0f, .4f, .0f, .25f, 0, 0.f, 0.f, .2f, true, false },
+    { "Banjo",             2, 0.f, 1.f, 0.f, .3f,  3500., .2f, .5f, .3f, .0f, .35f, .2f, .0f, .35f, .0f, .2f, 0, 0.f, 0.f, 0.f, true, false },
+};
+constexpr OrchPatch kD575Patches[20] = {
+    { "Off",               1, 0.f, 1.f, 0.f, .5f,  2000., .2f, .5f, .3f, .1f, .4f, .5f,  .05f, .4f, .8f, .3f, 0, 0.f, 0.f, 0.f, false, true },
+    { "Hawaiian Guitar",   1, 0.f, 1.f, 0.f, .5f,  1800., .2f, .5f, .2f, .0f, .5f, .4f,  .0f, .7f, .3f, .4f, 0, 0.f, .5f, 0.f, true, true },
+    { "Harpsichord",       1, 1.f, 0.f, 0.f, .5f,  4500., .1f, .5f, .2f, .0f, .4f, .3f,  .0f, .5f, .0f, .2f, 0, 0.f, 0.f, 0.f, true, false },
+    { "Piano",             1, 1.f, 0.f, 0.f, .5f,  2500., .1f, .6f, .3f, .0f, .5f, .2f,  .0f, .65f, .0f, .35f, 0, 0.f, 0.f, 0.f, true, false },
+    { "Clavecin",          2, 1.f, 0.f, 0.f, .25f, 3500., .2f, .5f, .2f, .0f, .35f, .2f, .0f, .45f, .0f, .2f, 0, 0.f, 0.f, 0.f, true, false },
+    { "Banjo",             1, 1.f, 0.f, 0.f, .5f,  3500., .2f, .5f, .3f, .0f, .35f, .2f, .0f, .35f, .0f, .2f, 0, 0.f, 0.f, 0.f, true, false },
+    { "Xylophone/Bells",   0, 0.f, 0.f, 1.f, .5f,  1300., .0f, 1.f, .0f, .0f, .4f, .0f,  .0f, .4f, .0f, .3f, 0, 0.f, 0.f, 0.f, true, false },
+    { "Guitar",            2, 1.f, 0.f, 0.f, .4f,  1500., .35f, .5f, .4f, .0f, .45f, .2f, .0f, .6f, .1f, .3f, 0, 0.f, 0.f, 0.f, true, true },
+    { "Mandolin",          1, 0.f, 1.f, 0.f, .5f,  2500., .1f, .5f, .3f, .0f, .4f, .2f,  .0f, .4f, .0f, .25f, 0, 0.f, 0.f, 0.f, true, true },
+    { "Harmonic 2 2/3",    0, 0.f, 0.f, 1.f, .5f,  1300., .0f, 1.f, .0f, .0f, .4f, .0f,  .0f, .55f, .0f, .35f, 0, 0.f, 0.f, 0.f, true, true },
+    { "Harmonic 4",        0, 0.f, 0.f, 1.f, .5f,  1300., .0f, 1.f, .0f, .0f, .4f, .0f,  .0f, .55f, .0f, .35f, 0, 0.f, 0.f, 0.f, true, true },
+    { "Vibes/Marimba",     0, .6f, 0.f, 1.f, .5f,  1300., .0f, 1.f, .0f, .0f, .4f, .0f,  .0f, .6f, .0f, .45f, 0, .4f, 0.f, 0.f, true, true },
+    { "Trombone",          2, 1.f, 0.f, 0.f, .6f,   900., .35f, .2f, .45f, .25f, .5f, .4f, .2f, .4f, 1.f, .25f, 0, .2f, 0.f, 0.f, false, true },
+    { "Post Horn",         2, 1.f, 0.f, 0.f, .7f,  3000., .2f, .3f, .3f, .15f, .4f, .6f, .12f, .4f, 1.f, .25f, 0, .2f, 0.f, 0.f, false, true },
+    { "Trumpet",           2, 1.f, 0.f, 0.f, .6f,  1400., .35f, .2f, .5f, .15f, .45f, .4f, .15f, .4f, 1.f, .25f, 0, .2f, 0.f, 0.f, false, true },
+    { "Clarinet",          0, 1.f, 0.f, 0.f, .5f,  2000., .1f, .3f, .1f, .1f, .4f, .8f,  .1f, .4f, 1.f, .25f, 0, 0.f, 0.f, 0.f, false, true },
+    { "Wow",               2, 1.f, 0.f, 0.f, .6f,   500., .55f, .2f, .7f, .35f, .55f, .1f, .1f, .4f, 1.f, .3f, 0, 0.f, 0.f, 0.f, false, true },
+    { "Bassoon",           2, 1.f, 0.f, 0.f, .7f,   900., .3f, .3f, .2f, .2f, .4f, .6f,  .15f, .4f, 1.f, .25f, 1, 0.f, 0.f, 0.f, false, true },
+    { "Accordion",         0, 1.f, .7f, 0.f, .5f,  3000., .1f, .3f, .0f, .1f, .4f, .8f,  .35f, .4f, 1.f, .25f, 0, 0.f, 0.f, 0.f, false, true },
+    { "French Accordion",  0, 0.f, 1.f, 0.f, .5f,  3500., .1f, .3f, .0f, .1f, .4f, .8f,  .35f, .4f, 1.f, .25f, 0, 0.f, 0.f, .5f, false, true },
+};
+} // namespace
+
+// The GAK25H Brass Symphonizer (with its Wow Wow), the D575 Solo Symphonizer and Double Bass, and the H25-4 and
+// D575 Orchestral Symphonizers gave their place to the synthesizer on 2026-12-22 (owner). A preset or project
+// that holds one of them gets the synthesizer set as near that sound as its faders go (ESTIMATES, by ear and
+// from the manuals: the GAK voicing nets' corners Flugel ~530 Hz peak, Cornet ~1.6 kHz, Krumet flat, Post
+// 3.4 kHz; the Orchestral tables above), and the old controls are cleared, so this happens once. Only the
+// model that was playing counts: the GAK25H's brass (Symphonizer model 0), the H25-4's Orchestral (1), the
+// D575's Orchestral, Solo and Double Bass (2).
 void LowreyAudioProcessor::migrateLegacyBrass()
 {
+    const int model = yup::jlimit (0, 2, (int) std::lround (getPlain (kParamSymphModel)));
     unsigned brass = 0;
     for (int i = 0; i < 4; ++i) if (on (param (kParamBrassVoiceIds[i]))) brass |= 1u << i;
-    const int solo = (int) std::lround (getPlain (kParamD575Solo));
     // the Wow Wow sounded with no preset lit too: then it was the bare keyed tone (as the flat Krumet)
-    if (brass == 0 && solo == 0 && on (param (kParamWowOn))) brass = 4u;
-    if (brass == 0 && solo == 0) return;
+    if (brass == 0 && on (param (kParamWowOn))) brass = 4u;
+    const int h25 = model == 1 ? yup::jlimit (0, 16, (int) std::lround (getPlain (kParamOrchPreset))) : 0;
+    const int d575 = model == 2 ? yup::jlimit (0, 19, (int) std::lround (getPlain (kParamD575Orch))) : 0;
+    const int solo = model == 2 ? yup::jlimit (0, 9, (int) std::lround (getPlain (kParamD575Solo))) : 0;
+    const bool bass = model == 2 && on (param (kParamD575DoubleBass));
+    if (model != 0) brass = 0;
+    const bool cancel = on (param (kParamBrassCancel));
+    auto clearOld = [this]
+    {
+        for (auto* id : kParamBrassVoiceIds) setPlain (id, 0.0f);
+        for (auto* id : { kParamWowOn, kParamWowFull, kParamBrassCancel, kParamOrchPreset, kParamOrchToLower, kParamD575Orch,
+                          kParamD575Repeat, kParamD575OrchChorus, kParamD575Solo, kParamD575DoubleBass }) setPlain (id, 0.0f);
+    };
+    if (brass == 0 && h25 == 0 && d575 == 0 && solo == 0 && ! bass) { clearOld(); return; }
     auto set = [this] (const char* id, float v) { setPlain (id, v); };
-    // the corner (Hz) to the Cutoff fader: 40 Hz * 2^(8.6 x), at C5 with Keyboard Track 0.3
+    // the corner (Hz at C5) to the Cutoff fader: 40 Hz * 2^(8.6 x)
     auto cut = [] (double hz) { return (float) std::clamp (std::log2 (hz / 40.0) / 8.6, 0.0, 1.0); };
     for (auto& f : kSynthFaders) set (f.id, f.def);
     set ("synth_kbd", 0.3f);
-    if (brass != 0)
+    set (kParamSynthCancel, cancel ? 1.0f : 0.0f);
+    if (h25 != 0 || d575 != 0)
+    {
+        const auto& q = h25 != 0 ? kH25Patches[h25] : kD575Patches[d575];
+        set (kParamSynthWave, (float) q.wave);
+        float f16 = q.f16, f8 = q.f8;
+        if (h25 != 0)
+        {
+            const int oct = yup::jlimit (0, 2, (int) std::lround (getPlain (kParamOrchOctave)));   // 0 8', 1 16', 2 both
+            f16 = oct >= 1 ? 1.0f : 0.0f; f8 = oct != 1 ? 1.0f : 0.0f;
+        }
+        set ("synth_16", f16); set ("synth_8", f8); set ("synth_4", q.f4); set ("synth_pw", q.pw);
+        set ("synth_cutoff", cut (q.cutoffHz)); set ("synth_res", q.res); set ("synth_kbd", q.kbd); set ("synth_env", q.env);
+        set ("synth_fa", q.fa); set ("synth_fd", q.fd); set ("synth_fs", q.fs); set ("synth_fr", 0.3f);
+        set ("synth_aa", q.aa); set ("synth_ad", q.ad); set ("synth_as", q.as); set ("synth_ar", q.ar);
+        set (kParamSynthFilter, (float) q.ftype);
+        set ("synth_trem_depth", q.tremDepth);
+        float ens = q.ens, vib = q.vibDepth, repeat = 0.0f;
+        if (d575 != 0)
+        {
+            // the D575's Sustain lengthens the percussion; its Vibrato (delayed) where the preset takes it;
+            // Orch. Chorus into the three channel chorus; Repeat on the percussive presets
+            if (q.perc) { set ("synth_ad", q.ad + 0.3f * (getPlain (kParamD575Sustain) - 0.5f)); set ("synth_ar", q.ar + 0.3f * (getPlain (kParamD575Sustain) - 0.5f)); }
+            if (q.vibOk) vib = std::max (vib, 0.6f * getPlain (kParamD575Vibrato));
+            if (on (param (kParamD575OrchChorus))) ens = std::max (ens, 0.5f);
+            if (q.perc && on (param (kParamD575Repeat))) repeat = 0.5f;
+        }
+        else if (q.perc && (h25 == 15 || h25 == 16) && on (param (kParamMarimbaRepeat))) repeat = 0.5f;   // the H25's Repeat on Mandolin, Banjo
+        set ("synth_vib_depth", vib); set ("synth_vib_delay", 0.3f);
+        set ("synth_ensemble", ens); set ("synth_repeat", repeat);
+        set ("synth_volume", getPlain (kParamBrassVolume));
+        set (kParamSynthMode, 0.0f);
+        set (kParamSynthManual, h25 != 0 && on (param (kParamOrchToLower)) ? 0.0f : 1.0f);
+    }
+    else if (brass != 0)
     {
         // Flugel: a peak near 530 Hz; Cornet: brighter, ~1.6 kHz; Krumet: flat (open); Post: 3.4 kHz
         static constexpr double corner[4] = { 530.0, 1600.0, 9000.0, 3400.0 };
@@ -1024,7 +1125,7 @@ void LowreyAudioProcessor::migrateLegacyBrass()
         set ("synth_volume", getPlain (kParamBrassVolume));
         set (kParamSynthMode, 0.0f); set (kParamSynthManual, 1.0f);
     }
-    else
+    else if (solo != 0)
     {
         // the D575 Solo: 1 Jazz Guitar, 2 Piano, 3 Vibes, 4 Sax, 5 Oboe, 6 Jazz Flute, 7 Clarinet, 8 Trombone, 9 Trumpet
         const bool perc = solo <= 3, reed = solo == 4 || solo == 5 || solo >= 8;
@@ -1041,9 +1142,18 @@ void LowreyAudioProcessor::migrateLegacyBrass()
         set ("synth_volume", getPlain (kParamD575SoloVolume));
         set (kParamSynthMode, 1.0f); set (kParamSynthManual, 1.0f);
     }
-    for (auto* id : kParamBrassVoiceIds) set (id, 0.0f);
-    for (auto* id : { kParamWowOn, kParamWowFull }) set (id, 0.0f);
-    set (kParamD575Solo, 0.0f);
+    else
+    {
+        // the D575's Double Bass: the pedal's 16' as a sawtooth through a gentle low-pass, into the chorus
+        set (kParamSynthWave, 1.0f);
+        set ("synth_16", 1.0f); set ("synth_8", 0.0f);
+        set ("synth_cutoff", cut (900.0)); set ("synth_kbd", 0.0f); set ("synth_res", 0.0f); set ("synth_env", 0.0f);
+        set ("synth_aa", 0.08f); set ("synth_ad", 0.4f); set ("synth_as", 1.0f); set ("synth_ar", 0.45f);
+        set ("synth_ensemble", 1.0f);
+        set ("synth_volume", getPlain (kParamStringVolume));
+        set (kParamSynthMode, 0.0f); set (kParamSynthManual, 2.0f);
+    }
+    clearOld();
 }
 
 void LowreyAudioProcessor::setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout, bool holdsDrive)

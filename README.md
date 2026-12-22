@@ -50,10 +50,11 @@ the latest release.
   half off it, free or in time with the DAW), a true **Nazard 2 2/3'**, the buzzy theatre reed
   **Kinura 8'** and the **Golden Harp** (hold a chord on the Great, press HARP, and it sweeps up the
   Swell).
-- **The Symphonizer plate**: the Orchestral Symphonizer of the Lowrey H25-4 or D575, strings played
-  from the organ's own tones (the Freeman String Symphonizer, or the H25-4/D575 Symphonic Strings), the
-  D575's Choir, and a **synthesizer** on a strip of faders (oscillator, filter, a Wow-style filter
-  envelope, volume envelope, tremolo, vibrato), plus the GAK25H's **Multi-Channel Chorus**.
+- **The Symphonizer plate**: strings played from the organ's own tones (the Freeman String
+  Symphonizer, or the H25-4/D575 Symphonic Strings), the D575's Choir, and a **synthesizer** on a strip
+  of faders (oscillator, filter, a Wow-style filter envelope, volume envelope, tremolo, repeat, vibrato;
+  on either manual or the pedals) built from the parts of the Lowrey Symphonizers, plus the GAK25H's
+  **Multi-Channel Chorus**.
 - **Glide Depth**: Half is the stock Lowrey glide, Whole the whole-tone bend Garth Hudson of The
   Band had on his Lowreys.
 - **The Lincolnwood's built-in Leslie**: the LESLIE rocker chooses between the organ's own rotating
@@ -176,10 +177,11 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **Rockers** have two or three positions: click the top, middle or bottom. The three-position
   ones are Vibrato (Off / Light / Heavy), AOC (Off / Soft / Full), Swell to Great (Off / Soft /
   Full), Pedal Sustain (Off / Medium / Long), Pedal volume (Soft / Medium / Full) and LESLIE TREM.
-- **The Symphonizer plate**, under the levers at the top: click a lit button to turn an Orchestral or
-  string voice on. Cancel Upper and Cancel Lower leave only the Symphonizer on that keyboard; Cancel
-  Preset turns the plate's voices off. The synthesizer's strip at the plate's foot sounds once its
-  VOLUME fader is up; drag a fader up or down, double-click it for its default.
+- **The Symphonizer plate**, under the levers at the top: click a lit button to turn a string or
+  Choir voice on. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
+  them off. The synthesizer's strip at the plate's foot sounds once its VOLUME fader is up; drag a
+  fader up or down, double-click it for its default. Its CANCEL switch leaves only the synthesizer on
+  its manual.
 - **The levers** (EXPRESSION, DRIVE, MASTER, REPEAT SPEED and the plate's) move with a drag or the
   mouse wheel.
 - **REPEAT SPEED** with **SYNC** on picks a note value (1/4 to 1/32) and follows the DAW's tempo.

@@ -434,12 +434,8 @@ private:
     int shownGenie = -1;
     bool genieShown() const;
     void paintGeniePlate (yup::Graphics&);
-    // Brass Symphonizer plate (GAK25H): Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn, Cancel Preset
-    Piston brassLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
-                           { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
-    Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader, chorusSpeedFader, wowAttackFader, wowDecayFader;
-    yup::Rectangle<float> brassWindows[3];   // the black windows cut in the brass plate
-    Painter brassGlow;
+    // the Golden Harp's speed and the Multi-Channel Chorus's speed, on the Choir's row of the plate
+    Fader harpSpeedFader, chorusSpeedFader;
     Painter tabShadows;
     // String Symphonizer row of the plate (above the brass row, as on the Lowrey "Brass and String
     // Symphonizer"), with the Freeman's own controls (2026-12-22): Cancel (the organ on the strings'
@@ -457,37 +453,14 @@ private:
     Painter choirGlow, choirVowels;
     yup::Rectangle<float> choirBand;
     int choirVowelShown = -1;
-    // the plate's H25-4 face (Symphonizer model H25-4, owner 2026-12-22): Cancel Upper, the 16 Orchestral
-    // presets, the octave coupler (8', 16': both lit = 8'+16'), Orchestral to Lower; the strings' row
-    // keeps its six buttons (Cancel Lower and the five Symphonic Strings)
-#define SSO25_LAMP { "", Piston::Black }
-    Piston orchLamps[20] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP,
-                           SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
-#undef SSO25_LAMP
-    Painter orchGlow;
-    // the plate's D575 face (owner, 2026-12-22): the Orchestral row's 22 lamps (Cancel Upper, 19 presets,
-    // Repeat, Orch. Chorus), and a fourth row for the Solo Symphonizer (9 presets, Double Bass, its levers)
-#define SSO25_LAMP { "", Piston::Black }
-    Piston d575Lamps[22] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP,
-                           SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
-    Piston soloLamps[10] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
-#undef SSO25_LAMP
-    Fader d575SustainFader, d575VibratoFader, soloTuningFader, soloTremSpeedFader, soloTremDepthFader, soloVolumeFader;
     // the Symphonizer synthesizer's strip (owner, 2026-12-22): its faders and four small switches
     Fader synthFaders[lowrey::kNumSynthFaders];
-    ModelSwitch synthWaveSw, synthFilterSw, synthModeSw, synthManualSw;
+    ModelSwitch synthWaveSw, synthFilterSw, synthModeSw, synthManualSw, synthCancelSw;
     yup::Rectangle<float> synthBand;
     float synthGroupX[8] {};   // where each of the seven groups starts, and the strip's end
-    Painter d575Glow, soloGlow;
-    yup::Rectangle<float> soloBand;
-    ModelSwitch modelSwitch;
-    int plateFace = -1;                         // the face laid out: 0 GAK25H, 1 H25-4, 2 D575
     int stringFace = -1;                        // the strings' face laid out: 0 Freeman, 1 Symphonic Strings
     ModelSwitch stringsSwitch;                  // the strings' own model (owner, 2026-12-22)
     bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman
-    int symphModel() const;                     // 0 GAK25H, 1 H25-4, 2 D575
-    bool h25Model() const;                      // H25-4 or D575: the Symphonic Strings' face
-    bool d575Model() const;
     bool symphShown() const;
     void hidePlate();
     int shownPlate = -1;                      // the Symphonizer model parameter

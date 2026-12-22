@@ -22,9 +22,20 @@ namespace lowrey
 //   filter env- attack, decay, sustain, release: the Wow Wow (GAK) and the D575 VCF envelope are this
 //   amp env   - attack, decay, sustain, release: the GAK keyer (attack, hold, release) and the H25/D575
 //               percussion (sustain 0, short decay)
-//   modulation- tremolo (the GAK brass tremolo: amplitude), and a delayed vibrato (the D575 Solo's)
+//   modulation- tremolo (the GAK and H25 brass tremolo: amplitude), and a delayed vibrato (the D575 Solo's
+//               and Orchestral's: held off at the keydown)
+//   repeat    - (the Orchestral Symphonizers', 2026-12-22) the held notes struck again and again, as the
+//               D575's repeat oscillator retriggers its percussion keyers (Mandolin, Banjo, Xylophone): each
+//               tick starts the volume and filter envelopes over from a fifth of where they are
 //   mode      - polyphonic (8 voices, the newest key takes the quietest voice) or Solo (the highest key,
-//               as the D575 Solo Symphonizer); upper or lower manual
+//               as the D575 Solo Symphonizer); the lower or upper manual (the H25's Orchestral to Lower),
+//               or the pedals (the lowest pedal key, as the D575's Double Bass)
+//   cancel    - (in Symphonizers.h) the organ's own voices on the synthesizer's manual silenced, as the
+//               Orchestral's Cancel Upper
+// The H25-4 and D575 Orchestral Symphonizers (owner, 2026-12-22: "o orchestral implementa tbm no
+// sintetizador") went into it the same way: their 8'/16' coupler is the footage faders, their percussion
+// keyers (sustain 0, the decay from the snub and Sustain controls) and brass keyers (slow attack) are the
+// volume envelope, the D575 VCF and its envelope are the filter, Orchestral to Lower is the manual switch.
 // Its output goes where the brass went (before the expression shoe), with a share to the Ensemble.
 // Volume at zero and no voice sounding: it does not run, so the organ is bit-identical without it.
 class SynthSymphonizer
@@ -45,7 +56,9 @@ public:
         float aA = 0.05f, aD = 0.4f, aS = 0.8f, aR = 0.3f;
         float tremSpeed = 0.5f, tremDepth = 0.0f, vibDelay = 0.4f, vibDepth = 0.0f;
         float volume = 0.0f, ensemble = 0.0f;
-        bool solo = false, upper = true;
+        float repeat = 0.0f;              // 0 off, else the repeat speed
+        bool solo = false;
+        int manual = 1;                   // 0 lower, 1 upper, 2 pedals
         float tuneCents = 0.0f;
     };
 
@@ -60,7 +73,7 @@ public:
     {
         for (auto& v : voice) v = Voice {};
         std::memset (wasHeld, 0, sizeof (wasHeld));
-        trPh = vibPh = pwmPh = 0.0; vol = 0.0; ens = 0.0; counter = 0; live = false; soloKey = -1;
+        trPh = vibPh = pwmPh = repPh = 0.0; vol = 0.0; ens = 0.0; counter = 0; live = false; soloKey = -1;
     }
 
     void set (const Params& np) noexcept
@@ -76,14 +89,27 @@ public:
     // runs while the volume is up or a voice still sounds
     bool active() const noexcept { return volTarget > 0.0 || live; }
 
-    // the main output (to the brass line) and the Ensemble share
-    void process (const bool* upperHeld, const bool* lowerHeld, float& main, float& toEnsemble) noexcept
+    // the main output (to the brass line) and the Ensemble share; pedal: the lowest held pedal key (key 0
+    // = C of the pedal's 8', the manuals' key 0), -1 none
+    void process (const bool* upperHeld, const bool* lowerHeld, int pedal, float& main, float& toEnsemble) noexcept
     {
         main = toEnsemble = 0.0f;
-        const bool* held = p.upper ? upperHeld : lowerHeld;
         vol += (volTarget - vol) * cSmooth;
         ens += (ensTarget - ens) * cSmooth;
-        keys (held);
+        if (p.manual == 2) mono (pedal < kNumKeys ? pedal : kNumKeys - 1);
+        else keys (p.manual == 1 ? upperHeld : lowerHeld);
+        // Repeat: the held notes struck again at each tick (3 .. 16 Hz)
+        if (p.repeat > 0.0f)
+        {
+            repPh += 3.0 * std::pow (16.0 / 3.0, (double) p.repeat) / sr;
+            if (repPh >= 1.0)
+            {
+                repPh -= 1.0;
+                for (auto& v : voice)
+                    if (v.key >= 0 && v.gate) { v.aStage = v.fStage = 0; v.aEnv *= 0.2; v.fEnv *= 0.2; }
+            }
+        }
+        else repPh = 0.0;
 
         // the shared oscillators: tremolo, vibrato, pulse-width sweep
         const double trHz = 2.0 + 7.0 * (double) p.tremSpeed;      // 2 .. 9 Hz
@@ -160,16 +186,7 @@ private:
             int top = -1;
             for (int k = 0; k < kNumKeys; ++k) if (held[k]) top = k;
             for (int k = 0; k < kNumKeys; ++k) wasHeld[k] = held[k];
-            auto& v = voice[0];
-            for (int i = 1; i < kVoices; ++i) voice[i].gate = false;
-            if (top >= 0 && top != soloKey)
-            {
-                const bool legato = soloKey >= 0;
-                v.key = top; v.gate = true; v.t = legato ? v.t : 0.0; v.fresh = true;
-                if (! legato) { v.aStage = 0; v.fStage = 0; }
-            }
-            else if (top < 0 && v.key >= 0) v.gate = false;
-            soloKey = top;
+            mono (top);
             return;
         }
         soloKey = -1;
@@ -180,6 +197,20 @@ private:
             if (held[k]) noteOn (k); else noteOff (k);
         }
         for (auto& v : voice) if (v.key >= 0 && v.gate && ! held[v.key]) v.gate = false;
+    }
+    // one note: the given key (-1 none) on voice 0, legato from one key to the next
+    void mono (int top) noexcept
+    {
+        auto& v = voice[0];
+        for (int i = 1; i < kVoices; ++i) voice[i].gate = false;
+        if (top >= 0 && top != soloKey)
+        {
+            const bool legato = soloKey >= 0;
+            v.key = top; v.gate = true; v.t = legato ? v.t : 0.0; v.fresh = true;
+            if (! legato) { v.aStage = 0; v.fStage = 0; }
+        }
+        else if (top < 0 && v.key >= 0) v.gate = false;
+        soloKey = top;
     }
     void noteOn (int k) noexcept
     {
@@ -276,7 +307,7 @@ private:
 
     Params p;
     double sr = 48000.0, cSmooth = 0.001, vol = 0.0, volTarget = 0.0, ens = 0.0, ensTarget = 0.0;
-    double trPh = 0.0, vibPh = 0.0, pwmPh = 0.0, rA = 0.01, rD = 0.001, rR = 0.001, fA = 0.01, fD = 0.001, fR = 0.001;
+    double trPh = 0.0, vibPh = 0.0, pwmPh = 0.0, repPh = 0.0, rA = 0.01, rD = 0.001, rR = 0.001, fA = 0.01, fD = 0.001, fR = 0.001;
     Voice voice[kVoices];
     bool wasHeld[kNumKeys] {}, live = false;
     int soloKey = -1;

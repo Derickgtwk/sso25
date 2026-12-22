@@ -23,7 +23,7 @@ constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, c
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
-constexpr float plateH = 220; // the Symphonizer plate under it (strings row 68, brass row 84, the D575 Choir's row 68)
+constexpr float plateH = 152; // the Symphonizer plate under it (the strings' row 68, the Choir's row 84; the synthesizer's strip below)
 constexpr float kStringRowH = 68;
 constexpr float kSynthRowH = 104;   // the synthesizer's fader strip at the plate's foot (owner, 2026-12-22)
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
@@ -1939,29 +1939,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         surface.addChildComponent (genieGlow);
     }
 
-    // Brass Symphonizer plate (GAK25H panel): Cancel Upper, the four presets, Cancel Preset. A preset
-    // pressed alone replaces the lit ones (the latching cancel trigger, Q134/Q135); presets pressed
-    // together stay lit together (Tuba = Flugel + Cornet, Saxophone = Flugel + Krumet, Trumpet =
-    // Cornet + Post): here Shift-click (or Cmd-click) adds one to the lit ones.
     {
-        static const yup::Color colours[6] = { yup::Color (0xfff3ee8a), yup::Color (0xff2f63b8), yup::Color (0xffb0202c),
-                                               yup::Color (0xff22a35a), yup::Color (0xfff2c418), yup::Color (0xfff1efe6) };
-        // the light of the lit buttons spilling onto the black round them
-        brassGlow.fn = [this] (yup::Graphics& g)
-        {
-            const auto off = brassGlow.getBounds().getTopLeft();
-            for (auto& b : brassLamps)
-                if (b.isLatched && b.isLatched())
-                {
-                    const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
-                    const auto c = bb.getCenter();
-                    g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
-                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
-                                                                yup::ColorGradient::Radial));
-                    g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
-                }
-        };
-        surface.addAndMakeVisible (brassGlow);
         // the stop tabs' shadows on the metal, behind every tab (they follow each tablet as it moves)
         tabShadows.fn = [this] (yup::Graphics& g) { for (auto& t : tabs) t->paintShadow (g); };
         surface.addAndMakeVisible (tabShadows);
@@ -1982,40 +1960,6 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                 }
         };
         surface.addAndMakeVisible (strGlow);
-        for (int i = 0; i < 6; ++i)
-        {
-            auto& b = brassLamps[i];
-            b.lamp = true;
-            b.lampColor = colours[i];
-            surface.addAndMakeVisible (b);
-        }
-        auto lampsRepaint = [this] { for (auto& o : brassLamps) o.repaint(); brassGlow.repaint(); timerCallback(); };
-        brassLamps[0].isLatched = [this] { return proc.getPlain (kParamBrassCancel) >= 0.5f; };
-        brassLamps[0].onPress   = [this, lampsRepaint] { proc.setPlain (kParamBrassCancel, proc.getPlain (kParamBrassCancel) >= 0.5f ? 0.0f : 1.0f); lampsRepaint(); };
-        brassLamps[0].onMenu    = [this] { showParamMenu (kParamBrassCancel, brassLamps[0]); };
-        brassLamps[0].onHover   = hoverFor (brassLamps[0], "Cancel Upper: while a brass preset is lit, the Swell's own voices are silenced and only the brass plays. Right-click: MIDI Learn.");
-        for (int v = 0; v < 4; ++v)
-        {
-            auto& b = brassLamps[v + 1];
-            const char* id = kParamBrassVoiceIds[v];
-            b.isLatched = [this, id] { return proc.getPlain (id) >= 0.5f; };
-            b.onPress   = [this, v, lampsRepaint]
-            {
-                const bool add = brassLamps[v + 1].additive;
-                for (int o = 0; o < 4; ++o)
-                {
-                    if (o == v) proc.setPlain (kParamBrassVoiceIds[o], add && proc.getPlain (kParamBrassVoiceIds[o]) >= 0.5f ? 0.0f : 1.0f);
-                    else if (! add) proc.setPlain (kParamBrassVoiceIds[o], 0.0f);
-                }
-                lampsRepaint();
-            };
-            b.onMenu    = [this, id, &b] { showParamMenu (id, b); };
-            b.onHover   = hoverFor (b, yup::String ("Brass Symphonizer: ") + kBrassVoiceNames[v + 1] + " on the Swell keys. "
-                                       "Shift-click another preset to light both (Tuba = Flugel + Cornet, Saxophone = Flugel + Krumet, "
-                                       "Trumpet = Cornet + Post). Right-click: MIDI Learn.");
-        }
-        brassLamps[5].onPress = [this, lampsRepaint] { for (auto* id : kParamBrassVoiceIds) proc.setPlain (id, 0.0f); lampsRepaint(); };
-        brassLamps[5].onHover = hoverFor (brassLamps[5], "Cancel Preset: puts out every brass preset.");
     }
     // String Symphonizer row (the Lowrey "Brass and String Symphonizer" panel, owner's photo): each
     // button latches on its own; Cancel Preset puts out the three strings. With the H25-4 model the same
@@ -2058,93 +2002,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             b.onHover   = [this, i, &b] (bool on) { hoverChanged (&b, symStrings() ? h25Tips[i] : tips[i], on); };
         }
     }
-    // the plate's H25-4 face: Cancel Upper, the 16 Orchestral presets (one at a time: pressing the lit one
-    // puts it out), the octave coupler 8' / 16' (both lit = 8'+16', one always lit) and Orchestral to Lower
     {
-        orchGlow.fn = [this] (yup::Graphics& g)
-        {
-            const auto off = orchGlow.getBounds().getTopLeft();
-            for (auto& b : orchLamps)
-                if (b.isVisible() && b.isLatched && b.isLatched())
-                {
-                    const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
-                    const auto c = bb.getCenter();
-                    g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
-                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
-                                                                yup::ColorGradient::Radial));
-                    g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
-                }
-        };
-        surface.addChildComponent (orchGlow);
-        auto orchRepaint = [this] { for (auto& o : orchLamps) o.repaint(); orchGlow.repaint(); timerCallback(); };
-        const yup::Color ivory (0xfff1efe6), amber (0xfff2c418), red (0xffb0202c), blue (0xff2f63b8), green (0xff22a35a);
-        for (int i = 0; i < 20; ++i)
-        {
-            auto& b = orchLamps[i];
-            b.lamp = true;
-            b.lampColor = i == 0 || i == 19 ? ivory
-                        : i >= 17 ? green
-                        : i <= 4 ? ivory
-                        : (i <= 6 || i >= 15) ? amber
-                        : i <= 11 ? red : blue;
-            surface.addChildComponent (b);
-        }
-        orchLamps[0].isLatched = [this] { return proc.getPlain (kParamBrassCancel) >= 0.5f; };
-        orchLamps[0].onPress   = [this, orchRepaint] { proc.setPlain (kParamBrassCancel, proc.getPlain (kParamBrassCancel) >= 0.5f ? 0.0f : 1.0f); orchRepaint(); };
-        orchLamps[0].onMenu    = [this] { showParamMenu (kParamBrassCancel, orchLamps[0]); };
-        orchLamps[0].onHover   = hoverFor (orchLamps[0], "Cancel Upper: while an Orchestral preset is lit, the Swell's own voices are silenced and only the Orchestral Symphonizer plays. Right-click: MIDI Learn.");
-        for (int p = 1; p <= 16; ++p)
-        {
-            auto& b = orchLamps[p];
-            b.isLatched = [this, p] { return (int) std::lround (proc.getPlain (kParamOrchPreset)) == p; };
-            b.onPress   = [this, p, orchRepaint]
-            {
-                const bool lit = (int) std::lround (proc.getPlain (kParamOrchPreset)) == p;
-                proc.setPlain (kParamOrchPreset, lit ? 0.0f : (float) p);
-                orchRepaint();
-            };
-            b.onMenu    = [this, &b] { showParamMenu (kParamOrchPreset, b); };
-            b.onHover   = hoverFor (b, yup::String ("Orchestral Symphonizer (H25-4): ") + kOrchPresetNames[p]
-                                       + ". One preset at a time; press it again to put it out. Right-click: MIDI Learn.");
-        }
-        // the octave coupler: 0 8', 1 16', 2 8'+16'
-        auto octave = [this] { return (int) std::lround (proc.getPlain (kParamOrchOctave)); };
-        orchLamps[17].isLatched = [octave] { return octave() != 1; };
-        orchLamps[18].isLatched = [octave] { return octave() != 0; };
-        orchLamps[17].onPress = [this, octave, orchRepaint]
-        {
-            const int o = octave();   // 8' toggles, unless it is the only one lit
-            proc.setPlain (kParamOrchOctave, o == 2 ? 1.0f : o == 1 ? 2.0f : 0.0f);
-            orchRepaint();
-        };
-        orchLamps[18].onPress = [this, octave, orchRepaint]
-        {
-            const int o = octave();
-            proc.setPlain (kParamOrchOctave, o == 2 ? 0.0f : o == 0 ? 2.0f : 1.0f);
-            orchRepaint();
-        };
-        for (int i : { 17, 18 })
-        {
-            orchLamps[i].onMenu  = [this, i] { showParamMenu (kParamOrchOctave, orchLamps[i]); };
-            orchLamps[i].onHover = hoverFor (orchLamps[i], "Orchestral octave coupler (H25-4): 8', 16', or both lit for 8' + 16'. Right-click: MIDI Learn.");
-        }
-        orchLamps[19].isLatched = [this] { return proc.getPlain (kParamOrchToLower) >= 0.5f; };
-        orchLamps[19].onPress   = [this, orchRepaint] { proc.setPlain (kParamOrchToLower, proc.getPlain (kParamOrchToLower) >= 0.5f ? 0.0f : 1.0f); orchRepaint(); };
-        orchLamps[19].onMenu    = [this] { showParamMenu (kParamOrchToLower, orchLamps[19]); };
-        orchLamps[19].onHover   = hoverFor (orchLamps[19], "Orchestral to Lower (H25-4): the Orchestral Symphonizer plays on the Great (lower) keys. Right-click: MIDI Learn.");
-
-        // the Orchestral model (the GAK25H's Brass Symphonizer gave its place to the synthesizer, 2026-12-22;
-        // its old value 0 plays as the H25-4)
-        modelSwitch.count = 2;
-        modelSwitch.names[0] = "H25-4";
-        modelSwitch.names[1] = "D575";
-        modelSwitch.get = [this] { return d575Model() ? 1 : 0; };
-        modelSwitch.set = [this] (int m) { proc.setPlain (kParamSymphModel, m == 1 ? 2.0f : 1.0f); timerCallback(); };
-        modelSwitch.onMenu = [this] { showParamMenu (kParamSymphModel, modelSwitch); };
-        modelSwitch.onHover = hoverFor (modelSwitch, "Orchestral Symphonizer model: the Lowrey H25-4's (16 presets, octave switch) or the Lowrey "
-                                                     "D575's (19 presets, Repeat, Orch. Chorus, Double Bass). Right-click: MIDI Learn.");
-        surface.addAndMakeVisible (modelSwitch);
-
         // the strings' own model (owner, 2026-12-22): the Freeman, or the H25-4's and D575's Symphonic Strings
         stringsSwitch.count = 2;
         stringsSwitch.names[0] = "FREEMAN";
@@ -2192,8 +2050,10 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                      "Filter: low pass, band pass or high pass. Right-click: MIDI Learn.");
         synthSwitch (synthModeSw, kParamSynthMode, { "POLY", "SOLO" },
                      "Poly: up to eight keys at once. Solo: only the highest key, as the D575 Solo Symphonizer. Right-click: MIDI Learn.");
-        synthSwitch (synthManualSw, kParamSynthManual, { "LOWER", "UPPER" },
-                     "The manual the synthesizer plays. Right-click: MIDI Learn.");
+        synthSwitch (synthManualSw, kParamSynthManual, { "LOWER", "UPPER", "PEDALS" },
+                     "Where the synthesizer plays: the lower or upper manual (the Orchestral's To Lower), or the pedals, the lowest pedal key (as the D575's Double Bass). Right-click: MIDI Learn.");
+        synthSwitch (synthCancelSw, kParamSynthCancel, { "ORGAN", "CANCEL" },
+                     "Cancel: while the synthesizer sounds, the organ's own voices on its manual are silenced and only the synthesizer plays (the Orchestral's Cancel Upper). Right-click: MIDI Learn.");
     }
 
 
@@ -2225,20 +2085,10 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     lever (masterFader, "MASTER", "LOW", "HIGH");
     setupFader (expressionFader, kParamExpression, "Expression (swell shoe). Also MIDI CC 11. Double-click: back to full. Right-click: MIDI Learn.");
     setupFader (masterFader, kParamMaster, "Master volume. Double-click: back to the default. Right-click: MIDI Learn.");
-    // the Brass Symphonizer plate's levers (GAK25H panel)
+    // the plate's two levers that are not the Symphonizers' own
     lever (harpSpeedFader, "GOLDEN HARP SPEED", "SLOW", "FAST");
-    lever (tremSpeedFader, "TREMOLO SPEED", "SLOW", "FAST");
-    lever (tremDepthFader, "TREMOLO INTENSITY", "OFF", "FULL");
-    lever (brassVolumeFader, "ORCH. VOLUME", "LOW", "HIGH");
     setupFader (harpSpeedFader, kParamHarpSpeed, "Golden Harp speed: how fast the HARP footswitch sweeps the chord held on the Great up the Swell. Right-click: MIDI Learn.");
-    setupFader (tremSpeedFader, kParamBrassSpeed, "Brass tremolo speed. Right-click: MIDI Learn.");
-    setupFader (tremDepthFader, kParamBrassDepth, "Brass tremolo intensity (Off: none). Right-click: MIDI Learn.");
-    setupFader (brassVolumeFader, kParamBrassVolume, "Orchestral Symphonizer volume. Right-click: MIDI Learn.");
     lever (chorusSpeedFader, "CHORUS SPEED", "SLOW", "FAST");
-    lever (wowAttackFader, "WOW ATTACK", "MIN", "MAX");
-    lever (wowDecayFader, "WOW DECAY", "MIN", "MAX");
-    setupFader (wowAttackFader, kParamWowAttack, "Wow Wow attack: how slowly the filter opens after the first key. Right-click: MIDI Learn.");
-    setupFader (wowDecayFader, kParamWowDecay, "Wow Wow decay: how slowly it closes again. Right-click: MIDI Learn.");
     // the String Symphonizer row's levers (the Freeman's own controls)
     lever (strBassFader, "BASS", "MIN", "MAX");
     lever (strTrebleFader, "TREBLE", "MIN", "MAX");
@@ -2270,18 +2120,6 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     {
         lever (choirVolumeFader, "CHOIR VOLUME", "LOW", "HIGH");
         setupFader (choirVolumeFader, kParamChoirVolume, "Choir volume (Lowrey D575 Cotillion). Right-click: MIDI Learn.");
-        lever (d575SustainFader, "ORCH. SUSTAIN", "SHORT", "LONG");
-        lever (d575VibratoFader, "ORCH. VIBRATO", "OFF", "FULL");
-        lever (soloTuningFader, "SOLO TUNING", "-50", "+50");
-        lever (soloTremSpeedFader, "TREMOLO SPEED", "SLOW", "FAST");
-        lever (soloTremDepthFader, "TREMOLO DEPTH", "OFF", "FULL");
-        lever (soloVolumeFader, "SOLO VOLUME", "LOW", "HIGH");
-        setupFader (d575SustainFader, kParamD575Sustain, "Orchestral sustain (D575): how long the plucked and struck presets ring. Right-click: MIDI Learn.");
-        setupFader (d575VibratoFader, kParamD575Vibrato, "Orchestral vibrato (D575): the delayed vibrato of the Orchestral presets. Right-click: MIDI Learn.");
-        setupFader (soloTuningFader, kParamD575SoloTuning, "Solo Tuning (D575): the Solo Symphonizer's own oscillator, up to half a semitone either way. Double-click: in tune. Right-click: MIDI Learn.");
-        setupFader (soloTremSpeedFader, kParamD575SoloTremSpeed, "Solo tremolo speed (D575). Right-click: MIDI Learn.");
-        setupFader (soloTremDepthFader, kParamD575SoloTremDepth, "Solo tremolo depth (D575): it starts a moment after the key. Right-click: MIDI Learn.");
-        setupFader (soloVolumeFader, kParamD575SoloVolume, "Solo Symphonizer volume (D575). Right-click: MIDI Learn.");
         lever (genieTempoFader, "TEMPO", "40", "240");
         lever (genieVolumeFader, "GENIE VOLUME", "LOW", "HIGH");
         lever (genieBassVolumeFader, "BASS VOLUME", "LOW", "HIGH");
@@ -2341,94 +2179,6 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             }
         };
         surface.addAndMakeVisible (choirVowels);
-    }
-    // the plate's D575 face (owner, 2026-12-22): Cancel Upper, the 19 Orchestral presets (one at a time),
-    // Repeat and Orch. Chorus; the Solo Symphonizer's row: its 9 presets (one at a time), Double Bass,
-    // and the levers
-    {
-        auto glowFor = [] (Painter& glow, Piston* lamps, int n)
-        {
-            glow.fn = [&glow, lamps, n] (yup::Graphics& g)
-            {
-                const auto off = glow.getBounds().getTopLeft();
-                for (int i = 0; i < n; ++i)
-                {
-                    auto& b = lamps[i];
-                    if (! b.isVisible() || ! b.isLatched || ! b.isLatched()) continue;
-                    const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
-                    const auto c = bb.getCenter();
-                    g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
-                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
-                                                                yup::ColorGradient::Radial));
-                    g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
-                }
-            };
-        };
-        glowFor (d575Glow, d575Lamps, 22);
-        glowFor (soloGlow, soloLamps, 10);
-        surface.addChildComponent (d575Glow);
-        surface.addChildComponent (soloGlow);
-        const yup::Color ivory (0xfff1efe6), amber (0xfff2c418), red (0xffb0202c), blue (0xff2f63b8), green (0xff22a35a);
-        auto d575Repaint = [this] { for (auto& o : d575Lamps) o.repaint(); d575Glow.repaint(); timerCallback(); };
-        auto soloRepaint = [this] { for (auto& o : soloLamps) o.repaint(); soloGlow.repaint(); timerCallback(); };
-        for (int i = 0; i < 22; ++i)
-        {
-            auto& b = d575Lamps[i];
-            b.lamp = true;
-            b.lampColor = i == 0 ? ivory : i >= 20 ? green : i <= 6 ? ivory : i <= 11 ? amber : i <= 14 ? red : i <= 17 ? blue : amber;
-            surface.addChildComponent (b);
-        }
-        d575Lamps[0].isLatched = [this] { return proc.getPlain (kParamBrassCancel) >= 0.5f; };
-        d575Lamps[0].onPress   = [this, d575Repaint] { proc.setPlain (kParamBrassCancel, proc.getPlain (kParamBrassCancel) >= 0.5f ? 0.0f : 1.0f); d575Repaint(); };
-        d575Lamps[0].onMenu    = [this] { showParamMenu (kParamBrassCancel, d575Lamps[0]); };
-        d575Lamps[0].onHover   = hoverFor (d575Lamps[0], "Cancel Upper: while an Orchestral preset is lit, the Swell's own voices are silenced. Right-click: MIDI Learn.");
-        for (int p = 1; p <= 19; ++p)
-        {
-            auto& b = d575Lamps[p];
-            b.isLatched = [this, p] { return (int) std::lround (proc.getPlain (kParamD575Orch)) == p; };
-            b.onPress   = [this, p, d575Repaint]
-            {
-                const bool lit = (int) std::lround (proc.getPlain (kParamD575Orch)) == p;
-                proc.setPlain (kParamD575Orch, lit ? 0.0f : (float) p);
-                d575Repaint();
-            };
-            b.onMenu    = [this, &b] { showParamMenu (kParamD575Orch, b); };
-            b.onHover   = hoverFor (b, yup::String ("Orchestral Symphonizer (D575): ") + kD575OrchNames[p]
-                                       + ". One preset at a time; press it again to put it out. Right-click: MIDI Learn.");
-        }
-        auto toggle = [this] (Piston& b, const char* id, std::function<void()> again, const yup::String& tip, auto& hoverForRef)
-        {
-            b.isLatched = [this, id] { return proc.getPlain (id) >= 0.5f; };
-            b.onPress   = [this, id, again] { proc.setPlain (id, proc.getPlain (id) >= 0.5f ? 0.0f : 1.0f); again(); };
-            b.onMenu    = [this, id, &b] { showParamMenu (id, b); };
-            b.onHover   = hoverForRef (b, tip);
-        };
-        toggle (d575Lamps[20], kParamD575Repeat, d575Repaint, "Repeat (D575): the plucked and struck presets repeat with the organ's Repeat Speed; Xylophone, Mandolin and Vibes alternate. Right-click: MIDI Learn.", hoverFor);
-        toggle (d575Lamps[21], kParamD575OrchChorus, d575Repaint, "Orch. Chorus (D575): the Orchestral Symphonizer also through the Ensemble's chorus speakers. Right-click: MIDI Learn.", hoverFor);
-        for (int i = 0; i < 10; ++i)
-        {
-            auto& b = soloLamps[i];
-            b.lamp = true;
-            b.lampColor = i <= 2 ? ivory : i <= 3 ? blue : i == 4 ? blue : i == 5 ? amber : i == 6 ? blue : i <= 8 ? red : green;
-            surface.addChildComponent (b);
-        }
-        static const int soloOrder[9] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
-        for (int k = 0; k < 9; ++k)
-        {
-            const int p = soloOrder[k];
-            auto& b = soloLamps[k];
-            b.isLatched = [this, p] { return (int) std::lround (proc.getPlain (kParamD575Solo)) == p; };
-            b.onPress   = [this, p, soloRepaint]
-            {
-                const bool lit = (int) std::lround (proc.getPlain (kParamD575Solo)) == p;
-                proc.setPlain (kParamD575Solo, lit ? 0.0f : (float) p);
-                soloRepaint();
-            };
-            b.onMenu    = [this, &b] { showParamMenu (kParamD575Solo, b); };
-            b.onHover   = hoverFor (b, yup::String ("Solo Symphonizer (D575): ") + kD575SoloNames[p]
-                                       + ". One voice, the highest Swell key. One preset at a time; press it again to put it out. Right-click: MIDI Learn.");
-        }
-        toggle (soloLamps[9], kParamD575DoubleBass, soloRepaint, "Double Bass (D575): a plucked string bass on the pedals, through the Ensemble. String Volume sets its level. Right-click: MIDI Learn.", hoverFor);
     }
     setupFader (chorusSpeedFader, kParamChorusSpeed, "Multi-Channel Chorus speed (the Chorus rocker by AOC switches it on). Middle: the GAK's own. Double-click: back to it. Right-click: MIDI Learn.");
     setupFader (driveFader, kParamDrive, "Drive: the tube amplification, before the Leslie (off while the Leslie rocker is on LINE). From the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
@@ -2681,12 +2431,12 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
         if (genieVolumeFader.getBounds().contains (p)) return ptr (kParamGenieVolume);
         if (genieBassVolumeFader.getBounds().contains (p)) return ptr (kParamGenieBassVolume);
     }
-    if (modelSwitch.getBounds().contains (p)) return ptr (kParamSymphModel);
     for (int i = 0; i < kNumSynthFaders; ++i) if (synthFaders[i].isVisible() && synthFaders[i].getBounds().contains (p)) return ptr (kSynthFaders[i].id);
     if (synthWaveSw.isVisible() && synthWaveSw.getBounds().contains (p)) return ptr (kParamSynthWave);
     if (synthFilterSw.isVisible() && synthFilterSw.getBounds().contains (p)) return ptr (kParamSynthFilter);
     if (synthModeSw.isVisible() && synthModeSw.getBounds().contains (p)) return ptr (kParamSynthMode);
     if (synthManualSw.isVisible() && synthManualSw.getBounds().contains (p)) return ptr (kParamSynthManual);
+    if (synthCancelSw.isVisible() && synthCancelSw.getBounds().contains (p)) return ptr (kParamSynthCancel);
     if (stringsSwitch.getBounds().contains (p)) return ptr (kParamStringsModel);
     if (symStrings())
     {
@@ -2696,27 +2446,7 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     }
     for (int i = 0; i < 3; ++i) if (choirLamps[i].isVisible() && choirLamps[i].getBounds().contains (p)) return ptr (kParamChoirIds[i]);
     if (choirVolumeFader.isVisible() && choirVolumeFader.getBounds().contains (p)) return ptr (kParamChoirVolume);
-    if (d575Model())
-    {
-        for (int i = 0; i < 22; ++i)
-            if (d575Lamps[i].getBounds().contains (p))
-                return ptr (i == 0 ? kParamBrassCancel : i <= 19 ? kParamD575Orch : i == 20 ? kParamD575Repeat : kParamD575OrchChorus);
-        if (soloLamps[9].getBounds().contains (p)) return ptr (kParamD575DoubleBass);
-        const std::pair<const Fader*, const char*> fs[6] { { &d575SustainFader, kParamD575Sustain }, { &d575VibratoFader, kParamD575Vibrato },
-                                                     { &soloTuningFader, kParamD575SoloTuning }, { &soloTremSpeedFader, kParamD575SoloTremSpeed },
-                                                     { &soloTremDepthFader, kParamD575SoloTremDepth }, { &soloVolumeFader, kParamD575SoloVolume } };
-        for (auto& f : fs) if (f.first->isVisible() && f.first->getBounds().contains (p)) return ptr (f.second);
-    }
-    if (h25Model())
-    {
-        for (int i = 0; i < 20; ++i)
-            if (! d575Model() && orchLamps[i].getBounds().contains (p))
-            if (orchLamps[i].getBounds().contains (p))
-                return ptr (i == 0 ? kParamBrassCancel : i <= 16 ? kParamOrchPreset : i <= 18 ? kParamOrchOctave : kParamOrchToLower);
-        if (brassVolumeFader.getBounds().contains (p)) return ptr (kParamBrassVolume);
-    }
     if (harpSpeedFader.getBounds().contains (p)) return ptr (kParamHarpSpeed);
-    if (brassVolumeFader.getBounds().contains (p)) return ptr (kParamBrassVolume);
     if (chorusSpeedFader.getBounds().contains (p)) return ptr (kParamChorusSpeed);
     {
         static const char* ids[5] = { kParamStringCancel, kParamStringLow, kParamStringHigh, kParamStringChorus, kParamStringTouchVib };
@@ -3517,8 +3247,7 @@ void LowreyAudioProcessorEditor::layout()
     const float panelW = inner + 2 * panelPadX;
     // the Symphonizer plate leaves the panel when the section is off (owner, 2026-12-22)
     const bool plateShown = symphShown();
-    // the D575 face adds the Solo Symphonizer's row: the plate, and the window, grow by it
-    const float pH = plateShown ? plateH + kSynthRowH + (d575Model() ? kStringRowH : 0.0f) : 0.0f;
+    const float pH = plateShown ? plateH + kSynthRowH : 0.0f;
     // the Magic Genie plate under it, while its section is on (title line and two rows)
     const bool genieOn = genieShown();
     const float gH = genieOn ? 20.0f + 2.0f * dims::kStringRowH + 4.0f : 0.0f;
@@ -3527,10 +3256,10 @@ void LowreyAudioProcessorEditor::layout()
 
     baseW = (int) (panelW + 2 * frameX);
     baseH = (int) (frameTop + woodH + upperH + panelGap + lowerH + frameBottom);
-    // the wood and metal are rendered once for the tallest console (both plates, the D575 row), and only
+    // the wood and metal are rendered once for the tallest console (both plates), and only
     // their top part shows: turning a section on or off then needs no new textures (a new pair each time
     // grew the memory by ~28 MB in a DAW automating those switches)
-    texH = baseH + (int) std::ceil ((plateH + kSynthRowH + kStringRowH - pH) + (20.0f + 2.0f * dims::kStringRowH + 4.0f - gH));
+    texH = baseH + (int) std::ceil ((plateH + kSynthRowH - pH) + (20.0f + 2.0f * dims::kStringRowH + 4.0f - gH));
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     // the background keeps the tallest console's size too, so YUP keeps one cached texture for it, not one
@@ -3570,90 +3299,70 @@ void LowreyAudioProcessorEditor::layout()
     brassPlate = { left, brandArea.getBottom(), inner, pH };
     shownPlate = plateShown ? 1 : 0;
     {
-        // the GAK panel (owner's photos): an aluminium frame with the plate's name top left; Golden Harp
-        // Speed, Tremolo Speed and Tremolo Intensity on one black field with white lettering, the six lit
-        // buttons on the bare aluminium with black lettering, the volume on a black field of its own, the
-        // chorus speed (an addition) on another at the right end
-        // seven levers of one width (three left of the buttons, four right: with the Wow Wow's two)
-        const float gap = 12.0f, ly = brassPlate.getY() + kStringRowH + 24.5f;
+        // the plate (owner's photos of the GAK and Freeman panels): an aluminium frame with its name top left;
+        // each row one black band across the plate, the levers on it with white lettering, the lit buttons
+        // with their names below the band. Two rows: the strings', the Choir's (with the Golden Harp's and the
+        // chorus's speeds); the synthesizer's strip at the foot. Three levers left of the buttons, four right.
+        const float gap = 12.0f, ly = brassPlate.getY() + kStringRowH + 24.5f;   // the Choir's row
         const float lampsW = 6.0f * 34.0f + 5.0f * 12.0f;
         const float leverW = (brassPlate.getWidth() - 40.0f - 2.0f * gap - 18.0f - lampsW - 18.0f - 12.0f - 3.0f * 10.0f) / 7.0f;
-        float x = brassPlate.getX() + 20.0f;
         // the plate's lettering larger than the top strip's (owner, 2026-12-21: easier to read)
-        for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader, &wowAttackFader, &wowDecayFader, &chorusSpeedFader,
-                         &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader, &strReverbFader })
+        for (auto* f : { &harpSpeedFader, &chorusSpeedFader, &choirVolumeFader, &strBassFader, &strTrebleFader, &strSustainFader,
+                         &strVolumeFader, &strAnimFader, &strBalanceFader, &strReverbFader })
             f->textScale = 1.15f;
-        for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader })
-        {
-            const float w = leverW;
-            f->setBounds ({ x, ly, w, 34.0f });
-            x += w + gap;
-        }
+        R leftCol[3];
+        float x = brassPlate.getX() + 20.0f;
+        for (auto& c : leftCol) { c = R (x, ly, leverW, 34.0f); x += leverW + gap; }
         const float wy = ly - 3.5f, wh = ly + 35.0f - wy;
-        brassWindows[0] = R (brassPlate.getX() + 9.0f, wy, x - gap + 10.0f - brassPlate.getX() - 9.0f, wh);
-        x = brassWindows[0].getRight() + 18.0f;
-        const float lampW = 34.0f, lampH = 34.0f, lampGap = 12.0f, lampY = wy + 2.2f;
-        const float lampsX = x;
-        for (auto& b : brassLamps) { b.setBounds ({ x, lampY, lampW, lampH }); x += lampW + lampGap; }
-        // (owner's photos) one black band across the whole plate holds the levers and the buttons; the
-        // aluminium above it carries the name and the brackets, below it the buttons' names
-        brassWindows[1] = brassWindows[2] = {};
-        brassGlow.setBounds (R (lampsX - 14.0f, wy, x - lampGap + 14.0f - (lampsX - 14.0f), wh));
-        x += 18.0f - lampGap;
+        const R band (brassPlate.getX() + 9.0f, wy, brassPlate.getWidth() - 18.0f, wh);
+        x = x - gap + 10.0f + 18.0f;
+        const float lampW = 34.0f, lampGap = 12.0f, lampY = wy + 2.2f;
+        R lamp[6];
+        for (auto& l : lamp) { l = R (x, lampY, lampW, lampW); x += lampW + lampGap; }
+        const R glow (lamp[0].getX() - 14.0f, wy, lamp[5].getRight() + 14.0f - (lamp[0].getX() - 14.0f), wh);
+        R rightCol[4];
         {
-            // Brass Volume, Wow Attack, Wow Decay, Chorus Speed
-            const float bx = x + 12.0f, bEnd = brassPlate.getRight() - 20.0f;
+            const float bx = lamp[5].getRight() + 18.0f + 12.0f, bEnd = brassPlate.getRight() - 20.0f;
             const float bw = (bEnd - bx - 3.0f * 10.0f) / 4.0f;
-            float fx = bx;
-            for (auto* f : { &brassVolumeFader, &wowAttackFader, &wowDecayFader, &chorusSpeedFader })
-            {
-                f->setBounds ({ fx, ly, bw, 34.0f });
-                fx += bw + 10.0f;
-            }
+            for (int i = 0; i < 4; ++i) rightCol[i] = R (bx + (float) i * (bw + 10.0f), ly, bw, 34.0f);
         }
-        // one black field from end to end behind the levers
-        brassWindows[0] = brassWindows[0].withWidth (brassPlate.getRight() - 9.0f - brassWindows[0].getX());
 
-        // the strings' row above, on the same columns: Bass, Treble, Sustain Length; the buttons; String
-        // Volume, Animation, Keyboard Balance
-        const float sly = ly - kStringRowH;
-        strBassFader.setBounds (harpSpeedFader.getBounds().withY (sly));
-        strTrebleFader.setBounds (tremSpeedFader.getBounds().withY (sly));
-        strSustainFader.setBounds (tremDepthFader.getBounds().withY (sly));
-        for (int i = 0; i < 6; ++i) strLamps[i].setBounds (brassLamps[i].getBounds().translated (0.0f, -kStringRowH));
-        stringBand = brassWindows[0].translated (0.0f, -kStringRowH);
-        strGlow.setBounds (brassGlow.getBounds().translated (0.0f, -kStringRowH));
-        const float rx = brassVolumeFader.getX(), rEnd = brassPlate.getRight() - 20.0f;
-        const float rw = (rEnd - rx - 3.0f * 10.0f) / 4.0f;   // Volume, Animation, Reverberation, Keyboard Balance
-        strVolumeFader.setBounds ({ rx, sly, rw, 34.0f });
-        strAnimFader.setBounds ({ rx + rw + 10.0f, sly, rw, 34.0f });
-        strReverbFader.setBounds ({ rx + 2.0f * (rw + 10.0f), sly, rw, 34.0f });
-        strBalanceFader.setBounds ({ rEnd - rw, sly, rw, 34.0f });
-        // the strings' keyboard switch on the title line, over the levers on the right
+        // the strings' row: Bass, Treble, Sustain Length; the buttons; String Volume, Animation, Reverberation, Keyboard Balance
+        const float up = -kStringRowH;
+        strBassFader.setBounds (leftCol[0].translated (0.0f, up));
+        strTrebleFader.setBounds (leftCol[1].translated (0.0f, up));
+        strSustainFader.setBounds (leftCol[2].translated (0.0f, up));
+        for (int i = 0; i < 6; ++i) strLamps[i].setBounds (lamp[i].translated (0.0f, up));
+        stringBand = band.translated (0.0f, up);
+        strGlow.setBounds (glow.translated (0.0f, up));
+        strVolumeFader.setBounds (rightCol[0].translated (0.0f, up));
+        strAnimFader.setBounds (rightCol[1].translated (0.0f, up));
+        strReverbFader.setBounds (rightCol[2].translated (0.0f, up));
+        strBalanceFader.setBounds (rightCol[3].translated (0.0f, up));
+        // the strings' keyboard switch on the title line, over the levers on the right; their model switch before it
+        const float rEnd = brassPlate.getRight() - 20.0f;
         keyboardSwitch.setBounds ({ rEnd - 112.0f, brassPlate.getY() + 4.0f, 112.0f, 13.0f });
-        // the strings' model switch before it (and before its STRINGS ON name)
         stringsSwitch.setBounds ({ rEnd - 112.0f - 78.0f - 176.0f, brassPlate.getY() + 4.0f, 176.0f, 13.0f });
 
-        // the D575 Choir's row below: the volume, the vowel, the three buttons
-        const float cly = ly + kStringRowH;
-        choirBand = brassWindows[0].translated (0.0f, kStringRowH);
-        choirVolumeFader.textScale = 1.15f;
-        choirVolumeFader.setBounds (harpSpeedFader.getBounds().withY (cly));
-        choirVowels.setBounds (R (tremSpeedFader.getX(), cly + 1.0f, tremDepthFader.getRight() - tremSpeedFader.getX(), 32.0f));
-        for (int i = 0; i < 3; ++i) choirLamps[i].setBounds (brassLamps[i].getBounds().translated (0.0f, kStringRowH));
+        // the D575 Choir's row: the volume, the vowel, the three buttons; then the Golden Harp's and the chorus's speeds
+        choirBand = band;
+        choirVolumeFader.setBounds (leftCol[0]);
+        choirVowels.setBounds (R (leftCol[1].getX(), ly + 1.0f, leftCol[2].getRight() - leftCol[1].getX(), 32.0f));
+        for (int i = 0; i < 3; ++i) choirLamps[i].setBounds (lamp[i]);
         choirGlow.setBounds (R (choirLamps[0].getX() - 14.0f, choirBand.getY(), choirLamps[2].getRight() - choirLamps[0].getX() + 28.0f, choirBand.getHeight()));
+        harpSpeedFader.setBounds (rightCol[2]);
+        chorusSpeedFader.setBounds (rightCol[3]);
 
-        // the synthesizer's strip at the plate's foot (under the D575's row when it is there): seven groups
-        // of faders, three columns of small switches
+        // the synthesizer's strip at the plate's foot: seven groups of faders, three columns of small switches
         {
-            const float top = brassPlate.getY() + plateH + (d575Model() ? kStringRowH : 0.0f) - 2.0f;
+            const float top = brassPlate.getY() + plateH - 2.0f;
             synthBand = R (brassPlate.getX() + 9.0f, top + 4.0f, brassPlate.getWidth() - 18.0f, kSynthRowH - 10.0f);
             const float pad = 14.0f, G = 16.0f, sw = 52.0f;
-            static constexpr int groupFaders[7] = { 5, 4, 4, 4, 2, 2, 2 };
+            static constexpr int groupFaders[7] = { 5, 4, 4, 4, 3, 2, 2 };
             static constexpr bool groupSwitch[7] = { true, true, false, false, false, false, true };
-            const float fw = std::floor ((synthBand.getWidth() - 2.0f * pad - 3.0f * sw - 6.0f * G - 96.0f) / (float) kNumSynthFaders);
+            const float fw = std::floor ((synthBand.getWidth() - 2.0f * pad - 4.0f * sw - 6.0f * G - 96.0f) / (float) kNumSynthFaders);
             const float fy = synthBand.getY() + 14.0f, fh = synthBand.getBottom() - 2.0f - fy;
-            float x = synthBand.getX() + pad;
+            x = synthBand.getX() + pad;
             int fi = 0;
             for (int gi = 0; gi < 7; ++gi)
             {
@@ -3670,8 +3379,11 @@ void LowreyAudioProcessorEditor::layout()
                     else if (gi == 1) synthFilterSw.setBounds ({ x + 6.0f, travelMid - 18.0f, sw - 6.0f, 36.0f });
                     else
                     {
+                        // Poly/Solo and Organ/Cancel in one column, the manual (three places) in the next
                         synthModeSw.setBounds ({ x + 6.0f, travelMid - 27.0f, sw - 6.0f, 24.0f });
-                        synthManualSw.setBounds ({ x + 6.0f, travelMid + 3.0f, sw - 6.0f, 24.0f });
+                        synthCancelSw.setBounds ({ x + 6.0f, travelMid + 3.0f, sw - 6.0f, 24.0f });
+                        x += sw;
+                        synthManualSw.setBounds ({ x + 6.0f, travelMid - 18.0f, sw - 6.0f, 36.0f });
                     }
                     x += sw;
                 }
@@ -3679,10 +3391,6 @@ void LowreyAudioProcessorEditor::layout()
             }
             synthGroupX[7] = x - G;
         }
-
-        // the model switch on the title line, after the plate's name
-        modelSwitch.setBounds ({ stringBand.getX() + 272.0f, brassPlate.getY() + 4.0f, 170.0f, 13.0f });
-        soloBand = {};
         applyPlateFace();
         if (! plateShown) hidePlate();
     }
@@ -3829,9 +3537,6 @@ static void paintBrushedMetal (yup::Graphics& g, R r, uint32_t seed)
     g.fillRect (R (r.getX(), hy - 0.6f, r.getWidth(), 0.6f));
 }
 
-int LowreyAudioProcessorEditor::symphModel() const { return yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamSymphModel))); }
-bool LowreyAudioProcessorEditor::h25Model() const { return true; }   // an Orchestral face (H25-4 or D575): the GAK25H brass face is gone (2026-12-22)
-bool LowreyAudioProcessorEditor::d575Model() const { return symphModel() == 2; }
 bool LowreyAudioProcessorEditor::symStrings() const { return proc.getPlain (kParamStringsModel) >= 0.5f; }
 bool LowreyAudioProcessorEditor::genieShown() const { return proc.getPlain (kParamGenieOn) >= 0.5f; }
 bool LowreyAudioProcessorEditor::symphShown() const { return proc.getPlain (kParamSymphOn) >= 0.5f; }
@@ -3839,29 +3544,18 @@ bool LowreyAudioProcessorEditor::symphShown() const { return proc.getPlain (kPar
 // the section off: every control of the plate leaves the panel (applyPlateFace has shown its face)
 void LowreyAudioProcessorEditor::hidePlate()
 {
-    for (auto& b : brassLamps) b.setVisible (false);
     for (auto& b : strLamps) b.setVisible (false);
-    for (auto& b : orchLamps) b.setVisible (false);
-    for (auto* c : std::initializer_list<yup::Component*> { &brassGlow, &strGlow, &orchGlow, &modelSwitch, &harpSpeedFader, &tremSpeedFader,
-                                                            &tremDepthFader, &brassVolumeFader, &wowAttackFader, &wowDecayFader, &chorusSpeedFader,
-                                                            &strSustainFader, &strVolumeFader, &strBalanceFader, &strBassFader, &strTrebleFader,
-                                                            &strAnimFader, &strReverbFader, &keyboardSwitch, &stringsSwitch, &choirVolumeFader, &choirGlow, &choirVowels })
-        c->setVisible (false);
     for (auto& b : choirLamps) b.setVisible (false);
-    for (auto& b : d575Lamps) b.setVisible (false);
-    for (auto& b : soloLamps) b.setVisible (false);
-    for (auto* c : std::initializer_list<yup::Component*> { &d575Glow, &soloGlow, &d575SustainFader, &d575VibratoFader, &soloTuningFader,
-                                                            &soloTremSpeedFader, &soloTremDepthFader, &soloVolumeFader })
+    for (auto* c : std::initializer_list<yup::Component*> { &strGlow, &harpSpeedFader, &chorusSpeedFader, &strSustainFader, &strVolumeFader,
+                                                            &strBalanceFader, &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader,
+                                                            &keyboardSwitch, &stringsSwitch, &choirVolumeFader, &choirGlow, &choirVowels })
         c->setVisible (false);
     for (auto& f : synthFaders) f.setVisible (false);
-    for (auto* c : { &synthWaveSw, &synthFilterSw, &synthModeSw, &synthManualSw }) c->setVisible (false);
+    for (auto* c : { &synthWaveSw, &synthFilterSw, &synthModeSw, &synthManualSw, &synthCancelSw }) c->setVisible (false);
 }
 
-// The plate's two faces (owner, 2026-12-22): the GAK25H's (as before) or the H25-4's, whose twenty lamps
-// take the place of the GAK's tremolo levers, its six buttons and the Wow Attack lever (the Brass Volume
-// moves to the Wow Decay's place); the strings' row loses the Freeman's Bass, Treble and Animation.
-// The strings' buttons: on the GAK25H face the Freeman's own yellow-orange lamps
-// (owner's photo of a Freeman String Symphonizer); on the H25-4 face one colour per voice.
+// The strings' buttons: on the Freeman face the Freeman's own yellow-orange lamps (owner's photo of a Freeman
+// String Symphonizer); on the Symphonic Strings face one colour per voice.
 yup::Color LowreyAudioProcessorEditor::stringLampColour (bool h25, int i)
 {
     static const yup::Color h25Colours[6] = { yup::Color (0xfff1efe6), yup::Color (0xff9a1c2c), yup::Color (0xff2f63b8),
@@ -3869,83 +3563,22 @@ yup::Color LowreyAudioProcessorEditor::stringLampColour (bool h25, int i)
     return h25 ? h25Colours[i] : yup::Color (0xfff2a531);
 }
 
+// the plate shown: every control, and the strings' face (the Freeman's Bass, Treble, Animation, Reverberation and
+// keyboard switch only on its own)
 void LowreyAudioProcessorEditor::applyPlateFace()
 {
-    const bool h = h25Model(), d = d575Model(), ss = symStrings();
-    plateFace = symphModel();
+    const bool ss = symStrings();
     stringFace = ss ? 1 : 0;
-    for (auto& b : d575Lamps) b.setVisible (d);
-    // the D575's own row keeps its Orchestral Sustain and Vibrato and the Double Bass (its Solo Symphonizer
-    // gave its place to the synthesizer, 2026-12-22)
-    for (int i = 0; i < 10; ++i) soloLamps[i].setVisible (d && i == 9);
-    for (auto* c : std::initializer_list<yup::Component*> { &d575Glow, &soloGlow, &d575SustainFader, &d575VibratoFader })
-        c->setVisible (d);
-    for (auto* c : std::initializer_list<yup::Component*> { &soloTuningFader, &soloTremSpeedFader, &soloTremDepthFader, &soloVolumeFader })
-        c->setVisible (false);
     for (auto& f : synthFaders) f.setVisible (true);
-    for (auto* c : { &synthWaveSw, &synthFilterSw, &synthModeSw, &synthManualSw }) c->setVisible (true);
+    for (auto* c : { &synthWaveSw, &synthFilterSw, &synthModeSw, &synthManualSw, &synthCancelSw }) c->setVisible (true);
     for (int i = 0; i < 6; ++i) strLamps[i].lampColor = stringLampColour (ss, i);
-    for (auto& b : brassLamps) b.setVisible (! h);
     for (auto& b : strLamps) b.setVisible (true);
     for (auto& b : choirLamps) b.setVisible (true);
-    for (auto* c : std::initializer_list<yup::Component*> { &choirVolumeFader, &choirGlow, &choirVowels }) c->setVisible (true);
-    for (auto* c : std::initializer_list<yup::Component*> { &strGlow, &modelSwitch, &stringsSwitch, &harpSpeedFader, &brassVolumeFader, &chorusSpeedFader,
-                                                            &strSustainFader, &strVolumeFader, &strBalanceFader })
+    for (auto* c : std::initializer_list<yup::Component*> { &choirVolumeFader, &choirGlow, &choirVowels, &strGlow, &stringsSwitch, &harpSpeedFader,
+                                                            &chorusSpeedFader, &strSustainFader, &strVolumeFader, &strBalanceFader })
         c->setVisible (true);
-    brassGlow.setVisible (! h);
-    for (auto* f : std::initializer_list<yup::Component*> { &tremSpeedFader, &tremDepthFader, &wowAttackFader, &wowDecayFader })
-        f->setVisible (! h);
-    // the Freeman's own controls, with its face
     for (auto* f : std::initializer_list<yup::Component*> { &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader, &keyboardSwitch })
         f->setVisible (! ss);
-    for (auto& b : orchLamps) b.setVisible (h && ! d);
-    orchGlow.setVisible (h && ! d);
-    if (! h) return;
-    const float x0 = tremSpeedFader.getX() - 4.0f, x1 = wowAttackFader.getRight();
-    brassVolumeFader.setBounds (wowDecayFader.getBounds());
-    if (d)
-    {
-        // the Orchestral row: Cancel Upper, 19 presets, Repeat and Orch. Chorus
-        const float lw = 28.0f, ly = brassLamps[0].getY() + 3.0f;
-        const float g = std::max (2.0f, (x1 - x0 - 22.0f * lw) / (19.0f + 2.0f * 2.5f)), G = 2.5f * g;
-        float x = x0;
-        for (int i = 0; i < 22; ++i)
-        {
-            d575Lamps[i].setBounds ({ x, ly, lw, lw });
-            x += lw + (i == 0 || i == 19 ? G : g);
-        }
-        d575Glow.setBounds (R (x0 - 14.0f, brassWindows[0].getY(), x1 - x0 + 28.0f, brassWindows[0].getHeight()));
-        // the Solo row below the Choir's: Orch. Sustain, Orch. Vibrato, Solo Tuning; the 9 Solo presets and
-        // Double Bass; Tremolo Speed, Tremolo Depth, Solo Volume
-        const float dy = 2.0f * dims::kStringRowH;
-        soloBand = brassWindows[0].translated (0.0f, dy);
-        d575SustainFader.setBounds (harpSpeedFader.getBounds().translated (0.0f, dy));
-        d575VibratoFader.setBounds (tremSpeedFader.getBounds().translated (0.0f, dy));
-        soloTuningFader.setBounds (tremDepthFader.getBounds().translated (0.0f, dy));
-        const float bw = wowDecayFader.getX() - wowAttackFader.getX();
-        soloTremSpeedFader.setBounds (wowAttackFader.getBounds().translated (0.0f, dy));
-        soloTremDepthFader.setBounds (wowDecayFader.getBounds().translated (0.0f, dy));
-        soloVolumeFader.setBounds (chorusSpeedFader.getBounds().translated (0.0f, dy));
-        // the Double Bass between the levers
-        const float sw = 32.0f, smid = (tremDepthFader.getRight() + wowAttackFader.getX()) * 0.5f;
-        soloLamps[9].setBounds ({ smid - sw * 0.5f, brassLamps[0].getY() + dy + 1.0f, sw, sw });
-        (void) bw;
-        soloGlow.setBounds (R (smid - sw * 0.5f - 14.0f, soloBand.getY(), sw + 28.0f, soloBand.getHeight()));
-        for (auto* f : { &d575SustainFader, &d575VibratoFader, &soloTuningFader, &soloTremSpeedFader, &soloTremDepthFader, &soloVolumeFader })
-            f->textScale = 1.15f;
-        return;
-    }
-    const auto ref = brassLamps[0].getBounds();
-    const float lw = 30.0f, ly = ref.getY() + 2.0f;
-    // gaps: 15 between the presets, 1 between 8' and 16', three wider ones between the groups
-    const float g = std::max (2.0f, (x1 - x0 - 20.0f * lw) / (16.0f + 3.0f * 2.5f)), G = 2.5f * g;
-    float x = x0;
-    for (int i = 0; i < 20; ++i)
-    {
-        orchLamps[i].setBounds ({ x, ly, lw, lw });
-        x += lw + (i == 0 || i == 16 || i == 18 ? G : g);
-    }
-    orchGlow.setBounds (R (x0 - 14.0f, brassWindows[0].getY(), x1 - x0 + 28.0f, brassWindows[0].getHeight()));
 }
 
 void ModelSwitch::paint (yup::Graphics& g)
@@ -4127,8 +3760,8 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         g.fillRect (line.withWidth (0.9f));
         g.fillRect (R (line.getRight() - 0.9f, line.getY(), 0.9f, line.getHeight()));
     }
-    // the black fields behind the levers (strings' row, brass row), with a faint sheen at the top edge
-    for (const auto* wp : { &stringBand, &brassWindows[0], &choirBand, &soloBand })
+    // the black fields behind the levers (the strings' row, the Choir's), with a faint sheen at the top edge
+    for (const auto* wp : { &stringBand, &choirBand })
     {
         const auto& w = *wp;
         if (w.isEmpty()) continue;
@@ -4139,13 +3772,6 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         g.setFillColor (yup::Colors::black.withAlpha (0.5f));
         g.fillRect (R (w.getX(), w.getBottom(), w.getWidth(), 0.8f));
     }
-    for (int i = 1; i < 3; ++i)
-    {
-        const auto& w = brassWindows[i];
-        if (w.isEmpty()) continue;
-        paintBrushedMetal (g, w, (uint32_t) (i + 7));
-    }
-
     // the synthesizer's strip (owner's Lowrey photo, 2026-12-22): a satin metal band set into the plate,
     // a black frame line, the groups' names printed over their faders, thin rules between the groups
     if (! synthBand.isEmpty())
@@ -4160,7 +3786,7 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         g.fillRect (R (w.getX(), w.getBottom() - 1.0f, w.getWidth(), 1.0f));
         g.setFillColor (yup::Colors::black.withAlpha (0.4f));
         g.fillRect (w.withHeight (1.0f));
-        static const char* gn[7] = { "OSCILLATOR", "FILTER", "FILTER ENVELOPE  (WOW)", "VOLUME ENVELOPE", "TREMOLO", "VIBRATO", "OUTPUT" };
+        static const char* gn[7] = { "OSCILLATOR", "FILTER", "FILTER ENVELOPE  (WOW)", "VOLUME ENVELOPE", "TREMOLO  /  REPEAT", "VIBRATO", "OUTPUT" };
         const yup::Color inkS (0xff1c1b19);
         for (int i = 0; i < 7; ++i)
         {
@@ -4221,94 +3847,11 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
             skin::text (g, cn[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
         }
         g.setFillColor (yup::Color (0xffe9e4d6));
-        const R t (choirLamps[2].getRight() + 30.0f, choirBand.getY(), choirBand.getRight() - choirLamps[2].getRight() - 50.0f, choirBand.getHeight());
+        const R t (choirLamps[2].getRight() + 30.0f, choirBand.getY(), harpSpeedFader.getX() - 20.0f - choirLamps[2].getRight() - 30.0f, choirBand.getHeight());
         skin::text (g, "CHOIR", skin::serif (15.0f), t.withHeight (t.getHeight() * 0.62f), yup::Justification::centerBottom, 0.35f, 1.0f);
         skin::text (g, "SIX VOWELS, A NEW ONE ON EACH KEY  -  AFTER THE LOWREY D575 COTILLION", skin::sans (7.0f),
                     t.withTrimmedTop (t.getHeight() * 0.66f), yup::Justification::centerTop, 0.15f, 0.8f);
     }
-    if (h25Model())
-    {
-        if (d575Model())
-        {
-            // the D575 face: ORCHESTRAL SYMPHONIZER over the nineteen presets; the names under them
-            auto dc = [this] (int i) { return d575Lamps[i].getBounds().getCenterX(); };
-            const float by = brassWindows[0].getY() + 1.5f;
-            bracketOver (dc (1), dc (19), by - 4.5f, "ORCHESTRAL SYMPHONIZER");
-            static const char* dn[22][2] = { { "CANCEL", "UPPER" }, { "HAWAI.", "GUITAR" }, { "HARPSI-", "CHORD" }, { "PIANO", "" },
-                                             { "CLAVE-", "CIN" }, { "BANJO", "" }, { "XYLO./", "BELLS" }, { "GUITAR", "" },
-                                             { "MANDO-", "LIN" }, { "HARM.", "2 2/3" }, { "HARM.", "4'" }, { "VIBES/", "MARIMBA" },
-                                             { "TROM-", "BONE" }, { "POST", "HORN" }, { "TRUM-", "PET" }, { "CLARI-", "NET" },
-                                             { "WOW", "" }, { "BAS-", "SOON" }, { "ACCOR-", "DION" }, { "FRENCH", "ACCORD." },
-                                             { "REPEAT", "" }, { "ORCH.", "CHORUS" } };
-            g.setFillColor (ink);
-            for (int i = 0; i < 22; ++i)
-            {
-                const R l1 (dc (i) - 20.0f, brassWindows[0].getBottom() + 1.2f, 40.0f, 7.0f);
-                skin::text (g, dn[i][0], skin::sans (6.2f), l1, yup::Justification::center, 0.04f, 1.0f);
-                if (*dn[i][1] != 0) skin::text (g, dn[i][1], skin::sans (6.2f), l1.translated (0.0f, 6.2f), yup::Justification::center, 0.04f, 1.0f);
-            }
-            // the D575's own row: the Double Bass's name under its lamp
-            {
-                const float cx = soloLamps[9].getBounds().getCenterX();
-                const R l1 (cx - 24.0f, soloBand.getBottom() + 1.2f, 48.0f, 7.2f);
-                g.setFillColor (ink);
-                skin::text (g, "DOUBLE", skin::sans (7.0f), l1, yup::Justification::center, 0.1f, 1.0f);
-                skin::text (g, "BASS", skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
-            }
-        }
-        else
-        {
-            // the H25-4 face: ORCHESTRAL over the sixteen presets, OCTAVE over 8' and 16'; the names under them
-            auto oc = [this] (int i) { return orchLamps[i].getBounds().getCenterX(); };
-            const float by = brassWindows[0].getY() + 1.5f;
-            bracketOver (oc (1), oc (16), by - 4.5f, "ORCHESTRAL SYMPHONIZER");
-            bracketOver (oc (17), oc (18), by - 4.5f, "OCTAVE");
-            static const char* on[20][2] = { { "CANCEL", "UPPER" }, { "GRAND", "PIANO" }, { "HONKY", "TONK" }, { "HARPSI-", "CHORD" },
-                                             { "CLAVE-", "CIN" }, { "CLASSIC", "GUITAR" }, { "ELECTR.", "GUITAR" }, { "FRENCH", "HORN" },
-                                             { "TROM-", "BONE" }, { "POST", "HORN" }, { "TRUM-", "PET" }, { "TRUMPET", "MUTE" },
-                                             { "SAXO-", "PHONE" }, { "KRUMET", "HORN" }, { "OBOE", "" }, { "MANDO-", "LIN" },
-                                             { "BANJO", "" }, { "8'", "" }, { "16'", "" }, { "TO", "LOWER" } };
-            g.setFillColor (ink);
-            for (int i = 0; i < 20; ++i)
-            {
-                const R l1 (oc (i) - 22.0f, brassWindows[0].getBottom() + 1.2f, 44.0f, 7.2f);
-                skin::text (g, on[i][0], skin::sans (6.6f), l1, yup::Justification::center, 0.06f, 1.0f);
-                if (*on[i][1] != 0) skin::text (g, on[i][1], skin::sans (6.6f), l1.translated (0.0f, 6.4f), yup::Justification::center, 0.06f, 1.0f);
-            }
-        }
-    }
-    else
-    {
-        auto centre = [this] (int i) { return brassLamps[i].getBounds().getCenterX(); };
-        // brackets: SAXOPHONE (Flugel..Krumet) above, TUBA (Flugel..Cornet) and TRUMPET (Cornet..Post) below it
-        auto bracket = [&] (int a, int b, float y, const char* name)
-        {
-            const float x0 = centre (a), x1 = centre (b);
-            const auto f = skin::sans (7.4f);
-            const float tw = skin::textWidth (name, f, 0.12f) + 6.0f, mid = (x0 + x1) * 0.5f;
-            g.setFillColor (ink);
-            g.fillRect (R (x0, y, 0.9f, 3.0f));
-            g.fillRect (R (x1 - 0.9f, y, 0.9f, 3.0f));
-            g.fillRect (R (x0, y, mid - tw * 0.5f - x0, 0.9f));
-            g.fillRect (R (mid + tw * 0.5f, y, x1 - mid - tw * 0.5f, 0.9f));
-            skin::text (g, name, f, R (mid - tw * 0.5f, y - 3.6f, tw, 7.0f), yup::Justification::center, 0.12f, 1.0f);
-        };
-        const float by = brassWindows[0].getY() + 1.5f;
-        bracket (1, 3, by - 11.5f, "SAXOPHONE");
-        bracket (1, 2, by - 4.5f, "TUBA");
-        bracket (2, 4, by - 4.5f, "TRUMPET");
-        static const char* names[6][2] = { { "CANCEL", "UPPER" }, { "FLUGEL", "HORN" }, { "CORNET", "" },
-                                           { "KRUMET", "HORN" }, { "POST", "HORN" }, { "CANCEL", "PRESET" } };
-        g.setFillColor (ink);
-        for (int i = 0; i < 6; ++i)
-        {
-            const auto bb = brassLamps[i].getBounds();
-            const R l1 (bb.getCenterX() - 26.0f, brassWindows[0].getBottom() + 1.2f, 52.0f, 7.2f);
-            skin::text (g, names[i][0], skin::sans (7.0f), l1, yup::Justification::center, 0.1f, 1.0f);
-            if (*names[i][1] != 0) skin::text (g, names[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
-        }
-    }
-
     if (symStrings())
     {
         // the strings' row: UPPER over Cello, Viola, Violina; LOWER over Viola, Violina
@@ -4580,15 +4123,15 @@ void LowreyAudioProcessorEditor::timerCallback()
         if (t->takeShadowChange()) tabShadows.repaint (t->getBounds().enlarged (8.0f, 10.0f));
     }
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
-    for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader, &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader, &chorusSpeedFader,
-                     &wowAttackFader, &wowDecayFader, &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader, &strReverbFader,
-                     &choirVolumeFader, &genieTempoFader, &genieVolumeFader, &genieBassVolumeFader, &d575SustainFader, &d575VibratoFader, &soloTuningFader, &soloTremSpeedFader, &soloTremDepthFader, &soloVolumeFader })
+    for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader, &harpSpeedFader, &chorusSpeedFader,
+                     &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader, &strReverbFader,
+                     &choirVolumeFader, &genieTempoFader, &genieVolumeFader, &genieBassVolumeFader })
         if ((f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) || (f->isDisabled && f->isDisabled() != f->lastDisabled)
             || (f->title && f->title() != f->lastTitle))
             f->repaint();
     for (auto& f : synthFaders)
         if (f.isVisible() && f.getValue && std::abs (f.getValue() - f.lastDrawn) > 1.0e-5f) f.repaint();
-    for (auto* w : { &synthWaveSw, &synthFilterSw, &synthModeSw, &synthManualSw })
+    for (auto* w : { &synthWaveSw, &synthFilterSw, &synthModeSw, &synthManualSw, &synthCancelSw })
         if (w->isVisible() && w->get && w->get() != w->lastDrawn) w->repaint();
     if (syncButton.isLatched() != syncButton.lastLatched) syncButton.repaint();
     if (symphButton.isLatched() != symphButton.lastLatched) symphButton.repaint();
@@ -4596,17 +4139,11 @@ void LowreyAudioProcessorEditor::timerCallback()
     for (auto& b : rhythmLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); genieGlow.repaint(); }
     for (auto& b : genieLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); genieGlow.repaint(); }
     if (keyboardSwitch.get && keyboardSwitch.get() != keyboardSwitch.lastDrawn) keyboardSwitch.repaint();
-    for (auto& b : brassLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); brassGlow.repaint(); }
     for (auto& b : strLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); strGlow.repaint(); }
-    for (auto& b : orchLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); orchGlow.repaint(); }
-    for (auto& b : d575Lamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); d575Glow.repaint(); }
-    for (auto& b : soloLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); soloGlow.repaint(); }
     for (auto& b : choirLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); choirGlow.repaint(); choirVowels.repaint(); }
     if (choirVowels.isVisible() && proc.getChoirVowel() != choirVowelShown) choirVowels.repaint();
     // the Symphonizer section on/off: the plate leaves or joins the panel and the window follows
-    // (the D575 face is one row taller: going to or from it resizes the window too)
-    const bool heightChanged = (symphShown() ? 1 : 0) != shownPlate || ((genieShown() ? 1 : 0) != shownGenie && shownGenie >= 0)
-                            || (symphShown() && plateFace >= 0 && (symphModel() == 2) != (plateFace == 2));
+    const bool heightChanged = (symphShown() ? 1 : 0) != shownPlate || ((genieShown() ? 1 : 0) != shownGenie && shownGenie >= 0);
     if (heightChanged && shownPlate >= 0)
     {
         const float s = fitScale();
@@ -4622,16 +4159,6 @@ void LowreyAudioProcessorEditor::timerCallback()
         background.repaint();
         repaint();
     }
-    // the Symphonizer model: the plate changes its face
-    if (symphModel() != plateFace && plateFace >= 0)
-    {
-        layout();
-        background.repaint();
-        modelSwitch.repaint();
-        for (auto& b : strLamps) b.repaint();
-        strGlow.repaint();
-    }
-    if (modelSwitch.get && modelSwitch.get() != modelSwitch.lastDrawn) modelSwitch.repaint();
     // the strings' model: their row changes its face
     if ((symStrings() ? 1 : 0) != stringFace && stringFace >= 0 && symphShown())
     {

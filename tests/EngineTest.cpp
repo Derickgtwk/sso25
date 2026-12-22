@@ -340,7 +340,7 @@ int main (int argc, char** argv)
         auto play = [&] (const SynthSymphonizer::Params& sp, bool cancel, int swellVoice, double holdSec, double tailSec, std::vector<float>* hold = nullptr,
                          double* tailRms = nullptr, bool* stillActive = nullptr, std::vector<int> keys = { 24 })
         {
-            Engine e; e.prepare (SR); Settings s; s.synth = sp; s.brassCancelUpper = cancel;
+            Engine e; e.prepare (SR); Settings s; s.synth = sp; s.synthCancel = cancel;
             if (swellVoice >= 0) s.voice[swellVoice] = 1.0f;
             e.setSettings (s);
             for (int k : keys) e.noteOn (Engine::kUpper, k);
@@ -420,6 +420,43 @@ int main (int argc, char** argv)
             SynthSymphonizer::Params q = on; q.solo = true;
             const double one = play (q, false, -1, 0.5, 0.1, nullptr, nullptr, nullptr, { 36 }), chord = play (q, false, -1, 0.5, 0.1, nullptr, nullptr, nullptr, { 24, 28, 36 });
             CHECK (std::abs (one - chord) < one * 0.02, "Synth Solo: a chord plays only its highest key");
+        }
+        // Repeat (the Orchestral's Mandolin): a percussive note held keeps being struck; without it, it dies away
+        {
+            SynthSymphonizer::Params q = on; q.aA = 0.0f; q.aD = 0.3f; q.aS = 0.0f;
+            std::vector<float> x0, x1;
+            play (q, false, -1, 2.0, 0.1, &x0);
+            q.repeat = 0.5f;
+            play (q, false, -1, 2.0, 0.1, &x1);
+            auto late = [&] (const std::vector<float>& x) { double a = 0; for (size_t i = (size_t) (SR * 1.5); i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - (size_t) (SR * 1.5))); };
+            std::printf ("info: Synth Repeat, level 1.5-2 s into a held percussive note: %.3g without, %.3g with\n", late (x0), late (x1));
+            CHECK (late (x1) > 10.0 * late (x0) && late (x1) > 1e-3, "Synth Repeat: a held percussive note is struck again and again");
+        }
+        // Pedals (the D575's Double Bass): the lowest pedal key plays it, the manuals do not; Cancel on the lower manual
+        {
+            auto pedalRun = [&] (int manual, bool pedalKey, bool upperKey)
+            {
+                Engine e; e.prepare (SR); Settings s; s.synth = on; s.synth.manual = manual;
+                e.setSettings (s);
+                if (pedalKey) e.noteOn (Engine::kPedal, 3);
+                if (upperKey) e.noteOn (Engine::kUpper, 24);
+                std::vector<float> x ((size_t) (SR * 0.5)); e.render (x.data(), (int) x.size());
+                bool ok = true; for (float v : x) ok = ok && std::isfinite (v);
+                return ok ? rms (x, (size_t) (SR * 0.2)) : -1.0;
+            };
+            CHECK (pedalRun (2, true, false) > 1e-3 && pedalRun (2, false, true) < 1e-6, "Synth on the pedals: a pedal key plays it, an upper key does not");
+            CHECK (pedalRun (1, true, false) < 1e-6, "Synth on the upper manual: a pedal key does not play it");
+            Engine e; e.prepare (SR); Settings s; s.synth = on; s.synth.manual = 0; s.synthCancel = true; s.voice[kVoiceGreatBase + 1] = 1.0f;
+            e.setSettings (s);
+            Engine e2; e2.prepare (SR); Settings s2 = s; s2.synthCancel = false; s2.synth.volume = 0.0f; e2.setSettings (s2);
+            for (auto* en : { &e, &e2 }) en->noteOn (Engine::kLower, 24);
+            std::vector<float> x ((size_t) (SR * 0.5)), y ((size_t) (SR * 0.5));
+            e.render (x.data(), (int) x.size()); e2.render (y.data(), (int) y.size());
+            SynthSymphonizer::Params lowerOnly = on; lowerOnly.manual = 0;
+            Engine e3; e3.prepare (SR); Settings s3; s3.synth = lowerOnly; e3.setSettings (s3); e3.noteOn (Engine::kLower, 24);
+            std::vector<float> z ((size_t) (SR * 0.5)); e3.render (z.data(), (int) z.size());
+            CHECK (rms (y, (size_t) (SR * 0.2)) > 1e-3 && std::abs (rms (x, (size_t) (SR * 0.2)) - rms (z, (size_t) (SR * 0.2))) < rms (z, (size_t) (SR * 0.2)) * 0.02,
+                   "Synth on the lower manual with Cancel: the Great's own voices silenced, only the synthesizer");
         }
     }
 
@@ -616,88 +653,43 @@ int main (int argc, char** argv)
         std::vector<float> m0, s0, m1, s1; int w0 = 0, w1 = 0;
         Settings base; base.voice[5] = 1.0f;
         run (base, m0, s0, w0);
-        Settings h = base; h.symphModel = 1;
-        run (h, m1, s1, w1);
-        bool same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
-        CHECK (same && w1 == 0, "H25-4 model chosen, nothing lit: the organ bit-identical, the speakers never written");
-        // the strings' own model (2026-12-22): the Symphonic Strings with the GAK25H brass model, the Freeman with the H25-4's
+        bool same = true;
+        // the strings' own model (2026-12-22): the Symphonic Strings, or the Freeman
         {
-            Settings a = base; a.symphModel = 0; a.stringsModel = 1; a.h25Strings = 2;
+            Settings a = base; a.stringsModel = 1; a.h25Strings = 2;
             run (a, m1, s1, w1);
             same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
-            CHECK (same && w1 > 0 && rms (s1) > 1.0e-3, "Strings model Symphonic with the GAK25H brass: the Viola sounds through the Ensemble");
-            Settings f = base; f.symphModel = 1; f.stringsModel = 0; f.stringVoices = 1;
+            CHECK (same && w1 > 0 && rms (s1) > 1.0e-3, "Strings model Symphonic: the Viola sounds through the Ensemble, the organ bit-identical");
+            Settings f = base; f.stringsModel = 0; f.stringVoices = 1;
             run (f, m1, s1, w1);
             same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
-            CHECK (! same, "Strings model Freeman with the H25-4 brass: the Freeman's Low sounds");
+            CHECK (! same, "Strings model Freeman: the Freeman's Low sounds");
         }
-        // the D575 Choir: through the Ensemble only, with either model; the organ itself untouched
-        for (int model = 0; model < 2; ++model)
+        // the D575 Choir: through the Ensemble only; the organ itself untouched
         {
-            Settings c = base; c.symphModel = model; c.choirMask = 1;
+            Settings c = base; c.choirMask = 1;
             run (c, m1, s1, w1);
             same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
-            CHECK (same && w1 > 0 && rms (s1) > 1.0e-3 && finite (s1),
-                   model == 0 ? "Upper Choir (GAK25H set): sounds from the Ensemble only, the organ bit-identical"
-                              : "Upper Choir (H25-4 set): sounds from the Ensemble only, the organ bit-identical");
+            CHECK (same && w1 > 0 && rms (s1) > 1.0e-3 && finite (s1), "Upper Choir: sounds from the Ensemble only, the organ bit-identical");
         }
         // the whole section off: every Symphonizer voice and cancel lit, the organ exactly as alone
-        for (int model = 0; model < 3; ++model)
+        for (int sm = 0; sm < 2; ++sm)
         {
-            Settings x = base; x.symphOn = false; x.symphModel = model; x.synth.volume = 1.0f; x.stringVoices = 3;
-            x.orchPreset = 1; x.h25Strings = 31; x.stringsModel = model % 2; x.brassCancelUpper = true; x.stringCancelLower = true; x.choirMask = 7;
-            x.d575Orch = 14; x.d575DoubleBass = true; x.d575OrchChorus = true;
+            Settings x = base; x.symphOn = false; x.synth.volume = 1.0f; x.synth.ensemble = 1.0f; x.synthCancel = true; x.stringVoices = 3;
+            x.h25Strings = 31; x.stringsModel = sm; x.stringCancelLower = true; x.choirMask = 7;
             run (x, m1, s1, w1);
             same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
-            CHECK (same && w1 == 0, model == 0 ? "Symphonizers off (GAK25H set): everything lit, the organ bit-identical"
-                                  : model == 1 ? "Symphonizers off (H25-4 set): everything lit, the organ bit-identical"
-                                               : "Symphonizers off (D575 set): everything lit, the organ bit-identical");
+            CHECK (same && w1 == 0, sm == 0 ? "Symphonizers off (Freeman strings): everything lit, the organ bit-identical"
+                                            : "Symphonizers off (Symphonic Strings): everything lit, the organ bit-identical");
         }
-        // every preset sounds, the brass ones from the chorus speakers only
-        int quiet = 0, wrongPlace = 0, bad = 0;
-        for (int p = 1; p <= 16; ++p)
+        // the synthesizer's Ensemble send: into the Ensemble's speakers
         {
-            Settings o; o.symphModel = 1; o.orchPreset = p;
-            std::vector<float> mm, ss, mq, sq; int ww = 0, wq = 0;
-            run (o, mm, ss, ww);
-            Settings q; run (q, mq, sq, wq);   // the organ with nothing at all: silent
-            const double main = rms (mm), side = rms (ss);
-            const bool brass = OrchestralSymphonizerH25::toSide (p);
-            if (main + side < 1.0e-3) ++quiet;
-            if (brass && main > 1.0e-4) ++wrongPlace;
-            if (! brass && main < 1.0e-3) ++wrongPlace;
-            if (! finite (mm) || ! finite (ss)) ++bad;
-        }
-        CHECK (quiet == 0 && wrongPlace == 0 && bad == 0, "H25-4 Orchestral: all 16 presets sound; the brass from the chorus speakers, the rest from the organ (%d quiet, %d misplaced, %d not finite)", quiet, wrongPlace, bad);
-        // the D575 model: nothing lit, the organ bit-identical; its presets lit with another model, silent
-        {
-            Settings d = base; d.symphModel = 2;
-            run (d, m1, s1, w1);
-            same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
-            CHECK (same && w1 == 0, "D575 model chosen, nothing lit: the organ bit-identical, the speakers never written");
-            for (int model = 0; model < 2; ++model)
-            {
-                Settings x = base; x.symphModel = model; x.d575Orch = 14; x.d575DoubleBass = true;
-                run (x, m1, s1, w1);
-                same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
-                CHECK (same && w1 == 0, model == 0 ? "GAK25H model chosen: lit D575 presets stay silent" : "H25-4 model chosen: lit D575 presets stay silent");
-            }
-            int quietO = 0, badO = 0, quietS = 0, badS = 0;
-            for (int p = 1; p < OrchestralD575::kNumPresets; ++p)
-            {
-                Settings o = base; o.voice[5] = 0.0f; o.symphModel = 2; o.d575Orch = p; o.d575Repeat = true;
-                run (o, m1, s1, w1);
-                if (rms (m1) < 1.0e-3) ++quietO;
-                if (! finite (m1) || ! finite (s1)) ++badO;
-            }
-            CHECK (quietO == 0 && badO == 0 && quietS == 0 && badS == 0,
-                   "D575: all 19 Orchestral presets sound and stay finite (%d/%d quiet, %d/%d not finite)", quietO, quietS, badO, badS);
-            Settings c = base; c.symphModel = 2; c.d575Orch = 3; c.d575OrchChorus = true;
-            run (c, m1, s1, w1);
-            CHECK (w1 > 0 && rms (s1) > 1.0e-4, "D575 Orch. Chorus: the Orchestral audio also into the Ensemble");
+            Settings x = base; x.voice[5] = 0.0f; x.synth.volume = 0.7f; x.synth.ensemble = 1.0f;
+            run (x, m1, s1, w1);
+            CHECK (w1 > 0 && rms (s1) > 1.0e-4 && finite (s1), "Synth Ensemble send: the synthesizer also into the Ensemble");
         }
         // the Symphonic Strings: only through the Ensemble (its speakers), the organ untouched
-        Settings st = base; st.symphModel = 1; st.stringsModel = 1; st.h25Strings = 7;   // the strings have their own model
+        Settings st = base; st.stringsModel = 1; st.h25Strings = 7;   // the strings have their own model
         run (st, m1, s1, w1);
         same = true; for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
         CHECK (same && rms (s1) > 1.0e-3 && finite (s1), "H25-4 Symphonic Strings: heard only through the Ensemble's speakers (the organ's own output bit-identical)");
