@@ -1549,34 +1549,36 @@ void Fader::paintLever (yup::Graphics& g)
     g.setStrokeWidth (0.8f);
     g.strokeLine (slot.getX() + 1.5f, slot.getBottom() + 0.4f, slot.getRight() - 1.5f, slot.getBottom() + 0.4f);
 
-    // the handle: a duck-bill cap, seen as the panel is seen, straight on (owner, 2026-12-22, Freeman
+    // the handle: a black plastic duck-bill cap, seen as the panel is seen, straight on (owner, 2026-12-22, Freeman
     // photo + a cap diagram). The cap points at the player, so what shows is its plan: the broad foot
     // round the outside, the hollow sides rising from it, and the narrow crest across the slot with a
     // light insert down it. Light from the upper left: the left side lit, the right one shading as it
     // steepens towards the crest.
     const float cx = travel.getStart() + travel.getLength() * lastDrawn;
     const float hw = 7.0f, crest = 1.6f, rim = 1.4f;
-    const R foot (cx - hw, kLeverTitleH + 1.5f, 2.0f * hw, (float) b.getHeight() - kLeverTitleH - 2.5f);
+    // centred on the slot (owner, 2026-12-22)
+    const float hh = std::min (kLeverSlotY - kLeverTitleH - 0.5f, (float) b.getHeight() - 1.0f - kLeverSlotY);
+    const R foot (cx - hw, kLeverSlotY - hh, 2.0f * hw, 2.0f * hh);
 
     yup::Path outline;
     outline.addRoundedRectangle (foot, 2.0f);
     skin::softShadow (g, outline, 2.0f, 2.6f, 2.6f, 0.8f);
 
     // the foot's flat top round the outside
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xffd9d7d1), foot.getY(), yup::Color (0xff8e8c87), foot.getBottom()));
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff4a4a4c), foot.getY(), yup::Color (0xff1a1a1b), foot.getBottom()));
     g.fillRoundedRect (foot, 2.0f);
     const R body = foot.reduced (rim, rim);
     // the left side: facing the light, brightening as it rises to the crest
     const R left (body.getX(), body.getY(), cx - crest - body.getX(), body.getHeight());
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xffb9b7b1), left.getX(), 0.0f, 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffeceae5), left.getRight(), 0.0f, 1.0f) }));
+        yup::ColorGradient::ColorStop (yup::Color (0xff2a2a2c), left.getX(), 0.0f, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff5c5c60), left.getRight(), 0.0f, 1.0f) }));
     g.fillRect (left);
     // the right side: lit where it is nearly flat at the foot, in shade where it steepens
     const R right (cx + crest, body.getY(), body.getRight() - cx - crest, body.getHeight());
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xff3e3d3a), right.getX(), 0.0f, 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xff9a9893), right.getRight(), 0.0f, 1.0f) }));
+        yup::ColorGradient::ColorStop (yup::Color (0xff0b0b0c), right.getX(), 0.0f, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff2e2e30), right.getRight(), 0.0f, 1.0f) }));
     g.fillRect (right);
     // top and bottom ends of the sides a touch darker (they turn away), the crest standing proud
     g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.0f), body.getCenterY(), yup::Colors::black.withAlpha (0.28f), body.getBottom()));
@@ -1585,15 +1587,20 @@ void Fader::paintLever (yup::Graphics& g)
     g.fillRect (body);
     // the crest with its light insert
     const R cr (cx - crest, foot.getY() + 0.5f, 2.0f * crest, foot.getHeight() - 1.0f);
-    g.setFillColor (yup::Color (0xff6f6d69));
+    g.setFillColor (yup::Color (0xff3a3a3c));
     g.fillRect (cr);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xfffbfaf6), cr.getY(), yup::Color (0xffcfcdc7), cr.getBottom()));
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xffe4e4e2), cr.getY(), yup::Color (0xffa9a9a7), cr.getBottom()));
     g.fillRect (cr.reduced (0.6f, 0.4f));
     g.setFillColor (yup::Colors::black.withAlpha (0.5f));
     g.fillRect (R (cr.getRight(), cr.getY(), 0.6f, cr.getHeight()));
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.75f));
-    g.setStrokeWidth (0.55f);
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.9f));
+    g.setStrokeWidth (0.6f);
     g.strokePath (outline);
+    // a faint light edge along the top and left of the foot, so the black cap reads on the black band
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.28f));
+    g.setStrokeWidth (0.6f);
+    g.strokeLine (foot.getX() + 2.0f, foot.getY() + 0.6f, foot.getRight() - 2.0f, foot.getY() + 0.6f);
+    g.strokeLine (foot.getX() + 0.6f, foot.getY() + 2.0f, foot.getX() + 0.6f, foot.getBottom() - 2.0f);
 }
 
 // ===================================================================================== Editor
