@@ -406,9 +406,23 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
             slantedSheen (g, face, 0.015f + 0.045f * look.gloss);
         }
 
-        // the upper end under the black rail: deep shade fading down the tablet
-        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.55f), face.getY(), yup::Colors::black.withAlpha (0.0f), face.getY() + face.getHeight() * 0.14f));
-        g.fillRect ({ face.getX(), face.getY(), face.getWidth(), face.getHeight() * 0.14f });
+        // the upper end under the black rail: deep shade fading down the tablet. Once the tablet is
+        // on, its upper end has come out of the rail into the light (owner, 2026-12-21): the shade
+        // goes and the upper end catches the light instead.
+        {
+            const float out = yup::jlimit (0.0f, 1.0f, -p.insetTop);   // 0 off, 1 on (insetTop -1)
+            const float sh = face.getHeight() * 0.14f;
+            if (out < 0.999f)
+            {
+                g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.55f * (1.0f - out)), face.getY(), yup::Colors::black.withAlpha (0.0f), face.getY() + sh));
+                g.fillRect ({ face.getX(), face.getY(), face.getWidth(), sh });
+            }
+            if (out > 0.001f)
+            {
+                g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha ((0.10f + 0.20f * look.gloss) * out), face.getY(), yup::Colors::white.withAlpha (0.0f), face.getY() + sh * 0.8f));
+                g.fillRect ({ face.getX(), face.getY(), face.getWidth(), sh * 0.8f });
+            }
+        }
 
         // the lower end: plain, the tablet is straight to its rounded tip (owner, 2026-12-21)
 
