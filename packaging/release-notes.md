@@ -3,7 +3,7 @@ with two keyboards and pedals.
 
 ## What's new since 0.8.4
 
-Three new stops and the Golden Harp from a later Lowrey, two Symphonizers, stereo from the organ's two
+Three new stops and the Golden Harp from a later Lowrey, two Symphonizers, the H25-4's Ensemble chorus, stereo from the organ's two
 amplifiers, a new look, sound
 refinements taken from the organ's drawings, and fixes. Projects and presets saved with earlier versions open with the settings they were saved with
 (the new stops off).
@@ -95,6 +95,19 @@ zener that sets the top of the ramp are estimates. With the rocker on Mute, the 
 - **In stereo** outside the built-in Leslie (Leslie at External or Line): each phaser on its own
   side, the Main phaser on the left and the Leslie phaser on the right, as the GAK's two amplifiers
   have them. With the built-in Leslie the rotor takes the two together, as before.
+
+## New: Ensemble (H25-4 bucket-brigade chorus)
+
+- **An ENSEMBLE rocker** (Off / Ensemble / Celeste) next to the Multi-Channel Chorus, taken from the
+  "Flute & String Chorus Modulator" of the Lowrey H25-4 (its Schematic 17): three bucket-brigade delays,
+  each clocked by its own voltage-controlled oscillator around 45 kHz (about 5.6 ms), swung by a slow
+  0.73 Hz wave with a faster 6.3 Hz one riding on it, the three 120 degrees apart so they never line up.
+  The outputs are mixed in pairs as on the organ and heard on its three speakers: the Main in the
+  centre, Chorus I on the left and Chorus II on the right, beside the Leslie.
+- As on the H25-4, it takes the **flutes** of both keyboards and the **String Symphonizer**; the reeds and
+  the rest of the organ stay dry. **Celeste** stops the fast wave, as the H25's Chorus Celeste tab does,
+  for a slow, wide swing. The delays' stage count and the swing's depth are not printed in the manual
+  and were estimated (4.4 to 8 ms). With the rocker on Off the sound is exactly as before.
 
 ## New: stereo, the organ's two amplifiers
 

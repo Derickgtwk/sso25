@@ -519,6 +519,63 @@ int main (int argc, char** argv)
         CHECK (swc > sw + 2.0 && swc < 15.0, "Multi-Channel Chorus: the lamps move the phasers");
     }
 
+    // ------------------------------------------------ Ensemble: the H25-4 bucket-brigade chorus (2026-12-22)
+    {
+        // whole organ and Line; mode 0 off, 1 Ensemble, 2 Celeste; voice 5 Flute 8', 8 Trumpet 8'
+        auto run = [] (bool lineMode, int mode, int voice, bool withOutputs, std::vector<float>& M, std::vector<float>& EL, std::vector<float>& ER, int& wrote)
+        {
+            Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
+            Settings s; s.voice[voice] = 1.0f; s.ensembleMode = mode; e.setSettings (s);
+            const int blk = 256, n = (int) (SR * 3) / blk * blk;
+            std::vector<float> m (blk), mr (blk), g (blk), gr (blk), el (blk), er (blk);
+            if (withOutputs) e.setEnsembleOutputs (el.data(), er.data());
+            for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
+            M.assign ((size_t) n, 0.0f); EL.assign ((size_t) n, 0.0f); ER.assign ((size_t) n, 0.0f); wrote = 0;
+            for (int pos = 0; pos < n; pos += blk)
+            {
+                std::fill (el.begin(), el.end(), 0.0f); std::fill (er.begin(), er.end(), 0.0f);
+                if (lineMode) e.render (m.data(), blk, t, g.data(), nullptr, mr.data(), gr.data());
+                else          e.render (m.data(), blk, t, nullptr, nullptr, mr.data());
+                wrote += e.ensembleWrote() ? 1 : 0;
+                for (int i = 0; i < blk; ++i) { M[(size_t) (pos + i)] = m[(size_t) i]; EL[(size_t) (pos + i)] = el[(size_t) i]; ER[(size_t) (pos + i)] = er[(size_t) i]; }
+            }
+        };
+        auto rmsFrom = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };
+        for (int lineMode = 0; lineMode < 2; ++lineMode)
+        {
+            std::vector<float> m0, m1, m2, el, er, u1, u2; int w0 = 0, w1 = 0, w2 = 0;
+            run (lineMode, 0, 5, false, m0, u1, u2, w0);
+            run (lineMode, 0, 5, true, m1, el, er, w1);
+            bool same = true; for (size_t i = 0; i < m0.size(); ++i) same = same && m0[i] == m1[i];
+            CHECK (same && w1 == 0, "Ensemble off (%s): the organ bit-identical, its speakers never written", lineMode ? "Line" : "whole organ");
+            run (lineMode, 1, 5, true, m2, el, er, w2);
+            same = true; for (size_t i = 0; i < m0.size(); ++i) same = same && m0[i] == m2[i];
+            const double dry = rmsFrom (m2, (size_t) SR), wl = rmsFrom (el, (size_t) SR), wr = rmsFrom (er, (size_t) SR);
+            double diff = 0; for (size_t i = (size_t) SR; i < el.size(); ++i) diff += std::fabs (el[i] - er[i]);
+            std::printf ("info: Ensemble on a Flute 8' chord (%s): speakers %.1f / %.1f dB against the organ\n", lineMode ? "Line" : "whole organ",
+                         20 * std::log10 (wl / dry), 20 * std::log10 (wr / dry));
+            CHECK (same && w2 > 0 && wl > dry * 0.3 && wl < dry * 1.2 && wr > dry * 0.3 && wr < dry * 1.2 && diff > 0.0,
+                   "Ensemble on the flutes: the organ itself untouched, the two speakers sound and differ (left / right)");
+            run (lineMode, 1, 8, true, m2, el, er, w2);
+            CHECK (rmsFrom (el, 0) == 0.0 && rmsFrom (er, 0) == 0.0, "Ensemble: a reed (Trumpet 8') stays dry, as on the H25 (flutes and strings only)");
+        }
+        // the delays: 4 .. 9 ms; Celeste keeps the slow swing and drops the fast one
+        auto swing = [] (int mode, double& lo, double& hi, double& wobble)
+        {
+            EnsembleBBD ens; ens.setMode (mode); ens.prepare (SR);
+            float o[3]; std::vector<double> d;
+            for (int i = 0; i < (int) (SR * 4); ++i) { ens.process (0.0f, o); if (i % 240 == 0) d.push_back (ens.delayMs()); }
+            lo = 1e9; hi = 0; wobble = 0;
+            for (size_t i = 1; i + 1 < d.size(); ++i) { lo = std::min (lo, d[i]); hi = std::max (hi, d[i]); wobble += std::fabs (d[i - 1] - 2 * d[i] + d[i + 1]); }
+            wobble /= (double) d.size();
+        };
+        double lo1, hi1, wb1, lo2, hi2, wb2;
+        swing (1, lo1, hi1, wb1); swing (2, lo2, hi2, wb2);
+        std::printf ("info: Ensemble delay %.2f .. %.2f ms, Celeste %.2f .. %.2f ms; 6.3 Hz wobble %.4f vs %.4f\n", lo1, hi1, lo2, hi2, wb1, wb2);
+        CHECK (lo1 > 3.5 && hi1 < 10.0 && hi1 - lo1 > 2.0 && lo2 > 3.5 && hi2 < 10.0 && hi2 - lo2 > 2.0, "Ensemble: each bucket brigade swings between about 4 and 8 ms (566 VCO around 45 kHz, 512 stages)");
+        CHECK (wb1 > 3.0 * wb2, "Ensemble: Celeste stops Clock 1, the 6.3 Hz part of the swing goes");
+    }
+
     // ------------------------------------------------ the chorus in stereo (2026-12-20): Main left, Leslie right
     {
         // whole organ and Line; chorus plan: 0 off, 1 on, 2 on then off at 1 s; stereo asked or not

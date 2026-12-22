@@ -206,6 +206,8 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamPanGreat, "Pan Great", { "Left", "Centre", "Right" }, kStereoBoth), "Leslie");
     add (choice (kParamPanTibia, "Pan Tibia", { "Left", "Centre", "Right" }, kStereoBoth), "Leslie");
     add (choice (kParamPanReed, "Pan Reeds", { "Left", "Centre", "Right" }, kStereoBoth), "Leslie");
+    // Ensemble (owner, 2026-12-22): the H25-4's bucket-brigade chorus, after every other parameter
+    add (choice (kParamEnsemble, "Ensemble", { "Off", "Ensemble", "Celeste" }, 0), "Vibrato - Glide");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -279,6 +281,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.stereo[2] = P (kParamStereoTibia); ap.stereo[3] = P (kParamStereoReed);
     ap.pan[0] = P (kParamPanSwell); ap.pan[1] = P (kParamPanGreat);
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
+    ap.ensemble = P (kParamEnsemble);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -326,7 +329,8 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     // lines computed for such a rate read outside their memory and crashed the DAW.
     if (! (spec.sampleRate >= kMinSampleRate && spec.sampleRate <= kMaxSampleRate))
     {
-        mono.clear(); monoR.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear();
+        mono.clear(); monoR.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear(); ensL.clear(); ensR.clear();
+        engine.setEnsembleOutputs (nullptr, nullptr);
         return;
     }
     engine.prepare (spec.sampleRate);
@@ -344,6 +348,9 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     lineGreat.assign (mono.size(), 0.0f);
     lineGreatR.assign (mono.size(), 0.0f);
     linePedal.assign (mono.size(), 0.0f);
+    ensL.assign (mono.size(), 0.0f);
+    ensR.assign (mono.size(), 0.0f);
+    engine.setEnsembleOutputs (ensL.data(), ensR.data());
     leslie.setInternal (leslieMode() == kLeslieInternal);
     leslie.setSpeed (leslieSpeed());
     leslie.setSpeakerVoicing (leslieSpeaker.load());
@@ -380,7 +387,8 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusOn = on (ap.chorus);
     s.chorusSpeed = val (ap.chorusSpeed);
     s.chorusFast = (int) std::lround (val (ap.leslieTrem)) == kLeslieFast;
-    s.chorusStereo = leslieMode() != kLeslieInternal;   // stereo where no built-in rotor takes it in mono
+    s.chorusStereo = leslieMode() != kLeslieInternal;
+    s.ensembleMode = yup::jlimit (0, 2, (int) std::lround (val (ap.ensemble)));   // stereo where no built-in rotor takes it in mono
     // the rockers have two sets of values: Main/Both/Leslie inside the built-in Leslie, Left/Centre/Right
     // (the same three places, 0/1/2) outside it; the mode picks the set, each keeps its own
     for (int i = 0; i < 4; ++i)
@@ -657,6 +665,9 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
                 // the built-in rotating speaker (Leslie Int.) and the Main's stationary speakers; on
                 // External the amplifiers pass through, Main left and Leslie right
                 leslie.process (mono.data(), engine.mainAmpRunning() ? monoR.data() : nullptr, left.data(), right.data(), n);
+                // the Ensemble's Main and chorus speakers, beside the Leslie (H25-4)
+                if (engine.ensembleWrote())
+                    for (int i = 0; i < n; ++i) { left[(size_t) i] += ensL[(size_t) i]; right[(size_t) i] += ensR[(size_t) i]; }
                 if (haveBuses)
                 {
                     writeBus (mainBus, pos, left.data(), right.data(), n);
@@ -677,6 +688,9 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
                 const bool pedalApart = pedalOut || ! greatOut;
                 engine.render (mono.data(), n, tube, lineGreat.data(), pedalApart ? linePedal.data() : nullptr,
                                monoR.data(), lineGreatR.data());
+                // the Ensemble on the main (Swell) line, in stereo
+                if (engine.ensembleWrote())
+                    for (int i = 0; i < n; ++i) { mono[(size_t) i] += ensL[(size_t) i]; monoR[(size_t) i] += ensR[(size_t) i]; }
                 if (pedalOut) writeBus (pedalBus, pos, linePedal.data(), linePedal.data(), n);
                 else          writeBus (pedalBus, pos, nullptr, nullptr, n);
                 if (greatOut) writeBus (greatBus, pos, lineGreat.data(), lineGreatR.data(), n);
@@ -754,6 +768,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : { kParamWowOn, kParamWowFull, kParamWowHigh, kParamWowAttack, kParamWowDecay }) a.add (id);
         for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed }) a.add (id);
         for (auto* id : { kParamPanSwell, kParamPanGreat, kParamPanTibia, kParamPanReed }) a.add (id);
+        a.add (kParamEnsemble);
         return a;
     }();
     return ids;

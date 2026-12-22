@@ -212,7 +212,8 @@ private:
     lowrey::Engine engine;                 // the organ
     lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive)
     lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
-    std::vector<float> mono, monoR, left, right, lineGreat, lineGreatR, linePedal;   // monoR, lineGreatR: the stereo chorus's right channels
+    std::vector<float> mono, monoR, left, right, lineGreat, lineGreatR, linePedal;
+    std::vector<float> ensL, ensR;   // the Ensemble's two speaker channels (engine.setEnsembleOutputs)   // monoR, lineGreatR: the stereo chorus's right channels
     float loggedSampleRate = -1.0f; int loggedBlockSize = -1;   // last values written to the Windows log
     // sample rates the organ runs at (outside them it stays silent), and the work buffers' length
     static constexpr double kMinSampleRate = 8000.0, kMaxSampleRate = 1536000.0;
@@ -235,7 +236,7 @@ private:
                             *brassVoices[4] {}, *chorus {}, *chorusSpeed {}, *brassCancel {}, *brassSpeed {}, *brassDepth {}, *brassVolume {},
                             *strVoices[3] {}, *strChorus {}, *strCancel {}, *strSustain {}, *strAnim {}, *strVolume {},
                             *strBalance {}, *strBass {}, *strTreble {},
-                            *wowOn {}, *wowFull {}, *wowHigh {}, *wowAttack {}, *wowDecay {};
+                            *wowOn {}, *wowFull {}, *wowHigh {}, *wowAttack {}, *wowDecay {}, *ensemble {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }

@@ -229,6 +229,14 @@ inline constexpr ComboRocker kComboPedSust = { { "ped_sust_on", "Pedal Sust.", "
     { "Off", "Med.", "Long" }, "Pedal Sustain: click the top, middle or bottom of the rocker. Off, Medium or Long." };
 inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "", "Soft", "Full", C::Ivory, "" }, "ped_level", nullptr,
     { "Soft", "Med.", "Full" }, "Pedal volume: click the top, middle or bottom of the rocker. Soft, Medium or Full." };
+// Ensemble (owner, 2026-12-22), the three-phase bucket-brigade chorus of the Lowrey H25-4 (Schematic 17,
+// see dsp/EnsembleBBD.h): Off / Ensemble / Celeste, on the flutes of both manuals and the String
+// Symphonizer, as the H25's Flute Chorus and Chorus Celeste tabs. One choice parameter, after every other one.
+inline constexpr const char* kParamEnsemble = "ensemble";
+inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", "", "Off", "On", C::Ivory, "" }, kParamEnsemble, nullptr,
+    { "Off", "Ensemble", "Celeste" }, "Ensemble (as on the Lowrey H25-4, not on the Festival): three bucket-brigade delays "
+    "swinging 120 degrees apart on the flutes and the String Symphonizer, heard on the Main and two chorus speakers "
+    "(centre, left, right). Celeste: the slow swing alone. The reeds stay dry." };
 inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Green, "" }, "wow_on", "wow_full",
     { "Mute", "On", "Full" }, "Wow Wow (as on the Lowrey GAK25H): a filter on the brass that opens with the first key and closes "
     "again (Attack and Decay on the brass plate). Mute, On, or Full (sharper, louder, and no brass tremolo)." };

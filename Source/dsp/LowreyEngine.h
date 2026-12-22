@@ -33,6 +33,7 @@
 #include "FluteGroups.h"
 #include "Symphonizers.h"
 #include "MultiChannelChorus.h"
+#include "EnsembleBBD.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -128,6 +129,8 @@ struct Settings
     // two amplifiers have them; asked for outside the built-in Leslie (External, Line), whose rotor
     // keeps the mono sum. Only acts while the chorus sounds and render() is given right channels.
     bool chorusStereo = false;
+    // Ensemble (H25-4 bucket-brigade chorus, see EnsembleBBD.h): 0 off, 1 Ensemble, 2 Celeste
+    int ensembleMode = 0;
     // the two amplifiers (2026-12-20, see kParamStereoSwell in TabDefs.h): Main/Leslie Swell, Great,
     // Tibia, Reed/String, each kStereoMain (0), kStereoBoth (1) or kStereoLeslie (2); Both is the neutral and the default
     static constexpr int kAmpMain = 0, kAmpBoth = 1, kAmpLeslie = 2;   // = kStereoMain/Both/Leslie (TabDefs.h)
@@ -238,6 +241,7 @@ public:
             sym.prepare (sr, brassTone);
         }
         chorus.prepare (sr);
+        ensemble.prepare (sr);
         cWidth = (float) timeCoef (0.020, sr);
         stereoTailLen = (int) (2.0 * sr);
         updateSustainCoefs();
@@ -297,6 +301,7 @@ public:
         ownTube.setDriveDb (s.driveDb);
         sym.set (s);
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
+        ensemble.setMode (s.ensembleMode);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -401,6 +406,8 @@ public:
     {
         if (firingDirty) updateFiring();
         const bool stereoOk = outR != nullptr && (lineGreat == nullptr || lineGreatR != nullptr);
+        // the Ensemble's speakers this block (written only while it sounds; the caller adds them)
+        ensWrote = ensOutL != nullptr && ensOutR != nullptr && ensemble.active();
         if (stereoTail > 0 || mainRun) tubeR.followSettings (tube);
         // the two amplifiers (whole organ only): where each source goes, and whether the Main
         // amplifier's chain runs this block (see ampBlock)
@@ -706,6 +713,7 @@ public:
                     lineGreatR[n] = line (greatInR, lineBrillianceR, lineBassR, lineDcR);
                 }
                 else if (stereoOk) { outR[n] = out[n]; lineGreatR[n] = lineGreat[n]; }
+                if (ensWrote) ensembleSample (n, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
                 continue;
             }
 
@@ -823,8 +831,15 @@ public:
                 outR[n] = xR * masterGain;
             }
             else if (stereoOk) outR[n] = out[n];
+            if (ensWrote) ensembleSample (n, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
         }
     }
+
+    // The Ensemble (H25-4, see EnsembleBBD.h): render writes its two speaker channels into these, from
+    // sample 0 of the block, while it sounds; ensembleWrote() then says so and the caller adds them to its
+    // left and right outputs (after the Leslie: the H25's chorus speakers have amplifiers of their own).
+    void setEnsembleOutputs (float* l, float* r) noexcept { ensOutL = l; ensOutR = r; }
+    bool ensembleWrote() const noexcept { return ensWrote; }
 
     // The Main amplifier's chain runs this block (whole organ): its output is in outR. Otherwise
     // outR is a copy of out and the Main amplifier is silent.
@@ -860,6 +875,19 @@ public:
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:
+    // One sample of the Ensemble: the flutes of both manuals after their volume tabs and the strings, as
+    // the H25's Chorus Mixing Preamp takes them; its three outputs follow the shoe and the master (the
+    // H25's chorus amplifiers are behind the expression regulators): output 1 on the Main (centre, here
+    // both sides at -3 dB), outputs 2 and 3 on Chorus I (left) and Chorus II (right).
+    void ensembleSample (int n, float upperFlute, float lowerFlute, float strings, float eGain) noexcept
+    {
+        float o[EnsembleBBD::kPhases];
+        ensemble.process (upperFlute * swellGain + lowerFlute * greatGain + strings, o);
+        const float g = eGain * masterGain * kEnsembleLevel;
+        ensOutL[n] = (o[0] * 0.7071f + o[1]) * g;
+        ensOutR[n] = (o[0] * 0.7071f + o[2]) * g;
+    }
+
     // Once per block (whole organ): each source's targets for the two amplifiers, from the rockers,
     // and whether the Main amplifier's chain runs. Sources: 0 Swell flutes, 1 Swell reeds (and the
     // rest), 2 Great flutes, 3 Great reeds. A source goes where its manual's rocker and its family's
@@ -1609,6 +1637,10 @@ private:
     bool harpSwitch = false;     // Golden Harp footswitch held
     Symphonizers sym;            // Brass (with Wow Wow) and String Symphonizers
     MultiChannelChorus chorus;
+    EnsembleBBD ensemble;
+    float* ensOutL = nullptr;   // where render writes the Ensemble's speakers (set per block, may be null)
+    float* ensOutR = nullptr;
+    bool ensWrote = false;
     float lowerCancelGain = 1.0f; // Cancel Lower (String Symphonizer), smoothed
     float upperCancelGain = 1.0f; // Cancel Upper Manual (Brass Symphonizer), smoothed
     double harpTime = 0.0;       // since it was pressed
@@ -1625,6 +1657,7 @@ private:
     OnePole lineBrillianceLP, lineBassLP, lineDcHP;   // the Great's own, in Line mode
     OnePole linePedalBrillianceLP, linePedalBassLP, linePedalDcHP;   // the pedal's own, on its Line output
     static constexpr float kLinePedal = 0.70710678f;  // -3 dB: the pedal goes to both lines
+    static constexpr float kEnsembleLevel = 0.7f;     // the Ensemble's speakers: each side about 4 dB under the organ (a Flute 8' chord)
     float brillianceMix = 0.0f;
     tube::TubeAmp ownTube;
     // the stereo chorus's right channel: its own amplifier and filters (copies while it runs)

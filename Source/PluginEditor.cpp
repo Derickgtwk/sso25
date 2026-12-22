@@ -2944,7 +2944,7 @@ void LowreyAudioProcessorEditor::buildTabs()
     vibGlide.groups = { comboGroup ("VIBRATO", { add (kRockerTabs[0], true, false, false), addCombo (kComboVibrato) }),
                         comboGroup ("GLIDE", { add (kRockerTabs[3], true, false, false), add (kRockerTabs[4], true, false, false),
                                                add (kGlideDepthTab, true, false, false) }),
-                        comboGroup ("AOC - CHORUS", { addCombo (kComboAoc), add (kChorusTab, true, false, false) }) };
+                        comboGroup ("AOC - CHORUS - ENSEMBLE", { addCombo (kComboAoc), add (kChorusTab, true, false, false), addCombo (kComboEnsemble) }) };
     controls.silk = "CONTROLS";
     // the two amplifiers (stereo, 2026-12-20): Lincolnwood Main/Leslie Swell and Great, GAK Tibia and
     // Reed/String (Both = Add Main to Leslie)
@@ -3377,6 +3377,10 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         }
         if (isOn (kParamGlideWhole)) on.add ("Glide Whole");
         if (isOn (kParamChorus)) on.add ("Chorus");
+        {
+            const int ens = (int) std::lround (proc.getPlain (kParamEnsemble));
+            if (ens > 0) on.add (ens == 2 ? "Celeste" : "Ensemble");
+        }
         {
             // the stereo rockers away from the neutral (Both)
             static const char* who[4] = { "Swell", "Great", "Tibia", "Reeds" };
