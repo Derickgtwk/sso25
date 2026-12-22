@@ -25,7 +25,7 @@ constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGa
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
 constexpr float plateH = 152; // the Symphonizer plate under it (the strings' row 68, the Choir's row 84; the synthesizer's strip below)
 constexpr float kStringRowH = 68;
-constexpr float kSynthRowH = 104;   // the synthesizer's fader strip at the plate's foot (owner, 2026-12-22)
+constexpr float kSynthRowH = 90;   // the synthesizer's fader strip at the plate's foot (owner, 2026-12-22)
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
 } // namespace dims
@@ -1516,7 +1516,7 @@ void Fader::paintMini (yup::Graphics& g)
     lastTitle = title ? title() : yup::String();
     const float cx = std::floor (b.getCenterX()) + 0.5f;
     const float y0 = kMiniTop, y1 = b.getHeight() - kMiniFoot;
-    const yup::Color ink (0xff1c1b19);
+    const yup::Color ink = sc::silk;   // printed on the organ's dark panel metal (owner, 2026-12-22)
     // the scale: eleven ticks at the left, the ends longer
     g.setFillColor (ink.withAlpha (0.8f));
     for (int i = 0; i <= 10; ++i)
@@ -1527,9 +1527,9 @@ void Fader::paintMini (yup::Graphics& g)
     }
     // the slot
     const R slot (cx - 1.8f, y0 - 3.0f, 3.6f, y1 - y0 + 6.0f);
-    g.setFillColor (yup::Colors::white.withAlpha (0.55f));
+    g.setFillColor (yup::Colors::white.withAlpha (0.14f));
     g.fillRoundedRect (skin::moved (slot, 0.0f, 0.8f), 1.8f);
-    g.setFillColor (yup::Color (0xff0d0c0b));
+    g.setFillColor (yup::Color (0xff050505));
     g.fillRoundedRect (slot, 1.8f);
     // the cap
     const float py = y1 - (y1 - y0) * lastDrawn;
@@ -1537,11 +1537,12 @@ void Fader::paintMini (yup::Graphics& g)
     yup::Path capPath;
     capPath.addRoundedRectangle (cap, 1.6f);
     skin::softShadow (g, capPath, 0.6f, 1.8f, 1.6f, 0.6f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff3a3936), cap.getY(), yup::Color (0xff0c0c0b), cap.getBottom()));
+    // a satin metal cap with a black index line, as the faders on the dark Lowrey panels
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xfff4f3ef), cap.getY(), yup::Color (0xff8d8b86), cap.getBottom()));
     g.fillPath (capPath);
-    g.setFillColor (yup::Colors::white.withAlpha (0.22f));
+    g.setFillColor (yup::Colors::white.withAlpha (0.6f));
     g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, 1.0f));
-    g.setFillColor (yup::Color (0xffeeeae0));
+    g.setFillColor (yup::Color (0xff1c1b19));
     g.fillRect (R (cap.getX() + 2.0f, py - 0.6f, cap.getWidth() - 4.0f, 1.2f));
     // the name
     g.setFillColor (ink);
@@ -3357,8 +3358,9 @@ void LowreyAudioProcessorEditor::layout()
 
         // the synthesizer's strip at the plate's foot: seven groups of faders, three columns of small switches
         {
-            const float top = brassPlate.getY() + plateH - 2.0f;
-            synthBand = R (brassPlate.getX() + 9.0f, top + 4.0f, brassPlate.getWidth() - 18.0f, kSynthRowH - 10.0f);
+            // owner (2026-12-22): on the organ's own dark metal, as a continuation of the panel, no frame of its own
+            const float top = brassPlate.getY() + plateH;
+            synthBand = R (brassPlate.getX(), top + 2.0f, brassPlate.getWidth(), kSynthRowH - 4.0f);
             const float pad = 14.0f, G = 16.0f, sw = 52.0f;
             static constexpr int groupFaders[7] = { 5, 4, 4, 4, 3, 2, 2 };
             static constexpr bool groupSwitch[7] = { true, true, false, false, false, false, true };
@@ -3612,7 +3614,7 @@ void ModelSwitch::paint (yup::Graphics& g)
         const R slot (b.getX(), b.getY() + 1.0f, 9.0f, b.getHeight() - 2.0f);
         g.setFillColor (yup::Color (0xff141312));
         g.fillRoundedRect (slot, 2.0f);
-        g.setFillColor (yup::Colors::white.withAlpha (0.35f));
+        g.setFillColor (yup::Colors::white.withAlpha (0.18f));
         g.fillRect (R (slot.getRight() - 0.8f, slot.getY() + 1.0f, 0.8f, slot.getHeight() - 2.0f));
         const float kh = (slot.getHeight() - 2.0f) / (float) count;
         const R knob (slot.getX() + 1.0f, slot.getY() + 1.0f + kh * (float) m, slot.getWidth() - 2.0f, kh);
@@ -3620,7 +3622,7 @@ void ModelSwitch::paint (yup::Graphics& g)
         g.fillRoundedRect (knob, 1.5f);
         g.setFillColor (yup::Colors::black.withAlpha (0.35f));
         g.fillRect (R (knob.getX() + 1.5f, knob.getCenterY() - 0.4f, knob.getWidth() - 3.0f, 0.8f));
-        g.setFillColor (ink);
+        g.setFillColor (sc::silk);   // on the dark panel metal, under the plate
         for (int i = 0; i < count; ++i)
             skin::text (g, names[i], f, R (slot.getRight() + 4.0f, b.getY() + rowH * (float) i, b.getWidth() - 13.0f, rowH),
                         yup::Justification::centerLeft, 0.1f, m == i ? 1.0f : 0.35f);
@@ -3746,7 +3748,7 @@ void LowreyAudioProcessorEditor::paintGeniePlate (yup::Graphics& g)
 
 void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
 {
-    const auto plate = brassPlate.reduced (0.0f, 2.0f);
+    const auto plate = brassPlate.withHeight (dims::plateH).reduced (0.0f, 2.0f);
     // the aluminium: bright brushed metal, lit from above
     paintBrushedMetal (g, plate, 1u);
     // a bright top edge, a shadowed bottom one, and the fine black line printed inside the edge
@@ -3779,17 +3781,8 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
     if (! synthBand.isEmpty())
     {
         const auto w = synthBand;
-        g.setFillColor (yup::Colors::black.withAlpha (0.35f));
-        g.fillRect (R (w.getX() - 1.0f, w.getY() - 1.0f, w.getWidth() + 2.0f, w.getHeight() + 2.0f));
-        paintBrushedMetal (g, w, 23u);
-        g.setFillColor (yup::Colors::black.withAlpha (0.10f));
-        g.fillRect (w);
-        g.setFillColor (yup::Colors::white.withAlpha (0.5f));
-        g.fillRect (R (w.getX(), w.getBottom() - 1.0f, w.getWidth(), 1.0f));
-        g.setFillColor (yup::Colors::black.withAlpha (0.4f));
-        g.fillRect (w.withHeight (1.0f));
         static const char* gn[7] = { "OSCILLATOR", "FILTER", "FILTER ENVELOPE  (WOW)", "VOLUME ENVELOPE", "TREMOLO  /  REPEAT", "VIBRATO", "OUTPUT" };
-        const yup::Color inkS (0xff1c1b19);
+        const yup::Color inkS = sc::silk;
         for (int i = 0; i < 7; ++i)
         {
             const float x0 = synthGroupX[i], x1 = i < 6 ? synthGroupX[i + 1] - 16.0f : synthGroupX[7];
