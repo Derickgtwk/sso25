@@ -8,7 +8,7 @@
 
 namespace lowrey
 {
-enum class TabColour { Ivory, Bordo, Black, Slate, Green };   // Green: marbled, the Wow Wow tab (owner's photo)
+enum class TabColour { Ivory, Bordo, Black, Slate, Green, Gold };   // Green: marbled, the Wow Wow tab (owner's photo); Gold: marbled golden yellow (owner, 2026-12-22: the Ensemble)
 
 struct TabDef
 {
@@ -333,11 +333,11 @@ inline constexpr const char* kH25StringNames[5] = { "Cello 16'", "Viola 8' (Uppe
 inline constexpr const char* kOrchPresetNames[17] = { "Off", "Grand Piano", "Honky Tonk", "Harpsichord", "Clavecin", "Classic Guitar",
                                                       "Electric Guitar", "French Horn", "Trombone", "Post Horn", "Trumpet", "Trumpet Mute",
                                                       "Saxophone", "Krumet Horn", "Oboe", "Mandolin", "Banjo" };
-inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", "", "Off", "On", C::Ivory, "" }, kParamEnsemble, nullptr,
+inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", "", "Off", "On", C::Gold, "" }, kParamEnsemble, nullptr,
     { "Off", "Ensemble", "Celeste" }, "Ensemble (as on the Lowrey H25-4, not on the Festival): three bucket-brigade delays "
     "swinging 120 degrees apart on every tab of both manuals and the String Symphonizer, heard on the Main and two "
     "chorus speakers (centre, left, right), beside the dry organ. Celeste: the slow swing alone." };
-inline constexpr ComboRocker kComboEnsembleManual = { { kParamEnsembleManual, "To Ens.", "", "Swell", "Great", C::Ivory, "" }, kParamEnsembleManual, nullptr,
+inline constexpr ComboRocker kComboEnsembleManual = { { kParamEnsembleManual, "To Ens.", "", "Swell", "Great", C::Gold, "" }, kParamEnsembleManual, nullptr,
     { "Swell", "Both", "Great" }, "Which manual goes through the Ensemble: the Swell, both, or the Great. The pedal never does; "
     "the String Symphonizer and the synthesizer's Ensemble share go as before.", true };
 inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Green, "" }, "wow_on", "wow_full",

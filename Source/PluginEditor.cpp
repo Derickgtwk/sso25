@@ -50,6 +50,7 @@ Look lookFor (const TabDef& d, bool effect, bool great, bool rocker, float age)
         case TabColour::Black: return { sc::black, sc::inkLight, 1.0f };
         case TabColour::Slate: return { sc::slate, sc::inkLight, 0.85f };
         case TabColour::Green: return { sc::green, yup::Color (0xfff0e2b0), 0.85f };   // pale gold lettering, as on the photo
+        case TabColour::Gold: return { yup::Color (0xffe2b022), yup::Color (0xff3a2410), 0.6f };   // dark brown lettering on the yellow
     }
     return { sc::ivory, sc::inkGreat, 0.45f };
 }
@@ -523,7 +524,7 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         slantedSheen (g, face, 0.02f + 0.05f * gl);
 
         // marbled plastic (the green Wow Wow tab on the owner's photo)
-        if (def.colour == lowrey::TabColour::Green)
+        if (def.colour == lowrey::TabColour::Green || def.colour == lowrey::TabColour::Gold)
         {
             uint32_t hs = 0x9e3779b9u;
             for (const char* q = def.id; *q != 0; ++q) hs = (hs ^ (uint32_t) *q) * 16777619u;
@@ -531,7 +532,7 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
             // pearlescent marble (a texture made once per tab, 3 pixels per unit, seeded by its id),
             // then the lean's shading laid back over it
             if (marble.getWidth() == 0)
-                marble = skin::makeMarble ((int) std::ceil (w * 3.0f), (int) std::ceil (h * 3.0f), 3.0f, hs);
+                marble = skin::makeMarble ((int) std::ceil (w * 3.0f), (int) std::ceil (h * 3.0f), 3.0f, hs, def.colour == lowrey::TabColour::Gold);
             {
                 auto st = g.saveState();
                 g.setOpacity (g.getOpacity() * 0.92f);
@@ -3216,10 +3217,11 @@ void LowreyAudioProcessorEditor::buildTabs()
     vibGlide.silk = "VIBRATO - GLIDE";
     // three-position rockers (owner, 2026-12-19): Vibrato Off/Light/Heavy, AOC Off/Soft/Full,
     // Swell to Great Off/Soft/Full, Pedal Sust. Off/Med./Long, Pedal volume Soft/Med./Full
-    vibGlide.groups = { comboGroup ("VIBRATO", { add (kRockerTabs[0], true, false, false), addCombo (kComboVibrato) }),
-                        comboGroup ("GLIDE", { add (kRockerTabs[3], true, false, false), add (kRockerTabs[4], true, false, false),
-                                               add (kGlideDepthTab, true, false, false) }),
-                        comboGroup ("AOC - CHORUS - ENSEMBLE", { addCombo (kComboAoc), add (kChorusTab, true, false, false), addCombo (kComboEnsemble), addCombo (kComboEnsembleManual) }) };
+    // what moves the sound side by side (owner, 2026-12-22: ergonomics), the attack (AOC) with the glide
+    vibGlide.groups = { comboGroup ("VIBRATO - CHORUS - ENSEMBLE", { add (kRockerTabs[0], true, false, false), addCombo (kComboVibrato),
+                                                                     add (kChorusTab, true, false, false), addCombo (kComboEnsemble), addCombo (kComboEnsembleManual) }),
+                        comboGroup ("GLIDE - AOC", { add (kRockerTabs[3], true, false, false), add (kRockerTabs[4], true, false, false),
+                                                     add (kGlideDepthTab, true, false, false), addCombo (kComboAoc) }) };
     controls.silk = "CONTROLS";
     // the two amplifiers (stereo, 2026-12-20): Lincolnwood Main/Leslie Swell and Great, GAK Tibia and
     // Reed/String (Both = Add Main to Leslie)
