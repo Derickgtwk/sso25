@@ -243,7 +243,7 @@ public:
                 const double rCell = 1.0e6 * std::pow (1.0e-3, wowCell);           // 1M dark .. 1K lit
                 setWowFilter (rCell);
             }
-            y += wow.process (coll * (double) wowGain) * kWowTrim;
+            y += wow.process (coll * (double) wowGain) * (wowMode == 2 ? kWowTrimFull : kWowTrim);
             wowRinging = ! wow.silent() || wowGain != 0.0f;
             if (! wowRinging) wow.reset();
         }
@@ -263,8 +263,12 @@ public:
     // (the Krumet Horn's lower buss alone would make it 12 dB softer). Shapes stay the circuit's.
     static constexpr double kOutputScale = 0.153;
     static constexpr double kTrim[kNumVoices] { 0.0, 0.479, 1.0, 1.95, 1.07 };
-    // Wow Wow (On) trimmed like the presets: about the Trumpet 8' over a held chord
-    static constexpr double kWowTrim = 1.76;
+    // Wow Wow (On) trimmed like the presets: about the Trumpet 8' over a held chord. Full has about
+    // 15 dB more gain at its peak: at the same trim its sweep, crossing the brass's strongest
+    // harmonics, went 8 dB past the power amp's ceiling and crackled (owner, 2026-12-21). The drawing
+    // gives no absolute levels, so Full gets its own trim: its sweep tops out just under the ceiling
+    // at the default Brass Volume (Volume or Drive above that still push it into the amp).
+    static constexpr double kWowTrim = 1.76, kWowTrimFull = 0.60;
 
 private:
     static double mag2 (double re, double im) noexcept { return re * re + im * im; }
@@ -280,20 +284,27 @@ private:
     float tremDepth = 0.0f, vol = 0.7f;
     unsigned voices = 0;
     bool live = false;
-    // the Wow Wow voicing: third order, from the table at this cell resistance
-    struct Cubic
+    // the Wow Wow voicing: third order, from the table at this cell resistance, run as a one-pole
+    // high-pass and a state-variable filter (trapezoidal), which stay well behaved while the light
+    // sweeps them fast
+    struct WowFilter
     {
-        double b[4] {}, a[4] {}, z[3] {};
+        double G = 0, g = 0, k = 1, m0 = 0, m1 = 0, m2 = 0;   // one-pole; SVF g, k and output mix
+        double s1 = 0, ic1 = 0, ic2 = 0;
         double process (double x) noexcept
         {
-            const double y = b[0] * x + z[0];
-            z[0] = b[1] * x - a[1] * y + z[1];
-            z[1] = b[2] * x - a[2] * y + z[2];
-            z[2] = b[3] * x - a[3] * y;
-            return y;
+            const double v = (x - s1) / (1.0 + G);             // one-pole high-pass: p / (p + r)
+            s1 += 2.0 * G * v;
+            const double a1 = 1.0 / (1.0 + g * (g + k)), a2 = g * a1, a3 = g * a2;
+            const double v3 = v - ic2;
+            const double v1 = a1 * ic1 + a2 * v3;               // band-pass (k-less): w p / D
+            const double v2 = ic2 + a2 * ic1 + a3 * v3;          // low-pass: w^2 / D
+            ic1 = 2.0 * v1 - ic1; ic2 = 2.0 * v2 - ic2;
+            const double hp = v - k * v1 - v2;                   // high-pass: p^2 / D
+            return m0 * v2 + m1 * v1 + m2 * hp;
         }
-        bool silent() const noexcept { return std::fabs (z[0]) + std::fabs (z[1]) + std::fabs (z[2]) < 1.0e-9; }
-        void reset() noexcept { z[0] = z[1] = z[2] = 0.0; }
+        bool silent() const noexcept { return std::fabs (s1) + std::fabs (ic1) + std::fabs (ic2) < 1.0e-9; }
+        void reset() noexcept { s1 = ic1 = ic2 = 0.0; }
     };
     void setWowFilter (double rCell) noexcept
     {
@@ -302,19 +313,15 @@ private:
         const double t = std::clamp (std::log (rCell / kCellLo) / std::log (kCellHi / kCellLo), 0.0, 1.0) * (kSteps - 1);
         const int i = std::min ((int) t, kSteps - 2);
         const double f = t - (double) i;
-        double B[4], A[4];
-        for (int k = 0; k < 4; ++k) B[k] = kCoef[m][i][k] + (kCoef[m][i + 1][k] - kCoef[m][i][k]) * f;
-        for (int k = 0; k < 3; ++k) A[k] = kCoef[m][i][4 + k] + (kCoef[m][i + 1][4 + k] - kCoef[m][i][4 + k]) * f;
-        A[3] = 1.0;
-        // bilinear transform, p = K (1 - z^-1) / (1 + z^-1)
-        static constexpr double M[4][4] = { { 1, 3, 3, 1 }, { 1, 1, -1, -1 }, { 1, -1, -1, 1 }, { 1, -3, 3, -1 } };
-        const double K = 2.0 * sr / kW0;
-        double nb[4] {}, na[4] {}, Kp = 1.0;
-        for (int j = 0; j < 4; ++j, Kp *= K)
-            for (int k = 0; k < 4; ++k) { nb[k] += B[j] * Kp * M[j][k]; na[k] += A[j] * Kp * M[j][k]; }
-        for (int k = 0; k < 4; ++k) { wow.b[k] = nb[k] / na[0]; wow.a[k] = na[k] / na[0]; }
+        double c[6];
+        for (int j = 0; j < 6; ++j) c[j] = kCoef[m][i][j] + (kCoef[m][i + 1][j] - kCoef[m][i][j]) * f;
+        const double nyq = 0.49 * 3.14159265358979;               // keep the prewarp below Nyquist
+        wow.G = std::tan (std::min (c[0] * kW0 / (2.0 * sr), nyq));
+        wow.g = std::tan (std::min (c[1] * kW0 / (2.0 * sr), nyq));
+        wow.k = c[2];
+        wow.m0 = c[3] / (c[1] * c[1]); wow.m1 = c[4] / c[1]; wow.m2 = c[5];
     }
-    Cubic wow;
+    WowFilter wow;
     int wowMode = 0, wowCount = 0;
     bool wowHigh = false, wowKeyDown = false;
     float wowGain = 0.0f, wowAtkV = 0.5f, wowDecV = 0.5f;

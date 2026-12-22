@@ -64,7 +64,7 @@ The Lowrey GAK25H's Wow Wow, from the same board as its Brass Symphonizer: a ban
 that opens with the first key you play, stays open while you hold the phrase and closes after you let
 go, once per phrase (play detached to start it on every note). It sounds even with no brass preset lit.
 
-- **Wow Wow** rocker in the Controls: Mute, On, or Full (a sharper, louder sweep, and no brass tremolo).
+- **Wow Wow** rocker in the Controls: Mute, On, or Full (a sharper, more vocal sweep, and no brass tremolo).
 - **Wow Wow Range** rocker: Low, or High (sweeps higher, brighter).
 - **Wow Attack** and **Wow Decay** levers on the brass plate; Brass Volume sets it too.
 
