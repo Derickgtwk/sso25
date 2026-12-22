@@ -513,21 +513,31 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         // every side (no hard glassy edge, owner 2026-12-17)
         slantedSheen (g, face, 0.02f + 0.05f * gl);
 
-        // marbled plastic (the green Wow Wow tab on the owner's photo): soft paler veins swirling
-        // through the colour, the same on every draw
+        // marbled plastic (the green Wow Wow tab on the owner's photo): cloudy paler and deeper
+        // patches through the colour, the same on every draw
         if (def.colour == lowrey::TabColour::Green)
         {
             uint32_t hs = 0x9e3779b9u;
             for (const char* q = def.id; *q != 0; ++q) hs = (hs ^ (uint32_t) *q) * 16777619u;
             auto rnd = [&hs] { hs = hs * 1664525u + 1013904223u; return (float) (hs >> 8) / 16777216.0f; };
-            for (int k = 0; k < 7; ++k)
+            // cloudy marbling: soft patches of paler and deeper green, and a few faint wisps
+            for (int k = 0; k < 26; ++k)
+            {
+                const float cx = x0 + fw * rnd(), cy = y0 + fh * rnd(), rr = fw * (0.08f + 0.22f * rnd());
+                const bool pale = rnd() < 0.6f;
+                const auto col = pale ? skin::mix (c, yup::Colors::white, 0.55f) : skin::darker (c, 0.7f);
+                const float a = pale ? 0.30f + 0.35f * rnd() : 0.30f + 0.30f * rnd();
+                g.setFillColorGradient (yup::ColorGradient (col.withAlpha (a), cx, cy, col.withAlpha (0.0f), cx + rr, cy, yup::ColorGradient::Radial));
+                g.fillRect ({ cx - rr, cy - rr, 2.0f * rr, 2.0f * rr });
+            }
+            for (int k = 0; k < 3; ++k)
             {
                 yup::Path vein;
-                const float sy = y0 + fh * rnd(), ey = sy + fh * (rnd() - 0.5f) * 0.6f;
+                const float sy = y0 + fh * rnd();
                 vein.moveTo (x0 - 2.0f, sy);
-                vein.quadTo (x1 + 2.0f, ey, x0 + fw * rnd(), y0 + fh * rnd());
-                g.setStrokeColor (skin::mix (c, yup::Colors::white, 0.45f).withAlpha (0.10f + 0.16f * rnd()));
-                g.setStrokeWidth (1.0f + 3.5f * rnd());
+                vein.quadTo (x1 + 2.0f, sy + fh * (rnd() - 0.5f) * 0.3f, x0 + fw * rnd(), sy + fh * (rnd() - 0.5f) * 0.4f);
+                g.setStrokeColor (skin::mix (c, yup::Colors::white, 0.5f).withAlpha (0.06f + 0.06f * rnd()));
+                g.setStrokeWidth (2.0f + 4.0f * rnd());
                 g.strokePath (vein);
             }
         }
