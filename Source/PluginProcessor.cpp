@@ -271,6 +271,8 @@ void LowreyAudioProcessor::addParameters()
         add (choice (kParamSynthManual, "Synth Manual", { "Lower", "Upper", "Pedals" }, 1), "Symphonizer Synth");
         add (choice (kParamSynthCancel, "Synth Cancel Organ", { "Off", "On" }, 0), "Symphonizer Synth");
     }
+    // the Ensemble's manual (owner, 2026-12-22), after every other parameter
+    add (choice (kParamEnsembleManual, "Ensemble Manual", { "Swell", "Both", "Great" }, 1), "Vibrato - Glide");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -365,6 +367,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     for (int i = 0; i < kNumSynthFaders; ++i) ap.synthF[i] = P (kSynthFaders[i].id);
     ap.synthWave = P (kParamSynthWave);   ap.synthFilter = P (kParamSynthFilter);
     ap.synthMode = P (kParamSynthMode);   ap.synthManual = P (kParamSynthManual);   ap.synthCancel = P (kParamSynthCancel);
+    ap.ensembleManual = P (kParamEnsembleManual);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -485,6 +488,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusFast = (int) std::lround (val (ap.leslieTrem)) == kLeslieFast;
     s.chorusStereo = leslieMode() != kLeslieInternal;
     s.ensembleMode = yup::jlimit (0, 2, (int) std::lround (val (ap.ensemble)));
+    s.ensembleManual = yup::jlimit (0, 2, (int) std::lround (val (ap.ensembleManual)));
     s.symphOn = on (ap.symphOn);
     s.choirMask = 0;
     for (int i = 0; i < 3; ++i) if (on (ap.choir[i])) s.choirMask |= 1u << i;
@@ -889,6 +893,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed }) a.add (id);
         for (auto* id : { kParamPanSwell, kParamPanGreat, kParamPanTibia, kParamPanReed }) a.add (id);
         a.add (kParamEnsemble);
+        a.add (kParamEnsembleManual);
         for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower, kParamStringsModel }) a.add (id);
         for (auto* id : kParamH25StringIds) a.add (id);
         for (auto* id : kParamChoirIds) a.add (id);

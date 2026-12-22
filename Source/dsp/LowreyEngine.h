@@ -128,6 +128,7 @@ struct Settings
     bool chorusStereo = false;
     // Ensemble (H25-4 bucket-brigade chorus, see EnsembleBBD.h): 0 off, 1 Ensemble, 2 Celeste
     int ensembleMode = 0;
+    int ensembleManual = 1;   // 0 Swell, 1 both, 2 Great: which manual feeds the Ensemble (never the pedal)
     // the two amplifiers (2026-12-20, see kParamStereoSwell in TabDefs.h): Main/Leslie Swell, Great,
     // Tibia, Reed/String, each kStereoMain (0), kStereoBoth (1) or kStereoLeslie (2); Both is the neutral and the default
     static constexpr int kAmpMain = 0, kAmpBoth = 1, kAmpLeslie = 2;   // = kStereoMain/Both/Leslie (TabDefs.h)
@@ -471,7 +472,9 @@ public:
         // the Ensemble: its rocker, or the H25-4's Symphonic Strings, whose only way out it is (the
         // rocker: the whole registration and the GAK strings, only while it is on)
         ensFluteTarget = settings.ensembleMode != 0 ? 1.0f : 0.0f;
-        if (! ensemble.active()) ensFluteGain = ensFluteTarget;   // silent: nothing to fade
+        ensUpTarget = settings.ensembleManual != 2 ? 1.0f : 0.0f;
+        ensLoTarget = settings.ensembleManual != 0 ? 1.0f : 0.0f;
+        if (! ensemble.active()) { ensFluteGain = ensFluteTarget; ensUpGain = ensUpTarget; ensLoGain = ensLoTarget; }   // silent: nothing to fade
         ensemble.setMode (settings.ensembleMode != 0 ? settings.ensembleMode : (sym.h25StringsActive() ? 1 : 0));
         // the Ensemble's speakers this block (written only while they sound; the caller adds them)
         ensBuffers = ensOutL != nullptr && ensOutR != nullptr;
@@ -498,13 +501,14 @@ public:
         // the divider tones this block can read (the others are not worked out: see ToneGenerator::tick)
         uint64_t toneNeed[2] = { 0, 0 };
         computeToneNeed (footMask, toneNeed);
-        // Brass and String Symphonizers: only while lit or still fading; their keys need the organ's tones
-        sym.prepareBlock (upperHeld, lowerHeld, toneNeed);
+        // the Symphonizers: only while lit or still fading; their keys need the organ's tones (the pedal
+        // first: the synthesizer on the pedals reads the tones of its key)
         {
             int lowest = -1;
             for (int p = 0; p < kNumPedals; ++p) if (pedalHeld[p]) { lowest = p; break; }
             sym.setPedal (lowest);
         }
+        sym.prepareBlock (upperHeld, lowerHeld, toneNeed);
         // the Magic Genie: its chord (the MCS's, or the lower keys held), its bass notes, its clock
         {
             const auto& s = settings;
@@ -995,7 +999,9 @@ private:
                 ensFluteGain += (ensFluteTarget - ensFluteGain) * cSlow;
                 if (std::fabs (ensFluteGain - ensFluteTarget) < 1.0e-5f) ensFluteGain = ensFluteTarget;
             }
-            ensemble.process ((upperManual * swellGain + lowerManual * greatGain + strings) * ensFluteGain + ensStrings, o);
+            if (ensUpGain != ensUpTarget) { ensUpGain += (ensUpTarget - ensUpGain) * cSlow; if (std::fabs (ensUpGain - ensUpTarget) < 1.0e-5f) ensUpGain = ensUpTarget; }
+            if (ensLoGain != ensLoTarget) { ensLoGain += (ensLoTarget - ensLoGain) * cSlow; if (std::fabs (ensLoGain - ensLoTarget) < 1.0e-5f) ensLoGain = ensLoTarget; }
+            ensemble.process ((upperManual * ensUpGain * swellGain + lowerManual * ensLoGain * greatGain + strings) * ensFluteGain + ensStrings, o);
             const float g = eGain * masterGain * kEnsembleLevel;
             l = (o[0] * 0.7071f + o[1]) * g;
             r = (o[0] * 0.7071f + o[2]) * g;
@@ -1762,6 +1768,7 @@ private:
     EnsembleBBD ensemble;
     bool ensBuffers = false;
     float ensFluteGain = 0.0f, ensFluteTarget = 0.0f, ensStrings = 0.0f;
+    float ensUpGain = 1.0f, ensUpTarget = 1.0f, ensLoGain = 1.0f, ensLoTarget = 1.0f;
     float* ensOutL = nullptr;   // where render writes the Ensemble's speakers (set per block, may be null)
     float* ensOutR = nullptr;
     bool ensWrote = false;

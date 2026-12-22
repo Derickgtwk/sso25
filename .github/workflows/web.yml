@@ -53,6 +53,16 @@ jobs:
           mkdir -p site
           cp build-web/SSO-25.html site/index.html
           cp build-web/SSO-25.js build-web/SSO-25.wasm build-web/mini-coi.js site/
+          # GitHub Pages lets browsers keep a file for 10 minutes, so after a publish a reload could
+          # still run the old code. Each publish asks for its own copy of the code (?v=<commit>).
+          v="${GITHUB_SHA::12}"
+          sed -i -E "s/(src=[\"']?)SSO-25\.js([\"' >])/\1SSO-25.js?v=$v\2/" site/index.html
+          sed -i -E "s/([\"'])SSO-25\.wasm([\"'])/\1SSO-25.wasm?v=$v\2/g" site/SSO-25.js
+          # Both must have taken, or the page would mix old and new code: stop the publish if not.
+          ok=1
+          grep -q "SSO-25.js?v=$v" site/index.html || { grep -o '.\{0,60\}SSO-25\.js.\{0,20\}' site/index.html; ok=0; }
+          grep -q "SSO-25.wasm?v=$v" site/SSO-25.js || { grep -o '.\{0,60\}SSO-25\.wasm.\{0,20\}' site/SSO-25.js; ok=0; }
+          [ "$ok" = 1 ]
           ls -la site
 
       - name: Upload the page

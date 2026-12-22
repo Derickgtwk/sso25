@@ -3175,7 +3175,7 @@ void LowreyAudioProcessorEditor::buildTabs()
     vibGlide.groups = { comboGroup ("VIBRATO", { add (kRockerTabs[0], true, false, false), addCombo (kComboVibrato) }),
                         comboGroup ("GLIDE", { add (kRockerTabs[3], true, false, false), add (kRockerTabs[4], true, false, false),
                                                add (kGlideDepthTab, true, false, false) }),
-                        comboGroup ("AOC - CHORUS - ENSEMBLE", { addCombo (kComboAoc), add (kChorusTab, true, false, false), addCombo (kComboEnsemble) }) };
+                        comboGroup ("AOC - CHORUS - ENSEMBLE", { addCombo (kComboAoc), add (kChorusTab, true, false, false), addCombo (kComboEnsemble), addCombo (kComboEnsembleManual) }) };
     controls.silk = "CONTROLS";
     // the two amplifiers (stereo, 2026-12-20): Lincolnwood Main/Leslie Swell and Great, GAK Tibia and
     // Reed/String (Both = Add Main to Leslie)

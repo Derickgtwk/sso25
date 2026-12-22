@@ -75,9 +75,10 @@ public:
     // Once per block, before the generator: adds the tones their live keys read to need (2 x 64 bits).
     void prepareBlock (const bool* upperHeld, const bool* lowerHeld, uint64_t* need) noexcept
     {
-        synthOn = synth.active();   // its own oscillators: no divider tones
+        synthOn = synth.active();
         stringsOn = strings.active();
         auto mark = [need] (int t) { need[t >> 6] |= (uint64_t) 1 << (t & 63); };
+        if (synthOn) synth.neededTones (upperHeld, lowerHeld, pedal, mark);
         if (stringsOn) strings.neededTones (upperHeld, lowerHeld, mark);
         h25On = h25Strings.active();
         if (h25On) h25Strings.neededTones (upperHeld, lowerHeld, mark);
@@ -98,7 +99,7 @@ public:
         if (synthOn)
         {
             float toEns = 0.0f;
-            synth.process (upperHeld, lowerHeld, pedal, o.brass, toEns);
+            synth.process (upperHeld, lowerHeld, pedal, sq, o.brass, toEns);
             o.ensStrings += toEns;
         }
         if (stringsOn) strings.process (upperHeld, lowerHeld, sq, o.strLower, o.strUpper, &o.strMainLower, &o.strMainUpper);

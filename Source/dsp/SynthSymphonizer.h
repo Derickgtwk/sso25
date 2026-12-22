@@ -15,8 +15,16 @@ namespace lowrey
 // no preset buttons, only a strip of faders. It is not a model of one circuit; it is built from the parts the
 // plugin's Symphonizers already have, each as a free control:
 //   source    - the footages 16', 8', 4' as level faders (the GAK took 8' only, the H25/D575 8' + 16');
-//               the wave: square (the GAK's divider square), sawtooth (the H25/D575 stairstep's top) or a
-//               pulse with a width and a slow width modulation (the D575 Solo's comparator, IC5A)
+//               the wave: square, sawtooth or pulse. Square and Saw are the organ's own divider tones
+//               (owner, 2026-12-22), as every Lowrey Symphonizer took them from its organ's generator:
+//               Square = the divider square of each footage (the GAK brass, the Freeman); Saw = the
+//               stairstep, each footage's square plus the octaves above at half, a quarter, an eighth, a
+//               sixteenth (the H25/D575 TEK footages mixed, as the Choir does), whose harmonic n stands at
+//               about 1/n as a sawtooth's. So they carry the generator's tuning, its divider shape, and the
+//               organ's vibrato and glide line; the strip's own vibrato cannot bend them. Pulse is its own
+//               band-limited oscillator, as the D575 Solo's comparator (IC5A) is, with a width and a slow
+//               width sweep, and takes the strip's vibrato. The bank's 16' ends at C2: the lowest octave's
+//               16' takes its own key an octave up (as the Choir and the Cello 16' do).
 //   filter    - a state-variable filter, low / band / high pass (the GAK voicing nets are low-pass, peak and
 //               high-pass shapes), with resonance (the D575 VCF) and key tracking
 //   filter env- attack, decay, sustain, release: the Wow Wow (GAK) and the D575 VCF envelope are this
@@ -91,7 +99,21 @@ public:
 
     // the main output (to the brass line) and the Ensemble share; pedal: the lowest held pedal key (key 0
     // = C of the pedal's 8', the manuals' key 0), -1 none
-    void process (const bool* upperHeld, const bool* lowerHeld, int pedal, float& main, float& toEnsemble) noexcept
+    // the divider tones the live voices read (Square and Saw): index t of the 65-tone bank, C2 = 0
+    template <typename Need> void neededTones (const bool* upperHeld, const bool* lowerHeld, int pedal, Need&& need) const noexcept
+    {
+        if (p.wave == Pulse) return;
+        auto key = [&] (int k)
+        {
+            for (int o = 0; o < 6; ++o) { const int t = toneOf (k, o); if (t >= 0) need (t); }
+        };
+        for (const auto& v : voice) if (v.key >= 0) key (v.key);
+        if (p.manual == 2) { if (pedal >= 0) key (pedal < kNumKeys ? pedal : kNumKeys - 1); return; }
+        const bool* held = p.manual == 1 ? upperHeld : lowerHeld;
+        for (int k = 0; k < kNumKeys; ++k) if (held[k]) key (k);
+    }
+
+    void process (const bool* upperHeld, const bool* lowerHeld, int pedal, const float* sq, float& main, float& toEnsemble) noexcept
     {
         main = toEnsemble = 0.0f;
         vol += (volTarget - vol) * cSmooth;
@@ -142,9 +164,26 @@ public:
             const double pw = p.wave == Square ? 0.5
                             : std::clamp (0.5 - 0.45 * (1.0 - (double) p.pw) + 0.4 * (double) p.pwm * pwmSin, 0.04, 0.96);
             double x = 0.0;
-            if (p.f16 > 0.0f) x += (double) p.f16 * osc (v.ph[0], 0.5 * hz, pw);
-            if (p.f8  > 0.0f) x += (double) p.f8  * osc (v.ph[1], hz, pw);
-            if (p.f4  > 0.0f) x += (double) p.f4  * osc (v.ph[2], 2.0 * hz, pw);
+            if (p.wave == Pulse)
+            {
+                if (p.f16 > 0.0f) x += (double) p.f16 * osc (v.ph[0], 0.5 * hz, pw);
+                if (p.f8  > 0.0f) x += (double) p.f8  * osc (v.ph[1], hz, pw);
+                if (p.f4  > 0.0f) x += (double) p.f4  * osc (v.ph[2], 2.0 * hz, pw);
+            }
+            else
+            {
+                // footage o = 0 (16'), 1 (8'), 2 (4'): the square of that footage, or its stairstep
+                auto foot = [&] (int o)
+                {
+                    if (p.wave == Square) { const int t = toneOf (v.key, o); return t >= 0 ? (double) sq[t] : 0.0; }
+                    double y = 0.0, w = 1.0;
+                    for (int u = o; u < o + 4; ++u, w *= 0.5) { const int t = toneOf (v.key, u); if (t >= 0) y += w * (double) sq[t]; }
+                    return y * kStairScale;
+                };
+                if (p.f16 > 0.0f) x += (double) p.f16 * foot (0);
+                if (p.f8  > 0.0f) x += (double) p.f8  * foot (1);
+                if (p.f4  > 0.0f) x += (double) p.f4  * foot (2);
+            }
 
             if (upd)
             {
@@ -164,6 +203,15 @@ public:
 
 private:
     static constexpr double kPi = 3.141592653589793;
+    // the stairstep's peak (1 + 1/2 + 1/4 + 1/8 = 1.875) brought back near a full-scale sawtooth's
+    static constexpr double kStairScale = 1.0 / 1.875;
+    // key k's footage o (0 = 16', 1 = 8', 2 = 4' .. 5 = 1') in the 65-tone bank; -1 above its top
+    static int toneOf (int k, int o) noexcept
+    {
+        int t = k + 12 * (o - 1);
+        if (t < 0) t += 12;                       // the 16' below C2: its key an octave up
+        return t < 65 ? t : -1;
+    }
     static constexpr double kLevel = 0.22;   // one voice of 8' saw at volume 0.7 near the old Trumpet level (ESTIMATE)
 
     struct Voice

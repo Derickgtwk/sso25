@@ -52,7 +52,11 @@ divider squares, keyer and Wow Wow; the H25-4 and D575 Orchestral Symphonizers' 
 brass keying, octave coupler, filter envelope and Repeat; the D575 Solo's pulse and delayed vibrato; the
 D575's Double Bass on the pedals):
 
-- **Oscillator**: 16', 8' and 4' levels; Square, Saw or Pulse, with Width and a slow PWM sweep.
+- **Oscillator**: 16', 8' and 4' levels; Square, Saw or Pulse. Square and Saw are the organ's own
+  divider tones, as every Lowrey Symphonizer took them from its organ (Saw is the dividers' stairstep:
+  each footage plus the octaves above at half, a quarter and an eighth), so they share the generator's
+  tuning, tone, vibrato and glide. Pulse is the synthesizer's own oscillator, with Width, a slow PWM
+  sweep and the strip's delayed vibrato (which only bends the Pulse).
 - **Filter**: low pass, band pass or high pass, with Cutoff, Resonance, Envelope amount and Keyboard
   tracking.
 - **Filter envelope (Wow)** and **Volume envelope**: Attack, Decay, Sustain, Release each.
@@ -101,6 +105,8 @@ Festival's). Saved in presets and projects; anything saved before it plays Linco
   the dry organ on the Leslie. (The H25-4 fed it only its flutes, through its Flute Chorus tab.) **Celeste** stops the fast wave, as the H25's Chorus Celeste tab does,
   for a slow, wide swing. The delays' stage count and the swing's depth are not printed in the manual
   and were estimated (4.4 to 8 ms). With the rocker on Off the sound is exactly as before.
+- A **TO ENS.** rocker beside it chooses which manual goes through the Ensemble: the **Swell**, **both**
+  (the default, as before) or the **Great**. The pedal never does.
 
 ## New: Choir (after the Lowrey D575 Cotillion)
 
