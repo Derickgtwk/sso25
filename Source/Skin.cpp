@@ -95,7 +95,7 @@ yup::Image makeMarble (int w, int h, float k, yup::uint32 seed)
 {
     yup::Image img (w, h, yup::PixelFormat::RGBA);
     auto* raw = rawPixels (img);
-    const float base[3] = { 18.0f, 150.0f, 86.0f }, deep[3] = { 6.0f, 96.0f, 52.0f }, pearl[3] = { 175.0f, 238.0f, 205.0f };
+    const float base[3] = { 18.0f, 150.0f, 86.0f }, deep[3] = { 12.0f, 124.0f, 70.0f }, pearl[3] = { 175.0f, 238.0f, 205.0f };
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x)
         {
@@ -104,9 +104,9 @@ yup::Image makeMarble (int w, int h, float k, yup::uint32 seed)
             const float rx = fbm (X + 4.0f * qx + 1.7f, Y + 4.0f * qy + 9.2f, seed + 2, 4);
             const float ry = fbm (X + 4.0f * qx + 8.3f, Y + 4.0f * qy + 2.8f, seed + 3, 4);
             const float v = fbm (X + 4.0f * rx, Y + 4.0f * ry, seed + 4, 4);
-            const float t = smooth (0.35f, 0.75f, v);
+            const float t = 0.6f * smooth (0.35f, 0.75f, v);
             const float s = 0.5f + 0.5f * std::sin (14.0f * v + 6.0f * rx);
-            const float vein = 0.75f * smooth (0.80f, 0.98f, s) * smooth (0.3f, 0.7f, qx);
+            const float vein = 0.55f * smooth (0.80f, 0.98f, s) * smooth (0.3f, 0.7f, qx);
             const float sh = 0.15f * smooth (0.5f, 0.9f, ry);
             float c[3];
             for (int i = 0; i < 3; ++i)

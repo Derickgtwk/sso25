@@ -529,9 +529,9 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
                 g.drawImage (marble, R (0.0f, 0.0f, w, h));
             }
             g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-                yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.40f * ua), 0.0f, y0, 0.0f),
+                yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.28f * ua), 0.0f, y0, 0.0f),
                 yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.0f), 0.0f, face.getCenterY(), 0.5f),
-                yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.40f * la), 0.0f, y1, 1.0f) }));
+                yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.28f * la), 0.0f, y1, 1.0f) }));
             g.fillRect ({ x0, y0, fw, fh });
             g.setFillColorGradient (band (yup::Colors::white.withAlpha (gl * 0.09f + 0.02f), bandC - bandH * 0.5f, bandC + bandH * 0.5f));
             g.fillRect ({ x0, bandC - bandH * 0.5f, fw, bandH });
