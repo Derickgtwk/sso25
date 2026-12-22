@@ -524,7 +524,7 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         slantedSheen (g, face, 0.02f + 0.05f * gl);
 
         // marbled plastic (the green Wow Wow tab on the owner's photo)
-        if (def.colour == lowrey::TabColour::Green || def.colour == lowrey::TabColour::Gold)
+        if (def.colour == lowrey::TabColour::Green)
         {
             uint32_t hs = 0x9e3779b9u;
             for (const char* q = def.id; *q != 0; ++q) hs = (hs ^ (uint32_t) *q) * 16777619u;
@@ -532,7 +532,7 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
             // pearlescent marble (a texture made once per tab, 3 pixels per unit, seeded by its id),
             // then the lean's shading laid back over it
             if (marble.getWidth() == 0)
-                marble = skin::makeMarble ((int) std::ceil (w * 3.0f), (int) std::ceil (h * 3.0f), 3.0f, hs, def.colour == lowrey::TabColour::Gold);
+                marble = skin::makeMarble ((int) std::ceil (w * 3.0f), (int) std::ceil (h * 3.0f), 3.0f, hs);
             {
                 auto st = g.saveState();
                 g.setOpacity (g.getOpacity() * 0.92f);

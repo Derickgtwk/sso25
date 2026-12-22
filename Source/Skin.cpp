@@ -91,14 +91,11 @@ yup::uint8* rawPixels (yup::Image& img)
 // Pearlescent marbled plastic (the green Wow Wow tab, owner's photo 2026-12-21): colour folded by
 // warped noise into deeper and paler clouds, silky pearly veins through it and a faint sheen.
 // k = pixels per unit, so the pattern keeps its size whatever the resolution.
-yup::Image makeMarble (int w, int h, float k, yup::uint32 seed, bool gold)
+yup::Image makeMarble (int w, int h, float k, yup::uint32 seed)
 {
     yup::Image img (w, h, yup::PixelFormat::RGBA);
     auto* raw = rawPixels (img);
-    // green (the Wow Wow) or golden yellow (the Ensemble), as the marbled tabs on the owner's photos
-    const float gb[3] = { 18.0f, 150.0f, 86.0f }, gd[3] = { 12.0f, 124.0f, 70.0f }, gp[3] = { 175.0f, 238.0f, 205.0f }, gs[3] = { 220.0f, 255.0f, 240.0f };
-    const float yb[3] = { 232.0f, 182.0f, 34.0f }, yd[3] = { 204.0f, 146.0f, 20.0f }, yp[3] = { 252.0f, 236.0f, 170.0f }, ys[3] = { 255.0f, 246.0f, 205.0f };
-    const float* base = gold ? yb : gb; const float* deep = gold ? yd : gd; const float* pearl = gold ? yp : gp; const float* shine = gold ? ys : gs;
+    const float base[3] = { 18.0f, 150.0f, 86.0f }, deep[3] = { 12.0f, 124.0f, 70.0f }, pearl[3] = { 175.0f, 238.0f, 205.0f };
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x)
         {
@@ -117,7 +114,7 @@ yup::Image makeMarble (int w, int h, float k, yup::uint32 seed, bool gold)
                 c[i] = base[i] + (deep[i] - base[i]) * t;
                 c[i] = c[i] * (1.0f - vein) + pearl[i] * vein;
             }
-            for (int i = 0; i < 3; ++i) c[i] = c[i] * (1.0f - sh) + shine[i] * sh;
+            c[0] = c[0] * (1.0f - sh) + 220.0f * sh; c[1] = c[1] * (1.0f - sh) + 255.0f * sh; c[2] = c[2] * (1.0f - sh) + 240.0f * sh;
             putPixel (img, raw, x, y, c[0], c[1], c[2]);
         }
     return img;

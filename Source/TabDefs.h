@@ -8,7 +8,7 @@
 
 namespace lowrey
 {
-enum class TabColour { Ivory, Bordo, Black, Slate, Green, Gold };   // Green: marbled, the Wow Wow tab (owner's photo); Gold: marbled golden yellow (owner, 2026-12-22: the Ensemble)
+enum class TabColour { Ivory, Bordo, Black, Slate, Green, Gold };   // Green: marbled, the Wow Wow tab (owner's photo); Gold: plain golden yellow (owner, 2026-12-22: the Ensemble)
 
 struct TabDef
 {
@@ -337,7 +337,7 @@ inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", ""
     { "Off", "Ensemble", "Celeste" }, "Ensemble (as on the Lowrey H25-4, not on the Festival): three bucket-brigade delays "
     "swinging 120 degrees apart on every tab of both manuals and the String Symphonizer, heard on the Main and two "
     "chorus speakers (centre, left, right), beside the dry organ. Celeste: the slow swing alone." };
-inline constexpr ComboRocker kComboEnsembleManual = { { kParamEnsembleManual, "To Ens.", "", "Swell", "Great", C::Gold, "" }, kParamEnsembleManual, nullptr,
+inline constexpr ComboRocker kComboEnsembleManual = { { kParamEnsembleManual, "To Ens.", "", "Swell", "Great", C::Slate, "" }, kParamEnsembleManual, nullptr,
     { "Swell", "Both", "Great" }, "Which manual goes through the Ensemble: the Swell, both, or the Great. The pedal never does; "
     "the String Symphonizer and the synthesizer's Ensemble share go as before.", true };
 inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Green, "" }, "wow_on", "wow_full",
