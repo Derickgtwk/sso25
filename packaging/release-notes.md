@@ -110,6 +110,11 @@ Festival's). Saved in presets and projects; anything saved before it plays Linco
   golden yellow). Both are on by default. The pedal never goes through it. The VIBRATO - CHORUS - ENSEMBLE
   group keeps the controls that move the sound together; the AOC now sits with the glide.
 - The STEREO group's **Reeds** rocker is golden yellow too, the family's colour.
+- **Vox Humana 8'** no longer sounds exactly like the English Horn. The Festival's chart lists the two
+  alike; the Lowrey Heritage's lower-manual drawing (Dwg. 5C) shows the difference: both reach the 1700
+  filter, the English Horn through 100 pF, the Vox Humana through 4.7M with 50 pF. The Vox is now about
+  half as loud in the treble and keeps more of the fundamental below about 680 Hz. Where that low rise
+  stops is not printed and was estimated (at most +7 dB on the lowest notes).
 
 ## New: Choir (after the Lowrey D575 Cotillion)
 

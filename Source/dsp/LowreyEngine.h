@@ -718,6 +718,7 @@ public:
                         const float x = g * s;
                         if (cp.dest == StrAmp) ch.str += x;
                         else if (cp.dest == KinuraCoil) ch.kin += x;
+                        else if (cp.dest == VoxCoupling) ch.vox += x;
                         else ch.form[cp.dest - Form212] += x;
                     }
                 }
@@ -1151,6 +1152,9 @@ private:
             strLP.setLP (7000.0, sr);
             kinHP.setLP (kKinuraHpHz, sr);
             kinBP.set (kKinuraHz, kKinuraQ, sr);
+            // Vox Humana coupling relative to the English Horn's (see kVox* below): 0.5 (s + w0) / (s + wm)
+            const double w0 = 6.283185307179586 * kVoxZeroHz, wm = 6.283185307179586 * kVoxFloorHz;
+            voxNet.setAnalog (0.0, kVoxHfRatio, kVoxHfRatio * w0, 0.0, 1.0, wm, sr);
         }
         void reset()
         {
@@ -1158,13 +1162,14 @@ private:
             for (auto& f : formLP) f.reset();
             strHP.reset(); strLP.reset();
             kinHP.reset(); kinBP.reset();
+            voxNet.z1 = voxNet.z2 = 0.0;
             clearInputs();
         }
         void clearInputs()
         {
             for (auto& row : flute) for (auto& f : row) f = 0.0f;
             for (auto& f : form) f = 0.0f;
-            str = kin = 0.0f;
+            str = kin = vox = 0.0f;
         }
         float process() noexcept
         {
@@ -1183,6 +1188,10 @@ private:
                     y += a.lp (in) * kFluteGroups[f].g[i].gain;
                 }
             fluteSum = y;   // the flutes alone (the GAK's Tibia channel)
+            // Vox Humana: its coupling network, then the same 1700 filter grid as the English Horn
+            if (std::fabs (vox) >= kSilent || std::fabs (voxNet.z1) + std::fabs (voxNet.z2) >= 1.0e-9)
+                form[Form1700 - Form212] += (float) voxNet.process ((double) vox);
+            else voxNet.z1 = voxNet.z2 = 0.0;
             for (int i = 0; i < kNumFormants; ++i)
             {
                 SVF& f = formLP[i];
@@ -1207,11 +1216,23 @@ private:
         static constexpr double kKinuraQ    = 1.57;
         static constexpr double kKinuraHpHz = 709.0;
 
+        // Vox Humana 8' (Heritage DSO, Dwg. 5C): English Horn and Vox Humana both take the lower 8'
+        // collector to the 1700 filter grid, the English Horn through 100 pF, the Vox Humana through
+        // 4.7M in parallel with 50 pF. Into the filter's input the two act as currents, so the Vox is
+        // the English Horn times Y_vox / Y_eh = 50/100 + 1 / (s 4.7M 100p): half as loud in the treble,
+        // rising below 1/(2 pi 4.7M 50p) = 677 Hz, where the 4.7M passes what the capacitors block.
+        // Where that rise stops depends on the filter's input impedance, which is not printed: 150 Hz
+        // is an estimate (at most +7 dB on the lowest notes). The Festival chart lists both tabs alike.
+        static constexpr double kVoxHfRatio = 0.5;
+        static constexpr double kVoxZeroHz  = 677.0;
+        static constexpr double kVoxFloorHz = 150.0;
+
         static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
-        float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f, kin = 0.0f;
+        float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f, kin = 0.0f, vox = 0.0f;
         float fluteSum = 0.0f;   // last process(): its flute part (the rest are reeds, strings, diapasons)
         SVF fl[kNumFootages][kMaxFluteGroups], formLP[kNumFormants], kinBP;
         OnePole strHP, strLP, kinHP;
+        Biquad voxNet;
     };
 
     static bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223 || f == FNazard; }

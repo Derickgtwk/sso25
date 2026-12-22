@@ -1220,6 +1220,28 @@ int main (int argc, char** argv)
             CHECK (cl < 0.2 && eh > 0.3, "Great Clarinet 8' has no 4' content, English Horn has (chart note 3)");
         }
 
+        // Vox Humana 8' (Heritage Dwg. 5C): 4.7M || 50 pF against the English Horn's 100 pF, both into the
+        // 1700 filter grid: about half the English Horn in the treble, more of the fundamental below 677 Hz.
+        {
+            auto harm = [] (int voice, int key, double f)
+            {
+                Engine e; e.prepare (SR); Settings st; st.voice[voice] = 1.0f; e.setSettings (st);
+                e.noteOn (Engine::kLower, key - kBaseMidi);
+                std::vector<float> x ((size_t) (SR * 0.5)); e.render (x.data(), (int) x.size());
+                std::vector<float> y (x.begin() + 9600, x.end());
+                const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+                for (float v : y) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; }
+                return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2);
+            };
+            const int eh = kVoiceGreatBase + 8, vox = kVoiceGreatBase + 9;
+            const double lowE = harm (eh, 48, 130.81), lowV = harm (vox, 48, 130.81);     // C3 fundamental
+            const double hiE = harm (eh, 84, 1046.5 * 2), hiV = harm (vox, 84, 1046.5 * 2); // C6, 2nd harmonic
+            std::printf ("info: Vox/E.Horn C3 fundamental %+.1f dB, C6 2nd harmonic %+.1f dB\n",
+                         20 * std::log10 (lowV / lowE), 20 * std::log10 (hiV / hiE));
+            CHECK (lowV > 1.5 * lowE, "Vox Humana keeps more fundamental than the English Horn (4.7M)");
+            CHECK (hiV < 0.7 * hiE && hiV > 0.35 * hiE, "Vox Humana is about half the English Horn in the treble (50 vs 100 pF)");
+        }
+
         // Harpsichord = String 8' routing + medium sustain from its effect tab
         const double strTail = rmsOf (renderTabs ({ 6 }, A4, 0.3, 0.8), 0.45, 0.6);
         const double hpsTail = rmsOf (renderTabs ({ kVoiceEffectBase + 1 }, A4, 0.3, 0.8), 0.45, 0.6);
