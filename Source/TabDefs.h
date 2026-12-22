@@ -284,6 +284,40 @@ inline constexpr const char* kParamGenieBassVolume = "genie_bass_volume";
 // the String Symphonizer's own model (owner, 2026-12-22), apart from the brass/orchestral one: 0 the Freeman,
 // 1 the Symphonic Strings (H25-4 and D575, the same circuit). A preset or project without it follows symph_model.
 inline constexpr const char* kParamStringsModel = "strings_model";
+// The Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place, SynthSymphonizer.h):
+// a strip of faders, no preset buttons. Faders 0..1; wave 0 Square 1 Saw 2 Pulse; filter 0 Low 1 Band 2 High;
+// mode 0 Poly 1 Solo; manual 0 Lower 1 Upper.
+struct SynthFaderDef { const char* id; const char* name; const char* label; float def; const char* hint; };
+inline constexpr SynthFaderDef kSynthFaders[] = {
+    { "synth_16", "Synth 16'", "16'", 0.0f, "The 16' footage: the level of the oscillator an octave below." },
+    { "synth_8", "Synth 8'", "8'", 1.0f, "The 8' footage: the level of the oscillator at the key's pitch." },
+    { "synth_4", "Synth 4'", "4'", 0.0f, "The 4' footage: the level of the oscillator an octave above." },
+    { "synth_pw", "Synth Pulse Width", "WIDTH", 0.5f, "Pulse width (Pulse wave): narrow at the bottom, square at the top." },
+    { "synth_pwm", "Synth PWM", "PWM", 0.0f, "How much a slow sweep moves the pulse width (Pulse wave)." },
+    { "synth_cutoff", "Synth Cutoff", "CUTOFF", 0.6f, "The filter's corner frequency." },
+    { "synth_res", "Synth Resonance", "RES", 0.2f, "The filter's resonance: a peak at the corner." },
+    { "synth_env", "Synth Filter Envelope", "ENV", 0.3f, "How far the filter envelope (the Wow) opens the filter." },
+    { "synth_kbd", "Synth Keyboard Track", "KBD", 0.5f, "How much the corner follows the key: higher keys brighter." },
+    { "synth_fa", "Synth Filter Attack", "A", 0.1f, "Filter envelope attack (the Wow's opening)." },
+    { "synth_fd", "Synth Filter Decay", "D", 0.4f, "Filter envelope decay." },
+    { "synth_fs", "Synth Filter Sustain", "S", 0.5f, "Filter envelope sustain level." },
+    { "synth_fr", "Synth Filter Release", "R", 0.4f, "Filter envelope release." },
+    { "synth_aa", "Synth Attack", "A", 0.05f, "Volume envelope attack." },
+    { "synth_ad", "Synth Decay", "D", 0.4f, "Volume envelope decay." },
+    { "synth_as", "Synth Sustain", "S", 0.8f, "Volume envelope sustain (bottom: percussive, as a piano or a xylophone)." },
+    { "synth_ar", "Synth Release", "R", 0.3f, "Volume envelope release." },
+    { "synth_trem_speed", "Synth Tremolo Speed", "SPEED", 0.5f, "Tremolo speed (2 to 9 Hz)." },
+    { "synth_trem_depth", "Synth Tremolo Depth", "DEPTH", 0.0f, "Tremolo depth: how far the volume pulses." },
+    { "synth_vib_delay", "Synth Vibrato Delay", "DELAY", 0.4f, "How long after the key the vibrato comes in (up to 2 s)." },
+    { "synth_vib_depth", "Synth Vibrato Depth", "DEPTH", 0.0f, "Vibrato depth (up to 40 cents)." },
+    { "synth_volume", "Synth Volume", "VOLUME", 0.0f, "The synthesizer's volume (bottom: silent, off)." },
+    { "synth_ensemble", "Synth Ensemble", "ENS.", 0.0f, "How much of it goes through the Ensemble's three speakers." },
+};
+inline constexpr int kNumSynthFaders = (int) (sizeof (kSynthFaders) / sizeof (kSynthFaders[0]));
+inline constexpr const char* kParamSynthWave = "synth_wave";
+inline constexpr const char* kParamSynthFilter = "synth_ftype";
+inline constexpr const char* kParamSynthMode = "synth_mode";
+inline constexpr const char* kParamSynthManual = "synth_manual";
 inline constexpr const char* kParamOrchPreset = "orch_preset";
 inline constexpr const char* kParamOrchOctave = "orch_octave";
 inline constexpr const char* kParamOrchToLower = "orch_to_lower";

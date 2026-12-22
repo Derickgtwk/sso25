@@ -334,102 +334,92 @@ int main (int argc, char** argv)
         CHECK (none, "Golden Harp: no chord held, no notes");
     }
 
-    // ------------------------------------------------ Brass Symphonizer (GAK25H Schematic 11, 2026-12-19)
+    // ------------------------------------------------ the Symphonizer synthesizer (2026-12-22, in the Brass Symphonizer's place)
     {
         auto rms = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };
-        auto play = [&] (int voice, bool cancel, int swellVoice, float depth, double holdSec, double tailSec, double* tailRms = nullptr, bool* stillActive = nullptr)
+        auto play = [&] (const SynthSymphonizer::Params& sp, bool cancel, int swellVoice, double holdSec, double tailSec, std::vector<float>* hold = nullptr,
+                         double* tailRms = nullptr, bool* stillActive = nullptr, std::vector<int> keys = { 24 })
         {
-            Engine e; e.prepare (SR); Settings s; s.brassVoices = voice > 0 ? 1u << (voice - 1) : 0u; s.brassCancelUpper = cancel; s.brassTremDepth = depth;
+            Engine e; e.prepare (SR); Settings s; s.synth = sp; s.brassCancelUpper = cancel;
             if (swellVoice >= 0) s.voice[swellVoice] = 1.0f;
             e.setSettings (s);
-            e.noteOn (Engine::kUpper, 24);   // C4
+            for (int k : keys) e.noteOn (Engine::kUpper, k);
             std::vector<float> x ((size_t) (SR * holdSec)); e.render (x.data(), (int) x.size());
-            e.noteOff (Engine::kUpper, 24);
+            for (int k : keys) e.noteOff (Engine::kUpper, k);
             std::vector<float> t ((size_t) (SR * tailSec)); e.render (t.data(), (int) t.size());
             if (tailRms != nullptr) *tailRms = rms (t, t.size() - (size_t) (SR * 0.1));
             if (stillActive != nullptr) *stillActive = e.brassActive();
-            return rms (x, (size_t) (SR * 0.2));
+            if (hold != nullptr) *hold = x;
+            bool ok = true; for (float v : x) ok = ok && std::isfinite (v); for (float v : t) ok = ok && std::isfinite (v);
+            return ok ? rms (x, (size_t) (SR * 0.2)) : -1.0;
         };
-        const double silent = play (0, false, -1, 0.0f, 0.5, 0.1);
-        CHECK (silent == 0.0, "Brass: no preset lit, no sound from the brass keyers");
-        double tail = 1.0; bool active = true;
-        double lv[5] {};
-        for (int v = 1; v <= 4; ++v) lv[v] = play (v, false, -1, 0.0f, 0.5, 1.0, &tail, &active);
-        std::printf ("info: Brass C4 RMS: Flugel %.1f dB, Cornet %.1f, Krumet %.1f, Post %.1f\n",
-                     20 * std::log10 (lv[1]), 20 * std::log10 (lv[2]), 20 * std::log10 (lv[3]), 20 * std::log10 (lv[4]));
-        CHECK (lv[1] > 1e-3 && lv[2] > 1e-3 && lv[3] > 1e-3 && lv[4] > 1e-3, "Brass: every preset sounds on an upper key");
-        std::printf ("info: Brass, 0.9 s after the release: %.2g RMS\n", tail);
-        CHECK (tail < 1e-6 && active, "Brass: a released key fades out to nothing (the preset stays lit)");
-        const double trumpet = play (0, false, 8, 0.0f, 0.5, 0.1), trumpetCancelled = play (2, true, 8, 0.0f, 0.5, 0.1), cornet = play (2, false, -1, 0.0f, 0.5, 0.1);
-        CHECK (trumpet > 1e-3 && std::abs (trumpetCancelled - cornet) < cornet * 0.02, "Brass: Cancel Upper Manual leaves only the brass");
-        const double cancelNoPreset = play (0, true, 8, 0.0f, 0.5, 0.1);
-        CHECK (cancelNoPreset < trumpet * 0.01, "Brass: Cancel Upper silences the upper manual by itself (its lamp works the relay)");
-        // keyer envelope (Schematic 11, D57 empties the 1 MFD): slow through the 68K, quick release
+        SynthSymphonizer::Params off, on; on.volume = 0.7f;
+        // volume at zero: the organ bit-identical (here: silent, nothing else drawn)
         {
-            Engine e; e.prepare (SR); Settings s; s.brassVoices = 2u; e.setSettings (s);
-            e.noteOn (Engine::kUpper, 24);
-            std::vector<float> x ((size_t) (SR * 0.8)); e.render (x.data(), (int) x.size());
-            e.noteOff (Engine::kUpper, 24);
-            std::vector<float> t ((size_t) (SR * 0.3)); e.render (t.data(), (int) t.size());
-            auto env = [] (const std::vector<float>& y, size_t i) { double a = 0; for (size_t j = i; j < i + 480 && j < y.size(); ++j) a += (double) y[j] * y[j]; return std::sqrt (a / 480.0); };
-            const double ref = env (x, (size_t) (SR * 0.7));
-            double atk = -1, rel = -1;
-            for (size_t i = 0; i + 480 < x.size(); i += 48) if (env (x, i) >= 0.9 * ref) { atk = (double) i / SR; break; }
-            for (size_t i = 0; i + 480 < t.size(); i += 48) if (env (t, i) <= 0.01 * ref) { rel = (double) i / SR; break; }
-            std::printf ("info: Brass keyer (Cornet C4): 90 %% in %.0f ms, -40 dB %.0f ms after the release\n", atk * 1000, rel * 1000);
-            CHECK (atk > 0.04 && atk < 0.12, "Brass: the keyer's 1 MFD charges through 68K (a soft attack)");
-            CHECK (rel > 0.0 && rel < 0.07, "Brass: D57 and the 10K empty it quickly on release");
+            std::vector<float> a, b;
+            play (off, false, 5, 0.5, 0.1, &a);
+            Settings s0; s0.voice[5] = 1.0f;
+            Engine e; e.prepare (SR); e.setSettings (s0); e.noteOn (Engine::kUpper, 24);
+            b.assign (a.size(), 0.0f); e.render (b.data(), (int) b.size());
+            CHECK (a == b, "Synth: volume at zero, the organ bit-identical");
         }
-        // tremolo: the level swings with Depth full
+        double tail = 1.0; bool active = true;
+        const double lv = play (on, false, -1, 0.5, 1.5, nullptr, &tail, &active);
+        std::printf ("info: Synth C4 RMS (8' saw, volume 0.7): %.1f dB; 1.4 s after the release %.2g\n", 20 * std::log10 (std::max (lv, 1e-12)), tail);
+        CHECK (lv > 1e-3, "Synth: an upper key sounds");
+        CHECK (tail < 1e-6, "Synth: a released key fades out to nothing");
+        // every wave, filter type and both modes, with the faders at their ends: sounds and stays finite
+        int bad = 0, quiet = 0;
+        for (int w = 0; w < 3; ++w)
+            for (int f = 0; f < 3; ++f)
+                for (int m = 0; m < 2; ++m)
+                    for (float edge : { 0.0f, 1.0f })
+                    {
+                        SynthSymphonizer::Params q = on; q.wave = w; q.ftype = f; q.solo = m == 1;
+                        q.res = edge; q.cutoff = 1.0f - 0.5f * edge; q.envAmt = edge; q.kbd = edge; q.pw = edge; q.pwm = edge;
+                        q.f16 = q.f4 = edge; q.tremDepth = edge; q.vibDepth = edge; q.aA = q.fA = edge;
+                        const double r = play (q, false, -1, 0.6, 0.2, nullptr, nullptr, nullptr, { 0, 24, 28, 31, 60 });
+                        if (r < 0.0) ++bad; else if (r < 1e-4) ++quiet;
+                    }
+        CHECK (bad == 0 && quiet == 0, "Synth: every wave, filter and mode at the faders' ends sounds and stays finite (%d not finite, %d quiet)", bad, quiet);
+        // Cancel Upper: the upper organ silenced, the synthesizer left
+        const double trumpet = play (off, false, 8, 0.5, 0.1), synthAlone = play (on, false, -1, 0.5, 0.1), cancelled = play (on, true, 8, 0.5, 0.1);
+        CHECK (trumpet > 1e-3 && std::abs (cancelled - synthAlone) < synthAlone * 0.02, "Synth: Cancel Upper leaves only the synthesizer");
+        // tremolo swings the level
         {
-            Engine e; e.prepare (SR); Settings s; s.brassVoices = 2u; s.brassTremDepth = 1.0f; e.setSettings (s);
-            e.noteOn (Engine::kUpper, 24);
-            std::vector<float> x ((size_t) SR); e.render (x.data(), (int) x.size());
+            SynthSymphonizer::Params q = on; q.tremDepth = 1.0f;
+            std::vector<float> x; play (q, false, -1, 1.0, 0.1, &x);
             double lo = 1e9, hi = 0;
             for (size_t w = (size_t) (SR * 0.3); w + 480 <= x.size(); w += 480)
             {
                 double a = 0; for (size_t i = w; i < w + 480; ++i) a += (double) x[i] * x[i];
                 a = std::sqrt (a / 480.0); lo = std::min (lo, a); hi = std::max (hi, a);
             }
-            std::printf ("info: Brass tremolo, Depth full: level swings %.1f dB\n", 20 * std::log10 (hi / std::max (lo, 1e-9)));
-            CHECK (hi / std::max (lo, 1e-9) > 2.0, "Brass: Tremolo Depth swings the level");
+            CHECK (hi / std::max (lo, 1e-9) > 2.0, "Synth: Tremolo Depth swings the level");
         }
-        // Wow Wow: sounds with no preset lit, opens then closes, Full holds the tremolo off
+        // the filter envelope (the Wow): bright at the top, dark again once it has decayed
         {
-            auto wowRun = [&] (int mode, float depth, std::vector<float>& x)
-            {
-                Engine e; e.prepare (SR); Settings s; s.wowMode = mode; s.brassTremDepth = depth; e.setSettings (s);
-                e.noteOn (Engine::kUpper, 24);
-                x.assign ((size_t) (SR * 1.5), 0.0f); e.render (x.data(), (int) x.size());
-            };
-            std::vector<float> on, full;
-            wowRun (1, 0.0f, on);
-            // brightness: the share of the level above 1 kHz (one-pole high-pass), early, at the top, late
-            auto bright = [&] (const std::vector<float>& x, double t0)
+            SynthSymphonizer::Params q = on; q.cutoff = 0.25f; q.envAmt = 0.8f; q.fA = 0.3f; q.fD = 0.4f; q.fS = 0.0f;
+            std::vector<float> x; play (q, false, -1, 1.5, 0.1, &x);
+            auto bright = [&] (double t0)
             {
                 const double c = std::exp (-2.0 * 3.14159265358979 * 1000.0 / SR);
                 double hp = 0, prev = 0, eh = 0, ea = 0;
-                for (size_t i = (size_t) (SR * t0); i < (size_t) (SR * (t0 + 0.1)); ++i)
-                {
-                    hp = c * (hp + x[i] - prev); prev = x[i];
-                    eh += hp * hp; ea += (double) x[i] * x[i];
-                }
-                return eh / std::max (ea, 1e-12);
+                for (size_t i = (size_t) (SR * t0); i < (size_t) (SR * (t0 + 0.05)); ++i)
+                { hp = c * (hp + x[i] - prev); prev = x[i]; eh += hp * hp; ea += (double) x[i] * x[i]; }
+                (void) ea;
+                return std::sqrt (eh / (0.05 * SR));   // the level above 1 kHz
             };
-            CHECK (rms (on, 0) > 1e-3, "Wow Wow: sounds with no brass preset lit");
-            wowRun (2, 1.0f, full);
-            // Schematic 11: the ramp holds at the top (Z9, Reset #2) while a key is down
-            const double b0 = bright (full, 0.0), b1 = bright (full, 0.6), b2 = bright (full, 1.35);
-            std::printf ("info: Wow Wow Full brightness (share above 1 kHz): start %.3f, top %.3f, late %.3f\n", b0, b1, b2);
-            CHECK (b1 > 1.5 * b0, "Wow Wow: the filter opens as the key goes down");
-            CHECK (b2 > 0.8 * b1, "Wow Wow: the filter stays open while the key is held");
-            double lo = 1e9, hi = 0;
-            for (size_t w = (size_t) (SR * 0.3); w + 480 <= (size_t) (SR * 0.6); w += 480)
-            {
-                double a = 0; for (size_t i = w; i < w + 480; ++i) a += (double) full[i] * full[i];
-                a = std::sqrt (a / 480.0); lo = std::min (lo, a); hi = std::max (hi, a);
-            }
-            CHECK (hi / std::max (lo, 1e-9) < 1.5, "Wow Wow Full holds the brass tremolo off");
+            double top = 0; for (double t = 0.0; t < 0.6; t += 0.02) top = std::max (top, bright (t));
+            const double late = bright (1.4);
+            std::printf ("info: Synth filter envelope, level above 1 kHz: top %.3g, late %.3g\n", top, late);
+            CHECK (top > 3.0 * late, "Synth: the filter envelope opens the filter, then it closes (the Wow)");
+        }
+        // Solo: only the highest key
+        {
+            SynthSymphonizer::Params q = on; q.solo = true;
+            const double one = play (q, false, -1, 0.5, 0.1, nullptr, nullptr, nullptr, { 36 }), chord = play (q, false, -1, 0.5, 0.1, nullptr, nullptr, nullptr, { 24, 28, 36 });
+            CHECK (std::abs (one - chord) < one * 0.02, "Synth Solo: a chord plays only its highest key");
         }
     }
 
@@ -522,7 +512,7 @@ int main (int argc, char** argv)
     {
         auto level = [] (unsigned brass, bool chorus, double& swingDb)
         {
-            Engine e; e.prepare (SR); Settings s; s.brassVoices = brass; s.chorusOn = chorus;
+            Engine e; e.prepare (SR); Settings s; s.synth.volume = brass ? 0.7f : 0.0f; s.chorusOn = chorus;
             if (brass == 0) s.voice[5] = 1.0f;   // Flute 8'
             e.setSettings (s);
             for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
@@ -537,8 +527,7 @@ int main (int argc, char** argv)
             return std::sqrt (all / (double) (x.size() - (size_t) SR));
         };
         double sw = 0, swc = 0;
-        const double flugel = level (1u, false, sw), tuba = level (3u, false, sw);
-        CHECK (tuba > 0.0 && std::abs (tuba - flugel) > flugel * 0.05, "Brass: two presets lit together (Tuba) sound as their sum");
+        CHECK (level (1u, false, sw) > 1e-3, "Synth: a chord sounds");
         level (0u, false, sw); level (0u, true, swc);
         std::printf ("info: Chorus on a held Flute 8' chord: level swing %.1f dB (off %.1f dB)\n", swc, sw);
         CHECK (swc > sw + 2.0 && swc < 15.0, "Multi-Channel Chorus: the lamps move the phasers");
@@ -631,11 +620,6 @@ int main (int argc, char** argv)
         run (h, m1, s1, w1);
         bool same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
         CHECK (same && w1 == 0, "H25-4 model chosen, nothing lit: the organ bit-identical, the speakers never written");
-        // the GAK brass lit while the H25-4 is chosen: silent
-        Settings g = base; g.symphModel = 1; g.brassVoices = 2;
-        run (g, m1, s1, w1);
-        same = true; for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
-        CHECK (same, "H25-4 model chosen: a lit GAK brass preset stays silent");
         // the strings' own model (2026-12-22): the Symphonic Strings with the GAK25H brass model, the Freeman with the H25-4's
         {
             Settings a = base; a.symphModel = 0; a.stringsModel = 1; a.h25Strings = 2;
@@ -660,9 +644,9 @@ int main (int argc, char** argv)
         // the whole section off: every Symphonizer voice and cancel lit, the organ exactly as alone
         for (int model = 0; model < 3; ++model)
         {
-            Settings x = base; x.symphOn = false; x.symphModel = model; x.brassVoices = 15; x.stringVoices = 3; x.wowMode = 1;
+            Settings x = base; x.symphOn = false; x.symphModel = model; x.synth.volume = 1.0f; x.stringVoices = 3;
             x.orchPreset = 1; x.h25Strings = 31; x.stringsModel = model % 2; x.brassCancelUpper = true; x.stringCancelLower = true; x.choirMask = 7;
-            x.d575Orch = 14; x.d575Solo = 9; x.d575DoubleBass = true; x.d575OrchChorus = true;
+            x.d575Orch = 14; x.d575DoubleBass = true; x.d575OrchChorus = true;
             run (x, m1, s1, w1);
             same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
             CHECK (same && w1 == 0, model == 0 ? "Symphonizers off (GAK25H set): everything lit, the organ bit-identical"
@@ -693,7 +677,7 @@ int main (int argc, char** argv)
             CHECK (same && w1 == 0, "D575 model chosen, nothing lit: the organ bit-identical, the speakers never written");
             for (int model = 0; model < 2; ++model)
             {
-                Settings x = base; x.symphModel = model; x.d575Orch = 14; x.d575Solo = 9; x.d575DoubleBass = true;
+                Settings x = base; x.symphModel = model; x.d575Orch = 14; x.d575DoubleBass = true;
                 run (x, m1, s1, w1);
                 same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
                 CHECK (same && w1 == 0, model == 0 ? "GAK25H model chosen: lit D575 presets stay silent" : "H25-4 model chosen: lit D575 presets stay silent");
@@ -706,15 +690,8 @@ int main (int argc, char** argv)
                 if (rms (m1) < 1.0e-3) ++quietO;
                 if (! finite (m1) || ! finite (s1)) ++badO;
             }
-            for (int p = 1; p < SoloD575::kNumPresets; ++p)
-            {
-                Settings o = base; o.voice[5] = 0.0f; o.symphModel = 2; o.d575Solo = p;
-                run (o, m1, s1, w1);
-                if (rms (m1) < 1.0e-3) ++quietS;
-                if (! finite (m1) || ! finite (s1)) ++badS;
-            }
             CHECK (quietO == 0 && badO == 0 && quietS == 0 && badS == 0,
-                   "D575: all 19 Orchestral and 9 Solo presets sound and stay finite (%d/%d quiet, %d/%d not finite)", quietO, quietS, badO, badS);
+                   "D575: all 19 Orchestral presets sound and stay finite (%d/%d quiet, %d/%d not finite)", quietO, quietS, badO, badS);
             Settings c = base; c.symphModel = 2; c.d575Orch = 3; c.d575OrchChorus = true;
             run (c, m1, s1, w1);
             CHECK (w1 > 0 && rms (s1) > 1.0e-4, "D575 Orch. Chorus: the Orchestral audio also into the Ensemble");
@@ -864,7 +841,7 @@ int main (int argc, char** argv)
             Settings s; s.voice[5] = 1.0f; s.voice[8] = 1.0f; s.voice[kVoiceGreatBase + 1] = 1.0f;
             s.stereo[0] = sw; s.stereo[1] = gr; s.stereo[2] = tib; s.stereo[3] = reed;
             s.chorusStereo = true;
-            if (brass) s.brassVoices = 2u;
+            if (brass) s.synth.volume = 0.7f;
             e.setSettings (s);
             for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
             for (int k : { 12, 16 }) e.noteOn (Engine::kLower, k);

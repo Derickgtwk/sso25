@@ -147,6 +147,7 @@ public:
     const char* names[3] { "GAK25H", "H25-4", "D575" };   // left to right
     int count = 2;                                         // positions: 2 or 3
     float nameX[4] {};                                     // where the three names were printed
+    bool vertical = false;                                 // a small upright slide, the names stacked at its right
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -162,7 +163,9 @@ public:
     // Shoe: the expression shoe, a rubber tread sliding in a chrome track.
     // Lever: a T-handle slide lever in a slot cut in the metal, its name printed above and the
     // ends of its travel printed either side of the scale line (Lowrey Symphonizer panel).
-    enum Kind { Slider, Knob, Shoe, Lever };
+    // Mini: a short upright fader with a black cap, its name under it (the synthesizer's strip, after the
+    // fader band of the owner's Lowrey photo, 2026-12-22).
+    enum Kind { Slider, Knob, Shoe, Lever, Mini };
     Kind kind = Slider;
     std::function<float()> getValue;              // 0..1
     float lastDrawn = -1.0f;                      // the value painted last
@@ -191,6 +194,8 @@ public:
 
 private:
     float valueAt (float x) const;
+    float valueAtY (float y) const;               // Mini
+    void paintMini (yup::Graphics&);
     void paintKnob (yup::Graphics&);
     void paintShoe (yup::Graphics&);
     void paintLever (yup::Graphics&);
@@ -468,6 +473,11 @@ private:
     Piston soloLamps[10] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
 #undef SSO25_LAMP
     Fader d575SustainFader, d575VibratoFader, soloTuningFader, soloTremSpeedFader, soloTremDepthFader, soloVolumeFader;
+    // the Symphonizer synthesizer's strip (owner, 2026-12-22): its faders and four small switches
+    Fader synthFaders[lowrey::kNumSynthFaders];
+    ModelSwitch synthWaveSw, synthFilterSw, synthModeSw, synthManualSw;
+    yup::Rectangle<float> synthBand;
+    float synthGroupX[8] {};   // where each of the seven groups starts, and the strip's end
     Painter d575Glow, soloGlow;
     yup::Rectangle<float> soloBand;
     ModelSwitch modelSwitch;

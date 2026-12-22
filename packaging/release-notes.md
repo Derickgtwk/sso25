@@ -40,25 +40,29 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
   the Great and press HARP: the chord's notes sweep up the Swell once, from F2 to E5 (Lowrey names),
   in twelve steps of three semitones, and ring on with Sustain Medium while HARP is held. Letting go
   stops the sweep; press again for another. It plays through the Swell's 8'-4'-2' tabs, as the AOC
-  does. HARP sits next to GLIDE and takes MIDI Learn (right-click); the speed lever sits on the Brass
+  does. HARP sits next to GLIDE and takes MIDI Learn (right-click); the speed lever sits on the
   Symphonizer plate (as on the GAK) and is saved with presets. The sweep times (about 1.1 s Slow, 0.4 s Fast) are estimates: the
   service manual does not print them.
 
-## New: Brass Symphonizer
+## New: Symphonizer synthesizer
 
-- **A Brass Symphonizer plate**, after the Lowrey GAK25H's panel, under the hardware strip: lit
-  square buttons Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn and Cancel Preset, and
-  levers for Golden Harp Speed, Tremolo Speed, Tremolo Intensity and Brass Volume.
-- The four presets play on the Swell keys. Each key has its own brass keyer with the circuit's
-  attack and release: the note swells in through a 68K (about 85 ms to full) and stops quickly when
-  the key comes up, as the schematic's diode empties the keyer, and each preset is the GAK's own voicing network (worked out from the
-  schematic). Presets can be lit together as on the GAK: Shift-click a second one for **Tuba**
-  (Flugel + Cornet), **Saxophone** (Flugel + Krumet) or **Trumpet** (Cornet + Post).
-- **Cancel Upper** silences the Swell's own voices whenever it is lit (its lamp works the relay, as
-  on the GAK), so only the brass, or the Wow Wow, plays.
-- The brass joins the organ where the pedal does, before the expression shoe; in Line mode it comes
-  out with the Swell. Everything is saved in presets and takes MIDI Learn (right-click).
-- With no preset lit the organ sounds exactly as before.
+A synthesizer on a strip of small faders at the foot of the Symphonizer plate, with no preset buttons:
+the sound is made with the faders. It is built from the parts of the Lowrey Symphonizers (the GAK25H's
+divider squares, keyer and Wow Wow, the H25-4 and D575's stairstep and percussion, the D575 Solo's pulse
+and delayed vibrato):
+
+- **Oscillator**: 16', 8' and 4' levels; Square, Saw or Pulse, with Width and a slow PWM sweep.
+- **Filter**: low pass, band pass or high pass, with Cutoff, Resonance, Envelope amount and Keyboard
+  tracking.
+- **Filter envelope (Wow)** and **Volume envelope**: Attack, Decay, Sustain, Release each.
+- **Tremolo** (speed, depth) and **Vibrato** (delay, depth).
+- **Output**: Volume, a share through the Ensemble's three speakers, Poly (eight keys) or Solo (the
+  highest key), and the manual it plays (Lower or Upper).
+
+It comes in where the pedal does, before the expression shoe. Every fader is saved in presets and takes
+MIDI Learn (right-click). With its Volume at the bottom (the default) the organ sounds exactly as without
+it. Presets and projects saved with the earlier brass buttons, Wow Wow or D575 Solo presets open with the
+faders set near that sound.
 
 ## New: GAK25H envelope
 
@@ -71,27 +75,13 @@ opens a chord a little slower than one note. Sustain Medium lasts about 0.7 s an
 (the bias voltages per sustain length are not legible on the drawing, so Long was set by ear near the
 Festival's). Saved in presets and projects; anything saved before it plays Lincolnwood.
 
-## New: Wow Wow
-
-The Lowrey GAK25H's Wow Wow, from the same board as its Brass Symphonizer: a band-pass on the brass
-that opens with the first key you play, stays open while you hold the phrase and closes after you let
-go, once per phrase (play detached to start it on every note). It sounds even with no brass preset lit.
-
-- **Wow Wow** rocker in the Controls: Mute, On, or Full (a sharper, more vocal sweep, and no brass tremolo).
-- **Wow Wow Range** rocker: Low, or High (sweeps higher, brighter).
-- **Wow Attack** and **Wow Decay** levers on the brass plate; Brass Volume sets it too.
-
-From the GAK's Schematic 11: the response is a nodal analysis of its twin-T and pre-amp, swept by an
-LED-lit photocell, and the keying follows its ramp, hold and decay. The photocell's values and the
-zener that sets the top of the ramp are estimates. With the rocker on Mute, the sound is exactly as before.
-
 ## New: Multi-Channel Chorus
 
 - **A Chorus Off / On rocker** next to AOC, from the Lowrey GAK25H: two lamp-driven phasers on the
   manuals, swinging against each other as from the GAK's two speakers, in the uneven rhythm of its oscillator
   (a multivibrator whose halves two unijunction oscillators stretch and cut short). Stronger with the
   Leslie on Fast. Off, nothing changes. A **CHORUS SPEED** lever (an addition: the GAK has none) at the
-  right end of the brass plate sets its pace; the middle is the GAK's own.
+  right end of the Orchestral row of the Symphonizer plate sets its pace; the middle is the GAK's own.
 - **In stereo** outside the built-in Leslie (Leslie at External or Line): each phaser on its own
   side, the Main phaser on the left and the Leslie phaser on the right, as the GAK's two amplifiers
   have them. With the built-in Leslie the rotor takes the two together, as before.
@@ -126,13 +116,10 @@ leaves the panel and the window gets shorter, and none of it plays (the organ so
 it). The Golden Harp speed and chorus speed levers live on that plate too, so they leave with it and
 keep their settings.
 
-## New: H25-4 Symphonizers (model selector)
+## New: Orchestral Symphonizer (H25-4 and D575 models)
 
-A new **Symphonizer Model** parameter chooses between the set the plugin already had (the GAK25H Brass
-Symphonizer with its Wow Wow, and the Freeman-style String Symphonizer) and the Lowrey H25-4's own
-pair, read from the H25-4 / C500 service manual. The choice is a small **GAK25H / H25-4** switch on
-the Symphonizer plate's title line; the plate changes its face with it (the H25-4 face has the 16
-Orchestral preset lamps, the octave coupler and To Lower, and the five Symphonic Strings buttons):
+The Symphonizer plate's Orchestral row follows the Lowrey H25-4 or the Lowrey D575, chosen with a small
+**H25-4 / D575** switch on the plate's title line. The H25-4 model, read from the H25-4 / C500 service manual:
 
 - **Orchestral Symphonizer**: 16 presets, one at a time (Grand Piano, Honky Tonk, Harpsichord, Clavecin,
   Classic Guitar, Electric Guitar, French Horn, Trombone, Post Horn, Trumpet, Trumpet Mute, Saxophone,
@@ -147,20 +134,20 @@ Orchestral preset lamps, the octave coupler and To Lower, and the five Symphonic
   on the lower: the organ's own tones through the H25's half-octave string networks, always through the
   Ensemble (which is how the H25 makes its string section).
 
-The volume, sustain, balance and Cancel controls are shared by both models. With the GAK25H set chosen
-(the default) nothing changes.
+The volume, sustain, balance and Cancel controls are shared by both models. With no preset lit the
+organ sounds exactly as before.
 
 ## New: the strings' own model switch
 
 The String Symphonizer row has its own **FREEMAN | SYMPHONIC** switch on the plate's title line, apart
-from the GAK25H / H25-4 / D575 one: the Freeman String Symphonizer or the Symphonic Strings of the H25-4
-and D575 (the same circuit), with any brass/orchestral model. Presets and projects saved before keep the
+from the H25-4 / D575 one: the Freeman String Symphonizer or the Symphonic Strings of the H25-4
+and D575 (the same circuit), with either Orchestral model. Presets and projects saved before keep the
 strings their model brought.
 
-## New: D575 Symphonizers (third model)
+## New: D575 Orchestral Symphonizer
 
-The Symphonizer plate's model switch now has three positions: **GAK25H**, **H25-4** and **D575**.
-The D575 face follows the Lowrey D575 Cotillion's service manual (Schematics 6 to 12):
+With the switch on **D575** the Orchestral row follows the Lowrey D575 Cotillion's service manual
+(Schematics 6 to 12):
 
 - **Orchestral Symphonizer**: 19 presets, one at a time (Hawaiian Guitar, Harpsichord, Piano,
   Clavecin, Banjo, Xylophone/Bells, Guitar, Mandolin, Harmonic 2 2/3 and 4, Vibes/Marimba,
@@ -169,15 +156,12 @@ The D575 face follows the Lowrey D575 Cotillion's service manual (Schematics 6 t
   envelope on Wow, Trumpet, Trombone and Guitar. **Repeat** repeats the plucked and struck presets
   at the organ's Repeat Speed (Xylophone, Mandolin and Vibes alternate), and **Orch. Chorus** also
   sends them through the Ensemble's speakers.
-- **Solo Symphonizer**: a fourth row on the plate, a one-voice synthesizer on the highest Swell key
-  with 9 presets (Jazz Guitar, Piano, Vibes, Sax, Oboe, Jazz Flute, Clarinet, Trombone, Trumpet),
-  its own tuning, a delayed tremolo, and the reeds' pulse width following the breath.
-- **Double Bass** on the pedals, through the Ensemble.
-- The D575 uses the same Symphonic Strings as the H25-4. The plate (and the window) grow by one row
-  only while the D575 is chosen.
+- **Double Bass** on the pedals, through the Ensemble, on a row of its own with the Orchestral
+  Sustain and Vibrato levers. The plate (and the window) grow by that row only while the D575 is chosen.
+- The D575 uses the same Symphonic Strings as the H25-4.
 
 The voicing corners, filter envelopes, percussion decays and levels are estimates where the
-scanned manual gives no value. With the GAK25H or the H25-4 chosen, the sound is exactly as before.
+scanned manual gives no value. With the H25-4 chosen, the sound is exactly as before.
 
 ## New: Magic Genie (after the D575, no drums)
 
@@ -211,8 +195,8 @@ stereo features". Until now everything went through one. A new **STEREO** group 
   diapasons, of both manuals through the Main, the Leslie or both. A rocker in the middle (Both,
   Centre) leaves the choice to the others, so one rocker moved alone moves only what it names; a
   manual rocker and a family rocker that disagree send their notes to both.
-- With the Main amplifier in use, the brass of the Brass Symphonizer plays through it (on the GAK25H
-  its output goes to the Main pre-amps), and the String Symphonizer's Ensemble splits: its Channel 1
+- With the Main amplifier in use, the Symphonizers and the synthesizer play through it (on the GAK25H
+  the brass goes to the Main pre-amps), and the String Symphonizer's Ensemble splits: its Channel 1
   through the Main, Channel 2 through the Leslie (an addition: the Freeman unit sums them).
 - **Where they sound**: with the built-in Leslie, the Leslie amplifier plays the Leslie and the Main
   amplifier the stationary 12" and 8" speakers, in the middle. The stationary speakers are an impulse
@@ -276,7 +260,7 @@ projects and MIDI Program Change still pick the same sounds):
   Live Together" and "Moon In June". The names point to a sound; the registrations are readings of it
   on the SSO-25's tabs, not documented settings.
 - **New Voices** (13): one preset per new feature: Kinura, Nazard, Golden Harp (hold a chord on the
-  Great and press HARP), the Brass Symphonizer presets, Wow Wow, the String Symphonizer, the
+  Great and press HARP), the synthesizer (as brass and Wow Wow), the String Symphonizer, the
   Multi-Channel Chorus, the Marimba Repeat and the three-position rockers.
 - **Modern Synth Layers** (12): pads, pulses, sweeps and two leads for playing behind a band. The
   pulsing ones use the Marimba Repeat with SYNC on, so they follow the DAW's tempo.
@@ -312,7 +296,6 @@ projects and MIDI Program Change still pick the same sounds):
 - **The Symphonizer plate looks like the GAK25H's**: bright polished aluminium, larger lettering and buttons, slide levers with a
   flared metal head on a polished stem (as on the organ; the levers of the top strip too), and lit
   buttons with domed, ribbed translucent caps that glow white-hot at the centre when on.
-- **The Wow Wow rockers are green**, pearlescent marbled plastic with pale gold lettering, as on the organ.
 - **Stop tabs shaped after the Lincolnwood's**: they come out from under a black rail at their upper
   end and end in a thin, well-rounded tip,
   with a clear shadow on the metal below; the rockers keep their slot, about half as wide.

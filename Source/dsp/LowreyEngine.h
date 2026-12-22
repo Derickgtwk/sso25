@@ -115,13 +115,10 @@ struct Settings
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
     bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of a half step
     bool gakKeying = false;             // upper manual keyed as on the GAK25H (diode keying) instead of the Festival's
-    // Brass Symphonizer (GAK25H, not on the Festival: see BrassSymphonizer.h)
-    unsigned brassVoices = 0;           // lit presets: bit 0 Flugel Horn, 1 Cornet, 2 Krumet Horn, 3 Post Horn
-    bool brassCancelUpper = false;      // Cancel Upper Manual: only the brass on the upper manual
-    float brassTremSpeed = 0.5f, brassTremDepth = 0.0f, brassVolume = 0.7f;
-    int wowMode = 0;                    // Wow Wow: 0 Mute, 1 On, 2 Full
-    bool wowHigh = false;               // Wow Wow Range Low / High
-    float wowAttack = 0.5f, wowDecay = 0.5f;
+    // the Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place: see SynthSymphonizer.h)
+    SynthSymphonizer::Params synth;
+    bool brassCancelUpper = false;      // Cancel Upper Manual (the Orchestral's)
+    float brassVolume = 0.7f;           // the Orchestral's volume
     // Multi-Channel Chorus (GAK25H, not on the Festival: see MultiChannelChorus.h); chorusFast = the
     // Leslie Trem at Fast (its tabswitch shorts one section of the chorus filter)
     bool chorusOn = false, chorusFast = false;
@@ -151,10 +148,10 @@ struct Settings
     float choirVolume = 0.7f;
     bool symphOn = true;   // the whole Symphonizer section (off: none of it plays)
     // the D575 model (symphModel 2): Orchestral preset 0 off .. 19, Repeat, Orch. Chorus, Sustain, Vibrato;
-    // Solo Symphonizer preset 0 off .. 9, Tuning, Tremolo Depth, Tremolo Speed, Solo Volume; Double Bass
-    int d575Orch = 0, d575Solo = 0;
+    // Double Bass (its Solo Symphonizer gave its place to the synthesizer)
+    int d575Orch = 0;
     bool d575Repeat = false, d575OrchChorus = false, d575DoubleBass = false;
-    float d575Sustain = 0.5f, d575Vibrato = 0.3f, d575SoloTuning = 0.5f, d575SoloTremDepth = 0.3f, d575SoloTremSpeed = 0.5f, d575SoloVolume = 0.7f;
+    float d575Sustain = 0.5f, d575Vibrato = 0.3f;
     int symphModel = 0;
     int stringsModel = 0;   // the strings: 0 the Freeman, 1 the Symphonic Strings (H25-4 / D575)
     // the D575's Magic Genie (owner, 2026-12-22; no drums): the section, the Music Chord System, the rhythm
@@ -263,12 +260,8 @@ public:
         cRepeatFall = (float) std::exp (-1.0 / (kRepeatFallTau * sr));
         cPedAtk    = tauCoef (0.004, sr);
         cPedRel    = tauCoef (0.025, sr);
-        {
-            int brassTone[kNumKeys] {};
-            for (int k = 0; k < kNumKeys; ++k) brassTone[k] = mapFootage (k, F8).tone; // the 1st divider: the key's 8'
-            sym.prepare (sr, brassTone);
-            genie.prepare (sr);
-        }
+        sym.prepare (sr);
+        genie.prepare (sr);
         chorus.prepare (sr);
         ensemble.prepare (sr);
         cWidth = (float) timeCoef (0.020, sr);
