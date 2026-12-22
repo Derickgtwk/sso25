@@ -281,6 +281,9 @@ inline constexpr const char* kParamGenieBanjo = "genie_banjo";
 inline constexpr const char* kParamGenieBass = "genie_bass";
 inline constexpr const char* kParamGenieVolume = "genie_volume";
 inline constexpr const char* kParamGenieBassVolume = "genie_bass_volume";
+// the String Symphonizer's own model (owner, 2026-12-22), apart from the brass/orchestral one: 0 the Freeman,
+// 1 the Symphonic Strings (H25-4 and D575, the same circuit). A preset or project without it follows symph_model.
+inline constexpr const char* kParamStringsModel = "strings_model";
 inline constexpr const char* kParamOrchPreset = "orch_preset";
 inline constexpr const char* kParamOrchOctave = "orch_octave";
 inline constexpr const char* kParamOrchToLower = "orch_to_lower";

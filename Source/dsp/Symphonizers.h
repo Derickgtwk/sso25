@@ -62,19 +62,21 @@ public:
         // its cancel relays, and the organ is exactly as without it
         // the model: 0 GAK25H, 1 H25-4, 2 D575 (whose Symphonic Strings are the H25-4's)
         const bool on = s.symphOn, d575 = on && s.symphModel == 2, h25 = on && (s.symphModel == 1 || d575), gak = on && ! h25;
+        // the strings have their own model (owner, 2026-12-22): the Freeman or the Symphonic Strings
+        const bool symStr = on && s.stringsModel == 1, freeman = on && ! symStr;
         brass.set (gak ? s.brassVoices : 0u, s.brassTremSpeed, s.brassTremDepth, s.brassVolume);
         brass.setWow (gak ? s.wowMode : 0, s.wowHigh, s.wowAttack, s.wowDecay);
-        strings.set (gak ? s.stringVoices : 0u, s.stringManual, s.stringChorus, s.stringTouchVibrato, s.stringSustain,
+        strings.set (freeman ? s.stringVoices : 0u, s.stringManual, s.stringChorus, s.stringTouchVibrato, s.stringSustain,
                      s.stringAnimation, s.stringVolume, s.stringBalance, s.stringBass, s.stringTreble, s.stringReverb);
         orch.set (h25 && ! d575 ? s.orchPreset : 0, s.orchOctave, s.orchToLower, s.brassVolume);
         dOrch.set (d575 ? s.d575Orch : 0, s.d575Repeat, s.d575OrchChorus, s.d575Sustain, s.d575Vibrato, s.brassVolume);
         dSolo.set (d575 ? s.d575Solo : 0, s.d575SoloTuning, s.d575SoloTremDepth, s.d575SoloTremSpeed, s.d575SoloVolume, s.tuneCents);
         dBass.set (d575 && s.d575DoubleBass, s.stringVolume, s.tuneCents);
-        h25Strings.set (h25 ? s.h25Strings : 0u, s.stringSustain, s.stringVolume, s.stringBalance);
+        h25Strings.set (symStr ? s.h25Strings : 0u, s.stringSustain, s.stringVolume, s.stringBalance);
         choir.set (on ? s.choirMask : 0u, s.stringSustain, s.choirVolume);   // the D575 Choir, with either model
         // the strings' Cancel silences the organ on the manual they play, only while a string voice is lit
-        cancelUpper = on && (s.brassCancelUpper || (gak && s.stringCancelLower && strings.lit (1)));
-        cancelLower = on && s.stringCancelLower && (h25 ? h25Strings.lowerLit() : strings.lit (0));
+        cancelUpper = on && (s.brassCancelUpper || (freeman && s.stringCancelLower && strings.lit (1)));
+        cancelLower = on && s.stringCancelLower && (symStr ? h25Strings.lowerLit() : strings.lit (0));
     }
 
     // Once per block, before the generator: adds the tones their live keys read to need (2 x 64 bits).

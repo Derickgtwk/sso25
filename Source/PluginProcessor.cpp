@@ -262,6 +262,7 @@ void LowreyAudioProcessor::addParameters()
         add (choice (kParamGenieBass, "Genie Bass", { "Off", "On" }, 0), "Magic Genie");
         add (plain (kParamGenieVolume, "Genie Volume", 0.0f, 1.0f, 0.7f), "Magic Genie");
         add (plain (kParamGenieBassVolume, "Genie Bass Volume", 0.0f, 1.0f, 0.7f), "Magic Genie");
+        add (choice (kParamStringsModel, "Strings Model", { "Freeman", "Symphonic Strings" }, 0), "String Symphonizer");
     }
 }
 
@@ -337,7 +338,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pan[0] = P (kParamPanSwell); ap.pan[1] = P (kParamPanGreat);
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
     ap.ensemble = P (kParamEnsemble);
-    ap.symphModel = P (kParamSymphModel);   ap.orchPreset = P (kParamOrchPreset);
+    ap.symphModel = P (kParamSymphModel);   ap.stringsModel = P (kParamStringsModel);   ap.orchPreset = P (kParamOrchPreset);
     ap.orchOctave = P (kParamOrchOctave);   ap.orchToLower = P (kParamOrchToLower);
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
     ap.symphOn = P (kParamSymphOn);
@@ -466,6 +467,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     for (int i = 0; i < 3; ++i) if (on (ap.choir[i])) s.choirMask |= 1u << i;
     s.choirVolume = val (ap.choirVolume);
     s.symphModel = yup::jlimit (0, 2, (int) std::lround (val (ap.symphModel)));
+    s.stringsModel = val (ap.stringsModel) >= 0.5f ? 1 : 0;
     s.d575Orch = yup::jlimit (0, 19, (int) std::lround (val (ap.d575Orch)));
     s.d575Solo = yup::jlimit (0, 9, (int) std::lround (val (ap.d575Solo)));
     s.d575Repeat = on (ap.d575Repeat);   s.d575OrchChorus = on (ap.d575OrchChorus);   s.d575DoubleBass = on (ap.d575DoubleBass);
@@ -881,7 +883,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed }) a.add (id);
         for (auto* id : { kParamPanSwell, kParamPanGreat, kParamPanTibia, kParamPanReed }) a.add (id);
         a.add (kParamEnsemble);
-        for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower }) a.add (id);
+        for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower, kParamStringsModel }) a.add (id);
         for (auto* id : kParamH25StringIds) a.add (id);
         for (auto* id : kParamChoirIds) a.add (id);
         a.add (kParamChoirVolume);
@@ -941,6 +943,15 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     // Init; a user preset saved before it leaves the Drive as it is
     if (const auto it = values.find (kParamDrive); it != values.end()) setPlain (kParamDrive, it->second);
     migrateLegacyStrings();
+    migrateStringsModel (values.find (kParamStringsModel) != values.end());
+}
+
+// The strings got their own model on 2026-12-22; before, the H25-4 and D575 models brought their Symphonic
+// Strings and the GAK25H model the Freeman. A preset or project saved before keeps the strings it had.
+void LowreyAudioProcessor::migrateStringsModel (bool held)
+{
+    if (held) return;
+    setPlain (kParamStringsModel, getPlain (kParamSymphModel) >= 0.5f ? 1.0f : 0.0f);
 }
 
 // The String Symphonizer had three voice buttons before 2026-12-22: Viola and Violin on the lower manual,
@@ -980,6 +991,13 @@ bool LowreyAudioProcessor::isPresetModified() const
         // at the organ's own; the keyboard layout and the Drive stay as they were, so they are not a change
         const auto it = current.values.find (id);
         const auto* p = param (id);
+        // the strings' model, missing from a preset saved before it: the one the Symphonizer model brought
+        if (it == current.values.end() && id == kParamStringsModel)
+        {
+            const auto sm = current.values.find (kParamSymphModel);
+            if (std::abs ((sm != current.values.end() && sm->second >= 0.5f ? 1.0f : 0.0f) - v) > 1.0e-4f) return true;
+            continue;
+        }
         const float was = it != current.values.end() ? it->second
                         : (id == kParamMidiLayout || id == kParamSplitNote || id == kParamDrive ? v : id == kPresetSpeaker ? (float) kSpeakerWhenMissing
                                                       : (p != nullptr ? p->getDefaultValue() : 0.0f));
@@ -1301,6 +1319,10 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
     for (size_t i = 0; i < paramList.size(); ++i)
         if (! seen[i]) paramList[i]->setValue (paramList[i]->getDefaultValue());
     migrateLegacyStrings();
+    {
+        const int si = paramIndex (kParamStringsModel);
+        migrateStringsModel (si >= 0 && seen[(size_t) si]);
+    }
 
     clearMidiMap(); // the learned controls belong to the project: a state without them has none
     if (auto* map = state->getChildByName ("MidiMap"))

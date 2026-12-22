@@ -150,6 +150,13 @@ Orchestral preset lamps, the octave coupler and To Lower, and the five Symphonic
 The volume, sustain, balance and Cancel controls are shared by both models. With the GAK25H set chosen
 (the default) nothing changes.
 
+## New: the strings' own model switch
+
+The String Symphonizer row has its own **FREEMAN | SYMPHONIC** switch on the plate's title line, apart
+from the GAK25H / H25-4 / D575 one: the Freeman String Symphonizer or the Symphonic Strings of the H25-4
+and D575 (the same circuit), with any brass/orchestral model. Presets and projects saved before keep the
+strings their model brought.
+
 ## New: D575 Symphonizers (third model)
 
 The Symphonizer plate's model switch now has three positions: **GAK25H**, **H25-4** and **D575**.

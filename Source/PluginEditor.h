@@ -472,6 +472,9 @@ private:
     yup::Rectangle<float> soloBand;
     ModelSwitch modelSwitch;
     int plateFace = -1;                         // the face laid out: 0 GAK25H, 1 H25-4, 2 D575
+    int stringFace = -1;                        // the strings' face laid out: 0 Freeman, 1 Symphonic Strings
+    ModelSwitch stringsSwitch;                  // the strings' own model (owner, 2026-12-22)
+    bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman
     int symphModel() const;                     // 0 GAK25H, 1 H25-4, 2 D575
     bool h25Model() const;                      // H25-4 or D575: the Symphonic Strings' face
     bool d575Model() const;

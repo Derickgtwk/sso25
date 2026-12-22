@@ -156,6 +156,7 @@ struct Settings
     bool d575Repeat = false, d575OrchChorus = false, d575DoubleBass = false;
     float d575Sustain = 0.5f, d575Vibrato = 0.3f, d575SoloTuning = 0.5f, d575SoloTremDepth = 0.3f, d575SoloTremSpeed = 0.5f, d575SoloVolume = 0.7f;
     int symphModel = 0;
+    int stringsModel = 0;   // the strings: 0 the Freeman, 1 the Symphonic Strings (H25-4 / D575)
     // the D575's Magic Genie (owner, 2026-12-22; no drums): the section, the Music Chord System, the rhythm
     // (0..17, genie::kPatterns), its Start, its own tempo (when not following the DAW), Piano/Guitar/Banjo
     // (bits 0..2), the Genie Bass, the volumes

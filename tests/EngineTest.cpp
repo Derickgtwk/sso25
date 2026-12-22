@@ -636,6 +636,17 @@ int main (int argc, char** argv)
         run (g, m1, s1, w1);
         same = true; for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
         CHECK (same, "H25-4 model chosen: a lit GAK brass preset stays silent");
+        // the strings' own model (2026-12-22): the Symphonic Strings with the GAK25H brass model, the Freeman with the H25-4's
+        {
+            Settings a = base; a.symphModel = 0; a.stringsModel = 1; a.h25Strings = 2;
+            run (a, m1, s1, w1);
+            same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+            CHECK (same && w1 > 0 && rms (s1) > 1.0e-3, "Strings model Symphonic with the GAK25H brass: the Viola sounds through the Ensemble");
+            Settings f = base; f.symphModel = 1; f.stringsModel = 0; f.stringVoices = 1;
+            run (f, m1, s1, w1);
+            same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+            CHECK (! same, "Strings model Freeman with the H25-4 brass: the Freeman's Low sounds");
+        }
         // the D575 Choir: through the Ensemble only, with either model; the organ itself untouched
         for (int model = 0; model < 2; ++model)
         {
@@ -650,7 +661,7 @@ int main (int argc, char** argv)
         for (int model = 0; model < 3; ++model)
         {
             Settings x = base; x.symphOn = false; x.symphModel = model; x.brassVoices = 15; x.stringVoices = 3; x.wowMode = 1;
-            x.orchPreset = 1; x.h25Strings = 31; x.brassCancelUpper = true; x.stringCancelLower = true; x.choirMask = 7;
+            x.orchPreset = 1; x.h25Strings = 31; x.stringsModel = model % 2; x.brassCancelUpper = true; x.stringCancelLower = true; x.choirMask = 7;
             x.d575Orch = 14; x.d575Solo = 9; x.d575DoubleBass = true; x.d575OrchChorus = true;
             run (x, m1, s1, w1);
             same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
@@ -709,7 +720,7 @@ int main (int argc, char** argv)
             CHECK (w1 > 0 && rms (s1) > 1.0e-4, "D575 Orch. Chorus: the Orchestral audio also into the Ensemble");
         }
         // the Symphonic Strings: only through the Ensemble (its speakers), the organ untouched
-        Settings st = base; st.symphModel = 1; st.h25Strings = 7;
+        Settings st = base; st.symphModel = 1; st.stringsModel = 1; st.h25Strings = 7;   // the strings have their own model
         run (st, m1, s1, w1);
         same = true; for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
         CHECK (same && rms (s1) > 1.0e-3 && finite (s1), "H25-4 Symphonic Strings: heard only through the Ensemble's speakers (the organ's own output bit-identical)");
