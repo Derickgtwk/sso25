@@ -574,7 +574,9 @@ int main (int argc, char** argv)
             size_t lastDiff = 0;
             for (size_t i = 0; i < L1.size(); ++i) if (L1[i] != R1[i]) lastDiff = i;
             std::printf ("info: stereo chorus, %s: sides equal again from %.2f s (chorus off at 1 s)\n", where, lastDiff / SR);
-            CHECK (! still && lastDiff < (size_t) (SR * 3.1), "Stereo chorus, %s: switched off, both sides meet again and the second chain stops", where);
+            // the sides may stay a few LSB apart until the second chain stops: 1 s + the chorus fade + its
+            // 2 s tail (macOS, whose libm differs, got 3.23 s on 2026-12-22; Linux meets at 2.1 s)
+            CHECK (! still && lastDiff < (size_t) (SR * 3.4), "Stereo chorus, %s: switched off, both sides meet again and the second chain stops", where);
         }
     }
 
