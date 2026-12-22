@@ -2391,7 +2391,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
 
     layout();
     for (auto& t : tabs) t->jumpToState();
-    skin::Textures::get().acquire (baseW, baseH);
+    skin::Textures::get().acquire (baseW, texH);
     if (std::getenv ("SSO25_TEST_SCALE") != nullptr) testScaleTicks = 60;
     testScreenPos = std::getenv ("SSO25_TEST_SCREENPOS") != nullptr;
     timerCallback();
@@ -3410,9 +3410,15 @@ void LowreyAudioProcessorEditor::layout()
 
     baseW = (int) (panelW + 2 * frameX);
     baseH = (int) (frameTop + woodH + upperH + panelGap + lowerH + frameBottom);
+    // the wood and metal are rendered once for the tallest console (both plates, the D575 row), and only
+    // their top part shows: turning a section on or off then needs no new textures (a new pair each time
+    // grew the memory by ~28 MB in a DAW automating those switches)
+    texH = baseH + (int) std::ceil ((plateH + kStringRowH - pH) + (20.0f + 2.0f * dims::kStringRowH + 4.0f - gH));
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
-    background.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
+    // the background keeps the tallest console's size too, so YUP keeps one cached texture for it, not one
+    // per height (the part below the window is never seen)
+    background.setBounds (0.0f, 0.0f, (float) baseW, (float) texH);
 
     woodArea   = { frameX, frameTop, panelW, woodH };
     panelUpper = { frameX, frameTop + woodH, panelW, upperH };
@@ -4373,10 +4379,7 @@ void LowreyAudioProcessorEditor::timerCallback()
     if (heightChanged && shownPlate >= 0)
     {
         const float s = fitScale();
-        layout();
-        skin::Textures::get().release();
-        skin::Textures::get().acquire (baseW, baseH);
-        texturesShown = false;   // the old wood and metal, stretched, until the new size's arrive
+        layout();   // the textures already cover the tallest console (texH): no new ones
         setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
         resized();
         background.repaint();
@@ -4417,10 +4420,11 @@ void LowreyAudioProcessorEditor::timerCallback()
 void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
 {
     const R all (0.0f, 0.0f, (float) baseW, (float) baseH);
+    const R tex (0.0f, 0.0f, (float) baseW, (float) std::max (texH, baseH));   // the textures' own size, cropped by the window
     const bool haveTextures = texturesShown && woodImage.isValid() && metalImage.isValid();
 
     // cabinet wood
-    if (haveTextures) g.drawImage (woodImage, all);
+    if (haveTextures) g.drawImage (woodImage, tex);
     else skin::drawWoodFallback (g, all);
     skin::drawLacquer (g, all);
 
@@ -4429,8 +4433,8 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     skin::drawEngraved (g, "derickgtwk", { woodArea.getX() + 139.0f, woodArea.getY() + 2.0f, 130.0f, woodArea.getHeight() }, skin::sans (10.0f, false), yup::Justification::centerLeft, 0.35f);
 
     const auto* metal = haveTextures ? &metalImage : nullptr;
-    skin::drawPanel (g, panelUpper, metal, all);
-    skin::drawPanel (g, panelLower, metal, all);
+    skin::drawPanel (g, panelUpper, metal, tex);
+    skin::drawPanel (g, panelLower, metal, tex);
 
     // the hardware strip is bent back from the stop panel, tilted towards the player and the
     // light: a touch brighter, fading toward the fold, and the fold itself a dark crease with

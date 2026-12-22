@@ -379,6 +379,7 @@ private:
 
     LowreyAudioProcessor& proc;
     int baseW = 0, baseH = 0;
+    int texH = 0;   // the textures' height: the tallest the console gets (every plate shown), cropped to baseH
     Surface surface;
     Background background { *this };
     Display display { *this };
