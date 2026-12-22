@@ -52,7 +52,11 @@ divider squares, keyer and Wow Wow; the H25-4 and D575 Orchestral Symphonizers' 
 brass keying, octave coupler, filter envelope and Repeat; the D575 Solo's pulse and delayed vibrato; the
 D575's Double Bass on the pedals):
 
-- **Oscillator**: 16', 8' and 4' levels; Square, Saw or Pulse, with Width and a slow PWM sweep.
+- **Oscillator**: 16', 8' and 4' levels; Square, Saw or Pulse. Square and Saw are the organ's own
+  divider tones, as every Lowrey Symphonizer took them from its organ (Saw is the dividers' stairstep:
+  each footage plus the octaves above at half, a quarter and an eighth), so they share the generator's
+  tuning, tone, vibrato and glide. Pulse is the synthesizer's own oscillator, with Width, a slow PWM
+  sweep and the strip's delayed vibrato (which only bends the Pulse).
 - **Filter**: low pass, band pass or high pass, with Cutoff, Resonance, Envelope amount and Keyboard
   tracking.
 - **Filter envelope (Wow)** and **Volume envelope**: Attack, Decay, Sustain, Release each.

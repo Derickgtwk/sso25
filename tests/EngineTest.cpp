@@ -382,6 +382,20 @@ int main (int argc, char** argv)
                         if (r < 0.0) ++bad; else if (r < 1e-4) ++quiet;
                     }
         CHECK (bad == 0 && quiet == 0, "Synth: every wave, filter and mode at the faders' ends sounds and stays finite (%d not finite, %d quiet)", bad, quiet);
+        // Square and Saw are the organ's divider tones (2026-12-22): the strip's vibrato can't bend them, the
+        // Pulse (its own oscillator) it does; and a Saw (the stairstep) is not the Square
+        {
+            for (int w : { (int) SynthSymphonizer::Square, (int) SynthSymphonizer::Saw, (int) SynthSymphonizer::Pulse })
+            {
+                SynthSymphonizer::Params q = on; q.wave = w; q.pw = 0.3f; q.cutoff = 1.0f; q.envAmt = 0.0f;
+                SynthSymphonizer::Params qv = q; qv.vibDelay = 0.0f; qv.vibDepth = 1.0f;
+                std::vector<float> a, b; play (q, false, -1, 0.8, 0.05, &a); play (qv, false, -1, 0.8, 0.05, &b);
+                CHECK ((a == b) == (w != SynthSymphonizer::Pulse), "Synth: the %s the strip's vibrato", w == 0 ? "Square (divider tones) ignores" : w == 1 ? "Saw (divider stairstep) ignores" : "Pulse (own oscillator) takes");
+            }
+            SynthSymphonizer::Params qs = on, qw = on; qs.wave = SynthSymphonizer::Square; qw.wave = SynthSymphonizer::Saw;
+            std::vector<float> a, b; play (qs, false, -1, 0.4, 0.05, &a); play (qw, false, -1, 0.4, 0.05, &b);
+            CHECK (a != b, "Synth: Saw (stairstep) differs from Square");
+        }
         // Cancel Upper: the upper organ silenced, the synthesizer left
         const double trumpet = play (off, false, 8, 0.5, 0.1), synthAlone = play (on, false, -1, 0.5, 0.1), cancelled = play (on, true, 8, 0.5, 0.1);
         CHECK (trumpet > 1e-3 && std::abs (cancelled - synthAlone) < synthAlone * 0.02, "Synth: Cancel Upper leaves only the synthesizer");

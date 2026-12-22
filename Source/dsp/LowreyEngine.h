@@ -498,13 +498,14 @@ public:
         // the divider tones this block can read (the others are not worked out: see ToneGenerator::tick)
         uint64_t toneNeed[2] = { 0, 0 };
         computeToneNeed (footMask, toneNeed);
-        // Brass and String Symphonizers: only while lit or still fading; their keys need the organ's tones
-        sym.prepareBlock (upperHeld, lowerHeld, toneNeed);
+        // the Symphonizers: only while lit or still fading; their keys need the organ's tones (the pedal
+        // first: the synthesizer on the pedals reads the tones of its key)
         {
             int lowest = -1;
             for (int p = 0; p < kNumPedals; ++p) if (pedalHeld[p]) { lowest = p; break; }
             sym.setPedal (lowest);
         }
+        sym.prepareBlock (upperHeld, lowerHeld, toneNeed);
         // the Magic Genie: its chord (the MCS's, or the lower keys held), its bass notes, its clock
         {
             const auto& s = settings;
