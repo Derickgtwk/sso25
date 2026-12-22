@@ -51,6 +51,7 @@ namespace lowrey
 
 class ChoirD575
 {
+    static constexpr double kPi = 3.14159265358979323846;   // (no M_PI on MSVC)
 public:
     static constexpr int kNumKeys = 61;
     static constexpr int kNumTones = 65;
@@ -74,10 +75,10 @@ public:
         cFade = 1.0 - std::exp (-1.0 / (0.020 * sr));
         cGlide = 1.0 - std::exp (-1.0 / (0.020 * sr));
         cLevel = 1.0 - std::exp (-1.0 / (0.010 * sr));
-        auto hp = [this] (double f) { return 1.0 - std::exp (-2.0 * M_PI * f / sr); };
-        aHp[0] = hp (1.0 / (2.0 * M_PI * 35e3 * .0033e-6));
-        aHp[1] = hp (1.0 / (2.0 * M_PI * 35e3 * .012e-6));
-        aHp[2] = hp (1.0 / (2.0 * M_PI * 41e3 * .1e-6));
+        auto hp = [this] (double f) { return 1.0 - std::exp (-2.0 * kPi * f / sr); };
+        aHp[0] = hp (1.0 / (2.0 * kPi * 35e3 * .0033e-6));
+        aHp[1] = hp (1.0 / (2.0 * kPi * 35e3 * .012e-6));
+        aHp[2] = hp (1.0 / (2.0 * kPi * 41e3 * .1e-6));
         reset();
     }
 
@@ -239,7 +240,7 @@ private:
     {
         auto& s = svf[i];
         const double f = std::min (freq[i], 0.45 * sr);
-        s.g = std::tan (M_PI * f / sr);
+        s.g = std::tan (kPi * f / sr);
         s.k = 1.0 / kQ[i];
         s.a1 = 1.0 / (1.0 + s.g * (s.g + s.k));
         s.a2 = s.g * s.a1;
