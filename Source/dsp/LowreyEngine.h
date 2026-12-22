@@ -32,6 +32,7 @@
 #include "Voicing.h"
 #include "FluteGroups.h"
 #include "Symphonizers.h"
+#include "GenieD575.h"
 #include "MultiChannelChorus.h"
 #include "EnsembleBBD.h"
 #include <algorithm>
@@ -155,6 +156,13 @@ struct Settings
     bool d575Repeat = false, d575OrchChorus = false, d575DoubleBass = false;
     float d575Sustain = 0.5f, d575Vibrato = 0.3f, d575SoloTuning = 0.5f, d575SoloTremDepth = 0.3f, d575SoloTremSpeed = 0.5f, d575SoloVolume = 0.7f;
     int symphModel = 0;
+    // the D575's Magic Genie (owner, 2026-12-22; no drums): the section, the Music Chord System, the rhythm
+    // (0..17, genie::kPatterns), its Start, its own tempo (when not following the DAW), Piano/Guitar/Banjo
+    // (bits 0..2), the Genie Bass, the volumes
+    bool genieOn = false, genieMcs = false, genieRun = false, genieBass = false;
+    int genieRhythm = 0;
+    unsigned genieVoices = 0;
+    float genieBpm = 100.0f, genieVolume = 0.7f, genieBassVolume = 0.7f;
     int orchPreset = 0, orchOctave = 0;
     bool orchToLower = false;
     unsigned h25Strings = 0;
@@ -258,6 +266,7 @@ public:
             int brassTone[kNumKeys] {};
             for (int k = 0; k < kNumKeys; ++k) brassTone[k] = mapFootage (k, F8).tone; // the 1st divider: the key's 8'
             sym.prepare (sr, brassTone);
+            genie.prepare (sr);
         }
         chorus.prepare (sr);
         ensemble.prepare (sr);
@@ -290,7 +299,7 @@ public:
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
-        sym.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
+        sym.reset(); genie.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
         width = 0.0f; stereoTail = 0;
         mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f; mirrorMix = mirrorTarget = 1.0f;
         for (int i = 0; i < 4; ++i) { gainL[i] = targetL[i] = 1.0f; gainM[i] = targetM[i] = 0.0f; }
@@ -319,6 +328,9 @@ public:
         settings = s;
         ownTube.setDriveDb (s.driveDb);
         sym.set (s);
+        // the Music Chord System on or off: the lower keys the organ plays change
+        const bool mcs = s.genieOn && s.genieMcs;
+        if (mcs != mcsActive) { mcsActive = mcs; updateLowerKeys(); }
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
@@ -348,22 +360,70 @@ public:
     void noteOn (int division, int key)
     {
         if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = true; firingDirty = true; }
-        if (division == kLower && key >= 0 && key < kNumKeys)  { lowerHeld[key] = true; firingDirty = true; }
+        if (division == kLower && key >= 0 && key < kNumKeys)
+        {
+            lowerKeys[key] = true;
+            if (mcsActive) updateLowerKeys (true); else lowerHeld[key] = true;
+            firingDirty = true;
+        }
         if (division == kPedal && key >= 0 && key < kNumPedals) pedalHeld[key] = true;
     }
 
     void noteOff (int division, int key)
     {
         if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = false; firingDirty = true; }
-        if (division == kLower && key >= 0 && key < kNumKeys)  { lowerHeld[key] = false; firingDirty = true; }
+        if (division == kLower && key >= 0 && key < kNumKeys)
+        {
+            lowerKeys[key] = false;
+            if (mcsActive) updateLowerKeys (false); else lowerHeld[key] = false;
+            firingDirty = true;
+        }
         if (division == kPedal && key >= 0 && key < kNumPedals) pedalHeld[key] = false;
     }
+
+    // The Music Chord System (D575): the lower keys the organ plays are the chord the held keys name,
+    // in the key guide's region; F1, F#1, G1 make none (Minor, No Chord, Glide). The chord stays for the
+    // Genie (its memory) until another key names another chord, or No Chord is pressed. Off: the keys
+    // themselves, as always.
+    void updateLowerKeys (bool keyDown = false)
+    {
+        if (! mcsActive)
+        {
+            for (int k = 0; k < kNumKeys; ++k) lowerHeld[k] = lowerKeys[k];
+            firingDirty = true;
+            return;
+        }
+        std::memset (lowerHeld, 0, sizeof (lowerHeld));
+        bool any = false;
+        for (int k = 0; k < kNumKeys; ++k)
+            if (lowerKeys[k] && k != genie::kMinorKey && k != genie::kNoChordKey && k != genie::kGlideKey) any = true;
+        if (lowerKeys[genie::kNoChordKey]) { mcsChord = {}; }
+        else if (any)
+        {
+            // the chord changes on a new key (a key let go keeps the chord the others named)
+            if (keyDown || ! mcsChord.valid) mcsChord = genie::recogniseChord (lowerKeys, kNumKeys);
+        }
+        if (mcsChord.valid && lowerKeys[genie::kMinorKey]) mcsChord.type = genie::Minor;
+        if (any && mcsChord.valid && ! lowerKeys[genie::kNoChordKey])
+        {
+            int keys[4];
+            const int n = genie::chordKeys (mcsChord, keys);
+            for (int i = 0; i < n; ++i) if (keys[i] >= 0 && keys[i] < kNumKeys) lowerHeld[keys[i]] = true;
+        }
+        firingDirty = true;
+    }
+
+    // per block, from the plug-in: the DAW's position in beats while it plays (the Genie's rhythm follows
+    // it), or none (the rhythm keeps its own time at the Genie's tempo)
+    void setGenieClock (bool fromHost, double beats, double bpm) noexcept { genieHostClock = fromHost; genieBeats = beats; genieHostBpm = bpm; }
 
     void allNotesOff()
     {
         std::memset (upperHeld, 0, sizeof (upperHeld));
         std::memset (lowerHeld, 0, sizeof (lowerHeld));
+        std::memset (lowerKeys, 0, sizeof (lowerKeys));
         std::memset (pedalHeld, 0, sizeof (pedalHeld));
+        mcsChord = {};
         firingDirty = true;
     }
 
@@ -463,6 +523,31 @@ public:
             for (int p = 0; p < kNumPedals; ++p) if (pedalHeld[p]) { lowest = p; break; }
             sym.setPedal (lowest);
         }
+        // the Magic Genie: its chord (the MCS's, or the lower keys held), its bass notes, its clock
+        {
+            const auto& s = settings;
+            genie.set (s.genieOn, s.genieRhythm, s.genieRun, s.genieVoices, s.genieBass, s.genieVolume, s.genieBassVolume, s.tuneCents);
+            if (s.genieOn)
+            {
+                int keys[8], n = 0, rootKey = -1, fifthKey = -1;
+                if (mcsActive)
+                {
+                    n = genie::chordKeys (mcsChord, keys);
+                    if (mcsChord.valid) { rootKey = mcsChord.root; fifthKey = mcsChord.root + (mcsChord.type == genie::Diminished ? 6 : mcsChord.type == genie::Augmented ? 8 : 7); }
+                }
+                else
+                {
+                    for (int k = 0; k < kNumKeys && n < 8; ++k) if (lowerKeys[k]) keys[n++] = k;
+                    if (n > 0) { rootKey = keys[0]; fifthKey = keys[n - 1]; }
+                }
+                bool pedalDown = false;
+                for (int p = 0; p < kNumPedals; ++p) pedalDown = pedalDown || pedalHeld[p];
+                genie.setChord (keys, n, rootKey, fifthKey, pedalDown);
+                genie.setClock (genieHostClock, genieBeats, (genieHostClock ? genieHostBpm : (double) s.genieBpm) / 60.0);
+            }
+        }
+        const bool genieRunning = genie.active();
+        if (genieRunning) genie.neededTones ([&toneNeed] (int t) { toneNeed[t >> 6] |= (uint64_t) 1 << (t & 63); });
         const bool brassActive = sym.brassRunning(), stringsActive = sym.stringsRunning();
         const float upperCancelTarget = sym.upperCancelTarget(), lowerCancelTarget = sym.lowerCancelTarget();
         // the keys whose state can change this block (outside them every level is 0 and stays 0)
@@ -677,6 +762,8 @@ public:
                 if (std::fabs (lowerCancelGain - lowerCancelTarget) < 1.0e-6f) lowerCancelGain = lowerCancelTarget;
                 lowerOut *= lowerCancelGain;
             }
+            // the Genie's accompaniment and bass: lower keyboard voices, so they go the Great's way
+            if (genieRunning) lowerOut += genie.process (gen.sq);
             const float lowerFlute = chassis[1].fluteSum * (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f ? lowerCancelGain : 1.0f);
             const auto ex = sym.process (upperHeld, lowerHeld, gen.sq, vibSin * vibAmt * oscAmp);
             // without the speaker channels (no right outputs), the H25's chorus channel and strings join the brass
@@ -1663,6 +1750,12 @@ private:
     float coilTone[2][12] {};
 
     bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};
+    bool lowerKeys[kNumKeys] {};   // the lower keys pressed (lowerHeld: the keys the organ plays; the same unless the MCS is on)
+    bool mcsActive = false;
+    genie::Chord mcsChord;
+    GenieD575 genie;
+    bool genieHostClock = false;
+    double genieBeats = 0.0, genieHostBpm = 120.0;
     float envUpper[kNumKeys] {}, envLower[kNumKeys] {};
     double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s
     float repeatMix = 0.0f;                // the Marimba Repeat tab, steady supply (0) to pulses (1), smoothed

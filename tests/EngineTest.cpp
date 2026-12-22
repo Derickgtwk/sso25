@@ -715,6 +715,74 @@ int main (int argc, char** argv)
         CHECK (same && rms (s1) > 1.0e-3 && finite (s1), "H25-4 Symphonic Strings: heard only through the Ensemble's speakers (the organ's own output bit-identical)");
     }
 
+    // ------------------------------------------------ the D575 Magic Genie (2026-12-22)
+    {
+        auto run = [] (const Settings& st, std::initializer_list<int> lower, std::initializer_list<int> pedal, double secs, std::vector<float>& out)
+        {
+            Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
+            e.setSettings (st);
+            for (int k : lower) e.noteOn (Engine::kLower, k);
+            for (int p : pedal) e.noteOn (Engine::kPedal, p);
+            const int n = (int) (SR * secs), blk = 256;
+            out.assign ((size_t) n, 0.0f);
+            for (int pos = 0; pos + blk <= n; pos += blk)
+            {
+                e.setGenieClock (false, 0.0, 120.0);
+                e.render (out.data() + pos, blk, t);
+            }
+        };
+        auto rms = [] (const std::vector<float>& x, size_t a, size_t b) { double s2 = 0; for (size_t i = a; i < b; ++i) s2 += (double) x[i] * x[i]; return std::sqrt (s2 / (double) (b - a)); };
+        auto finite = [] (const std::vector<float>& x) { for (float v : x) if (! std::isfinite (v)) return false; return true; };
+        std::vector<float> a0, a1;
+        // the section on but nothing lit, not started: the organ bit-identical
+        Settings base; base.voice[kVoiceGreatBase + 1] = 1.0f;   // a Great flute
+        run (base, { 12, 16, 19 }, {}, 1.0, a0);
+        Settings g = base; g.genieOn = true; g.genieRhythm = 3; g.genieVoices = 7; g.genieBass = true;
+        run (g, { 12, 16, 19 }, {}, 1.0, a1);
+        bool same = a0 == a1;
+        CHECK (same, "Magic Genie on, not started: the organ bit-identical");
+        // the Music Chord System: one key (C2) plays C major on the organ (C, E, G in the key guide's region)
+        Settings m = base; m.genieOn = true; m.genieMcs = true;
+        std::vector<float> chordMcs, chordReal;
+        run (m, { 12 }, {}, 1.0, chordMcs);
+        run (base, { 12, 16, 19 }, {}, 1.0, chordReal);   // C2 E2 G2 = keys 12, 16, 19 (the region A1..G#2 holds them)
+        same = chordMcs == chordReal;
+        CHECK (same, "Music Chord System: one key, C, plays the C major chord (C E G) on the organ");
+        // minor (root + minor third), seventh (root + the key two below), the F1 Minor key
+        {
+            bool keys[61] {};
+            keys[12] = true; keys[15] = true;
+            const auto c1 = genie::recogniseChord (keys, 61);
+            bool k2[61] {}; k2[12] = true; k2[10] = true;
+            const auto c2 = genie::recogniseChord (k2, 61);
+            bool k3[61] {}; k3[21] = true; k3[24] = true; k3[28] = true; k3[31] = true;   // A C E G: A minor, not C6
+            const auto c3 = genie::recogniseChord (k3, 61);
+            CHECK (c1.valid && c1.root == 0 && c1.type == genie::Minor && c2.root == 0 && c2.type == genie::Seventh
+                   && c3.root == 9 && c3.type == genie::Minor,
+                   "Chord recognition: C + Eb = C minor, C + the Bb below = C7, A C E G = A minor");
+        }
+        // started (own tempo): the accompaniment and bass sound, finite; with the rhythm stopped they die away
+        Settings r = m; r.genieRun = true; r.genieVoices = 1; r.genieBass = true; r.genieBpm = 120.0f;
+        run (r, { 12 }, {}, 3.0, a1);
+        std::vector<float> noGenie;
+        run (m, { 12 }, {}, 3.0, noGenie);
+        double diff = 0; for (size_t i = 0; i < a1.size(); ++i) diff += std::fabs ((double) a1[i] - noGenie[i]);
+        CHECK (finite (a1) && diff / (double) a1.size() > 1.0e-4, "Genie started: the accompaniment and bass play (finite)");
+        // every rhythm runs and stays finite
+        int bad = 0, quiet = 0;
+        for (int p = 0; p < genie::kNumRhythms; ++p)
+        {
+            Settings q = r; q.genieRhythm = p; q.genieVoices = 7;
+            run (q, { 19 }, {}, 2.0, a1);
+            std::vector<float> ref; Settings q0 = q; q0.genieRun = false; run (q0, { 19 }, {}, 2.0, ref);
+            double d = 0; for (size_t i = 0; i < a1.size(); ++i) d += std::fabs ((double) a1[i] - ref[i]);
+            if (! finite (a1)) ++bad;
+            if (d / (double) a1.size() < 1.0e-5) ++quiet;
+        }
+        CHECK (bad == 0 && quiet == 0, "Genie: all 18 rhythms play and stay finite (%d silent, %d not finite)", quiet, bad);
+        (void) rms;
+    }
+
     // ------------------------------------------------ the chorus in stereo (2026-12-20): Main left, Leslie right
     {
         // whole organ and Line; chorus plan: 0 off, 1 on, 2 on then off at 1 s; stereo asked or not

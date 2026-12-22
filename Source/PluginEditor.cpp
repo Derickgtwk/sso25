@@ -1820,6 +1820,69 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                                                    "(the window gets shorter) and none of it plays. The Golden Harp and chorus speed "
                                                    "levers live on that plate too. Right-click: MIDI Learn.");
     surface.addAndMakeVisible (symphButton);
+    // the Magic Genie section on/off (owner, 2026-12-22): its plate joins the panel under the Symphonizers'
+    genieButton.isLatched = [this] { return genieShown(); };
+    genieButton.onPress   = [this] { proc.setPlain (kParamGenieOn, genieShown() ? 0.0f : 1.0f); genieButton.repaint(); timerCallback(); };
+    genieButton.onMenu    = [this] { showParamMenu (kParamGenieOn, genieButton); };
+    genieButton.onHover   = hoverFor (genieButton, "Magic Genie on/off (after the Lowrey D575): automatic accompaniment and bass from the "
+                                                   "lower keyboard, in 18 rhythms (no drums). Off, its plate leaves the panel and none of it plays. Right-click: MIDI Learn.");
+    surface.addAndMakeVisible (genieButton);
+    {
+        auto genieRepaint = [this] { for (auto& o : rhythmLamps) o.repaint(); for (auto& o : genieLamps) o.repaint(); genieGlow.repaint(); timerCallback(); };
+        const yup::Color ivory (0xfff1efe6), amber (0xfff2c418), red (0xffb0202c), blue (0xff2f63b8), green (0xff22a35a);
+        for (int i = 0; i < 18; ++i)
+        {
+            auto& b = rhythmLamps[i];
+            b.lamp = true;
+            b.lampColor = amber;
+            surface.addChildComponent (b);
+            b.isLatched = [this, i] { return (int) std::lround (proc.getPlain (kParamGenieRhythm)) == i; };
+            b.onPress   = [this, i, genieRepaint] { proc.setPlain (kParamGenieRhythm, (float) i); genieRepaint(); };
+            b.onMenu    = [this, &b] { showParamMenu (kParamGenieRhythm, b); };
+            b.onHover   = hoverFor (b, yup::String ("Genie rhythm: ") + genie::kPatterns[i].name
+                                       + ". The accompaniment and the bass play its pattern from the D575's rhythm charts (no drums). Right-click: MIDI Learn.");
+        }
+        static const char* ids[7] = { kParamGenieStart, kParamGenieSync, kParamGenieMcs, kParamGeniePiano, kParamGenieGuitar, kParamGenieBanjo, kParamGenieBass };
+        static const char* tips[7] = {
+            "Start: the rhythm plays (with Follow DAW on, only while the DAW plays). Right-click: MIDI Learn.",
+            "Follow DAW: the rhythm takes the DAW's tempo and beats, and runs while the DAW plays. Off (or in the Standalone): its own Tempo. Right-click: MIDI Learn.",
+            "Music Chord System (D575): a chord from one lower key. One key = major; with the minor third = minor; with the key two below = seventh; "
+            "with the diminished fifth = diminished; with the third and raised fifth = augmented. F1 = Minor, F#1 = No Chord. Right-click: MIDI Learn.",
+            "Genie Piano: the lower keyboard's piano plays the chord in the rhythm. Two or three voices on take turns. Right-click: MIDI Learn.",
+            "Genie Guitar: the lower keyboard's guitar plays the chord in the rhythm. Right-click: MIDI Learn.",
+            "Genie Banjo: the lower keyboard's banjo plays the chord in the rhythm. Right-click: MIDI Learn.",
+            "Genie Bass: the bass plays root and fifth in the rhythm (without the Music Chord System, the lowest and highest lower keys). A pedal played takes over. Right-click: MIDI Learn." };
+        const yup::Color colours[7] = { green, ivory, red, ivory, amber, amber, blue };
+        for (int i = 0; i < 7; ++i)
+        {
+            auto& b = genieLamps[i];
+            b.lamp = true;
+            b.lampColor = colours[i];
+            surface.addChildComponent (b);
+            const char* id = ids[i];
+            b.isLatched = [this, id] { return proc.getPlain (id) >= 0.5f; };
+            b.onPress   = [this, id, genieRepaint] { proc.setPlain (id, proc.getPlain (id) >= 0.5f ? 0.0f : 1.0f); genieRepaint(); };
+            b.onMenu    = [this, id, &b] { showParamMenu (id, b); };
+            b.onHover   = hoverFor (b, tips[i]);
+        }
+        genieGlow.fn = [this] (yup::Graphics& g)
+        {
+            const auto off = genieGlow.getBounds().getTopLeft();
+            auto glow = [&] (Piston& b)
+            {
+                if (! b.isVisible() || ! b.isLatched || ! b.isLatched()) return;
+                const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
+                const auto c = bb.getCenter();
+                g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
+                                                            b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
+                                                            yup::ColorGradient::Radial));
+                g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
+            };
+            for (auto& b : rhythmLamps) glow (b);
+            for (auto& b : genieLamps) glow (b);
+        };
+        surface.addChildComponent (genieGlow);
+    }
 
     // Brass Symphonizer plate (GAK25H panel): Cancel Upper, the four presets, Cancel Preset. A preset
     // pressed alone replaces the lit ones (the latching cancel trigger, Q134/Q135); presets pressed
@@ -2110,6 +2173,12 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         setupFader (soloTremSpeedFader, kParamD575SoloTremSpeed, "Solo tremolo speed (D575). Right-click: MIDI Learn.");
         setupFader (soloTremDepthFader, kParamD575SoloTremDepth, "Solo tremolo depth (D575): it starts a moment after the key. Right-click: MIDI Learn.");
         setupFader (soloVolumeFader, kParamD575SoloVolume, "Solo Symphonizer volume (D575). Right-click: MIDI Learn.");
+        lever (genieTempoFader, "TEMPO", "40", "240");
+        lever (genieVolumeFader, "GENIE VOLUME", "LOW", "HIGH");
+        lever (genieBassVolumeFader, "BASS VOLUME", "LOW", "HIGH");
+        setupFader (genieTempoFader, kParamGenieTempo, "Genie tempo, 40 to 240 beats a minute: used when Follow DAW is off, or the DAW gives none. Right-click: MIDI Learn.");
+        setupFader (genieVolumeFader, kParamGenieVolume, "Genie accompaniment volume (the D575's GENIE slider). Right-click: MIDI Learn.");
+        setupFader (genieBassVolumeFader, kParamGenieBassVolume, "Genie Bass volume. Right-click: MIDI Learn.");
         static const char* tips[3] = {
             "Upper Choir (Lowrey D575 Cotillion): the Swell (upper) keys sing through the choir's vowel filters, a new vowel (AE, AA, OH, UU, EE, AH) on each new key. Sustain Length sets its release. Right-click: MIDI Learn.",
             "Lower Choir (Lowrey D575 Cotillion): the Great (lower) keys sing through the same vowel filters, a new vowel on each new key. Right-click: MIDI Learn.",
@@ -2487,6 +2556,16 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     if (glideButton.getBounds().contains (p)) return ptr (kParamGlide);
     if (harpButton.getBounds().contains (p)) return ptr (kParamHarp);
     if (symphButton.getBounds().contains (p)) return ptr (kParamSymphOn);
+    if (genieButton.getBounds().contains (p)) return ptr (kParamGenieOn);
+    if (genieShown())
+    {
+        static const char* gIds[7] = { kParamGenieStart, kParamGenieSync, kParamGenieMcs, kParamGeniePiano, kParamGenieGuitar, kParamGenieBanjo, kParamGenieBass };
+        for (auto& b : rhythmLamps) if (b.getBounds().contains (p)) return ptr (kParamGenieRhythm);
+        for (int i = 0; i < 7; ++i) if (genieLamps[i].getBounds().contains (p)) return ptr (gIds[i]);
+        if (genieTempoFader.getBounds().contains (p)) return ptr (kParamGenieTempo);
+        if (genieVolumeFader.getBounds().contains (p)) return ptr (kParamGenieVolume);
+        if (genieBassVolumeFader.getBounds().contains (p)) return ptr (kParamGenieBassVolume);
+    }
     if (modelSwitch.getBounds().contains (p)) return ptr (kParamSymphModel);
     for (int i = 0; i < 3; ++i) if (choirLamps[i].isVisible() && choirLamps[i].getBounds().contains (p)) return ptr (kParamChoirIds[i]);
     if (choirVolumeFader.isVisible() && choirVolumeFader.getBounds().contains (p)) return ptr (kParamChoirVolume);
@@ -3323,7 +3402,10 @@ void LowreyAudioProcessorEditor::layout()
     const bool plateShown = symphShown();
     // the D575 face adds the Solo Symphonizer's row: the plate, and the window, grow by it
     const float pH = plateShown ? plateH + (d575Model() ? kStringRowH : 0.0f) : 0.0f;
-    const float upperH = stripH + pH + panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
+    // the Magic Genie plate under it, while its section is on (title line and two rows)
+    const bool genieOn = genieShown();
+    const float gH = genieOn ? 20.0f + 2.0f * dims::kStringRowH + 4.0f : 0.0f;
+    const float upperH = stripH + pH + gH + panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
     const float lowerH = panelPadTop + lowerRowH + panelPadBottom;
 
     baseW = (int) (panelW + 2 * frameX);
@@ -3442,7 +3524,41 @@ void LowreyAudioProcessorEditor::layout()
         applyPlateFace();
         if (! plateShown) hidePlate();
     }
-    float y = brassPlate.getBottom() + panelPadTop;
+    geniePlate = { left, brassPlate.getBottom(), inner, gH };
+    shownGenie = genieOn ? 1 : 0;
+    {
+        for (auto* f : { &genieTempoFader, &genieVolumeFader, &genieBassVolumeFader }) f->textScale = 1.15f;
+        const float lw = harpSpeedFader.getWidth() > 0.0f ? harpSpeedFader.getWidth() : 110.0f;
+        const float x0 = geniePlate.getX() + 9.0f, x1 = geniePlate.getRight() - 9.0f;
+        const float r1 = geniePlate.getY() + 22.0f, bandH = 41.5f;
+        genieBand[0] = R (x0, r1, x1 - x0, bandH);
+        genieBand[1] = genieBand[0].translated (0.0f, dims::kStringRowH);
+        // row 1: the 18 rhythms across the plate
+        const float lampW = 30.0f, l0 = x0 + 22.0f, l1 = x1 - 22.0f;
+        const float step = (l1 - l0 - lampW) / 17.0f;
+        for (int i = 0; i < 18; ++i) rhythmLamps[i].setBounds ({ l0 + step * (float) i, r1 + 5.5f, lampW, lampW });
+        // row 2: Tempo; Start, Follow DAW; Music Chord System; Piano, Guitar, Banjo; Genie Bass; the volumes
+        const float r2 = genieBand[1].getY(), ly = r2 + 3.5f;
+        genieTempoFader.setBounds ({ x0 + 11.0f, ly, lw, 34.0f });
+        genieBassVolumeFader.setBounds ({ x1 - 11.0f - lw, ly, lw, 34.0f });
+        genieVolumeFader.setBounds ({ genieBassVolumeFader.getX() - 12.0f - lw, ly, lw, 34.0f });
+        const float a0 = genieTempoFader.getRight() + 34.0f, a1 = genieVolumeFader.getX() - 34.0f;
+        const float gw = 34.0f;
+        // groups: [Start, Follow] gap [MCS] gap [Piano, Guitar, Banjo] gap [Bass]
+        const float units = 7.0f * gw, gaps = 3.0f * 2.5f + 3.0f;   // three wide gaps, three narrow
+        const float g = std::max (6.0f, (a1 - a0 - units) / gaps);
+        float x = a0;
+        for (int i = 0; i < 7; ++i)
+        {
+            genieLamps[i].setBounds ({ x, r2 + 4.0f, gw, gw });
+            x += gw + ((i == 1 || i == 2 || i == 5) ? 2.5f * g : g);
+        }
+        genieGlow.setBounds (geniePlate);
+        for (auto& b : rhythmLamps) b.setVisible (genieOn);
+        for (auto& b : genieLamps) b.setVisible (genieOn);
+        for (auto* c : std::initializer_list<yup::Component*> { &genieTempoFader, &genieVolumeFader, &genieBassVolumeFader, &genieGlow }) c->setVisible (genieOn);
+    }
+    float y = geniePlate.getBottom() + panelPadTop;
     place (swell, { left, y, inner, rowH }, false, false);
     y += rowH + rowGap;
 
@@ -3514,6 +3630,7 @@ void LowreyAudioProcessorEditor::layout()
         harpButton.setBounds ({ bar.getX() + 48.0f + 8.0f + 56.0f + 8.0f, btnY, 52.0f, btnH });
         splitButton.setBounds ({ harpButton.getRight() + 8.0f, btnY, 54.0f, btnH });
         symphButton.setBounds ({ splitButton.getRight() + 8.0f, btnY, 62.0f, btnH });
+        genieButton.setBounds ({ symphButton.getRight() + 8.0f, btnY, 62.0f, btnH });
     }
 }
 
@@ -3553,6 +3670,7 @@ static void paintBrushedMetal (yup::Graphics& g, R r, uint32_t seed)
 int LowreyAudioProcessorEditor::symphModel() const { return yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamSymphModel))); }
 bool LowreyAudioProcessorEditor::h25Model() const { return symphModel() >= 1; }
 bool LowreyAudioProcessorEditor::d575Model() const { return symphModel() == 2; }
+bool LowreyAudioProcessorEditor::genieShown() const { return proc.getPlain (kParamGenieOn) >= 0.5f; }
 bool LowreyAudioProcessorEditor::symphShown() const { return proc.getPlain (kParamSymphOn) >= 0.5f; }
 
 // the section off: every control of the plate leaves the panel (applyPlateFace has shown its face)
@@ -3730,6 +3848,76 @@ void ModelSwitch::mouseDown (const yup::MouseEvent& e)
 // The Brass Symphonizer plate, after the GAK25H panel photo (owner: "a black line on something
 // silver"): brushed aluminium edged with a fine black line, everything printed on it in black, the
 // levers' slots running in thin black bands, the lit buttons with their names and combination brackets.
+// The Magic Genie plate: the same brushed aluminium, two black fields, the rhythms' names under their
+// lamps, the accompaniment's bracket
+void LowreyAudioProcessorEditor::paintGeniePlate (yup::Graphics& g)
+{
+    const auto plate = geniePlate.reduced (0.0f, 2.0f);
+    paintBrushedMetal (g, plate, 11u);
+    g.setFillColor (yup::Colors::white.withAlpha (0.55f));
+    g.fillRect (plate.withHeight (1.0f));
+    g.setFillColor (yup::Colors::black.withAlpha (0.45f));
+    g.fillRect (R (plate.getX(), plate.getBottom() - 1.0f, plate.getWidth(), 1.0f));
+    const yup::Color ink (0xff1c1b19);
+    {
+        const auto line = plate.reduced (3.5f, 3.5f);
+        g.setFillColor (yup::Color (0xff1b1a18));
+        g.fillRect (line.withHeight (0.9f));
+        g.fillRect (R (line.getX(), line.getBottom() - 0.9f, line.getWidth(), 0.9f));
+        g.fillRect (line.withWidth (0.9f));
+        g.fillRect (R (line.getRight() - 0.9f, line.getY(), 0.9f, line.getHeight()));
+    }
+    for (const auto& w : genieBand)
+    {
+        g.setFillColor (yup::Color (0xff141312));
+        g.fillRect (w);
+        g.setFillColor (yup::Colors::white.withAlpha (0.06f));
+        g.fillRect (w.withHeight (w.getHeight() * 0.4f));
+        g.setFillColor (yup::Colors::black.withAlpha (0.5f));
+        g.fillRect (R (w.getX(), w.getBottom(), w.getWidth(), 0.8f));
+    }
+    {
+        auto saved = g.saveState();
+        const R t (genieBand[0].getX() + 4.0f, plate.getY() + 4.0f, 300.0f, 11.0f);
+        g.addTransform (yup::AffineTransform::shearing (-0.2f, 0.0f).translated (0.2f * t.getCenterY(), 0.0f));
+        g.setFillColor (ink);
+        skin::text (g, "Magic Genie", skin::serif (11.5f), t, yup::Justification::centerLeft, 0.02f, 1.0f);
+    }
+    g.setFillColor (ink);
+    skin::text (g, "AFTER THE LOWREY D575 COTILLION  -  NO DRUMS: THE RHYTHMS PLAY THE ACCOMPANIMENT AND THE BASS", skin::sans (6.8f),
+                R (plate.getX() + 200.0f, plate.getY() + 4.0f, plate.getWidth() - 220.0f, 11.0f), yup::Justification::centerRight, 0.1f, 0.8f);
+    static const char* rn[18][2] = { { "BALLAD", "" }, { "TANGO", "" }, { "ROCK", "" }, { "DIXIE", "" }, { "SAMBA", "" }, { "MARCH", "" },
+                                     { "SWING", "" }, { "BOSSA", "NOVA" }, { "SOFT", "ROCK" }, { "COUNTRY", "" }, { "RHUMBA", "" }, { "DISCO", "" },
+                                     { "SWING", "WALTZ" }, { "CHA CHA", "" }, { "POLKA", "" }, { "WALTZ", "" }, { "LATIN", "ROCK" }, { "METRO-", "NOME" } };
+    for (int i = 0; i < 18; ++i)
+    {
+        const R l1 (rhythmLamps[i].getBounds().getCenterX() - 26.0f, genieBand[0].getBottom() + 1.2f, 52.0f, 7.2f);
+        skin::text (g, rn[i][0], skin::sans (7.0f), l1, yup::Justification::center, 0.1f, 1.0f);
+        if (*rn[i][1] != 0) skin::text (g, rn[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
+    }
+    static const char* gn[7][2] = { { "START", "" }, { "FOLLOW", "DAW" }, { "MUSIC", "CHORD SYS." }, { "PIANO", "" }, { "GUITAR", "" },
+                                    { "BANJO", "" }, { "GENIE", "BASS" } };
+    for (int i = 0; i < 7; ++i)
+    {
+        const R l1 (genieLamps[i].getBounds().getCenterX() - 28.0f, genieBand[1].getBottom() + 1.2f, 56.0f, 7.2f);
+        skin::text (g, gn[i][0], skin::sans (7.0f), l1, yup::Justification::center, 0.1f, 1.0f);
+        if (*gn[i][1] != 0) skin::text (g, gn[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
+    }
+    // ACCOMPANIMENT over Piano, Guitar, Banjo (on the metal between the two fields)
+    {
+        const float x0 = genieLamps[3].getBounds().getCenterX(), x1 = genieLamps[5].getBounds().getCenterX(), y = genieBand[1].getY() - 3.0f;
+        const auto f = skin::sans (7.4f);
+        const char* name = "ACCOMPANIMENT";
+        const float tw = skin::textWidth (name, f, 0.12f) + 6.0f, mid = (x0 + x1) * 0.5f;
+        g.setFillColor (ink);
+        g.fillRect (R (x0, y, 0.9f, 3.0f));
+        g.fillRect (R (x1 - 0.9f, y, 0.9f, 3.0f));
+        g.fillRect (R (x0, y, mid - tw * 0.5f - x0, 0.9f));
+        g.fillRect (R (mid + tw * 0.5f, y, x1 - mid - tw * 0.5f, 0.9f));
+        skin::text (g, name, f, R (mid - tw * 0.5f, y - 3.6f, tw, 7.0f), yup::Justification::center, 0.12f, 1.0f);
+    }
+}
+
 void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
 {
     const auto plate = brassPlate.reduced (0.0f, 2.0f);
@@ -4161,12 +4349,15 @@ void LowreyAudioProcessorEditor::timerCallback()
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
     for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader, &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader, &chorusSpeedFader,
                      &wowAttackFader, &wowDecayFader, &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader, &strReverbFader,
-                     &choirVolumeFader, &d575SustainFader, &d575VibratoFader, &soloTuningFader, &soloTremSpeedFader, &soloTremDepthFader, &soloVolumeFader })
+                     &choirVolumeFader, &genieTempoFader, &genieVolumeFader, &genieBassVolumeFader, &d575SustainFader, &d575VibratoFader, &soloTuningFader, &soloTremSpeedFader, &soloTremDepthFader, &soloVolumeFader })
         if ((f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) || (f->isDisabled && f->isDisabled() != f->lastDisabled)
             || (f->title && f->title() != f->lastTitle))
             f->repaint();
     if (syncButton.isLatched() != syncButton.lastLatched) syncButton.repaint();
     if (symphButton.isLatched() != symphButton.lastLatched) symphButton.repaint();
+    if (genieButton.isLatched() != genieButton.lastLatched) genieButton.repaint();
+    for (auto& b : rhythmLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); genieGlow.repaint(); }
+    for (auto& b : genieLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); genieGlow.repaint(); }
     if (keyboardSwitch.get && keyboardSwitch.get() != keyboardSwitch.lastDrawn) keyboardSwitch.repaint();
     for (auto& b : brassLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); brassGlow.repaint(); }
     for (auto& b : strLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); strGlow.repaint(); }
@@ -4177,7 +4368,7 @@ void LowreyAudioProcessorEditor::timerCallback()
     if (choirVowels.isVisible() && proc.getChoirVowel() != choirVowelShown) choirVowels.repaint();
     // the Symphonizer section on/off: the plate leaves or joins the panel and the window follows
     // (the D575 face is one row taller: going to or from it resizes the window too)
-    const bool heightChanged = (symphShown() ? 1 : 0) != shownPlate
+    const bool heightChanged = (symphShown() ? 1 : 0) != shownPlate || ((genieShown() ? 1 : 0) != shownGenie && shownGenie >= 0)
                             || (symphShown() && plateFace >= 0 && (symphModel() == 2) != (plateFace == 2));
     if (heightChanged && shownPlate >= 0)
     {
@@ -4273,6 +4464,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
         skin::text (g, "TEMPO", skin::sans (8.4f), syncLabel, yup::Justification::centerTop, 0.3f, 1.0f);
     }
     if (shownPlate == 1) paintBrassPlate (g);
+    if (shownGenie == 1) paintGeniePlate (g);
     skin::drawKeySlip (g, keySlipArea, "derickgtwk");
 
     for (auto* s : { &swell, &effects, &great, &vibGlide, &controls })
