@@ -147,6 +147,7 @@ public:
     const char* names[3] { "GAK25H", "H25-4", "D575" };   // left to right
     int count = 2;                                         // positions: 2 or 3
     float nameX[4] {};                                     // where the three names were printed
+    bool vertical = false;                                 // a small upright slide, the names stacked at its right
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -162,7 +163,9 @@ public:
     // Shoe: the expression shoe, a rubber tread sliding in a chrome track.
     // Lever: a T-handle slide lever in a slot cut in the metal, its name printed above and the
     // ends of its travel printed either side of the scale line (Lowrey Symphonizer panel).
-    enum Kind { Slider, Knob, Shoe, Lever };
+    // Mini: a short upright fader with a black cap, its name under it (the synthesizer's strip, after the
+    // fader band of the owner's Lowrey photo, 2026-12-22).
+    enum Kind { Slider, Knob, Shoe, Lever, Mini };
     Kind kind = Slider;
     std::function<float()> getValue;              // 0..1
     float lastDrawn = -1.0f;                      // the value painted last
@@ -191,6 +194,8 @@ public:
 
 private:
     float valueAt (float x) const;
+    float valueAtY (float y) const;               // Mini
+    void paintMini (yup::Graphics&);
     void paintKnob (yup::Graphics&);
     void paintShoe (yup::Graphics&);
     void paintLever (yup::Graphics&);
@@ -379,7 +384,13 @@ private:
 
     LowreyAudioProcessor& proc;
     int baseW = 0, baseH = 0;
-    int texH = 0;   // the textures' height: the tallest the console gets (every plate shown), cropped to baseH
+    int texH = 0;
+    // In the browser the page decides the canvas size and stretches it to fill the page (owner, 2026-12-22:
+    // "desativando o symphonizer, o resto estica"): a section switched there keeps the console's scale and
+    // its top, and the window its size, until the page is resized
+    float heldScale = 0.0f;
+    yup::Size<float> heldSize;
+    float heldTop = 0.0f;   // the textures' height: the tallest the console gets (every plate shown), cropped to baseH
     Surface surface;
     Background background { *this };
     Display display { *this };
@@ -423,12 +434,8 @@ private:
     int shownGenie = -1;
     bool genieShown() const;
     void paintGeniePlate (yup::Graphics&);
-    // Brass Symphonizer plate (GAK25H): Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn, Cancel Preset
-    Piston brassLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
-                           { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
-    Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader, chorusSpeedFader, wowAttackFader, wowDecayFader;
-    yup::Rectangle<float> brassWindows[3];   // the black windows cut in the brass plate
-    Painter brassGlow;
+    // the Golden Harp's speed and the Multi-Channel Chorus's speed, on the Choir's row of the plate
+    Fader harpSpeedFader, chorusSpeedFader;
     Painter tabShadows;
     // String Symphonizer row of the plate (above the brass row, as on the Lowrey "Brass and String
     // Symphonizer"), with the Freeman's own controls (2026-12-22): Cancel (the organ on the strings'
@@ -446,29 +453,14 @@ private:
     Painter choirGlow, choirVowels;
     yup::Rectangle<float> choirBand;
     int choirVowelShown = -1;
-    // the plate's H25-4 face (Symphonizer model H25-4, owner 2026-12-22): Cancel Upper, the 16 Orchestral
-    // presets, the octave coupler (8', 16': both lit = 8'+16'), Orchestral to Lower; the strings' row
-    // keeps its six buttons (Cancel Lower and the five Symphonic Strings)
-#define SSO25_LAMP { "", Piston::Black }
-    Piston orchLamps[20] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP,
-                           SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
-#undef SSO25_LAMP
-    Painter orchGlow;
-    // the plate's D575 face (owner, 2026-12-22): the Orchestral row's 22 lamps (Cancel Upper, 19 presets,
-    // Repeat, Orch. Chorus), and a fourth row for the Solo Symphonizer (9 presets, Double Bass, its levers)
-#define SSO25_LAMP { "", Piston::Black }
-    Piston d575Lamps[22] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP,
-                           SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
-    Piston soloLamps[10] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
-#undef SSO25_LAMP
-    Fader d575SustainFader, d575VibratoFader, soloTuningFader, soloTremSpeedFader, soloTremDepthFader, soloVolumeFader;
-    Painter d575Glow, soloGlow;
-    yup::Rectangle<float> soloBand;
-    ModelSwitch modelSwitch;
-    int plateFace = -1;                         // the face laid out: 0 GAK25H, 1 H25-4, 2 D575
-    int symphModel() const;                     // 0 GAK25H, 1 H25-4, 2 D575
-    bool h25Model() const;                      // H25-4 or D575: the Symphonic Strings' face
-    bool d575Model() const;
+    // the Symphonizer synthesizer's strip (owner, 2026-12-22): its faders and four small switches
+    Fader synthFaders[lowrey::kNumSynthFaders];
+    ModelSwitch synthWaveSw, synthFilterSw, synthModeSw, synthManualSw, synthCancelSw;
+    yup::Rectangle<float> synthBand;
+    float synthGroupX[8] {};   // where each of the seven groups starts, and the strip's end
+    int stringFace = -1;                        // the strings' face laid out: 0 Freeman, 1 Symphonic Strings
+    ModelSwitch stringsSwitch;                  // the strings' own model (owner, 2026-12-22)
+    bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman
     bool symphShown() const;
     void hidePlate();
     int shownPlate = -1;                      // the Symphonizer model parameter
