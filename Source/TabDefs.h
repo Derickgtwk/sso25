@@ -8,7 +8,7 @@
 
 namespace lowrey
 {
-enum class TabColour { Ivory, Bordo, Black, Slate };
+enum class TabColour { Ivory, Bordo, Black, Slate, Green };   // Green: marbled, the Wow Wow tab (owner's photo)
 
 struct TabDef
 {
@@ -122,7 +122,7 @@ inline constexpr const char* kParamWowFull   = "wow_full";
 inline constexpr const char* kParamWowHigh   = "wow_high";
 inline constexpr const char* kParamWowAttack = "wow_attack";
 inline constexpr const char* kParamWowDecay  = "wow_decay";
-inline constexpr TabDef kWowRangeTab = { kParamWowHigh, "Wow Wow Range", "", "Low", "High", C::Ivory, "" };
+inline constexpr TabDef kWowRangeTab = { kParamWowHigh, "Wow Wow Range", "", "Low", "High", C::Green, "" };
 inline constexpr const char* kBrassVoiceNames[] = { "Off", "Flugel Horn", "Cornet", "Krumet Horn", "Post Horn" };
 // String Symphonizer (owner, 2026-12-19), from the Freeman String Symphonizer (see StringSymphonizer.h), on
 // a plate above the brass one as on the Lowrey "Brass and String Symphonizer": lit buttons Cancel Lower,
@@ -229,7 +229,7 @@ inline constexpr ComboRocker kComboPedSust = { { "ped_sust_on", "Pedal Sust.", "
     { "Off", "Med.", "Long" }, "Pedal Sustain: click the top, middle or bottom of the rocker. Off, Medium or Long." };
 inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "", "Soft", "Full", C::Ivory, "" }, "ped_level", nullptr,
     { "Soft", "Med.", "Full" }, "Pedal volume: click the top, middle or bottom of the rocker. Soft, Medium or Full." };
-inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Ivory, "" }, "wow_on", "wow_full",
+inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Green, "" }, "wow_on", "wow_full",
     { "Mute", "On", "Full" }, "Wow Wow (as on the Lowrey GAK25H): a filter on the brass that opens with the first key and closes "
     "again (Attack and Decay on the brass plate). Mute, On, or Full (sharper, louder, and no brass tremolo)." };
 

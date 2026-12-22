@@ -47,6 +47,7 @@ Look lookFor (const TabDef& d, bool effect, bool great, bool rocker, float age)
         case TabColour::Bordo: return { sc::bordo, sc::inkLight, 0.85f };
         case TabColour::Black: return { sc::black, sc::inkLight, 1.0f };
         case TabColour::Slate: return { sc::slate, sc::inkLight, 0.85f };
+        case TabColour::Green: return { sc::green, yup::Color (0xfff0e2b0), 0.85f };   // pale gold lettering, as on the photo
     }
     return { sc::ivory, sc::inkGreat, 0.45f };
 }
@@ -511,6 +512,25 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         // polished plastic mirrors the room: a faint slanted reflection across the face, soft on
         // every side (no hard glassy edge, owner 2026-12-17)
         slantedSheen (g, face, 0.02f + 0.05f * gl);
+
+        // marbled plastic (the green Wow Wow tab on the owner's photo): soft paler veins swirling
+        // through the colour, the same on every draw
+        if (def.colour == lowrey::TabColour::Green)
+        {
+            uint32_t hs = 0x9e3779b9u;
+            for (const char* q = def.id; *q != 0; ++q) hs = (hs ^ (uint32_t) *q) * 16777619u;
+            auto rnd = [&hs] { hs = hs * 1664525u + 1013904223u; return (float) (hs >> 8) / 16777216.0f; };
+            for (int k = 0; k < 7; ++k)
+            {
+                yup::Path vein;
+                const float sy = y0 + fh * rnd(), ey = sy + fh * (rnd() - 0.5f) * 0.6f;
+                vein.moveTo (x0 - 2.0f, sy);
+                vein.quadTo (x1 + 2.0f, ey, x0 + fw * rnd(), y0 + fh * rnd());
+                g.setStrokeColor (skin::mix (c, yup::Colors::white, 0.45f).withAlpha (0.10f + 0.16f * rnd()));
+                g.setStrokeWidth (1.0f + 3.5f * rnd());
+                g.strokePath (vein);
+            }
+        }
 
         // the pivot: the two planes meet at a very slight angle, only a faint line of light
         // where the half that stands out begins
