@@ -324,7 +324,12 @@ inline constexpr const char* kParamSynthMode = "synth_mode";
 inline constexpr const char* kParamSynthManual = "synth_manual";
 inline constexpr const char* kParamSynthCancel = "synth_cancel";
 // which manual feeds the Ensemble (owner, 2026-12-22): Swell, both (the default, as before), Great; never the pedal
-inline constexpr const char* kParamEnsembleManual = "ensemble_manual";
+inline constexpr const char* kParamEnsembleManual = "ensemble_manual";   // hidden since 2026-12-22 (the families replaced it)
+inline constexpr const char* kParamEnsTibia = "ens_tibia";   // the Ensemble by family (owner, 2026-12-22), as the GAK's stereo rockers
+inline constexpr const char* kParamEnsReed  = "ens_reed";
+// Tibia white, Reed/String/Diapason golden yellow (owner, 2026-12-22: the families' colours, as on the GAK's panel)
+inline constexpr TabDef kEnsTibiaTab = { kParamEnsTibia, "Tibia", "", "Off", "Ens.", C::Ivory, "" };
+inline constexpr TabDef kEnsReedTab  = { kParamEnsReed, "Reed String Diap'n", "", "Off", "Ens.", C::Gold, "" };
 inline constexpr const char* kParamOrchPreset = "orch_preset";
 inline constexpr const char* kParamOrchOctave = "orch_octave";
 inline constexpr const char* kParamOrchToLower = "orch_to_lower";
@@ -333,7 +338,7 @@ inline constexpr const char* kH25StringNames[5] = { "Cello 16'", "Viola 8' (Uppe
 inline constexpr const char* kOrchPresetNames[17] = { "Off", "Grand Piano", "Honky Tonk", "Harpsichord", "Clavecin", "Classic Guitar",
                                                       "Electric Guitar", "French Horn", "Trombone", "Post Horn", "Trumpet", "Trumpet Mute",
                                                       "Saxophone", "Krumet Horn", "Oboe", "Mandolin", "Banjo" };
-inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", "", "Off", "On", C::Gold, "" }, kParamEnsemble, nullptr,
+inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", "", "Off", "On", C::Slate, "" }, kParamEnsemble, nullptr,
     { "Off", "Ensemble", "Celeste" }, "Ensemble (as on the Lowrey H25-4, not on the Festival): three bucket-brigade delays "
     "swinging 120 degrees apart on every tab of both manuals and the String Symphonizer, heard on the Main and two "
     "chorus speakers (centre, left, right), beside the dry organ. Celeste: the slow swing alone." };
@@ -377,7 +382,7 @@ inline constexpr ComboRocker kComboStereoGreat = { { kParamStereoGreat, "Great",
 inline constexpr ComboRocker kComboStereoTibia = { { kParamStereoTibia, "Tibia", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoTibia, nullptr,
     { "Main", "Both", "Leslie" }, "Tibia Main/Leslie (Lowrey GAK25H): the flutes of both manuals through the Main amplifier, both, "
     "or the Leslie amplifier. Both leaves them to the Swell and Great rockers (all four at Both: the neutral).", true };
-inline constexpr ComboRocker kComboStereoReed = { { kParamStereoReed, "Reeds", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoReed, nullptr,
+inline constexpr ComboRocker kComboStereoReed = { { kParamStereoReed, "Reeds", "", "Main", "Leslie", C::Gold, "" }, kParamStereoReed, nullptr,
     { "Main", "Both", "Leslie" }, "Reed/String/Diapason Main/Leslie (Lowrey GAK25H): the reeds, strings and diapasons of both manuals "
     "through the Main amplifier, both, or the Leslie amplifier. Both leaves them to the Swell and Great rockers (all four at Both: the neutral).", true };
 

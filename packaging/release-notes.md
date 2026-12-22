@@ -105,8 +105,11 @@ Festival's). Saved in presets and projects; anything saved before it plays Linco
   the dry organ on the Leslie. (The H25-4 fed it only its flutes, through its Flute Chorus tab.) **Celeste** stops the fast wave, as the H25's Chorus Celeste tab does,
   for a slow, wide swing. The delays' stage count and the swing's depth are not printed in the manual
   and were estimated (4.4 to 8 ms). With the rocker on Off the sound is exactly as before.
-- A **TO ENS.** rocker beside it chooses which manual goes through the Ensemble: the **Swell**, **both**
-  (the default, as before) or the **Great**. The pedal never does.
+- Two tabs beside it choose which **family** goes through the Ensemble, as the GAK25H's stereo rockers
+  split them: **Tibia** (the flutes, in white) and **Reed String Diap'n** (reeds, strings and diapasons, in
+  golden yellow). Both are on by default. The pedal never goes through it. The VIBRATO - CHORUS - ENSEMBLE
+  group keeps the controls that move the sound together; the AOC now sits with the glide.
+- The STEREO group's **Reeds** rocker is golden yellow too, the family's colour.
 
 ## New: Choir (after the Lowrey D575 Cotillion)
 

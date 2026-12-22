@@ -3219,7 +3219,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     // Swell to Great Off/Soft/Full, Pedal Sust. Off/Med./Long, Pedal volume Soft/Med./Full
     // what moves the sound side by side (owner, 2026-12-22: ergonomics), the attack (AOC) with the glide
     vibGlide.groups = { comboGroup ("VIBRATO - CHORUS - ENSEMBLE", { add (kRockerTabs[0], true, false, false), addCombo (kComboVibrato),
-                                                                     add (kChorusTab, true, false, false), addCombo (kComboEnsemble), addCombo (kComboEnsembleManual) }),
+                                                                     add (kChorusTab, true, false, false), addCombo (kComboEnsemble),
+                                                                     add (kEnsTibiaTab, true, false, false), add (kEnsReedTab, true, false, false) }),
                         comboGroup ("GLIDE - AOC", { add (kRockerTabs[3], true, false, false), add (kRockerTabs[4], true, false, false),
                                                      add (kGlideDepthTab, true, false, false), addCombo (kComboAoc) }) };
     controls.silk = "CONTROLS";

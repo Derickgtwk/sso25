@@ -129,6 +129,7 @@ struct Settings
     // Ensemble (H25-4 bucket-brigade chorus, see EnsembleBBD.h): 0 off, 1 Ensemble, 2 Celeste
     int ensembleMode = 0;
     int ensembleManual = 1;   // 0 Swell, 1 both, 2 Great: which manual feeds the Ensemble (never the pedal)
+    bool ensTibia = true, ensReed = true;   // which family feeds it: the flutes (Tibia), the rest (Reed/String/Diapason)
     // the two amplifiers (2026-12-20, see kParamStereoSwell in TabDefs.h): Main/Leslie Swell, Great,
     // Tibia, Reed/String, each kStereoMain (0), kStereoBoth (1) or kStereoLeslie (2); Both is the neutral and the default
     static constexpr int kAmpMain = 0, kAmpBoth = 1, kAmpLeslie = 2;   // = kStereoMain/Both/Leslie (TabDefs.h)
@@ -474,7 +475,9 @@ public:
         ensFluteTarget = settings.ensembleMode != 0 ? 1.0f : 0.0f;
         ensUpTarget = settings.ensembleManual != 2 ? 1.0f : 0.0f;
         ensLoTarget = settings.ensembleManual != 0 ? 1.0f : 0.0f;
-        if (! ensemble.active()) { ensFluteGain = ensFluteTarget; ensUpGain = ensUpTarget; ensLoGain = ensLoTarget; }   // silent: nothing to fade
+        ensTibTarget = settings.ensTibia ? 1.0f : 0.0f;
+        ensReedTarget = settings.ensReed ? 1.0f : 0.0f;
+        if (! ensemble.active()) { ensFluteGain = ensFluteTarget; ensUpGain = ensUpTarget; ensLoGain = ensLoTarget; ensTibGain = ensTibTarget; ensReedGain = ensReedTarget; }   // silent: nothing to fade
         ensemble.setMode (settings.ensembleMode != 0 ? settings.ensembleMode : (sym.h25StringsActive() ? 1 : 0));
         // the Ensemble's speakers this block (written only while they sound; the caller adds them)
         ensBuffers = ensOutL != nullptr && ensOutR != nullptr;
@@ -821,7 +824,7 @@ public:
                     lineGreatR[n] = line (greatInR, lineBrillianceR, lineBassR, lineDcR);
                 }
                 else if (stereoOk) { outR[n] = out[n]; lineGreatR[n] = lineGreat[n]; }
-                if (ensWrote) ensembleSample (n, upperOut, lowerOut, stringsActive ? strLower + strUpper : 0.0f, eGain);
+                if (ensWrote) ensembleSample (n, upperOut, lowerOut, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
                 continue;
             }
 
@@ -939,7 +942,7 @@ public:
                 outR[n] = xR * masterGain;
             }
             else if (stereoOk) outR[n] = out[n];
-            if (ensWrote) ensembleSample (n, upperOut, lowerOut, stringsActive ? strLower + strUpper : 0.0f, eGain);
+            if (ensWrote) ensembleSample (n, upperOut, lowerOut, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
         }
     }
 
@@ -989,7 +992,7 @@ private:
     // strings and reeds too), and the Symphonizers' strings; its three outputs follow the shoe and the master (the
     // H25's chorus amplifiers are behind the expression regulators): output 1 on the Main (centre, here
     // both sides at -3 dB), outputs 2 and 3 on Chorus I (left) and Chorus II (right).
-    void ensembleSample (int n, float upperManual, float lowerManual, float strings, float eGain) noexcept
+    void ensembleSample (int n, float upperManual, float lowerManual, float upperFlute, float lowerFlute, float strings, float eGain) noexcept
     {
         float l = 0.0f, r = 0.0f;
         if (ensemble.active())
@@ -1002,7 +1005,16 @@ private:
             }
             if (ensUpGain != ensUpTarget) { ensUpGain += (ensUpTarget - ensUpGain) * cSlow; if (std::fabs (ensUpGain - ensUpTarget) < 1.0e-5f) ensUpGain = ensUpTarget; }
             if (ensLoGain != ensLoTarget) { ensLoGain += (ensLoTarget - ensLoGain) * cSlow; if (std::fabs (ensLoGain - ensLoTarget) < 1.0e-5f) ensLoGain = ensLoTarget; }
-            ensemble.process ((upperManual * ensUpGain * swellGain + lowerManual * ensLoGain * greatGain + strings) * ensFluteGain + ensStrings, o);
+            if (ensTibGain != ensTibTarget) { ensTibGain += (ensTibTarget - ensTibGain) * cSlow; if (std::fabs (ensTibGain - ensTibTarget) < 1.0e-5f) ensTibGain = ensTibTarget; }
+            if (ensReedGain != ensReedTarget) { ensReedGain += (ensReedTarget - ensReedGain) * cSlow; if (std::fabs (ensReedGain - ensReedTarget) < 1.0e-5f) ensReedGain = ensReedTarget; }
+            float manuals = upperManual * ensUpGain * swellGain + lowerManual * ensLoGain * greatGain;
+            if (ensTibGain != 1.0f || ensReedGain != 1.0f)
+            {
+                // by family: the flutes (each chassis' flute sum) and the rest of the manual
+                const float flutes = upperFlute * ensUpGain * swellGain + lowerFlute * ensLoGain * greatGain;
+                manuals = ensTibGain * flutes + ensReedGain * (manuals - flutes);
+            }
+            ensemble.process ((manuals + strings) * ensFluteGain + ensStrings, o);
             const float g = eGain * masterGain * kEnsembleLevel;
             l = (o[0] * 0.7071f + o[1]) * g;
             r = (o[0] * 0.7071f + o[2]) * g;
@@ -1770,6 +1782,7 @@ private:
     bool ensBuffers = false;
     float ensFluteGain = 0.0f, ensFluteTarget = 0.0f, ensStrings = 0.0f;
     float ensUpGain = 1.0f, ensUpTarget = 1.0f, ensLoGain = 1.0f, ensLoTarget = 1.0f;
+    float ensTibGain = 1.0f, ensTibTarget = 1.0f, ensReedGain = 1.0f, ensReedTarget = 1.0f;
     float* ensOutL = nullptr;   // where render writes the Ensemble's speakers (set per block, may be null)
     float* ensOutR = nullptr;
     bool ensWrote = false;
