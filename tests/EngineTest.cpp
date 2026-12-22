@@ -395,6 +395,20 @@ int main (int argc, char** argv)
             SynthSymphonizer::Params qs = on, qw = on; qs.wave = SynthSymphonizer::Square; qw.wave = SynthSymphonizer::Saw;
             std::vector<float> a, b; play (qs, false, -1, 0.4, 0.05, &a); play (qw, false, -1, 0.4, 0.05, &b);
             CHECK (a != b, "Synth: Saw (stairstep) differs from Square");
+            // the Pulse follows the organ's glide (a semitone down), as the Square and Saw do through the generator
+            {
+                SynthSymphonizer::Params qp = on; qp.wave = SynthSymphonizer::Pulse; qp.pw = 0.3f; qp.cutoff = 1.0f; qp.envAmt = 0.0f;
+                auto glided = [&] (bool glide)
+                {
+                    Engine e; e.prepare (SR); Settings s; s.synth = qp; e.setSettings (s);
+                    e.setGlideSwitch (glide); e.noteOn (Engine::kUpper, 24);
+                    std::vector<float> x ((size_t) (SR * 0.5)); e.render (x.data(), (int) x.size());
+                    int zc = 0; for (size_t i = (size_t) (SR * 0.25); i + 1 < x.size(); ++i) zc += (x[i] <= 0.0f && x[i + 1] > 0.0f) ? 1 : 0;
+                    return zc;
+                };
+                const int z0 = glided (false), z1 = glided (true);
+                CHECK (z1 < z0 && z1 > z0 * 0.88, "Synth: the Pulse follows the organ's glide down a semitone (%d -> %d crossings)", z0, z1);
+            }
             // the 4' past the bank's top (F6 .. C7) folds back an octave, as the organ's 4' does
             for (int w : { (int) SynthSymphonizer::Square, (int) SynthSymphonizer::Saw })
             {

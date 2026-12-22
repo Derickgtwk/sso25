@@ -751,6 +751,7 @@ public:
             // the Genie's accompaniment and bass: lower keyboard voices, so they go the Great's way
             if (genieRunning) lowerOut += genie.process (gen.sq);
             const float lowerFlute = chassis[1].fluteSum * (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f ? lowerCancelGain : 1.0f);
+            sym.setOrganPitch (lastPitchMul);
             const auto ex = sym.process (upperHeld, lowerHeld, gen.sq);
             // without the speaker channels (no right outputs), what goes only through the Ensemble joins the brass
             const float brassOut = ensBuffers ? ex.brass : ex.brass + ex.ensStrings;

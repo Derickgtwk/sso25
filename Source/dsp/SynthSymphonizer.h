@@ -23,7 +23,8 @@ namespace lowrey
 //               about 1/n as a sawtooth's. So they carry the generator's tuning, its divider shape, and the
 //               organ's vibrato and glide line; the strip's own vibrato cannot bend them. Pulse is its own
 //               band-limited oscillator, as the D575 Solo's comparator (IC5A) is, with a width and a slow
-//               width sweep, and takes the strip's vibrato. The bank's 16' ends at C2: the lowest octave's
+//               width sweep, and takes the strip's vibrato; it follows the organ's vibrato and glide line
+//               too (organPitch), as the H25-4's and D575's glide detunes the master oscillator for every voice. The bank's 16' ends at C2: the lowest octave's
 //               16' takes its own key an octave up (as the Choir and the Cello 16' do).
 //   filter    - a state-variable filter, low / band / high pass (the GAK voicing nets are low-pass, peak and
 //               high-pass shapes), with resonance (the D575 VCF) and key tracking
@@ -51,6 +52,7 @@ class SynthSymphonizer
 public:
     static constexpr int kNumKeys = 61, kVoices = 8;
     enum Wave { Square = 0, Saw, Pulse };
+    double organPitch = 1.0;   // the organ's vibrato/glide pitch ratio this sample (the Pulse follows it; owner, 2026-12-22)
     enum FilterType { LowPass = 0, BandPass, HighPass };
 
     struct Params
@@ -160,7 +162,7 @@ public:
                 const double cents = (double) p.tuneCents + 40.0 * (double) p.vibDepth * vibAmt * vibSin;
                 v.hz = 65.40639 * std::pow (2.0, (v.key + cents / 100.0) / 12.0);   // key 0 = C2 at 8'
             }
-            const double hz = v.hz;
+            const double hz = v.hz * organPitch;
             const double pw = p.wave == Square ? 0.5
                             : std::clamp (0.5 - 0.45 * (1.0 - (double) p.pw) + 0.4 * (double) p.pwm * pwmSin, 0.04, 0.96);
             double x = 0.0;
