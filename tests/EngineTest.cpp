@@ -587,10 +587,10 @@ int main (int argc, char** argv)
     // ------------------------------------------------ Ensemble: the H25-4 bucket-brigade chorus (2026-12-22)
     {
         // whole organ and Line; mode 0 off, 1 Ensemble, 2 Celeste; voice 5 Flute 8', 8 Trumpet 8'
-        auto run = [] (bool lineMode, int mode, int voice, bool withOutputs, std::vector<float>& M, std::vector<float>& EL, std::vector<float>& ER, int& wrote)
+        auto run = [] (bool lineMode, int mode, int voice, bool withOutputs, std::vector<float>& M, std::vector<float>& EL, std::vector<float>& ER, int& wrote, int manual = 1)
         {
             Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
-            Settings s; s.voice[voice] = 1.0f; s.ensembleMode = mode; e.setSettings (s);
+            Settings s; s.voice[voice] = 1.0f; s.ensembleMode = mode; s.ensembleManual = manual; e.setSettings (s);
             const int blk = 256, n = (int) (SR * 3) / blk * blk;
             std::vector<float> m (blk), mr (blk), g (blk), gr (blk), el (blk), er (blk);
             if (withOutputs) e.setEnsembleOutputs (el.data(), er.data());
@@ -623,6 +623,15 @@ int main (int argc, char** argv)
                    "Ensemble on the flutes: the organ itself untouched, the two speakers sound and differ (left / right)");
             run (lineMode, 1, 8, true, m2, el, er, w2);
             CHECK (rmsFrom (el, (size_t) SR) > 0.0 && rmsFrom (er, (size_t) SR) > 0.0, "Ensemble: a reed (Trumpet 8') goes through it too (owner: every tab, 2026-12-22)");
+            // the manual selector (owner, 2026-12-22): the upper chord through Swell or Both, not through Great
+            {
+                std::vector<float> ma, eb, ea, es, eg, x1; int wa = 0;
+                run (lineMode, 1, 5, true, ma, eb, x1, wa, 1);
+                run (lineMode, 1, 5, true, ma, es, x1, wa, 0);
+                run (lineMode, 1, 5, true, ma, eg, x1, wa, 2);
+                bool sameSw = true; for (size_t i = 0; i < eb.size(); ++i) sameSw = sameSw && eb[i] == es[i];
+                CHECK (sameSw && rmsFrom (eg, (size_t) SR) < 1e-6, "Ensemble Manual (%s): an upper chord goes through on Swell and Both alike, not on Great", lineMode ? "Line" : "whole organ");
+            }
         }
         // the delays: 4 .. 9 ms; Celeste keeps the slow swing and drops the fast one
         auto swing = [] (int mode, double& lo, double& hi, double& wobble)

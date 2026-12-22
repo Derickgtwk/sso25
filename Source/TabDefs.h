@@ -323,6 +323,8 @@ inline constexpr const char* kParamSynthFilter = "synth_ftype";
 inline constexpr const char* kParamSynthMode = "synth_mode";
 inline constexpr const char* kParamSynthManual = "synth_manual";
 inline constexpr const char* kParamSynthCancel = "synth_cancel";
+// which manual feeds the Ensemble (owner, 2026-12-22): Swell, both (the default, as before), Great; never the pedal
+inline constexpr const char* kParamEnsembleManual = "ensemble_manual";
 inline constexpr const char* kParamOrchPreset = "orch_preset";
 inline constexpr const char* kParamOrchOctave = "orch_octave";
 inline constexpr const char* kParamOrchToLower = "orch_to_lower";
@@ -335,6 +337,9 @@ inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", ""
     { "Off", "Ensemble", "Celeste" }, "Ensemble (as on the Lowrey H25-4, not on the Festival): three bucket-brigade delays "
     "swinging 120 degrees apart on every tab of both manuals and the String Symphonizer, heard on the Main and two "
     "chorus speakers (centre, left, right), beside the dry organ. Celeste: the slow swing alone." };
+inline constexpr ComboRocker kComboEnsembleManual = { { kParamEnsembleManual, "To Ens.", "", "Swell", "Great", C::Ivory, "" }, kParamEnsembleManual, nullptr,
+    { "Swell", "Both", "Great" }, "Which manual goes through the Ensemble: the Swell, both, or the Great. The pedal never does; "
+    "the String Symphonizer and the synthesizer's Ensemble share go as before.", true };
 inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Green, "" }, "wow_on", "wow_full",
     { "Mute", "On", "Full" }, "Wow Wow (as on the Lowrey GAK25H): a filter on the brass that opens with the first key and closes "
     "again (Attack and Decay on the brass plate). Mute, On, or Full (sharper, louder, and no brass tremolo)." };
