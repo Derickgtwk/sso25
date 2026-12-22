@@ -906,45 +906,51 @@ void Piston::paintLamp (yup::Graphics& g)
         g.setFillColor (lampColor.withAlpha (0.22f));
         g.fillRoundedRect (bez, 1.8f);
     }
-    const auto well = bez.reduced (3.2f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff4a4844), well.getY() - 1.2f, yup::Color (0xfff1efea), well.getBottom() + 1.2f));
-    g.fillRoundedRect (well.enlarged (1.2f), 1.4f);   // the inner chamfer, shadowed at the top
-    g.setFillColor (lit ? tint (0.1f, 0.2f) : yup::Color (0xff080807));   // the gap round the cap: lamp light leaks out of it
+    const auto well = bez.reduced (1.9f);   // a thin metal rim (owner, 2026-12-21)
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff4a4844), well.getY() - 0.8f, yup::Color (0xfff1efea), well.getBottom() + 0.8f));
+    g.fillRoundedRect (well.enlarged (0.8f), 1.2f);   // the inner chamfer, shadowed at the top
+    g.setFillColor (lit ? tint (0.1f, 0.15f) : yup::Color (0xff080807));   // the gap round the cap: lamp light leaks out of it
     g.fillRect (well);
+    if (lit)
+    {
+        // the light spilling over the rim from the gap round the cap
+        g.setStrokeColor (tint (0.35f, 0.0f).withAlpha (0.55f));
+        g.setStrokeWidth (1.2f);
+        g.strokeRoundedRect (well.enlarged (0.7f), 1.2f);
+    }
 
     // the cap: square, a hair smaller than its well, sinks a little when pressed; translucent
-    // moulded plastic with a slightly domed face
-    const auto cap = (down ? skin::moved (well, 0.0f, 0.6f) : well).reduced (0.8f);
+    // moulded plastic with a slightly domed face, a bulb behind it
+    const auto cap = (down ? skin::moved (well, 0.0f, 0.6f) : well).reduced (0.6f);
     const auto c = cap.getCenter();
     const float rad = cap.getWidth() * 0.75f;
     if (lit)
     {
-        // lit through: saturated at the edges, a hot, almost white centre where the bulb is
-        g.setFillColor (tint (0.18f, 0.0f));
+        // lit through: the whole cap glows in its colour, deeper towards the corners, and the bulb
+        // shows as a hot, nearly white patch a little below the middle that blooms out
+        g.setFillColor (tint (0.30f, 0.0f));
         g.fillRect (cap);
-        g.setFillColorGradient (yup::ColorGradient (tint (0.80f, 0.0f), c.getX(), c.getY() + 1.0f,
-                                                    tint (0.25f, 0.0f).withAlpha (0.0f), c.getX() + rad * 1.05f, c.getY() + 1.0f,
+        g.setFillColorGradient (yup::ColorGradient (tint (0.92f, 0.0f), c.getX(), c.getY() + 1.5f,
+                                                    tint (0.40f, 0.0f).withAlpha (0.0f), c.getX() + rad * 1.0f, c.getY() + 1.5f,
                                                     yup::ColorGradient::Radial));
         g.fillRect (cap);
-        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.6f), c.getX(), c.getY() + 1.0f,
-                                                    yup::Colors::white.withAlpha (0.0f), c.getX() + rad * 0.55f, c.getY() + 1.0f,
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.85f), c.getX(), c.getY() + 1.5f,
+                                                    yup::Colors::white.withAlpha (0.0f), c.getX() + rad * 0.42f, c.getY() + 1.5f,
                                                     yup::ColorGradient::Radial));
         g.fillRect (cap);
-        // the thicker plastic at the edges glows deeper
-        g.setStrokeColor (tint (0.0f, 0.15f).withAlpha (0.7f));
-        g.setStrokeWidth (1.2f);
-        g.strokeRect (cap.reduced (0.6f));
+        // the corners, where the plastic is thickest and furthest from the bulb, stay saturated
+        g.setStrokeColor (tint (0.0f, 0.10f).withAlpha (0.55f));
+        g.setStrokeWidth (1.4f);
+        g.strokeRect (cap.reduced (0.7f));
     }
     else
     {
-        // dark: the colour still shows deep in the plastic, lit a little by the room from above
-        g.setFillColor (tint (0.0f, 0.62f));
+        // dark: deep coloured glass, a dim glow of its colour where the room's light gets in
+        g.setFillColor (tint (0.0f, 0.72f));
         g.fillRect (cap);
-        g.setFillColorGradient (yup::ColorGradient (tint (0.12f, 0.12f), c.getX(), c.getY() - 1.0f,
-                                                    tint (0.0f, 0.62f).withAlpha (0.0f), c.getX() + rad, c.getY() - 1.0f,
-                                                    yup::ColorGradient::Radial));
+        g.setFillColorGradient (skin::vgrad (tint (0.04f, 0.38f), cap.getY(), tint (0.0f, 0.72f).withAlpha (0.0f), cap.getY() + cap.getHeight() * 0.7f));
         g.fillRect (cap);
-        g.setStrokeColor (yup::Colors::black.withAlpha (0.35f));
+        g.setStrokeColor (yup::Colors::black.withAlpha (0.4f));
         g.setStrokeWidth (1.2f);
         g.strokeRect (cap.reduced (0.6f));
     }
@@ -960,7 +966,7 @@ void Piston::paintLamp (yup::Graphics& g)
     // a dark lower rim where the face turns away
     {
         const float hx = cap.getX() + cap.getWidth() * 0.34f, hy = cap.getY() + cap.getHeight() * 0.26f;
-        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (lit ? 0.42f : 0.34f), hx, hy,
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (lit ? 0.30f : 0.12f), hx, hy,
                                                     yup::Colors::white.withAlpha (0.0f), hx + cap.getWidth() * 0.42f, hy,
                                                     yup::ColorGradient::Radial));
         g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, cap.getHeight() * 0.6f));
@@ -1814,10 +1820,10 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                 {
                     const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
                     const auto c = bb.getCenter();
-                    g.setFillColorGradient (yup::ColorGradient (b.lampColor.withAlpha (0.95f), c.getX(), c.getY(),
-                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.05f, c.getY(),
+                    g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
+                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
                                                                 yup::ColorGradient::Radial));
-                    g.fillRect (bb.enlarged (bb.getWidth() * 0.45f, 3.0f));
+                    g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
                 }
         };
         surface.addAndMakeVisible (brassGlow);
@@ -1834,10 +1840,10 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                 {
                     const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
                     const auto c = bb.getCenter();
-                    g.setFillColorGradient (yup::ColorGradient (b.lampColor.withAlpha (0.95f), c.getX(), c.getY(),
-                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.05f, c.getY(),
+                    g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
+                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
                                                                 yup::ColorGradient::Radial));
-                    g.fillRect (bb.enlarged (bb.getWidth() * 0.45f, 3.0f));
+                    g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
                 }
         };
         surface.addAndMakeVisible (strGlow);
