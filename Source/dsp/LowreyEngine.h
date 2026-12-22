@@ -112,6 +112,7 @@ struct Settings
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
     bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of a half step
+    bool gakKeying = false;             // upper manual keyed as on the GAK25H (diode keying) instead of the Festival's
     // Brass Symphonizer (GAK25H, not on the Festival: see BrassSymphonizer.h)
     unsigned brassVoices = 0;           // lit presets: bit 0 Flugel Horn, 1 Cornet, 2 Krumet Horn, 3 Post Horn
     bool brassCancelUpper = false;      // Cancel Upper Manual: only the brass on the upper manual
@@ -162,6 +163,10 @@ public:
     {
         sr = sampleRate;
         twoPiOverSr = (float) (2.0 * 3.14159265358979 / sr);
+        gakH = (float) (1.0 / sr) / kGakC;
+        for (int on = 0; on < 8; ++on)
+            gakDiv[on] = 1.0f / (1.0f + gakH * (kGakGBias + ((on & 1) ? 1.0f / kGakRKey : 0.0f)
+                                                + ((on & 2) ? kGakGGates : 0.0f) + ((on & 4) ? kGakGRelease : 0.0f)));
         gen.prepare (sr);
         ownTube.prepare (sr);
         for (auto& c : chassis) c.prepare (sr);
@@ -247,6 +252,7 @@ public:
         std::memset (pedalHeld, 0, sizeof (pedalHeld));
         std::memset (envUpper, 0, sizeof (envUpper));
         std::memset (envLower, 0, sizeof (envLower));
+        std::memset (gakV, 0, sizeof (gakV));
         repeatTime = 0.0; repeatMix = 0.0f;
         for (int c = 0; c < 2; ++c) { repeatKey[c] = 0.0f; repeatGain[c] = 1.0f; }
         for (auto& p : point) p = FiringPoint {};
@@ -425,6 +431,10 @@ public:
         const KeyRange upperLive = liveKeys ([this] (int k) { return upperHeld[k] || envUpper[k] != 0.0f; });
         const KeyRange lowerLive = liveKeys ([this] (int k) { return lowerHeld[k] || envLower[k] != 0.0f; });
         KeyRange firingLive = liveKeys ([this] (int k) { return ! isParked (k); });
+        const bool gak = settings.gakKeying;
+        KeyRange gakLive = gak ? liveKeys ([this] (int k) { return gakKeyed (k) || gakV[k] != 0.0f; }) : KeyRange {};
+        const float gakBias = harpSus ? kGakBiasMed : (settings.sustLong ? kGakBiasLong : kGakBiasMed);
+        const float gakCtl = sus ? kGakSustainCtl : 0.0f;
         // Marimba Repeat: while its tab is on, or until the tab's switch-over has faded; otherwise
         // the upper collectors go straight to the tabs, as on the Festival, and nothing changes
         const bool repeatActive = settings.repeatOn || repeatMix != 0.0f;
@@ -475,8 +485,9 @@ public:
                     coilTone[c][m] = kDoublerGain * coilB[c][m].bp (coilA[c][m].bp (gen.sq[kFirstMasterTone + m]));
 
             // ---------------- keying: direct contacts
-            for (int k = upperLive.lo; k < upperLive.hi; ++k)
-                envUpper[k] = keyEnvelope (envUpper[k], upperHeld[k]);
+            if (! gak)
+                for (int k = upperLive.lo; k < upperLive.hi; ++k)
+                    envUpper[k] = keyEnvelope (envUpper[k], upperHeld[k]);
             for (int k = lowerLive.lo; k < lowerLive.hi; ++k)
                 envLower[k] = keyEnvelope (envLower[k], lowerHeld[k]);
             if (repeatActive) tickRepeat (repeatPeriod);
@@ -486,6 +497,7 @@ public:
             {
                 updateFiring();
                 firingLive = liveKeys ([this] (int k) { return ! isParked (k); });
+                if (gak) gakLive = liveKeys ([this] (int k) { return gakKeyed (k) || gakV[k] != 0.0f; });
             }
 
             // ---------------- keying: the 8'-4'-2' firing system (neons)
@@ -536,11 +548,13 @@ public:
                 p.amp += (std::max (0.0f, (p.pac - kNeonOffset) * kNeonScale) - p.amp) * cNeon;
                 pointAmp[k] = p.amp;
             }
+            // GAK25H: every upper key, direct and 8'-4'-2' alike, is keyed by its own capacitor
+            if (gak) tickGakKeying (gakLive, gakBias, gakCtl);
 
             // ---------------- collectors
             clearProjections();
-            project (envUpper, footMask[0], projUD, upperLive, repeatActive ? repeatGain : nullptr);
-            project (pointAmp, footMask[1], projUS, firingLive, repeatActive ? repeatGain : nullptr);
+            project (envUpper, footMask[0], projUD, gak ? gakLive : upperLive, repeatActive ? repeatGain : nullptr);
+            project (pointAmp, footMask[1], projUS, gak ? gakLive : firingLive, repeatActive ? repeatGain : nullptr);
             project (envLower, footMask[2], projLD, lowerLive);
 
             // ---------------- tabs -> quality control chassis
@@ -831,6 +845,8 @@ public:
 
     // --------------------------------------------------------------- test hooks
     float firingLevel (int key) const { return point[key].amp; }
+    float upperKeyLevel (int key) const { return settings.gakKeying ? pointAmp[key] : point[key].amp; }   // tests
+    bool gakKeyAwake (int key) const { return gakV[key] != 0.0f; }   // tests
     bool brassActive() const noexcept { return sym.brassActive(); }   // tests: the brass still working
     bool stringsActive() const noexcept { return sym.stringsActive(); }
     // keys of the two manuals whose direct keying envelope is not at rest (exactly 0), plus the pedal's
@@ -1113,6 +1129,61 @@ private:
     static constexpr float kPitchRest = 1.0e-20f;
 
     // direct keying (key contacts): 1 ms in, 4 ms out
+    // ---------------- GAK25H keying (owner, 2026-12-22: a choice in the right-click menu)
+    // Lowrey GAK25H service manual, Schematic 1 ("diode keying") and text p. 3: the key contact puts
+    // the +22 V keying supply on its key through 50 ohm onto a 40 MFD capacitor. That voltage opens
+    // the key's four diode gates (16', 8', 4', 2': 39K -> diode -> 22K into the collectors), so the
+    // tones follow it; 56K pulls the capacitor towards the Bias Line all the time. A released key
+    // also discharges through its diode + 820 ohm into the Sustain Control Line: 0 V with sustain
+    // off (gone in about a tenth of a second), +15 V with it on, so the key then falls quickly to 15 V
+    // and from there only through the 56K and its own gates: the soft, independent tail of each note.
+    // Manual Attack Slow puts 390 ohm in series with the keying supply of all the keys (a chord
+    // opens a little slower than one note). The bias per sustain length is not legible on the
+    // drawing: -23 V gives Medium (0.7 s, the Festival's 0.65 s); Long's is set so that a chord
+    // dies away in about 2 s, near the Festival's 2.4 s (owner, 2026-12-22).
+    static constexpr float kGakC = 40.0e-6f, kGakRKey = 50.0f, kGakSupply = 22.0f, kGakDiode = 0.6f;
+    static constexpr float kGakGBias = 1.0f / 56.0e3f, kGakGGates = 4.0f / 61.0e3f, kGakGRelease = 1.0f / 820.0f;
+    static constexpr float kGakRSlow = 390.0f, kGakSustainCtl = 15.0f, kGakBiasMed = -23.0f, kGakBiasLong = 0.3f;
+    static constexpr float kGakScale = 1.0f / (kGakSupply - 0.11f - kGakDiode);   // a held key's level = 1
+
+    // a key whose contact (or the Golden Harp / S2G / AOC / chime feed of its firing point) is closed
+    bool gakKeyed (int k) const noexcept
+    {
+        return upperHeld[k] || point[k].ext > 0.0f || point[k].chime > 0.0f;
+    }
+
+    void tickGakKeying (KeyRange live, float bias, float ctl) noexcept
+    {
+        const float h = gakH;
+        // the keying supply: straight +22 V, or behind 390 ohm shared by every closed key
+        float supply = kGakSupply;
+        if (settings.attackSlow)
+        {
+            float g = 1.0f / kGakRSlow, i = kGakSupply / kGakRSlow;
+            for (int k = live.lo; k < live.hi; ++k)
+                if (gakKeyed (k)) { g += 1.0f / kGakRKey; i += gakV[k] / kGakRKey; }
+            supply = i / g;
+        }
+        for (int k = live.lo; k < live.hi; ++k)
+        {
+            float v = gakV[k];
+            const bool keyed = gakKeyed (k);
+            if (! keyed && v == 0.0f) { envUpper[k] = pointAmp[k] = 0.0f; continue; }
+            // backward Euler: the conductances that are on at this voltage (divisors worked out once in
+            // gakDiv: bit 0 key closed, bit 1 gates open, bit 2 released through 820 ohm), and what they pull towards
+            float i = bias * kGakGBias;
+            int on = 0;
+            if (keyed) { i += supply * (1.0f / kGakRKey); on |= 1; }
+            if (v > kGakDiode) { i += kGakDiode * kGakGGates; on |= 2; }
+            if (! keyed && v - kGakDiode > ctl) { i += (kGakDiode + ctl) * kGakGRelease; on |= 4; }
+            v = (v + h * i) * gakDiv[on];
+            // a released key below the gates' diode drop is silent: park it
+            if (! keyed && v <= kGakDiode) v = 0.0f;
+            gakV[k] = v;
+            envUpper[k] = pointAmp[k] = std::max (0.0f, v - kGakDiode) * kGakScale;
+        }
+    }
+
     float keyEnvelope (float env, bool held) const noexcept
     {
         if (held) return env + (1.0f - env) * cDirectAtk;
@@ -1143,9 +1214,10 @@ private:
         };
         for (int k = 0; k < kNumKeys; ++k)
         {
-            if (mask[0] != 0 && (upperHeld[k] || envUpper[k] >= 1.0e-5f)) add (mask[0], k);
+            const bool gakOn = settings.gakKeying && (gakKeyed (k) || gakV[k] != 0.0f);
+            if (mask[0] != 0 && (settings.gakKeying ? gakOn : (upperHeld[k] || envUpper[k] >= 1.0e-5f))) add (mask[0], k);
             if (mask[2] != 0 && (lowerHeld[k] || envLower[k] >= 1.0e-5f)) add (mask[2], k);
-            if (mask[1] != 0 && ! isParked (k)) add (mask[1], k);
+            if (mask[1] != 0 && (settings.gakKeying ? gakOn : ! isParked (k))) add (mask[1], k);
         }
     }
 
@@ -1522,6 +1594,8 @@ private:
     float repeatGain[2] { 1.0f, 1.0f };    // each key group's keying gain
     FiringPoint point[kNumKeys];
     float pointAmp[kNumKeys] {};
+    float gakV[kNumKeys] {};   // GAK25H keying: each upper key's 40 MFD keying capacitor (volts)
+    float gakH = 0.0f, gakDiv[8] {};   // its dt / C and backward Euler divisors (prepare)
     float supplyV = 1.0f, bussV = 1.0f, barV[2] { 1.0f, 1.0f }, attackGrid = 0.0f;
     float voiceLevel[kNumVoices] {};
     Proj projUD[kNumFootages], projUS[kNumFootages], projLD[kNumFootages];

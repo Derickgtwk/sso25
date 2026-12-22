@@ -64,8 +64,9 @@ public:
             strings.neededTones (upperHeld, lowerHeld, [need] (int t) { need[t >> 6] |= (uint64_t) 1 << (t & 63); });
     }
 
-    // the relays: Cancel Upper works while a brass voice (a preset or the Wow Wow) is on
-    float upperCancelTarget() const noexcept { return cancelUpper && brass.anySounding() ? 0.0f : 1.0f; }
+    // the relays: Cancel Upper's own lamp pulls the common lamp line down, so it works whenever it is
+    // lit (GAK25H Schematic 11, checked 2026-12-22), with or without a preset
+    float upperCancelTarget() const noexcept { return cancelUpper ? 0.0f : 1.0f; }
     float lowerCancelTarget() const noexcept { return cancelLower ? 0.0f : 1.0f; }
 
     Out process (const bool* upperHeld, const bool* lowerHeld, const float* sq) noexcept

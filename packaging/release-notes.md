@@ -50,31 +50,46 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
   square buttons Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn and Cancel Preset, and
   levers for Golden Harp Speed, Tremolo Speed, Tremolo Intensity and Brass Volume.
 - The four presets play on the Swell keys. Each key has its own brass keyer with the circuit's
-  attack and release, and each preset is the GAK's own voicing network (worked out from the
+  attack and release: the note swells in through a 68K (about 85 ms to full) and stops quickly when
+  the key comes up, as the schematic's diode empties the keyer, and each preset is the GAK's own voicing network (worked out from the
   schematic). Presets can be lit together as on the GAK: Shift-click a second one for **Tuba**
   (Flugel + Cornet), **Saxophone** (Flugel + Krumet) or **Trumpet** (Cornet + Post).
-- **Cancel Upper** silences the Swell's own voices while a preset is lit, so only the brass plays.
+- **Cancel Upper** silences the Swell's own voices whenever it is lit (its lamp works the relay, as
+  on the GAK), so only the brass, or the Wow Wow, plays.
 - The brass joins the organ where the pedal does, before the expression shoe; in Line mode it comes
   out with the Swell. Everything is saved in presets and takes MIDI Learn (right-click).
 - With no preset lit the organ sounds exactly as before.
 
+## New: GAK25H envelope
+
+Right-click > **Envelope** chooses how the Swell keys are keyed: **Lincolnwood** (the Festival's neon
+keying, crisp, as before and the default) or **GAK25H**, modelled from the Lowrey GAK25H service
+manual's diode keying (Schematic 1): every key charges its own 40 MFD capacitor, which opens the
+key's diode gates. A note starts in about 5 ms and, even with no sustain, dies away softly in about
+a tenth of a second instead of stopping dead; with sustain, each note fades on its own. Attack Slow
+opens a chord a little slower than one note. Sustain Medium lasts about 0.7 s and Long about 2 s
+(the bias voltages per sustain length are not legible on the drawing, so Long was set by ear near the
+Festival's). Saved in presets and projects; anything saved before it plays Lincolnwood.
+
 ## New: Wow Wow
 
-The Lowrey GAK25H's Wow Wow, from the same board as its Brass Symphonizer: a filter on the brass that
-opens with the first key you play and closes again, once per phrase (play detached to start it on every
-note). It sounds even with no brass preset lit.
+The Lowrey GAK25H's Wow Wow, from the same board as its Brass Symphonizer: a band-pass on the brass
+that opens with the first key you play, stays open while you hold the phrase and closes after you let
+go, once per phrase (play detached to start it on every note). It sounds even with no brass preset lit.
 
-- **Wow Wow** rocker in the Controls: Mute, On, or Full (a sharper, louder sweep, and no brass tremolo).
+- **Wow Wow** rocker in the Controls: Mute, On, or Full (a sharper, more vocal sweep, and no brass tremolo).
 - **Wow Wow Range** rocker: Low, or High (sweeps higher, brighter).
 - **Wow Attack** and **Wow Decay** levers on the brass plate; Brass Volume sets it too.
 
-From the GAK's Schematic 11 (a twin-T selective amplifier swept by a lamp-lit photocell). The photocell's
-values are estimates. With the rocker on Mute, the sound is exactly as before.
+From the GAK's Schematic 11: the response is a nodal analysis of its twin-T and pre-amp, swept by an
+LED-lit photocell, and the keying follows its ramp, hold and decay. The photocell's values and the
+zener that sets the top of the ramp are estimates. With the rocker on Mute, the sound is exactly as before.
 
 ## New: Multi-Channel Chorus
 
 - **A Chorus Off / On rocker** next to AOC, from the Lowrey GAK25H: two lamp-driven phasers on the
-  manuals, swinging at random against each other as from the GAK's two speakers. Stronger with the
+  manuals, swinging against each other as from the GAK's two speakers, in the uneven rhythm of its oscillator
+  (a multivibrator whose halves two unijunction oscillators stretch and cut short). Stronger with the
   Leslie on Fast. Off, nothing changes. A **CHORUS SPEED** lever (an addition: the GAK has none) at the
   right end of the brass plate sets its pace; the middle is the GAK's own.
 - **In stereo** outside the built-in Leslie (Leslie at External or Line): each phaser on its own
@@ -185,6 +200,13 @@ projects and MIDI Program Change still pick the same sounds):
 ## A new look
 
 - **Tabs and rockers** in new, clean ivory plastic, with darker metal and centred lettering.
+- **The Symphonizer plate looks like the GAK25H's**: bright polished aluminium, larger lettering and buttons, slide levers with a
+  flared metal head on a polished stem (as on the organ; the levers of the top strip too), and lit
+  buttons with domed, ribbed translucent caps that glow white-hot at the centre when on.
+- **The Wow Wow rockers are green**, pearlescent marbled plastic with pale gold lettering, as on the organ.
+- **Stop tabs shaped after the Lincolnwood's**: they come out from under a black rail at their upper
+  end and end in a thin, well-rounded tip,
+  with a clear shadow on the metal below; the rockers keep their slot, about half as wide.
 - **The display is a green phosphor computer screen** of the 1970s in a beige case: the preset name in
   inverse video, a blinking cursor, soft glass.
 - **LED level meters** for the upper and lower keyboards next to the preset buttons: what you hear of

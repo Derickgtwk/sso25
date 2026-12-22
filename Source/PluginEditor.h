@@ -34,6 +34,9 @@ public:
     // Moves the drawn position towards the state; true while it is still moving.
     bool animate (float dt);
     void jumpToState();
+    // its shadow on the metal, painted by the editor's layer behind the tabs, in the parent's coordinates
+    void paintShadow (yup::Graphics&);
+    bool takeShadowChange();               // true once each time the drawn position (and so the shadow) changed
 
     bool isRocker() const noexcept { return rocker; }
     // A three-position rocker (LESLIE: Internal / External / Line): states 0, 1, 2 rest upper end
@@ -93,6 +96,8 @@ private:
     bool lastDisabled = false;            // as painted last
     int shownMode = -99, fromMode = -99;
     float progress = 1.0f;                // 0..1 from fromMode to shownMode
+    float lastShadowKey = -1.0e9f;
+    yup::Image marble;                    // the green marbled tabs' plastic, made on first paint
 };
 
 // A piston: the preset buttons, the glide switch and size. It fires on mouse down.
@@ -150,6 +155,7 @@ public:
     bool lastDisabled = false;                    // as painted last
     std::function<yup::String()> title;           // Lever: the name printed above it
     std::function<yup::String (bool)> endLabel;   // Lever: the words at the low (false) and high (true) ends
+    float textScale = 1.0f;                       // Lever: lettering size (the Symphonizer plate's are larger)
     bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last
     std::function<int()> steps;                   // > 0: the value moves in that many steps (a wheel notch = one)
@@ -386,6 +392,7 @@ private:
     Fader harpSpeedFader, tremSpeedFader, tremDepthFader, brassVolumeFader, chorusSpeedFader, wowAttackFader, wowDecayFader;
     yup::Rectangle<float> brassWindows[3];   // the black windows cut in the brass plate
     Painter brassGlow;
+    Painter tabShadows;
     // String Symphonizer row of the plate (above the brass row, as on the Lowrey "Brass and String
     // Symphonizer"): Cancel Lower, Chorus, Viola (lower), Violin (lower), Viola (upper), Cancel Preset
     Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },

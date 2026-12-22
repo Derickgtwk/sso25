@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstring>
 #include "Filters.h"
+#include "WowWowTable.h"
 
 namespace lowrey
 {
@@ -15,14 +16,21 @@ namespace lowrey
 // gak"). Read from the Lowrey GAK25H service manual (Internet Archive "LowreyGAK25HServiceManual"),
 // Schematic 11 "Brass Symphonizer & Wow Wow" (p. 27), its text (pp. 8-9) and the keying chart (p. 30).
 //
-//  - Keyers (Q145, one per upper key, 61): the key's brass contact takes the Brass Buss voltage from
-//    the buss driver Q118 onto a 10K to ground; through D57 (68K across it) it charges a 1 MFD that
-//    biases the keyer's base through 680K. The keyer passes the key's tone "from the tone generators"
-//    (text: the 1st divider output, i.e. the 8' tone of the key) while that capacitor is above about
-//    1.2 V (two junctions). So: a fast attack (the contact charges the 1 MFD through the diode:
-//    a few ms, estimate 2 ms), a decay towards the buss while held (68K || 680K x 1 MFD = 62 ms) and,
-//    released, (68K + 10K) x 1 MFD = 78 ms. The tremolo moves the buss voltage, so it moves every
-//    held keyer through that 62 ms.
+//  - Keyers (Q145, one per upper key, 61; checked again against the drawing 2026-12-22): the key's
+//    brass contact puts the Brass Buss (emitter of the Darlington Q118) on its node, which has 10K to
+//    ground. From that node 68K charges the key's 1 MFD; D57 lies across the 68K with its cathode
+//    towards the contact, so it conducts only the other way: it EMPTIES the 1 MFD. The 1 MFD feeds the
+//    keyer's base through 680K and its collector through 68K; the key's tone ("from the tone
+//    generators", the 8' tone of the key here) comes into the base through a factory-tailored
+//    capacitor, so the keyer switches between saturated and off, and while off its collector sends
+//    (V - 0.6 V) / (68K + 56K) through D58 and the key's 56K into the brass keying line. So:
+//      attack: the 1 MFD charges through the 68K against its loads (680K, and the collector path
+//              half the time 68K, half 124K): about 36 ms, to about half the buss (90 % in ~85 ms);
+//      release: the contact opens, the node falls to ground through 10K and D57 empties the 1 MFD:
+//              about 9 ms (gone in ~40 ms);
+//      held, the tremolo: when the buss rises the key follows through the 68K (36 ms), when it falls
+//              D57 empties the 1 MFD into the buss bar (4.7K and the key's 10K: about 3 ms).
+//    Each keyer's level = its capacitor less D58's 0.6 V.
 //  - Brass collector Q146 (common base, 27K) and follower Q147: flat. Four voicing amplifiers, each an
 //    emitter follower whose input is grounded by its own switcher unless its preset is on (Q148/150/
 //    152/154), feed one output bus held at virtual ground by Q156 (common base, 27K), so each voice is
@@ -36,28 +44,35 @@ namespace lowrey
 //    Then the Volume VR19 and follower Q157 into the main mixing pre-amps (with the pedal), so the
 //    brass comes after the manuals' pre-amp and before the expression pedal.
 //  - Tremolo: multivibrator Q115/Q116 (.1 MFD, 1M bases from the Tremolo Speed VR16 divider: about
-//    3.3 .. 7.2 Hz, estimate), its collector through the Tremolo Depth VR15 (Off = steady +31 V,
-//    Full = the whole 0 .. 31 V square) and 15K into 2 MFD (30 ms), which sets the buss (minus the
-//    0.6 V of Q118). The Krumet Horn preset adds Q117 (5.6K to ground) and D55 / 22K from its +9 V
-//    lamp line: the buss then sits between about 1.4 and 8.5 V, faster (6.9 ms): softer and choppier.
-//  - Cancel Upper Manual (latching), only while a preset is on: the relay stops the upper manual's
-//    own voices, so only the brass sounds (done in the engine).
-//  - Wow Wow (owner asked 2026-12-19), same board. Not a preset: its own voicing on the brass collector,
-//    summed into the brass output bus (so the Brass Volume VR19 sets it too), switched by the Wow Wow
-//    Mute tab (grounds its output). Voicing: pre-amp Q158 (33K collector) with a twin-T in its feedback
-//    (.0022 + .0022 with the 3.3K + photocells across; 330K + 330K with .0047 across, the photocells and
-//    6.8K / 22K in parallel with the 330Ks): a selective amplifier peaking where the twin-T nulls,
-//    H = A (s^2 + 4ws + w^2) / ((1+A) s^2 + 4ws + (1+A) w^2), w = 1 / (R x .0022). Dark cells: R near
-//    330K || 1M, about 290 Hz; lit: 330K || (6.8K + 22K + cell), about 2.6 kHz; Range High shorts the
-//    22Ks (lit: about 8 kHz, kept under 9 kHz). Gain A: 33K over the 6.8K emitter (about 4.9); Wow Wow
-//    Full bypasses it with 1.2K + 8 MFD (about 27): a sharper, louder peak, and it holds the tremolo
-//    off (its +V on the oscillator output). Cell values (1M dark, 1K lit) are estimates.
-//    Keying: any upper key (Key Down Detector Q139) starts the integrator Q142: its 3 MFD runs down
-//    through the Attack VR17 (33K + 0..100K: 0.1 .. 0.4 s); its output charges the .47 at the LED
-//    driver; at the top (Z9) Reset #2 stops it and the .47 runs down through the Decay VR18
-//    (100K + 0..1M: 0.05 .. 0.52 s): the filter opens, then closes, once per phrase (only after every
-//    key is up does a new key start it again). The cell's own lag (10 ms lit, 80 ms dark) is an
-//    estimate.
+//    3.3 .. 7.2 Hz, estimate), its collector (the Darlington Q116 over D54: about 1.4 V when on)
+//    through the Tremolo Depth VR15 (Off = steady +31 V, Full = the whole 1.4 .. 31 V square) and 15K
+//    into 2 MFD (30 ms), which sets the buss (less the 1.2 V of the Darlington Q118). The Krumet Horn
+//    preset adds Q117 (5.6K to ground) and D55 / 22K from its +9 V lamp line: the buss driver's base
+//    then sits between about 1.6 and 8.4 V, faster (6.9 ms): softer and choppier.
+//  - Cancel Upper Manual (latching): its lamp hangs on the common lamp line (22 ohm from +10 V) with
+//    the four presets' lamps, so lit it pulls that line down itself, Relay Switcher #1 conducts and,
+//    with #2 cut off by the same lamp, the relay stops the upper manual's own voices (done in the
+//    engine): with a preset on only the brass sounds, with none only the Wow Wow (if on).
+//  - Wow Wow (owner asked 2026-12-19; checked against Schematic 11 again 2026-12-21), same board. Not a
+//    preset: its own voicing on the brass collector, summed into the brass output bus (so the Brass
+//    Volume VR19 sets it too), switched by the Wow Wow Mute tab (grounds its output).
+//    Voicing: the collector bus through 1.5K / 1.5K and .0047 into the middle of a twin-T that sits
+//    between the collector and the base of pre-amp Q158 (33K collector, 6.8K emitter; Full adds
+//    1.2K + 8 MFD across it). Resistive arms: 6.8K + 22K (Range High shorts the 22K) in series with
+//    330K, a photocell across each 330K; capacitive arms .0022 + .0022, their middle to ground through
+//    3.3K (+10K on Low) and the other two photocells. So it is a band-pass whose centre the light
+//    moves, not a peak over the dry sound: about 250 Hz dark, 1.8 kHz lit on Low (Full 2.2 kHz,
+//    +16 dB, Q about 4), on High up to 6-7 kHz; On is broad (Q about 1) and about unity at the
+//    peak, with the lows 10-25 dB down. The response is a nodal analysis of the drawing
+//    (WowWowTable.h, cells 1K lit .. 1M dark: estimates), run as one third-order filter.
+//    Keying: the first upper key (Key Down Detector Q139) frees integrator Q142, a Miller ramp
+//    (3 MFD from collector to base, current through 33K from the Attack VR17 wiper: 47K / 100K from
+//    +20 V): it rises at 60 .. 200 V/s until Z9 + Reset #2 hold it (Z9 about 9.1 V: estimate), and
+//    stays there while any key is held. Through 15K / D67 it charges the .47 that drives LED driver
+//    Q144 (Darlington, 1.5K into the LED, which only lights above about 1.5 V). When every key is up
+//    Q143 grounds the ramp and the .47 runs down through 100K + Decay VR18 (1M): 0.05 .. 0.52 s. So
+//    the filter opens as the phrase starts, stays open while it is held and closes after it, once per
+//    phrase. The cell's own lag (10 ms lit, 80 ms dark) is an estimate.
 class BrassSymphonizer
 {
 public:
@@ -67,14 +82,18 @@ public:
     void prepare (double sampleRate) noexcept
     {
         sr = sampleRate;
-        cAtk     = coef (0.002);
-        cHold    = coef (0.062);
-        cRel     = coef (0.078);
+        hKey     = (1.0 / sr) / 1.0e-6;   // dt / 1 MFD
+        // the keyer's backward Euler divisors for each set of conducting parts, worked out once
+        kdLoad   = 1.0 / (1.0 + hKey * kGLoad);
+        kdCharge = 1.0 / (1.0 + hKey * (kGLoad + 1.0 / 68.0e3));
+        kdSink   = 1.0 / (1.0 + hKey * (kGLoad + 1.0 / kRBussSink));
+        kdRel    = 1.0 / (1.0 + hKey * (kGLoad + 1.0 / 10.0e3));
         cTrem    = coef (0.030);
         cTremKr  = coef (0.0069);
         cVoice   = coef (0.004);
         cCellUp  = coef (0.010);
         cCellDn  = coef (0.080);
+        cWowChg  = coef (15.0e3 * 0.47e-6);
         setWow (wowMode, wowHigh, wowAtkV, wowDecV);
 
         // Flugel Horn: poles -20284.6, -423.3 +- 3352.2j, -2260.1 +- 2495.2j, -218.1;
@@ -104,8 +123,8 @@ public:
         bus = 31.0; trem = 31.0; phase = 0.0;
         live = false;
         lo = hi = 0;
-        wow.reset(); wowGain = 0.0f; wowInteg = 0.0; wowLed = 0.0; wowCell = 0.0;
-        wowRunning = false; wowKeyDown = false; wowCount = 0;
+        wow.reset(); wowGain = 0.0f; wowInteg = 0.0; wowCap = 0.0; wowLed = 0.0; wowCell = 0.0;
+        wowKeyDown = false; wowCount = 0;
     }
 
     // The settings of the moment: the lit presets (bit v-1 for Voice v: several can be latched together,
@@ -117,7 +136,9 @@ public:
         wowMode = std::clamp (mode, 0, 2);
         wowHigh = high;
         wowAtkV = attack; wowDecV = decay;
-        cWowAtk = coef (3.0e-6 * (33.0e3 + 100.0e3 * (double) std::clamp (attack, 0.0f, 1.0f)));
+        // the Miller ramp: (20.4 V - wiper) / 33K less the 0.6 V / 33K pull-up, into 3 MFD
+        const double wiper = 13.6 * (double) std::clamp (attack, 0.0f, 1.0f);
+        wowRamp = ((20.4 - wiper) / 33.0e3 - 0.6 / 33.0e3) / 3.0e-6 / sr;
         cWowDec = coef (0.47e-6 * (100.0e3 + 1.0e6 * (double) std::clamp (decay, 0.0f, 1.0f)));
     }
 
@@ -160,11 +181,11 @@ public:
         phase += tremHz / sr;
         if (phase >= 1.0) phase -= 1.0;
         const double sqw = phase < 0.5 ? 1.0 : 0.0;
-        const double drive = wowMode == 2 ? 31.0 : 31.0 * (1.0 - tremDepth * (1.0 - sqw));
+        const double drive = wowMode == 2 ? 31.0 : 31.0 - tremDepth * (31.0 - kTremLow) * (1.0 - sqw);
         if ((voices & (1u << (Krumet - 1))) != 0)   // Q117 works whenever the Krumet Horn is lit
         {
-            // Krumet: the 5.6K of Q117 and the 22K from the +9 V lamp line pull the buss down
-            const double target = 1.4 + (8.5 - 1.4) * drive / 31.0;
+            // Krumet: the 5.6K of Q117 and the 22K from the +9 V lamp line (less D55) load the 2 MFD
+            const double target = (drive / 15.0e3 + 8.4 / 22.0e3) / (1.0 / 15.0e3 + 1.0 / 22.0e3 + 1.0 / 5.6e3);
             bus += (target - bus) * cTremKr;
         }
         else
@@ -172,7 +193,7 @@ public:
             trem += (drive - trem) * cTrem;
             bus = trem;
         }
-        const double vKey = std::max (0.0, bus - 0.6);
+        const double vKey = std::max (0.0, bus - 1.2);   // the Darlington Q118's emitter
 
         // keyers into the brass collector
         double coll = 0.0;
@@ -181,13 +202,20 @@ public:
         {
             anyHeld = anyHeld || held[k];
             double c = cap[k];
-            if (held[k]) c += (vKey - c) * (vKey > c ? cAtk : cHold);
-            else         c -= c * cRel;
-            if (c < 1.0e-4) c = 0.0;
+            // backward Euler on the 1 MFD: its loads, then the 68K or D57 that are conducting
+            double i = kILoad, d = kdLoad;
+            if (held[k])
+            {
+                if (vKey > c) { i += vKey * (1.0 / 68.0e3); d = kdCharge; }
+                else if (c > vKey + 0.6) { i += (vKey + 0.6) * (1.0 / kRBussSink); d = kdSink; }
+            }
+            else if (c > 0.6) { i += 0.6 * (1.0 / 10.0e3); d = kdRel; }
+            c = (c + hKey * i) * d;
+            if (! held[k] && c < 0.6) c = 0.0;   // below D58 it is silent: park it
             cap[k] = c;
             if (c != 0.0) anyKey = true;
-            const double g = c - 1.2;
-            if (g > 0.0) coll += sq[keyTone[k]] * g * (1.0 / 29.8);
+            const double lv = c - 0.6;
+            if (lv > 0.0) coll += sq[keyTone[k]] * lv * kKeyScale;
         }
 
         // voicing networks into the output bus (virtual ground, 27K)
@@ -214,31 +242,28 @@ public:
         bool wowRinging = false;
         if (wowGain != 0.0f || ! wow.silent())
         {
-            if (anyHeld && ! wowKeyDown) { wowRunning = true; wowInteg = 0.0; }
-            wowKeyDown = anyHeld;
-            if (wowRunning)
-            {
-                wowInteg += (1.0 - wowInteg) * cWowAtk;
-                if (wowInteg > 0.95) wowRunning = false;   // Z9: Reset #2
-                wowLed = std::max (wowLed, wowInteg);
-            }
+            // the ramp runs from 0 on the phrase's first key and holds at the top while keys are down;
+            // with every key up Reset #2 grounds it
+            if (anyHeld) wowInteg = std::min (kWowCeil, wowInteg + wowRamp);
             else wowInteg = 0.0;
-            wowLed -= wowLed * (wowRunning ? 0.0 : cWowDec);
+            wowKeyDown = anyHeld;
+            // the .47: charged through 15K + D67, run down through 100K + Decay
+            const double feed = wowInteg - 0.6;
+            if (feed > wowCap) wowCap += (feed - wowCap) * cWowChg;
+            else wowCap -= wowCap * cWowDec;
+            if (wowCap < 1.0e-6) wowCap = 0.0;
+            // LED current: Darlington (1.2 V) + LED (1.7 V) against the -1.44 V of 120 / 1.8K
+            wowLed = std::clamp ((wowCap - 1.46) / (kWowCeil - 0.6 - 1.46), 0.0, 1.0);
             wowCell += (wowLed - wowCell) * (wowLed > wowCell ? cCellUp : cCellDn);
-            if (wowLed < 1.0e-6) wowLed = 0.0;
             if (wowCell < 1.0e-6) wowCell = 0.0;
 
             if (wowCount-- <= 0)
             {
                 wowCount = 15;
                 const double rCell = 1.0e6 * std::pow (1.0e-3, wowCell);           // 1M dark .. 1K lit
-                const double arm = (wowHigh ? 6.8e3 : 28.8e3) + rCell;
-                const double rT = 330.0e3 * arm / (330.0e3 + arm);
-                const double w = std::min (1.0 / (rT * 0.0022e-6), 2.0 * 3.14159265358979 * std::min (9000.0, 0.4 * sr));
-                const double A = wowMode == 2 ? 27.5 : 4.85;
-                wow.setAnalog (A, 4.0 * w * A, A * w * w, 1.0 + A, 4.0 * w, (1.0 + A) * w * w, sr);
+                setWowFilter (rCell);
             }
-            y += wow.process (coll * (double) wowGain) * kWowTrim;
+            y += wow.process (coll * (double) wowGain) * (wowMode == 2 ? kWowTrimFull : kWowTrim);
             wowRinging = ! wow.silent() || wowGain != 0.0f;
             if (! wowRinging) wow.reset();
         }
@@ -257,16 +282,31 @@ public:
     // resistance and the factory tailoring, neither printed, so each preset is trimmed to that mean
     // (the Krumet Horn's lower buss alone would make it 12 dB softer). Shapes stay the circuit's.
     static constexpr double kOutputScale = 0.153;
-    static constexpr double kTrim[kNumVoices] { 0.0, 0.479, 1.0, 1.95, 1.07 };
-    // Wow Wow (On) trimmed like the presets: about the Trumpet 8' over a held chord
-    static constexpr double kWowTrim = 0.437;
+    static constexpr double kTrim[kNumVoices] { 0.0, 0.479, 1.0, 2.03, 1.07 };
+    // Wow Wow (On) trimmed like the presets: about the Trumpet 8' over a held chord. Full has about
+    // 15 dB more gain at its peak: at the same trim its sweep, crossing the brass's strongest
+    // harmonics, went 8 dB past the power amp's ceiling and crackled (owner, 2026-12-21). The drawing
+    // gives no absolute levels, so Full gets its own trim: its sweep tops out just under the ceiling
+    // at the default Brass Volume (Volume or Drive above that still push it into the amp).
+    static constexpr double kWowTrim = 1.76, kWowTrimFull = 0.60;
+
+    // the keyer (see the top): the 1 MFD's loads, as conductance and current (680K into the base at
+    // 0.6 V, the collector path half the time 68K to 0.1 V and half 68K + 56K to D58's 0.6 V)
+    static constexpr double kGLoad = 1.0 / 680.0e3 + 0.5 / 68.0e3 + 0.5 / 124.0e3;
+    static constexpr double kILoad = 0.6 / 680.0e3 + 0.5 * 0.1 / 68.0e3 + 0.5 * 0.6 / 124.0e3;
+    static constexpr double kRBussSink = 3.2e3;   // D57 into the buss bar: 4.7K || the key's 10K
+    static constexpr double kTremLow = 1.4;       // Q116 on: Darlington + D54
+    // a key held on the steady buss (29.8 V) settles where 68K charges what the loads take; its level
+    // is scaled to 0.98 there, as before the 2026-12-22 check, so the presets' trims still hold
+    static constexpr double kKeySteady = (29.8 / 68.0e3 + kILoad) / (1.0 / 68.0e3 + kGLoad);
+    static constexpr double kKeyScale = 0.98 / (kKeySteady - 0.6);
 
 private:
     static double mag2 (double re, double im) noexcept { return re * re + im * im; }
     double coef (double tau) const noexcept { return timeCoef (tau, sr); }
 
     double sr = 48000.0;
-    double cAtk = 0, cHold = 0, cRel = 0, cTrem = 0, cTremKr = 0, cVoice = 0;
+    double hKey = 0, kdLoad = 1, kdCharge = 1, kdSink = 1, kdRel = 1, cTrem = 0, cTremKr = 0, cVoice = 0;
     double cap[kNumKeys] {};
     Biquad flugel[4], cornet[2], post;
     double flugelGain = 0, cornetGain = 0, postGain = 0;
@@ -275,11 +315,49 @@ private:
     float tremDepth = 0.0f, vol = 0.7f;
     unsigned voices = 0;
     bool live = false;
-    Biquad wow;
+    // the Wow Wow voicing: third order, from the table at this cell resistance, run as a one-pole
+    // high-pass and a state-variable filter (trapezoidal), which stay well behaved while the light
+    // sweeps them fast
+    struct WowFilter
+    {
+        double G = 0, g = 0, k = 1, m0 = 0, m1 = 0, m2 = 0;   // one-pole; SVF g, k and output mix
+        double s1 = 0, ic1 = 0, ic2 = 0;
+        double process (double x) noexcept
+        {
+            const double v = (x - s1) / (1.0 + G);             // one-pole high-pass: p / (p + r)
+            s1 += 2.0 * G * v;
+            const double a1 = 1.0 / (1.0 + g * (g + k)), a2 = g * a1, a3 = g * a2;
+            const double v3 = v - ic2;
+            const double v1 = a1 * ic1 + a2 * v3;               // band-pass (k-less): w p / D
+            const double v2 = ic2 + a2 * ic1 + a3 * v3;          // low-pass: w^2 / D
+            ic1 = 2.0 * v1 - ic1; ic2 = 2.0 * v2 - ic2;
+            const double hp = v - k * v1 - v2;                   // high-pass: p^2 / D
+            return m0 * v2 + m1 * v1 + m2 * hp;
+        }
+        bool silent() const noexcept { return std::fabs (s1) + std::fabs (ic1) + std::fabs (ic2) < 1.0e-9; }
+        void reset() noexcept { s1 = ic1 = ic2 = 0.0; }
+    };
+    void setWowFilter (double rCell) noexcept
+    {
+        using namespace lowrey::wowtable;
+        const int m = (wowMode == 2 ? 2 : 0) + (wowHigh ? 1 : 0);
+        const double t = std::clamp (std::log (rCell / kCellLo) / std::log (kCellHi / kCellLo), 0.0, 1.0) * (kSteps - 1);
+        const int i = std::min ((int) t, kSteps - 2);
+        const double f = t - (double) i;
+        double c[6];
+        for (int j = 0; j < 6; ++j) c[j] = kCoef[m][i][j] + (kCoef[m][i + 1][j] - kCoef[m][i][j]) * f;
+        const double nyq = 0.49 * 3.14159265358979;               // keep the prewarp below Nyquist
+        wow.G = std::tan (std::min (c[0] * kW0 / (2.0 * sr), nyq));
+        wow.g = std::tan (std::min (c[1] * kW0 / (2.0 * sr), nyq));
+        wow.k = c[2];
+        wow.m0 = c[3] / (c[1] * c[1]); wow.m1 = c[4] / c[1]; wow.m2 = c[5];
+    }
+    WowFilter wow;
     int wowMode = 0, wowCount = 0;
-    bool wowHigh = false, wowRunning = false, wowKeyDown = false;
+    bool wowHigh = false, wowKeyDown = false;
     float wowGain = 0.0f, wowAtkV = 0.5f, wowDecV = 0.5f;
-    double wowInteg = 0.0, wowLed = 0.0, wowCell = 0.0, cWowAtk = 0.0, cWowDec = 0.0, cCellUp = 0.0, cCellDn = 0.0;
+    static constexpr double kWowCeil = 10.3;   // Z9 (about 9.1 V, estimate) + Q143's base + the divider
+    double wowInteg = 0.0, wowCap = 0.0, wowRamp = 0.0, cWowChg = 0.0, wowLed = 0.0, wowCell = 0.0, cWowDec = 0.0, cCellUp = 0.0, cCellDn = 0.0;
     int lo = 0, hi = 0;
 };
 

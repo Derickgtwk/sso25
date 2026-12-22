@@ -47,13 +47,16 @@ Look lookFor (const TabDef& d, bool effect, bool great, bool rocker, float age)
         case TabColour::Bordo: return { sc::bordo, sc::inkLight, 0.85f };
         case TabColour::Black: return { sc::black, sc::inkLight, 1.0f };
         case TabColour::Slate: return { sc::slate, sc::inkLight, 0.85f };
+        case TabColour::Green: return { sc::green, yup::Color (0xfff0e2b0), 0.85f };   // pale gold lettering, as on the photo
     }
     return { sc::ivory, sc::inkGreat, 0.45f };
 }
 
 // a tablet seen in perspective: the end that swings away is narrower (insets per side)
-yup::Path tabletPath (R f, float r, float insetTop, float insetBottom)
+yup::Path tabletPath (R f, float r, float insetTop, float insetBottom, float rBottom = -1.0f, float taperFrom = 0.0f)
 {
+    const float rb = rBottom < 0.0f ? r : rBottom;
+    const float yT = f.getY() + f.getHeight() * taperFrom;   // the sides stay straight down to here
     const float x0t = f.getX() + insetTop, x1t = f.getRight() - insetTop;
     const float x0b = f.getX() + insetBottom, x1b = f.getRight() - insetBottom;
     const float y0 = f.getY(), y1 = f.getBottom();
@@ -61,10 +64,12 @@ yup::Path tabletPath (R f, float r, float insetTop, float insetBottom)
     p.moveTo (x0t + r, y0);
     p.lineTo (x1t - r, y0);
     p.quadTo (x1t, y0 + r, x1t, y0);
-    p.lineTo (x1b, y1 - r);
-    p.quadTo (x1b - r, y1, x1b, y1);
-    p.lineTo (x0b + r, y1);
-    p.quadTo (x0b, y1 - r, x0b, y1);
+    if (taperFrom > 0.0f) { p.lineTo (x1t, yT); p.quadTo (x1b, y1 - rb, x1t, yT + (y1 - rb - yT) * 0.6f); }   // straight at the top, curving in lower down
+    else p.lineTo (x1b, y1 - rb);
+    p.quadTo (x1b - rb, y1, x1b, y1);
+    p.lineTo (x0b + rb, y1);
+    p.quadTo (x0b, y1 - rb, x0b, y1);
+    if (taperFrom > 0.0f) p.quadTo (x0t, yT, x0t, yT + (y1 - rb - yT) * 0.6f);
     p.lineTo (x0t, y0 + r);
     p.quadTo (x0t + r, y0, x0t, y0);
     p.close();
@@ -225,12 +230,15 @@ TabButton::Pose TabButton::poseFor (int mode) const
     Pose p;
     switch (mode)
     {
-        case 2:  p.insetBottom = w * 0.075f; p.liftBottom = h * 0.05f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.30f;
+        // on: the tablet pivots about its middle (owner's Lincolnwood photo, 2026-12-21): seen from
+        // the player it stays in place, its upper end coming out (wider, as far as the gap to the
+        // next tab allows) while the lower end goes in (narrower, shorter, in shade)
+        case 2:  p.insetTop = -1.0f; p.insetBottom = w * 0.06f; p.liftBottom = h * 0.12f; p.shadeBottom = 0.75f; p.shadeBottomFrom = 0.35f;
                  p.bandCentre = 0.10f; p.bandH = 0.24f; p.bandAlpha = 0.20f; p.bandAdd = 0.05f; p.glint = 0.3f; p.topEdge = 1.3f;
                  p.shadowLift = 0.0f; break;
-        case 1:  p.insetBottom = w * 0.06f; p.liftBottom = h * 0.03f; p.shadeBottom = 0.55f; p.shadeBottomFrom = 0.50f;
+        case 1:  p.insetBottom = w * 0.10f; p.liftBottom = h * 0.09f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.50f;
                  p.bandCentre = 0.14f; p.glint = 0.3f; p.shadowLift = 0.0f; p.label = 2; break;
-        case 0:  p.insetTop = w * 0.06f; p.dropTop = h * 0.03f; p.shadeTop = 0.55f; p.shadeTopTo = 0.50f;
+        case 0:  p.insetTop = w * 0.10f; p.dropTop = h * 0.09f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
         case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Accomp Soft: half way down
         case 4:  p = poseFor (2); p.label = 2; break;                           // Accomp Med.: all the way down
@@ -301,23 +309,54 @@ void TabButton::paint (yup::Graphics& g)
     paintTablet (g, pose, shownMode == -1 && t > 0.5f);
 }
 
+// The tablet's shadow on the metal, painted by the editor's layer behind the tabs (it can reach
+// further than the tab's own bounds) at the tab's place, following the tablet's shape as it moves.
+void TabButton::paintShadow (yup::Graphics& g)
+{
+    if (rocker || ! isVisible()) return;
+    if (shownMode == -99) shownMode = fromMode = modeForState (getState ? getState() : 0);
+    const float t = progress * progress * (3.0f - 2.0f * progress);
+    const auto p = lerp (poseFor (fromMode), poseFor (shownMode), t);
+    const float w = getWidth(), h = getHeight();
+    const R full (1.0f, 1.0f, w - 2.0f, h - 4.5f);
+    const R face = skin::edges (full.getX(), full.getY() + p.dropTop, full.getRight(), full.getBottom() - p.liftBottom);
+    auto shape = tabletPath (face, w * 0.05f, p.insetTop, p.insetBottom, w * 0.36f);
+    shape.transform (yup::AffineTransform::translation (getX(), getY()));
+    const float u = 1.0f;   // owner, 2026-12-21: the same soft, spread shadow whether the tablet is on or off
+    auto fade = g.saveState();
+    if (isDisabled && isDisabled()) g.setOpacity (0.35f);
+    // the cast shadow: soft and long when raised, tight and dark when tipped in
+    skin::softShadow (g, shape, 0.6f + 0.8f * u, 2.2f + 3.8f * u, 0.7f + 5.8f * u, 0.90f - 0.25f * u);
+    // where the tablet meets the rail and its edges come close to the metal
+    skin::softShadow (g, shape, 0.2f, 0.5f + 0.7f * u, 0.5f + 0.6f * u, 0.55f + 0.10f * (1.0f - u));
+}
+
+bool TabButton::takeShadowChange()
+{
+    const float key = (float) shownMode * 1000.0f + (float) fromMode * 10.0f + progress + (isDisabled && isDisabled() ? 0.5f : 0.0f);
+    if (key == lastShadowKey) return false;
+    lastShadowKey = key;
+    return true;
+}
+
 void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
 {
     const auto look = lookFor (def, effect, great, rocker, age);
     const float w = getWidth(), h = getHeight();
-    const float r = w * 0.12f;
+    // after the owner's Lincolnwood photos (2026-12-21): the upper end goes in under the black rail
+    // (small corners, in its shadow), the lower end is round-cornered and shows its thick end face
+    // as the tablet slopes down and out towards the player
+    const float r = w * 0.05f, rb = w * 0.36f;
     const auto c = look.base;
     // pale plastic in shadow stays warm (cream), never grey
     const auto shade = c.getLuminance() > 0.6f ? skin::mix (skin::darker (c, 0.30f), yup::Color (0xffc9bca4), 0.35f) : skin::darker (c, 1.2f);
     const R full (1.0f, 1.0f, w - 2.0f, h - 4.5f);
     const R face = skin::edges (full.getX(), full.getY() + p.dropTop, full.getRight(), full.getBottom() - p.liftBottom);
-    const auto shape = tabletPath (face, r, p.insetTop, p.insetBottom);
+    const auto shape = tabletPath (face, r, p.insetTop, p.insetBottom, rb);
 
-    // shadow: soft and long while the tablet stands out, tight once an end has swung in
-    skin::softShadow (g, shape, 0.0f, 0.8f + 2.4f * p.shadowLift, 1.2f + 3.0f * p.shadowLift, 0.30f + 0.12f * p.shadowLift);
-    skin::softShadow (g, shape, 0.0f, 0.6f + 0.9f * p.shadowLift, 0.8f, 0.45f + 0.15f * p.shadowLift);
+    // its shadow on the metal is drawn by the editor's shadow layer behind the tabs (paintShadow)
 
-    // flat, even plastic, a touch darker towards the curled lower end
+    // flat, even plastic (the tablet is straight), a touch darker towards the lower end
     {
         yup::ColorGradient body (yup::ColorGradient::Linear, {
             yup::ColorGradient::ColorStop (skin::brighter (c, 0.04f), 0.0f, face.getY(), 0.0f),
@@ -368,13 +407,25 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
             slantedSheen (g, face, 0.015f + 0.045f * look.gloss);
         }
 
-        // the curled lower end: a thin glint, then the edge turning away
-        const float ly = face.getBottom() - yup::jmax (2.5f, face.getHeight() * 0.03f);
-        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 2.5f,
-                                             yup::Colors::white.withAlpha ((0.12f + 0.30f * look.gloss) * p.glint), ly));
-        g.fillRect ({ face.getX(), ly - 2.5f, face.getWidth(), 2.5f });
-        g.setFillColor (skin::darker (c, 0.5f).withAlpha (0.85f));
-        g.fillRect (skin::edges (face.getX(), ly + 0.5f, face.getRight(), face.getBottom()));
+        // the upper end under the black rail: deep shade fading down the tablet. Once the tablet is
+        // on, its upper end has come out of the rail into the light (owner, 2026-12-21): the shade
+        // goes and the upper end catches the light instead.
+        {
+            const float out = yup::jlimit (0.0f, 1.0f, -p.insetTop);   // 0 off, 1 on (insetTop -1)
+            const float sh = face.getHeight() * 0.14f;
+            if (out < 0.999f)
+            {
+                g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.55f * (1.0f - out)), face.getY(), yup::Colors::black.withAlpha (0.0f), face.getY() + sh));
+                g.fillRect ({ face.getX(), face.getY(), face.getWidth(), sh });
+            }
+            if (out > 0.001f)
+            {
+                g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha ((0.10f + 0.20f * look.gloss) * out), face.getY(), yup::Colors::white.withAlpha (0.0f), face.getY() + sh * 0.8f));
+                g.fillRect ({ face.getX(), face.getY(), face.getWidth(), sh * 0.8f });
+            }
+        }
+
+        // the lower end: plain, the tablet is straight to its rounded tip (owner, 2026-12-21)
 
         // fine top edge: the hinge end catches the light
         g.setStrokeColor (yup::Colors::white.withAlpha (yup::jlimit (0.0f, 1.0f, (0.12f + 0.30f * look.gloss) * p.topEdge)));
@@ -382,7 +433,8 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
         g.strokeLine (face.getX() + p.insetTop + r, face.getY() + 0.6f, face.getRight() - p.insetTop - r, face.getY() + 0.6f);
     }
 
-    g.setStrokeColor (skin::darker (c, 0.8f).withAlpha (0.55f));
+    // a fine outline: dark round the pale plastic, a faint light rim round the dark tabs
+    g.setStrokeColor (c.getLuminance() > 0.45f ? skin::darker (c, 0.8f).withAlpha (0.6f) : yup::Colors::white.withAlpha (0.14f));
     g.setStrokeWidth (0.6f);
     g.strokePath (shape);
     if (hover)
@@ -421,8 +473,8 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
     const auto shape = tabletPath (face, r, inset * ua, inset * la);
 
     // the end that stands out casts its shadow down onto the rail
-    skin::softShadow (g, shape, 0.0f, 2.0f + 1.2f * u, 2.6f, 0.26f + 0.12f * u);
-    skin::softShadow (g, shape, 0.0f, 1.0f + 0.6f * u, 0.8f, 0.55f);
+    skin::softShadow (g, shape, 0.0f, 2.0f + 1.2f * u, 2.6f, 0.40f + 0.15f * u);
+    skin::softShadow (g, shape, 0.0f, 1.0f + 0.6f * u, 0.8f, 0.70f);
 
     // The two halves are two flat planes of moulded plastic meeting at the pivot. The half that
     // stands out faces the light above; the pressed one turns away from it, darkest at its end,
@@ -461,6 +513,31 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         // every side (no hard glassy edge, owner 2026-12-17)
         slantedSheen (g, face, 0.02f + 0.05f * gl);
 
+        // marbled plastic (the green Wow Wow tab on the owner's photo)
+        if (def.colour == lowrey::TabColour::Green)
+        {
+            uint32_t hs = 0x9e3779b9u;
+            for (const char* q = def.id; *q != 0; ++q) hs = (hs ^ (uint32_t) *q) * 16777619u;
+            hs &= 0xffffu;
+            // pearlescent marble (a texture made once per tab, 3 pixels per unit, seeded by its id),
+            // then the lean's shading laid back over it
+            if (marble.getWidth() == 0)
+                marble = skin::makeMarble ((int) std::ceil (w * 3.0f), (int) std::ceil (h * 3.0f), 3.0f, hs);
+            {
+                auto st = g.saveState();
+                g.setOpacity (g.getOpacity() * 0.92f);
+                g.drawImage (marble, R (0.0f, 0.0f, w, h));
+            }
+            g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+                yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.28f * ua), 0.0f, y0, 0.0f),
+                yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.0f), 0.0f, face.getCenterY(), 0.5f),
+                yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.28f * la), 0.0f, y1, 1.0f) }));
+            g.fillRect ({ x0, y0, fw, fh });
+            g.setFillColorGradient (band (yup::Colors::white.withAlpha (gl * 0.09f + 0.02f), bandC - bandH * 0.5f, bandC + bandH * 0.5f));
+            g.fillRect ({ x0, bandC - bandH * 0.5f, fw, bandH });
+            slantedSheen (g, face, 0.02f + 0.05f * gl);
+        }
+
         // the pivot: the two planes meet at a very slight angle, only a faint line of light
         // where the half that stands out begins
         {
@@ -494,10 +571,11 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         // then the shaded curve. Bigger when the lower end stands out.
         {
             const float out = 0.45f + 0.55f * ua;
-            const float capB = yup::jmax (2.5f, fh * 0.06f) * (0.55f + 0.45f * ua);
+            // thin (owner, 2026-12-21: it was twice this)
+            const float capB = yup::jmax (1.3f, fh * 0.03f) * (0.55f + 0.45f * ua);
             const float ly = y1 - capB;
-            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 5.0f, yup::Colors::white.withAlpha ((0.06f + 0.16f * gl) * out), ly));
-            g.fillRect ({ x0, ly - 5.0f, fw, 5.0f });
+            g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), ly - 3.0f, yup::Colors::white.withAlpha ((0.06f + 0.16f * gl) * out), ly));
+            g.fillRect ({ x0, ly - 3.0f, fw, 3.0f });
             const auto a = pale ? skin::darker (c, 0.18f) : skin::darker (c, 0.45f);
             const auto b = pale ? skin::darker (c, 0.40f) : skin::darker (c, 0.95f);
             g.setFillColorGradient (skin::vgrad (a.withAlpha (0.9f * out), ly + 0.3f, b.withAlpha (0.95f * out), y1));
@@ -506,8 +584,10 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
     }
 
     // a crisp outline: the plastic is new, its edges sharp
-    g.setStrokeColor (skin::mix (skin::darker (c, 1.0f), yup::Colors::black, 0.3f).withAlpha (0.75f));
-    g.setStrokeWidth (0.7f);
+    // (owner, 2026-12-21: a light outline; a faint light rim on the dark ones)
+    g.setStrokeColor (pale ? skin::mix (skin::darker (c, 1.0f), yup::Colors::black, 0.3f).withAlpha (0.85f)
+                           : (c.getLuminance() > 0.45f ? skin::darker (c, 0.9f).withAlpha (0.8f) : yup::Colors::white.withAlpha (0.20f)));
+    g.setStrokeWidth (0.9f);
     g.strokePath (shape);
     if (hover)
     {
@@ -565,7 +645,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         // small word at the top, name, small word near the lower end
         const float fsWord = kRockWord, fs = kTabName - 0.4f;
         const auto wf = skin::sans (fsWord);
-        const R top (area.getX(), area.getY() + face.getHeight() * 0.05f, area.getWidth(), fsWord + 3.0f);
+        const R top (area.getX(), area.getY() + face.getHeight() * 0.07f, area.getWidth(), fsWord + 3.0f);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.12f - (fsWord + 3.0f), area.getWidth(), fsWord + 3.0f);
         g.setFillColor (ink.withAlpha (state == 1 ? 1.0f : kWordOff));
         skin::text (g, yup::String (def.up).toUpperCase(), wf, top, C, 0.08f);
@@ -835,63 +915,96 @@ void Piston::paintLamp (yup::Graphics& g)
         return skin::mix (skin::mix (lampColor, yup::Colors::white, toWhite), yup::Colors::black, toBlack);
     };
 
-    // seat and bezel: bright on top, darker below, a dark line where the cap goes in
+    // seat and bezel: a satin metal collar with a chamfer, bright on top, darker below
     g.setFillColor (yup::Color (0xff050505));
     g.fillRoundedRect (bez.enlarged (1.0f), 2.2f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xfff7f6f2), bez.getY(), yup::Color (0xff7d7a74), bez.getBottom()));
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xfffbfaf7), 0.0f, bez.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffc4c1bb), 0.0f, bez.getY() + bez.getHeight() * 0.35f, 0.35f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffe1dfda), 0.0f, bez.getY() + bez.getHeight() * 0.55f, 0.55f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff6c6964), 0.0f, bez.getBottom(), 1.0f) }));
     g.fillRoundedRect (bez, 1.8f);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.7f));
+    g.setStrokeWidth (0.6f);
+    g.strokeLine (bez.getX() + 1.5f, bez.getY() + 0.4f, bez.getRight() - 1.5f, bez.getY() + 0.4f);
     if (lit)   // the bezel catches the lamp's colour
     {
-        g.setFillColor (lampColor.withAlpha (0.18f));
+        g.setFillColor (lampColor.withAlpha (0.22f));
         g.fillRoundedRect (bez, 1.8f);
     }
-    const auto well = bez.reduced (3.2f);
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff5c5954), well.getY() - 1.2f, yup::Color (0xffe9e7e2), well.getBottom() + 1.2f));
-    g.fillRoundedRect (well.enlarged (1.2f), 1.4f);   // the inner chamfer, shadowed at the top
-    g.setFillColor (yup::Color (0xff080807));
+    const auto well = bez.reduced (1.9f);   // a thin metal rim (owner, 2026-12-21)
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff4a4844), well.getY() - 0.8f, yup::Color (0xfff1efea), well.getBottom() + 0.8f));
+    g.fillRoundedRect (well.enlarged (0.8f), 1.2f);   // the inner chamfer, shadowed at the top
+    g.setFillColor (lit ? tint (0.1f, 0.15f) : yup::Color (0xff080807));   // the gap round the cap: lamp light leaks out of it
     g.fillRect (well);
+    if (lit)
+    {
+        // the light spilling over the rim from the gap round the cap
+        g.setStrokeColor (tint (0.35f, 0.0f).withAlpha (0.55f));
+        g.setStrokeWidth (1.2f);
+        g.strokeRoundedRect (well.enlarged (0.7f), 1.2f);
+    }
 
-    // the cap: square, a hair smaller than its well, sinks a little when pressed
-    const auto cap = (down ? skin::moved (well, 0.0f, 0.6f) : well).reduced (0.8f);
+    // the cap: square, a hair smaller than its well, sinks a little when pressed; translucent
+    // moulded plastic with a slightly domed face, a bulb behind it
+    const auto cap = (down ? skin::moved (well, 0.0f, 0.6f) : well).reduced (0.6f);
     const auto c = cap.getCenter();
     const float rad = cap.getWidth() * 0.75f;
     if (lit)
     {
-        // the plastic lit through: saturated at the edges, a hot pale centre where the bulb is
-        g.setFillColor (tint (0.22f, 0.0f));
+        // lit through: the whole cap glows in its colour, deeper towards the corners, and the bulb
+        // shows as a hot, nearly white patch a little below the middle that blooms out
+        g.setFillColor (tint (0.30f, 0.0f));
         g.fillRect (cap);
-        g.setFillColorGradient (yup::ColorGradient (tint (0.62f, 0.0f), c.getX(), c.getY() + 1.0f,
-                                                    tint (0.22f, 0.0f).withAlpha (0.0f), c.getX() + rad * 1.1f, c.getY() + 1.0f,
+        g.setFillColorGradient (yup::ColorGradient (tint (0.92f, 0.0f), c.getX(), c.getY() + 1.5f,
+                                                    tint (0.40f, 0.0f).withAlpha (0.0f), c.getX() + rad * 1.0f, c.getY() + 1.5f,
                                                     yup::ColorGradient::Radial));
         g.fillRect (cap);
-        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.35f), c.getX(), c.getY() + 1.0f,
-                                                    yup::Colors::white.withAlpha (0.0f), c.getX() + rad * 0.7f, c.getY() + 1.0f,
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.85f), c.getX(), c.getY() + 1.5f,
+                                                    yup::Colors::white.withAlpha (0.0f), c.getX() + rad * 0.42f, c.getY() + 1.5f,
                                                     yup::ColorGradient::Radial));
         g.fillRect (cap);
-        // the edges of the cap catch less light
-        g.setFillColor (tint (0.0f, 0.25f).withAlpha (0.5f));
-        g.fillRect (R (cap.getX(), cap.getY(), cap.getWidth(), 1.0f));
-        g.fillRect (R (cap.getX(), cap.getY(), 1.0f, cap.getHeight()));
-        g.fillRect (R (cap.getRight() - 1.0f, cap.getY(), 1.0f, cap.getHeight()));
+        // the corners, where the plastic is thickest and furthest from the bulb, stay saturated
+        g.setStrokeColor (tint (0.0f, 0.10f).withAlpha (0.55f));
+        g.setStrokeWidth (1.4f);
+        g.strokeRect (cap.reduced (0.7f));
     }
     else
     {
-        // dark, the colour still shows deep in the plastic: lighter at the centre, deeper at the edges
-        g.setFillColor (tint (0.0f, 0.55f));
+        // dark: deep coloured glass, a dim glow of its colour where the room's light gets in
+        g.setFillColor (tint (0.0f, 0.72f));
         g.fillRect (cap);
-        g.setFillColorGradient (yup::ColorGradient (tint (0.10f, 0.18f), c.getX(), c.getY() + 2.0f,
-                                                    tint (0.0f, 0.55f).withAlpha (0.0f), c.getX() + rad, c.getY() + 2.0f,
-                                                    yup::ColorGradient::Radial));
+        g.setFillColorGradient (skin::vgrad (tint (0.04f, 0.38f), cap.getY(), tint (0.0f, 0.72f).withAlpha (0.0f), cap.getY() + cap.getHeight() * 0.7f));
         g.fillRect (cap);
+        g.setStrokeColor (yup::Colors::black.withAlpha (0.4f));
+        g.setStrokeWidth (1.2f);
+        g.strokeRect (cap.reduced (0.6f));
     }
-    // the moulded surface: a soft reflection on the upper part and a bright top edge
-    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (lit ? 0.30f : 0.22f), cap.getY(),
-                                         yup::Colors::white.withAlpha (0.0f), cap.getY() + cap.getHeight() * 0.45f));
-    g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, cap.getHeight() * 0.45f));
-    g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.6f : 0.35f));
-    g.fillRect (R (cap.getX() + 1.5f, cap.getY() + 0.6f, cap.getWidth() - 3.0f, 0.8f));
-    g.setFillColor (yup::Colors::black.withAlpha (0.35f));
-    g.fillRect (R (cap.getX(), cap.getBottom() - 0.8f, cap.getWidth(), 0.8f));
+    // the moulding: fine upright ribs that break up the light (seen on the GAK's lit buttons)
+    for (float xx = cap.getX() + 1.2f; xx < cap.getRight() - 1.0f; xx += 1.6f)
+    {
+        g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.07f : 0.04f));
+        g.fillRect (R (xx, cap.getY() + 1.0f, 0.5f, cap.getHeight() - 2.0f));
+        g.setFillColor (yup::Colors::black.withAlpha (lit ? 0.05f : 0.08f));
+        g.fillRect (R (xx + 0.7f, cap.getY() + 1.0f, 0.4f, cap.getHeight() - 2.0f));
+    }
+    // the domed face: the room's window mirrored up and to the left, a shine along the top edge,
+    // a dark lower rim where the face turns away
+    {
+        const float hx = cap.getX() + cap.getWidth() * 0.34f, hy = cap.getY() + cap.getHeight() * 0.26f;
+        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (lit ? 0.30f : 0.12f), hx, hy,
+                                                    yup::Colors::white.withAlpha (0.0f), hx + cap.getWidth() * 0.42f, hy,
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, cap.getHeight() * 0.6f));
+    }
+    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (lit ? 0.32f : 0.24f), cap.getY(),
+                                         yup::Colors::white.withAlpha (0.0f), cap.getY() + cap.getHeight() * 0.4f));
+    g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, cap.getHeight() * 0.4f));
+    g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.75f : 0.5f));
+    g.fillRect (R (cap.getX() + 1.5f, cap.getY() + 0.6f, cap.getWidth() - 3.0f, 0.7f));
+    g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.0f), cap.getBottom() - cap.getHeight() * 0.25f,
+                                         yup::Colors::black.withAlpha (lit ? 0.22f : 0.4f), cap.getBottom()));
+    g.fillRect (R (cap.getX(), cap.getBottom() - cap.getHeight() * 0.25f, cap.getWidth(), cap.getHeight() * 0.25f));
 }
 
 void Piston::paintStud (yup::Graphics& g)
@@ -1053,12 +1166,12 @@ void Piston::paint (yup::Graphics& g)
 namespace
 {
 constexpr float kLeverTitleH = 9, kLeverSlotY = 21, kLeverLineY = 29.5f, kLeverCapHalf = 12;
-yup::Font leverEndFont() { return skin::sans (7.2f, false); }
+yup::Font leverEndFont (float scale = 1.0f) { return skin::sans (7.2f * scale, false); }
 } // namespace
 
 yup::Range<float> Fader::leverTravel() const
 {
-    const auto f = leverEndFont();
+    const auto f = leverEndFont (textScale);
     const float wl = endLabel ? skin::textWidth (endLabel (false), f, 0.12f) : 0.0f;
     const float wh = endLabel ? skin::textWidth (endLabel (true), f, 0.12f) : 0.0f;
     const float x0 = wl + 6.0f + kLeverCapHalf, x1 = getWidth() - wh - 6.0f - kLeverCapHalf;
@@ -1394,66 +1507,118 @@ void Fader::paintLever (yup::Graphics& g)
     g.setFillColor (ink);
     {
         // a narrow lever closes up its name's letters rather than cut it
-        auto tf = skin::sans (8.4f);
+        auto tf = skin::sans (8.4f * textScale);
         float sp = 0.3f;
         while (sp > 0.06f && skin::textWidth (lastTitle, tf, sp) > b.getWidth() - 4.0f) sp -= 0.02f;
+        for (float fs = 8.4f * textScale; fs > 7.0f && skin::textWidth (lastTitle, tf, sp) > b.getWidth() - 4.0f; ) tf = skin::sans (fs -= 0.2f);
         skin::text (g, lastTitle, tf, { 0.0f, 0.0f, b.getWidth(), kLeverTitleH }, yup::Justification::centerTop, sp, 1.0f);
     }
     if (endLabel)
     {
-        const auto f = leverEndFont();
+        const auto f = leverEndFont (textScale);
         const R ends (0.0f, kLeverLineY - 4.5f, b.getWidth(), 9.0f);
         skin::text (g, endLabel (false), f, ends, yup::Justification::centerLeft, 0.12f, 1.0f);
         skin::text (g, endLabel (true), f, ends, yup::Justification::centerRight, 0.12f, 1.0f);
     }
-    g.setStrokeColor (ink.withAlpha (0.85f));
-    g.setStrokeWidth (1.0f);
-    g.strokeLine (lineX0, kLeverLineY + 0.5f, lineX1, kLeverLineY + 0.5f);
+    // the scale line: printed ink on the aluminium; on the black band a bright silver strip, as on the GAK
+    if (darkInk)
+    {
+        g.setStrokeColor (ink.withAlpha (0.85f));
+        g.setStrokeWidth (1.0f);
+        g.strokeLine (lineX0, kLeverLineY + 0.5f, lineX1, kLeverLineY + 0.5f);
+    }
+    else
+    {
+        const R line (lineX0, kLeverLineY - 0.2f, lineX1 - lineX0, 1.5f);
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xfff4f3ef), line.getY(), yup::Color (0xff8f8d88), line.getBottom()));
+        g.fillRect (line);
+    }
 
-    // the slot: black, its lower lip catching the light
+    // the slot: a dark groove, shaded under its upper lip, its lower lip catching the light
     const R slot (lineX0, kLeverSlotY - 2.0f, lineX1 - lineX0, 4.0f);
     g.setFillColor (yup::Colors::black);
     g.fillRoundedRect (slot, 1.5f);
-    g.setStrokeColor (yup::Colors::white.withAlpha (0.16f));
+    g.setFillColorGradient (skin::vgrad (yup::Colors::black, slot.getY(), yup::Color (0xff26262a), slot.getBottom()));
+    g.fillRoundedRect (slot.reduced (0.6f, 0.5f), 1.2f);
+    g.setStrokeColor (yup::Colors::white.withAlpha (0.18f));
     g.setStrokeWidth (0.8f);
     g.strokeLine (slot.getX() + 1.5f, slot.getBottom() + 0.4f, slot.getRight() - 1.5f, slot.getBottom() + 0.4f);
 
-    // the T-handle
+    // the handle, after the GAK25H's (owner's photos, 2026-12-21): a cast metal head that flares out
+    // from a thin stem with hollow sides, ridged down the middle (the left face lit, the right one in
+    // shade), the stem running down past the scale line to a polished tip, a black carriage behind it
     const float cx = travel.getStart() + travel.getLength() * lastDrawn;
-    const float topY = kLeverTitleH + 1.5f, faceY = topY + 5.5f, footY = kLeverSlotY + 1.0f;
-    const R top (cx - kLeverCapHalf, topY, 2.0f * kLeverCapHalf, faceY - topY);
-    yup::Path front;
-    front.moveTo (cx - kLeverCapHalf, faceY);
-    front.lineTo (cx + kLeverCapHalf, faceY);
-    front.lineTo (cx + 5.0f, footY);
-    front.lineTo (cx - 5.0f, footY);
-    front.close();
-    yup::Path whole;
-    whole.addRoundedRectangle (top, 1.5f);
-    whole.appendPath (front);
-    skin::softShadow (g, whole, 1.2f, 2.2f, 2.2f, 0.7f);
-
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff2c2c2e), faceY, yup::Color (0xff060606), footY));
-    g.fillPath (front);
+    const float hw = kLeverCapHalf, y0 = kLeverTitleH + 0.8f, yNeck = kLeverSlotY + 2.0f, yTip = b.getHeight() - 0.8f;
+    const float stem = 1.9f, tipHalf = 1.5f;
+    auto face = [&] (bool left)
     {
-        // a soft sheen down the middle of the front face, as on the photo's moulded handles
+        // one half of the head and stem, from the ridge outwards
+        const float s = left ? -1.0f : 1.0f;
+        yup::Path p;
+        p.moveTo (cx, y0);
+        p.lineTo (cx + s * (hw - 1.2f), y0);
+        p.quadTo (cx + s * hw, y0 + 1.4f, cx + s * hw, y0);
+        p.lineTo (cx + s * hw, y0 + 2.4f);
+        p.quadTo (cx + s * stem, yNeck, cx + s * (stem + 2.2f), yNeck - 1.8f);
+        p.lineTo (cx + s * tipHalf, yTip);
+        p.lineTo (cx, yTip);
+        p.close();
+        return p;
+    };
+    const auto leftFace = face (true), rightFace = face (false);
+    yup::Path whole (leftFace);
+    whole.appendPath (rightFace);
+
+    // the black carriage seen through the slot, and the handle's shadow on the panel
+    g.setFillColor (yup::Color (0xff050505));
+    g.fillRoundedRect (R (cx - 6.0f, y0 + 3.0f, 14.0f, yTip - y0 - 4.0f), 2.0f);
+    skin::softShadow (g, whole, 2.2f, 2.4f, 2.6f, 0.75f);
+
+    // the faces: satin cast metal, bright at the top edge, the left face lit, the right one darker
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xfff2f1ec), 0.0f, y0, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffc3c1bb), 0.0f, y0 + 3.0f, 0.3f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff8d8b86), 0.0f, yNeck, 1.0f) }));
+    g.fillPath (leftFace);
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xffd9d7d1), 0.0f, y0, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff8e8c87), 0.0f, y0 + 3.0f, 0.3f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff4f4e4b), 0.0f, yNeck, 1.0f) }));
+    g.fillPath (rightFace);
+    {
+        // the stem polished: dark at its edges, a bright line down its lit side
         auto saved = g.saveState();
-        g.setClipPath (front);
-        yup::ColorGradient sheen (yup::ColorGradient::Linear, {
-            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), cx - kLeverCapHalf, 0.0f, 0.0f),
-            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.16f), cx - 2.0f, 0.0f, 0.45f),
-            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), cx + kLeverCapHalf, 0.0f, 1.0f) });
-        g.setFillColorGradient (sheen);
-        g.fillRect (R (cx - kLeverCapHalf, faceY, 2.0f * kLeverCapHalf, footY - faceY));
+        g.setClipPath (whole);
+        const R st (cx - stem - 0.5f, yNeck - 2.0f, 2.0f * stem + 1.0f, yTip - yNeck + 2.0f);
+        yup::ColorGradient chrome (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Color (0xff2a2a2a), st.getX(), 0.0f, 0.0f),
+            yup::ColorGradient::ColorStop (yup::Color (0xfffbfbf9), st.getX() + st.getWidth() * 0.32f, 0.0f, 0.32f),
+            yup::ColorGradient::ColorStop (yup::Color (0xff8a8a8a), st.getX() + st.getWidth() * 0.55f, 0.0f, 0.55f),
+            yup::ColorGradient::ColorStop (yup::Color (0xff1c1c1c), st.getRight(), 0.0f, 1.0f) });
+        g.setFillColorGradient (chrome);
+        g.fillRect (st.withTrimmedTop (2.0f));
+        // the hollow sides catch a rim of light along the left one
+        g.setStrokeColor (yup::Colors::white.withAlpha (0.45f));
+        g.setStrokeWidth (0.7f);
+        yup::Path rim;
+        rim.moveTo (cx - hw + 0.3f, y0 + 2.4f);
+        rim.quadTo (cx - stem + 0.3f, yNeck, cx - stem - 2.2f + 0.4f, yNeck - 1.8f);
+        g.strokePath (rim);
+        // the ridge: a sharp light edge on the lit face against the shaded one
+        g.setFillColor (yup::Colors::white.withAlpha (0.55f));
+        g.fillRect (R (cx - 0.7f, y0 + 0.8f, 0.6f, yNeck - y0 - 1.5f));
+        g.setFillColor (yup::Colors::black.withAlpha (0.35f));
+        g.fillRect (R (cx, y0 + 0.8f, 0.6f, yNeck - y0 - 1.5f));
     }
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xffb4b4b6), top.getY(), yup::Color (0xff38383a), top.getBottom()));
-    g.fillRoundedRect (top, 1.5f);
-    g.setStrokeColor (yup::Colors::white.withAlpha (0.55f));
-    g.setStrokeWidth (0.8f);
-    g.strokeLine (top.getX() + 1.5f, top.getY() + 0.4f, top.getRight() - 1.5f, top.getY() + 0.4f);
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.8f));
-    g.setStrokeWidth (0.6f);
-    g.strokeRoundedRect (top, 1.5f);
+    // the flat top of the head catching the light, and a dark outline round the whole casting
+    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.9f), y0, yup::Colors::white.withAlpha (0.0f), y0 + 1.8f));
+    g.fillRect (R (cx - hw + 1.0f, y0 + 0.2f, 2.0f * hw - 2.0f, 1.6f));
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.7f));
+    g.setStrokeWidth (0.55f);
+    g.strokePath (whole);
+    // the polished tip
+    g.setFillColor (yup::Colors::white.withAlpha (0.85f));
+    g.fillRect (R (cx - tipHalf + 0.6f, yTip - 2.2f, 0.8f, 1.8f));
 }
 
 // ===================================================================================== Editor
@@ -1681,13 +1846,18 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                 {
                     const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
                     const auto c = bb.getCenter();
-                    g.setFillColorGradient (yup::ColorGradient (b.lampColor.withAlpha (0.8f), c.getX(), c.getY(),
-                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 0.9f, c.getY(),
+                    g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
+                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
                                                                 yup::ColorGradient::Radial));
-                    g.fillRect (bb.enlarged (bb.getWidth() * 0.45f, 3.0f));
+                    g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
                 }
         };
         surface.addAndMakeVisible (brassGlow);
+        // the stop tabs' shadows on the metal, behind every tab (they follow each tablet as it moves)
+        tabShadows.fn = [this] (yup::Graphics& g) { for (auto& t : tabs) t->paintShadow (g); };
+        surface.addAndMakeVisible (tabShadows);
+        tabShadows.toBack();
+        background.toBack();   // the console's cached painting stays at the very back
         strGlow.fn = [this] (yup::Graphics& g)
         {
             const auto off = strGlow.getBounds().getTopLeft();
@@ -1696,10 +1866,10 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                 {
                     const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
                     const auto c = bb.getCenter();
-                    g.setFillColorGradient (yup::ColorGradient (b.lampColor.withAlpha (0.8f), c.getX(), c.getY(),
-                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 0.9f, c.getY(),
+                    g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
+                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
                                                                 yup::ColorGradient::Radial));
-                    g.fillRect (bb.enlarged (bb.getWidth() * 0.45f, 3.0f));
+                    g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
                 }
         };
         surface.addAndMakeVisible (strGlow);
@@ -1944,6 +2114,7 @@ void LowreyAudioProcessorEditor::resized()
     if (baseW <= 0) return;
     // the console scales as a whole; if a host forces another aspect ratio it is centred
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
+    tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     applyView();
     proc.setUiScale (fitScale());
     // the help bubble waits until the size stops changing, or it flashed on and off while dragging
@@ -2220,6 +2391,16 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         powMenu.item (label, true, pow == i, [this, i] { proc.setPowerTube (i); });
     }
     m.addSub (yup::String ("Power tubes: ") + TubeAmp::powerTubeName (pow) + offLine, powMenu, ! onLine);
+
+    // the keying of the upper manual (owner, 2026-12-22): the Festival's neons or the GAK25H's diodes
+    {
+        const int kc = proc.getKeying();
+        auto keyMenu = m.sub();
+        keyMenu.note ("Upper manual. Saved in presets");
+        keyMenu.item ("Lincolnwood  (neon keying: crisp, the organ's own)", true, kc == 0, [this] { proc.setKeying (0); });
+        keyMenu.item ("GAK25H  (diode keying: soft release, every note fades on its own)", true, kc == 1, [this] { proc.setKeying (1); });
+        m.addSub (yup::String ("Envelope: ") + LowreyAudioProcessor::keyingName (kc), keyMenu);
+    }
 
     // the speaker response of Leslie Internal (owner, 2026-12-11): the Festival curves from before
     // PR #76, named "Jensen legacy", or Lucy (PR #76/#78); since 2026-12-12 Jensen ideal is the default
@@ -2858,6 +3039,7 @@ void LowreyAudioProcessorEditor::layout()
     baseW = (int) (panelW + 2 * frameX);
     baseH = (int) (frameTop + woodH + upperH + panelGap + lowerH + frameBottom);
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
+    tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     background.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
 
     woodArea   = { frameX, frameTop, panelW, woodH };
@@ -2881,7 +3063,10 @@ void LowreyAudioProcessorEditor::layout()
             const float th = g.tabs.front()->getHeight();
             g.rail = { x, railY, gw, railPadTop + th + railPadBottom };
             float tx = x + railPadX;
-            for (auto* t : g.tabs) { t->setTopLeft ({ tx, railY + railPadTop }); tx += t->getWidth() + railGap; }
+            // stop tabs sit higher, their black rail just under the group's name (owner, 2026-12-21)
+            const bool stops = &s != &vibGlide && &s != &controls;
+            const float ty = railY + railPadTop - (stops ? 4.0f : 0.0f);
+            for (auto* t : g.tabs) { t->setTopLeft ({ tx, ty }); tx += t->getWidth() + railGap; }
             x += groupAdvance (g) + gap;
         }
     };
@@ -2895,9 +3080,13 @@ void LowreyAudioProcessorEditor::layout()
         // chorus speed (an addition) on another at the right end
         // seven levers of one width (three left of the buttons, four right: with the Wow Wow's two)
         const float gap = 12.0f, ly = brassPlate.getY() + kStringRowH + 24.5f;
-        const float lampsW = 6.0f * 32.0f + 5.0f * 12.0f;
+        const float lampsW = 6.0f * 34.0f + 5.0f * 12.0f;
         const float leverW = (brassPlate.getWidth() - 40.0f - 2.0f * gap - 18.0f - lampsW - 18.0f - 12.0f - 3.0f * 10.0f) / 7.0f;
         float x = brassPlate.getX() + 20.0f;
+        // the plate's lettering larger than the top strip's (owner, 2026-12-21: easier to read)
+        for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader, &wowAttackFader, &wowDecayFader, &chorusSpeedFader,
+                         &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader })
+            f->textScale = 1.15f;
         for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader })
         {
             const float w = leverW;
@@ -2907,7 +3096,7 @@ void LowreyAudioProcessorEditor::layout()
         const float wy = ly - 3.5f, wh = ly + 35.0f - wy;
         brassWindows[0] = R (brassPlate.getX() + 9.0f, wy, x - gap + 10.0f - brassPlate.getX() - 9.0f, wh);
         x = brassWindows[0].getRight() + 18.0f;
-        const float lampW = 32.0f, lampH = 32.0f, lampGap = 12.0f, lampY = wy + 3.0f;
+        const float lampW = 34.0f, lampH = 34.0f, lampGap = 12.0f, lampY = wy + 2.2f;
         const float lampsX = x;
         for (auto& b : brassLamps) { b.setBounds ({ x, lampY, lampW, lampH }); x += lampW + lampGap; }
         // (owner's photos) one black band across the whole plate holds the levers and the buttons; the
@@ -3021,24 +3210,45 @@ void LowreyAudioProcessorEditor::layout()
 
 // ------------------------------------------------------------------------------- display
 
+// Bright smooth aluminium (the Symphonizer plate): a cool polished base lit from above, broad soft
+// reflections across it and a shine along its upper part.
+static void paintBrushedMetal (yup::Graphics& g, R r, uint32_t seed)
+{
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xfff3f2ee), 0.0f, r.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffd2cfc9), 0.0f, r.getY() + r.getHeight() * 0.38f, 0.38f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffe4e2dd), 0.0f, r.getY() + r.getHeight() * 0.62f, 0.62f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffaaa7a0), 0.0f, r.getBottom(), 1.0f) }));
+    g.fillRect (r);
+    // the reflections: soft bright bands across the grain, as a brushed sheet shows under a lamp
+    const float x0 = r.getX(), w = r.getWidth();
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.00f), x0, 0.0f, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.38f), x0 + w * 0.16f, 0.0f, 0.16f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.00f), x0 + w * 0.33f, 0.0f, 0.33f),
+        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.06f), x0 + w * 0.46f, 0.0f, 0.46f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.45f), x0 + w * 0.64f, 0.0f, 0.64f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.00f), x0 + w * 0.80f, 0.0f, 0.80f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.20f), x0 + w, 0.0f, 1.0f) }));
+    g.fillRect (r);
+    // polished smooth (owner, 2026-12-21: the plate's metal is smooth, with a shine): a bright
+    // highlight running along the upper part, crisp at its top, fading down
+    (void) seed;
+    const float hy = r.getY() + r.getHeight() * 0.12f, hh = r.getHeight() * 0.22f;
+    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.55f), hy, yup::Colors::white.withAlpha (0.0f), hy + hh));
+    g.fillRect (R (r.getX(), hy, r.getWidth(), hh));
+    g.setFillColor (yup::Colors::white.withAlpha (0.35f));
+    g.fillRect (R (r.getX(), hy - 0.6f, r.getWidth(), 0.6f));
+}
+
 // The Brass Symphonizer plate, after the GAK25H panel photo (owner: "a black line on something
 // silver"): brushed aluminium edged with a fine black line, everything printed on it in black, the
 // levers' slots running in thin black bands, the lit buttons with their names and combination brackets.
 void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
 {
     const auto plate = brassPlate.reduced (0.0f, 2.0f);
-    // the aluminium: bright, cool, lit from above, brushed along its length
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xffe6e4df), 0.0f, plate.getY(), 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffcfccc6), 0.0f, plate.getY() + plate.getHeight() * 0.45f, 0.45f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffb3b0a9), 0.0f, plate.getBottom(), 1.0f) }));
-    g.fillRect (plate);
-    for (float yy = plate.getY() + 0.5f; yy < plate.getBottom(); yy += 1.0f)
-    {
-        const int k = (int) (yy * 7.31f) % 5;
-        g.setFillColor ((k < 2 ? yup::Colors::white : yup::Colors::black).withAlpha (k < 2 ? 0.07f : 0.035f));
-        g.fillRect (R (plate.getX(), yy, plate.getWidth(), 0.45f));
-    }
+    // the aluminium: bright brushed metal, lit from above
+    paintBrushedMetal (g, plate, 1u);
     // a bright top edge, a shadowed bottom one, and the fine black line printed inside the edge
     g.setFillColor (yup::Colors::white.withAlpha (0.55f));
     g.fillRect (plate.withHeight (1.0f));
@@ -3067,33 +3277,24 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
     {
         const auto& w = brassWindows[i];
         if (w.isEmpty()) continue;
-        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-            yup::ColorGradient::ColorStop (yup::Color (0xffe2e0db), 0.0f, w.getY(), 0.0f),
-            yup::ColorGradient::ColorStop (yup::Color (0xffb8b5ae), 0.0f, w.getBottom(), 1.0f) }));
-        g.fillRect (w);
-        for (float yy = w.getY() + 0.5f; yy < w.getBottom(); yy += 1.0f)
-        {
-            const int k = (int) (yy * 7.31f) % 5;
-            g.setFillColor ((k < 2 ? yup::Colors::white : yup::Colors::black).withAlpha (k < 2 ? 0.07f : 0.035f));
-            g.fillRect (R (w.getX(), yy, w.getWidth(), 0.45f));
-        }
+        paintBrushedMetal (g, w, (uint32_t) (i + 7));
     }
 
     const yup::Color ink (0xff1c1b19);
     // the plate's name, black italic on the metal above the first window
     {
         auto saved = g.saveState();
-        const R t (stringBand.getX() + 4.0f, plate.getY() + 4.5f, 240.0f, 9.5f);
+        const R t (stringBand.getX() + 4.0f, plate.getY() + 4.0f, 260.0f, 11.0f);
         g.addTransform (yup::AffineTransform::shearing (-0.2f, 0.0f).translated (0.2f * t.getCenterY(), 0.0f));
         g.setFillColor (ink);
-        skin::text (g, "Brass and String Symphonizer", skin::serif (10.0f), t, yup::Justification::centerLeft, 0.02f, 1.0f);
+        skin::text (g, "Brass and String Symphonizer", skin::serif (11.5f), t, yup::Justification::centerLeft, 0.02f, 1.0f);
     }
     auto centre = [this] (int i) { return brassLamps[i].getBounds().getCenterX(); };
     // brackets: SAXOPHONE (Flugel..Krumet) above, TUBA (Flugel..Cornet) and TRUMPET (Cornet..Post) below it
     auto bracket = [&] (int a, int b, float y, const char* name)
     {
         const float x0 = centre (a), x1 = centre (b);
-        const auto f = skin::sans (6.6f);
+        const auto f = skin::sans (7.4f);
         const float tw = skin::textWidth (name, f, 0.12f) + 6.0f, mid = (x0 + x1) * 0.5f;
         g.setFillColor (ink);
         g.fillRect (R (x0, y, 0.9f, 3.0f));
@@ -3112,9 +3313,9 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
     for (int i = 0; i < 6; ++i)
     {
         const auto bb = brassLamps[i].getBounds();
-        const R l1 (bb.getCenterX() - 24.0f, brassWindows[0].getBottom() + 1.5f, 48.0f, 6.5f);
-        skin::text (g, names[i][0], skin::sans (6.2f), l1, yup::Justification::center, 0.1f, 1.0f);
-        if (*names[i][1] != 0) skin::text (g, names[i][1], skin::sans (6.2f), l1.translated (0.0f, 5.8f), yup::Justification::center, 0.1f, 1.0f);
+        const R l1 (bb.getCenterX() - 26.0f, brassWindows[0].getBottom() + 1.2f, 52.0f, 7.2f);
+        skin::text (g, names[i][0], skin::sans (7.0f), l1, yup::Justification::center, 0.1f, 1.0f);
+        if (*names[i][1] != 0) skin::text (g, names[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
     }
 
     // the strings' row: KEYBOARD over the three strings, which keyboard each plays under it, the names
@@ -3122,7 +3323,7 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         auto sc = [this] (int i) { return strLamps[i].getBounds().getCenterX(); };
         const float sy = stringBand.getY() + 1.5f;
         const float x0 = sc (2), x1 = sc (4), y = sy - 11.5f;
-        const auto f = skin::sans (6.6f);
+        const auto f = skin::sans (7.4f);
         const float tw = skin::textWidth ("KEYBOARD", f, 0.12f) + 6.0f, mid = (x0 + x1) * 0.5f;
         g.setFillColor (ink);
         g.fillRect (R (x0, y, 0.9f, 3.0f));
@@ -3132,14 +3333,14 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         skin::text (g, "KEYBOARD", f, R (mid - tw * 0.5f, y - 3.6f, tw, 7.0f), yup::Justification::center, 0.12f, 1.0f);
         static const char* kb[3] = { "LOWER", "LOWER", "UPPER" };
         for (int i = 0; i < 3; ++i)
-            skin::text (g, kb[i], skin::sans (6.2f), R (sc (i + 2) - 20.0f, sy - 8.0f, 40.0f, 6.5f), yup::Justification::center, 0.1f, 1.0f);
+            skin::text (g, kb[i], skin::sans (7.0f), R (sc (i + 2) - 22.0f, sy - 8.6f, 44.0f, 7.2f), yup::Justification::center, 0.1f, 1.0f);
         static const char* sn[6][2] = { { "CANCEL", "LOWER" }, { "CHORUS", "" }, { "VIOLA", "" },
                                         { "VIOLIN", "" }, { "VIOLA", "" }, { "CANCEL", "PRESET" } };
         for (int i = 0; i < 6; ++i)
         {
-            const R l1 (sc (i) - 24.0f, stringBand.getBottom() + 1.5f, 48.0f, 6.5f);
-            skin::text (g, sn[i][0], skin::sans (6.2f), l1, yup::Justification::center, 0.1f, 1.0f);
-            if (*sn[i][1] != 0) skin::text (g, sn[i][1], skin::sans (6.2f), l1.translated (0.0f, 5.8f), yup::Justification::center, 0.1f, 1.0f);
+            const R l1 (sc (i) - 26.0f, stringBand.getBottom() + 1.2f, 52.0f, 7.2f);
+            skin::text (g, sn[i][0], skin::sans (7.0f), l1, yup::Justification::center, 0.1f, 1.0f);
+            if (*sn[i][1] != 0) skin::text (g, sn[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
         }
     }
 }
@@ -3356,7 +3557,11 @@ void LowreyAudioProcessorEditor::timerCallback()
     updateVu (vuUpper, proc.takeMeterUpper(), now, dt);
     updateVu (vuLower, proc.takeMeterLower(), now, dt);
 
-    for (auto& t : tabs) t->animate (dt);
+    for (auto& t : tabs)
+    {
+        t->animate (dt);
+        if (t->takeShadowChange()) tabShadows.repaint (t->getBounds().enlarged (8.0f, 10.0f));
+    }
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
     for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader, &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader, &chorusSpeedFader,
                      &wowAttackFader, &wowDecayFader, &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader })
@@ -3448,7 +3653,32 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
             g.setFillColor (sc::silk.withAlpha (0.9f));
             skin::text (g, grp.label, skin::sans (9.2f, false), { grp.rail.getX() + 3.0f, grp.rail.getY() - dims::footH - 3.0f, grp.rail.getWidth() + 200.0f, dims::footH },
                         yup::Justification::bottomLeft, 0.14f, 1.0f);
-            skin::drawSlot (g, grp.rail);
+            // The dark slot round the tabs (owner, 2026-12-21): none round the stop tabs, which
+            // stand straight on the metal and cast their own shadow on it; round the rockers it
+            // stays, about half as wide on every side (its outline hugs the tablets closer).
+            const bool rockers = s == &vibGlide || s == &controls;
+            if (! rockers && ! grp.tabs.empty())
+            {
+                // the black rail the stop tabs come out from under (Lincolnwood photos): a block across
+                // the group at the tablets' upper end, its lower lip catching a little light
+                auto tabs = grp.tabs.front()->getBounds();
+                for (auto* t : grp.tabs) tabs = tabs.unionWith (t->getBounds());
+                const R railBlock (tabs.getX() - 0.5f, tabs.getY() - 0.5f, tabs.getWidth() + 1.0f, 9.0f);   // behind the tablets' upper ends, 1.5 showing above them
+                g.setFillColor (yup::Color (0xff070707));
+                g.fillRoundedRect (railBlock, 1.0f);
+                g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), railBlock.getY(), yup::Colors::white.withAlpha (0.10f), railBlock.getBottom()));
+                g.fillRect (railBlock.reduced (1.0f, 0.0f).withTrimmedTop (railBlock.getHeight() - 1.2f));
+            }
+            if (rockers && ! grp.tabs.empty())
+            {
+                // the tablets: 1 unit in from their bounds at the sides, 1.5 at the top, 3.5 at the bottom
+                auto tablets = grp.tabs.front()->getBounds();
+                for (auto* t : grp.tabs) tablets = tablets.unionWith (t->getBounds());
+                tablets = skin::edges (tablets.getX() + 1.0f, tablets.getY() + 1.5f, tablets.getRight() - 1.0f, tablets.getBottom() - 3.5f);
+                const auto& r = grp.rail;   // as wide again round them as the old slot, halved
+                skin::drawSlot (g, skin::edges (tablets.getX() - 0.5f * (tablets.getX() - r.getX()), tablets.getY() - 0.5f * (tablets.getY() - r.getY()),
+                                                tablets.getRight() + 0.5f * (r.getRight() - tablets.getRight()), tablets.getBottom() + 0.5f * (r.getBottom() - tablets.getBottom())));
+            }
         }
     }
 

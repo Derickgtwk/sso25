@@ -374,6 +374,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.repeatOn = on (ap.marimbaRepeat);
     s.harpSpeed = val (ap.harpSpeed);
     s.glideWhole = on (ap.glideWhole);
+    s.gakKeying = keying.load() == 1;
     s.brassVoices = 0;
     for (int i = 0; i < 4; ++i) if (on (ap.brassVoices[i])) s.brassVoices |= 1u << i;
     s.chorusOn = on (ap.chorus);
@@ -766,6 +767,7 @@ LowreyAudioProcessor::Registration LowreyAudioProcessor::captureRegistration() c
     r[kPresetPreampTube] = (float) getPreampTube();
     r[kPresetPowerTube] = (float) getPowerTube();
     r[kPresetSpeaker] = (float) getLeslieSpeaker();
+    r[kPresetKeying] = (float) getKeying();
     if (auto* p = param (kParamMidiLayout)) r[kParamMidiLayout] = p->getValue();
     if (auto* p = param (kParamSplitNote)) r[kParamSplitNote] = p->getValue();
     if (auto* p = param (kParamDrive)) r[kParamDrive] = p->getValue();
@@ -789,6 +791,7 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     };
     setPreampTube (index (kPresetPreampTube));
     setPowerTube (index (kPresetPowerTube));
+    setKeying (index (kPresetKeying));   // none: the Festival's
     if (const auto it = values.find (kPresetSpeaker); it != values.end()) setLeslieSpeaker ((int) std::lround (it->second));
     else setLeslieSpeaker (kSpeakerWhenMissing);   // none (saved before 0.8.4): Jensen legacy
     if (const auto it = values.find (kParamMidiLayout); it != values.end())   // none: as it is
@@ -982,7 +985,7 @@ bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Re
     for (auto* e : xml->getChildWithTagNameIterator ("PARAM"))
     {
         const auto id = e->getStringAttribute ("id");
-        if ((ids.contains (id) || id == kParamMidiLayout || id == kParamSplitNote || id == kParamDrive) && e->hasAttribute ("value")) out[id] = (float) e->getDoubleAttribute ("value");
+        if ((ids.contains (id) || id == kPresetKeying || id == kParamMidiLayout || id == kParamSplitNote || id == kParamDrive) && e->hasAttribute ("value")) out[id] = (float) e->getDoubleAttribute ("value");
     }
     if (out.empty()) { error = "the preset holds no tabs"; return false; }
     // a tube this version does not know is left out, so the organ's own is used
@@ -1095,6 +1098,7 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
     state.setAttribute ("preampTube", lowrey::tube::TubeAmp::preampTubeName (preampTube.load()));
     state.setAttribute ("powerTube", lowrey::tube::TubeAmp::powerTubeName (powerTube.load()));
     state.setAttribute (kPresetSpeaker, speakerName (leslieSpeaker.load()));
+    state.setAttribute (kPresetKeying, keyingName (keying.load()));
 
     auto* map = state.createNewChildElement ("MidiMap");
     for (int key : getMidiKeys())
@@ -1168,6 +1172,8 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         setPreampTube (a);
         setPowerTube (b);
     }
+    // the keying by name; a project without it gets the Festival's
+    setKeying (state->getStringAttribute (kPresetKeying) == keyingName (1) ? 1 : 0);
     // the Leslie Internal speaker by name; a project without it (saved before 2026-12-11) gets Jensen legacy
     {
         const int i = speakerIndex (state->getStringAttribute (kPresetSpeaker));
