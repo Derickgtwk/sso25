@@ -309,8 +309,7 @@ void TabButton::paint (yup::Graphics& g)
 }
 
 // The tablet's shadow on the metal, painted by the editor's layer behind the tabs (it can reach
-// further than the tab's own bounds) at the tab's place. Owner, 2026-12-21: a tablet standing out
-// throws a soft, spread shadow from further away; one tipped in lies close and throws a hard one.
+// further than the tab's own bounds) at the tab's place, following the tablet's shape as it moves.
 void TabButton::paintShadow (yup::Graphics& g)
 {
     if (rocker || ! isVisible()) return;
@@ -322,7 +321,7 @@ void TabButton::paintShadow (yup::Graphics& g)
     const R face = skin::edges (full.getX(), full.getY() + p.dropTop, full.getRight(), full.getBottom() - p.liftBottom);
     auto shape = tabletPath (face, w * 0.05f, p.insetTop, p.insetBottom, w * 0.36f);
     shape.transform (yup::AffineTransform::translation (getX(), getY()));
-    const float u = yup::jlimit (0.0f, 1.0f, p.shadowLift);   // 1 stands out, 0 tipped in
+    const float u = 1.0f;   // owner, 2026-12-21: the same soft, spread shadow whether the tablet is on or off
     auto fade = g.saveState();
     if (isDisabled && isDisabled()) g.setOpacity (0.35f);
     // the cast shadow: soft and long when raised, tight and dark when tipped in
