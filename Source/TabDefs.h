@@ -238,8 +238,8 @@ inline constexpr ComboRocker kComboPedSust = { { "ped_sust_on", "Pedal Sust.", "
 inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "", "Soft", "Full", C::Ivory, "" }, "ped_level", nullptr,
     { "Soft", "Med.", "Full" }, "Pedal volume: click the top, middle or bottom of the rocker. Soft, Medium or Full." };
 // Ensemble (owner, 2026-12-22), the three-phase bucket-brigade chorus of the Lowrey H25-4 (Schematic 17,
-// see dsp/EnsembleBBD.h): Off / Ensemble / Celeste, on the flutes of both manuals and the String
-// Symphonizer, as the H25's Flute Chorus and Chorus Celeste tabs. One choice parameter, after every other one.
+// see dsp/EnsembleBBD.h): Off / Ensemble / Celeste, on every tab of both manuals and the String
+// Symphonizer (the H25's Flute Chorus took only its flutes; owner 2026-12-22: every tab), and Chorus Celeste. One choice parameter, after every other one.
 inline constexpr const char* kParamEnsemble = "ensemble";
 // the Symphonizer model (owner, 2026-12-22): the GAK25H Brass + Freeman strings, or the Lowrey H25-4's
 // Orchestral Symphonizer and Symphonic Strings (dsp/SymphonizersH25.h)
@@ -291,8 +291,8 @@ inline constexpr const char* kOrchPresetNames[17] = { "Off", "Grand Piano", "Hon
                                                       "Saxophone", "Krumet Horn", "Oboe", "Mandolin", "Banjo" };
 inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", "", "Off", "On", C::Ivory, "" }, kParamEnsemble, nullptr,
     { "Off", "Ensemble", "Celeste" }, "Ensemble (as on the Lowrey H25-4, not on the Festival): three bucket-brigade delays "
-    "swinging 120 degrees apart on the flutes and the String Symphonizer, heard on the Main and two chorus speakers "
-    "(centre, left, right). Celeste: the slow swing alone. The reeds stay dry." };
+    "swinging 120 degrees apart on every tab of both manuals and the String Symphonizer, heard on the Main and two "
+    "chorus speakers (centre, left, right), beside the dry organ. Celeste: the slow swing alone." };
 inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Green, "" }, "wow_on", "wow_full",
     { "Mute", "On", "Full" }, "Wow Wow (as on the Lowrey GAK25H): a filter on the brass that opens with the first key and closes "
     "again (Attack and Decay on the brass plate). Mute, On, or Full (sharper, louder, and no brass tremolo)." };

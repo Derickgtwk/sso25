@@ -104,8 +104,8 @@ zener that sets the top of the ramp are estimates. With the rocker on Mute, the 
   0.73 Hz wave with a faster 6.3 Hz one riding on it, the three 120 degrees apart so they never line up.
   The outputs are mixed in pairs as on the organ and heard on its three speakers: the Main in the
   centre, Chorus I on the left and Chorus II on the right, beside the Leslie.
-- As on the H25-4, it takes the **flutes** of both keyboards and the **String Symphonizer**; the reeds and
-  the rest of the organ stay dry. **Celeste** stops the fast wave, as the H25's Chorus Celeste tab does,
+- It takes **every tab** of both keyboards (flutes, strings, reeds) and the **String Symphonizer**, beside
+  the dry organ on the Leslie. (The H25-4 fed it only its flutes, through its Flute Chorus tab.) **Celeste** stops the fast wave, as the H25's Chorus Celeste tab does,
   for a slow, wide swing. The delays' stage count and the swing's depth are not printed in the manual
   and were estimated (4.4 to 8 ms). With the rocker on Off the sound is exactly as before.
 

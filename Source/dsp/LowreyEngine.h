@@ -485,7 +485,7 @@ public:
         if (firingDirty) updateFiring();
         const bool stereoOk = outR != nullptr && (lineGreat == nullptr || lineGreatR != nullptr);
         // the Ensemble: its rocker, or the H25-4's Symphonic Strings, whose only way out it is (the
-        // rocker is the flutes' Flute Chorus tab: the flutes and the GAK strings only while it is on)
+        // rocker: the whole registration and the GAK strings, only while it is on)
         ensFluteTarget = settings.ensembleMode != 0 ? 1.0f : 0.0f;
         if (! ensemble.active()) ensFluteGain = ensFluteTarget;   // silent: nothing to fade
         ensemble.setMode (settings.ensembleMode != 0 ? settings.ensembleMode : (sym.h25StringsActive() ? 1 : 0));
@@ -834,7 +834,7 @@ public:
                     lineGreatR[n] = line (greatInR, lineBrillianceR, lineBassR, lineDcR);
                 }
                 else if (stereoOk) { outR[n] = out[n]; lineGreatR[n] = lineGreat[n]; }
-                if (ensWrote) ensembleSample (n, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
+                if (ensWrote) ensembleSample (n, upperOut, lowerOut, stringsActive ? strLower + strUpper : 0.0f, eGain);
                 continue;
             }
 
@@ -952,7 +952,7 @@ public:
                 outR[n] = xR * masterGain;
             }
             else if (stereoOk) outR[n] = out[n];
-            if (ensWrote) ensembleSample (n, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
+            if (ensWrote) ensembleSample (n, upperOut, lowerOut, stringsActive ? strLower + strUpper : 0.0f, eGain);
         }
     }
 
@@ -997,11 +997,12 @@ public:
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:
-    // One sample of the Ensemble: the flutes of both manuals after their volume tabs and the strings, as
-    // the H25's Chorus Mixing Preamp takes them; its three outputs follow the shoe and the master (the
+    // One sample of the Ensemble: both manuals after their volume tabs, every tab (owner, 2026-12-22: the
+    // H25 took only its flutes, through its Flute Chorus tab; here the rocker takes the whole registration,
+    // strings and reeds too), and the Symphonizers' strings; its three outputs follow the shoe and the master (the
     // H25's chorus amplifiers are behind the expression regulators): output 1 on the Main (centre, here
     // both sides at -3 dB), outputs 2 and 3 on Chorus I (left) and Chorus II (right).
-    void ensembleSample (int n, float upperFlute, float lowerFlute, float strings, float eGain) noexcept
+    void ensembleSample (int n, float upperManual, float lowerManual, float strings, float eGain) noexcept
     {
         float l = 0.0f, r = 0.0f;
         if (ensemble.active())
@@ -1012,7 +1013,7 @@ private:
                 ensFluteGain += (ensFluteTarget - ensFluteGain) * cSlow;
                 if (std::fabs (ensFluteGain - ensFluteTarget) < 1.0e-5f) ensFluteGain = ensFluteTarget;
             }
-            ensemble.process ((upperFlute * swellGain + lowerFlute * greatGain + strings) * ensFluteGain + ensStrings, o);
+            ensemble.process ((upperManual * swellGain + lowerManual * greatGain + strings) * ensFluteGain + ensStrings, o);
             const float g = eGain * masterGain * kEnsembleLevel;
             l = (o[0] * 0.7071f + o[1]) * g;
             r = (o[0] * 0.7071f + o[2]) * g;

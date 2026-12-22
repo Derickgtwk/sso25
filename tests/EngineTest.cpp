@@ -582,7 +582,7 @@ int main (int argc, char** argv)
             CHECK (same && w2 > 0 && wl > dry * 0.3 && wl < dry * 1.2 && wr > dry * 0.3 && wr < dry * 1.2 && diff > 0.0,
                    "Ensemble on the flutes: the organ itself untouched, the two speakers sound and differ (left / right)");
             run (lineMode, 1, 8, true, m2, el, er, w2);
-            CHECK (rmsFrom (el, 0) == 0.0 && rmsFrom (er, 0) == 0.0, "Ensemble: a reed (Trumpet 8') stays dry, as on the H25 (flutes and strings only)");
+            CHECK (rmsFrom (el, (size_t) SR) > 0.0 && rmsFrom (er, (size_t) SR) > 0.0, "Ensemble: a reed (Trumpet 8') goes through it too (owner: every tab, 2026-12-22)");
         }
         // the delays: 4 .. 9 ms; Celeste keeps the slow swing and drops the fast one
         auto swing = [] (int mode, double& lo, double& hi, double& wobble)
