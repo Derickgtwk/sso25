@@ -188,7 +188,7 @@ projects and MIDI Program Change still pick the same sounds):
 - **The Symphonizer plate looks like the GAK25H's**: bright polished aluminium, larger lettering and buttons, slide levers with a
   flared metal head on a polished stem (as on the organ; the levers of the top strip too), and lit
   buttons with domed, ribbed translucent caps that glow white-hot at the centre when on.
-- **The Wow Wow rockers are green**, marbled plastic with pale gold lettering, as on the organ.
+- **The Wow Wow rockers are green**, pearlescent marbled plastic with pale gold lettering, as on the organ.
 - **Stop tabs shaped after the Lincolnwood's**: they come out from under a black rail at their upper
   end and end in a thin, well-rounded tip,
   with a clear shadow on the metal below; the rockers keep their slot, about half as wide.

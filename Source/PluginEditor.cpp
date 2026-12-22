@@ -520,26 +520,37 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
             uint32_t hs = 0x9e3779b9u;
             for (const char* q = def.id; *q != 0; ++q) hs = (hs ^ (uint32_t) *q) * 16777619u;
             auto rnd = [&hs] { hs = hs * 1664525u + 1013904223u; return (float) (hs >> 8) / 16777216.0f; };
-            // cloudy marbling: soft patches of paler and deeper green, and a few faint wisps
-            for (int k = 0; k < 26; ++k)
+            // pearlescent marble: a few soft cloudy patches under silky, flowing swirls of paler,
+            // pearly plastic, each a bundle of fine strands that thin out at their edges
+            for (int k = 0; k < 10; ++k)
             {
-                const float cx = x0 + fw * rnd(), cy = y0 + fh * rnd(), rr = fw * (0.08f + 0.22f * rnd());
-                const bool pale = rnd() < 0.6f;
-                const auto col = pale ? skin::mix (c, yup::Colors::white, 0.55f) : skin::darker (c, 0.7f);
-                const float a = pale ? 0.30f + 0.35f * rnd() : 0.30f + 0.30f * rnd();
-                g.setFillColorGradient (yup::ColorGradient (col.withAlpha (a), cx, cy, col.withAlpha (0.0f), cx + rr, cy, yup::ColorGradient::Radial));
+                const float cx = x0 + fw * rnd(), cy = y0 + fh * rnd(), rr = fw * (0.10f + 0.25f * rnd());
+                const auto col = rnd() < 0.5f ? skin::mix (c, yup::Colors::white, 0.35f) : skin::darker (c, 0.5f);
+                g.setFillColorGradient (yup::ColorGradient (col.withAlpha (0.18f + 0.15f * rnd()), cx, cy, col.withAlpha (0.0f), cx + rr, cy, yup::ColorGradient::Radial));
                 g.fillRect ({ cx - rr, cy - rr, 2.0f * rr, 2.0f * rr });
             }
-            for (int k = 0; k < 3; ++k)
+            const auto pearl = skin::mix (skin::mix (c, yup::Color (0xffd8fff0), 0.6f), yup::Colors::white, 0.15f);
+            for (int k = 0; k < 8; ++k)
             {
-                yup::Path vein;
-                const float sy = y0 + fh * rnd();
-                vein.moveTo (x0 - 2.0f, sy);
-                vein.quadTo (x1 + 2.0f, sy + fh * (rnd() - 0.5f) * 0.3f, x0 + fw * rnd(), sy + fh * (rnd() - 0.5f) * 0.4f);
-                g.setStrokeColor (skin::mix (c, yup::Colors::white, 0.5f).withAlpha (0.06f + 0.06f * rnd()));
-                g.setStrokeWidth (2.0f + 4.0f * rnd());
-                g.strokePath (vein);
+                // a swirl: in from one side, curling back across the face
+                const float sx = rnd() < 0.5f ? x0 - 3.0f : x1 + 3.0f, sy = y0 + fh * rnd();
+                const float c1x = x0 + fw * rnd(), c1y = y0 + fh * rnd(), c2x = x0 + fw * rnd(), c2y = y0 + fh * rnd();
+                const float ex = x0 + fw * rnd(), ey = y0 + fh * rnd();
+                const float width = 2.0f + 4.0f * rnd(), alpha = 0.20f + 0.22f * rnd();
+                for (int st = -3; st <= 3; ++st)
+                {
+                    const float o = (float) st * width * 0.45f;
+                    yup::Path swirl;
+                    swirl.moveTo (sx, sy + o);
+                    swirl.cubicTo (ex + o * 0.5f, ey + o, c1x + o, c1y, c2x, c2y + o);
+                    g.setStrokeColor (pearl.withAlpha (alpha * (1.0f - std::abs ((float) st) / 4.0f)));
+                    g.setStrokeWidth (0.6f + 0.5f * rnd());
+                    g.strokePath (swirl);
+                }
             }
+            // the pearly sheen: a soft lighter wash that shifts slightly towards mint across the face
+            g.setFillColorGradient (yup::ColorGradient (yup::Color (0xffe8fff6).withAlpha (0.10f), x0, y0, yup::Color (0xffe8fff6).withAlpha (0.0f), x1, y1));
+            g.fillRect ({ x0, y0, fw, fh });
         }
 
         // the pivot: the two planes meet at a very slight angle, only a faint line of light
