@@ -163,6 +163,10 @@ public:
     {
         sr = sampleRate;
         twoPiOverSr = (float) (2.0 * 3.14159265358979 / sr);
+        gakH = (float) (1.0 / sr) / kGakC;
+        for (int on = 0; on < 8; ++on)
+            gakDiv[on] = 1.0f / (1.0f + gakH * (kGakGBias + ((on & 1) ? 1.0f / kGakRKey : 0.0f)
+                                                + ((on & 2) ? kGakGGates : 0.0f) + ((on & 4) ? kGakGRelease : 0.0f)));
         gen.prepare (sr);
         ownTube.prepare (sr);
         for (auto& c : chassis) c.prepare (sr);
@@ -1150,7 +1154,7 @@ private:
 
     void tickGakKeying (KeyRange live, float bias, float ctl) noexcept
     {
-        const float h = (float) (1.0 / sr) / kGakC;
+        const float h = gakH;
         // the keying supply: straight +22 V, or behind 390 ohm shared by every closed key
         float supply = kGakSupply;
         if (settings.attackSlow)
@@ -1165,12 +1169,14 @@ private:
             float v = gakV[k];
             const bool keyed = gakKeyed (k);
             if (! keyed && v == 0.0f) { envUpper[k] = pointAmp[k] = 0.0f; continue; }
-            // backward Euler: the conductances that are on at this voltage, and what they pull towards
-            float g = kGakGBias, i = bias * kGakGBias;
-            if (keyed) { g += 1.0f / kGakRKey; i += supply / kGakRKey; }
-            if (v > kGakDiode) { g += kGakGGates; i += kGakDiode * kGakGGates; }
-            if (! keyed && v - kGakDiode > ctl) { g += kGakGRelease; i += (kGakDiode + ctl) * kGakGRelease; }
-            v = (v + h * i) / (1.0f + h * g);
+            // backward Euler: the conductances that are on at this voltage (divisors worked out once in
+            // gakDiv: bit 0 key closed, bit 1 gates open, bit 2 released through 820 ohm), and what they pull towards
+            float i = bias * kGakGBias;
+            int on = 0;
+            if (keyed) { i += supply * (1.0f / kGakRKey); on |= 1; }
+            if (v > kGakDiode) { i += kGakDiode * kGakGGates; on |= 2; }
+            if (! keyed && v - kGakDiode > ctl) { i += (kGakDiode + ctl) * kGakGRelease; on |= 4; }
+            v = (v + h * i) * gakDiv[on];
             // a released key below the gates' diode drop is silent: park it
             if (! keyed && v <= kGakDiode) v = 0.0f;
             gakV[k] = v;
@@ -1589,6 +1595,7 @@ private:
     FiringPoint point[kNumKeys];
     float pointAmp[kNumKeys] {};
     float gakV[kNumKeys] {};   // GAK25H keying: each upper key's 40 MFD keying capacitor (volts)
+    float gakH = 0.0f, gakDiv[8] {};   // its dt / C and backward Euler divisors (prepare)
     float supplyV = 1.0f, bussV = 1.0f, barV[2] { 1.0f, 1.0f }, attackGrid = 0.0f;
     float voiceLevel[kNumVoices] {};
     Proj projUD[kNumFootages], projUS[kNumFootages], projLD[kNumFootages];

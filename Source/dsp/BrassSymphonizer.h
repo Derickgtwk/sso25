@@ -83,6 +83,11 @@ public:
     {
         sr = sampleRate;
         hKey     = (1.0 / sr) / 1.0e-6;   // dt / 1 MFD
+        // the keyer's backward Euler divisors for each set of conducting parts, worked out once
+        kdLoad   = 1.0 / (1.0 + hKey * kGLoad);
+        kdCharge = 1.0 / (1.0 + hKey * (kGLoad + 1.0 / 68.0e3));
+        kdSink   = 1.0 / (1.0 + hKey * (kGLoad + 1.0 / kRBussSink));
+        kdRel    = 1.0 / (1.0 + hKey * (kGLoad + 1.0 / 10.0e3));
         cTrem    = coef (0.030);
         cTremKr  = coef (0.0069);
         cVoice   = coef (0.004);
@@ -198,14 +203,14 @@ public:
             anyHeld = anyHeld || held[k];
             double c = cap[k];
             // backward Euler on the 1 MFD: its loads, then the 68K or D57 that are conducting
-            double g = kGLoad, i = kILoad;
+            double i = kILoad, d = kdLoad;
             if (held[k])
             {
-                if (vKey > c) { g += 1.0 / 68.0e3; i += vKey / 68.0e3; }
-                else if (c > vKey + 0.6) { g += 1.0 / kRBussSink; i += (vKey + 0.6) / kRBussSink; }
+                if (vKey > c) { i += vKey * (1.0 / 68.0e3); d = kdCharge; }
+                else if (c > vKey + 0.6) { i += (vKey + 0.6) * (1.0 / kRBussSink); d = kdSink; }
             }
-            else if (c > 0.6) { g += 1.0 / 10.0e3; i += 0.6 / 10.0e3; }
-            c = (c + hKey * i) / (1.0 + hKey * g);
+            else if (c > 0.6) { i += 0.6 * (1.0 / 10.0e3); d = kdRel; }
+            c = (c + hKey * i) * d;
             if (! held[k] && c < 0.6) c = 0.0;   // below D58 it is silent: park it
             cap[k] = c;
             if (c != 0.0) anyKey = true;
@@ -301,7 +306,7 @@ private:
     double coef (double tau) const noexcept { return timeCoef (tau, sr); }
 
     double sr = 48000.0;
-    double hKey = 0, cTrem = 0, cTremKr = 0, cVoice = 0;
+    double hKey = 0, kdLoad = 1, kdCharge = 1, kdSink = 1, kdRel = 1, cTrem = 0, cTremKr = 0, cVoice = 0;
     double cap[kNumKeys] {};
     Biquad flugel[4], cornet[2], post;
     double flugelGain = 0, cornetGain = 0, postGain = 0;
