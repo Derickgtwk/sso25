@@ -2439,6 +2439,7 @@ void LowreyAudioProcessorEditor::setScale (float s)
 void LowreyAudioProcessorEditor::resized()
 {
     if (baseW <= 0) return;
+    if (heldScale > 0.0f && getSize() != heldSize) heldScale = 0.0f;   // the page was resized: fit it again
     // the console scales as a whole; if a host forces another aspect ratio it is centred
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
@@ -2451,7 +2452,9 @@ void LowreyAudioProcessorEditor::resized()
 
 float LowreyAudioProcessorEditor::fitScale() const
 {
-    return baseW > 0 ? yup::jmin (getWidth() / (float) baseW, getHeight() / (float) baseH) : 1.0f;
+    const float fit = baseW > 0 ? yup::jmin (getWidth() / (float) baseW, getHeight() / (float) baseH) : 1.0f;
+    // a held scale (browser, a section switched): the same size as before, smaller only if it no longer fits
+    return heldScale > 0.0f && getSize() == heldSize ? yup::jmin (heldScale, fit) : fit;
 }
 
 // Places the console: whole and centred at zoom 1; zoomed in, it covers the window and stays
@@ -2465,8 +2468,11 @@ void LowreyAudioProcessorEditor::applyView()
     {
         return content <= window ? (window - content) * 0.5f : yup::jlimit (window - content, 0.0f, origin);
     };
+    const bool held = heldScale > 0.0f && getSize() == heldSize;
+    const float top = yup::jlimit (0.0f, yup::jmax (0.0f, getHeight() - (float) baseH * viewScale), heldTop);
     viewOrigin = { place (viewOrigin.getX(), getWidth(), (float) baseW * viewScale),
-                   place (viewOrigin.getY(), getHeight(), (float) baseH * viewScale) };
+                   held && viewZoom <= 1.0f && (float) baseH * viewScale <= getHeight() ? top   // its top stays: nothing above moves
+                                                                                        : place (viewOrigin.getY(), getHeight(), (float) baseH * viewScale) };
     surface.setTransform (yup::AffineTransform::scaling (viewScale).translated (viewOrigin.getX(), viewOrigin.getY()));
 }
 
@@ -4380,7 +4386,13 @@ void LowreyAudioProcessorEditor::timerCallback()
     {
         const float s = fitScale();
         layout();   // the textures already cover the tallest console (texH): no new ones
+#if YUP_EMSCRIPTEN
+        if (heldScale <= 0.0f) heldTop = viewOrigin.getY();
+        heldScale = s;
+        heldSize = getSize();
+#else
         setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
+#endif
         resized();
         background.repaint();
         repaint();

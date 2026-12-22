@@ -379,7 +379,13 @@ private:
 
     LowreyAudioProcessor& proc;
     int baseW = 0, baseH = 0;
-    int texH = 0;   // the textures' height: the tallest the console gets (every plate shown), cropped to baseH
+    int texH = 0;
+    // In the browser the page decides the canvas size and stretches it to fill the page (owner, 2026-12-22:
+    // "desativando o symphonizer, o resto estica"): a section switched there keeps the console's scale and
+    // its top, and the window its size, until the page is resized
+    float heldScale = 0.0f;
+    yup::Size<float> heldSize;
+    float heldTop = 0.0f;   // the textures' height: the tallest the console gets (every plate shown), cropped to baseH
     Surface surface;
     Background background { *this };
     Display display { *this };
