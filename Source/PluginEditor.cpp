@@ -1549,63 +1549,51 @@ void Fader::paintLever (yup::Graphics& g)
     g.setStrokeWidth (0.8f);
     g.strokeLine (slot.getX() + 1.5f, slot.getBottom() + 0.4f, slot.getRight() - 1.5f, slot.getBottom() + 0.4f);
 
-    // the handle: a duck-bill cap seen from the front (owner, 2026-12-22, Freeman photo + a cap
-    // diagram): a broad flat foot on the slot, the sides sweeping in, hollow, up to a narrow crest
-    // with a light insert down its middle. The light comes from the upper left.
+    // the handle: a duck-bill cap, seen as the panel is seen, straight on (owner, 2026-12-22, Freeman
+    // photo + a cap diagram). The cap points at the player, so what shows is its plan: the broad foot
+    // round the outside, the hollow sides rising from it, and the narrow crest across the slot with a
+    // light insert down it. Light from the upper left: the left side lit, the right one shading as it
+    // steepens towards the crest.
     const float cx = travel.getStart() + travel.getLength() * lastDrawn;
-    const float hw = kLeverCapHalf - 1.0f, top = 3.0f;
-    const float y0 = kLeverTitleH + 1.0f, yB = (float) b.getHeight() - 1.0f, yFoot = yB - 3.2f;
-    // (yup's quadTo takes the end point first, then the control point)
-    yup::Path cap;
-    cap.moveTo (cx - top, y0);
-    cap.lineTo (cx + top, y0);
-    cap.quadTo (cx + hw, yFoot, cx + top + 0.4f, yFoot - 0.6f);
-    cap.lineTo (cx + hw, yB - 0.8f);
-    cap.quadTo (cx + hw - 0.8f, yB, cx + hw, yB);
-    cap.lineTo (cx - hw + 0.8f, yB);
-    cap.quadTo (cx - hw, yB - 0.8f, cx - hw, yB);
-    cap.lineTo (cx - hw, yFoot);
-    cap.quadTo (cx - top, y0, cx - top - 0.4f, yFoot - 0.6f);
-    cap.close();
+    const float hw = 7.0f, crest = 1.6f, rim = 1.4f;
+    const R foot (cx - hw, kLeverTitleH + 1.5f, 2.0f * hw, (float) b.getHeight() - kLeverTitleH - 2.5f);
 
-    skin::softShadow (g, cap, 2.6f, 3.0f, 3.0f, 0.8f);
+    yup::Path outline;
+    outline.addRoundedRectangle (foot, 2.0f);
+    skin::softShadow (g, outline, 2.0f, 2.6f, 2.6f, 0.8f);
 
-    // satin cast metal: the hollow sides darken as they sweep in, the foot catches the light
+    // the foot's flat top round the outside
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xffd9d7d1), foot.getY(), yup::Color (0xff8e8c87), foot.getBottom()));
+    g.fillRoundedRect (foot, 2.0f);
+    const R body = foot.reduced (rim, rim);
+    // the left side: facing the light, brightening as it rises to the crest
+    const R left (body.getX(), body.getY(), cx - crest - body.getX(), body.getHeight());
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xffcfcdc7), 0.0f, y0, 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xff8f8d88), 0.0f, yFoot - 3.0f, 0.7f),
-        yup::ColorGradient::ColorStop (yup::Color (0xff5e5c58), 0.0f, yFoot, 1.0f) }));
-    g.fillPath (cap);
-    {
-        auto saved = g.saveState();
-        g.setClipPath (cap);
-        // the right half in shade
-        g.setFillColor (yup::Colors::black.withAlpha (0.28f));
-        g.fillRect (R (cx + top * 0.2f, y0, hw, yFoot - y0));
-        // a sheen along the left hollow side
-        g.setStrokeColor (yup::Colors::white.withAlpha (0.45f));
-        g.setStrokeWidth (0.8f);
-        yup::Path rim;
-        rim.moveTo (cx - top + 0.5f, y0 + 1.0f);
-        rim.quadTo (cx - hw + 0.8f, yFoot - 0.3f, cx - top - 0.2f, yFoot - 1.2f);
-        g.strokePath (rim);
-        // the foot: a flat band, lit along its top edge
-        g.setFillColorGradient (skin::vgrad (yup::Color (0xffe6e5e0), yFoot, yup::Color (0xff76746f), yB));
-        g.fillRect (R (cx - hw, yFoot, 2.0f * hw, yB - yFoot));
-        g.setFillColor (yup::Colors::black.withAlpha (0.18f));
-        g.fillRect (R (cx, yFoot, hw, yB - yFoot));
-        // the light insert down the crest, fading towards the foot
-        g.setFillColorGradient (skin::vgrad (yup::Color (0xfff7f6f2), y0, yup::Color (0x00f7f6f2), yFoot - 2.0f));
-        g.fillRect (R (cx - 1.0f, y0, 2.0f, yFoot - y0 - 2.0f));
-        g.setFillColor (yup::Colors::black.withAlpha (0.4f));
-        g.fillRect (R (cx + 1.0f, y0, 0.5f, yFoot - y0 - 4.0f));
-        // the crest's flat top
-        g.setFillColor (yup::Colors::white.withAlpha (0.8f));
-        g.fillRect (R (cx - top, y0, 2.0f * top, 0.7f));
-    }
+        yup::ColorGradient::ColorStop (yup::Color (0xffb9b7b1), left.getX(), 0.0f, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffeceae5), left.getRight(), 0.0f, 1.0f) }));
+    g.fillRect (left);
+    // the right side: lit where it is nearly flat at the foot, in shade where it steepens
+    const R right (cx + crest, body.getY(), body.getRight() - cx - crest, body.getHeight());
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Color (0xff3e3d3a), right.getX(), 0.0f, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff9a9893), right.getRight(), 0.0f, 1.0f) }));
+    g.fillRect (right);
+    // top and bottom ends of the sides a touch darker (they turn away), the crest standing proud
+    g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.0f), body.getCenterY(), yup::Colors::black.withAlpha (0.28f), body.getBottom()));
+    g.fillRect (body);
+    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.25f), body.getY(), yup::Colors::white.withAlpha (0.0f), body.getY() + 4.0f));
+    g.fillRect (body);
+    // the crest with its light insert
+    const R cr (cx - crest, foot.getY() + 0.5f, 2.0f * crest, foot.getHeight() - 1.0f);
+    g.setFillColor (yup::Color (0xff6f6d69));
+    g.fillRect (cr);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xfffbfaf6), cr.getY(), yup::Color (0xffcfcdc7), cr.getBottom()));
+    g.fillRect (cr.reduced (0.6f, 0.4f));
+    g.setFillColor (yup::Colors::black.withAlpha (0.5f));
+    g.fillRect (R (cr.getRight(), cr.getY(), 0.6f, cr.getHeight()));
     g.setStrokeColor (yup::Colors::black.withAlpha (0.75f));
     g.setStrokeWidth (0.55f);
-    g.strokePath (cap);
+    g.strokePath (outline);
 }
 
 // ===================================================================================== Editor
