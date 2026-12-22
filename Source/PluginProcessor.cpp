@@ -989,7 +989,8 @@ void LowreyAudioProcessor::migrateLegacyStrings()
 
 // The GAK25H Brass Symphonizer, its Wow Wow and the D575 Solo Symphonizer gave their place to the synthesizer
 // on 2026-12-22 (owner). A preset or project that holds them gets the synthesizer set as near that sound as
-// its faders go (an ESTIMATE, by ear and from the voicing nets' corners in BrassSymphonizer.h's notes), and the
+// its faders go (an ESTIMATE, by ear and from the GAK voicing nets' corners: Flugel ~530 Hz peak, Cornet ~1.6 kHz, Krumet
+// flat, Post 3.4 kHz), and the
 // old controls are cleared, so this happens once.
 void LowreyAudioProcessor::migrateLegacyBrass()
 {
