@@ -178,6 +178,7 @@ public:
     bool lastDisabled = false;                    // as painted last
     std::function<yup::String()> title;           // Lever: the name printed above it
     std::function<yup::String (bool)> endLabel;   // Lever: the words at the low (false) and high (true) ends
+    yup::Color led { 0 };                        // Mini: the cap's LED colour (owner, 2026-12-22), by its group
     float textScale = 1.0f;                       // Lever: lettering size (the Symphonizer plate's are larger)
     bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last
@@ -456,6 +457,9 @@ private:
     // the Symphonizer synthesizer's strip (owner, 2026-12-22): its faders and four small switches
     Fader synthFaders[lowrey::kNumSynthFaders];
     ModelSwitch synthWaveSw, synthFilterSw, synthModeSw, synthManualSw, synthCancelSw;
+    // lit buttons on the strip (owner, 2026-12-22): the wave (Square, Saw, Pulse) and the Ensemble send
+    Piston synthWaveLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Piston synthEnsLamp { "", Piston::Black };
     yup::Rectangle<float> synthBand;
     float synthGroupX[8] {};   // where each of the seven groups starts, and the strip's end
     int stringFace = -1;                        // the strings' face laid out: 0 Freeman, 1 Symphonic Strings
