@@ -233,7 +233,7 @@ TabButton::Pose TabButton::poseFor (int mode) const
         // on: the tablet pivots about its middle (owner's Lincolnwood photo, 2026-12-21): seen from
         // the player it stays in place, its upper end coming out (wider, as far as the gap to the
         // next tab allows) while the lower end goes in (narrower, shorter, in shade)
-        case 2:  p.insetTop = -1.0f; p.insetBottom = w * 0.06f; p.liftBottom = h * 0.12f; p.shadeBottom = 0.75f; p.shadeBottomFrom = 0.35f;
+        case 2:  p.insetTop = -1.0f; p.insetBottom = w * 0.06f; p.liftBottom = h * 0.12f; p.shadeBottom = 0.85f; p.shadeBottomFrom = 0.32f;
                  p.bandCentre = 0.10f; p.bandH = 0.24f; p.bandAlpha = 0.20f; p.bandAdd = 0.05f; p.glint = 0.3f; p.topEdge = 1.3f;
                  p.shadowLift = 0.0f; break;
         case 1:  p.insetBottom = w * 0.10f; p.liftBottom = h * 0.09f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.50f;
@@ -376,6 +376,11 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
             const float from = face.getY() + face.getHeight() * p.shadeBottomFrom;
             g.setFillColorGradient (skin::vgrad (shade.withAlpha (0.0f), from, shade.withAlpha (p.shadeBottom), face.getBottom()));
             g.fillRect (skin::edges (face.getX(), from, face.getRight(), face.getBottom()));
+            // and its very tip darker still (owner, 2026-12-22)
+            const float tipFrom = face.getY() + face.getHeight() * 0.62f;
+            g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.0f), tipFrom,
+                                                 yup::Colors::black.withAlpha (0.30f * p.shadeBottom), face.getBottom()));
+            g.fillRect (skin::edges (face.getX(), tipFrom, face.getRight(), face.getBottom()));
         }
         if (p.shadeTop > 0.001f)
         {
