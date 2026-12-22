@@ -75,7 +75,8 @@ zener that sets the top of the ramp are estimates. With the rocker on Mute, the 
 ## New: Multi-Channel Chorus
 
 - **A Chorus Off / On rocker** next to AOC, from the Lowrey GAK25H: two lamp-driven phasers on the
-  manuals, swinging at random against each other as from the GAK's two speakers. Stronger with the
+  manuals, swinging against each other as from the GAK's two speakers, in the uneven rhythm of its oscillator
+  (a multivibrator whose halves two unijunction oscillators stretch and cut short). Stronger with the
   Leslie on Fast. Off, nothing changes. A **CHORUS SPEED** lever (an addition: the GAK has none) at the
   right end of the brass plate sets its pace; the middle is the GAK's own.
 - **In stereo** outside the built-in Leslie (Leslie at External or Line): each phaser on its own

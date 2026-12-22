@@ -22,14 +22,16 @@ namespace lowrey
 //    voltage through .82 MFD and light their lamps in opposite directions (one brighter as the other
 //    dims), each with its own idle trimmer (VR9, VR10). The two speakers then sound the organ with a
 //    different, moving phase, and the room adds them: moving notches, a slight pitch wander.
-//  - The control voltage: multivibrator Q75 / Q80, .15 MFD crossed, each base fed from +20 V through
-//    150K + 2.7M (half period 0.69 x 2.85M x .15 = 0.30 s), interrupted by two unijunction oscillators,
-//    Q76 (150K into 8 MFD, about 1.1 s) forcing Q80 off through Q79, and Q78 (150K into 4 MFD, about
-//    0.55 s) forcing Q75 off through Q77: three periods that never line up, so the swing is irregular
-//    on purpose. Q80's collector goes through three 22K / 4 MFD sections (88 ms each) and 47K / 4 MFD
+//  - The control voltage: multivibrator Q75 / Q80 (Darlingtons, 3.3K collectors, .15 MFD crossed).
+//    Checked against the drawing again (2026-12-21): each base recovers through 2.7M not from +20 V
+//    but from the timing capacitor of a unijunction oscillator (150K from +20 V), Q75's from Q76's
+//    8 MFD (about 1.1 s), Q80's from Q78's 4 MFD (about 0.55 s). So a half period is short while that
+//    capacitor is high and long, or held, while it is low; and each unijunction's pulse also forces the
+//    other side off (Q76 through Q79 turns Q80 off, Q78 through Q77 turns Q75 off). Halves of about
+//    0.03 to 0.5 s in a pattern that drifts, not the even 0.3 s square of the first version. Q80's collector goes through three 22K / 4 MFD sections (88 ms each) and 47K / 4 MFD
 //    to the drivers; the Leslie Trem tabswitch shorts the 47K, so with the Leslie fast the swing is
 //    stronger.
-// Not printed, so estimated: the unijunctions' ratio (0.6), the photocells' range (4.7K .. 220K: corners
+// Not printed, so estimated: the unijunctions' ratio (0.6) and valley (2 V), the photocells' range (4.7K .. 220K: corners
 // 4.1 kHz .. 88 Hz), their times (lighter 10 ms, darker 150 ms), the lamps' (40 ms), the coupling (0.3 s)
 // and the lamps' idle point and swing.
 class MultiChannelChorus
@@ -45,7 +47,7 @@ public:
 
     void reset() noexcept
     {
-        tHalf = 0.0; tUjt1 = 0.0; tUjt2 = 0.0; q80On = false;
+        vUjt1 = kValley; vUjt2 = kValley + 5.0; vBase = kVon - kSwingV; q80On = false;
         for (auto& v : ladder) v = 0.0;
         couple = 0.0;
         for (int c = 0; c < 2; ++c) { lamp[c] = cell[c] = kIdle; }
@@ -73,11 +75,14 @@ public:
         mix += ((on ? 1.0f : 0.0f) - mix) * (float) cMix;
         if (! on && mix < 1.0e-5f) { mix = 0.0f; return; }
 
-        const double dt = rate / sr;
-        tHalf += dt; tUjt1 += dt; tUjt2 += dt;
-        if (tHalf >= kHalf) { q80On = ! q80On; tHalf = 0.0; }
-        if (tUjt1 >= kUjt1) { tUjt1 = 0.0; if (q80On) { q80On = false; tHalf = 0.0; } }   // Q79 pulls Q80's base down
-        if (tUjt2 >= kUjt2) { tUjt2 = 0.0; if (! q80On) { q80On = true; tHalf = 0.0; } }  // Q77 pulls Q75's base down
+        // the unijunctions' capacitors charge from +20 V through 150K and fire at their peak point
+        vUjt1 += (20.0 - vUjt1) * cUjt1;
+        vUjt2 += (20.0 - vUjt2) * cUjt2;
+        // the side that is off recovers its base through 2.7M from its unijunction's capacitor
+        vBase += ((q80On ? vUjt1 : vUjt2) - vBase) * cBase;
+        if (vBase >= kVon) { q80On = ! q80On; vBase = kVon - kSwingV; }
+        if (vUjt1 >= kPeak) { vUjt1 = kValley; if (q80On) { q80On = false; vBase = kVon - kSwingV; } }   // Q79 pulls Q80's base down
+        if (vUjt2 >= kPeak) { vUjt2 = kValley; if (! q80On) { q80On = true; vBase = kVon - kSwingV; } }  // Q77 pulls Q75's base down
         double v = q80On ? 0.0 : 1.0;   // Q80's collector, scaled 0..1 (0.2 .. 20 V)
         for (auto& l : ladder) { l += (v - l) * cLadder; v = l; }
         if (! fast) { last += (v - last) * cLast; v = last; }
@@ -153,6 +158,9 @@ private:
     double coef (double tau) const noexcept { return timeCoef (tau, sr); }
     void setRateCoefs() noexcept
     {
+        cUjt1   = coef (150.0e3 * 8.0e-6 / rate);
+        cUjt2   = coef (150.0e3 * 4.0e-6 / rate);
+        cBase   = coef (2.7e6 * 0.15e-6 / rate);
         cLadder = coef (0.088 / rate);
         cLast   = coef (0.188 / rate);
         cCouple = coef (0.3 / rate);
@@ -162,19 +170,19 @@ private:
         cCellOff = coef (0.150 / rate);
     }
 
-    static constexpr double kHalf = 0.69 * 2.85e6 * 0.15e-6;           // multivibrator half period
-    static constexpr double kUjt1 = 150.0e3 * 8.0e-6 * 0.916;           // Q76: ln (1 / (1 - 0.6))
-    static constexpr double kUjt2 = 150.0e3 * 4.0e-6 * 0.916;           // Q78
+    // unijunctions: peak 0.6 x 20 V + 0.6, valley 2 V (estimates); multivibrator: a Darlington plus
+    // its emitter diode turns on at 1.8 V, and a collector swings about 18.6 V
+    static constexpr double kPeak = 0.6 * 20.0 + 0.6, kValley = 2.0, kVon = 1.8, kSwingV = 18.6;
     static constexpr double kRLight = 4.7e3, kRDark = 220.0e3, kC = 0.0082e-6;
     double depth = 1.0;
-    static constexpr double kIdle = 0.5, kSwing = 1.4;
+    static constexpr double kIdle = 0.5, kSwing = 0.9;
     // the two speakers as the listener hears them: never equal in a room (distance, the rotor, the
     // reflections), so the notches between them stay shallow (estimate: the Leslie 4.4 dB down)
     static constexpr double kSpeaker[2] { 0.6, 1.0 };
 
     double sr = 48000.0, rate = 1.0;
-    double cLadder = 0, cLast = 0, cCouple = 0, cLamp = 0, cCellOn = 0, cCellOff = 0, cMix = 0;
-    double tHalf = 0, tUjt1 = 0, tUjt2 = 0;
+    double cUjt1 = 0, cUjt2 = 0, cBase = 0, cLadder = 0, cLast = 0, cCouple = 0, cLamp = 0, cCellOn = 0, cCellOff = 0, cMix = 0;
+    double vUjt1 = kValley, vUjt2 = kValley, vBase = 0;
     bool q80On = false, on = false, fast = false;
     double ladder[3] {}, last = 0, couple = 0;
     double lamp[2] { kIdle, kIdle }, cell[2] { kIdle, kIdle }, apCoef[2] { 0, 0 };
