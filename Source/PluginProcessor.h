@@ -237,7 +237,7 @@ private:
                             *strVoices[3] {}, *strChorus {}, *strCancel {}, *strSustain {}, *strAnim {}, *strVolume {},
                             *strBalance {}, *strBass {}, *strTreble {},
                             *wowOn {}, *wowFull {}, *wowHigh {}, *wowAttack {}, *wowDecay {}, *ensemble {},
-                            *symphModel {}, *orchPreset {}, *orchOctave {}, *orchToLower {}, *h25Strings[5] {};
+                            *symphOn {}, *symphModel {}, *orchPreset {}, *orchOctave {}, *orchToLower {}, *h25Strings[5] {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }

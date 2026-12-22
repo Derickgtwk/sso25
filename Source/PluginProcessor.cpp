@@ -219,6 +219,7 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamOrchToLower, "Orchestral to Lower (H25-4)", { "Off", "On" }, 0), "Brass Symphonizer");
     for (int i = 0; i < 5; ++i)
         add (choice (kParamH25StringIds[i], yup::String ("Symphonic Strings ") + kH25StringNames[i] + " (H25-4)", { "Off", "On" }, 0), "String Symphonizer");
+    add (choice (kParamSymphOn, "Symphonizers", { "Off", "On" }, 1), "Brass Symphonizer");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -296,6 +297,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.symphModel = P (kParamSymphModel);   ap.orchPreset = P (kParamOrchPreset);
     ap.orchOctave = P (kParamOrchOctave);   ap.orchToLower = P (kParamOrchToLower);
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
+    ap.symphOn = P (kParamSymphOn);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -403,6 +405,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusFast = (int) std::lround (val (ap.leslieTrem)) == kLeslieFast;
     s.chorusStereo = leslieMode() != kLeslieInternal;
     s.ensembleMode = yup::jlimit (0, 2, (int) std::lround (val (ap.ensemble)));
+    s.symphOn = on (ap.symphOn);
     s.symphModel = yup::jlimit (0, 1, (int) std::lround (val (ap.symphModel)));
     s.orchPreset = yup::jlimit (0, 16, (int) std::lround (val (ap.orchPreset)));
     s.orchOctave = yup::jlimit (0, 2, (int) std::lround (val (ap.orchOctave)));

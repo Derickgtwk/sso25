@@ -143,6 +143,7 @@ struct Settings
     // Lowrey H25-4's (SymphonizersH25.h): its Orchestral Symphonizer (preset 0 off, 1..16; octave 0 8',
     // 1 16', 2 both; to the lower manual) and Symphonic Strings (bits: 0 Cello 16', 1 Viola 8', 2 Violina
     // 4' upper, 3 Viola 8', 4 Violina 4' lower). The volume, sustain, balance and Cancel controls are shared.
+    bool symphOn = true;   // the whole Symphonizer section (off: none of it plays)
     int symphModel = 0;
     int orchPreset = 0, orchOctave = 0;
     bool orchToLower = false;

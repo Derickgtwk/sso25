@@ -1811,6 +1811,15 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     splitButton.onHover   = hoverFor (splitButton, "Keyboard split: opens a page on the display to switch the one-channel "
                                                    "split on or off and choose where the Swell starts. Press again to go back.");
     surface.addAndMakeVisible (splitButton);
+    // the Symphonizer section on/off (owner, 2026-12-22): off, its plate leaves the panel and the window
+    // gets shorter; on, it comes back
+    symphButton.isLatched = [this] { return symphShown(); };
+    symphButton.onPress   = [this] { proc.setPlain (kParamSymphOn, symphShown() ? 0.0f : 1.0f); symphButton.repaint(); timerCallback(); };
+    symphButton.onMenu    = [this] { showParamMenu (kParamSymphOn, symphButton); };
+    symphButton.onHover   = hoverFor (symphButton, "Symphonizers on/off: off, the Brass and String Symphonizer plate leaves the panel "
+                                                   "(the window gets shorter) and none of it plays. The Golden Harp and chorus speed "
+                                                   "levers live on that plate too. Right-click: MIDI Learn.");
+    surface.addAndMakeVisible (symphButton);
 
     // Brass Symphonizer plate (GAK25H panel): Cancel Upper, the four presets, Cancel Preset. A preset
     // pressed alone replaces the lit ones (the latching cancel trigger, Q134/Q135); presets pressed
@@ -2306,6 +2315,7 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     if (syncButton.getBounds().contains (p)) return ptr (kParamRepeatSync);
     if (glideButton.getBounds().contains (p)) return ptr (kParamGlide);
     if (harpButton.getBounds().contains (p)) return ptr (kParamHarp);
+    if (symphButton.getBounds().contains (p)) return ptr (kParamSymphOn);
     if (modelSwitch.getBounds().contains (p)) return ptr (kParamSymphModel);
     if (h25Model())
     {
@@ -3122,7 +3132,10 @@ void LowreyAudioProcessorEditor::layout()
     const float rowH = silkH + silkGap + footH + 3 + railPadTop + stopH + railPadBottom;
     const float lowerRowH = silkH + silkGap + footH + 3 + railPadTop + rockH + railPadBottom;
     const float panelW = inner + 2 * panelPadX;
-    const float upperH = stripH + plateH + panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
+    // the Symphonizer plate leaves the panel when the section is off (owner, 2026-12-22)
+    const bool plateShown = symphShown();
+    const float pH = plateShown ? plateH : 0.0f;
+    const float upperH = stripH + pH + panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
     const float lowerH = panelPadTop + lowerRowH + panelPadBottom;
 
     baseW = (int) (panelW + 2 * frameX);
@@ -3161,7 +3174,8 @@ void LowreyAudioProcessorEditor::layout()
     };
 
     const float left = panelUpper.getX() + panelPadX;
-    brassPlate = { left, brandArea.getBottom(), inner, plateH };
+    brassPlate = { left, brandArea.getBottom(), inner, pH };
+    shownPlate = plateShown ? 1 : 0;
     {
         // the GAK panel (owner's photos): an aluminium frame with the plate's name top left; Golden Harp
         // Speed, Tremolo Speed and Tremolo Intensity on one black field with white lettering, the six lit
@@ -3225,6 +3239,7 @@ void LowreyAudioProcessorEditor::layout()
         // the model switch on the title line, after the plate's name
         modelSwitch.setBounds ({ stringBand.getX() + 272.0f, brassPlate.getY() + 4.0f, 132.0f, 13.0f });
         applyPlateFace();
+        if (! plateShown) hidePlate();
     }
     float y = brassPlate.getBottom() + panelPadTop;
     place (swell, { left, y, inner, rowH }, false, false);
@@ -3297,6 +3312,7 @@ void LowreyAudioProcessorEditor::layout()
         glideButton.setBounds ({ bar.getX() + 48.0f + 8.0f, btnY, 56.0f, btnH });
         harpButton.setBounds ({ bar.getX() + 48.0f + 8.0f + 56.0f + 8.0f, btnY, 52.0f, btnH });
         splitButton.setBounds ({ harpButton.getRight() + 8.0f, btnY, 54.0f, btnH });
+        symphButton.setBounds ({ splitButton.getRight() + 8.0f, btnY, 62.0f, btnH });
     }
 }
 
@@ -3334,6 +3350,20 @@ static void paintBrushedMetal (yup::Graphics& g, R r, uint32_t seed)
 }
 
 bool LowreyAudioProcessorEditor::h25Model() const { return proc.getPlain (kParamSymphModel) >= 0.5f; }
+bool LowreyAudioProcessorEditor::symphShown() const { return proc.getPlain (kParamSymphOn) >= 0.5f; }
+
+// the section off: every control of the plate leaves the panel (applyPlateFace has shown its face)
+void LowreyAudioProcessorEditor::hidePlate()
+{
+    for (auto& b : brassLamps) b.setVisible (false);
+    for (auto& b : strLamps) b.setVisible (false);
+    for (auto& b : orchLamps) b.setVisible (false);
+    for (auto* c : std::initializer_list<yup::Component*> { &brassGlow, &strGlow, &orchGlow, &modelSwitch, &harpSpeedFader, &tremSpeedFader,
+                                                            &tremDepthFader, &brassVolumeFader, &wowAttackFader, &wowDecayFader, &chorusSpeedFader,
+                                                            &strSustainFader, &strVolumeFader, &strBalanceFader, &strBassFader, &strTrebleFader,
+                                                            &strAnimFader })
+        c->setVisible (false);
+}
 
 // The plate's two faces (owner, 2026-12-22): the GAK25H's (as before) or the H25-4's, whose twenty lamps
 // take the place of the GAK's tremolo levers, its six buttons and the Wow Attack lever (the Brass Volume
@@ -3343,6 +3373,10 @@ void LowreyAudioProcessorEditor::applyPlateFace()
     const bool h = h25Model();
     plateFace = h ? 1 : 0;
     for (auto& b : brassLamps) b.setVisible (! h);
+    for (auto& b : strLamps) b.setVisible (true);
+    for (auto* c : std::initializer_list<yup::Component*> { &strGlow, &modelSwitch, &harpSpeedFader, &brassVolumeFader, &chorusSpeedFader,
+                                                            &strSustainFader, &strVolumeFader, &strBalanceFader })
+        c->setVisible (true);
     brassGlow.setVisible (! h);
     for (auto* f : { &tremSpeedFader, &tremDepthFader, &wowAttackFader, &wowDecayFader, &strBassFader, &strTrebleFader, &strAnimFader })
         f->setVisible (! h);
@@ -3780,9 +3814,23 @@ void LowreyAudioProcessorEditor::timerCallback()
             || (f->title && f->title() != f->lastTitle))
             f->repaint();
     if (syncButton.isLatched() != syncButton.lastLatched) syncButton.repaint();
+    if (symphButton.isLatched() != symphButton.lastLatched) symphButton.repaint();
     for (auto& b : brassLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); brassGlow.repaint(); }
     for (auto& b : strLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); strGlow.repaint(); }
     for (auto& b : orchLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); orchGlow.repaint(); }
+    // the Symphonizer section on/off: the plate leaves or joins the panel and the window follows
+    if ((symphShown() ? 1 : 0) != shownPlate && shownPlate >= 0)
+    {
+        const float s = fitScale();
+        layout();
+        skin::Textures::get().release();
+        skin::Textures::get().acquire (baseW, baseH);
+        texturesShown = false;   // the old wood and metal, stretched, until the new size's arrive
+        setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
+        resized();
+        background.repaint();
+        repaint();
+    }
     // the Symphonizer model: the plate changes its face
     if ((h25Model() ? 1 : 0) != plateFace && plateFace >= 0)
     {
@@ -3864,7 +3912,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
         g.setFillColor (sc::silk);
         skin::text (g, "TEMPO", skin::sans (8.4f), syncLabel, yup::Justification::centerTop, 0.3f, 1.0f);
     }
-    paintBrassPlate (g);
+    if (shownPlate == 1) paintBrassPlate (g);
     skin::drawKeySlip (g, keySlipArea, "derickgtwk");
 
     for (auto* s : { &swell, &effects, &great, &vibGlide, &controls })

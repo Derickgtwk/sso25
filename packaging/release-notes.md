@@ -109,6 +109,13 @@ zener that sets the top of the ramp are estimates. With the rocker on Mute, the 
   for a slow, wide swing. The delays' stage count and the swing's depth are not printed in the manual
   and were estimated (4.4 to 8 ms). With the rocker on Off the sound is exactly as before.
 
+## New: Symphonizers on/off
+
+A **SYMPH** button on the top strip switches the whole Symphonizer section on or off. Off, its plate
+leaves the panel and the window gets shorter, and none of it plays (the organ sounds exactly as without
+it). The Golden Harp speed and chorus speed levers live on that plate too, so they leave with it and
+keep their settings.
+
 ## New: H25-4 Symphonizers (model selector)
 
 A new **Symphonizer Model** parameter chooses between the set the plugin already had (the GAK25H Brass

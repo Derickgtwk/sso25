@@ -236,6 +236,9 @@ inline constexpr const char* kParamEnsemble = "ensemble";
 // the Symphonizer model (owner, 2026-12-22): the GAK25H Brass + Freeman strings, or the Lowrey H25-4's
 // Orchestral Symphonizer and Symphonic Strings (dsp/SymphonizersH25.h)
 inline constexpr const char* kParamSymphModel = "symph_model";
+// the whole Symphonizer section on or off (owner, 2026-12-22): off, its plate leaves the panel (the
+// window gets shorter) and none of it plays
+inline constexpr const char* kParamSymphOn = "symph_on";
 inline constexpr const char* kParamOrchPreset = "orch_preset";
 inline constexpr const char* kParamOrchOctave = "orch_octave";
 inline constexpr const char* kParamOrchToLower = "orch_to_lower";

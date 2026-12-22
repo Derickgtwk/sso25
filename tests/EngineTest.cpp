@@ -611,6 +611,16 @@ int main (int argc, char** argv)
         run (g, m1, s1, w1);
         same = true; for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
         CHECK (same, "H25-4 model chosen: a lit GAK brass preset stays silent");
+        // the whole section off: every Symphonizer voice and cancel lit, the organ exactly as alone
+        for (int model = 0; model < 2; ++model)
+        {
+            Settings x = base; x.symphOn = false; x.symphModel = model; x.brassVoices = 15; x.stringVoices = 7; x.wowMode = 1;
+            x.orchPreset = 1; x.h25Strings = 31; x.brassCancelUpper = true; x.stringCancelLower = true;
+            run (x, m1, s1, w1);
+            same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+            CHECK (same && w1 == 0, model == 0 ? "Symphonizers off (GAK25H set): everything lit, the organ bit-identical"
+                                               : "Symphonizers off (H25-4 set): everything lit, the organ bit-identical");
+        }
         // every preset sounds, the brass ones from the chorus speakers only
         int quiet = 0, wrongPlace = 0, bad = 0;
         for (int p = 1; p <= 16; ++p)

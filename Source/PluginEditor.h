@@ -403,6 +403,7 @@ private:
     Piston glideButton  { "GLIDE", Piston::Black };
     Piston harpButton   { "HARP", Piston::Bordo };
     Piston splitButton  { "SPLIT", Piston::Black };
+    Piston symphButton  { "SYMPH", Piston::Black };
     // Brass Symphonizer plate (GAK25H): Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn, Cancel Preset
     Piston brassLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
                            { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
@@ -427,7 +428,10 @@ private:
     Painter orchGlow;
     ModelSwitch modelSwitch;
     int plateFace = -1;                         // the face laid out: 0 GAK25H, 1 H25-4
-    bool h25Model() const;                      // the Symphonizer model parameter
+    bool h25Model() const;
+    bool symphShown() const;
+    void hidePlate();
+    int shownPlate = -1;                      // the Symphonizer model parameter
     void applyPlateFace();                      // shows the chosen face's controls, places the H25-4's
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
