@@ -60,16 +60,17 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
 
 ## New: Wow Wow
 
-The Lowrey GAK25H's Wow Wow, from the same board as its Brass Symphonizer: a filter on the brass that
-opens with the first key you play and closes again, once per phrase (play detached to start it on every
-note). It sounds even with no brass preset lit.
+The Lowrey GAK25H's Wow Wow, from the same board as its Brass Symphonizer: a band-pass on the brass
+that opens with the first key you play, stays open while you hold the phrase and closes after you let
+go, once per phrase (play detached to start it on every note). It sounds even with no brass preset lit.
 
 - **Wow Wow** rocker in the Controls: Mute, On, or Full (a sharper, louder sweep, and no brass tremolo).
 - **Wow Wow Range** rocker: Low, or High (sweeps higher, brighter).
 - **Wow Attack** and **Wow Decay** levers on the brass plate; Brass Volume sets it too.
 
-From the GAK's Schematic 11 (a twin-T selective amplifier swept by a lamp-lit photocell). The photocell's
-values are estimates. With the rocker on Mute, the sound is exactly as before.
+From the GAK's Schematic 11: the response is a nodal analysis of its twin-T and pre-amp, swept by an
+LED-lit photocell, and the keying follows its ramp, hold and decay. The photocell's values and the
+zener that sets the top of the ramp are estimates. With the rocker on Mute, the sound is exactly as before.
 
 ## New: Multi-Channel Chorus
 

@@ -400,11 +400,13 @@ int main (int argc, char** argv)
                 }
                 return eh / std::max (ea, 1e-12);
             };
-            const double b0 = bright (on, 0.0), b1 = bright (on, 0.6), b2 = bright (on, 1.35);
-            std::printf ("info: Wow Wow brightness (share above 1 kHz): start %.3f, top %.3f, late %.3f\n", b0, b1, b2);
             CHECK (rms (on, 0) > 1e-3, "Wow Wow: sounds with no brass preset lit");
-            CHECK (b1 > 2.0 * b0 && b1 > 2.0 * b2, "Wow Wow: the filter opens, then closes again while the key is held");
             wowRun (2, 1.0f, full);
+            // Schematic 11: the ramp holds at the top (Z9, Reset #2) while a key is down
+            const double b0 = bright (full, 0.0), b1 = bright (full, 0.6), b2 = bright (full, 1.35);
+            std::printf ("info: Wow Wow Full brightness (share above 1 kHz): start %.3f, top %.3f, late %.3f\n", b0, b1, b2);
+            CHECK (b1 > 1.5 * b0, "Wow Wow: the filter opens as the key goes down");
+            CHECK (b2 > 0.8 * b1, "Wow Wow: the filter stays open while the key is held");
             double lo = 1e9, hi = 0;
             for (size_t w = (size_t) (SR * 0.3); w + 480 <= (size_t) (SR * 0.6); w += 480)
             {
