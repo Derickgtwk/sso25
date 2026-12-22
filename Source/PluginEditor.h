@@ -135,7 +135,7 @@ private:
 };
 
 // A small two-way slide switch printed on the Symphonizer plate's title line (owner, 2026-12-22): the
-// Symphonizer model, GAK25H (the GAK25H Brass and the Freeman strings) or H25-4
+// Symphonizer model, GAK25H (the GAK25H Brass and the Freeman strings), H25-4 or D575 (three positions)
 class ModelSwitch : public yup::Component
 {
 public:
@@ -144,7 +144,9 @@ public:
     std::function<void()> onMenu;
     std::function<void (bool)> onHover;
     int lastDrawn = -1;
-    const char* names[2] { "GAK25H", "H25-4" };   // left, right
+    const char* names[3] { "GAK25H", "H25-4", "D575" };   // left to right
+    int count = 2;                                         // positions: 2 or 3
+    float nameX[4] {};                                     // where the three names were printed
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -436,9 +438,21 @@ private:
                            SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
 #undef SSO25_LAMP
     Painter orchGlow;
+    // the plate's D575 face (owner, 2026-12-22): the Orchestral row's 22 lamps (Cancel Upper, 19 presets,
+    // Repeat, Orch. Chorus), and a fourth row for the Solo Symphonizer (9 presets, Double Bass, its levers)
+#define SSO25_LAMP { "", Piston::Black }
+    Piston d575Lamps[22] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP,
+                           SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
+    Piston soloLamps[10] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
+#undef SSO25_LAMP
+    Fader d575SustainFader, d575VibratoFader, soloTuningFader, soloTremSpeedFader, soloTremDepthFader, soloVolumeFader;
+    Painter d575Glow, soloGlow;
+    yup::Rectangle<float> soloBand;
     ModelSwitch modelSwitch;
-    int plateFace = -1;                         // the face laid out: 0 GAK25H, 1 H25-4
-    bool h25Model() const;
+    int plateFace = -1;                         // the face laid out: 0 GAK25H, 1 H25-4, 2 D575
+    int symphModel() const;                     // 0 GAK25H, 1 H25-4, 2 D575
+    bool h25Model() const;                      // H25-4 or D575: the Symphonic Strings' face
+    bool d575Model() const;
     bool symphShown() const;
     void hidePlate();
     int shownPlate = -1;                      // the Symphonizer model parameter

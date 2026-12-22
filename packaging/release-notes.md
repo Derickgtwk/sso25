@@ -150,6 +150,28 @@ Orchestral preset lamps, the octave coupler and To Lower, and the five Symphonic
 The volume, sustain, balance and Cancel controls are shared by both models. With the GAK25H set chosen
 (the default) nothing changes.
 
+## New: D575 Symphonizers (third model)
+
+The Symphonizer plate's model switch now has three positions: **GAK25H**, **H25-4** and **D575**.
+The D575 face follows the Lowrey D575 Cotillion's service manual (Schematics 6 to 12):
+
+- **Orchestral Symphonizer**: 19 presets, one at a time (Hawaiian Guitar, Harpsichord, Piano,
+  Clavecin, Banjo, Xylophone/Bells, Guitar, Mandolin, Harmonic 2 2/3 and 4, Vibes/Marimba,
+  Trombone, Post Horn, Trumpet, Clarinet, Wow, Bassoon, Accordion, French Accordion), eight notes
+  shared out one per key, delayed vibrato, brass tremolo, and a four-pole filter with its own
+  envelope on Wow, Trumpet, Trombone and Guitar. **Repeat** repeats the plucked and struck presets
+  at the organ's Repeat Speed (Xylophone, Mandolin and Vibes alternate), and **Orch. Chorus** also
+  sends them through the Ensemble's speakers.
+- **Solo Symphonizer**: a fourth row on the plate, a one-voice synthesizer on the highest Swell key
+  with 9 presets (Jazz Guitar, Piano, Vibes, Sax, Oboe, Jazz Flute, Clarinet, Trombone, Trumpet),
+  its own tuning, a delayed tremolo, and the reeds' pulse width following the breath.
+- **Double Bass** on the pedals, through the Ensemble.
+- The D575 uses the same Symphonic Strings as the H25-4. The plate (and the window) grow by one row
+  only while the D575 is chosen.
+
+The voicing corners, filter envelopes, percussion decays and levels are estimates where the
+scanned manual gives no value. With the GAK25H or the H25-4 chosen, the sound is exactly as before.
+
 ## New: stereo, the organ's two amplifiers
 
 The Lincolnwood has two amplifiers, Main and Leslie, fed by two separate tone chassis "for the
