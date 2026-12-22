@@ -269,6 +269,55 @@ int main()
 #endif
     }
 
+    // GAK25H keying (owner, 2026-12-22): per-key 40 MFD capacitor and diode gates (Schematic 1)
+    {
+        auto trace = [] (double sr, bool sus, bool lng, bool slow, int keys)
+        {
+            Settings s = flute8(); s.gakKeying = true; s.sustOn = sus; s.sustLong = lng; s.attackSlow = slow;
+            Engine e; e.prepare (sr); e.setSettings (s);
+            const int total = (int) (3.5 * sr);
+            std::vector<float> tr ((size_t) total), out (1);
+            for (int n = 0; n < total; ++n)
+            {
+                if (n == (int) (0.1 * sr)) for (int k = 0; k < keys; ++k) e.noteOn (Engine::kUpper, 30 + 4 * k);
+                if (n == (int) (0.6 * sr)) for (int k = 0; k < keys; ++k) e.noteOff (Engine::kUpper, 30 + 4 * k);
+                e.render (out.data(), 1);
+                tr[(size_t) n] = e.upperKeyLevel (30);
+            }
+            return tr;
+        };
+        for (double sr : { 44100.0, 48000.0, 96000.0 })
+        {
+            const auto off = trace (sr, false, false, false, 1), med = trace (sr, true, false, false, 4), lng = trace (sr, true, true, false, 4);
+            const auto slow1 = trace (sr, false, false, true, 1), slow4 = trace (sr, false, false, true, 4);
+            const float held = off[(size_t) (0.55 * sr)];
+            const double atk = crossing (off, sr, 0.1, 0.9 * held, true), atkS = crossing (slow1, sr, 0.1, 0.9 * held, true);
+            const double atkS4 = crossing (slow4, sr, 0.1, 0.9 * slow4[(size_t) (0.55 * sr)], true);
+            const double rel = crossing (off, sr, 0.6, 0.01 * held, false);
+            const double tMed = crossing (med, sr, 0.6, 0.01 * held, false), tLong = crossing (lng, sr, 0.6, 0.01 * held, false);
+            std::printf ("info: GAK25H keying at %.0f Hz: held %.3f, attack %.1f ms (Slow %.0f ms, chord %.0f ms), release to -40 dB %.0f ms, Medium %.2f s, Long %.2f s\n",
+                         sr, held, atk * 1000, atkS * 1000, atkS4 * 1000, rel * 1000, tMed, tLong);
+            CHECK (held > 0.95f && held < 1.05f, "GAK keying %.0f Hz: a held key passes the full tone (%.3f)", sr, held);
+            CHECK (atk > 0.001 && atk < 0.008, "GAK keying %.0f Hz: attack 50 ohm x 40 MFD, a few ms", sr);
+            CHECK (atkS > 0.025 && atkS < 0.08 && atkS4 > atkS, "GAK keying %.0f Hz: Attack Slow (390 ohm shared) slower, a chord slower than one note", sr);
+            CHECK (rel > 0.06 && rel < 0.2, "GAK keying %.0f Hz: no sustain, released through 820 ohm in about a tenth of a second", sr);
+            CHECK (tMed > 0.5 && tMed < 0.9, "GAK keying %.0f Hz: Sustain Medium near the Festival's 0.65 s", sr);
+            CHECK (tLong > 1.8 && tLong < 2.2, "GAK keying %.0f Hz: Sustain Long about 2 s (owner)", sr);
+            CHECK (maxStep (lng, sr) < 0.05f && maxStep (slow4, sr) < 0.05f, "GAK keying %.0f Hz: no steps", sr);
+        }
+        // every key comes to rest after its tail
+        Settings s = flute8(); s.gakKeying = true; s.sustOn = true; s.sustLong = true;
+        Engine e; e.prepare (48000.0); e.setSettings (s);
+        std::vector<float> out (256);
+        for (int k = 0; k < kNumKeys; ++k) e.noteOn (Engine::kUpper, k);
+        for (int b = 0; b < 40; ++b) e.render (out.data(), 256);
+        for (int k = 0; k < kNumKeys; ++k) e.noteOff (Engine::kUpper, k);
+        for (int b = 0; b < 1500; ++b) e.render (out.data(), 256);   // 8 s
+        int awake = 0;
+        for (int k = 0; k < kNumKeys; ++k) awake += e.gakKeyAwake (k);
+        CHECK (awake == 0 && e.envelopesAwake() == 0, "GAK keying: 8 s after a Long release every key is at rest (%d awake)", awake);
+    }
+
     std::printf ("\n%s (%d failures)\n", failures == 0 ? "ALL ENVELOPE TESTS PASSED" : "ENVELOPE TESTS FAILED", failures);
     return failures == 0 ? 0 : 1;
 }

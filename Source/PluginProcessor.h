@@ -90,6 +90,12 @@ public:
     // The Leslie Internal speaker voicing, saved by name. A preset or project without it gets Jensen
     // legacy (kSpeakerWhenMissing); new instances, Init and the factory presets Jensen ideal.
     static constexpr const char* kPresetSpeaker    = "leslieSpeaker";
+    // The keying (owner, 2026-12-22): 0 = Festival/Lincolnwood (neons, the organ's own), 1 = GAK25H
+    // (diode keying). Saved in presets and projects; one saved without it gets the Festival's.
+    static constexpr const char* kPresetKeying     = "keying";
+    static constexpr const char* keyingName (int v) noexcept { return v == 1 ? "GAK25H" : "Lincolnwood"; }
+    int getKeying() const noexcept { return keying.load(); }
+    void setKeying (int v) noexcept { keying = yup::jlimit (0, 1, v); }
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11 + 7 + 13 + 12 + 1;   // + Lucy in the Sky (0.8.0), + Harry Stoneham, + Rock Classics, New Voices, Modern Synth Layers (0.8.4.9), + Moon In June (0.8.4.9)
 
@@ -247,6 +253,7 @@ private:
     std::atomic<float> uiScale { 0.0f };
     std::atomic<int> preampTube { 0 }, powerTube { 0 };
     std::atomic<int> leslieSpeaker { kDefaultSpeaker };
+    std::atomic<int> keying { 0 };
 
     static constexpr int kToggleFlag = 0x10000;
     std::array<std::atomic<int>, kMidiKeys> midiMap;

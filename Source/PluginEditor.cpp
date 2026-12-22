@@ -2392,6 +2392,16 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     }
     m.addSub (yup::String ("Power tubes: ") + TubeAmp::powerTubeName (pow) + offLine, powMenu, ! onLine);
 
+    // the keying of the upper manual (owner, 2026-12-22): the Festival's neons or the GAK25H's diodes
+    {
+        const int kc = proc.getKeying();
+        auto keyMenu = m.sub();
+        keyMenu.note ("Upper manual. Saved in presets");
+        keyMenu.item ("Lincolnwood  (neon keying: crisp, the organ's own)", true, kc == 0, [this] { proc.setKeying (0); });
+        keyMenu.item ("GAK25H  (diode keying: soft release, every note fades on its own)", true, kc == 1, [this] { proc.setKeying (1); });
+        m.addSub (yup::String ("Envelope: ") + LowreyAudioProcessor::keyingName (kc), keyMenu);
+    }
+
     // the speaker response of Leslie Internal (owner, 2026-12-11): the Festival curves from before
     // PR #76, named "Jensen legacy", or Lucy (PR #76/#78); since 2026-12-12 Jensen ideal is the default
     using lowrey::leslie::Speakers;

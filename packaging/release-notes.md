@@ -58,6 +58,17 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
   out with the Swell. Everything is saved in presets and takes MIDI Learn (right-click).
 - With no preset lit the organ sounds exactly as before.
 
+## New: GAK25H envelope
+
+Right-click > **Envelope** chooses how the Swell keys are keyed: **Lincolnwood** (the Festival's neon
+keying, crisp, as before and the default) or **GAK25H**, modelled from the Lowrey GAK25H service
+manual's diode keying (Schematic 1): every key charges its own 40 MFD capacitor, which opens the
+key's diode gates. A note starts in about 5 ms and, even with no sustain, dies away softly in about
+a tenth of a second instead of stopping dead; with sustain, each note fades on its own. Attack Slow
+opens a chord a little slower than one note. Sustain Medium lasts about 0.7 s and Long about 2 s
+(the bias voltages per sustain length are not legible on the drawing, so Long was set by ear near the
+Festival's). Saved in presets and projects; anything saved before it plays Lincolnwood.
+
 ## New: Wow Wow
 
 The Lowrey GAK25H's Wow Wow, from the same board as its Brass Symphonizer: a band-pass on the brass
