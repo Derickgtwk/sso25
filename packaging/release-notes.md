@@ -50,10 +50,12 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
   square buttons Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn and Cancel Preset, and
   levers for Golden Harp Speed, Tremolo Speed, Tremolo Intensity and Brass Volume.
 - The four presets play on the Swell keys. Each key has its own brass keyer with the circuit's
-  attack and release, and each preset is the GAK's own voicing network (worked out from the
+  attack and release: the note swells in through a 68K (about 85 ms to full) and stops quickly when
+  the key comes up, as the schematic's diode empties the keyer, and each preset is the GAK's own voicing network (worked out from the
   schematic). Presets can be lit together as on the GAK: Shift-click a second one for **Tuba**
   (Flugel + Cornet), **Saxophone** (Flugel + Krumet) or **Trumpet** (Cornet + Post).
-- **Cancel Upper** silences the Swell's own voices while a preset is lit, so only the brass plays.
+- **Cancel Upper** silences the Swell's own voices whenever it is lit (its lamp works the relay, as
+  on the GAK), so only the brass, or the Wow Wow, plays.
 - The brass joins the organ where the pedal does, before the expression shoe; in Line mode it comes
   out with the Swell. Everything is saved in presets and takes MIDI Learn (right-click).
 - With no preset lit the organ sounds exactly as before.

@@ -363,7 +363,23 @@ int main (int argc, char** argv)
         const double trumpet = play (0, false, 8, 0.0f, 0.5, 0.1), trumpetCancelled = play (2, true, 8, 0.0f, 0.5, 0.1), cornet = play (2, false, -1, 0.0f, 0.5, 0.1);
         CHECK (trumpet > 1e-3 && std::abs (trumpetCancelled - cornet) < cornet * 0.02, "Brass: Cancel Upper Manual leaves only the brass");
         const double cancelNoPreset = play (0, true, 8, 0.0f, 0.5, 0.1);
-        CHECK (cancelNoPreset == trumpet, "Brass: Cancel Upper does nothing without a preset lit");
+        CHECK (cancelNoPreset < trumpet * 0.01, "Brass: Cancel Upper silences the upper manual by itself (its lamp works the relay)");
+        // keyer envelope (Schematic 11, D57 empties the 1 MFD): slow through the 68K, quick release
+        {
+            Engine e; e.prepare (SR); Settings s; s.brassVoices = 2u; e.setSettings (s);
+            e.noteOn (Engine::kUpper, 24);
+            std::vector<float> x ((size_t) (SR * 0.8)); e.render (x.data(), (int) x.size());
+            e.noteOff (Engine::kUpper, 24);
+            std::vector<float> t ((size_t) (SR * 0.3)); e.render (t.data(), (int) t.size());
+            auto env = [] (const std::vector<float>& y, size_t i) { double a = 0; for (size_t j = i; j < i + 480 && j < y.size(); ++j) a += (double) y[j] * y[j]; return std::sqrt (a / 480.0); };
+            const double ref = env (x, (size_t) (SR * 0.7));
+            double atk = -1, rel = -1;
+            for (size_t i = 0; i + 480 < x.size(); i += 48) if (env (x, i) >= 0.9 * ref) { atk = (double) i / SR; break; }
+            for (size_t i = 0; i + 480 < t.size(); i += 48) if (env (t, i) <= 0.01 * ref) { rel = (double) i / SR; break; }
+            std::printf ("info: Brass keyer (Cornet C4): 90 %% in %.0f ms, -40 dB %.0f ms after the release\n", atk * 1000, rel * 1000);
+            CHECK (atk > 0.04 && atk < 0.12, "Brass: the keyer's 1 MFD charges through 68K (a soft attack)");
+            CHECK (rel > 0.0 && rel < 0.07, "Brass: D57 and the 10K empty it quickly on release");
+        }
         // tremolo: the level swings with Depth full
         {
             Engine e; e.prepare (SR); Settings s; s.brassVoices = 2u; s.brassTremDepth = 1.0f; e.setSettings (s);
