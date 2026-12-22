@@ -185,7 +185,7 @@ projects and MIDI Program Change still pick the same sounds):
 ## A new look
 
 - **Tabs and rockers** in new, clean ivory plastic, with darker metal and centred lettering.
-- **The Symphonizer plate looks like the GAK25H's**: bright brushed aluminium, slide levers with a
+- **The Symphonizer plate looks like the GAK25H's**: bright polished aluminium, larger lettering and buttons, slide levers with a
   flared metal head on a polished stem (as on the organ; the levers of the top strip too), and lit
   buttons with domed, ribbed translucent caps that glow white-hot at the centre when on.
 - **Stop tabs shaped after the Lincolnwood's**: they come out from under a black rail at their upper

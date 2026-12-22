@@ -1120,12 +1120,12 @@ void Piston::paint (yup::Graphics& g)
 namespace
 {
 constexpr float kLeverTitleH = 9, kLeverSlotY = 21, kLeverLineY = 29.5f, kLeverCapHalf = 12;
-yup::Font leverEndFont() { return skin::sans (7.2f, false); }
+yup::Font leverEndFont (float scale = 1.0f) { return skin::sans (7.2f * scale, false); }
 } // namespace
 
 yup::Range<float> Fader::leverTravel() const
 {
-    const auto f = leverEndFont();
+    const auto f = leverEndFont (textScale);
     const float wl = endLabel ? skin::textWidth (endLabel (false), f, 0.12f) : 0.0f;
     const float wh = endLabel ? skin::textWidth (endLabel (true), f, 0.12f) : 0.0f;
     const float x0 = wl + 6.0f + kLeverCapHalf, x1 = getWidth() - wh - 6.0f - kLeverCapHalf;
@@ -1461,14 +1461,15 @@ void Fader::paintLever (yup::Graphics& g)
     g.setFillColor (ink);
     {
         // a narrow lever closes up its name's letters rather than cut it
-        auto tf = skin::sans (8.4f);
+        auto tf = skin::sans (8.4f * textScale);
         float sp = 0.3f;
         while (sp > 0.06f && skin::textWidth (lastTitle, tf, sp) > b.getWidth() - 4.0f) sp -= 0.02f;
+        for (float fs = 8.4f * textScale; fs > 7.0f && skin::textWidth (lastTitle, tf, sp) > b.getWidth() - 4.0f; ) tf = skin::sans (fs -= 0.2f);
         skin::text (g, lastTitle, tf, { 0.0f, 0.0f, b.getWidth(), kLeverTitleH }, yup::Justification::centerTop, sp, 1.0f);
     }
     if (endLabel)
     {
-        const auto f = leverEndFont();
+        const auto f = leverEndFont (textScale);
         const R ends (0.0f, kLeverLineY - 4.5f, b.getWidth(), 9.0f);
         skin::text (g, endLabel (false), f, ends, yup::Justification::centerLeft, 0.12f, 1.0f);
         skin::text (g, endLabel (true), f, ends, yup::Justification::centerRight, 0.12f, 1.0f);
@@ -3023,9 +3024,13 @@ void LowreyAudioProcessorEditor::layout()
         // chorus speed (an addition) on another at the right end
         // seven levers of one width (three left of the buttons, four right: with the Wow Wow's two)
         const float gap = 12.0f, ly = brassPlate.getY() + kStringRowH + 24.5f;
-        const float lampsW = 6.0f * 32.0f + 5.0f * 12.0f;
+        const float lampsW = 6.0f * 34.0f + 5.0f * 12.0f;
         const float leverW = (brassPlate.getWidth() - 40.0f - 2.0f * gap - 18.0f - lampsW - 18.0f - 12.0f - 3.0f * 10.0f) / 7.0f;
         float x = brassPlate.getX() + 20.0f;
+        // the plate's lettering larger than the top strip's (owner, 2026-12-21: easier to read)
+        for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader, &wowAttackFader, &wowDecayFader, &chorusSpeedFader,
+                         &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader })
+            f->textScale = 1.15f;
         for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader })
         {
             const float w = leverW;
@@ -3035,7 +3040,7 @@ void LowreyAudioProcessorEditor::layout()
         const float wy = ly - 3.5f, wh = ly + 35.0f - wy;
         brassWindows[0] = R (brassPlate.getX() + 9.0f, wy, x - gap + 10.0f - brassPlate.getX() - 9.0f, wh);
         x = brassWindows[0].getRight() + 18.0f;
-        const float lampW = 32.0f, lampH = 32.0f, lampGap = 12.0f, lampY = wy + 3.0f;
+        const float lampW = 34.0f, lampH = 34.0f, lampGap = 12.0f, lampY = wy + 2.2f;
         const float lampsX = x;
         for (auto& b : brassLamps) { b.setBounds ({ x, lampY, lampW, lampH }); x += lampW + lampGap; }
         // (owner's photos) one black band across the whole plate holds the levers and the buttons; the
@@ -3149,9 +3154,8 @@ void LowreyAudioProcessorEditor::layout()
 
 // ------------------------------------------------------------------------------- display
 
-// Bright brushed aluminium (the Symphonizer plate, owner 2026-12-21: "metal escovado brilhante"): a
-// cool polished base lit from above, the broad soft reflections a brushed sheet throws back along its
-// grain, and the grain itself: fine streaks of uneven length, lighter and darker, all running across.
+// Bright smooth aluminium (the Symphonizer plate): a cool polished base lit from above, broad soft
+// reflections across it and a shine along its upper part.
 static void paintBrushedMetal (yup::Graphics& g, R r, uint32_t seed)
 {
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
@@ -3171,23 +3175,14 @@ static void paintBrushedMetal (yup::Graphics& g, R r, uint32_t seed)
         yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.00f), x0 + w * 0.80f, 0.0f, 0.80f),
         yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.20f), x0 + w, 0.0f, 1.0f) }));
     g.fillRect (r);
-    // the grain
-    uint32_t h = seed * 2654435761u + 12345u;
-    auto rnd = [&h] { h = h * 1664525u + 1013904223u; return (float) (h >> 8) / 16777216.0f; };
-    for (float yy = r.getY(); yy < r.getBottom(); yy += 0.8f)
-    {
-        g.setFillColor ((rnd() < 0.5f ? yup::Colors::white : yup::Colors::black).withAlpha (0.02f + 0.05f * rnd()));
-        g.fillRect (R (x0, yy, w, yup::jmin (0.6f, r.getBottom() - yy)));
-        for (int k = 0; k < 2; ++k)
-        {
-            const float len = w * (0.04f + 0.30f * rnd()), s0 = x0 + (w + len) * rnd() - len;
-            const float sx = yup::jmax (x0, s0), ex = yup::jmin (x0 + w, s0 + len);
-            if (ex <= sx) continue;
-            const bool light = rnd() < 0.55f;
-            g.setFillColor ((light ? yup::Colors::white : yup::Colors::black).withAlpha (light ? 0.10f + 0.18f * rnd() : 0.05f + 0.09f * rnd()));
-            g.fillRect (R (sx, yy, ex - sx, yup::jmin (0.4f, r.getBottom() - yy)));
-        }
-    }
+    // polished smooth (owner, 2026-12-21: the plate's metal is smooth, with a shine): a bright
+    // highlight running along the upper part, crisp at its top, fading down
+    (void) seed;
+    const float hy = r.getY() + r.getHeight() * 0.12f, hh = r.getHeight() * 0.22f;
+    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.55f), hy, yup::Colors::white.withAlpha (0.0f), hy + hh));
+    g.fillRect (R (r.getX(), hy, r.getWidth(), hh));
+    g.setFillColor (yup::Colors::white.withAlpha (0.35f));
+    g.fillRect (R (r.getX(), hy - 0.6f, r.getWidth(), 0.6f));
 }
 
 // The Brass Symphonizer plate, after the GAK25H panel photo (owner: "a black line on something
@@ -3233,17 +3228,17 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
     // the plate's name, black italic on the metal above the first window
     {
         auto saved = g.saveState();
-        const R t (stringBand.getX() + 4.0f, plate.getY() + 4.5f, 240.0f, 9.5f);
+        const R t (stringBand.getX() + 4.0f, plate.getY() + 4.0f, 260.0f, 11.0f);
         g.addTransform (yup::AffineTransform::shearing (-0.2f, 0.0f).translated (0.2f * t.getCenterY(), 0.0f));
         g.setFillColor (ink);
-        skin::text (g, "Brass and String Symphonizer", skin::serif (10.0f), t, yup::Justification::centerLeft, 0.02f, 1.0f);
+        skin::text (g, "Brass and String Symphonizer", skin::serif (11.5f), t, yup::Justification::centerLeft, 0.02f, 1.0f);
     }
     auto centre = [this] (int i) { return brassLamps[i].getBounds().getCenterX(); };
     // brackets: SAXOPHONE (Flugel..Krumet) above, TUBA (Flugel..Cornet) and TRUMPET (Cornet..Post) below it
     auto bracket = [&] (int a, int b, float y, const char* name)
     {
         const float x0 = centre (a), x1 = centre (b);
-        const auto f = skin::sans (6.6f);
+        const auto f = skin::sans (7.4f);
         const float tw = skin::textWidth (name, f, 0.12f) + 6.0f, mid = (x0 + x1) * 0.5f;
         g.setFillColor (ink);
         g.fillRect (R (x0, y, 0.9f, 3.0f));
@@ -3262,9 +3257,9 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
     for (int i = 0; i < 6; ++i)
     {
         const auto bb = brassLamps[i].getBounds();
-        const R l1 (bb.getCenterX() - 24.0f, brassWindows[0].getBottom() + 1.5f, 48.0f, 6.5f);
-        skin::text (g, names[i][0], skin::sans (6.2f), l1, yup::Justification::center, 0.1f, 1.0f);
-        if (*names[i][1] != 0) skin::text (g, names[i][1], skin::sans (6.2f), l1.translated (0.0f, 5.8f), yup::Justification::center, 0.1f, 1.0f);
+        const R l1 (bb.getCenterX() - 26.0f, brassWindows[0].getBottom() + 1.2f, 52.0f, 7.2f);
+        skin::text (g, names[i][0], skin::sans (7.0f), l1, yup::Justification::center, 0.1f, 1.0f);
+        if (*names[i][1] != 0) skin::text (g, names[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
     }
 
     // the strings' row: KEYBOARD over the three strings, which keyboard each plays under it, the names
@@ -3272,7 +3267,7 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         auto sc = [this] (int i) { return strLamps[i].getBounds().getCenterX(); };
         const float sy = stringBand.getY() + 1.5f;
         const float x0 = sc (2), x1 = sc (4), y = sy - 11.5f;
-        const auto f = skin::sans (6.6f);
+        const auto f = skin::sans (7.4f);
         const float tw = skin::textWidth ("KEYBOARD", f, 0.12f) + 6.0f, mid = (x0 + x1) * 0.5f;
         g.setFillColor (ink);
         g.fillRect (R (x0, y, 0.9f, 3.0f));
@@ -3282,14 +3277,14 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         skin::text (g, "KEYBOARD", f, R (mid - tw * 0.5f, y - 3.6f, tw, 7.0f), yup::Justification::center, 0.12f, 1.0f);
         static const char* kb[3] = { "LOWER", "LOWER", "UPPER" };
         for (int i = 0; i < 3; ++i)
-            skin::text (g, kb[i], skin::sans (6.2f), R (sc (i + 2) - 20.0f, sy - 8.0f, 40.0f, 6.5f), yup::Justification::center, 0.1f, 1.0f);
+            skin::text (g, kb[i], skin::sans (7.0f), R (sc (i + 2) - 22.0f, sy - 8.6f, 44.0f, 7.2f), yup::Justification::center, 0.1f, 1.0f);
         static const char* sn[6][2] = { { "CANCEL", "LOWER" }, { "CHORUS", "" }, { "VIOLA", "" },
                                         { "VIOLIN", "" }, { "VIOLA", "" }, { "CANCEL", "PRESET" } };
         for (int i = 0; i < 6; ++i)
         {
-            const R l1 (sc (i) - 24.0f, stringBand.getBottom() + 1.5f, 48.0f, 6.5f);
-            skin::text (g, sn[i][0], skin::sans (6.2f), l1, yup::Justification::center, 0.1f, 1.0f);
-            if (*sn[i][1] != 0) skin::text (g, sn[i][1], skin::sans (6.2f), l1.translated (0.0f, 5.8f), yup::Justification::center, 0.1f, 1.0f);
+            const R l1 (sc (i) - 26.0f, stringBand.getBottom() + 1.2f, 52.0f, 7.2f);
+            skin::text (g, sn[i][0], skin::sans (7.0f), l1, yup::Justification::center, 0.1f, 1.0f);
+            if (*sn[i][1] != 0) skin::text (g, sn[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
         }
     }
 }
