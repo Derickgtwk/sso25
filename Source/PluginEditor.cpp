@@ -23,7 +23,8 @@ constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, c
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
-constexpr float plateH = 152; // the Symphonizer plate under it (the strings' row 68, the Choir's row 84; the synthesizer's strip below)
+constexpr float plateH = 139; // the Symphonizer plate under it (the strings' row, the Choir's row; the synthesizer's strip below)
+constexpr float kPlateRowH = 58;   // the plate's rows, closer than the Genie's (owner, 2026-12-22: squeeze it)
 constexpr float kStringRowH = 68;
 constexpr float kSynthRowH = 80;   // the synthesizer's fader strip at the plate's foot (owner, 2026-12-22)
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
@@ -2066,7 +2067,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         };
         // the wave and the Ensemble send on lit buttons, as the Symphonizers' own (owner, 2026-12-22)
         {
-            static const yup::Color waveCol[3] = { yup::Color (0xfff2c418), yup::Color (0xfff2a531), yup::Color (0xffe06a2a) };
+            static const yup::Color waveCol[3] = { yup::Color (0xfff1efe6), yup::Color (0xff1fa08a), yup::Color (0xff9a1c2c) };
             static const char* waveTip[3] = { "Square: the GAK's divider tones.", "Saw: the H25/D575 stairstep of the divider tones.",
                                               "Pulse: its own oscillator, its width moved by the WIDTH and PWM faders." };
             for (int i = 0; i < 3; ++i)
@@ -3346,7 +3347,7 @@ void LowreyAudioProcessorEditor::layout()
         // each row one black band across the plate, the levers on it with white lettering, the lit buttons
         // with their names below the band. Two rows: the strings', the Choir's (with the Golden Harp's and the
         // chorus's speeds); the synthesizer's strip at the foot. Three levers left of the buttons, four right.
-        const float gap = 12.0f, ly = brassPlate.getY() + kStringRowH + 24.5f;   // the Choir's row
+        const float gap = 12.0f, ly = brassPlate.getY() + kPlateRowH + 24.5f;   // the Choir's row
         const float lampsW = 6.0f * 34.0f + 5.0f * 12.0f;
         const float leverW = (brassPlate.getWidth() - 40.0f - 2.0f * gap - 18.0f - lampsW - 18.0f - 12.0f - 3.0f * 10.0f) / 7.0f;
         // the plate's lettering larger than the top strip's (owner, 2026-12-21: easier to read)
@@ -3371,7 +3372,7 @@ void LowreyAudioProcessorEditor::layout()
         }
 
         // the strings' row: Bass, Treble, Sustain Length; the buttons; String Volume, Animation, Reverberation, Keyboard Balance
-        const float up = -kStringRowH;
+        const float up = -kPlateRowH;
         strBassFader.setBounds (leftCol[0].translated (0.0f, up));
         strTrebleFader.setBounds (leftCol[1].translated (0.0f, up));
         strSustainFader.setBounds (leftCol[2].translated (0.0f, up));
