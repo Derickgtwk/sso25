@@ -1549,81 +1549,55 @@ void Fader::paintLever (yup::Graphics& g)
     g.setStrokeWidth (0.8f);
     g.strokeLine (slot.getX() + 1.5f, slot.getBottom() + 0.4f, slot.getRight() - 1.5f, slot.getBottom() + 0.4f);
 
-    // the handle, after the GAK25H's (owner's photos, 2026-12-21): a cast metal head that flares out
-    // from a thin stem with hollow sides, ridged down the middle (the left face lit, the right one in
-    // shade), the stem running down past the scale line to a polished tip, a black carriage behind it
+    // the handle: a duck-bill cap seen from the front (owner, 2026-12-22, after his Freeman photo).
+    // It stands out of the slot towards the player; the bill widens as it rises from the slot, its
+    // broad upper face lit, the rounded front lip showing its thickness, a fin down the middle, and
+    // the whole cap throwing its shadow down onto the panel.
     const float cx = travel.getStart() + travel.getLength() * lastDrawn;
-    const float hw = kLeverCapHalf, y0 = kLeverTitleH + 0.8f, yNeck = kLeverSlotY + 2.0f, yTip = b.getHeight() - 0.8f;
-    const float stem = 1.9f, tipHalf = 1.5f;
-    auto face = [&] (bool left)
-    {
-        // one half of the head and stem, from the ridge outwards
-        const float s = left ? -1.0f : 1.0f;
-        yup::Path p;
-        p.moveTo (cx, y0);
-        p.lineTo (cx + s * (hw - 1.2f), y0);
-        p.quadTo (cx + s * hw, y0 + 1.4f, cx + s * hw, y0);
-        p.lineTo (cx + s * hw, y0 + 2.4f);
-        p.quadTo (cx + s * stem, yNeck, cx + s * (stem + 2.2f), yNeck - 1.8f);
-        p.lineTo (cx + s * tipHalf, yTip);
-        p.lineTo (cx, yTip);
-        p.close();
-        return p;
-    };
-    const auto leftFace = face (true), rightFace = face (false);
-    yup::Path whole (leftFace);
-    whole.appendPath (rightFace);
+    const float hw = kLeverCapHalf - 1.0f, y0 = kLeverTitleH + 1.2f, yNeck = kLeverSlotY + 1.5f;
+    const float neck = 3.2f, lip = 2.6f;
+    yup::Path bill;
+    bill.moveTo (cx - neck, yNeck);
+    // (yup's quadTo takes the end point first, then the control point)
+    bill.quadTo (cx - hw, y0 + 2.2f, cx - neck - 0.6f, y0 + 5.5f);
+    bill.quadTo (cx - hw + 2.4f, y0, cx - hw, y0);
+    bill.lineTo (cx + hw - 2.4f, y0);
+    bill.quadTo (cx + hw, y0 + 2.2f, cx + hw, y0);
+    bill.quadTo (cx + neck, yNeck, cx + neck + 0.6f, y0 + 5.5f);
+    bill.quadTo (cx - neck, yNeck, cx, yNeck + 1.2f);
+    bill.close();
 
-    // the black carriage seen through the slot, and the handle's shadow on the panel
+    // the black carriage in the slot, and the shadow of a cap that stands well out of the panel
     g.setFillColor (yup::Color (0xff050505));
-    g.fillRoundedRect (R (cx - 6.0f, y0 + 3.0f, 14.0f, yTip - y0 - 4.0f), 2.0f);
-    skin::softShadow (g, whole, 2.2f, 2.4f, 2.6f, 0.75f);
+    g.fillRoundedRect (R (cx - neck - 1.5f, kLeverSlotY - 3.0f, 2.0f * neck + 3.0f, 6.0f), 1.5f);
+    skin::softShadow (g, bill, 3.0f, 4.0f, 3.2f, 0.8f);
 
-    // the faces: satin cast metal, bright at the top edge, the left face lit, the right one darker
+    // the upper face: satin cast metal, bright where it reaches out towards the light, darker at the neck
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xfff2f1ec), 0.0f, y0, 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffc3c1bb), 0.0f, y0 + 3.0f, 0.3f),
-        yup::ColorGradient::ColorStop (yup::Color (0xff8d8b86), 0.0f, yNeck, 1.0f) }));
-    g.fillPath (leftFace);
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xffd9d7d1), 0.0f, y0, 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xff8e8c87), 0.0f, y0 + 3.0f, 0.3f),
-        yup::ColorGradient::ColorStop (yup::Color (0xff4f4e4b), 0.0f, yNeck, 1.0f) }));
-    g.fillPath (rightFace);
+        yup::ColorGradient::ColorStop (yup::Color (0xffe9e8e3), 0.0f, y0 + lip, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xffb2b0aa), 0.0f, y0 + lip + 4.0f, 0.45f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff6c6a66), 0.0f, yNeck, 1.0f) }));
+    g.fillPath (bill);
     {
-        // the stem polished: dark at its edges, a bright line down its lit side
         auto saved = g.saveState();
-        g.setClipPath (whole);
-        const R st (cx - stem - 0.5f, yNeck - 2.0f, 2.0f * stem + 1.0f, yTip - yNeck + 2.0f);
-        yup::ColorGradient chrome (yup::ColorGradient::Linear, {
-            yup::ColorGradient::ColorStop (yup::Color (0xff2a2a2a), st.getX(), 0.0f, 0.0f),
-            yup::ColorGradient::ColorStop (yup::Color (0xfffbfbf9), st.getX() + st.getWidth() * 0.32f, 0.0f, 0.32f),
-            yup::ColorGradient::ColorStop (yup::Color (0xff8a8a8a), st.getX() + st.getWidth() * 0.55f, 0.0f, 0.55f),
-            yup::ColorGradient::ColorStop (yup::Color (0xff1c1c1c), st.getRight(), 0.0f, 1.0f) });
-        g.setFillColorGradient (chrome);
-        g.fillRect (st.withTrimmedTop (2.0f));
-        // the hollow sides catch a rim of light along the left one
-        g.setStrokeColor (yup::Colors::white.withAlpha (0.45f));
-        g.setStrokeWidth (0.7f);
-        yup::Path rim;
-        rim.moveTo (cx - hw + 0.3f, y0 + 2.4f);
-        rim.quadTo (cx - stem + 0.3f, yNeck, cx - stem - 2.2f + 0.4f, yNeck - 1.8f);
-        g.strokePath (rim);
-        // the ridge: a sharp light edge on the lit face against the shaded one
-        g.setFillColor (yup::Colors::white.withAlpha (0.55f));
-        g.fillRect (R (cx - 0.7f, y0 + 0.8f, 0.6f, yNeck - y0 - 1.5f));
-        g.setFillColor (yup::Colors::black.withAlpha (0.35f));
-        g.fillRect (R (cx, y0 + 0.8f, 0.6f, yNeck - y0 - 1.5f));
+        g.setClipPath (bill);
+        // the light from the upper left: the left half a touch brighter, the right one in shade
+        g.setFillColor (yup::Colors::black.withAlpha (0.22f));
+        g.fillRect (R (cx + 0.6f, y0, hw, yNeck - y0 + 2.0f));
+        // the fin down the middle: a lit edge against a shaded one
+        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.7f), y0 + lip, yup::Colors::white.withAlpha (0.1f), yNeck));
+        g.fillRect (R (cx - 1.1f, y0 + lip, 1.1f, yNeck - y0 - lip));
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.5f), y0 + lip, yup::Colors::black.withAlpha (0.15f), yNeck));
+        g.fillRect (R (cx, y0 + lip, 1.0f, yNeck - y0 - lip));
+        // the rounded front lip: the bill's thickness seen edge on, lit along its top
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xfffbfbf8), y0, yup::Color (0xff8a8884), y0 + lip));
+        g.fillRect (R (cx - hw, y0, 2.0f * hw, lip));
+        g.setFillColor (yup::Colors::black.withAlpha (0.45f));
+        g.fillRect (R (cx - hw, y0 + lip, 2.0f * hw, 0.6f));
     }
-    // the flat top of the head catching the light, and a dark outline round the whole casting
-    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.9f), y0, yup::Colors::white.withAlpha (0.0f), y0 + 1.8f));
-    g.fillRect (R (cx - hw + 1.0f, y0 + 0.2f, 2.0f * hw - 2.0f, 1.6f));
     g.setStrokeColor (yup::Colors::black.withAlpha (0.7f));
     g.setStrokeWidth (0.55f);
-    g.strokePath (whole);
-    // the polished tip
-    g.setFillColor (yup::Colors::white.withAlpha (0.85f));
-    g.fillRect (R (cx - tipHalf + 0.6f, yTip - 2.2f, 0.8f, 1.8f));
+    g.strokePath (bill);
 }
 
 // ===================================================================================== Editor
