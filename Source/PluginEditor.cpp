@@ -1549,55 +1549,63 @@ void Fader::paintLever (yup::Graphics& g)
     g.setStrokeWidth (0.8f);
     g.strokeLine (slot.getX() + 1.5f, slot.getBottom() + 0.4f, slot.getRight() - 1.5f, slot.getBottom() + 0.4f);
 
-    // the handle: a duck-bill cap seen from the front (owner, 2026-12-22, after his Freeman photo).
-    // It stands out of the slot towards the player; the bill widens as it rises from the slot, its
-    // broad upper face lit, the rounded front lip showing its thickness, a fin down the middle, and
-    // the whole cap throwing its shadow down onto the panel.
+    // the handle: a duck-bill cap seen from the front (owner, 2026-12-22, Freeman photo + a cap
+    // diagram): a broad flat foot on the slot, the sides sweeping in, hollow, up to a narrow crest
+    // with a light insert down its middle. The light comes from the upper left.
     const float cx = travel.getStart() + travel.getLength() * lastDrawn;
-    const float hw = kLeverCapHalf - 1.0f, y0 = kLeverTitleH + 1.2f, yNeck = kLeverSlotY + 1.5f;
-    const float neck = 3.2f, lip = 2.6f;
-    yup::Path bill;
-    bill.moveTo (cx - neck, yNeck);
+    const float hw = kLeverCapHalf - 1.0f, top = 3.0f;
+    const float y0 = kLeverTitleH + 1.0f, yB = (float) b.getHeight() - 1.0f, yFoot = yB - 3.2f;
     // (yup's quadTo takes the end point first, then the control point)
-    bill.quadTo (cx - hw, y0 + 2.2f, cx - neck - 0.6f, y0 + 5.5f);
-    bill.quadTo (cx - hw + 2.4f, y0, cx - hw, y0);
-    bill.lineTo (cx + hw - 2.4f, y0);
-    bill.quadTo (cx + hw, y0 + 2.2f, cx + hw, y0);
-    bill.quadTo (cx + neck, yNeck, cx + neck + 0.6f, y0 + 5.5f);
-    bill.quadTo (cx - neck, yNeck, cx, yNeck + 1.2f);
-    bill.close();
+    yup::Path cap;
+    cap.moveTo (cx - top, y0);
+    cap.lineTo (cx + top, y0);
+    cap.quadTo (cx + hw, yFoot, cx + top + 0.4f, yFoot - 0.6f);
+    cap.lineTo (cx + hw, yB - 0.8f);
+    cap.quadTo (cx + hw - 0.8f, yB, cx + hw, yB);
+    cap.lineTo (cx - hw + 0.8f, yB);
+    cap.quadTo (cx - hw, yB - 0.8f, cx - hw, yB);
+    cap.lineTo (cx - hw, yFoot);
+    cap.quadTo (cx - top, y0, cx - top - 0.4f, yFoot - 0.6f);
+    cap.close();
 
-    // the black carriage in the slot, and the shadow of a cap that stands well out of the panel
-    g.setFillColor (yup::Color (0xff050505));
-    g.fillRoundedRect (R (cx - neck - 1.5f, kLeverSlotY - 3.0f, 2.0f * neck + 3.0f, 6.0f), 1.5f);
-    skin::softShadow (g, bill, 3.0f, 4.0f, 3.2f, 0.8f);
+    skin::softShadow (g, cap, 2.6f, 3.0f, 3.0f, 0.8f);
 
-    // the upper face: satin cast metal, bright where it reaches out towards the light, darker at the neck
+    // satin cast metal: the hollow sides darken as they sweep in, the foot catches the light
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xffe9e8e3), 0.0f, y0 + lip, 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffb2b0aa), 0.0f, y0 + lip + 4.0f, 0.45f),
-        yup::ColorGradient::ColorStop (yup::Color (0xff6c6a66), 0.0f, yNeck, 1.0f) }));
-    g.fillPath (bill);
+        yup::ColorGradient::ColorStop (yup::Color (0xffcfcdc7), 0.0f, y0, 0.0f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff8f8d88), 0.0f, yFoot - 3.0f, 0.7f),
+        yup::ColorGradient::ColorStop (yup::Color (0xff5e5c58), 0.0f, yFoot, 1.0f) }));
+    g.fillPath (cap);
     {
         auto saved = g.saveState();
-        g.setClipPath (bill);
-        // the light from the upper left: the left half a touch brighter, the right one in shade
-        g.setFillColor (yup::Colors::black.withAlpha (0.22f));
-        g.fillRect (R (cx + 0.6f, y0, hw, yNeck - y0 + 2.0f));
-        // the fin down the middle: a lit edge against a shaded one
-        g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.7f), y0 + lip, yup::Colors::white.withAlpha (0.1f), yNeck));
-        g.fillRect (R (cx - 1.1f, y0 + lip, 1.1f, yNeck - y0 - lip));
-        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.5f), y0 + lip, yup::Colors::black.withAlpha (0.15f), yNeck));
-        g.fillRect (R (cx, y0 + lip, 1.0f, yNeck - y0 - lip));
-        // the rounded front lip: the bill's thickness seen edge on, lit along its top
-        g.setFillColorGradient (skin::vgrad (yup::Color (0xfffbfbf8), y0, yup::Color (0xff8a8884), y0 + lip));
-        g.fillRect (R (cx - hw, y0, 2.0f * hw, lip));
-        g.setFillColor (yup::Colors::black.withAlpha (0.45f));
-        g.fillRect (R (cx - hw, y0 + lip, 2.0f * hw, 0.6f));
+        g.setClipPath (cap);
+        // the right half in shade
+        g.setFillColor (yup::Colors::black.withAlpha (0.28f));
+        g.fillRect (R (cx + top * 0.2f, y0, hw, yFoot - y0));
+        // a sheen along the left hollow side
+        g.setStrokeColor (yup::Colors::white.withAlpha (0.45f));
+        g.setStrokeWidth (0.8f);
+        yup::Path rim;
+        rim.moveTo (cx - top + 0.5f, y0 + 1.0f);
+        rim.quadTo (cx - hw + 0.8f, yFoot - 0.3f, cx - top - 0.2f, yFoot - 1.2f);
+        g.strokePath (rim);
+        // the foot: a flat band, lit along its top edge
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xffe6e5e0), yFoot, yup::Color (0xff76746f), yB));
+        g.fillRect (R (cx - hw, yFoot, 2.0f * hw, yB - yFoot));
+        g.setFillColor (yup::Colors::black.withAlpha (0.18f));
+        g.fillRect (R (cx, yFoot, hw, yB - yFoot));
+        // the light insert down the crest, fading towards the foot
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xfff7f6f2), y0, yup::Color (0x00f7f6f2), yFoot - 2.0f));
+        g.fillRect (R (cx - 1.0f, y0, 2.0f, yFoot - y0 - 2.0f));
+        g.setFillColor (yup::Colors::black.withAlpha (0.4f));
+        g.fillRect (R (cx + 1.0f, y0, 0.5f, yFoot - y0 - 4.0f));
+        // the crest's flat top
+        g.setFillColor (yup::Colors::white.withAlpha (0.8f));
+        g.fillRect (R (cx - top, y0, 2.0f * top, 0.7f));
     }
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.7f));
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.75f));
     g.setStrokeWidth (0.55f);
-    g.strokePath (bill);
+    g.strokePath (cap);
 }
 
 // ===================================================================================== Editor
