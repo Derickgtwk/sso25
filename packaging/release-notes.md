@@ -105,6 +105,8 @@ Festival's). Saved in presets and projects; anything saved before it plays Linco
   the dry organ on the Leslie. (The H25-4 fed it only its flutes, through its Flute Chorus tab.) **Celeste** stops the fast wave, as the H25's Chorus Celeste tab does,
   for a slow, wide swing. The delays' stage count and the swing's depth are not printed in the manual
   and were estimated (4.4 to 8 ms). With the rocker on Off the sound is exactly as before.
+- A **TO ENS.** rocker beside it chooses which manual goes through the Ensemble: the **Swell**, **both**
+  (the default, as before) or the **Great**. The pedal never does.
 
 ## New: Choir (after the Lowrey D575 Cotillion)
 
