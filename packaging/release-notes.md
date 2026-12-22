@@ -109,6 +109,28 @@ zener that sets the top of the ramp are estimates. With the rocker on Mute, the 
   for a slow, wide swing. The delays' stage count and the swing's depth are not printed in the manual
   and were estimated (4.4 to 8 ms). With the rocker on Off the sound is exactly as before.
 
+## New: H25-4 Symphonizers (model selector)
+
+A new **Symphonizer Model** parameter chooses between the set the plugin already had (the GAK25H Brass
+Symphonizer with its Wow Wow, and the Freeman-style String Symphonizer) and the Lowrey H25-4's own
+pair, read from the H25-4 / C500 service manual:
+
+- **Orchestral Symphonizer**: 16 presets, one at a time (Grand Piano, Honky Tonk, Harpsichord, Clavecin,
+  Classic Guitar, Electric Guitar, French Horn, Trombone, Post Horn, Trumpet, Trumpet Mute, Saxophone,
+  Krumet Horn, Oboe, Mandolin, Banjo), octave coupler 8' / 16' / 8'+16' and Orchestral to Lower.
+  Each key has its own keyer: the brass voices start with the board's wide-to-narrow "breathy" pulse,
+  the pianos and guitars strike and die away, the low-voltage voices (Clavecin, Sax, Krumet, Oboe) are
+  reedier, and each preset has its own filter network from Schematic 25. The brass voices sound from
+  the chorus speakers, as on the H25; the others from the organ, with the board's own bucket-brigade
+  chorus (three depths) on the chorus speakers. Mandolin and Banjo repeat with the Repeat tab; the
+  glide switch sustains the pianos; the vibrato gives the brass its tremolo.
+- **Symphonic Strings**: Cello 16', Viola 8' and Violina 4' on the upper manual, Viola 8' and Violina 4'
+  on the lower: the organ's own tones through the H25's half-octave string networks, always through the
+  Ensemble (which is how the H25 makes its string section).
+
+The volume, sustain, balance and Cancel controls are shared by both models. With the GAK25H set chosen
+(the default) nothing changes.
+
 ## New: stereo, the organ's two amplifiers
 
 The Lincolnwood has two amplifiers, Main and Leslie, fed by two separate tone chassis "for the

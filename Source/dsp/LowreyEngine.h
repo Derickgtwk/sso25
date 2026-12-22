@@ -139,6 +139,14 @@ struct Settings
     // (lower), bit 1 Violin (lower), bit 2 Viola (upper); Chorus = the Freeman's Ensemble
     unsigned stringVoices = 0;
     bool stringChorus = false, stringCancelLower = false;
+    // the Symphonizer model (owner, 2026-12-22): 0 the GAK25H brass + Freeman strings above, 1 the
+    // Lowrey H25-4's (SymphonizersH25.h): its Orchestral Symphonizer (preset 0 off, 1..16; octave 0 8',
+    // 1 16', 2 both; to the lower manual) and Symphonic Strings (bits: 0 Cello 16', 1 Viola 8', 2 Violina
+    // 4' upper, 3 Viola 8', 4 Violina 4' lower). The volume, sustain, balance and Cancel controls are shared.
+    int symphModel = 0;
+    int orchPreset = 0, orchOctave = 0;
+    bool orchToLower = false;
+    unsigned h25Strings = 0;
     float stringSustain = 0.4f, stringAnimation = 0.5f, stringVolume = 0.7f, stringBalance = 0.5f;
     float stringBass = 0.5f, stringTreble = 0.5f;
     float tuneCents = 0.0f;
@@ -301,7 +309,6 @@ public:
         ownTube.setDriveDb (s.driveDb);
         sym.set (s);
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
-        ensemble.setMode (s.ensembleMode);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -406,8 +413,15 @@ public:
     {
         if (firingDirty) updateFiring();
         const bool stereoOk = outR != nullptr && (lineGreat == nullptr || lineGreatR != nullptr);
-        // the Ensemble's speakers this block (written only while it sounds; the caller adds them)
-        ensWrote = ensOutL != nullptr && ensOutR != nullptr && ensemble.active();
+        // the Ensemble: its rocker, or the H25-4's Symphonic Strings, whose only way out it is (the
+        // rocker is the flutes' Flute Chorus tab: the flutes and the GAK strings only while it is on)
+        ensFluteTarget = settings.ensembleMode != 0 ? 1.0f : 0.0f;
+        if (! ensemble.active()) ensFluteGain = ensFluteTarget;   // silent: nothing to fade
+        ensemble.setMode (settings.ensembleMode != 0 ? settings.ensembleMode : (sym.h25StringsActive() ? 1 : 0));
+        // the Ensemble's speakers this block (written only while they sound; the caller adds them): the
+        // Ensemble, and the H25-4's Orchestral chorus channel (its chorus speakers)
+        ensBuffers = ensOutL != nullptr && ensOutR != nullptr;
+        ensWrote = ensBuffers && (ensemble.active() || sym.sideActive());
         if (stereoTail > 0 || mainRun) tubeR.followSettings (tube);
         // the two amplifiers (whole organ only): where each source goes, and whether the Main
         // amplifier's chain runs this block (see ampBlock)
@@ -432,6 +446,7 @@ public:
         computeToneNeed (footMask, toneNeed);
         // Brass and String Symphonizers: only while lit or still fading; their keys need the organ's tones
         sym.prepareBlock (upperHeld, lowerHeld, toneNeed);
+        sym.setModulation (settings.repeatOn, std::clamp (settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod), glideSwitch);
         const bool brassActive = sym.brassRunning(), stringsActive = sym.stringsRunning();
         const float upperCancelTarget = sym.upperCancelTarget(), lowerCancelTarget = sym.lowerCancelTarget();
         // the keys whose state can change this block (outside them every level is 0 and stays 0)
@@ -647,8 +662,11 @@ public:
                 lowerOut *= lowerCancelGain;
             }
             const float lowerFlute = chassis[1].fluteSum * (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f ? lowerCancelGain : 1.0f);
-            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq);
-            const float brassOut = ex.brass, strLower = ex.strLower, strUpper = ex.strUpper;
+            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq, vibSin * vibAmt * oscAmp);
+            // without the speaker channels (no right outputs), the H25's chorus channel and strings join the brass
+            const float brassOut = ensBuffers ? ex.brass : ex.brass + ex.side + ex.ensStrings;
+            const float strLower = ex.strLower, strUpper = ex.strUpper;
+            ensSide = ex.side; ensStrings = ex.ensStrings;
             const float strMain = ex.strMainLower + ex.strMainUpper;   // the Ensemble's Channel 1 share
 
             // ---------------- pedal
@@ -881,11 +899,24 @@ private:
     // both sides at -3 dB), outputs 2 and 3 on Chorus I (left) and Chorus II (right).
     void ensembleSample (int n, float upperFlute, float lowerFlute, float strings, float eGain) noexcept
     {
-        float o[EnsembleBBD::kPhases];
-        ensemble.process (upperFlute * swellGain + lowerFlute * greatGain + strings, o);
-        const float g = eGain * masterGain * kEnsembleLevel;
-        ensOutL[n] = (o[0] * 0.7071f + o[1]) * g;
-        ensOutR[n] = (o[0] * 0.7071f + o[2]) * g;
+        float l = 0.0f, r = 0.0f;
+        if (ensemble.active())
+        {
+            float o[EnsembleBBD::kPhases];
+            if (ensFluteGain != ensFluteTarget)
+            {
+                ensFluteGain += (ensFluteTarget - ensFluteGain) * cSlow;
+                if (std::fabs (ensFluteGain - ensFluteTarget) < 1.0e-5f) ensFluteGain = ensFluteTarget;
+            }
+            ensemble.process ((upperFlute * swellGain + lowerFlute * greatGain + strings) * ensFluteGain + ensStrings, o);
+            const float g = eGain * masterGain * kEnsembleLevel;
+            l = (o[0] * 0.7071f + o[1]) * g;
+            r = (o[0] * 0.7071f + o[2]) * g;
+        }
+        // the H25's Orchestral chorus channel: both chorus speakers alike, after the shoe and the master
+        const float side = ensSide * eGain * masterGain;
+        ensOutL[n] = l + side;
+        ensOutR[n] = r + side;
     }
 
     // Once per block (whole organ): each source's targets for the two amplifiers, from the rockers,
@@ -1638,6 +1669,8 @@ private:
     Symphonizers sym;            // Brass (with Wow Wow) and String Symphonizers
     MultiChannelChorus chorus;
     EnsembleBBD ensemble;
+    bool ensBuffers = false;
+    float ensFluteGain = 0.0f, ensFluteTarget = 0.0f, ensSide = 0.0f, ensStrings = 0.0f;
     float* ensOutL = nullptr;   // where render writes the Ensemble's speakers (set per block, may be null)
     float* ensOutR = nullptr;
     bool ensWrote = false;

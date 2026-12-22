@@ -208,6 +208,17 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamPanReed, "Pan Reeds", { "Left", "Centre", "Right" }, kStereoBoth), "Leslie");
     // Ensemble (owner, 2026-12-22): the H25-4's bucket-brigade chorus, after every other parameter
     add (choice (kParamEnsemble, "Ensemble", { "Off", "Ensemble", "Celeste" }, 0), "Vibrato - Glide");
+    // the Symphonizer model and the H25-4's own controls (owner, 2026-12-22), after every other parameter
+    add (choice (kParamSymphModel, "Symphonizer Model", { "GAK25H + Freeman", "H25-4" }, 0), "Brass Symphonizer");
+    {
+        yup::StringArray names;
+        for (auto* n : kOrchPresetNames) names.add (n);
+        add (choice (kParamOrchPreset, "Orchestral Symphonizer (H25-4)", names, 0), "Brass Symphonizer");
+    }
+    add (choice (kParamOrchOctave, "Orchestral Octave (H25-4)", { "8'", "16'", "8' + 16'" }, 0), "Brass Symphonizer");
+    add (choice (kParamOrchToLower, "Orchestral to Lower (H25-4)", { "Off", "On" }, 0), "Brass Symphonizer");
+    for (int i = 0; i < 5; ++i)
+        add (choice (kParamH25StringIds[i], yup::String ("Symphonic Strings ") + kH25StringNames[i] + " (H25-4)", { "Off", "On" }, 0), "String Symphonizer");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -282,6 +293,9 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pan[0] = P (kParamPanSwell); ap.pan[1] = P (kParamPanGreat);
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
     ap.ensemble = P (kParamEnsemble);
+    ap.symphModel = P (kParamSymphModel);   ap.orchPreset = P (kParamOrchPreset);
+    ap.orchOctave = P (kParamOrchOctave);   ap.orchToLower = P (kParamOrchToLower);
+    for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -388,7 +402,13 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusSpeed = val (ap.chorusSpeed);
     s.chorusFast = (int) std::lround (val (ap.leslieTrem)) == kLeslieFast;
     s.chorusStereo = leslieMode() != kLeslieInternal;
-    s.ensembleMode = yup::jlimit (0, 2, (int) std::lround (val (ap.ensemble)));   // stereo where no built-in rotor takes it in mono
+    s.ensembleMode = yup::jlimit (0, 2, (int) std::lround (val (ap.ensemble)));
+    s.symphModel = yup::jlimit (0, 1, (int) std::lround (val (ap.symphModel)));
+    s.orchPreset = yup::jlimit (0, 16, (int) std::lround (val (ap.orchPreset)));
+    s.orchOctave = yup::jlimit (0, 2, (int) std::lround (val (ap.orchOctave)));
+    s.orchToLower = on (ap.orchToLower);
+    s.h25Strings = 0;
+    for (int i = 0; i < 5; ++i) if (on (ap.h25Strings[i])) s.h25Strings |= 1u << i;   // stereo where no built-in rotor takes it in mono
     // the rockers have two sets of values: Main/Both/Leslie inside the built-in Leslie, Left/Centre/Right
     // (the same three places, 0/1/2) outside it; the mode picks the set, each keeps its own
     for (int i = 0; i < 4; ++i)
@@ -769,6 +789,8 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed }) a.add (id);
         for (auto* id : { kParamPanSwell, kParamPanGreat, kParamPanTibia, kParamPanReed }) a.add (id);
         a.add (kParamEnsemble);
+        for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower }) a.add (id);
+        for (auto* id : kParamH25StringIds) a.add (id);
         return a;
     }();
     return ids;

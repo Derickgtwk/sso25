@@ -233,6 +233,17 @@ inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "
 // see dsp/EnsembleBBD.h): Off / Ensemble / Celeste, on the flutes of both manuals and the String
 // Symphonizer, as the H25's Flute Chorus and Chorus Celeste tabs. One choice parameter, after every other one.
 inline constexpr const char* kParamEnsemble = "ensemble";
+// the Symphonizer model (owner, 2026-12-22): the GAK25H Brass + Freeman strings, or the Lowrey H25-4's
+// Orchestral Symphonizer and Symphonic Strings (dsp/SymphonizersH25.h)
+inline constexpr const char* kParamSymphModel = "symph_model";
+inline constexpr const char* kParamOrchPreset = "orch_preset";
+inline constexpr const char* kParamOrchOctave = "orch_octave";
+inline constexpr const char* kParamOrchToLower = "orch_to_lower";
+inline constexpr const char* kParamH25StringIds[5] = { "h25_cello16", "h25_viola8_upper", "h25_violina4_upper", "h25_viola8_lower", "h25_violina4_lower" };
+inline constexpr const char* kH25StringNames[5] = { "Cello 16'", "Viola 8' (Upper)", "Violina 4' (Upper)", "Viola 8' (Lower)", "Violina 4' (Lower)" };
+inline constexpr const char* kOrchPresetNames[17] = { "Off", "Grand Piano", "Honky Tonk", "Harpsichord", "Clavecin", "Classic Guitar",
+                                                      "Electric Guitar", "French Horn", "Trombone", "Post Horn", "Trumpet", "Trumpet Mute",
+                                                      "Saxophone", "Krumet Horn", "Oboe", "Mandolin", "Banjo" };
 inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", "", "Off", "On", C::Ivory, "" }, kParamEnsemble, nullptr,
     { "Off", "Ensemble", "Celeste" }, "Ensemble (as on the Lowrey H25-4, not on the Festival): three bucket-brigade delays "
     "swinging 120 degrees apart on the flutes and the String Symphonizer, heard on the Main and two chorus speakers "

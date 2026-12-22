@@ -576,6 +576,64 @@ int main (int argc, char** argv)
         CHECK (wb1 > 3.0 * wb2, "Ensemble: Celeste stops Clock 1, the 6.3 Hz part of the swing goes");
     }
 
+    // ------------------------------------------------ the H25-4 Symphonizers (2026-12-22): the model selector
+    {
+        // renders a C4 chord on the upper manual; M the organ, S the two speaker channels (summed)
+        auto run = [] (const Settings& s, std::vector<float>& M, std::vector<float>& S, int& wrote, bool nan = false)
+        {
+            Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR); e.setSettings (s);
+            const int blk = 256, n = (int) (SR * 2) / blk * blk;
+            std::vector<float> m (blk), mr (blk), el (blk), er (blk);
+            e.setEnsembleOutputs (el.data(), er.data());
+            for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
+            M.assign ((size_t) n, 0.0f); S.assign ((size_t) n, 0.0f); wrote = 0;
+            for (int pos = 0; pos < n; pos += blk)
+            {
+                if (pos == (int) SR) for (int k : { 24, 28, 31 }) e.noteOff (Engine::kUpper, k);
+                std::fill (el.begin(), el.end(), 0.0f); std::fill (er.begin(), er.end(), 0.0f);
+                e.render (m.data(), blk, t, nullptr, nullptr, mr.data());
+                const bool w = e.ensembleWrote(); wrote += w ? 1 : 0;
+                for (int i = 0; i < blk; ++i) { M[(size_t) (pos + i)] = m[(size_t) i]; S[(size_t) (pos + i)] = w ? el[(size_t) i] + er[(size_t) i] : 0.0f; }
+            }
+            (void) nan;
+        };
+        auto rms = [] (const std::vector<float>& x) { double a = 0; for (float v : x) a += (double) v * v; return std::sqrt (a / (double) x.size()); };
+        auto finite = [] (const std::vector<float>& x) { for (float v : x) if (! std::isfinite (v)) return false; return true; };
+        std::vector<float> m0, s0, m1, s1; int w0 = 0, w1 = 0;
+        Settings base; base.voice[5] = 1.0f;
+        run (base, m0, s0, w0);
+        Settings h = base; h.symphModel = 1;
+        run (h, m1, s1, w1);
+        bool same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+        CHECK (same && w1 == 0, "H25-4 model chosen, nothing lit: the organ bit-identical, the speakers never written");
+        // the GAK brass lit while the H25-4 is chosen: silent
+        Settings g = base; g.symphModel = 1; g.brassVoices = 2;
+        run (g, m1, s1, w1);
+        same = true; for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+        CHECK (same, "H25-4 model chosen: a lit GAK brass preset stays silent");
+        // every preset sounds, the brass ones from the chorus speakers only
+        int quiet = 0, wrongPlace = 0, bad = 0;
+        for (int p = 1; p <= 16; ++p)
+        {
+            Settings o; o.symphModel = 1; o.orchPreset = p;
+            std::vector<float> mm, ss, mq, sq; int ww = 0, wq = 0;
+            run (o, mm, ss, ww);
+            Settings q; run (q, mq, sq, wq);   // the organ with nothing at all: silent
+            const double main = rms (mm), side = rms (ss);
+            const bool brass = OrchestralSymphonizerH25::toSide (p);
+            if (main + side < 1.0e-3) ++quiet;
+            if (brass && main > 1.0e-4) ++wrongPlace;
+            if (! brass && main < 1.0e-3) ++wrongPlace;
+            if (! finite (mm) || ! finite (ss)) ++bad;
+        }
+        CHECK (quiet == 0 && wrongPlace == 0 && bad == 0, "H25-4 Orchestral: all 16 presets sound; the brass from the chorus speakers, the rest from the organ (%d quiet, %d misplaced, %d not finite)", quiet, wrongPlace, bad);
+        // the Symphonic Strings: only through the Ensemble (its speakers), the organ untouched
+        Settings st = base; st.symphModel = 1; st.h25Strings = 7;
+        run (st, m1, s1, w1);
+        same = true; for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+        CHECK (same && rms (s1) > 1.0e-3 && finite (s1), "H25-4 Symphonic Strings: heard only through the Ensemble's speakers (the organ's own output bit-identical)");
+    }
+
     // ------------------------------------------------ the chorus in stereo (2026-12-20): Main left, Leslie right
     {
         // whole organ and Line; chorus plan: 0 off, 1 on, 2 on then off at 1 s; stereo asked or not
