@@ -239,6 +239,10 @@ inline constexpr const char* kParamSymphModel = "symph_model";
 // the whole Symphonizer section on or off (owner, 2026-12-22): off, its plate leaves the panel (the
 // window gets shorter) and none of it plays
 inline constexpr const char* kParamSymphOn = "symph_on";
+// the Lowrey D575 Cotillion's Choir (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice and its volume
+inline constexpr const char* kParamChoirIds[3] = { "choir_upper", "choir_lower", "choir_solo" };
+inline constexpr const char* kChoirNames[3] = { "Upper Choir", "Lower Choir", "Solo Voice" };
+inline constexpr const char* kParamChoirVolume = "choir_volume";
 inline constexpr const char* kParamOrchPreset = "orch_preset";
 inline constexpr const char* kParamOrchOctave = "orch_octave";
 inline constexpr const char* kParamOrchToLower = "orch_to_lower";

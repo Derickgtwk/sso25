@@ -109,6 +109,16 @@ zener that sets the top of the ramp are estimates. With the rocker on Mute, the 
   for a slow, wide swing. The delays' stage count and the swing's depth are not printed in the manual
   and were estimated (4.4 to 8 ms). With the rocker on Off the sound is exactly as before.
 
+## New: Choir (after the Lowrey D575 Cotillion)
+
+A third row on the Symphonizer plate: **Upper Choir**, **Lower Choir** and **Solo Voice**, with a Choir
+Volume lever and a display of the vowel of the moment. As on the D575, every note held sings through one
+bank of three formant filters, and each new key steps to the next of six vowels (AE, AA, OH, UU, EE, AH).
+The vowels' filter settings, the filters and their order come from the D575's Schematic 17; the voices are
+the organ's own divider tones mixed into a stairstep sawtooth, as the D575's TEK footages are. It sounds
+from the Ensemble (switched on for it), works with either Symphonizer model, and the plate's Sustain Length
+sets its release.
+
 ## New: Symphonizers on/off
 
 A **SYMPH** button on the top strip switches the whole Symphonizer section on or off. Off, its plate

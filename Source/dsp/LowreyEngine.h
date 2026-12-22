@@ -143,6 +143,8 @@ struct Settings
     // Lowrey H25-4's (SymphonizersH25.h): its Orchestral Symphonizer (preset 0 off, 1..16; octave 0 8',
     // 1 16', 2 both; to the lower manual) and Symphonic Strings (bits: 0 Cello 16', 1 Viola 8', 2 Violina
     // 4' upper, 3 Viola 8', 4 Violina 4' lower). The volume, sustain, balance and Cancel controls are shared.
+    unsigned choirMask = 0;   // the D575 Choir: 1 Upper, 2 Lower, 4 Solo Voice
+    float choirVolume = 0.7f;
     bool symphOn = true;   // the whole Symphonizer section (off: none of it plays)
     int symphModel = 0;
     int orchPreset = 0, orchOctave = 0;
@@ -859,6 +861,7 @@ public:
     // left and right outputs (after the Leslie: the H25's chorus speakers have amplifiers of their own).
     void setEnsembleOutputs (float* l, float* r) noexcept { ensOutL = l; ensOutR = r; }
     bool ensembleWrote() const noexcept { return ensWrote; }
+    int choirVowel() const noexcept { return sym.choirVowel(); }   // the D575 Choir's vowel (0 AE .. 5 AH)
 
     // The Main amplifier's chain runs this block (whole organ): its output is in outR. Otherwise
     // outR is a copy of out and the Main amplifier is silent.

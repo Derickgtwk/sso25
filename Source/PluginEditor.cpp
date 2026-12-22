@@ -23,7 +23,7 @@ constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, c
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
-constexpr float plateH = 152; // the Brass and String Symphonizer plate under it (strings row 68, brass row 84)
+constexpr float plateH = 220; // the Symphonizer plate under it (strings row 68, brass row 84, the D575 Choir's row 68)
 constexpr float kStringRowH = 68;
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
@@ -2081,6 +2081,64 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setupFader (strVolumeFader, kParamStringVolume, "String Symphonizer volume. Right-click: MIDI Learn.");
     setupFader (strAnimFader, kParamStringAnim, "Animation: how deep the strings' pitch moves (the Freeman's animation oscillators); with Chorus off it is a vibrato. Right-click: MIDI Learn.");
     setupFader (strBalanceFader, kParamStringBalance, "Keyboard balance: the lower strings against the upper ones (middle: both full). Double-click: back to the middle. Right-click: MIDI Learn.");
+    // the D575 Choir's row: Upper Choir, Lower Choir, Solo Voice (each on its own), the volume, the vowel
+    {
+        lever (choirVolumeFader, "CHOIR VOLUME", "LOW", "HIGH");
+        setupFader (choirVolumeFader, kParamChoirVolume, "Choir volume (Lowrey D575 Cotillion). Right-click: MIDI Learn.");
+        static const char* tips[3] = {
+            "Upper Choir (Lowrey D575 Cotillion): the Swell (upper) keys sing through the choir's vowel filters, a new vowel (AE, AA, OH, UU, EE, AH) on each new key. Sustain Length sets its release. Right-click: MIDI Learn.",
+            "Lower Choir (Lowrey D575 Cotillion): the Great (lower) keys sing through the same vowel filters, a new vowel on each new key. Right-click: MIDI Learn.",
+            "Solo Voice (Lowrey D575 Cotillion): one voice, the highest Swell key, through the vowel filters, a new vowel on each new key. Right-click: MIDI Learn." };
+        static const yup::Color colours[3] = { yup::Color (0xfff1efe6), yup::Color (0xfff2c418), yup::Color (0xff9a1c2c) };
+        auto choirRepaint = [this] { for (auto& o : choirLamps) o.repaint(); choirGlow.repaint(); timerCallback(); };
+        for (int i = 0; i < 3; ++i)
+        {
+            auto& b = choirLamps[i];
+            b.lamp = true;
+            b.lampColor = colours[i];
+            surface.addAndMakeVisible (b);
+            b.isLatched = [this, i] { return proc.getPlain (kParamChoirIds[i]) >= 0.5f; };
+            b.onPress   = [this, i, choirRepaint] { proc.setPlain (kParamChoirIds[i], proc.getPlain (kParamChoirIds[i]) >= 0.5f ? 0.0f : 1.0f); choirRepaint(); };
+            b.onMenu    = [this, i, &b] { showParamMenu (kParamChoirIds[i], b); };
+            b.onHover   = hoverFor (b, tips[i]);
+        }
+        choirGlow.fn = [this] (yup::Graphics& g)
+        {
+            const auto off = choirGlow.getBounds().getTopLeft();
+            for (auto& b : choirLamps)
+                if (b.isVisible() && b.isLatched && b.isLatched())
+                {
+                    const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
+                    const auto c = bb.getCenter();
+                    g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
+                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
+                                                                yup::ColorGradient::Radial));
+                    g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
+                }
+        };
+        surface.addAndMakeVisible (choirGlow);
+        // the vowel of the moment: six names on the black field, the sounding one lit
+        choirVowels.fn = [this] (yup::Graphics& g)
+        {
+            const int v = proc.getChoirVowel();
+            choirVowelShown = v;
+            const bool on = proc.getPlain (kParamChoirIds[0]) >= 0.5f || proc.getPlain (kParamChoirIds[1]) >= 0.5f
+                         || proc.getPlain (kParamChoirIds[2]) >= 0.5f;
+            const auto b = choirVowels.getLocalBounds().to<float>();
+            skin::text (g, "VOWEL", skin::sans (8.0f), b.withHeight (10.0f), yup::Justification::center, 0.3f, 0.85f);
+            const float w = b.getWidth() / 6.0f, y = b.getY() + 14.0f, h = b.getHeight() - 16.0f;
+            for (int i = 0; i < 6; ++i)
+            {
+                const R c (b.getX() + w * (float) i + 1.0f, y, w - 2.0f, h);
+                const bool lit = on && i == v;
+                g.setFillColor (lit ? yup::Color (0xff3a2a08) : yup::Color (0xff201f1d));
+                g.fillRoundedRect (c, 2.0f);
+                g.setFillColor (lit ? yup::Color (0xffffc24a) : yup::Color (0xff6f6a60));
+                skin::text (g, lowrey::ChoirD575::kVowelNames[i], skin::sans (8.4f), c, yup::Justification::center, 0.1f, 1.0f);
+            }
+        };
+        surface.addAndMakeVisible (choirVowels);
+    }
     setupFader (chorusSpeedFader, kParamChorusSpeed, "Multi-Channel Chorus speed (the Chorus rocker by AOC switches it on). Middle: the GAK's own. Double-click: back to it. Right-click: MIDI Learn.");
     setupFader (driveFader, kParamDrive, "Drive: the tube amplification, before the Leslie (off while the Leslie rocker is on LINE). From the amp as it is (0 dB) to hard distortion (+24 dB). Double-click: the amp as it is. Right-click: MIDI Learn.");
     // There is no CLEAN any more (owner, 2026-12-09): on Internal and External the signal goes from
@@ -2317,6 +2375,8 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     if (harpButton.getBounds().contains (p)) return ptr (kParamHarp);
     if (symphButton.getBounds().contains (p)) return ptr (kParamSymphOn);
     if (modelSwitch.getBounds().contains (p)) return ptr (kParamSymphModel);
+    for (int i = 0; i < 3; ++i) if (choirLamps[i].isVisible() && choirLamps[i].getBounds().contains (p)) return ptr (kParamChoirIds[i]);
+    if (choirVolumeFader.isVisible() && choirVolumeFader.getBounds().contains (p)) return ptr (kParamChoirVolume);
     if (h25Model())
     {
         for (int i = 0; i < 20; ++i)
@@ -3236,6 +3296,15 @@ void LowreyAudioProcessorEditor::layout()
         strAnimFader.setBounds ({ rx + rw + 10.0f, sly, rw, 34.0f });
         strBalanceFader.setBounds ({ rEnd - rw, sly, rw, 34.0f });
 
+        // the D575 Choir's row below: the volume, the vowel, the three buttons
+        const float cly = ly + kStringRowH;
+        choirBand = brassWindows[0].translated (0.0f, kStringRowH);
+        choirVolumeFader.textScale = 1.15f;
+        choirVolumeFader.setBounds (harpSpeedFader.getBounds().withY (cly));
+        choirVowels.setBounds (R (tremSpeedFader.getX(), cly + 1.0f, tremDepthFader.getRight() - tremSpeedFader.getX(), 32.0f));
+        for (int i = 0; i < 3; ++i) choirLamps[i].setBounds (brassLamps[i].getBounds().translated (0.0f, kStringRowH));
+        choirGlow.setBounds (R (choirLamps[0].getX() - 14.0f, choirBand.getY(), choirLamps[2].getRight() - choirLamps[0].getX() + 28.0f, choirBand.getHeight()));
+
         // the model switch on the title line, after the plate's name
         modelSwitch.setBounds ({ stringBand.getX() + 272.0f, brassPlate.getY() + 4.0f, 132.0f, 13.0f });
         applyPlateFace();
@@ -3361,8 +3430,9 @@ void LowreyAudioProcessorEditor::hidePlate()
     for (auto* c : std::initializer_list<yup::Component*> { &brassGlow, &strGlow, &orchGlow, &modelSwitch, &harpSpeedFader, &tremSpeedFader,
                                                             &tremDepthFader, &brassVolumeFader, &wowAttackFader, &wowDecayFader, &chorusSpeedFader,
                                                             &strSustainFader, &strVolumeFader, &strBalanceFader, &strBassFader, &strTrebleFader,
-                                                            &strAnimFader })
+                                                            &strAnimFader, &choirVolumeFader, &choirGlow, &choirVowels })
         c->setVisible (false);
+    for (auto& b : choirLamps) b.setVisible (false);
 }
 
 // The plate's two faces (owner, 2026-12-22): the GAK25H's (as before) or the H25-4's, whose twenty lamps
@@ -3374,6 +3444,8 @@ void LowreyAudioProcessorEditor::applyPlateFace()
     plateFace = h ? 1 : 0;
     for (auto& b : brassLamps) b.setVisible (! h);
     for (auto& b : strLamps) b.setVisible (true);
+    for (auto& b : choirLamps) b.setVisible (true);
+    for (auto* c : std::initializer_list<yup::Component*> { &choirVolumeFader, &choirGlow, &choirVowels }) c->setVisible (true);
     for (auto* c : std::initializer_list<yup::Component*> { &strGlow, &modelSwitch, &harpSpeedFader, &brassVolumeFader, &chorusSpeedFader,
                                                             &strSustainFader, &strVolumeFader, &strBalanceFader })
         c->setVisible (true);
@@ -3456,7 +3528,7 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         g.fillRect (R (line.getRight() - 0.9f, line.getY(), 0.9f, line.getHeight()));
     }
     // the black fields behind the levers (strings' row, brass row), with a faint sheen at the top edge
-    for (const auto* wp : { &stringBand, &brassWindows[0] })
+    for (const auto* wp : { &stringBand, &brassWindows[0], &choirBand })
     {
         const auto& w = *wp;
         g.setFillColor (yup::Color (0xff141312));
@@ -3495,6 +3567,22 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         g.fillRect (R (mid + tw * 0.5f, y, x1 - mid - tw * 0.5f, 0.9f));
         skin::text (g, name, f, R (mid - tw * 0.5f, y - 3.6f, tw, 7.0f), yup::Justification::center, 0.12f, 1.0f);
     };
+    // the Choir's row: its buttons' names under the field, its name on the field at the right
+    {
+        static const char* cn[3][2] = { { "UPPER", "CHOIR" }, { "LOWER", "CHOIR" }, { "SOLO", "VOICE" } };
+        g.setFillColor (ink);
+        for (int i = 0; i < 3; ++i)
+        {
+            const R l1 (choirLamps[i].getBounds().getCenterX() - 26.0f, choirBand.getBottom() + 1.2f, 52.0f, 7.2f);
+            skin::text (g, cn[i][0], skin::sans (7.0f), l1, yup::Justification::center, 0.1f, 1.0f);
+            skin::text (g, cn[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
+        }
+        g.setFillColor (yup::Color (0xffe9e4d6));
+        const R t (choirLamps[2].getRight() + 30.0f, choirBand.getY(), choirBand.getRight() - choirLamps[2].getRight() - 50.0f, choirBand.getHeight());
+        skin::text (g, "CHOIR", skin::serif (15.0f), t.withHeight (t.getHeight() * 0.62f), yup::Justification::centerBottom, 0.35f, 1.0f);
+        skin::text (g, "SIX VOWELS, A NEW ONE ON EACH KEY  -  AFTER THE LOWREY D575 COTILLION", skin::sans (7.0f),
+                    t.withTrimmedTop (t.getHeight() * 0.66f), yup::Justification::centerTop, 0.15f, 0.8f);
+    }
     if (h25Model())
     {
         // the H25-4 face: ORCHESTRAL over the sixteen presets, OCTAVE over 8' and 16'; the names under them
@@ -3818,6 +3906,8 @@ void LowreyAudioProcessorEditor::timerCallback()
     for (auto& b : brassLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); brassGlow.repaint(); }
     for (auto& b : strLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); strGlow.repaint(); }
     for (auto& b : orchLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); orchGlow.repaint(); }
+    for (auto& b : choirLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); choirGlow.repaint(); choirVowels.repaint(); }
+    if (choirVowels.isVisible() && proc.getChoirVowel() != choirVowelShown) choirVowels.repaint();
     // the Symphonizer section on/off: the plate leaves or joins the panel and the window follows
     if ((symphShown() ? 1 : 0) != shownPlate && shownPlate >= 0)
     {

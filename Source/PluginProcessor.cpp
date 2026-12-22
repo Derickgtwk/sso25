@@ -220,6 +220,9 @@ void LowreyAudioProcessor::addParameters()
     for (int i = 0; i < 5; ++i)
         add (choice (kParamH25StringIds[i], yup::String ("Symphonic Strings ") + kH25StringNames[i] + " (H25-4)", { "Off", "On" }, 0), "String Symphonizer");
     add (choice (kParamSymphOn, "Symphonizers", { "Off", "On" }, 1), "Brass Symphonizer");
+    for (int i = 0; i < 3; ++i)
+        add (choice (kParamChoirIds[i], yup::String ("Choir: ") + kChoirNames[i] + " (D575)", { "Off", "On" }, 0), "Choir");
+    add (plain (kParamChoirVolume, "Choir Volume (D575)", 0.0f, 1.0f, 0.7f), "Choir");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -298,6 +301,8 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.orchOctave = P (kParamOrchOctave);   ap.orchToLower = P (kParamOrchToLower);
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
     ap.symphOn = P (kParamSymphOn);
+    for (int i = 0; i < 3; ++i) ap.choir[i] = P (kParamChoirIds[i]);
+    ap.choirVolume = P (kParamChoirVolume);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -406,6 +411,9 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusStereo = leslieMode() != kLeslieInternal;
     s.ensembleMode = yup::jlimit (0, 2, (int) std::lround (val (ap.ensemble)));
     s.symphOn = on (ap.symphOn);
+    s.choirMask = 0;
+    for (int i = 0; i < 3; ++i) if (on (ap.choir[i])) s.choirMask |= 1u << i;
+    s.choirVolume = val (ap.choirVolume);
     s.symphModel = yup::jlimit (0, 1, (int) std::lround (val (ap.symphModel)));
     s.orchPreset = yup::jlimit (0, 16, (int) std::lround (val (ap.orchPreset)));
     s.orchOctave = yup::jlimit (0, 2, (int) std::lround (val (ap.orchOctave)));
@@ -743,6 +751,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
         applyControls();
     }
     renderTo (numSamples);
+    choirVowelNow.store (engine.choirVowel(), std::memory_order_relaxed);
 
     // VU meters: keep the highest peak until the editor takes it (it may miss one block when the
     // two meet, harmless for a meter)
@@ -794,6 +803,8 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         a.add (kParamEnsemble);
         for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower }) a.add (id);
         for (auto* id : kParamH25StringIds) a.add (id);
+        for (auto* id : kParamChoirIds) a.add (id);
+        a.add (kParamChoirVolume);
         return a;
     }();
     return ids;

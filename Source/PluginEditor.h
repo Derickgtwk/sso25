@@ -418,6 +418,13 @@ private:
     Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader;
     yup::Rectangle<float> stringBand;
     Painter strGlow;
+    // the D575 Choir's row (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the
+    // vowel of the moment
+    Piston choirLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Fader choirVolumeFader;
+    Painter choirGlow, choirVowels;
+    yup::Rectangle<float> choirBand;
+    int choirVowelShown = -1;
     // the plate's H25-4 face (Symphonizer model H25-4, owner 2026-12-22): Cancel Upper, the 16 Orchestral
     // presets, the octave coupler (8', 16': both lit = 8'+16'), Orchestral to Lower; the strings' row
     // keeps its six buttons (Cancel Lower and the five Symphonic Strings)

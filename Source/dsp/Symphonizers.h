@@ -6,6 +6,7 @@
 #include "BrassSymphonizer.h"
 #include "StringSymphonizer.h"
 #include "SymphonizersH25.h"
+#include "ChoirD575.h"
 #include <cstdint>
 
 namespace lowrey
@@ -42,13 +43,14 @@ public:
         strings.prepare (sr);
         orch.prepare (sr);
         h25Strings.prepare (sr);
+        choir.prepare (sr);
         for (int k = 0; k < kNumKeys; ++k) brassTone[k] = brassTones[k];
     }
 
     void reset() noexcept
     {
-        brass.reset(); strings.reset(); orch.reset(); h25Strings.reset();
-        brassOn = stringsOn = orchOn = h25On = false;
+        brass.reset(); strings.reset(); orch.reset(); h25Strings.reset(); choir.reset();
+        brassOn = stringsOn = orchOn = h25On = choirOn = false;
     }
 
     template <typename S> void set (const S& s) noexcept
@@ -62,6 +64,7 @@ public:
                      s.stringBalance, s.stringBass, s.stringTreble);
         orch.set (h25 ? s.orchPreset : 0, s.orchOctave, s.orchToLower, s.brassVolume);
         h25Strings.set (h25 ? s.h25Strings : 0u, s.stringSustain, s.stringVolume, s.stringBalance);
+        choir.set (on ? s.choirMask : 0u, s.stringSustain, s.choirVolume);   // the D575 Choir, with either model
         cancelUpper = on && s.brassCancelUpper;
         cancelLower = on && s.stringCancelLower && (h25 ? h25Strings.lowerLit() : (s.stringVoices & 3u) != 0);   // only while a lower string is lit
     }
@@ -83,6 +86,8 @@ public:
         if (orchOn) orch.neededTones (upperHeld, lowerHeld, mark);
         h25On = h25Strings.active();
         if (h25On) h25Strings.neededTones (upperHeld, lowerHeld, mark);
+        choirOn = choir.active();
+        if (choirOn) choir.neededTones (upperHeld, lowerHeld, mark);
     }
     // per block: what the Orchestral Symphonizer takes from the organ (Repeat, the glide switch)
     void setModulation (bool repeatTab, double repeatPeriod, bool glideSwitch) noexcept
@@ -113,17 +118,19 @@ public:
             h25Strings.process (upperHeld, lowerHeld, sq, lo, up);
             o.ensStrings = lo + up;
         }
+        if (choirOn) o.ensStrings += choir.process (upperHeld, lowerHeld, sq);
         return o;
     }
 
     // this block: the brass output (GAK brass or the H25's orchestral main channel) to be mixed
     bool brassRunning() const noexcept { return brassOn || orchOn; }
-    bool h25StringsRunning() const noexcept { return h25On; }   // the Ensemble must run for them
+    bool h25StringsRunning() const noexcept { return h25On || choirOn; }   // the Ensemble must run for them (and the Choir)
     bool sideRunning() const noexcept { return orchOn; }        // the chorus speakers have something
     bool stringsRunning() const noexcept { return stringsOn; }  // this block
     bool brassActive() const noexcept { return brass.active() || orch.active(); }
     bool stringsActive() const noexcept { return strings.active(); }
-    bool h25StringsActive() const noexcept { return h25Strings.active(); }
+    bool h25StringsActive() const noexcept { return h25Strings.active() || choir.active(); }
+    int choirVowel() const noexcept { return choir.currentVowel(); }
     bool sideActive() const noexcept { return orch.active(); }
 
 private:
@@ -131,8 +138,9 @@ private:
     StringSymphonizer strings;
     OrchestralSymphonizerH25 orch;
     SymphonicStringsH25 h25Strings;
+    ChoirD575 choir;
     int brassTone[kNumKeys] {};
-    bool brassOn = false, stringsOn = false, orchOn = false, h25On = false, cancelUpper = false, cancelLower = false;
+    bool brassOn = false, stringsOn = false, orchOn = false, h25On = false, choirOn = false, cancelUpper = false, cancelLower = false;
 };
 
 } // namespace lowrey
