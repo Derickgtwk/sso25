@@ -128,6 +128,7 @@ public:
 
     Registration captureRegistration() const;
     void applyRegistration (const Registration&);
+    void migrateLegacyStrings();
     static const yup::StringArray& registrationParamIDs();
 
     float getUiScale() const noexcept   { return uiScale.load(); }
@@ -238,7 +239,7 @@ private:
                             *strVoices[3] {}, *strChorus {}, *strCancel {}, *strSustain {}, *strAnim {}, *strVolume {},
                             *strBalance {}, *strBass {}, *strTreble {},
                             *wowOn {}, *wowFull {}, *wowHigh {}, *wowAttack {}, *wowDecay {}, *ensemble {},
-                            *symphOn {}, *choir[3] {}, *choirVolume {}, *symphModel {}, *orchPreset {}, *orchOctave {}, *orchToLower {}, *h25Strings[5] {};
+                            *symphOn {}, *choir[3] {}, *choirVolume {}, *strLow {}, *strHigh {}, *strTouchVib {}, *strManual {}, *strReverb {}, *symphModel {}, *orchPreset {}, *orchOctave {}, *orchToLower {}, *h25Strings[5] {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }

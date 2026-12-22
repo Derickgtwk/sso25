@@ -60,13 +60,14 @@ public:
         const bool on = s.symphOn, h25 = on && s.symphModel == 1, gak = on && ! h25;
         brass.set (gak ? s.brassVoices : 0u, s.brassTremSpeed, s.brassTremDepth, s.brassVolume);
         brass.setWow (gak ? s.wowMode : 0, s.wowHigh, s.wowAttack, s.wowDecay);
-        strings.set (gak ? s.stringVoices : 0u, s.stringChorus, s.stringSustain, s.stringAnimation, s.stringVolume,
-                     s.stringBalance, s.stringBass, s.stringTreble);
+        strings.set (gak ? s.stringVoices : 0u, s.stringManual, s.stringChorus, s.stringTouchVibrato, s.stringSustain,
+                     s.stringAnimation, s.stringVolume, s.stringBalance, s.stringBass, s.stringTreble, s.stringReverb);
         orch.set (h25 ? s.orchPreset : 0, s.orchOctave, s.orchToLower, s.brassVolume);
         h25Strings.set (h25 ? s.h25Strings : 0u, s.stringSustain, s.stringVolume, s.stringBalance);
         choir.set (on ? s.choirMask : 0u, s.stringSustain, s.choirVolume);   // the D575 Choir, with either model
-        cancelUpper = on && s.brassCancelUpper;
-        cancelLower = on && s.stringCancelLower && (h25 ? h25Strings.lowerLit() : (s.stringVoices & 3u) != 0);   // only while a lower string is lit
+        // the strings' Cancel silences the organ on the manual they play, only while a string voice is lit
+        cancelUpper = on && (s.brassCancelUpper || (gak && s.stringCancelLower && strings.lit (1)));
+        cancelLower = on && s.stringCancelLower && (h25 ? h25Strings.lowerLit() : strings.lit (0));
     }
 
     // Once per block, before the generator: adds the tones their live keys read to need (2 x 64 bits).

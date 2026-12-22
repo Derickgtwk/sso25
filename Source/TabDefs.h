@@ -128,8 +128,16 @@ inline constexpr const char* kBrassVoiceNames[] = { "Off", "Flugel Horn", "Corne
 // a plate above the brass one as on the Lowrey "Brass and String Symphonizer": lit buttons Cancel Lower,
 // Chorus, Viola (lower), Violin (lower), Viola (upper), Cancel Preset; levers Bass, Treble, Sustain Length,
 // String Volume, Animation, Keyboard Balance. All in a registration; after every other one.
+// 2026-12-22 (owner: "all the buttons as on the Freeman", one keyboard, upper or lower): LOW, HIGH, Touch
+// Vibrato, the manual and Reverberation came; the three old voice buttons stay as parameters only so older
+// projects and presets load (LowreyAudioProcessor::migrateLegacyStrings turns them into the new ones).
 inline constexpr const char* kParamStringVoiceIds[3] = { "str_viola_lower", "str_violin_lower", "str_viola_upper" };
 inline constexpr const char* kStringVoiceNames[3] = { "Viola (lower)", "Violin (lower)", "Viola (upper)" };
+inline constexpr const char* kParamStringLow      = "str_low";
+inline constexpr const char* kParamStringHigh     = "str_high";
+inline constexpr const char* kParamStringTouchVib = "str_touch_vib";
+inline constexpr const char* kParamStringManual   = "str_manual";   // 0 Lower, 1 Upper
+inline constexpr const char* kParamStringReverb   = "str_reverb";
 inline constexpr const char* kParamStringChorus   = "str_chorus";
 inline constexpr const char* kParamStringCancel   = "str_cancel_lower";
 inline constexpr const char* kParamStringSustain  = "str_sustain";

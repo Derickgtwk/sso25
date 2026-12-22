@@ -188,13 +188,20 @@ stereo features". Until now everything went through one. A new **STEREO** group 
   Symphonizer" panel. It plays the organ's own tones through the string keying and voicing of the
   Freeman String Symphonizer service manual: bright filtered tones, a soft attack, a sustain and a
   bridged-T voicing.
-- **Lit buttons:** Viola on the Great, Violin (an octave up) on the Great, Viola on the Swell, Chorus
-  (the Freeman's Ensemble: a straight channel and two animated channels, each with its own slow and
-  vibrato-rate pitch movement, so the strings sound like a section), Cancel Lower (only the strings on the
-  Great while a lower string is on) and Cancel Preset.
-- **Levers:** Bass, Treble, Sustain Length, String Volume, Animation (how deep the
-  strings' pitch moves; it acts with the Chorus off too, as a vibrato on the one animated channel) and Balance (lower against
-  upper strings). In Line mode the strings go out with their manual. Off, nothing changes.
+- **One keyboard, the Freeman's own controls.** The strings play one manual at a time, chosen with the
+  **Strings on Lower / Upper** switch on the plate's title line. The lit buttons are the Freeman's String
+  Effect Selectors: **Low** (8', every key), **High** (an octave up, keys up to C5 as on the Freeman's
+  keying chart), **Ensemble** (a straight channel and two animated channels, each with its own slow and
+  vibrato-rate pitch movement, so the strings sound like a section) and **Touch Vibrato** (each new key
+  stops the animation for a moment; it comes back in from 0.3 to 0.8 s later). **Cancel Organ** leaves
+  only the strings on their manual while a string voice is lit, and **Cancel Preset** puts out Low and
+  High.
+- **Levers:** Bass, Treble, Sustainer, String Volume, Animation (how deep the strings' pitch moves; it
+  acts with the Ensemble off too, as a vibrato), **Reverberation** (the Freeman's own spring reverb, an
+  estimate: the tank is not described in the manual) and **Keyboard Balance** (the keyboard's low half,
+  up to B3, against its high half). In Line mode the strings go out with their manual. Off, nothing
+  changes. Presets and projects saved with the earlier Viola / Violin buttons load with the matching
+  Low / High and keyboard.
 
 ## New: Glide Depth (Half / Whole)
 

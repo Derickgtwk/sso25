@@ -135,10 +135,13 @@ struct Settings
     // Tibia, Reed/String, each kStereoMain (0), kStereoBoth (1) or kStereoLeslie (2); Both is the neutral and the default
     static constexpr int kAmpMain = 0, kAmpBoth = 1, kAmpLeslie = 2;   // = kStereoMain/Both/Leslie (TabDefs.h)
     int stereo[4] { kAmpBoth, kAmpBoth, kAmpBoth, kAmpBoth };   // all Both = the neutral: the sound before the rockers existed
-    // String Symphonizer (from the Freeman String Symphonizer, see StringSymphonizer.h): bit 0 Viola
-    // (lower), bit 1 Violin (lower), bit 2 Viola (upper); Chorus = the Freeman's Ensemble
+    // String Symphonizer (the Freeman String Symphonizer, see StringSymphonizer.h), one keyboard: bit 0
+    // LOW (8'), bit 1 HIGH (4'); the manual it plays (0 lower, 1 upper); Ensemble (stringChorus), Touch
+    // Vibrato; Cancel silences the organ on that manual (stringCancelLower, its old name)
     unsigned stringVoices = 0;
-    bool stringChorus = false, stringCancelLower = false;
+    int stringManual = 1;
+    bool stringChorus = false, stringCancelLower = false, stringTouchVibrato = false;
+    float stringReverb = 0.0f;
     // the Symphonizer model (owner, 2026-12-22): 0 the GAK25H brass + Freeman strings above, 1 the
     // Lowrey H25-4's (SymphonizersH25.h): its Orchestral Symphonizer (preset 0 off, 1..16; octave 0 8',
     // 1 16', 2 both; to the lower manual) and Symphonic Strings (bits: 0 Cello 16', 1 Viola 8', 2 Violina

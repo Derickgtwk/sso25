@@ -51,16 +51,31 @@ namespace lowrey
 //    at 1.7 kHz.
 //  - Bass and Treble controls before the mixer (shelves of +-10 dB at 200 Hz and 3 kHz, estimate),
 //    the Volume, then the main pre-amps.
-// On the Lowrey plate the strings are pushbuttons per keyboard: Viola (lower), Violin (lower), Viola
-// (upper). Viola = the keys' 8' pitch; Violin = an octave up (inference from the names). Cancel Lower
-// stops the lower manual's own voices while a lower string is on (like the brass Cancel Upper).
-// Keyboard Balance (the Freeman's VR4, here between the lower and the upper strings).
+// The controls are the Freeman's own (owner, 2026-12-22: "all the buttons as on the Freeman", one
+// keyboard, chosen: the upper or the lower manual), from its specifications and circuit description:
+//  - LOW and HIGH (String Effect Selectors): the Diode Keying Chart keys LOW (D13) on all 61 keys and
+//    HIGH (D14) on C1 .. C5 only (49 keys): HIGH is the voice an octave up (4'), which runs out of
+//    dividers at the top; LOW the 8'. Either or both.
+//  - ENSEMBLE: the TOS and Channel 1 join Channel 2 (above).
+//  - TOUCH VIBRATO: each key pressed turns the animation oscillators off for a moment (Q29-Q36, a 3 uF
+//    timing capacitor; VR5 factory-set: vibrato starts again about 0.3 s after the key, full at 0.8 s),
+//    and it adds 3.9K under the Animation control, so the vibrato is heard with Animation at minimum
+//    (here a floor of 0.35 on the animation: estimate).
+//  - SUSTAINER, ANIMATION, BASS, TREBLE, VOLUME (as before).
+//  - KEYBOARD BALANCE (VR4): the C1-B2 and C3-C6 buss drivers Q25/Q26 and Q27/Q28 get their voltage from
+//    it: the low half of the keyboard against the high half (middle: both full).
+//  - REVERBERATION: the strings' own spring unit (Reverb Driver Q51, Reverb Preamps Q53/Q54, VR8 into the
+//    Reverb Mixer Q55 with the dry signal, before Bass and Treble). The tank's data are not printed: a
+//    two-spring model (dispersion and two recirculating delays, decay about 2.5 s): ESTIMATE.
+// Which manual plays it: an addition for the organ (the Freeman is a keyboard of its own). Cancel (an
+// addition, as on the Lowrey plate) silences that manual's own voices while a string voice is on.
 class StringSymphonizer
 {
 public:
     static constexpr int kNumKeys = 61;
     static constexpr int kFirstMidi = 36;     // key 0 = C2 (plugin naming)
-    enum Voice { ViolaLower = 0, ViolinLower, ViolaUpper, kNumVoices };
+    enum Voice { Low = 0, High, kNumVoices };   // bits of the mask
+    static constexpr int kHighLastKey = 48;   // HIGH keys C1 .. C5 (Diode Keying Chart)
 
     void prepare (double sampleRate) noexcept
     {
@@ -68,6 +83,14 @@ public:
         // the delay lives on the heap: 64 KB inside the engine would overflow the stack of a
         // caller that keeps an Engine there (1 MB on Windows)
         dlv.assign (2 * (size_t) kDlSize, 0.0f);
+        for (int i = 0; i < 2; ++i)
+        {
+            rvLen[i] = std::max (8, (int) std::lround (kSpringDelay[i] * sr));
+            rv[i].assign ((size_t) rvLen[i], 0.0f);
+            rvFb[i] = std::pow (10.0, -3.0 * kSpringDelay[i] / kSpringDecay);   // -60 dB in kSpringDecay s
+        }
+        rvLp = onePoleA (4000.0);
+        rvHp = onePoleA (150.0);
         for (int k = 0; k < kNumKeys; ++k)
         {
             const int oct = std::min (k / 12, 4);
@@ -119,23 +142,32 @@ public:
         for (auto& b : bassSh) b.reset();
         for (auto& t : trebSh) t.reset();
         for (auto& g : voiceGain) g = 0.0f;
+        manGain[0] = manTarget == 0 ? 1.0f : 0.0f; manGain[1] = 1.0f - manGain[0];
+        resetReverb();
+        touchT = 10.0;
+        std::memset (wasDown, 0, sizeof (wasDown));
         live = false;
     }
 
-    // The settings of the moment: the lit string pushbuttons (bit v for Voice v), Chorus (Ensemble),
-    // and the levers (0..1): Sustain Length, Animation, Volume, Keyboard Balance (0 lower .. 1 upper),
-    // Bass, Treble (0.5 = flat).
-    void set (unsigned mask, bool ensemble, float sustain, float animation, float volume, float balance,
-              float bass, float treble) noexcept
+    // The settings of the moment: LOW / HIGH (bits of mask), the manual (0 lower, 1 upper), Ensemble,
+    // Touch Vibrato, and the levers (0..1): Sustainer, Animation, Volume, Keyboard Balance (0 low half ..
+    // 1 high half), Bass, Treble (0.5 = flat), Reverberation.
+    void set (unsigned mask, int manual, bool ensemble, bool touchVibrato, float sustain, float animation, float volume,
+              float balance, float bass, float treble, float reverb) noexcept
     {
-        voices = mask & 7u;
+        voices = mask & 3u;
+        manTarget = manual != 0 ? 1 : 0;
+        if (! live) { manGain[manTarget] = 1.0f; manGain[1 - manTarget] = 0.0f; }   // nothing sounding: no fade needed
         ensOn = ensemble;
+        touchOn = touchVibrato;
+        rvMix = std::clamp ((double) reverb, 0.0, 1.0);
         relCoef = coef (0.05 * std::pow (4.0 / 0.05, (double) std::clamp (sustain, 0.0f, 1.0f)));
         animTarget = std::clamp ((double) animation, 0.0, 1.0);
+        if (touchOn) animTarget = std::max (animTarget, kTouchFloor);
         vol = std::clamp (volume, 0.0f, 1.0f);
         const float bal = std::clamp (balance, 0.0f, 1.0f);
-        balLower = std::min (1.0f, 2.0f * (1.0f - bal));
-        balUpper = std::min (1.0f, 2.0f * bal);
+        balLowHalf = std::min (1.0f, 2.0f * (1.0f - bal));
+        balHighHalf = std::min (1.0f, 2.0f * bal);
         const double bDb = 20.0 * ((double) std::clamp (bass, 0.0f, 1.0f) - 0.5);
         const double tDb = 20.0 * ((double) std::clamp (treble, 0.0f, 1.0f) - 0.5);
         if (bDb != lastBass)   { for (auto& b : bassSh) b.setLowShelf (200.0, bDb, sr);   lastBass = bDb; }
@@ -143,19 +175,24 @@ public:
     }
 
     bool active() const noexcept { return voices != 0 || live; }
+    // this manual's string voices are lit (for its Cancel)
+    bool lit (int manual) const noexcept { return voices != 0 && manTarget == manual; }
     // the keys that may sound this block: their tones must be worked out by the generator
     // Also notes each keyboard's live keys for the block: outside them every keyer is 0 and stays 0.
     template <typename Need> void neededTones (const bool* upperHeld, const bool* lowerHeld, Need&& need) noexcept
     {
         lo[0] = lo[1] = kNumKeys; hi[0] = hi[1] = 0;
-        for (int k = 0; k < kNumKeys; ++k)
+        for (int m = 0; m < 2; ++m)
         {
-            const bool up = upperHeld[k] || env[2][k] != 0.0;
-            const bool l8 = lowerHeld[k] || env[0][k] != 0.0, l4 = lowerHeld[k] || env[1][k] != 0.0;
-            if (up) { need (toneOf[0][k]); lo[1] = std::min (lo[1], k); hi[1] = k + 1; }
-            if (l8) need (toneOf[0][k]);
-            if (l4) need (toneOf[1][k]);
-            if (l8 || l4) { lo[0] = std::min (lo[0], k); hi[0] = k + 1; }
+            const bool* held = m == 0 ? lowerHeld : upperHeld;
+            for (int k = 0; k < kNumKeys; ++k)
+            {
+                const bool l8 = held[k] || env[m * 2][k] != 0.0;
+                const bool l4 = k <= kHighLastKey && (held[k] || env[m * 2 + 1][k] != 0.0);
+                if (l8) need (toneOf[0][k]);
+                if (l4) need (toneOf[1][k]);
+                if (l8 || l4) { lo[m] = std::min (lo[m], k); hi[m] = k + 1; }
+            }
         }
     }
     // the organ's tone of key k at 8' (f 0) or 4' (f 1): bank tone = key (+12); past the bank's top, an
@@ -166,7 +203,6 @@ public:
         while (t >= kNumTones) t -= 12;
         return t;
     }
-    bool lowerOn() const noexcept { return (voices & 3u) != 0; }
 
     // One sample. pitchMul = the organ's pitch of the moment (glide), as the masters get it.
     // outLower / outUpper: the strings of each keyboard (in Line mode they go with their manual).
@@ -183,20 +219,39 @@ public:
             if (voiceGain[v] < 1.0e-6f && ! lit) voiceGain[v] = 0.0f;
             anyVoice = anyVoice || voiceGain[v] != 0.0f;
         }
+        // which manual plays them (a short fade when it changes)
+        for (int m = 0; m < 2; ++m)
+        {
+            const float t = m == manTarget ? 1.0f : 0.0f;
+            manGain[m] += (t - manGain[m]) * (float) cVoice;
+            if (t == 0.0f && manGain[m] < 1.0e-6f) manGain[m] = 0.0f;
+        }
+        // Touch Vibrato: a new key on the strings' manual stops the animation for a moment
+        {
+            const bool* held = manTarget == 1 ? upperHeld : lowerHeld;
+            bool fresh = false;
+            for (int k = 0; k < kNumKeys; ++k)
+            {
+                const bool d = held[k];
+                if (d && ! wasDown[k]) fresh = true;
+                wasDown[k] = d;
+            }
+            if (fresh && touchOn && voices != 0) touchT = 0.0;
+            touchT += 1.0 / sr;
+        }
         // keyers, octave collectors
         double coll[2][5] {};
         bool anyKey = false;
-        const float vLo = voiceGain[ViolaLower], vVn = voiceGain[ViolinLower], vUp = voiceGain[ViolaUpper];
         for (int m = 0; m < 2; ++m)   // 0 lower, 1 upper
         {
             const bool* held = m == 0 ? lowerHeld : upperHeld;
-            for (int f = 0; f < 2; ++f)   // 0 = 8' (Viola), 1 = 4' (Violin, lower only)
+            for (int f = 0; f < 2; ++f)   // 0 = 8' (LOW), 1 = 4' (HIGH, keys C1 .. C5)
             {
-                if (m == 1 && f == 1) continue;   // the upper keyboard has its Viola only
-                const float vg = m == 1 ? vUp : (f == 0 ? vLo : vVn);
+                const float vg = voiceGain[f] * manGain[m];
                 const int slot = m * 2 + f;
                 const double* hpCoef = f == 0 ? hpA : hpA4;
-                for (int k = lo[m]; k < hi[m]; ++k)
+                const int kEnd = f == 1 ? std::min (hi[m], kHighLastKey + 1) : hi[m];
+                for (int k = lo[m]; k < kEnd; ++k)
                 {
                     double e = env[slot][k];
                     const bool on = held[k] && vg != 0.0f;
@@ -211,7 +266,7 @@ public:
                     const double a = hpCoef[k];
                     const double lp = hpZ[slot][k] + a * (s - hpZ[slot][k]);
                     hpZ[slot][k] = lp;
-                    coll[m][octOf[f][k]] += (s - lp) * e * (double) vg;
+                    coll[m][octOf[f][k]] += (s - lp) * e * (double) vg * (double) (k < 24 ? balLowHalf : balHighHalf);
                 }
             }
         }
@@ -226,9 +281,14 @@ public:
                 else ringing = true;
                 y[m] += lpZ[m][o];
             }
-            y[m] = trebSh[m].process (bassSh[m].process (tee[m].process (y[m])));
+            y[m] = tee[m].process (y[m]);
             if (! tee[m].silent()) ringing = true;
         }
+        // the spring: fed by both (only one plays but for a fade), back on the strings' manual
+        const double wet = reverb (y[0] + y[1]);
+        if (rvTail > 0) ringing = true;
+        y[manTarget] += wet;
+        for (int m = 0; m < 2; ++m) y[m] = trebSh[m].process (bassSh[m].process (y[m]));
         double ch1[2] {};
         animate (y, ch1);
         if (tail > 0) ringing = true;
@@ -240,12 +300,13 @@ public:
             for (auto& b : bassSh) b.reset();
             for (auto& t : trebSh) t.reset();
             std::memset (lpZ, 0, sizeof (lpZ));
+            if (rvDirty) resetReverb();
         }
         const double g = (double) (vol * vol) * kOutputScale;
-        outLower = (float) (y[0] * g * balLower);
-        outUpper = (float) (y[1] * g * balUpper);
-        if (mainLower != nullptr) *mainLower = (float) (ch1[0] * g * balLower);
-        if (mainUpper != nullptr) *mainUpper = (float) (ch1[1] * g * balUpper);
+        outLower = (float) (y[0] * g);
+        outUpper = (float) (y[1] * g);
+        if (mainLower != nullptr) *mainLower = (float) (ch1[0] * g);
+        if (mainUpper != nullptr) *mainUpper = (float) (ch1[1] * g);
     }
 
     // level into the mixing pre-amps: at Volume 0.7, Chorus on, a held chord about as loud as the
@@ -268,7 +329,7 @@ private:
         const double tp = 6.283185307179586;
         const double fast = 0.00022 * std::sin (tp * ph[0]) + 0.00016 * std::sin (tp * ph[1]);
         const double slow = 0.0016 * std::sin (tp * ph[2]);
-        return anim * (fast + slow) + 0.00035 * std::sin (tp * ph[2] + 1.3);
+        return anim * gateZ * (fast + slow) + 0.00035 * std::sin (tp * ph[2] + 1.3);
     }
 
     double tap (int m, double delaySec) const noexcept
@@ -288,6 +349,7 @@ private:
     void animate (double* y, double* ch1Share) noexcept
     {
         anim += (animTarget - anim) * cAnim;
+        gateZ += (touchGate() - gateZ) * cFast;   // the oscillators stop and start again within ~20 ms
         ensGain += ((ensOn ? 1.0f : 0.0f) - ensGain) * (float) cVoice;
         for (int i = 0; i < kNumLfo; ++i) { lfoPh[i] += lfoInc[i]; if (lfoPh[i] >= 1.0) lfoPh[i] -= 1.0; }
         const double d1 = kBaseDelay[0] + sweep (0), d2 = kBaseDelay[1] + sweep (1);
@@ -313,6 +375,59 @@ private:
         dlDirty = true;
     }
 
+    // Touch Vibrato: the animation off after a key, back from 0.3 s, full at 0.8 s (VR5's factory setting)
+    double touchGate() const noexcept
+    {
+        if (! touchOn || touchT >= 0.8) return 1.0;
+        return touchT <= 0.3 ? 0.0 : (touchT - 0.3) / 0.5;
+    }
+
+    // ---- the spring unit (ESTIMATE: the tank is not described): two springs, each a chain of first
+    // order all-passes (the spring's dispersion, the "boing") into a recirculating delay, dark and with
+    // no deep bass, as a small two-spring tank of the time
+    static constexpr double kSpringDelay[2] { 0.0331, 0.0413 };
+    static constexpr double kSpringDecay = 2.5;
+    static constexpr int kNumDisp = 6;
+    double reverb (double x) noexcept
+    {
+        if (rvMix <= 0.0 && rvTail <= 0) return 0.0;
+        double out = 0.0;
+        bool any = x != 0.0;
+        for (int i = 0; i < 2; ++i)
+        {
+            const int len = rvLen[i];
+            double v = x + rvFb[i] * (double) rv[i][(size_t) rvPos[i]];
+            for (int d = 0; d < kNumDisp; ++d)   // dispersion: a = 0.6
+            {
+                const double y = -0.6 * v + rvAp[i][d];
+                rvAp[i][d] = v + 0.6 * y;
+                v = y;
+            }
+            rvLpZ[i] += rvLp * (v - rvLpZ[i]);
+            rvHpZ[i] += rvHp * (rvLpZ[i] - rvHpZ[i]);
+            const double s = rvLpZ[i] - rvHpZ[i];
+            rv[i][(size_t) rvPos[i]] = (float) s;
+            rvPos[i] = (rvPos[i] + 1) % len;
+            out += s;
+            if (std::fabs (s) > 1.0e-7) any = true;
+        }
+        rvTail = any ? 1 : 0;
+        rvDirty = true;
+        return 0.5 * out * rvMix * kSpringLevel;
+    }
+    void resetReverb() noexcept
+    {
+        for (int i = 0; i < 2; ++i)
+        {
+            std::fill (rv[i].begin(), rv[i].end(), 0.0f);
+            rvPos[i] = 0; rvLpZ[i] = rvHpZ[i] = 0.0;
+            for (auto& a : rvAp[i]) a = 0.0;
+        }
+        rvTail = 0; rvDirty = false;
+    }
+    static constexpr double kSpringLevel = 0.9;    // the wet at Reverberation full against the dry (estimate)
+    static constexpr double kTouchFloor = 0.35;   // the 3.9K under the Animation control (estimate)
+
     double onePoleA (double fc) const noexcept { return 1.0 - std::exp (-6.283185307179586 * fc / sr); }
     double coef (double tau) const noexcept { return timeCoef (tau, sr); }
 
@@ -321,7 +436,7 @@ private:
     bool dlDirty = false;
     int dlPos = 0, tail = 0;
     double lfoPh[kNumLfo] {}, lfoInc[kNumLfo] {};
-    double anim = 0.5, animTarget = 0.5, cAnim = 0.0;
+    double anim = 0.5, animTarget = 0.5, cAnim = 0.0, gateZ = 1.0;
     float ensGain = 0.0f;
     bool ensOn = false;
     double env[4][kNumKeys] {}, hpZ[4][kNumKeys] {};
@@ -332,7 +447,16 @@ private:
     Biquad tee[2], bassSh[2], trebSh[2];
     double relCoef = 0.0, cVoice = 0.0, cFast = 0.0;
     double lastBass = 0.0, lastTreble = 0.0;
-    float voiceGain[kNumVoices] {}, vol = 0.7f, balLower = 1.0f, balUpper = 1.0f;
+    float voiceGain[kNumVoices] {}, vol = 0.7f, balLowHalf = 1.0f, balHighHalf = 1.0f;
+    float manGain[2] { 0.0f, 1.0f };
+    int manTarget = 1;
+    bool touchOn = false;
+    double touchT = 10.0;
+    bool wasDown[kNumKeys] {};
+    std::vector<float> rv[2];
+    int rvLen[2] { 8, 8 }, rvPos[2] {}, rvTail = 0;
+    bool rvDirty = false;
+    double rvFb[2] {}, rvLp = 0.0, rvHp = 0.0, rvLpZ[2] {}, rvHpZ[2] {}, rvAp[2][kNumDisp] {}, rvMix = 0.0;
     unsigned voices = 0;
     bool live = false;
 };

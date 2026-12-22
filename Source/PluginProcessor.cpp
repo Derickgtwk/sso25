@@ -181,9 +181,9 @@ void LowreyAudioProcessor::addParameters()
     add (plain (kParamChorusSpeed, "Chorus Speed", 0.0f, 1.0f, 0.5f), "Vibrato - Glide");
     // String Symphonizer, added 2026-12-19 after every older parameter
     for (int i = 0; i < 3; ++i)
-        add (choice (kParamStringVoiceIds[i], yup::String ("Strings ") + kStringVoiceNames[i], { "Off", "On" }, 0), "String Symphonizer");
-    add (choice (kParamStringChorus, "Strings Chorus", { "Off", "On" }, 1), "String Symphonizer");
-    add (choice (kParamStringCancel, "Strings Cancel Lower Manual", { "Off", "On" }, 0), "String Symphonizer");
+        add (choice (kParamStringVoiceIds[i], yup::String ("Strings (old) ") + kStringVoiceNames[i], { "Off", "On" }, 0), "String Symphonizer");
+    add (choice (kParamStringChorus, "Strings Ensemble", { "Off", "On" }, 1), "String Symphonizer");
+    add (choice (kParamStringCancel, "Strings Cancel (their manual)", { "Off", "On" }, 0), "String Symphonizer");
     add (plain (kParamStringSustain, "Strings Sustain Length", 0.0f, 1.0f, 0.4f), "String Symphonizer");
     add (plain (kParamStringAnim, "Strings Animation", 0.0f, 1.0f, 0.5f), "String Symphonizer");
     add (plain (kParamStringVolume, "String Volume", 0.0f, 1.0f, 0.7f), "String Symphonizer");
@@ -223,6 +223,12 @@ void LowreyAudioProcessor::addParameters()
     for (int i = 0; i < 3; ++i)
         add (choice (kParamChoirIds[i], yup::String ("Choir: ") + kChoirNames[i] + " (D575)", { "Off", "On" }, 0), "Choir");
     add (plain (kParamChoirVolume, "Choir Volume (D575)", 0.0f, 1.0f, 0.7f), "Choir");
+    // the Freeman's own controls (2026-12-22), after every older parameter
+    add (choice (kParamStringLow, "Strings Low", { "Off", "On" }, 0), "String Symphonizer");
+    add (choice (kParamStringHigh, "Strings High", { "Off", "On" }, 0), "String Symphonizer");
+    add (choice (kParamStringTouchVib, "Strings Touch Vibrato", { "Off", "On" }, 0), "String Symphonizer");
+    add (choice (kParamStringManual, "Strings Manual", { "Lower", "Upper" }, 1), "String Symphonizer");
+    add (plain (kParamStringReverb, "Strings Reverberation", 0.0f, 1.0f, 0.0f), "String Symphonizer");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -303,6 +309,8 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.symphOn = P (kParamSymphOn);
     for (int i = 0; i < 3; ++i) ap.choir[i] = P (kParamChoirIds[i]);
     ap.choirVolume = P (kParamChoirVolume);
+    ap.strLow = P (kParamStringLow);   ap.strHigh = P (kParamStringHigh);   ap.strTouchVib = P (kParamStringTouchVib);
+    ap.strManual = P (kParamStringManual);   ap.strReverb = P (kParamStringReverb);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -428,8 +436,10 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.brassTremSpeed = val (ap.brassSpeed);
     s.brassTremDepth = val (ap.brassDepth);
     s.brassVolume = val (ap.brassVolume);
-    s.stringVoices = 0;
-    for (int i = 0; i < 3; ++i) if (on (ap.strVoices[i])) s.stringVoices |= 1u << i;
+    s.stringVoices = (on (ap.strLow) ? 1u : 0u) | (on (ap.strHigh) ? 2u : 0u);
+    s.stringManual = on (ap.strManual) ? 1 : 0;
+    s.stringTouchVibrato = on (ap.strTouchVib);
+    s.stringReverb = val (ap.strReverb);
     s.stringChorus = on (ap.strChorus);
     s.stringCancelLower = on (ap.strCancel);
     s.stringSustain = val (ap.strSustain);
@@ -805,6 +815,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : kParamH25StringIds) a.add (id);
         for (auto* id : kParamChoirIds) a.add (id);
         a.add (kParamChoirVolume);
+        for (auto* id : { kParamStringLow, kParamStringHigh, kParamStringTouchVib, kParamStringManual, kParamStringReverb }) a.add (id);
         return a;
     }();
     return ids;
@@ -855,6 +866,24 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     // Drive (owner, 2026-12-19): held by the presets saved since then, by every factory preset and by
     // Init; a user preset saved before it leaves the Drive as it is
     if (const auto it = values.find (kParamDrive); it != values.end()) setPlain (kParamDrive, it->second);
+    migrateLegacyStrings();
+}
+
+// The String Symphonizer had three voice buttons before 2026-12-22: Viola and Violin on the lower manual,
+// Viola on the upper. A preset or project that holds them gets the Freeman's one keyboard instead: the
+// lower one when only lower voices were lit or the Cancel Lower was on (the strings were there to replace
+// the lower organ), else the upper one; LOW for a Viola, HIGH for the Violin. The old buttons are then
+// cleared, so this happens once.
+void LowreyAudioProcessor::migrateLegacyStrings()
+{
+    bool v[3];
+    for (int i = 0; i < 3; ++i) v[i] = on (param (kParamStringVoiceIds[i]));
+    if (! (v[0] || v[1] || v[2])) return;
+    const bool lower = (v[0] || v[1]) && (! v[2] || on (param (kParamStringCancel)));
+    setPlain (kParamStringManual, lower ? 0.0f : 1.0f);
+    setPlain (kParamStringLow, v[0] || v[2] ? 1.0f : 0.0f);
+    setPlain (kParamStringHigh, v[1] ? 1.0f : 0.0f);
+    for (auto* id : kParamStringVoiceIds) setPlain (id, 0.0f);
 }
 
 void LowreyAudioProcessor::setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout, bool holdsDrive)
@@ -1197,6 +1226,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
     }
     for (size_t i = 0; i < paramList.size(); ++i)
         if (! seen[i]) paramList[i]->setValue (paramList[i]->getDefaultValue());
+    migrateLegacyStrings();
 
     clearMidiMap(); // the learned controls belong to the project: a state without them has none
     if (auto* map = state->getChildByName ("MidiMap"))

@@ -144,6 +144,7 @@ public:
     std::function<void()> onMenu;
     std::function<void (bool)> onHover;
     int lastDrawn = -1;
+    const char* names[2] { "GAK25H", "H25-4" };   // left, right
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -412,10 +413,12 @@ private:
     Painter brassGlow;
     Painter tabShadows;
     // String Symphonizer row of the plate (above the brass row, as on the Lowrey "Brass and String
-    // Symphonizer"): Cancel Lower, Chorus, Viola (lower), Violin (lower), Viola (upper), Cancel Preset
+    // Symphonizer"), with the Freeman's own controls (2026-12-22): Cancel (the organ on the strings'
+    // manual), Low, High, Ensemble, Touch Vibrato, Cancel Preset; the keyboard switch on the title line
     Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
                          { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
-    Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader;
+    Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader, strReverbFader;
+    ModelSwitch keyboardSwitch;   // the strings play the LOWER or the UPPER manual
     yup::Rectangle<float> stringBand;
     Painter strGlow;
     // the D575 Choir's row (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the

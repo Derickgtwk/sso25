@@ -1906,16 +1906,16 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     {
         static const yup::Color colours[6] = { yup::Color (0xfff1efe6), yup::Color (0xff9a1c2c), yup::Color (0xff2f63b8),
                                                yup::Color (0xfff2c418), yup::Color (0xff1fa08a), yup::Color (0xfff1efe6) };
-        static const char* ids[6] = { kParamStringCancel, kParamStringChorus, kParamStringVoiceIds[0], kParamStringVoiceIds[1], kParamStringVoiceIds[2], nullptr };
+        static const char* ids[6] = { kParamStringCancel, kParamStringLow, kParamStringHigh, kParamStringChorus, kParamStringTouchVib, nullptr };
         static const char* h25Ids[6] = { kParamStringCancel, kParamH25StringIds[0], kParamH25StringIds[1], kParamH25StringIds[2],
                                          kParamH25StringIds[3], kParamH25StringIds[4] };
         static const char* tips[6] = {
-            "Cancel Lower: while a lower string is lit, the Great's own voices are silenced and only the strings play. Right-click: MIDI Learn.",
-            "Chorus: the Freeman Ensemble, a straight channel and two animated channels together, for the sound of a string section. Right-click: MIDI Learn.",
-            "Viola on the Great (lower) keys. Right-click: MIDI Learn.",
-            "Violin on the Great (lower) keys: an octave above the Viola. Right-click: MIDI Learn.",
-            "Viola on the Swell (upper) keys. Right-click: MIDI Learn.",
-            "Cancel Preset: puts out every string voice." };
+            "Cancel: while a string voice is lit, the organ's own voices on the strings' manual are silenced and only the strings play. Right-click: MIDI Learn.",
+            "Low (Freeman String Symphonizer): the strings at 8', on every key of the chosen manual. Right-click: MIDI Learn.",
+            "High (Freeman String Symphonizer): the strings an octave up (4'), on the keys up to C5 as on the Freeman. Right-click: MIDI Learn.",
+            "Ensemble: the Freeman's three channels together (a straight one and two animated ones), for the sound of a string section. Right-click: MIDI Learn.",
+            "Touch Vibrato: each new key stops the animation for a moment, and it comes back in from 0.3 to 0.8 s later, as a player's vibrato. Right-click: MIDI Learn.",
+            "Cancel Preset: puts out Low and High." };
         static const char* h25Tips[6] = {
             "Cancel Lower: while a lower string is lit, the Great's own voices are silenced and only the strings play. Right-click: MIDI Learn.",
             "Symphonic Strings (H25-4): Cello 16' on the Swell (upper) keys, through the Ensemble. Right-click: MIDI Learn.",
@@ -1935,7 +1935,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             b.onPress   = [this, idOf, strRepaint]
             {
                 if (const char* id = idOf()) proc.setPlain (id, proc.getPlain (id) >= 0.5f ? 0.0f : 1.0f);
-                else for (auto* v : kParamStringVoiceIds) proc.setPlain (v, 0.0f);   // Cancel Preset
+                else for (auto* v : { kParamStringLow, kParamStringHigh }) proc.setPlain (v, 0.0f);   // Cancel Preset
                 strRepaint();
             };
             b.onMenu    = [this, idOf, &b] { if (const char* id = idOf()) showParamMenu (id, b); };
@@ -2074,13 +2074,27 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     lever (strSustainFader, "SUSTAIN LENGTH", "SHORT", "LONG");
     lever (strVolumeFader, "STRING VOLUME", "LOW", "HIGH");
     lever (strAnimFader, "ANIMATION", "MIN", "MAX");
+    lever (strReverbFader, "REVERBERATION", "MIN", "MAX");
     lever (strBalanceFader, "BALANCE", "LOWER", "UPPER");
+    // the Freeman's Keyboard Balance sets the keyboard's low half against its high half; the H25-4's
+    // balance lever the lower strings against the upper ones
+    strSustainFader.title = [this] { return yup::String (h25Model() ? "SUSTAIN LENGTH" : "SUSTAINER"); };   // the Freeman's name
+    strBalanceFader.title = [this] { return yup::String (h25Model() ? "BALANCE" : "KEYBOARD BALANCE"); };
+    strBalanceFader.endLabel = [this] (bool high) { return yup::String (h25Model() ? (high ? "UPPER" : "LOWER") : (high ? "TREBLE" : "BASS")); };
     setupFader (strBassFader, kParamStringBass, "Strings bass (middle: flat). Double-click: back to flat. Right-click: MIDI Learn.");
     setupFader (strTrebleFader, kParamStringTreble, "Strings treble (middle: flat). Double-click: back to flat. Right-click: MIDI Learn.");
     setupFader (strSustainFader, kParamStringSustain, "Strings sustain: how long a string note keeps sounding after its key is released. Right-click: MIDI Learn.");
     setupFader (strVolumeFader, kParamStringVolume, "String Symphonizer volume. Right-click: MIDI Learn.");
     setupFader (strAnimFader, kParamStringAnim, "Animation: how deep the strings' pitch moves (the Freeman's animation oscillators); with Chorus off it is a vibrato. Right-click: MIDI Learn.");
-    setupFader (strBalanceFader, kParamStringBalance, "Keyboard balance: the lower strings against the upper ones (middle: both full). Double-click: back to the middle. Right-click: MIDI Learn.");
+    setupFader (strBalanceFader, kParamStringBalance, "Balance: with the GAK25H set, the Freeman's Keyboard Balance, the keyboard's low half (up to B3) against its high half; with the H25-4 set, the lower strings against the upper ones (middle: both full). Double-click: back to the middle. Right-click: MIDI Learn.");
+    setupFader (strReverbFader, kParamStringReverb, "Reverberation: the Freeman's own spring reverb on the strings. Right-click: MIDI Learn.");
+    keyboardSwitch.names[0] = "LOWER";
+    keyboardSwitch.names[1] = "UPPER";
+    keyboardSwitch.get = [this] { return proc.getPlain (kParamStringManual) >= 0.5f ? 1 : 0; };
+    keyboardSwitch.set = [this] (int m) { proc.setPlain (kParamStringManual, (float) m); keyboardSwitch.repaint(); for (auto& o : strLamps) o.repaint(); };
+    keyboardSwitch.onMenu = [this] { showParamMenu (kParamStringManual, keyboardSwitch); };
+    keyboardSwitch.onHover = hoverFor (keyboardSwitch, "Strings keyboard: the String Symphonizer plays the lower (Great) or the upper (Swell) manual. Right-click: MIDI Learn.");
+    surface.addAndMakeVisible (keyboardSwitch);
     // the D575 Choir's row: Upper Choir, Lower Choir, Solo Voice (each on its own), the volume, the vowel
     {
         lever (choirVolumeFader, "CHOIR VOLUME", "LOW", "HIGH");
@@ -2397,7 +2411,7 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     if (wowAttackFader.getBounds().contains (p)) return ptr (kParamWowAttack);
     if (wowDecayFader.getBounds().contains (p)) return ptr (kParamWowDecay);
     {
-        static const char* ids[5] = { kParamStringCancel, kParamStringChorus, kParamStringVoiceIds[0], kParamStringVoiceIds[1], kParamStringVoiceIds[2] };
+        static const char* ids[5] = { kParamStringCancel, kParamStringLow, kParamStringHigh, kParamStringChorus, kParamStringTouchVib };
         for (int i = 0; i < 5; ++i) if (strLamps[i].getBounds().contains (p)) return ptr (ids[i]);
     }
     if (strBassFader.getBounds().contains (p)) return ptr (kParamStringBass);
@@ -2406,6 +2420,8 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     if (strVolumeFader.getBounds().contains (p)) return ptr (kParamStringVolume);
     if (strAnimFader.getBounds().contains (p)) return ptr (kParamStringAnim);
     if (strBalanceFader.getBounds().contains (p)) return ptr (kParamStringBalance);
+    if (strReverbFader.getBounds().contains (p)) return ptr (kParamStringReverb);
+    if (keyboardSwitch.getBounds().contains (p)) return ptr (kParamStringManual);
     return nullptr;
 }
 
@@ -3248,7 +3264,7 @@ void LowreyAudioProcessorEditor::layout()
         float x = brassPlate.getX() + 20.0f;
         // the plate's lettering larger than the top strip's (owner, 2026-12-21: easier to read)
         for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader, &wowAttackFader, &wowDecayFader, &chorusSpeedFader,
-                         &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader })
+                         &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader, &strReverbFader })
             f->textScale = 1.15f;
         for (auto* f : { &harpSpeedFader, &tremSpeedFader, &tremDepthFader })
         {
@@ -3291,10 +3307,13 @@ void LowreyAudioProcessorEditor::layout()
         stringBand = brassWindows[0].translated (0.0f, -kStringRowH);
         strGlow.setBounds (brassGlow.getBounds().translated (0.0f, -kStringRowH));
         const float rx = brassVolumeFader.getX(), rEnd = brassPlate.getRight() - 20.0f;
-        const float rw = (rEnd - rx - 2.0f * 10.0f) / 3.0f;   // three levers where the brass row has two
+        const float rw = (rEnd - rx - 3.0f * 10.0f) / 4.0f;   // Volume, Animation, Reverberation, Keyboard Balance
         strVolumeFader.setBounds ({ rx, sly, rw, 34.0f });
         strAnimFader.setBounds ({ rx + rw + 10.0f, sly, rw, 34.0f });
+        strReverbFader.setBounds ({ rx + 2.0f * (rw + 10.0f), sly, rw, 34.0f });
         strBalanceFader.setBounds ({ rEnd - rw, sly, rw, 34.0f });
+        // the strings' keyboard switch on the title line, over the levers on the right
+        keyboardSwitch.setBounds ({ rEnd - 112.0f, brassPlate.getY() + 4.0f, 112.0f, 13.0f });
 
         // the D575 Choir's row below: the volume, the vowel, the three buttons
         const float cly = ly + kStringRowH;
@@ -3430,7 +3449,7 @@ void LowreyAudioProcessorEditor::hidePlate()
     for (auto* c : std::initializer_list<yup::Component*> { &brassGlow, &strGlow, &orchGlow, &modelSwitch, &harpSpeedFader, &tremSpeedFader,
                                                             &tremDepthFader, &brassVolumeFader, &wowAttackFader, &wowDecayFader, &chorusSpeedFader,
                                                             &strSustainFader, &strVolumeFader, &strBalanceFader, &strBassFader, &strTrebleFader,
-                                                            &strAnimFader, &choirVolumeFader, &choirGlow, &choirVowels })
+                                                            &strAnimFader, &strReverbFader, &keyboardSwitch, &choirVolumeFader, &choirGlow, &choirVowels })
         c->setVisible (false);
     for (auto& b : choirLamps) b.setVisible (false);
 }
@@ -3450,7 +3469,8 @@ void LowreyAudioProcessorEditor::applyPlateFace()
                                                             &strSustainFader, &strVolumeFader, &strBalanceFader })
         c->setVisible (true);
     brassGlow.setVisible (! h);
-    for (auto* f : { &tremSpeedFader, &tremDepthFader, &wowAttackFader, &wowDecayFader, &strBassFader, &strTrebleFader, &strAnimFader })
+    for (auto* f : std::initializer_list<yup::Component*> { &tremSpeedFader, &tremDepthFader, &wowAttackFader, &wowDecayFader, &strBassFader,
+                                                            &strTrebleFader, &strAnimFader, &strReverbFader, &keyboardSwitch })
         f->setVisible (! h);
     for (auto& b : orchLamps) b.setVisible (h);
     orchGlow.setVisible (h);
@@ -3481,8 +3501,8 @@ void ModelSwitch::paint (yup::Graphics& g)
     const float lw = (b.getWidth() - sw - 8.0f) * 0.5f;
     const R slot (b.getX() + lw + 4.0f, b.getCenterY() - sh * 0.5f, sw, sh);
     g.setFillColor (ink);
-    skin::text (g, "GAK25H", f, R (b.getX(), b.getY(), lw, b.getHeight()), yup::Justification::centerRight, 0.1f, m == 0 ? 1.0f : 0.35f);
-    skin::text (g, "H25-4", f, R (slot.getRight() + 4.0f, b.getY(), lw, b.getHeight()), yup::Justification::centerLeft, 0.1f, m == 1 ? 1.0f : 0.35f);
+    skin::text (g, names[0], f, R (b.getX(), b.getY(), lw, b.getHeight()), yup::Justification::centerRight, 0.1f, m == 0 ? 1.0f : 0.35f);
+    skin::text (g, names[1], f, R (slot.getRight() + 4.0f, b.getY(), lw, b.getHeight()), yup::Justification::centerLeft, 0.1f, m == 1 ? 1.0f : 0.35f);
     // the slot, and the chrome slider in it
     g.setFillColor (yup::Color (0xff141312));
     g.fillRoundedRect (slot, 2.0f);
@@ -3651,20 +3671,23 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
     {
         auto sc = [this] (int i) { return strLamps[i].getBounds().getCenterX(); };
         const float sy = stringBand.getY() + 1.5f;
-        const float x0 = sc (2), x1 = sc (4), y = sy - 11.5f;
+        const float x0 = sc (1), x1 = sc (4), y = sy - 11.5f;
         const auto f = skin::sans (7.4f);
-        const float tw = skin::textWidth ("KEYBOARD", f, 0.12f) + 6.0f, mid = (x0 + x1) * 0.5f;
+        const float tw = skin::textWidth ("STRING EFFECTS", f, 0.12f) + 6.0f, mid = (x0 + x1) * 0.5f;
         g.setFillColor (ink);
         g.fillRect (R (x0, y, 0.9f, 3.0f));
         g.fillRect (R (x1 - 0.9f, y, 0.9f, 3.0f));
         g.fillRect (R (x0, y, mid - tw * 0.5f - x0, 0.9f));
         g.fillRect (R (mid + tw * 0.5f, y, x1 - mid - tw * 0.5f, 0.9f));
-        skin::text (g, "KEYBOARD", f, R (mid - tw * 0.5f, y - 3.6f, tw, 7.0f), yup::Justification::center, 0.12f, 1.0f);
-        static const char* kb[3] = { "LOWER", "LOWER", "UPPER" };
-        for (int i = 0; i < 3; ++i)
-            skin::text (g, kb[i], skin::sans (7.0f), R (sc (i + 2) - 22.0f, sy - 8.6f, 44.0f, 7.2f), yup::Justification::center, 0.1f, 1.0f);
-        static const char* sn[6][2] = { { "CANCEL", "LOWER" }, { "CHORUS", "" }, { "VIOLA", "" },
-                                        { "VIOLIN", "" }, { "VIOLA", "" }, { "CANCEL", "PRESET" } };
+        skin::text (g, "STRING EFFECTS", f, R (mid - tw * 0.5f, y - 3.6f, tw, 7.0f), yup::Justification::center, 0.12f, 1.0f);
+        // the strings' keyboard switch, its name before it
+        {
+            const auto kb = keyboardSwitch.getBounds();
+            const float kw = skin::textWidth ("STRINGS ON", f, 0.12f) + 8.0f;
+            skin::text (g, "STRINGS ON", f, R (kb.getX() - kw, kb.getY(), kw, kb.getHeight()), yup::Justification::centerRight, 0.12f, 1.0f);
+        }
+        static const char* sn[6][2] = { { "CANCEL", "ORGAN" }, { "LOW", "" }, { "HIGH", "" },
+                                        { "ENSEMBLE", "" }, { "TOUCH", "VIBRATO" }, { "CANCEL", "PRESET" } };
         for (int i = 0; i < 6; ++i)
         {
             const R l1 (sc (i) - 26.0f, stringBand.getBottom() + 1.2f, 52.0f, 7.2f);
@@ -3693,8 +3716,10 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         for (int v = 0; v < 4; ++v) if (isOn (kParamBrassVoiceIds[v])) brass.add (kBrassVoiceNames[v + 1]);
         if (! brass.isEmpty()) on.add ("Brass " + brass.joinIntoString (" + ") + (isOn (kParamBrassCancel) ? " Solo" : ""));
         yup::StringArray str;
-        for (int v = 0; v < 3; ++v) if (isOn (kParamStringVoiceIds[v])) str.add (kStringVoiceNames[v]);
-        if (! str.isEmpty()) on.add ("Strings " + str.joinIntoString (" + ") + (isOn (kParamStringChorus) ? " Chorus" : ""));
+        if (isOn (kParamStringLow)) str.add ("Low");
+        if (isOn (kParamStringHigh)) str.add ("High");
+        if (! str.isEmpty()) on.add ("Strings " + str.joinIntoString (" + ") + (isOn (kParamStringManual) ? " (upper)" : " (lower)")
+                                     + (isOn (kParamStringChorus) ? " Ensemble" : ""));
     }
     if (which == 2)
         for (auto& t : kGreatTabs)
@@ -3897,12 +3922,13 @@ void LowreyAudioProcessorEditor::timerCallback()
     }
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
     for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader, &harpSpeedFader, &tremSpeedFader, &tremDepthFader, &brassVolumeFader, &chorusSpeedFader,
-                     &wowAttackFader, &wowDecayFader, &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader })
+                     &wowAttackFader, &wowDecayFader, &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader, &strReverbFader })
         if ((f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) || (f->isDisabled && f->isDisabled() != f->lastDisabled)
             || (f->title && f->title() != f->lastTitle))
             f->repaint();
     if (syncButton.isLatched() != syncButton.lastLatched) syncButton.repaint();
     if (symphButton.isLatched() != symphButton.lastLatched) symphButton.repaint();
+    if (keyboardSwitch.get && keyboardSwitch.get() != keyboardSwitch.lastDrawn) keyboardSwitch.repaint();
     for (auto& b : brassLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); brassGlow.repaint(); }
     for (auto& b : strLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); strGlow.repaint(); }
     for (auto& b : orchLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); orchGlow.repaint(); }

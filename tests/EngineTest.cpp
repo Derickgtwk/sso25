@@ -436,46 +436,67 @@ int main (int argc, char** argv)
     // ------------------------------------------------ String Symphonizer (Freeman CSS, 2026-12-19)
     {
         auto rms = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };
-        auto play = [&] (unsigned voices, bool chorus, bool cancel, int greatVoice, int division, double* tailRms = nullptr, bool* stillActive = nullptr)
+        // one keyboard (the Freeman): voices bit 0 LOW 8', bit 1 HIGH 4'; manual 0 lower, 1 upper
+        auto play = [&] (unsigned voices, int manual, bool chorus, bool cancel, int greatVoice, int division, double* tailRms = nullptr,
+                         bool* stillActive = nullptr, int key = 24, float reverb = 0.0f)
         {
-            Engine e; e.prepare (SR); Settings s; s.stringVoices = voices; s.stringChorus = chorus; s.stringCancelLower = cancel; s.stringSustain = 0.0f;
+            Engine e; e.prepare (SR); Settings s; s.stringVoices = voices; s.stringManual = manual; s.stringChorus = chorus;
+            s.stringCancelLower = cancel; s.stringSustain = 0.0f; s.stringReverb = reverb;
             if (greatVoice >= 0) s.voice[greatVoice] = 1.0f;
             e.setSettings (s);
-            e.noteOn (division, 24);
+            e.noteOn (division, key);
             std::vector<float> x ((size_t) (SR * 0.6)); e.render (x.data(), (int) x.size());
-            e.noteOff (division, 24);
-            std::vector<float> t ((size_t) (SR * 1.0)); e.render (t.data(), (int) t.size());
+            e.noteOff (division, key);
+            std::vector<float> t ((size_t) (SR * (reverb > 0.0f ? 6.0 : 1.0))); e.render (t.data(), (int) t.size());
             if (tailRms != nullptr) *tailRms = rms (t, t.size() - (size_t) (SR * 0.1));
             if (stillActive != nullptr) *stillActive = e.stringsActive();
             return rms (x, (size_t) (SR * 0.3));
         };
-        CHECK (play (0, true, false, -1, Engine::kLower) == 0.0, "Strings: no string lit, no sound from the string keyers");
+        CHECK (play (0, 1, true, false, -1, Engine::kUpper) == 0.0, "Strings: no string lit, no sound from the string keyers");
         double tail = 1.0; bool active = true;
-        const double violaL = play (1u, false, false, -1, Engine::kLower, &tail, &active);
-        const double violinL = play (2u, false, false, -1, Engine::kLower);
-        const double violaU = play (4u, false, false, -1, Engine::kUpper);
-        const double ens = play (4u, true, false, -1, Engine::kUpper);
-        std::printf ("info: Strings C4 RMS: Viola lower %.1f dB, Violin lower %.1f, Viola upper %.1f, with Chorus %.1f\n",
-                     20 * std::log10 (violaL), 20 * std::log10 (violinL), 20 * std::log10 (violaU), 20 * std::log10 (ens));
-        CHECK (violaL > 1e-3 && violinL > 1e-3 && violaU > 1e-3 && ens > 1e-3, "Strings: every string sounds on its keyboard");
-        CHECK (play (4u, false, false, -1, Engine::kLower) == 0.0, "Strings: the upper Viola does not sound on the lower keys");
+        const double lowL = play (1u, 0, false, false, -1, Engine::kLower, &tail, &active);
+        const double highL = play (2u, 0, false, false, -1, Engine::kLower);
+        const double lowU = play (1u, 1, false, false, -1, Engine::kUpper);
+        const double ens = play (1u, 1, true, false, -1, Engine::kUpper);
+        std::printf ("info: Strings C4 RMS: Low lower %.1f dB, High lower %.1f, Low upper %.1f, with Ensemble %.1f\n",
+                     20 * std::log10 (lowL), 20 * std::log10 (highL), 20 * std::log10 (lowU), 20 * std::log10 (ens));
+        CHECK (lowL > 1e-3 && highL > 1e-3 && lowU > 1e-3 && ens > 1e-3, "Strings: Low and High sound on the chosen keyboard");
+        CHECK (play (3u, 1, false, false, -1, Engine::kLower) == 0.0, "Strings: set to the upper manual, the lower keys play none");
+        CHECK (play (3u, 0, false, false, -1, Engine::kUpper) == 0.0, "Strings: set to the lower manual, the upper keys play none");
+        CHECK (play (2u, 1, false, false, -1, Engine::kUpper, nullptr, nullptr, 52) == 0.0 && play (1u, 1, false, false, -1, Engine::kUpper, nullptr, nullptr, 52) > 1e-3,
+               "Strings: High stops at C5 (Diode Keying Chart), Low plays up to C6");
         CHECK (tail < 1e-6 && active, "Strings: a released key fades out to nothing (the string stays lit)");
-        const double greatAlone = play (0, false, false, kVoiceGreatBase + 1, Engine::kLower);
-        const double cancelled = play (1u, false, true, kVoiceGreatBase + 1, Engine::kLower);
-        CHECK (greatAlone > 1e-3 && std::abs (cancelled - violaL) < violaL * 0.02, "Strings: Cancel Lower leaves only the strings");
-        CHECK (play (0, false, true, kVoiceGreatBase + 1, Engine::kLower) == greatAlone, "Strings: Cancel Lower does nothing without a lower string lit");
+        double wetTail = 0.0;
+        play (1u, 1, false, false, -1, Engine::kUpper, &wetTail, nullptr, 24, 1.0f);
+        double midTail = 0.0;
+        {
+            Engine e; e.prepare (SR); Settings s; s.stringVoices = 1u; s.stringManual = 1; s.stringChorus = false; s.stringSustain = 0.0f; s.stringReverb = 1.0f;
+            e.setSettings (s); e.noteOn (Engine::kUpper, 24);
+            std::vector<float> x ((size_t) (SR * 0.6)); e.render (x.data(), (int) x.size());
+            e.noteOff (Engine::kUpper, 24);
+            std::vector<float> t ((size_t) (SR * 0.6)); e.render (t.data(), (int) t.size());
+            midTail = rms (t, t.size() - (size_t) (SR * 0.1));
+        }
+        std::printf ("info: Strings Reverberation: 0.5 s after the key %.1f dB, 6 s after %.1f dB\n", 20 * std::log10 (midTail + 1e-12), 20 * std::log10 (wetTail + 1e-12));
+        CHECK (midTail > 1e-4 && wetTail < 1e-5, "Strings: the Reverberation rings on after the key and dies away");
+        const double greatAlone = play (0, 0, false, false, kVoiceGreatBase + 1, Engine::kLower);
+        const double cancelled = play (1u, 0, false, true, kVoiceGreatBase + 1, Engine::kLower);
+        CHECK (greatAlone > 1e-3 && std::abs (cancelled - lowL) < lowL * 0.02, "Strings: Cancel leaves only the strings on their manual");
+        CHECK (play (0, 0, false, true, kVoiceGreatBase + 1, Engine::kLower) == greatAlone, "Strings: Cancel does nothing without a string lit");
+        CHECK (play (1u, 1, false, true, kVoiceGreatBase + 1, Engine::kLower) == greatAlone, "Strings: Cancel leaves the other manual alone");
 
         // Animation: the pitch spread of the upper Viola's C4 (zero crossings of a low-passed copy;
         // Chorus off, one channel, so there is no beating to fool the count)
-        auto spread = [&] (float animation)
+        auto spread = [&] (float animation, bool touch = false, double from = 1.0, double len = 3.0)
         {
-            Engine e; e.prepare (SR); Settings s; s.stringVoices = 4u; s.stringChorus = false; s.stringAnimation = animation;
+            Engine e; e.prepare (SR); Settings s; s.stringVoices = 1u; s.stringManual = 1; s.stringChorus = false; s.stringAnimation = animation;
+            s.stringTouchVibrato = touch;
             e.setSettings (s);
             e.noteOn (Engine::kUpper, 24);
-            std::vector<float> x ((size_t) (SR * 4)); e.render (x.data(), (int) x.size());
+            std::vector<float> x ((size_t) (SR * (from + len))); e.render (x.data(), (int) x.size());
             const double c = 1.0 - std::exp (-2.0 * 3.141592653589793 * 400.0 / SR);
             double y1 = 0, y2 = 0, prev = 0, prevT = -1, mn = 1e9, mx = 0;
-            for (size_t i = (size_t) SR; i < x.size(); ++i)
+            for (size_t i = (size_t) (SR * from); i < x.size(); ++i)
             {
                 y1 += c * (x[i] - y1); y2 += c * (y1 - y2);
                 if (prev < 0 && y2 >= 0)
@@ -491,6 +512,10 @@ int main (int argc, char** argv)
         const double still = spread (0.0f), moving = spread (1.0f);
         std::printf ("info: Strings pitch spread, Animation min %.1f cents, max %.1f cents\n", still, moving);
         CHECK (still < 10.0 && moving > 30.0 && moving < 120.0, "Strings: the Animation lever sets how far the pitch moves");
+        const double touchEarly = spread (1.0f, true, 0.12, 0.16), touchLate = spread (1.0f, true, 1.0, 3.0), touchFloor = spread (0.0f, true, 1.0, 3.0);
+        std::printf ("info: no Touch, no Animation, same window: %.1f cents; no Touch, full Animation: %.1f cents\n", spread (0.0f, false, 0.12, 0.16), spread (1.0f, false, 0.12, 0.16));
+        std::printf ("info: Touch Vibrato: 0.12-0.28 s after the key %.1f cents, after 1 s %.1f cents, Animation min %.1f cents\n", touchEarly, touchLate, touchFloor);
+        CHECK (touchEarly < 10.0 && touchLate > 30.0 && touchFloor > 10.0, "Strings: Touch Vibrato holds the vibrato off after the key, and it is heard at Animation min");
     }
 
     // ------------------------------------------------ Brass combinations and Multi-Channel Chorus (GAK25H, 2026-12-19)
@@ -624,7 +649,7 @@ int main (int argc, char** argv)
         // the whole section off: every Symphonizer voice and cancel lit, the organ exactly as alone
         for (int model = 0; model < 2; ++model)
         {
-            Settings x = base; x.symphOn = false; x.symphModel = model; x.brassVoices = 15; x.stringVoices = 7; x.wowMode = 1;
+            Settings x = base; x.symphOn = false; x.symphModel = model; x.brassVoices = 15; x.stringVoices = 3; x.wowMode = 1;
             x.orchPreset = 1; x.h25Strings = 31; x.brassCancelUpper = true; x.stringCancelLower = true; x.choirMask = 7;
             run (x, m1, s1, w1);
             same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
