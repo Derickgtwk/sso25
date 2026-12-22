@@ -436,46 +436,67 @@ int main (int argc, char** argv)
     // ------------------------------------------------ String Symphonizer (Freeman CSS, 2026-12-19)
     {
         auto rms = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };
-        auto play = [&] (unsigned voices, bool chorus, bool cancel, int greatVoice, int division, double* tailRms = nullptr, bool* stillActive = nullptr)
+        // one keyboard (the Freeman): voices bit 0 LOW 8', bit 1 HIGH 4'; manual 0 lower, 1 upper
+        auto play = [&] (unsigned voices, int manual, bool chorus, bool cancel, int greatVoice, int division, double* tailRms = nullptr,
+                         bool* stillActive = nullptr, int key = 24, float reverb = 0.0f)
         {
-            Engine e; e.prepare (SR); Settings s; s.stringVoices = voices; s.stringChorus = chorus; s.stringCancelLower = cancel; s.stringSustain = 0.0f;
+            Engine e; e.prepare (SR); Settings s; s.stringVoices = voices; s.stringManual = manual; s.stringChorus = chorus;
+            s.stringCancelLower = cancel; s.stringSustain = 0.0f; s.stringReverb = reverb;
             if (greatVoice >= 0) s.voice[greatVoice] = 1.0f;
             e.setSettings (s);
-            e.noteOn (division, 24);
+            e.noteOn (division, key);
             std::vector<float> x ((size_t) (SR * 0.6)); e.render (x.data(), (int) x.size());
-            e.noteOff (division, 24);
-            std::vector<float> t ((size_t) (SR * 1.0)); e.render (t.data(), (int) t.size());
+            e.noteOff (division, key);
+            std::vector<float> t ((size_t) (SR * (reverb > 0.0f ? 6.0 : 1.0))); e.render (t.data(), (int) t.size());
             if (tailRms != nullptr) *tailRms = rms (t, t.size() - (size_t) (SR * 0.1));
             if (stillActive != nullptr) *stillActive = e.stringsActive();
             return rms (x, (size_t) (SR * 0.3));
         };
-        CHECK (play (0, true, false, -1, Engine::kLower) == 0.0, "Strings: no string lit, no sound from the string keyers");
+        CHECK (play (0, 1, true, false, -1, Engine::kUpper) == 0.0, "Strings: no string lit, no sound from the string keyers");
         double tail = 1.0; bool active = true;
-        const double violaL = play (1u, false, false, -1, Engine::kLower, &tail, &active);
-        const double violinL = play (2u, false, false, -1, Engine::kLower);
-        const double violaU = play (4u, false, false, -1, Engine::kUpper);
-        const double ens = play (4u, true, false, -1, Engine::kUpper);
-        std::printf ("info: Strings C4 RMS: Viola lower %.1f dB, Violin lower %.1f, Viola upper %.1f, with Chorus %.1f\n",
-                     20 * std::log10 (violaL), 20 * std::log10 (violinL), 20 * std::log10 (violaU), 20 * std::log10 (ens));
-        CHECK (violaL > 1e-3 && violinL > 1e-3 && violaU > 1e-3 && ens > 1e-3, "Strings: every string sounds on its keyboard");
-        CHECK (play (4u, false, false, -1, Engine::kLower) == 0.0, "Strings: the upper Viola does not sound on the lower keys");
+        const double lowL = play (1u, 0, false, false, -1, Engine::kLower, &tail, &active);
+        const double highL = play (2u, 0, false, false, -1, Engine::kLower);
+        const double lowU = play (1u, 1, false, false, -1, Engine::kUpper);
+        const double ens = play (1u, 1, true, false, -1, Engine::kUpper);
+        std::printf ("info: Strings C4 RMS: Low lower %.1f dB, High lower %.1f, Low upper %.1f, with Ensemble %.1f\n",
+                     20 * std::log10 (lowL), 20 * std::log10 (highL), 20 * std::log10 (lowU), 20 * std::log10 (ens));
+        CHECK (lowL > 1e-3 && highL > 1e-3 && lowU > 1e-3 && ens > 1e-3, "Strings: Low and High sound on the chosen keyboard");
+        CHECK (play (3u, 1, false, false, -1, Engine::kLower) == 0.0, "Strings: set to the upper manual, the lower keys play none");
+        CHECK (play (3u, 0, false, false, -1, Engine::kUpper) == 0.0, "Strings: set to the lower manual, the upper keys play none");
+        CHECK (play (2u, 1, false, false, -1, Engine::kUpper, nullptr, nullptr, 52) == 0.0 && play (1u, 1, false, false, -1, Engine::kUpper, nullptr, nullptr, 52) > 1e-3,
+               "Strings: High stops at C5 (Diode Keying Chart), Low plays up to C6");
         CHECK (tail < 1e-6 && active, "Strings: a released key fades out to nothing (the string stays lit)");
-        const double greatAlone = play (0, false, false, kVoiceGreatBase + 1, Engine::kLower);
-        const double cancelled = play (1u, false, true, kVoiceGreatBase + 1, Engine::kLower);
-        CHECK (greatAlone > 1e-3 && std::abs (cancelled - violaL) < violaL * 0.02, "Strings: Cancel Lower leaves only the strings");
-        CHECK (play (0, false, true, kVoiceGreatBase + 1, Engine::kLower) == greatAlone, "Strings: Cancel Lower does nothing without a lower string lit");
+        double wetTail = 0.0;
+        play (1u, 1, false, false, -1, Engine::kUpper, &wetTail, nullptr, 24, 1.0f);
+        double midTail = 0.0;
+        {
+            Engine e; e.prepare (SR); Settings s; s.stringVoices = 1u; s.stringManual = 1; s.stringChorus = false; s.stringSustain = 0.0f; s.stringReverb = 1.0f;
+            e.setSettings (s); e.noteOn (Engine::kUpper, 24);
+            std::vector<float> x ((size_t) (SR * 0.6)); e.render (x.data(), (int) x.size());
+            e.noteOff (Engine::kUpper, 24);
+            std::vector<float> t ((size_t) (SR * 0.6)); e.render (t.data(), (int) t.size());
+            midTail = rms (t, t.size() - (size_t) (SR * 0.1));
+        }
+        std::printf ("info: Strings Reverberation: 0.5 s after the key %.1f dB, 6 s after %.1f dB\n", 20 * std::log10 (midTail + 1e-12), 20 * std::log10 (wetTail + 1e-12));
+        CHECK (midTail > 1e-4 && wetTail < 1e-5, "Strings: the Reverberation rings on after the key and dies away");
+        const double greatAlone = play (0, 0, false, false, kVoiceGreatBase + 1, Engine::kLower);
+        const double cancelled = play (1u, 0, false, true, kVoiceGreatBase + 1, Engine::kLower);
+        CHECK (greatAlone > 1e-3 && std::abs (cancelled - lowL) < lowL * 0.02, "Strings: Cancel leaves only the strings on their manual");
+        CHECK (play (0, 0, false, true, kVoiceGreatBase + 1, Engine::kLower) == greatAlone, "Strings: Cancel does nothing without a string lit");
+        CHECK (play (1u, 1, false, true, kVoiceGreatBase + 1, Engine::kLower) == greatAlone, "Strings: Cancel leaves the other manual alone");
 
         // Animation: the pitch spread of the upper Viola's C4 (zero crossings of a low-passed copy;
         // Chorus off, one channel, so there is no beating to fool the count)
-        auto spread = [&] (float animation)
+        auto spread = [&] (float animation, bool touch = false, double from = 1.0, double len = 3.0)
         {
-            Engine e; e.prepare (SR); Settings s; s.stringVoices = 4u; s.stringChorus = false; s.stringAnimation = animation;
+            Engine e; e.prepare (SR); Settings s; s.stringVoices = 1u; s.stringManual = 1; s.stringChorus = false; s.stringAnimation = animation;
+            s.stringTouchVibrato = touch;
             e.setSettings (s);
             e.noteOn (Engine::kUpper, 24);
-            std::vector<float> x ((size_t) (SR * 4)); e.render (x.data(), (int) x.size());
+            std::vector<float> x ((size_t) (SR * (from + len))); e.render (x.data(), (int) x.size());
             const double c = 1.0 - std::exp (-2.0 * 3.141592653589793 * 400.0 / SR);
             double y1 = 0, y2 = 0, prev = 0, prevT = -1, mn = 1e9, mx = 0;
-            for (size_t i = (size_t) SR; i < x.size(); ++i)
+            for (size_t i = (size_t) (SR * from); i < x.size(); ++i)
             {
                 y1 += c * (x[i] - y1); y2 += c * (y1 - y2);
                 if (prev < 0 && y2 >= 0)
@@ -491,6 +512,10 @@ int main (int argc, char** argv)
         const double still = spread (0.0f), moving = spread (1.0f);
         std::printf ("info: Strings pitch spread, Animation min %.1f cents, max %.1f cents\n", still, moving);
         CHECK (still < 10.0 && moving > 30.0 && moving < 120.0, "Strings: the Animation lever sets how far the pitch moves");
+        const double touchEarly = spread (1.0f, true, 0.12, 0.16), touchLate = spread (1.0f, true, 1.0, 3.0), touchFloor = spread (0.0f, true, 1.0, 3.0);
+        std::printf ("info: no Touch, no Animation, same window: %.1f cents; no Touch, full Animation: %.1f cents\n", spread (0.0f, false, 0.12, 0.16), spread (1.0f, false, 0.12, 0.16));
+        std::printf ("info: Touch Vibrato: 0.12-0.28 s after the key %.1f cents, after 1 s %.1f cents, Animation min %.1f cents\n", touchEarly, touchLate, touchFloor);
+        CHECK (touchEarly < 10.0 && touchLate > 30.0 && touchFloor > 10.0, "Strings: Touch Vibrato holds the vibrato off after the key, and it is heard at Animation min");
     }
 
     // ------------------------------------------------ Brass combinations and Multi-Channel Chorus (GAK25H, 2026-12-19)
@@ -517,6 +542,245 @@ int main (int argc, char** argv)
         level (0u, false, sw); level (0u, true, swc);
         std::printf ("info: Chorus on a held Flute 8' chord: level swing %.1f dB (off %.1f dB)\n", swc, sw);
         CHECK (swc > sw + 2.0 && swc < 15.0, "Multi-Channel Chorus: the lamps move the phasers");
+    }
+
+    // ------------------------------------------------ Ensemble: the H25-4 bucket-brigade chorus (2026-12-22)
+    {
+        // whole organ and Line; mode 0 off, 1 Ensemble, 2 Celeste; voice 5 Flute 8', 8 Trumpet 8'
+        auto run = [] (bool lineMode, int mode, int voice, bool withOutputs, std::vector<float>& M, std::vector<float>& EL, std::vector<float>& ER, int& wrote)
+        {
+            Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
+            Settings s; s.voice[voice] = 1.0f; s.ensembleMode = mode; e.setSettings (s);
+            const int blk = 256, n = (int) (SR * 3) / blk * blk;
+            std::vector<float> m (blk), mr (blk), g (blk), gr (blk), el (blk), er (blk);
+            if (withOutputs) e.setEnsembleOutputs (el.data(), er.data());
+            for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
+            M.assign ((size_t) n, 0.0f); EL.assign ((size_t) n, 0.0f); ER.assign ((size_t) n, 0.0f); wrote = 0;
+            for (int pos = 0; pos < n; pos += blk)
+            {
+                std::fill (el.begin(), el.end(), 0.0f); std::fill (er.begin(), er.end(), 0.0f);
+                if (lineMode) e.render (m.data(), blk, t, g.data(), nullptr, mr.data(), gr.data());
+                else          e.render (m.data(), blk, t, nullptr, nullptr, mr.data());
+                wrote += e.ensembleWrote() ? 1 : 0;
+                for (int i = 0; i < blk; ++i) { M[(size_t) (pos + i)] = m[(size_t) i]; EL[(size_t) (pos + i)] = el[(size_t) i]; ER[(size_t) (pos + i)] = er[(size_t) i]; }
+            }
+        };
+        auto rmsFrom = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };
+        for (int lineMode = 0; lineMode < 2; ++lineMode)
+        {
+            std::vector<float> m0, m1, m2, el, er, u1, u2; int w0 = 0, w1 = 0, w2 = 0;
+            run (lineMode, 0, 5, false, m0, u1, u2, w0);
+            run (lineMode, 0, 5, true, m1, el, er, w1);
+            bool same = true; for (size_t i = 0; i < m0.size(); ++i) same = same && m0[i] == m1[i];
+            CHECK (same && w1 == 0, "Ensemble off (%s): the organ bit-identical, its speakers never written", lineMode ? "Line" : "whole organ");
+            run (lineMode, 1, 5, true, m2, el, er, w2);
+            same = true; for (size_t i = 0; i < m0.size(); ++i) same = same && m0[i] == m2[i];
+            const double dry = rmsFrom (m2, (size_t) SR), wl = rmsFrom (el, (size_t) SR), wr = rmsFrom (er, (size_t) SR);
+            double diff = 0; for (size_t i = (size_t) SR; i < el.size(); ++i) diff += std::fabs (el[i] - er[i]);
+            std::printf ("info: Ensemble on a Flute 8' chord (%s): speakers %.1f / %.1f dB against the organ\n", lineMode ? "Line" : "whole organ",
+                         20 * std::log10 (wl / dry), 20 * std::log10 (wr / dry));
+            CHECK (same && w2 > 0 && wl > dry * 0.3 && wl < dry * 1.2 && wr > dry * 0.3 && wr < dry * 1.2 && diff > 0.0,
+                   "Ensemble on the flutes: the organ itself untouched, the two speakers sound and differ (left / right)");
+            run (lineMode, 1, 8, true, m2, el, er, w2);
+            CHECK (rmsFrom (el, 0) == 0.0 && rmsFrom (er, 0) == 0.0, "Ensemble: a reed (Trumpet 8') stays dry, as on the H25 (flutes and strings only)");
+        }
+        // the delays: 4 .. 9 ms; Celeste keeps the slow swing and drops the fast one
+        auto swing = [] (int mode, double& lo, double& hi, double& wobble)
+        {
+            EnsembleBBD ens; ens.setMode (mode); ens.prepare (SR);
+            float o[3]; std::vector<double> d;
+            for (int i = 0; i < (int) (SR * 4); ++i) { ens.process (0.0f, o); if (i % 240 == 0) d.push_back (ens.delayMs()); }
+            lo = 1e9; hi = 0; wobble = 0;
+            for (size_t i = 1; i + 1 < d.size(); ++i) { lo = std::min (lo, d[i]); hi = std::max (hi, d[i]); wobble += std::fabs (d[i - 1] - 2 * d[i] + d[i + 1]); }
+            wobble /= (double) d.size();
+        };
+        double lo1, hi1, wb1, lo2, hi2, wb2;
+        swing (1, lo1, hi1, wb1); swing (2, lo2, hi2, wb2);
+        std::printf ("info: Ensemble delay %.2f .. %.2f ms, Celeste %.2f .. %.2f ms; 6.3 Hz wobble %.4f vs %.4f\n", lo1, hi1, lo2, hi2, wb1, wb2);
+        CHECK (lo1 > 3.5 && hi1 < 10.0 && hi1 - lo1 > 2.0 && lo2 > 3.5 && hi2 < 10.0 && hi2 - lo2 > 2.0, "Ensemble: each bucket brigade swings between about 4 and 8 ms (566 VCO around 45 kHz, 512 stages)");
+        CHECK (wb1 > 3.0 * wb2, "Ensemble: Celeste stops Clock 1, the 6.3 Hz part of the swing goes");
+    }
+
+    // ------------------------------------------------ the H25-4 Symphonizers (2026-12-22): the model selector
+    {
+        // renders a C4 chord on the upper manual; M the organ, S the two speaker channels (summed)
+        auto run = [] (const Settings& s, std::vector<float>& M, std::vector<float>& S, int& wrote, bool nan = false)
+        {
+            Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR); e.setSettings (s);
+            const int blk = 256, n = (int) (SR * 2) / blk * blk;
+            std::vector<float> m (blk), mr (blk), el (blk), er (blk);
+            e.setEnsembleOutputs (el.data(), er.data());
+            for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
+            M.assign ((size_t) n, 0.0f); S.assign ((size_t) n, 0.0f); wrote = 0;
+            for (int pos = 0; pos < n; pos += blk)
+            {
+                if (pos == (int) SR) for (int k : { 24, 28, 31 }) e.noteOff (Engine::kUpper, k);
+                std::fill (el.begin(), el.end(), 0.0f); std::fill (er.begin(), er.end(), 0.0f);
+                e.render (m.data(), blk, t, nullptr, nullptr, mr.data());
+                const bool w = e.ensembleWrote(); wrote += w ? 1 : 0;
+                for (int i = 0; i < blk; ++i) { M[(size_t) (pos + i)] = m[(size_t) i]; S[(size_t) (pos + i)] = w ? el[(size_t) i] + er[(size_t) i] : 0.0f; }
+            }
+            (void) nan;
+        };
+        auto rms = [] (const std::vector<float>& x) { double a = 0; for (float v : x) a += (double) v * v; return std::sqrt (a / (double) x.size()); };
+        auto finite = [] (const std::vector<float>& x) { for (float v : x) if (! std::isfinite (v)) return false; return true; };
+        std::vector<float> m0, s0, m1, s1; int w0 = 0, w1 = 0;
+        Settings base; base.voice[5] = 1.0f;
+        run (base, m0, s0, w0);
+        Settings h = base; h.symphModel = 1;
+        run (h, m1, s1, w1);
+        bool same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+        CHECK (same && w1 == 0, "H25-4 model chosen, nothing lit: the organ bit-identical, the speakers never written");
+        // the GAK brass lit while the H25-4 is chosen: silent
+        Settings g = base; g.symphModel = 1; g.brassVoices = 2;
+        run (g, m1, s1, w1);
+        same = true; for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+        CHECK (same, "H25-4 model chosen: a lit GAK brass preset stays silent");
+        // the D575 Choir: through the Ensemble only, with either model; the organ itself untouched
+        for (int model = 0; model < 2; ++model)
+        {
+            Settings c = base; c.symphModel = model; c.choirMask = 1;
+            run (c, m1, s1, w1);
+            same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+            CHECK (same && w1 > 0 && rms (s1) > 1.0e-3 && finite (s1),
+                   model == 0 ? "Upper Choir (GAK25H set): sounds from the Ensemble only, the organ bit-identical"
+                              : "Upper Choir (H25-4 set): sounds from the Ensemble only, the organ bit-identical");
+        }
+        // the whole section off: every Symphonizer voice and cancel lit, the organ exactly as alone
+        for (int model = 0; model < 3; ++model)
+        {
+            Settings x = base; x.symphOn = false; x.symphModel = model; x.brassVoices = 15; x.stringVoices = 3; x.wowMode = 1;
+            x.orchPreset = 1; x.h25Strings = 31; x.brassCancelUpper = true; x.stringCancelLower = true; x.choirMask = 7;
+            x.d575Orch = 14; x.d575Solo = 9; x.d575DoubleBass = true; x.d575OrchChorus = true;
+            run (x, m1, s1, w1);
+            same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+            CHECK (same && w1 == 0, model == 0 ? "Symphonizers off (GAK25H set): everything lit, the organ bit-identical"
+                                  : model == 1 ? "Symphonizers off (H25-4 set): everything lit, the organ bit-identical"
+                                               : "Symphonizers off (D575 set): everything lit, the organ bit-identical");
+        }
+        // every preset sounds, the brass ones from the chorus speakers only
+        int quiet = 0, wrongPlace = 0, bad = 0;
+        for (int p = 1; p <= 16; ++p)
+        {
+            Settings o; o.symphModel = 1; o.orchPreset = p;
+            std::vector<float> mm, ss, mq, sq; int ww = 0, wq = 0;
+            run (o, mm, ss, ww);
+            Settings q; run (q, mq, sq, wq);   // the organ with nothing at all: silent
+            const double main = rms (mm), side = rms (ss);
+            const bool brass = OrchestralSymphonizerH25::toSide (p);
+            if (main + side < 1.0e-3) ++quiet;
+            if (brass && main > 1.0e-4) ++wrongPlace;
+            if (! brass && main < 1.0e-3) ++wrongPlace;
+            if (! finite (mm) || ! finite (ss)) ++bad;
+        }
+        CHECK (quiet == 0 && wrongPlace == 0 && bad == 0, "H25-4 Orchestral: all 16 presets sound; the brass from the chorus speakers, the rest from the organ (%d quiet, %d misplaced, %d not finite)", quiet, wrongPlace, bad);
+        // the D575 model: nothing lit, the organ bit-identical; its presets lit with another model, silent
+        {
+            Settings d = base; d.symphModel = 2;
+            run (d, m1, s1, w1);
+            same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+            CHECK (same && w1 == 0, "D575 model chosen, nothing lit: the organ bit-identical, the speakers never written");
+            for (int model = 0; model < 2; ++model)
+            {
+                Settings x = base; x.symphModel = model; x.d575Orch = 14; x.d575Solo = 9; x.d575DoubleBass = true;
+                run (x, m1, s1, w1);
+                same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+                CHECK (same && w1 == 0, model == 0 ? "GAK25H model chosen: lit D575 presets stay silent" : "H25-4 model chosen: lit D575 presets stay silent");
+            }
+            int quietO = 0, badO = 0, quietS = 0, badS = 0;
+            for (int p = 1; p < OrchestralD575::kNumPresets; ++p)
+            {
+                Settings o = base; o.voice[5] = 0.0f; o.symphModel = 2; o.d575Orch = p; o.d575Repeat = true;
+                run (o, m1, s1, w1);
+                if (rms (m1) < 1.0e-3) ++quietO;
+                if (! finite (m1) || ! finite (s1)) ++badO;
+            }
+            for (int p = 1; p < SoloD575::kNumPresets; ++p)
+            {
+                Settings o = base; o.voice[5] = 0.0f; o.symphModel = 2; o.d575Solo = p;
+                run (o, m1, s1, w1);
+                if (rms (m1) < 1.0e-3) ++quietS;
+                if (! finite (m1) || ! finite (s1)) ++badS;
+            }
+            CHECK (quietO == 0 && badO == 0 && quietS == 0 && badS == 0,
+                   "D575: all 19 Orchestral and 9 Solo presets sound and stay finite (%d/%d quiet, %d/%d not finite)", quietO, quietS, badO, badS);
+            Settings c = base; c.symphModel = 2; c.d575Orch = 3; c.d575OrchChorus = true;
+            run (c, m1, s1, w1);
+            CHECK (w1 > 0 && rms (s1) > 1.0e-4, "D575 Orch. Chorus: the Orchestral audio also into the Ensemble");
+        }
+        // the Symphonic Strings: only through the Ensemble (its speakers), the organ untouched
+        Settings st = base; st.symphModel = 1; st.h25Strings = 7;
+        run (st, m1, s1, w1);
+        same = true; for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+        CHECK (same && rms (s1) > 1.0e-3 && finite (s1), "H25-4 Symphonic Strings: heard only through the Ensemble's speakers (the organ's own output bit-identical)");
+    }
+
+    // ------------------------------------------------ the D575 Magic Genie (2026-12-22)
+    {
+        auto run = [] (const Settings& st, std::initializer_list<int> lower, std::initializer_list<int> pedal, double secs, std::vector<float>& out)
+        {
+            Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
+            e.setSettings (st);
+            for (int k : lower) e.noteOn (Engine::kLower, k);
+            for (int p : pedal) e.noteOn (Engine::kPedal, p);
+            const int n = (int) (SR * secs), blk = 256;
+            out.assign ((size_t) n, 0.0f);
+            for (int pos = 0; pos + blk <= n; pos += blk)
+            {
+                e.setGenieClock (false, 0.0, 120.0);
+                e.render (out.data() + pos, blk, t);
+            }
+        };
+        auto rms = [] (const std::vector<float>& x, size_t a, size_t b) { double s2 = 0; for (size_t i = a; i < b; ++i) s2 += (double) x[i] * x[i]; return std::sqrt (s2 / (double) (b - a)); };
+        auto finite = [] (const std::vector<float>& x) { for (float v : x) if (! std::isfinite (v)) return false; return true; };
+        std::vector<float> a0, a1;
+        // the section on but nothing lit, not started: the organ bit-identical
+        Settings base; base.voice[kVoiceGreatBase + 1] = 1.0f;   // a Great flute
+        run (base, { 12, 16, 19 }, {}, 1.0, a0);
+        Settings g = base; g.genieOn = true; g.genieRhythm = 3; g.genieVoices = 7; g.genieBass = true;
+        run (g, { 12, 16, 19 }, {}, 1.0, a1);
+        bool same = a0 == a1;
+        CHECK (same, "Magic Genie on, not started: the organ bit-identical");
+        // the Music Chord System: one key (C2) plays C major on the organ (C, E, G in the key guide's region)
+        Settings m = base; m.genieOn = true; m.genieMcs = true;
+        std::vector<float> chordMcs, chordReal;
+        run (m, { 12 }, {}, 1.0, chordMcs);
+        run (base, { 12, 16, 19 }, {}, 1.0, chordReal);   // C2 E2 G2 = keys 12, 16, 19 (the region A1..G#2 holds them)
+        same = chordMcs == chordReal;
+        CHECK (same, "Music Chord System: one key, C, plays the C major chord (C E G) on the organ");
+        // minor (root + minor third), seventh (root + the key two below), the F1 Minor key
+        {
+            bool keys[61] {};
+            keys[12] = true; keys[15] = true;
+            const auto c1 = genie::recogniseChord (keys, 61);
+            bool k2[61] {}; k2[12] = true; k2[10] = true;
+            const auto c2 = genie::recogniseChord (k2, 61);
+            bool k3[61] {}; k3[21] = true; k3[24] = true; k3[28] = true; k3[31] = true;   // A C E G: A minor, not C6
+            const auto c3 = genie::recogniseChord (k3, 61);
+            CHECK (c1.valid && c1.root == 0 && c1.type == genie::Minor && c2.root == 0 && c2.type == genie::Seventh
+                   && c3.root == 9 && c3.type == genie::Minor,
+                   "Chord recognition: C + Eb = C minor, C + the Bb below = C7, A C E G = A minor");
+        }
+        // started (own tempo): the accompaniment and bass sound, finite; with the rhythm stopped they die away
+        Settings r = m; r.genieRun = true; r.genieVoices = 1; r.genieBass = true; r.genieBpm = 120.0f;
+        run (r, { 12 }, {}, 3.0, a1);
+        std::vector<float> noGenie;
+        run (m, { 12 }, {}, 3.0, noGenie);
+        double diff = 0; for (size_t i = 0; i < a1.size(); ++i) diff += std::fabs ((double) a1[i] - noGenie[i]);
+        CHECK (finite (a1) && diff / (double) a1.size() > 1.0e-4, "Genie started: the accompaniment and bass play (finite)");
+        // every rhythm runs and stays finite
+        int bad = 0, quiet = 0;
+        for (int p = 0; p < genie::kNumRhythms; ++p)
+        {
+            Settings q = r; q.genieRhythm = p; q.genieVoices = 7;
+            run (q, { 19 }, {}, 2.0, a1);
+            std::vector<float> ref; Settings q0 = q; q0.genieRun = false; run (q0, { 19 }, {}, 2.0, ref);
+            double d = 0; for (size_t i = 0; i < a1.size(); ++i) d += std::fabs ((double) a1[i] - ref[i]);
+            if (! finite (a1)) ++bad;
+            if (d / (double) a1.size() < 1.0e-5) ++quiet;
+        }
+        CHECK (bad == 0 && quiet == 0, "Genie: all 18 rhythms play and stay finite (%d silent, %d not finite)", quiet, bad);
+        (void) rms;
     }
 
     // ------------------------------------------------ the chorus in stereo (2026-12-20): Main left, Leslie right

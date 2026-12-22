@@ -3,7 +3,7 @@ with two keyboards and pedals.
 
 ## What's new since 0.8.4
 
-Three new stops and the Golden Harp from a later Lowrey, two Symphonizers, stereo from the organ's two
+Three new stops and the Golden Harp from a later Lowrey, two Symphonizers, the H25-4's Ensemble chorus, stereo from the organ's two
 amplifiers, a new look, sound
 refinements taken from the organ's drawings, and fixes. Projects and presets saved with earlier versions open with the settings they were saved with
 (the new stops off).
@@ -96,6 +96,101 @@ zener that sets the top of the ramp are estimates. With the rocker on Mute, the 
   side, the Main phaser on the left and the Leslie phaser on the right, as the GAK's two amplifiers
   have them. With the built-in Leslie the rotor takes the two together, as before.
 
+## New: Ensemble (H25-4 bucket-brigade chorus)
+
+- **An ENSEMBLE rocker** (Off / Ensemble / Celeste) next to the Multi-Channel Chorus, taken from the
+  "Flute & String Chorus Modulator" of the Lowrey H25-4 (its Schematic 17): three bucket-brigade delays,
+  each clocked by its own voltage-controlled oscillator around 45 kHz (about 5.6 ms), swung by a slow
+  0.73 Hz wave with a faster 6.3 Hz one riding on it, the three 120 degrees apart so they never line up.
+  The outputs are mixed in pairs as on the organ and heard on its three speakers: the Main in the
+  centre, Chorus I on the left and Chorus II on the right, beside the Leslie.
+- As on the H25-4, it takes the **flutes** of both keyboards and the **String Symphonizer**; the reeds and
+  the rest of the organ stay dry. **Celeste** stops the fast wave, as the H25's Chorus Celeste tab does,
+  for a slow, wide swing. The delays' stage count and the swing's depth are not printed in the manual
+  and were estimated (4.4 to 8 ms). With the rocker on Off the sound is exactly as before.
+
+## New: Choir (after the Lowrey D575 Cotillion)
+
+A third row on the Symphonizer plate: **Upper Choir**, **Lower Choir** and **Solo Voice**, with a Choir
+Volume lever and a display of the vowel of the moment. As on the D575, every note held sings through one
+bank of three formant filters, and each new key steps to the next of six vowels (AE, AA, OH, UU, EE, AH).
+The vowels' filter settings, the filters and their order come from the D575's Schematic 17; the voices are
+the organ's own divider tones mixed into a stairstep sawtooth, as the D575's TEK footages are. It sounds
+from the Ensemble (switched on for it), works with either Symphonizer model, and the plate's Sustain Length
+sets its release.
+
+## New: Symphonizers on/off
+
+A **SYMPH** button on the top strip switches the whole Symphonizer section on or off. Off, its plate
+leaves the panel and the window gets shorter, and none of it plays (the organ sounds exactly as without
+it). The Golden Harp speed and chorus speed levers live on that plate too, so they leave with it and
+keep their settings.
+
+## New: H25-4 Symphonizers (model selector)
+
+A new **Symphonizer Model** parameter chooses between the set the plugin already had (the GAK25H Brass
+Symphonizer with its Wow Wow, and the Freeman-style String Symphonizer) and the Lowrey H25-4's own
+pair, read from the H25-4 / C500 service manual. The choice is a small **GAK25H / H25-4** switch on
+the Symphonizer plate's title line; the plate changes its face with it (the H25-4 face has the 16
+Orchestral preset lamps, the octave coupler and To Lower, and the five Symphonic Strings buttons):
+
+- **Orchestral Symphonizer**: 16 presets, one at a time (Grand Piano, Honky Tonk, Harpsichord, Clavecin,
+  Classic Guitar, Electric Guitar, French Horn, Trombone, Post Horn, Trumpet, Trumpet Mute, Saxophone,
+  Krumet Horn, Oboe, Mandolin, Banjo), octave coupler 8' / 16' / 8'+16' and Orchestral to Lower.
+  Each key has its own keyer: the brass voices start with the board's wide-to-narrow "breathy" pulse,
+  the pianos and guitars strike and die away, the low-voltage voices (Clavecin, Sax, Krumet, Oboe) are
+  reedier, and each preset has its own filter network from Schematic 25. The brass voices sound from
+  the chorus speakers, as on the H25; the others from the organ, with the board's own bucket-brigade
+  chorus (three depths) on the chorus speakers. Mandolin and Banjo repeat with the Repeat tab; the
+  glide switch sustains the pianos; the vibrato gives the brass its tremolo.
+- **Symphonic Strings**: Cello 16', Viola 8' and Violina 4' on the upper manual, Viola 8' and Violina 4'
+  on the lower: the organ's own tones through the H25's half-octave string networks, always through the
+  Ensemble (which is how the H25 makes its string section).
+
+The volume, sustain, balance and Cancel controls are shared by both models. With the GAK25H set chosen
+(the default) nothing changes.
+
+## New: D575 Symphonizers (third model)
+
+The Symphonizer plate's model switch now has three positions: **GAK25H**, **H25-4** and **D575**.
+The D575 face follows the Lowrey D575 Cotillion's service manual (Schematics 6 to 12):
+
+- **Orchestral Symphonizer**: 19 presets, one at a time (Hawaiian Guitar, Harpsichord, Piano,
+  Clavecin, Banjo, Xylophone/Bells, Guitar, Mandolin, Harmonic 2 2/3 and 4, Vibes/Marimba,
+  Trombone, Post Horn, Trumpet, Clarinet, Wow, Bassoon, Accordion, French Accordion), eight notes
+  shared out one per key, delayed vibrato, brass tremolo, and a four-pole filter with its own
+  envelope on Wow, Trumpet, Trombone and Guitar. **Repeat** repeats the plucked and struck presets
+  at the organ's Repeat Speed (Xylophone, Mandolin and Vibes alternate), and **Orch. Chorus** also
+  sends them through the Ensemble's speakers.
+- **Solo Symphonizer**: a fourth row on the plate, a one-voice synthesizer on the highest Swell key
+  with 9 presets (Jazz Guitar, Piano, Vibes, Sax, Oboe, Jazz Flute, Clarinet, Trombone, Trumpet),
+  its own tuning, a delayed tremolo, and the reeds' pulse width following the breath.
+- **Double Bass** on the pedals, through the Ensemble.
+- The D575 uses the same Symphonic Strings as the H25-4. The plate (and the window) grow by one row
+  only while the D575 is chosen.
+
+The voicing corners, filter envelopes, percussion decays and levels are estimates where the
+scanned manual gives no value. With the GAK25H or the H25-4 chosen, the sound is exactly as before.
+
+## New: Magic Genie (after the D575, no drums)
+
+A **GENIE** button in the top bar adds a Magic Genie plate under the Symphonizers (the window grows
+with it). It brings the Lowrey D575 Cotillion's easy-play accompaniment, with no drum machine:
+
+- **18 rhythms** (Ballad to Latin Rock, plus Metronome). Each plays the accompaniment and the bass
+  exactly as printed in the D575's rhythm pattern charts: which beats carry the chord, which are
+  accented or held, and where the bass plays root or fifth.
+- **Piano**, **Guitar** and **Banjo** play the lower keyboard's chord in the rhythm; two or three on
+  take turns. **Genie Bass** plays root and fifth; a pedal played takes over.
+- **Music Chord System**: a chord from one lower key (major), with the minor third (minor), the key
+  two below (seventh), the diminished fifth (diminished) or third and raised fifth (augmented), as in
+  the D575's chord recognition chart. F1 = Minor, F#1 = No Chord.
+- **Start**, **Follow DAW** (the rhythm takes the DAW's tempo and beats and runs while it plays),
+  **Tempo** (40 to 240, when not following the DAW), **Genie Volume**, **Bass Volume**.
+
+The voices' tone and envelopes are estimates; the patterns and the chord rules are from the manual.
+With the Genie off, or on but not started, the sound is exactly as before.
+
 ## New: stereo, the organ's two amplifiers
 
 The Lincolnwood has two amplifiers, Main and Leslie, fed by two separate tone chassis "for the
@@ -134,13 +229,20 @@ stereo features". Until now everything went through one. A new **STEREO** group 
   Symphonizer" panel. It plays the organ's own tones through the string keying and voicing of the
   Freeman String Symphonizer service manual: bright filtered tones, a soft attack, a sustain and a
   bridged-T voicing.
-- **Lit buttons:** Viola on the Great, Violin (an octave up) on the Great, Viola on the Swell, Chorus
-  (the Freeman's Ensemble: a straight channel and two animated channels, each with its own slow and
-  vibrato-rate pitch movement, so the strings sound like a section), Cancel Lower (only the strings on the
-  Great while a lower string is on) and Cancel Preset.
-- **Levers:** Bass, Treble, Sustain Length, String Volume, Animation (how deep the
-  strings' pitch moves; it acts with the Chorus off too, as a vibrato on the one animated channel) and Balance (lower against
-  upper strings). In Line mode the strings go out with their manual. Off, nothing changes.
+- **One keyboard, the Freeman's own controls.** The strings play one manual at a time, chosen with the
+  **Strings on Lower / Upper** switch on the plate's title line. The lit buttons are the Freeman's String
+  Effect Selectors: **Low** (8', every key), **High** (an octave up, keys up to C5 as on the Freeman's
+  keying chart), **Ensemble** (a straight channel and two animated channels, each with its own slow and
+  vibrato-rate pitch movement, so the strings sound like a section) and **Touch Vibrato** (each new key
+  stops the animation for a moment; it comes back in from 0.3 to 0.8 s later). **Cancel Organ** leaves
+  only the strings on their manual while a string voice is lit, and **Cancel Preset** puts out Low and
+  High.
+- **Levers:** Bass, Treble, Sustainer, String Volume, Animation (how deep the strings' pitch moves; it
+  acts with the Ensemble off too, as a vibrato), **Reverberation** (the Freeman's own spring reverb, an
+  estimate: the tank is not described in the manual) and **Keyboard Balance** (the keyboard's low half,
+  up to B3, against its high half). In Line mode the strings go out with their manual. Off, nothing
+  changes. Presets and projects saved with the earlier Viola / Violin buttons load with the matching
+  Low / High and keyboard.
 
 ## New: Glide Depth (Half / Whole)
 

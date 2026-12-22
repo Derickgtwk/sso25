@@ -441,7 +441,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
           { { "brilliance_full", 1 }, { "fx_attack_slow", 1 }, { "fx_sust_on", 1 }, { "glide_whole", 1 },
             { "gr_melodia8", 1 }, { "great_vol_full", 1 }, { kParamLeslieTrem, (float) kLeslieStop },
             { "multi_chorus", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 },
-            { "str_sustain", 0.550000011920929f }, { "str_viola_upper", 1 }, { "str_violin_lower", 1 },
+            { "str_sustain", 0.550000011920929f }, { "str_low", 1 }, { "str_high", 1 },
             { "sw_piccolo2", 1 }, { "sw_string8", 1 }, { "swell_vol_full", 1 } });
     // A Lowrey is one of the organs of the Beatles' "Being for the Benefit of Mr. Kite!" (1967;
     // Wikipedia, Lowrey organ). The owner's file is "Mr.fxp": saving cut the name at its dot (fixed in
@@ -493,12 +493,12 @@ void LowreyAudioProcessor::loadFactoryPresets()
     make ("Wow Wow Krumet", gak,         // Krumet Horn through the Wow Wow: it opens on the first key of each phrase
           { { "brass_krumet", 1 }, { "brass_cancel_upper", 1 }, { "wow_on", 1 }, { "wow_attack", 0.4f }, { "wow_decay", 0.6f },
             { "gr_cornet8", 1 }, { "gr_englishhorn8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 } });
-    make ("String Symphonizer", gak,     // strings alone on both keyboards (Cancel Lower), Chorus on
-          { { "str_viola_upper", 1 }, { "str_viola_lower", 1 }, { "str_cancel_lower", 1 }, { "str_chorus", 1 },
+    make ("String Symphonizer", gak,     // strings alone on the lower keyboard (Cancel), Ensemble on
+          { { "str_manual", 0 }, { "str_low", 1 }, { "str_high", 1 }, { "str_cancel_lower", 1 }, { "str_chorus", 1 },
             { "str_animation", 0.6f }, { "str_sustain", 0.5f }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 },
             { "ped_sust_on", 1 }, { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieStop } });
     make ("Strings & Flutes", gak,       // the upper strings over a flute registration
-          { { "str_viola_upper", 1 }, { "str_chorus", 1 }, { "str_volume", 0.6f }, { "sw_flute16", 1 }, { "sw_flute8", 1 },
+          { { "str_low", 1 }, { "str_chorus", 1 }, { "str_volume", 0.6f }, { "sw_flute16", 1 }, { "sw_flute8", 1 },
             { "sw_flute4", 1 }, { "vib_on", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 },
             { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
     make ("Chorus Flutes", gak,          // the Multi-Channel Chorus on the flutes, no vibrato, no Leslie
@@ -535,15 +535,15 @@ void LowreyAudioProcessor::loadFactoryPresets()
           { { "fx_chimes", 1 }, { "sw_flute4", 1 }, { "marimba_repeat", 1 }, { "repeat_sync", 1 }, { "repeat_note", 0 }, { "swell_vol_full", 1 }, { "organ_vol_solo", 1 },
             { "gr_melodia8", 1 } });
     make ("Wide Saw Pad", synth,         // strings of the organ and of the Symphonizer, Chorus, slow attack, long release
-          { { "sw_cello16", 1 }, { "sw_string8", 1 }, { "sw_string4", 1 }, { "str_viola_upper", 1 }, { "str_chorus", 1 },
+          { { "sw_cello16", 1 }, { "sw_string8", 1 }, { "sw_string4", 1 }, { "str_low", 1 }, { "str_chorus", 1 },
             { "str_animation", 0.7f }, { "str_sustain", 0.7f }, { "str_volume", 0.6f }, { "multi_chorus", 1 },
             { "fx_attack_slow", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "gr_viola8", 1 }, { "gr_string4", 1 } });
     make ("Ambient String Wash", synth,  // Symphonizer strings only, deep animation, long sustain
-          { { "str_viola_upper", 1 }, { "str_violin_lower", 1 }, { "str_cancel_lower", 1 }, { "str_chorus", 1 },
+          { { "str_manual", 0 }, { "str_low", 1 }, { "str_high", 1 }, { "str_cancel_lower", 1 }, { "str_chorus", 1 },
             { "str_animation", 0.75f }, { "str_sustain", 0.9f }, { "str_treble", 0.35f },
             { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
     make ("Dark Drone Pad", synth,       // low, dark and still: 16' flutes and cello, lower strings, Leslie stopped
-          { { "sw_flute16", 1 }, { "sw_cello16", 1 }, { "sw_flute8", 1 }, { "str_viola_lower", 1 }, { "str_chorus", 1 },
+          { { "sw_flute16", 1 }, { "sw_cello16", 1 }, { "sw_flute8", 1 }, { "str_manual", 0 }, { "str_low", 1 }, { "str_chorus", 1 },
             { "str_animation", 0.65f }, { "str_sustain", 0.8f }, { "str_treble", 0.3f }, { "fx_attack_slow", 1 },
             { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 },
             { "ped_sust_long", 1 }, { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieStop } });

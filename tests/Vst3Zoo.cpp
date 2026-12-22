@@ -507,7 +507,7 @@ static bool hostEditorX11()
 // message manager lock) while it paints, so a slow frame is a frozen DAW. Times every UI-thread
 // turn of the run loop (FAIL if 1 % of them take over 100 ms). The registration changes 20 times
 // a second meanwhile (automation, MIDI-learned tabs), and the plugin's memory must not keep
-// growing (FAIL > 64 MB over the last 4 s or more). ZOO_NO_CHANGES=1: no changes.
+// growing (FAIL > 64 MB over the last 4 s or more; the largest layout is shown first). ZOO_NO_CHANGES=1: no changes.
 static bool hostEditorPlaying()
 {
     const char* H = "editor-playing";
@@ -518,6 +518,17 @@ static bool hostEditorPlaying()
     const bool changes = std::getenv ("ZOO_NO_CHANGES") == nullptr;
     std::thread audio ([&] {
         Bus b; Events on; chord (on, true);
+        // first every parameter at its top for a moment, so the panel's largest layout (every section on, the
+        // tallest window) is drawn once: the renderer's buffers grow to the largest window it has shown and
+        // stay, which is not a leak; then everything back to 0 and the full registration
+        {
+            Changes top, zero;
+            for (auto& [id, t] : gParams) { top.q.emplace_back (id, 1.0); zero.q.emplace_back (id, 0.0); }
+            run (p, b, 256, nullptr, &top);
+            const auto w0 = Clock::now();
+            while (! stop && ms (w0, Clock::now()) < 1500.0) { run (p, b, 256, nullptr, nullptr); std::this_thread::sleep_for (std::chrono::microseconds (5333)); }
+            run (p, b, 256, nullptr, &zero);
+        }
         auto full = fullRegistration (p, 1.0);
         run (p, b, 256, &on, &full);
         auto next = Clock::now();

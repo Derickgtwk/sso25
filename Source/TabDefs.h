@@ -128,8 +128,16 @@ inline constexpr const char* kBrassVoiceNames[] = { "Off", "Flugel Horn", "Corne
 // a plate above the brass one as on the Lowrey "Brass and String Symphonizer": lit buttons Cancel Lower,
 // Chorus, Viola (lower), Violin (lower), Viola (upper), Cancel Preset; levers Bass, Treble, Sustain Length,
 // String Volume, Animation, Keyboard Balance. All in a registration; after every other one.
+// 2026-12-22 (owner: "all the buttons as on the Freeman", one keyboard, upper or lower): LOW, HIGH, Touch
+// Vibrato, the manual and Reverberation came; the three old voice buttons stay as parameters only so older
+// projects and presets load (LowreyAudioProcessor::migrateLegacyStrings turns them into the new ones).
 inline constexpr const char* kParamStringVoiceIds[3] = { "str_viola_lower", "str_violin_lower", "str_viola_upper" };
 inline constexpr const char* kStringVoiceNames[3] = { "Viola (lower)", "Violin (lower)", "Viola (upper)" };
+inline constexpr const char* kParamStringLow      = "str_low";
+inline constexpr const char* kParamStringHigh     = "str_high";
+inline constexpr const char* kParamStringTouchVib = "str_touch_vib";
+inline constexpr const char* kParamStringManual   = "str_manual";   // 0 Lower, 1 Upper
+inline constexpr const char* kParamStringReverb   = "str_reverb";
 inline constexpr const char* kParamStringChorus   = "str_chorus";
 inline constexpr const char* kParamStringCancel   = "str_cancel_lower";
 inline constexpr const char* kParamStringSustain  = "str_sustain";
@@ -229,6 +237,62 @@ inline constexpr ComboRocker kComboPedSust = { { "ped_sust_on", "Pedal Sust.", "
     { "Off", "Med.", "Long" }, "Pedal Sustain: click the top, middle or bottom of the rocker. Off, Medium or Long." };
 inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "", "Soft", "Full", C::Ivory, "" }, "ped_level", nullptr,
     { "Soft", "Med.", "Full" }, "Pedal volume: click the top, middle or bottom of the rocker. Soft, Medium or Full." };
+// Ensemble (owner, 2026-12-22), the three-phase bucket-brigade chorus of the Lowrey H25-4 (Schematic 17,
+// see dsp/EnsembleBBD.h): Off / Ensemble / Celeste, on the flutes of both manuals and the String
+// Symphonizer, as the H25's Flute Chorus and Chorus Celeste tabs. One choice parameter, after every other one.
+inline constexpr const char* kParamEnsemble = "ensemble";
+// the Symphonizer model (owner, 2026-12-22): the GAK25H Brass + Freeman strings, or the Lowrey H25-4's
+// Orchestral Symphonizer and Symphonic Strings (dsp/SymphonizersH25.h)
+inline constexpr const char* kParamSymphModel = "symph_model";
+// the whole Symphonizer section on or off (owner, 2026-12-22): off, its plate leaves the panel (the
+// window gets shorter) and none of it plays
+inline constexpr const char* kParamSymphOn = "symph_on";
+// the Lowrey D575 Cotillion's Choir (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice and its volume
+inline constexpr const char* kParamChoirIds[3] = { "choir_upper", "choir_lower", "choir_solo" };
+inline constexpr const char* kChoirNames[3] = { "Upper Choir", "Lower Choir", "Solo Voice" };
+inline constexpr const char* kParamChoirVolume = "choir_volume";
+// the Lowrey D575 Cotillion's Symphonizers (owner, 2026-12-22: the third model; dsp/SymphonizersD575.h)
+inline constexpr const char* kParamD575Orch = "d575_orch";
+inline constexpr const char* kD575OrchNames[20] = { "Off", "Hawaiian Guitar", "Harpsichord", "Piano", "Clavecin", "Banjo",
+    "Xylophone/Bells", "Guitar", "Mandolin", "Harmonic 2 2/3", "Harmonic 4", "Vibes/Marimba", "Trombone", "Post Horn",
+    "Trumpet", "Clarinet", "Wow", "Bassoon", "Accordion", "French Accordion" };
+inline constexpr const char* kParamD575Repeat = "d575_repeat";
+inline constexpr const char* kParamD575OrchChorus = "d575_orch_chorus";
+inline constexpr const char* kParamD575Sustain = "d575_sustain";
+inline constexpr const char* kParamD575Vibrato = "d575_vibrato";
+inline constexpr const char* kParamD575Solo = "d575_solo";
+inline constexpr const char* kD575SoloNames[10] = { "Off", "Jazz Guitar", "Piano", "Vibes", "Sax", "Oboe", "Jazz Flute",
+    "Clarinet", "Trombone", "Trumpet" };
+inline constexpr const char* kParamD575SoloTuning = "d575_solo_tuning";
+inline constexpr const char* kParamD575SoloTremDepth = "d575_solo_trem_depth";
+inline constexpr const char* kParamD575SoloTremSpeed = "d575_solo_trem_speed";
+inline constexpr const char* kParamD575SoloVolume = "d575_solo_volume";
+inline constexpr const char* kParamD575DoubleBass = "d575_double_bass";
+// the D575's Magic Genie (owner, 2026-12-22: no drums; dsp/GenieD575.h)
+inline constexpr const char* kParamGenieOn = "genie_on";
+inline constexpr const char* kParamGenieMcs = "genie_mcs";
+inline constexpr const char* kParamGenieRhythm = "genie_rhythm";
+inline constexpr const char* kParamGenieStart = "genie_start";
+inline constexpr const char* kParamGenieSync = "genie_sync";
+inline constexpr const char* kParamGenieTempo = "genie_tempo";
+inline constexpr const char* kParamGeniePiano = "genie_piano";
+inline constexpr const char* kParamGenieGuitar = "genie_guitar";
+inline constexpr const char* kParamGenieBanjo = "genie_banjo";
+inline constexpr const char* kParamGenieBass = "genie_bass";
+inline constexpr const char* kParamGenieVolume = "genie_volume";
+inline constexpr const char* kParamGenieBassVolume = "genie_bass_volume";
+inline constexpr const char* kParamOrchPreset = "orch_preset";
+inline constexpr const char* kParamOrchOctave = "orch_octave";
+inline constexpr const char* kParamOrchToLower = "orch_to_lower";
+inline constexpr const char* kParamH25StringIds[5] = { "h25_cello16", "h25_viola8_upper", "h25_violina4_upper", "h25_viola8_lower", "h25_violina4_lower" };
+inline constexpr const char* kH25StringNames[5] = { "Cello 16'", "Viola 8' (Upper)", "Violina 4' (Upper)", "Viola 8' (Lower)", "Violina 4' (Lower)" };
+inline constexpr const char* kOrchPresetNames[17] = { "Off", "Grand Piano", "Honky Tonk", "Harpsichord", "Clavecin", "Classic Guitar",
+                                                      "Electric Guitar", "French Horn", "Trombone", "Post Horn", "Trumpet", "Trumpet Mute",
+                                                      "Saxophone", "Krumet Horn", "Oboe", "Mandolin", "Banjo" };
+inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", "", "Off", "On", C::Ivory, "" }, kParamEnsemble, nullptr,
+    { "Off", "Ensemble", "Celeste" }, "Ensemble (as on the Lowrey H25-4, not on the Festival): three bucket-brigade delays "
+    "swinging 120 degrees apart on the flutes and the String Symphonizer, heard on the Main and two chorus speakers "
+    "(centre, left, right). Celeste: the slow swing alone. The reeds stay dry." };
 inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Green, "" }, "wow_on", "wow_full",
     { "Mute", "On", "Full" }, "Wow Wow (as on the Lowrey GAK25H): a filter on the brass that opens with the first key and closes "
     "again (Attack and Decay on the brass plate). Mute, On, or Full (sharper, louder, and no brass tremolo)." };

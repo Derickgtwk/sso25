@@ -95,6 +95,7 @@ public:
     static constexpr const char* kPresetKeying     = "keying";
     static constexpr const char* keyingName (int v) noexcept { return v == 1 ? "GAK25H" : "Lincolnwood"; }
     int getKeying() const noexcept { return keying.load(); }
+    int getChoirVowel() const noexcept { return choirVowelNow.load (std::memory_order_relaxed); }
     void setKeying (int v) noexcept { keying = yup::jlimit (0, 1, v); }
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11 + 7 + 13 + 12 + 1;   // + Lucy in the Sky (0.8.0), + Harry Stoneham, + Rock Classics, New Voices, Modern Synth Layers (0.8.4.9), + Moon In June (0.8.4.9)
@@ -127,6 +128,7 @@ public:
 
     Registration captureRegistration() const;
     void applyRegistration (const Registration&);
+    void migrateLegacyStrings();
     static const yup::StringArray& registrationParamIDs();
 
     float getUiScale() const noexcept   { return uiScale.load(); }
@@ -212,7 +214,8 @@ private:
     lowrey::Engine engine;                 // the organ
     lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive)
     lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
-    std::vector<float> mono, monoR, left, right, lineGreat, lineGreatR, linePedal;   // monoR, lineGreatR: the stereo chorus's right channels
+    std::vector<float> mono, monoR, left, right, lineGreat, lineGreatR, linePedal;
+    std::vector<float> ensL, ensR;   // the Ensemble's two speaker channels (engine.setEnsembleOutputs)   // monoR, lineGreatR: the stereo chorus's right channels
     float loggedSampleRate = -1.0f; int loggedBlockSize = -1;   // last values written to the Windows log
     // sample rates the organ runs at (outside them it stays silent), and the work buffers' length
     static constexpr double kMinSampleRate = 8000.0, kMaxSampleRate = 1536000.0;
@@ -235,7 +238,8 @@ private:
                             *brassVoices[4] {}, *chorus {}, *chorusSpeed {}, *brassCancel {}, *brassSpeed {}, *brassDepth {}, *brassVolume {},
                             *strVoices[3] {}, *strChorus {}, *strCancel {}, *strSustain {}, *strAnim {}, *strVolume {},
                             *strBalance {}, *strBass {}, *strTreble {},
-                            *wowOn {}, *wowFull {}, *wowHigh {}, *wowAttack {}, *wowDecay {};
+                            *wowOn {}, *wowFull {}, *wowHigh {}, *wowAttack {}, *wowDecay {}, *ensemble {},
+                            *symphOn {}, *choir[3] {}, *choirVolume {}, *strLow {}, *strHigh {}, *strTouchVib {}, *strManual {}, *strReverb {}, *d575Orch {}, *d575Repeat {}, *d575OrchChorus {}, *d575Sustain {}, *d575Vibrato {}, *d575Solo {}, *d575SoloTuning {}, *d575SoloTremDepth {}, *d575SoloTremSpeed {}, *d575SoloVolume {}, *d575DoubleBass {}, *genieOn {}, *genieMcs {}, *genieRhythm {}, *genieStart {}, *genieSync {}, *genieTempo {}, *geniePiano {}, *genieGuitar {}, *genieBanjo {}, *genieBass {}, *genieVolume {}, *genieBassVolume {}, *symphModel {}, *orchPreset {}, *orchOctave {}, *orchToLower {}, *h25Strings[5] {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }
@@ -254,6 +258,7 @@ private:
     std::atomic<int> preampTube { 0 }, powerTube { 0 };
     std::atomic<int> leslieSpeaker { kDefaultSpeaker };
     std::atomic<int> keying { 0 };
+    std::atomic<int> choirVowelNow { 5 };
 
     static constexpr int kToggleFlag = 0x10000;
     std::array<std::atomic<int>, kMidiKeys> midiMap;

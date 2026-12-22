@@ -32,7 +32,9 @@
 #include "Voicing.h"
 #include "FluteGroups.h"
 #include "Symphonizers.h"
+#include "GenieD575.h"
 #include "MultiChannelChorus.h"
+#include "EnsembleBBD.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -128,14 +130,42 @@ struct Settings
     // two amplifiers have them; asked for outside the built-in Leslie (External, Line), whose rotor
     // keeps the mono sum. Only acts while the chorus sounds and render() is given right channels.
     bool chorusStereo = false;
+    // Ensemble (H25-4 bucket-brigade chorus, see EnsembleBBD.h): 0 off, 1 Ensemble, 2 Celeste
+    int ensembleMode = 0;
     // the two amplifiers (2026-12-20, see kParamStereoSwell in TabDefs.h): Main/Leslie Swell, Great,
     // Tibia, Reed/String, each kStereoMain (0), kStereoBoth (1) or kStereoLeslie (2); Both is the neutral and the default
     static constexpr int kAmpMain = 0, kAmpBoth = 1, kAmpLeslie = 2;   // = kStereoMain/Both/Leslie (TabDefs.h)
     int stereo[4] { kAmpBoth, kAmpBoth, kAmpBoth, kAmpBoth };   // all Both = the neutral: the sound before the rockers existed
-    // String Symphonizer (from the Freeman String Symphonizer, see StringSymphonizer.h): bit 0 Viola
-    // (lower), bit 1 Violin (lower), bit 2 Viola (upper); Chorus = the Freeman's Ensemble
+    // String Symphonizer (the Freeman String Symphonizer, see StringSymphonizer.h), one keyboard: bit 0
+    // LOW (8'), bit 1 HIGH (4'); the manual it plays (0 lower, 1 upper); Ensemble (stringChorus), Touch
+    // Vibrato; Cancel silences the organ on that manual (stringCancelLower, its old name)
     unsigned stringVoices = 0;
-    bool stringChorus = false, stringCancelLower = false;
+    int stringManual = 1;
+    bool stringChorus = false, stringCancelLower = false, stringTouchVibrato = false;
+    float stringReverb = 0.0f;
+    // the Symphonizer model (owner, 2026-12-22): 0 the GAK25H brass + Freeman strings above, 1 the
+    // Lowrey H25-4's (SymphonizersH25.h): its Orchestral Symphonizer (preset 0 off, 1..16; octave 0 8',
+    // 1 16', 2 both; to the lower manual) and Symphonic Strings (bits: 0 Cello 16', 1 Viola 8', 2 Violina
+    // 4' upper, 3 Viola 8', 4 Violina 4' lower). The volume, sustain, balance and Cancel controls are shared.
+    unsigned choirMask = 0;   // the D575 Choir: 1 Upper, 2 Lower, 4 Solo Voice
+    float choirVolume = 0.7f;
+    bool symphOn = true;   // the whole Symphonizer section (off: none of it plays)
+    // the D575 model (symphModel 2): Orchestral preset 0 off .. 19, Repeat, Orch. Chorus, Sustain, Vibrato;
+    // Solo Symphonizer preset 0 off .. 9, Tuning, Tremolo Depth, Tremolo Speed, Solo Volume; Double Bass
+    int d575Orch = 0, d575Solo = 0;
+    bool d575Repeat = false, d575OrchChorus = false, d575DoubleBass = false;
+    float d575Sustain = 0.5f, d575Vibrato = 0.3f, d575SoloTuning = 0.5f, d575SoloTremDepth = 0.3f, d575SoloTremSpeed = 0.5f, d575SoloVolume = 0.7f;
+    int symphModel = 0;
+    // the D575's Magic Genie (owner, 2026-12-22; no drums): the section, the Music Chord System, the rhythm
+    // (0..17, genie::kPatterns), its Start, its own tempo (when not following the DAW), Piano/Guitar/Banjo
+    // (bits 0..2), the Genie Bass, the volumes
+    bool genieOn = false, genieMcs = false, genieRun = false, genieBass = false;
+    int genieRhythm = 0;
+    unsigned genieVoices = 0;
+    float genieBpm = 100.0f, genieVolume = 0.7f, genieBassVolume = 0.7f;
+    int orchPreset = 0, orchOctave = 0;
+    bool orchToLower = false;
+    unsigned h25Strings = 0;
     float stringSustain = 0.4f, stringAnimation = 0.5f, stringVolume = 0.7f, stringBalance = 0.5f;
     float stringBass = 0.5f, stringTreble = 0.5f;
     float tuneCents = 0.0f;
@@ -236,8 +266,10 @@ public:
             int brassTone[kNumKeys] {};
             for (int k = 0; k < kNumKeys; ++k) brassTone[k] = mapFootage (k, F8).tone; // the 1st divider: the key's 8'
             sym.prepare (sr, brassTone);
+            genie.prepare (sr);
         }
         chorus.prepare (sr);
+        ensemble.prepare (sr);
         cWidth = (float) timeCoef (0.020, sr);
         stereoTailLen = (int) (2.0 * sr);
         updateSustainCoefs();
@@ -267,7 +299,7 @@ public:
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
-        sym.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
+        sym.reset(); genie.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
         width = 0.0f; stereoTail = 0;
         mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f; mirrorMix = mirrorTarget = 1.0f;
         for (int i = 0; i < 4; ++i) { gainL[i] = targetL[i] = 1.0f; gainM[i] = targetM[i] = 0.0f; }
@@ -296,6 +328,9 @@ public:
         settings = s;
         ownTube.setDriveDb (s.driveDb);
         sym.set (s);
+        // the Music Chord System on or off: the lower keys the organ plays change
+        const bool mcs = s.genieOn && s.genieMcs;
+        if (mcs != mcsActive) { mcsActive = mcs; updateLowerKeys(); }
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
@@ -325,22 +360,70 @@ public:
     void noteOn (int division, int key)
     {
         if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = true; firingDirty = true; }
-        if (division == kLower && key >= 0 && key < kNumKeys)  { lowerHeld[key] = true; firingDirty = true; }
+        if (division == kLower && key >= 0 && key < kNumKeys)
+        {
+            lowerKeys[key] = true;
+            if (mcsActive) updateLowerKeys (true); else lowerHeld[key] = true;
+            firingDirty = true;
+        }
         if (division == kPedal && key >= 0 && key < kNumPedals) pedalHeld[key] = true;
     }
 
     void noteOff (int division, int key)
     {
         if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = false; firingDirty = true; }
-        if (division == kLower && key >= 0 && key < kNumKeys)  { lowerHeld[key] = false; firingDirty = true; }
+        if (division == kLower && key >= 0 && key < kNumKeys)
+        {
+            lowerKeys[key] = false;
+            if (mcsActive) updateLowerKeys (false); else lowerHeld[key] = false;
+            firingDirty = true;
+        }
         if (division == kPedal && key >= 0 && key < kNumPedals) pedalHeld[key] = false;
     }
+
+    // The Music Chord System (D575): the lower keys the organ plays are the chord the held keys name,
+    // in the key guide's region; F1, F#1, G1 make none (Minor, No Chord, Glide). The chord stays for the
+    // Genie (its memory) until another key names another chord, or No Chord is pressed. Off: the keys
+    // themselves, as always.
+    void updateLowerKeys (bool keyDown = false)
+    {
+        if (! mcsActive)
+        {
+            for (int k = 0; k < kNumKeys; ++k) lowerHeld[k] = lowerKeys[k];
+            firingDirty = true;
+            return;
+        }
+        std::memset (lowerHeld, 0, sizeof (lowerHeld));
+        bool any = false;
+        for (int k = 0; k < kNumKeys; ++k)
+            if (lowerKeys[k] && k != genie::kMinorKey && k != genie::kNoChordKey && k != genie::kGlideKey) any = true;
+        if (lowerKeys[genie::kNoChordKey]) { mcsChord = {}; }
+        else if (any)
+        {
+            // the chord changes on a new key (a key let go keeps the chord the others named)
+            if (keyDown || ! mcsChord.valid) mcsChord = genie::recogniseChord (lowerKeys, kNumKeys);
+        }
+        if (mcsChord.valid && lowerKeys[genie::kMinorKey]) mcsChord.type = genie::Minor;
+        if (any && mcsChord.valid && ! lowerKeys[genie::kNoChordKey])
+        {
+            int keys[4];
+            const int n = genie::chordKeys (mcsChord, keys);
+            for (int i = 0; i < n; ++i) if (keys[i] >= 0 && keys[i] < kNumKeys) lowerHeld[keys[i]] = true;
+        }
+        firingDirty = true;
+    }
+
+    // per block, from the plug-in: the DAW's position in beats while it plays (the Genie's rhythm follows
+    // it), or none (the rhythm keeps its own time at the Genie's tempo)
+    void setGenieClock (bool fromHost, double beats, double bpm) noexcept { genieHostClock = fromHost; genieBeats = beats; genieHostBpm = bpm; }
 
     void allNotesOff()
     {
         std::memset (upperHeld, 0, sizeof (upperHeld));
         std::memset (lowerHeld, 0, sizeof (lowerHeld));
+        std::memset (lowerKeys, 0, sizeof (lowerKeys));
         std::memset (pedalHeld, 0, sizeof (pedalHeld));
+        mcsChord = {};
         firingDirty = true;
     }
 
@@ -401,6 +484,15 @@ public:
     {
         if (firingDirty) updateFiring();
         const bool stereoOk = outR != nullptr && (lineGreat == nullptr || lineGreatR != nullptr);
+        // the Ensemble: its rocker, or the H25-4's Symphonic Strings, whose only way out it is (the
+        // rocker is the flutes' Flute Chorus tab: the flutes and the GAK strings only while it is on)
+        ensFluteTarget = settings.ensembleMode != 0 ? 1.0f : 0.0f;
+        if (! ensemble.active()) ensFluteGain = ensFluteTarget;   // silent: nothing to fade
+        ensemble.setMode (settings.ensembleMode != 0 ? settings.ensembleMode : (sym.h25StringsActive() ? 1 : 0));
+        // the Ensemble's speakers this block (written only while they sound; the caller adds them): the
+        // Ensemble, and the H25-4's Orchestral chorus channel (its chorus speakers)
+        ensBuffers = ensOutL != nullptr && ensOutR != nullptr;
+        ensWrote = ensBuffers && (ensemble.active() || sym.sideActive());
         if (stereoTail > 0 || mainRun) tubeR.followSettings (tube);
         // the two amplifiers (whole organ only): where each source goes, and whether the Main
         // amplifier's chain runs this block (see ampBlock)
@@ -425,6 +517,37 @@ public:
         computeToneNeed (footMask, toneNeed);
         // Brass and String Symphonizers: only while lit or still fading; their keys need the organ's tones
         sym.prepareBlock (upperHeld, lowerHeld, toneNeed);
+        sym.setModulation (settings.repeatOn, std::clamp (settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod), glideSwitch);
+        {
+            int lowest = -1;
+            for (int p = 0; p < kNumPedals; ++p) if (pedalHeld[p]) { lowest = p; break; }
+            sym.setPedal (lowest);
+        }
+        // the Magic Genie: its chord (the MCS's, or the lower keys held), its bass notes, its clock
+        {
+            const auto& s = settings;
+            genie.set (s.genieOn, s.genieRhythm, s.genieRun, s.genieVoices, s.genieBass, s.genieVolume, s.genieBassVolume, s.tuneCents);
+            if (s.genieOn)
+            {
+                int keys[8], n = 0, rootKey = -1, fifthKey = -1;
+                if (mcsActive)
+                {
+                    n = genie::chordKeys (mcsChord, keys);
+                    if (mcsChord.valid) { rootKey = mcsChord.root; fifthKey = mcsChord.root + (mcsChord.type == genie::Diminished ? 6 : mcsChord.type == genie::Augmented ? 8 : 7); }
+                }
+                else
+                {
+                    for (int k = 0; k < kNumKeys && n < 8; ++k) if (lowerKeys[k]) keys[n++] = k;
+                    if (n > 0) { rootKey = keys[0]; fifthKey = keys[n - 1]; }
+                }
+                bool pedalDown = false;
+                for (int p = 0; p < kNumPedals; ++p) pedalDown = pedalDown || pedalHeld[p];
+                genie.setChord (keys, n, rootKey, fifthKey, pedalDown);
+                genie.setClock (genieHostClock, genieBeats, (genieHostClock ? genieHostBpm : (double) s.genieBpm) / 60.0);
+            }
+        }
+        const bool genieRunning = genie.active();
+        if (genieRunning) genie.neededTones ([&toneNeed] (int t) { toneNeed[t >> 6] |= (uint64_t) 1 << (t & 63); });
         const bool brassActive = sym.brassRunning(), stringsActive = sym.stringsRunning();
         const float upperCancelTarget = sym.upperCancelTarget(), lowerCancelTarget = sym.lowerCancelTarget();
         // the keys whose state can change this block (outside them every level is 0 and stays 0)
@@ -639,9 +762,14 @@ public:
                 if (std::fabs (lowerCancelGain - lowerCancelTarget) < 1.0e-6f) lowerCancelGain = lowerCancelTarget;
                 lowerOut *= lowerCancelGain;
             }
+            // the Genie's accompaniment and bass: lower keyboard voices, so they go the Great's way
+            if (genieRunning) lowerOut += genie.process (gen.sq);
             const float lowerFlute = chassis[1].fluteSum * (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f ? lowerCancelGain : 1.0f);
-            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq);
-            const float brassOut = ex.brass, strLower = ex.strLower, strUpper = ex.strUpper;
+            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq, vibSin * vibAmt * oscAmp);
+            // without the speaker channels (no right outputs), the H25's chorus channel and strings join the brass
+            const float brassOut = ensBuffers ? ex.brass : ex.brass + ex.side + ex.ensStrings;
+            const float strLower = ex.strLower, strUpper = ex.strUpper;
+            ensSide = ex.side; ensStrings = ex.ensStrings;
             const float strMain = ex.strMainLower + ex.strMainUpper;   // the Ensemble's Channel 1 share
 
             // ---------------- pedal
@@ -706,6 +834,7 @@ public:
                     lineGreatR[n] = line (greatInR, lineBrillianceR, lineBassR, lineDcR);
                 }
                 else if (stereoOk) { outR[n] = out[n]; lineGreatR[n] = lineGreat[n]; }
+                if (ensWrote) ensembleSample (n, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
                 continue;
             }
 
@@ -823,8 +952,16 @@ public:
                 outR[n] = xR * masterGain;
             }
             else if (stereoOk) outR[n] = out[n];
+            if (ensWrote) ensembleSample (n, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
         }
     }
+
+    // The Ensemble (H25-4, see EnsembleBBD.h): render writes its two speaker channels into these, from
+    // sample 0 of the block, while it sounds; ensembleWrote() then says so and the caller adds them to its
+    // left and right outputs (after the Leslie: the H25's chorus speakers have amplifiers of their own).
+    void setEnsembleOutputs (float* l, float* r) noexcept { ensOutL = l; ensOutR = r; }
+    bool ensembleWrote() const noexcept { return ensWrote; }
+    int choirVowel() const noexcept { return sym.choirVowel(); }   // the D575 Choir's vowel (0 AE .. 5 AH)
 
     // The Main amplifier's chain runs this block (whole organ): its output is in outR. Otherwise
     // outR is a copy of out and the Main amplifier is silent.
@@ -860,6 +997,32 @@ public:
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:
+    // One sample of the Ensemble: the flutes of both manuals after their volume tabs and the strings, as
+    // the H25's Chorus Mixing Preamp takes them; its three outputs follow the shoe and the master (the
+    // H25's chorus amplifiers are behind the expression regulators): output 1 on the Main (centre, here
+    // both sides at -3 dB), outputs 2 and 3 on Chorus I (left) and Chorus II (right).
+    void ensembleSample (int n, float upperFlute, float lowerFlute, float strings, float eGain) noexcept
+    {
+        float l = 0.0f, r = 0.0f;
+        if (ensemble.active())
+        {
+            float o[EnsembleBBD::kPhases];
+            if (ensFluteGain != ensFluteTarget)
+            {
+                ensFluteGain += (ensFluteTarget - ensFluteGain) * cSlow;
+                if (std::fabs (ensFluteGain - ensFluteTarget) < 1.0e-5f) ensFluteGain = ensFluteTarget;
+            }
+            ensemble.process ((upperFlute * swellGain + lowerFlute * greatGain + strings) * ensFluteGain + ensStrings, o);
+            const float g = eGain * masterGain * kEnsembleLevel;
+            l = (o[0] * 0.7071f + o[1]) * g;
+            r = (o[0] * 0.7071f + o[2]) * g;
+        }
+        // the H25's Orchestral chorus channel: both chorus speakers alike, after the shoe and the master
+        const float side = ensSide * eGain * masterGain;
+        ensOutL[n] = l + side;
+        ensOutR[n] = r + side;
+    }
+
     // Once per block (whole organ): each source's targets for the two amplifiers, from the rockers,
     // and whether the Main amplifier's chain runs. Sources: 0 Swell flutes, 1 Swell reeds (and the
     // rest), 2 Great flutes, 3 Great reeds. A source goes where its manual's rocker and its family's
@@ -1587,6 +1750,12 @@ private:
     float coilTone[2][12] {};
 
     bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};
+    bool lowerKeys[kNumKeys] {};   // the lower keys pressed (lowerHeld: the keys the organ plays; the same unless the MCS is on)
+    bool mcsActive = false;
+    genie::Chord mcsChord;
+    GenieD575 genie;
+    bool genieHostClock = false;
+    double genieBeats = 0.0, genieHostBpm = 120.0;
     float envUpper[kNumKeys] {}, envLower[kNumKeys] {};
     double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s
     float repeatMix = 0.0f;                // the Marimba Repeat tab, steady supply (0) to pulses (1), smoothed
@@ -1609,6 +1778,12 @@ private:
     bool harpSwitch = false;     // Golden Harp footswitch held
     Symphonizers sym;            // Brass (with Wow Wow) and String Symphonizers
     MultiChannelChorus chorus;
+    EnsembleBBD ensemble;
+    bool ensBuffers = false;
+    float ensFluteGain = 0.0f, ensFluteTarget = 0.0f, ensSide = 0.0f, ensStrings = 0.0f;
+    float* ensOutL = nullptr;   // where render writes the Ensemble's speakers (set per block, may be null)
+    float* ensOutR = nullptr;
+    bool ensWrote = false;
     float lowerCancelGain = 1.0f; // Cancel Lower (String Symphonizer), smoothed
     float upperCancelGain = 1.0f; // Cancel Upper Manual (Brass Symphonizer), smoothed
     double harpTime = 0.0;       // since it was pressed
@@ -1625,6 +1800,7 @@ private:
     OnePole lineBrillianceLP, lineBassLP, lineDcHP;   // the Great's own, in Line mode
     OnePole linePedalBrillianceLP, linePedalBassLP, linePedalDcHP;   // the pedal's own, on its Line output
     static constexpr float kLinePedal = 0.70710678f;  // -3 dB: the pedal goes to both lines
+    static constexpr float kEnsembleLevel = 0.7f;     // the Ensemble's speakers: each side about 4 dB under the organ (a Flute 8' chord)
     float brillianceMix = 0.0f;
     tube::TubeAmp ownTube;
     // the stereo chorus's right channel: its own amplifier and filters (copies while it runs)

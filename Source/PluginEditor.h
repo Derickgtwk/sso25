@@ -134,6 +134,26 @@ private:
     bool menuClick = false, down = false, hover = false;
 };
 
+// A small two-way slide switch printed on the Symphonizer plate's title line (owner, 2026-12-22): the
+// Symphonizer model, GAK25H (the GAK25H Brass and the Freeman strings), H25-4 or D575 (three positions)
+class ModelSwitch : public yup::Component
+{
+public:
+    std::function<int()> get;
+    std::function<void (int)> set;
+    std::function<void()> onMenu;
+    std::function<void (bool)> onHover;
+    int lastDrawn = -1;
+    const char* names[3] { "GAK25H", "H25-4", "D575" };   // left to right
+    int count = 2;                                         // positions: 2 or 3
+    float nameX[4] {};                                     // where the three names were printed
+
+    void paint (yup::Graphics&) override;
+    void mouseDown (const yup::MouseEvent& e) override;
+    void mouseEnter (const yup::MouseEvent&) override { if (onHover) onHover (true); }
+    void mouseExit (const yup::MouseEvent&) override { if (onHover) onHover (false); }
+};
+
 // A fader cut into the wood: dark groove, brass fill, ivory cap. Double-click: default.
 class Fader : public yup::Component
 {
@@ -359,6 +379,7 @@ private:
 
     LowreyAudioProcessor& proc;
     int baseW = 0, baseH = 0;
+    int texH = 0;   // the textures' height: the tallest the console gets (every plate shown), cropped to baseH
     Surface surface;
     Background background { *this };
     Display display { *this };
@@ -386,6 +407,22 @@ private:
     Piston glideButton  { "GLIDE", Piston::Black };
     Piston harpButton   { "HARP", Piston::Bordo };
     Piston splitButton  { "SPLIT", Piston::Black };
+    Piston symphButton  { "SYMPH", Piston::Black };
+    Piston genieButton  { "GENIE", Piston::Black };
+    // the Magic Genie plate (owner, 2026-12-22: the D575's Music Chord System, Genie accompaniment and bass,
+    // no drums): the 18 rhythms; Start, Follow DAW, Music Chord System, Piano, Guitar, Banjo, Genie Bass;
+    // Tempo, Genie Volume, Bass Volume
+#define SSO25_LAMP { "", Piston::Black }
+    Piston rhythmLamps[18] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP,
+                             SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
+    Piston genieLamps[7] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
+#undef SSO25_LAMP
+    Fader genieTempoFader, genieVolumeFader, genieBassVolumeFader;
+    Painter genieGlow;
+    yup::Rectangle<float> geniePlate, genieBand[2];
+    int shownGenie = -1;
+    bool genieShown() const;
+    void paintGeniePlate (yup::Graphics&);
     // Brass Symphonizer plate (GAK25H): Cancel Upper, Flugel Horn, Cornet, Krumet Horn, Post Horn, Cancel Preset
     Piston brassLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
                            { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
@@ -394,12 +431,49 @@ private:
     Painter brassGlow;
     Painter tabShadows;
     // String Symphonizer row of the plate (above the brass row, as on the Lowrey "Brass and String
-    // Symphonizer"): Cancel Lower, Chorus, Viola (lower), Violin (lower), Viola (upper), Cancel Preset
+    // Symphonizer"), with the Freeman's own controls (2026-12-22): Cancel (the organ on the strings'
+    // manual), Low, High, Ensemble, Touch Vibrato, Cancel Preset; the keyboard switch on the title line
     Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
                          { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
-    Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader;
+    Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader, strReverbFader;
+    ModelSwitch keyboardSwitch;   // the strings play the LOWER or the UPPER manual
     yup::Rectangle<float> stringBand;
     Painter strGlow;
+    // the D575 Choir's row (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the
+    // vowel of the moment
+    Piston choirLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Fader choirVolumeFader;
+    Painter choirGlow, choirVowels;
+    yup::Rectangle<float> choirBand;
+    int choirVowelShown = -1;
+    // the plate's H25-4 face (Symphonizer model H25-4, owner 2026-12-22): Cancel Upper, the 16 Orchestral
+    // presets, the octave coupler (8', 16': both lit = 8'+16'), Orchestral to Lower; the strings' row
+    // keeps its six buttons (Cancel Lower and the five Symphonic Strings)
+#define SSO25_LAMP { "", Piston::Black }
+    Piston orchLamps[20] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP,
+                           SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
+#undef SSO25_LAMP
+    Painter orchGlow;
+    // the plate's D575 face (owner, 2026-12-22): the Orchestral row's 22 lamps (Cancel Upper, 19 presets,
+    // Repeat, Orch. Chorus), and a fourth row for the Solo Symphonizer (9 presets, Double Bass, its levers)
+#define SSO25_LAMP { "", Piston::Black }
+    Piston d575Lamps[22] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP,
+                           SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
+    Piston soloLamps[10] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
+#undef SSO25_LAMP
+    Fader d575SustainFader, d575VibratoFader, soloTuningFader, soloTremSpeedFader, soloTremDepthFader, soloVolumeFader;
+    Painter d575Glow, soloGlow;
+    yup::Rectangle<float> soloBand;
+    ModelSwitch modelSwitch;
+    int plateFace = -1;                         // the face laid out: 0 GAK25H, 1 H25-4, 2 D575
+    int symphModel() const;                     // 0 GAK25H, 1 H25-4, 2 D575
+    bool h25Model() const;                      // H25-4 or D575: the Symphonic Strings' face
+    bool d575Model() const;
+    bool symphShown() const;
+    void hidePlate();
+    int shownPlate = -1;                      // the Symphonizer model parameter
+    void applyPlateFace();
+    static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;

@@ -181,9 +181,9 @@ void LowreyAudioProcessor::addParameters()
     add (plain (kParamChorusSpeed, "Chorus Speed", 0.0f, 1.0f, 0.5f), "Vibrato - Glide");
     // String Symphonizer, added 2026-12-19 after every older parameter
     for (int i = 0; i < 3; ++i)
-        add (choice (kParamStringVoiceIds[i], yup::String ("Strings ") + kStringVoiceNames[i], { "Off", "On" }, 0), "String Symphonizer");
-    add (choice (kParamStringChorus, "Strings Chorus", { "Off", "On" }, 1), "String Symphonizer");
-    add (choice (kParamStringCancel, "Strings Cancel Lower Manual", { "Off", "On" }, 0), "String Symphonizer");
+        add (choice (kParamStringVoiceIds[i], yup::String ("Strings (old) ") + kStringVoiceNames[i], { "Off", "On" }, 0), "String Symphonizer");
+    add (choice (kParamStringChorus, "Strings Ensemble", { "Off", "On" }, 1), "String Symphonizer");
+    add (choice (kParamStringCancel, "Strings Cancel (their manual)", { "Off", "On" }, 0), "String Symphonizer");
     add (plain (kParamStringSustain, "Strings Sustain Length", 0.0f, 1.0f, 0.4f), "String Symphonizer");
     add (plain (kParamStringAnim, "Strings Animation", 0.0f, 1.0f, 0.5f), "String Symphonizer");
     add (plain (kParamStringVolume, "String Volume", 0.0f, 1.0f, 0.7f), "String Symphonizer");
@@ -206,6 +206,63 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamPanGreat, "Pan Great", { "Left", "Centre", "Right" }, kStereoBoth), "Leslie");
     add (choice (kParamPanTibia, "Pan Tibia", { "Left", "Centre", "Right" }, kStereoBoth), "Leslie");
     add (choice (kParamPanReed, "Pan Reeds", { "Left", "Centre", "Right" }, kStereoBoth), "Leslie");
+    // Ensemble (owner, 2026-12-22): the H25-4's bucket-brigade chorus, after every other parameter
+    add (choice (kParamEnsemble, "Ensemble", { "Off", "Ensemble", "Celeste" }, 0), "Vibrato - Glide");
+    // the Symphonizer model and the H25-4's own controls (owner, 2026-12-22), after every other parameter
+    add (choice (kParamSymphModel, "Symphonizer Model", { "GAK25H + Freeman", "H25-4", "D575" }, 0), "Brass Symphonizer");
+    {
+        yup::StringArray names;
+        for (auto* n : kOrchPresetNames) names.add (n);
+        add (choice (kParamOrchPreset, "Orchestral Symphonizer (H25-4)", names, 0), "Brass Symphonizer");
+    }
+    add (choice (kParamOrchOctave, "Orchestral Octave (H25-4)", { "8'", "16'", "8' + 16'" }, 0), "Brass Symphonizer");
+    add (choice (kParamOrchToLower, "Orchestral to Lower (H25-4)", { "Off", "On" }, 0), "Brass Symphonizer");
+    for (int i = 0; i < 5; ++i)
+        add (choice (kParamH25StringIds[i], yup::String ("Symphonic Strings ") + kH25StringNames[i] + " (H25-4)", { "Off", "On" }, 0), "String Symphonizer");
+    add (choice (kParamSymphOn, "Symphonizers", { "Off", "On" }, 1), "Brass Symphonizer");
+    for (int i = 0; i < 3; ++i)
+        add (choice (kParamChoirIds[i], yup::String ("Choir: ") + kChoirNames[i] + " (D575)", { "Off", "On" }, 0), "Choir");
+    add (plain (kParamChoirVolume, "Choir Volume (D575)", 0.0f, 1.0f, 0.7f), "Choir");
+    // the Freeman's own controls (2026-12-22), after every older parameter
+    add (choice (kParamStringLow, "Strings Low", { "Off", "On" }, 0), "String Symphonizer");
+    add (choice (kParamStringHigh, "Strings High", { "Off", "On" }, 0), "String Symphonizer");
+    add (choice (kParamStringTouchVib, "Strings Touch Vibrato", { "Off", "On" }, 0), "String Symphonizer");
+    add (choice (kParamStringManual, "Strings Manual", { "Lower", "Upper" }, 1), "String Symphonizer");
+    add (plain (kParamStringReverb, "Strings Reverberation", 0.0f, 1.0f, 0.0f), "String Symphonizer");
+    // the D575 model's own (2026-12-22), after every older parameter
+    {
+        yup::StringArray orch, solo;
+        for (auto* n : kD575OrchNames) orch.add (n);
+        for (auto* n : kD575SoloNames) solo.add (n);
+        add (choice (kParamD575Orch, "D575 Orchestral Preset", orch, 0), "Symphonizer D575");
+        add (choice (kParamD575Repeat, "D575 Repeat", { "Off", "On" }, 0), "Symphonizer D575");
+        add (choice (kParamD575OrchChorus, "D575 Orch. Chorus", { "Off", "On" }, 0), "Symphonizer D575");
+        add (plain (kParamD575Sustain, "D575 Symphonizer Sustain", 0.0f, 1.0f, 0.5f), "Symphonizer D575");
+        add (plain (kParamD575Vibrato, "D575 Symphonizer Vibrato", 0.0f, 1.0f, 0.3f), "Symphonizer D575");
+        add (choice (kParamD575Solo, "D575 Solo Preset", solo, 0), "Symphonizer D575");
+        add (plain (kParamD575SoloTuning, "D575 Solo Tuning", 0.0f, 1.0f, 0.5f), "Symphonizer D575");
+        add (plain (kParamD575SoloTremDepth, "D575 Solo Tremolo Depth", 0.0f, 1.0f, 0.3f), "Symphonizer D575");
+        add (plain (kParamD575SoloTremSpeed, "D575 Solo Tremolo Speed", 0.0f, 1.0f, 0.5f), "Symphonizer D575");
+        add (plain (kParamD575SoloVolume, "D575 Solo Volume", 0.0f, 1.0f, 0.7f), "Symphonizer D575");
+        add (choice (kParamD575DoubleBass, "D575 Double Bass", { "Off", "On" }, 0), "Symphonizer D575");
+    }
+    // the D575's Magic Genie (2026-12-22), after every older parameter
+    {
+        yup::StringArray rhythms;
+        for (const auto& p : genie::kPatterns) rhythms.add (p.name);
+        add (choice (kParamGenieOn, "Magic Genie", { "Off", "On" }, 0), "Magic Genie");
+        add (choice (kParamGenieMcs, "Music Chord System", { "Off", "On" }, 0), "Magic Genie");
+        add (choice (kParamGenieRhythm, "Genie Rhythm", rhythms, 0), "Magic Genie");
+        add (choice (kParamGenieStart, "Genie Start", { "Off", "On" }, 0), "Magic Genie");
+        add (choice (kParamGenieSync, "Genie Follows the DAW", { "Off", "On" }, 1), "Magic Genie");
+        add (plain (kParamGenieTempo, "Genie Tempo", 40.0f, 240.0f, 100.0f), "Magic Genie");
+        add (choice (kParamGeniePiano, "Genie Piano", { "Off", "On" }, 0), "Magic Genie");
+        add (choice (kParamGenieGuitar, "Genie Guitar", { "Off", "On" }, 0), "Magic Genie");
+        add (choice (kParamGenieBanjo, "Genie Banjo", { "Off", "On" }, 0), "Magic Genie");
+        add (choice (kParamGenieBass, "Genie Bass", { "Off", "On" }, 0), "Magic Genie");
+        add (plain (kParamGenieVolume, "Genie Volume", 0.0f, 1.0f, 0.7f), "Magic Genie");
+        add (plain (kParamGenieBassVolume, "Genie Bass Volume", 0.0f, 1.0f, 0.7f), "Magic Genie");
+    }
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -279,6 +336,24 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.stereo[2] = P (kParamStereoTibia); ap.stereo[3] = P (kParamStereoReed);
     ap.pan[0] = P (kParamPanSwell); ap.pan[1] = P (kParamPanGreat);
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
+    ap.ensemble = P (kParamEnsemble);
+    ap.symphModel = P (kParamSymphModel);   ap.orchPreset = P (kParamOrchPreset);
+    ap.orchOctave = P (kParamOrchOctave);   ap.orchToLower = P (kParamOrchToLower);
+    for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
+    ap.symphOn = P (kParamSymphOn);
+    for (int i = 0; i < 3; ++i) ap.choir[i] = P (kParamChoirIds[i]);
+    ap.choirVolume = P (kParamChoirVolume);
+    ap.strLow = P (kParamStringLow);   ap.strHigh = P (kParamStringHigh);   ap.strTouchVib = P (kParamStringTouchVib);
+    ap.strManual = P (kParamStringManual);   ap.strReverb = P (kParamStringReverb);
+    ap.d575Orch = P (kParamD575Orch);   ap.d575Repeat = P (kParamD575Repeat);   ap.d575OrchChorus = P (kParamD575OrchChorus);
+    ap.d575Sustain = P (kParamD575Sustain);   ap.d575Vibrato = P (kParamD575Vibrato);   ap.d575Solo = P (kParamD575Solo);
+    ap.d575SoloTuning = P (kParamD575SoloTuning);   ap.d575SoloTremDepth = P (kParamD575SoloTremDepth);
+    ap.d575SoloTremSpeed = P (kParamD575SoloTremSpeed);   ap.d575SoloVolume = P (kParamD575SoloVolume);
+    ap.d575DoubleBass = P (kParamD575DoubleBass);
+    ap.genieOn = P (kParamGenieOn);   ap.genieMcs = P (kParamGenieMcs);   ap.genieRhythm = P (kParamGenieRhythm);
+    ap.genieStart = P (kParamGenieStart);   ap.genieSync = P (kParamGenieSync);   ap.genieTempo = P (kParamGenieTempo);
+    ap.geniePiano = P (kParamGeniePiano);   ap.genieGuitar = P (kParamGenieGuitar);   ap.genieBanjo = P (kParamGenieBanjo);
+    ap.genieBass = P (kParamGenieBass);   ap.genieVolume = P (kParamGenieVolume);   ap.genieBassVolume = P (kParamGenieBassVolume);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -326,7 +401,8 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     // lines computed for such a rate read outside their memory and crashed the DAW.
     if (! (spec.sampleRate >= kMinSampleRate && spec.sampleRate <= kMaxSampleRate))
     {
-        mono.clear(); monoR.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear();
+        mono.clear(); monoR.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear(); ensL.clear(); ensR.clear();
+        engine.setEnsembleOutputs (nullptr, nullptr);
         return;
     }
     engine.prepare (spec.sampleRate);
@@ -344,6 +420,9 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     lineGreat.assign (mono.size(), 0.0f);
     lineGreatR.assign (mono.size(), 0.0f);
     linePedal.assign (mono.size(), 0.0f);
+    ensL.assign (mono.size(), 0.0f);
+    ensR.assign (mono.size(), 0.0f);
+    engine.setEnsembleOutputs (ensL.data(), ensR.data());
     leslie.setInternal (leslieMode() == kLeslieInternal);
     leslie.setSpeed (leslieSpeed());
     leslie.setSpeakerVoicing (leslieSpeaker.load());
@@ -380,7 +459,28 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusOn = on (ap.chorus);
     s.chorusSpeed = val (ap.chorusSpeed);
     s.chorusFast = (int) std::lround (val (ap.leslieTrem)) == kLeslieFast;
-    s.chorusStereo = leslieMode() != kLeslieInternal;   // stereo where no built-in rotor takes it in mono
+    s.chorusStereo = leslieMode() != kLeslieInternal;
+    s.ensembleMode = yup::jlimit (0, 2, (int) std::lround (val (ap.ensemble)));
+    s.symphOn = on (ap.symphOn);
+    s.choirMask = 0;
+    for (int i = 0; i < 3; ++i) if (on (ap.choir[i])) s.choirMask |= 1u << i;
+    s.choirVolume = val (ap.choirVolume);
+    s.symphModel = yup::jlimit (0, 2, (int) std::lround (val (ap.symphModel)));
+    s.d575Orch = yup::jlimit (0, 19, (int) std::lround (val (ap.d575Orch)));
+    s.d575Solo = yup::jlimit (0, 9, (int) std::lround (val (ap.d575Solo)));
+    s.d575Repeat = on (ap.d575Repeat);   s.d575OrchChorus = on (ap.d575OrchChorus);   s.d575DoubleBass = on (ap.d575DoubleBass);
+    s.d575Sustain = val (ap.d575Sustain);   s.d575Vibrato = val (ap.d575Vibrato);
+    s.d575SoloTuning = val (ap.d575SoloTuning);   s.d575SoloTremDepth = val (ap.d575SoloTremDepth);
+    s.d575SoloTremSpeed = val (ap.d575SoloTremSpeed);   s.d575SoloVolume = val (ap.d575SoloVolume);
+    s.genieOn = on (ap.genieOn);   s.genieMcs = on (ap.genieMcs);   s.genieRun = on (ap.genieStart);   s.genieBass = on (ap.genieBass);
+    s.genieRhythm = yup::jlimit (0, genie::kNumRhythms - 1, (int) std::lround (val (ap.genieRhythm)));
+    s.genieVoices = (on (ap.geniePiano) ? 1u : 0u) | (on (ap.genieGuitar) ? 2u : 0u) | (on (ap.genieBanjo) ? 4u : 0u);
+    s.genieBpm = val (ap.genieTempo);   s.genieVolume = val (ap.genieVolume);   s.genieBassVolume = val (ap.genieBassVolume);
+    s.orchPreset = yup::jlimit (0, 16, (int) std::lround (val (ap.orchPreset)));
+    s.orchOctave = yup::jlimit (0, 2, (int) std::lround (val (ap.orchOctave)));
+    s.orchToLower = on (ap.orchToLower);
+    s.h25Strings = 0;
+    for (int i = 0; i < 5; ++i) if (on (ap.h25Strings[i])) s.h25Strings |= 1u << i;   // stereo where no built-in rotor takes it in mono
     // the rockers have two sets of values: Main/Both/Leslie inside the built-in Leslie, Left/Centre/Right
     // (the same three places, 0/1/2) outside it; the mode picks the set, each keeps its own
     for (int i = 0; i < 4; ++i)
@@ -389,8 +489,10 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.brassTremSpeed = val (ap.brassSpeed);
     s.brassTremDepth = val (ap.brassDepth);
     s.brassVolume = val (ap.brassVolume);
-    s.stringVoices = 0;
-    for (int i = 0; i < 3; ++i) if (on (ap.strVoices[i])) s.stringVoices |= 1u << i;
+    s.stringVoices = (on (ap.strLow) ? 1u : 0u) | (on (ap.strHigh) ? 2u : 0u);
+    s.stringManual = on (ap.strManual) ? 1 : 0;
+    s.stringTouchVibrato = on (ap.strTouchVib);
+    s.stringReverb = val (ap.strReverb);
     s.stringChorus = on (ap.strChorus);
     s.stringCancelLower = on (ap.strCancel);
     s.stringSustain = val (ap.strSustain);
@@ -599,6 +701,23 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
             }
         s.repeatPeriod = busQuarters * 60.0 / bpm;
     }
+    // the Magic Genie's rhythm: with Follow on and a DAW that reports where it is, it runs while the DAW
+    // plays, on the DAW's beats; otherwise (stopped DAW without Follow, Standalone) at its own tempo
+    if (s.genieOn)
+    {
+        bool hostClock = false;
+        double beats = 0.0, bpm = 120.0;
+        if (on (ap.genieSync) && context.playHead != nullptr)
+            if (const auto pos = context.playHead->getPosition())
+                if (const auto ppq = pos->getPpqPosition())
+                {
+                    hostClock = true;
+                    beats = *ppq;
+                    if (const auto b = pos->getBpm(); b && *b >= 20.0 && *b <= 999.0) bpm = *b;
+                    if (! pos->getIsPlaying()) s.genieRun = false;
+                }
+        engine.setGenieClock (hostClock, beats, bpm);
+    }
     engine.setSettings (s);
     if (repeatPhase >= 0.0) engine.syncRepeat (repeatPhase);
     tube.setDriveDb (s.driveDb);
@@ -657,6 +776,9 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
                 // the built-in rotating speaker (Leslie Int.) and the Main's stationary speakers; on
                 // External the amplifiers pass through, Main left and Leslie right
                 leslie.process (mono.data(), engine.mainAmpRunning() ? monoR.data() : nullptr, left.data(), right.data(), n);
+                // the Ensemble's Main and chorus speakers, beside the Leslie (H25-4)
+                if (engine.ensembleWrote())
+                    for (int i = 0; i < n; ++i) { left[(size_t) i] += ensL[(size_t) i]; right[(size_t) i] += ensR[(size_t) i]; }
                 if (haveBuses)
                 {
                     writeBus (mainBus, pos, left.data(), right.data(), n);
@@ -677,6 +799,9 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
                 const bool pedalApart = pedalOut || ! greatOut;
                 engine.render (mono.data(), n, tube, lineGreat.data(), pedalApart ? linePedal.data() : nullptr,
                                monoR.data(), lineGreatR.data());
+                // the Ensemble on the main (Swell) line, in stereo
+                if (engine.ensembleWrote())
+                    for (int i = 0; i < n; ++i) { mono[(size_t) i] += ensL[(size_t) i]; monoR[(size_t) i] += ensR[(size_t) i]; }
                 if (pedalOut) writeBus (pedalBus, pos, linePedal.data(), linePedal.data(), n);
                 else          writeBus (pedalBus, pos, nullptr, nullptr, n);
                 if (greatOut) writeBus (greatBus, pos, lineGreat.data(), lineGreatR.data(), n);
@@ -706,6 +831,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
         applyControls();
     }
     renderTo (numSamples);
+    choirVowelNow.store (engine.choirVowel(), std::memory_order_relaxed);
 
     // VU meters: keep the highest peak until the editor takes it (it may miss one block when the
     // two meet, harmless for a meter)
@@ -754,6 +880,16 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : { kParamWowOn, kParamWowFull, kParamWowHigh, kParamWowAttack, kParamWowDecay }) a.add (id);
         for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed }) a.add (id);
         for (auto* id : { kParamPanSwell, kParamPanGreat, kParamPanTibia, kParamPanReed }) a.add (id);
+        a.add (kParamEnsemble);
+        for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower }) a.add (id);
+        for (auto* id : kParamH25StringIds) a.add (id);
+        for (auto* id : kParamChoirIds) a.add (id);
+        a.add (kParamChoirVolume);
+        for (auto* id : { kParamStringLow, kParamStringHigh, kParamStringTouchVib, kParamStringManual, kParamStringReverb }) a.add (id);
+        for (auto* id : { kParamGenieOn, kParamGenieMcs, kParamGenieRhythm, kParamGenieSync, kParamGenieTempo, kParamGeniePiano,
+                          kParamGenieGuitar, kParamGenieBanjo, kParamGenieBass, kParamGenieVolume, kParamGenieBassVolume }) a.add (id);
+        for (auto* id : { kParamD575Orch, kParamD575Repeat, kParamD575OrchChorus, kParamD575Sustain, kParamD575Vibrato, kParamD575Solo,
+                          kParamD575SoloTuning, kParamD575SoloTremDepth, kParamD575SoloTremSpeed, kParamD575SoloVolume, kParamD575DoubleBass }) a.add (id);
         return a;
     }();
     return ids;
@@ -804,6 +940,24 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     // Drive (owner, 2026-12-19): held by the presets saved since then, by every factory preset and by
     // Init; a user preset saved before it leaves the Drive as it is
     if (const auto it = values.find (kParamDrive); it != values.end()) setPlain (kParamDrive, it->second);
+    migrateLegacyStrings();
+}
+
+// The String Symphonizer had three voice buttons before 2026-12-22: Viola and Violin on the lower manual,
+// Viola on the upper. A preset or project that holds them gets the Freeman's one keyboard instead: the
+// lower one when only lower voices were lit or the Cancel Lower was on (the strings were there to replace
+// the lower organ), else the upper one; LOW for a Viola, HIGH for the Violin. The old buttons are then
+// cleared, so this happens once.
+void LowreyAudioProcessor::migrateLegacyStrings()
+{
+    bool v[3];
+    for (int i = 0; i < 3; ++i) v[i] = on (param (kParamStringVoiceIds[i]));
+    if (! (v[0] || v[1] || v[2])) return;
+    const bool lower = (v[0] || v[1]) && (! v[2] || on (param (kParamStringCancel)));
+    setPlain (kParamStringManual, lower ? 0.0f : 1.0f);
+    setPlain (kParamStringLow, v[0] || v[2] ? 1.0f : 0.0f);
+    setPlain (kParamStringHigh, v[1] ? 1.0f : 0.0f);
+    for (auto* id : kParamStringVoiceIds) setPlain (id, 0.0f);
 }
 
 void LowreyAudioProcessor::setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout, bool holdsDrive)
@@ -1146,6 +1300,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
     }
     for (size_t i = 0; i < paramList.size(); ++i)
         if (! seen[i]) paramList[i]->setValue (paramList[i]->getDefaultValue());
+    migrateLegacyStrings();
 
     clearMidiMap(); // the learned controls belong to the project: a state without them has none
     if (auto* map = state->getChildByName ("MidiMap"))
