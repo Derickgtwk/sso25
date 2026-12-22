@@ -251,6 +251,23 @@ inline constexpr const char* kParamSymphOn = "symph_on";
 inline constexpr const char* kParamChoirIds[3] = { "choir_upper", "choir_lower", "choir_solo" };
 inline constexpr const char* kChoirNames[3] = { "Upper Choir", "Lower Choir", "Solo Voice" };
 inline constexpr const char* kParamChoirVolume = "choir_volume";
+// the Lowrey D575 Cotillion's Symphonizers (owner, 2026-12-22: the third model; dsp/SymphonizersD575.h)
+inline constexpr const char* kParamD575Orch = "d575_orch";
+inline constexpr const char* kD575OrchNames[20] = { "Off", "Hawaiian Guitar", "Harpsichord", "Piano", "Clavecin", "Banjo",
+    "Xylophone/Bells", "Guitar", "Mandolin", "Harmonic 2 2/3", "Harmonic 4", "Vibes/Marimba", "Trombone", "Post Horn",
+    "Trumpet", "Clarinet", "Wow", "Bassoon", "Accordion", "French Accordion" };
+inline constexpr const char* kParamD575Repeat = "d575_repeat";
+inline constexpr const char* kParamD575OrchChorus = "d575_orch_chorus";
+inline constexpr const char* kParamD575Sustain = "d575_sustain";
+inline constexpr const char* kParamD575Vibrato = "d575_vibrato";
+inline constexpr const char* kParamD575Solo = "d575_solo";
+inline constexpr const char* kD575SoloNames[10] = { "Off", "Jazz Guitar", "Piano", "Vibes", "Sax", "Oboe", "Jazz Flute",
+    "Clarinet", "Trombone", "Trumpet" };
+inline constexpr const char* kParamD575SoloTuning = "d575_solo_tuning";
+inline constexpr const char* kParamD575SoloTremDepth = "d575_solo_trem_depth";
+inline constexpr const char* kParamD575SoloTremSpeed = "d575_solo_trem_speed";
+inline constexpr const char* kParamD575SoloVolume = "d575_solo_volume";
+inline constexpr const char* kParamD575DoubleBass = "d575_double_bass";
 inline constexpr const char* kParamOrchPreset = "orch_preset";
 inline constexpr const char* kParamOrchOctave = "orch_octave";
 inline constexpr const char* kParamOrchToLower = "orch_to_lower";

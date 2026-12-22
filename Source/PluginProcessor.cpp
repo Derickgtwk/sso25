@@ -209,7 +209,7 @@ void LowreyAudioProcessor::addParameters()
     // Ensemble (owner, 2026-12-22): the H25-4's bucket-brigade chorus, after every other parameter
     add (choice (kParamEnsemble, "Ensemble", { "Off", "Ensemble", "Celeste" }, 0), "Vibrato - Glide");
     // the Symphonizer model and the H25-4's own controls (owner, 2026-12-22), after every other parameter
-    add (choice (kParamSymphModel, "Symphonizer Model", { "GAK25H + Freeman", "H25-4" }, 0), "Brass Symphonizer");
+    add (choice (kParamSymphModel, "Symphonizer Model", { "GAK25H + Freeman", "H25-4", "D575" }, 0), "Brass Symphonizer");
     {
         yup::StringArray names;
         for (auto* n : kOrchPresetNames) names.add (n);
@@ -229,6 +229,23 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamStringTouchVib, "Strings Touch Vibrato", { "Off", "On" }, 0), "String Symphonizer");
     add (choice (kParamStringManual, "Strings Manual", { "Lower", "Upper" }, 1), "String Symphonizer");
     add (plain (kParamStringReverb, "Strings Reverberation", 0.0f, 1.0f, 0.0f), "String Symphonizer");
+    // the D575 model's own (2026-12-22), after every older parameter
+    {
+        yup::StringArray orch, solo;
+        for (auto* n : kD575OrchNames) orch.add (n);
+        for (auto* n : kD575SoloNames) solo.add (n);
+        add (choice (kParamD575Orch, "D575 Orchestral Preset", orch, 0), "Symphonizer D575");
+        add (choice (kParamD575Repeat, "D575 Repeat", { "Off", "On" }, 0), "Symphonizer D575");
+        add (choice (kParamD575OrchChorus, "D575 Orch. Chorus", { "Off", "On" }, 0), "Symphonizer D575");
+        add (plain (kParamD575Sustain, "D575 Symphonizer Sustain", 0.0f, 1.0f, 0.5f), "Symphonizer D575");
+        add (plain (kParamD575Vibrato, "D575 Symphonizer Vibrato", 0.0f, 1.0f, 0.3f), "Symphonizer D575");
+        add (choice (kParamD575Solo, "D575 Solo Preset", solo, 0), "Symphonizer D575");
+        add (plain (kParamD575SoloTuning, "D575 Solo Tuning", 0.0f, 1.0f, 0.5f), "Symphonizer D575");
+        add (plain (kParamD575SoloTremDepth, "D575 Solo Tremolo Depth", 0.0f, 1.0f, 0.3f), "Symphonizer D575");
+        add (plain (kParamD575SoloTremSpeed, "D575 Solo Tremolo Speed", 0.0f, 1.0f, 0.5f), "Symphonizer D575");
+        add (plain (kParamD575SoloVolume, "D575 Solo Volume", 0.0f, 1.0f, 0.7f), "Symphonizer D575");
+        add (choice (kParamD575DoubleBass, "D575 Double Bass", { "Off", "On" }, 0), "Symphonizer D575");
+    }
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -311,6 +328,11 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.choirVolume = P (kParamChoirVolume);
     ap.strLow = P (kParamStringLow);   ap.strHigh = P (kParamStringHigh);   ap.strTouchVib = P (kParamStringTouchVib);
     ap.strManual = P (kParamStringManual);   ap.strReverb = P (kParamStringReverb);
+    ap.d575Orch = P (kParamD575Orch);   ap.d575Repeat = P (kParamD575Repeat);   ap.d575OrchChorus = P (kParamD575OrchChorus);
+    ap.d575Sustain = P (kParamD575Sustain);   ap.d575Vibrato = P (kParamD575Vibrato);   ap.d575Solo = P (kParamD575Solo);
+    ap.d575SoloTuning = P (kParamD575SoloTuning);   ap.d575SoloTremDepth = P (kParamD575SoloTremDepth);
+    ap.d575SoloTremSpeed = P (kParamD575SoloTremSpeed);   ap.d575SoloVolume = P (kParamD575SoloVolume);
+    ap.d575DoubleBass = P (kParamD575DoubleBass);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -422,7 +444,13 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.choirMask = 0;
     for (int i = 0; i < 3; ++i) if (on (ap.choir[i])) s.choirMask |= 1u << i;
     s.choirVolume = val (ap.choirVolume);
-    s.symphModel = yup::jlimit (0, 1, (int) std::lround (val (ap.symphModel)));
+    s.symphModel = yup::jlimit (0, 2, (int) std::lround (val (ap.symphModel)));
+    s.d575Orch = yup::jlimit (0, 19, (int) std::lround (val (ap.d575Orch)));
+    s.d575Solo = yup::jlimit (0, 9, (int) std::lround (val (ap.d575Solo)));
+    s.d575Repeat = on (ap.d575Repeat);   s.d575OrchChorus = on (ap.d575OrchChorus);   s.d575DoubleBass = on (ap.d575DoubleBass);
+    s.d575Sustain = val (ap.d575Sustain);   s.d575Vibrato = val (ap.d575Vibrato);
+    s.d575SoloTuning = val (ap.d575SoloTuning);   s.d575SoloTremDepth = val (ap.d575SoloTremDepth);
+    s.d575SoloTremSpeed = val (ap.d575SoloTremSpeed);   s.d575SoloVolume = val (ap.d575SoloVolume);
     s.orchPreset = yup::jlimit (0, 16, (int) std::lround (val (ap.orchPreset)));
     s.orchOctave = yup::jlimit (0, 2, (int) std::lround (val (ap.orchOctave)));
     s.orchToLower = on (ap.orchToLower);
@@ -816,6 +844,8 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : kParamChoirIds) a.add (id);
         a.add (kParamChoirVolume);
         for (auto* id : { kParamStringLow, kParamStringHigh, kParamStringTouchVib, kParamStringManual, kParamStringReverb }) a.add (id);
+        for (auto* id : { kParamD575Orch, kParamD575Repeat, kParamD575OrchChorus, kParamD575Sustain, kParamD575Vibrato, kParamD575Solo,
+                          kParamD575SoloTuning, kParamD575SoloTremDepth, kParamD575SoloTremSpeed, kParamD575SoloVolume, kParamD575DoubleBass }) a.add (id);
         return a;
     }();
     return ids;

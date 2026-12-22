@@ -149,6 +149,11 @@ struct Settings
     unsigned choirMask = 0;   // the D575 Choir: 1 Upper, 2 Lower, 4 Solo Voice
     float choirVolume = 0.7f;
     bool symphOn = true;   // the whole Symphonizer section (off: none of it plays)
+    // the D575 model (symphModel 2): Orchestral preset 0 off .. 19, Repeat, Orch. Chorus, Sustain, Vibrato;
+    // Solo Symphonizer preset 0 off .. 9, Tuning, Tremolo Depth, Tremolo Speed, Solo Volume; Double Bass
+    int d575Orch = 0, d575Solo = 0;
+    bool d575Repeat = false, d575OrchChorus = false, d575DoubleBass = false;
+    float d575Sustain = 0.5f, d575Vibrato = 0.3f, d575SoloTuning = 0.5f, d575SoloTremDepth = 0.3f, d575SoloTremSpeed = 0.5f, d575SoloVolume = 0.7f;
     int symphModel = 0;
     int orchPreset = 0, orchOctave = 0;
     bool orchToLower = false;
@@ -453,6 +458,11 @@ public:
         // Brass and String Symphonizers: only while lit or still fading; their keys need the organ's tones
         sym.prepareBlock (upperHeld, lowerHeld, toneNeed);
         sym.setModulation (settings.repeatOn, std::clamp (settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod), glideSwitch);
+        {
+            int lowest = -1;
+            for (int p = 0; p < kNumPedals; ++p) if (pedalHeld[p]) { lowest = p; break; }
+            sym.setPedal (lowest);
+        }
         const bool brassActive = sym.brassRunning(), stringsActive = sym.stringsRunning();
         const float upperCancelTarget = sym.upperCancelTarget(), lowerCancelTarget = sym.lowerCancelTarget();
         // the keys whose state can change this block (outside them every level is 0 and stays 0)

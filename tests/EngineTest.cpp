@@ -647,14 +647,16 @@ int main (int argc, char** argv)
                               : "Upper Choir (H25-4 set): sounds from the Ensemble only, the organ bit-identical");
         }
         // the whole section off: every Symphonizer voice and cancel lit, the organ exactly as alone
-        for (int model = 0; model < 2; ++model)
+        for (int model = 0; model < 3; ++model)
         {
             Settings x = base; x.symphOn = false; x.symphModel = model; x.brassVoices = 15; x.stringVoices = 3; x.wowMode = 1;
             x.orchPreset = 1; x.h25Strings = 31; x.brassCancelUpper = true; x.stringCancelLower = true; x.choirMask = 7;
+            x.d575Orch = 14; x.d575Solo = 9; x.d575DoubleBass = true; x.d575OrchChorus = true;
             run (x, m1, s1, w1);
             same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
             CHECK (same && w1 == 0, model == 0 ? "Symphonizers off (GAK25H set): everything lit, the organ bit-identical"
-                                               : "Symphonizers off (H25-4 set): everything lit, the organ bit-identical");
+                                  : model == 1 ? "Symphonizers off (H25-4 set): everything lit, the organ bit-identical"
+                                               : "Symphonizers off (D575 set): everything lit, the organ bit-identical");
         }
         // every preset sounds, the brass ones from the chorus speakers only
         int quiet = 0, wrongPlace = 0, bad = 0;
@@ -672,6 +674,40 @@ int main (int argc, char** argv)
             if (! finite (mm) || ! finite (ss)) ++bad;
         }
         CHECK (quiet == 0 && wrongPlace == 0 && bad == 0, "H25-4 Orchestral: all 16 presets sound; the brass from the chorus speakers, the rest from the organ (%d quiet, %d misplaced, %d not finite)", quiet, wrongPlace, bad);
+        // the D575 model: nothing lit, the organ bit-identical; its presets lit with another model, silent
+        {
+            Settings d = base; d.symphModel = 2;
+            run (d, m1, s1, w1);
+            same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+            CHECK (same && w1 == 0, "D575 model chosen, nothing lit: the organ bit-identical, the speakers never written");
+            for (int model = 0; model < 2; ++model)
+            {
+                Settings x = base; x.symphModel = model; x.d575Orch = 14; x.d575Solo = 9; x.d575DoubleBass = true;
+                run (x, m1, s1, w1);
+                same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
+                CHECK (same && w1 == 0, model == 0 ? "GAK25H model chosen: lit D575 presets stay silent" : "H25-4 model chosen: lit D575 presets stay silent");
+            }
+            int quietO = 0, badO = 0, quietS = 0, badS = 0;
+            for (int p = 1; p < OrchestralD575::kNumPresets; ++p)
+            {
+                Settings o = base; o.voice[5] = 0.0f; o.symphModel = 2; o.d575Orch = p; o.d575Repeat = true;
+                run (o, m1, s1, w1);
+                if (rms (m1) < 1.0e-3) ++quietO;
+                if (! finite (m1) || ! finite (s1)) ++badO;
+            }
+            for (int p = 1; p < SoloD575::kNumPresets; ++p)
+            {
+                Settings o = base; o.voice[5] = 0.0f; o.symphModel = 2; o.d575Solo = p;
+                run (o, m1, s1, w1);
+                if (rms (m1) < 1.0e-3) ++quietS;
+                if (! finite (m1) || ! finite (s1)) ++badS;
+            }
+            CHECK (quietO == 0 && badO == 0 && quietS == 0 && badS == 0,
+                   "D575: all 19 Orchestral and 9 Solo presets sound and stay finite (%d/%d quiet, %d/%d not finite)", quietO, quietS, badO, badS);
+            Settings c = base; c.symphModel = 2; c.d575Orch = 3; c.d575OrchChorus = true;
+            run (c, m1, s1, w1);
+            CHECK (w1 > 0 && rms (s1) > 1.0e-4, "D575 Orch. Chorus: the Orchestral audio also into the Ensemble");
+        }
         // the Symphonic Strings: only through the Ensemble (its speakers), the organ untouched
         Settings st = base; st.symphModel = 1; st.h25Strings = 7;
         run (st, m1, s1, w1);

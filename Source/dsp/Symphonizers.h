@@ -7,6 +7,7 @@
 #include "StringSymphonizer.h"
 #include "SymphonizersH25.h"
 #include "ChoirD575.h"
+#include "SymphonizersD575.h"
 #include <cstdint>
 
 namespace lowrey
@@ -44,25 +45,31 @@ public:
         orch.prepare (sr);
         h25Strings.prepare (sr);
         choir.prepare (sr);
+        dOrch.prepare (sr); dSolo.prepare (sr); dBass.prepare (sr);
         for (int k = 0; k < kNumKeys; ++k) brassTone[k] = brassTones[k];
     }
 
     void reset() noexcept
     {
         brass.reset(); strings.reset(); orch.reset(); h25Strings.reset(); choir.reset();
-        brassOn = stringsOn = orchOn = h25On = choirOn = false;
+        dOrch.reset(); dSolo.reset(); dBass.reset();
+        brassOn = stringsOn = orchOn = h25On = choirOn = dOrchOn = dSoloOn = dBassOn = false;
     }
 
     template <typename S> void set (const S& s) noexcept
     {
         // the whole section can be switched off (owner, 2026-12-22): then nothing of it plays, not even
         // its cancel relays, and the organ is exactly as without it
-        const bool on = s.symphOn, h25 = on && s.symphModel == 1, gak = on && ! h25;
+        // the model: 0 GAK25H, 1 H25-4, 2 D575 (whose Symphonic Strings are the H25-4's)
+        const bool on = s.symphOn, d575 = on && s.symphModel == 2, h25 = on && (s.symphModel == 1 || d575), gak = on && ! h25;
         brass.set (gak ? s.brassVoices : 0u, s.brassTremSpeed, s.brassTremDepth, s.brassVolume);
         brass.setWow (gak ? s.wowMode : 0, s.wowHigh, s.wowAttack, s.wowDecay);
         strings.set (gak ? s.stringVoices : 0u, s.stringManual, s.stringChorus, s.stringTouchVibrato, s.stringSustain,
                      s.stringAnimation, s.stringVolume, s.stringBalance, s.stringBass, s.stringTreble, s.stringReverb);
-        orch.set (h25 ? s.orchPreset : 0, s.orchOctave, s.orchToLower, s.brassVolume);
+        orch.set (h25 && ! d575 ? s.orchPreset : 0, s.orchOctave, s.orchToLower, s.brassVolume);
+        dOrch.set (d575 ? s.d575Orch : 0, s.d575Repeat, s.d575OrchChorus, s.d575Sustain, s.d575Vibrato, s.brassVolume);
+        dSolo.set (d575 ? s.d575Solo : 0, s.d575SoloTuning, s.d575SoloTremDepth, s.d575SoloTremSpeed, s.d575SoloVolume, s.tuneCents);
+        dBass.set (d575 && s.d575DoubleBass, s.stringVolume, s.tuneCents);
         h25Strings.set (h25 ? s.h25Strings : 0u, s.stringSustain, s.stringVolume, s.stringBalance);
         choir.set (on ? s.choirMask : 0u, s.stringSustain, s.choirVolume);   // the D575 Choir, with either model
         // the strings' Cancel silences the organ on the manual they play, only while a string voice is lit
@@ -89,12 +96,19 @@ public:
         if (h25On) h25Strings.neededTones (upperHeld, lowerHeld, mark);
         choirOn = choir.active();
         if (choirOn) choir.neededTones (upperHeld, lowerHeld, mark);
+        dOrchOn = dOrch.active();
+        if (dOrchOn) dOrch.neededTones (upperHeld, mark);
+        dSoloOn = dSolo.active();
+        dBassOn = dBass.active();
     }
     // per block: what the Orchestral Symphonizer takes from the organ (Repeat, the glide switch)
     void setModulation (bool repeatTab, double repeatPeriod, bool glideSwitch) noexcept
     {
         orch.setModulation (repeatTab, repeatPeriod, glideSwitch);
+        dOrch.setRepeatPeriod (repeatPeriod);
     }
+    // per block: the lowest held pedal key (-1: none), for the D575's Double Bass
+    void setPedal (int lowestPedal) noexcept { pedal = lowestPedal; }
 
     // the relays: Cancel Upper's own lamp pulls the common lamp line down, so it works whenever it is
     // lit (GAK25H Schematic 11, checked 2026-12-22), with or without a preset
@@ -120,17 +134,25 @@ public:
             o.ensStrings = lo + up;
         }
         if (choirOn) o.ensStrings += choir.process (upperHeld, lowerHeld, sq);
+        if (dOrchOn)
+        {
+            const auto r = dOrch.process (upperHeld, sq);
+            o.brass += r.main;
+            o.ensStrings += r.chorus;
+        }
+        if (dSoloOn) o.brass += dSolo.process (upperHeld);
+        if (dBassOn) o.ensStrings += dBass.process (pedal);
         return o;
     }
 
     // this block: the brass output (GAK brass or the H25's orchestral main channel) to be mixed
-    bool brassRunning() const noexcept { return brassOn || orchOn; }
-    bool h25StringsRunning() const noexcept { return h25On || choirOn; }   // the Ensemble must run for them (and the Choir)
+    bool brassRunning() const noexcept { return brassOn || orchOn || dOrchOn || dSoloOn; }
+    bool h25StringsRunning() const noexcept { return h25On || choirOn || dOrchOn || dBassOn; }   // the Ensemble must run for them (and the Choir)
     bool sideRunning() const noexcept { return orchOn; }        // the chorus speakers have something
     bool stringsRunning() const noexcept { return stringsOn; }  // this block
-    bool brassActive() const noexcept { return brass.active() || orch.active(); }
+    bool brassActive() const noexcept { return brass.active() || orch.active() || dOrch.active() || dSolo.active(); }
     bool stringsActive() const noexcept { return strings.active(); }
-    bool h25StringsActive() const noexcept { return h25Strings.active() || choir.active(); }
+    bool h25StringsActive() const noexcept { return h25Strings.active() || choir.active() || dOrch.active() || dBass.active(); }
     int choirVowel() const noexcept { return choir.currentVowel(); }
     bool sideActive() const noexcept { return orch.active(); }
 
@@ -140,7 +162,11 @@ private:
     OrchestralSymphonizerH25 orch;
     SymphonicStringsH25 h25Strings;
     ChoirD575 choir;
-    int brassTone[kNumKeys] {};
+    OrchestralD575 dOrch;
+    SoloD575 dSolo;
+    DoubleBassD575 dBass;
+    int brassTone[kNumKeys] {}, pedal = -1;
+    bool dOrchOn = false, dSoloOn = false, dBassOn = false;
     bool brassOn = false, stringsOn = false, orchOn = false, h25On = false, choirOn = false, cancelUpper = false, cancelLower = false;
 };
 
