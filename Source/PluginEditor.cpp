@@ -3455,13 +3455,13 @@ void LowreyAudioProcessorEditor::hidePlate()
 // The plate's two faces (owner, 2026-12-22): the GAK25H's (as before) or the H25-4's, whose twenty lamps
 // take the place of the GAK's tremolo levers, its six buttons and the Wow Attack lever (the Brass Volume
 // moves to the Wow Decay's place); the strings' row loses the Freeman's Bass, Treble and Animation.
-// The strings' buttons: on the GAK25H face the Freeman's own, milky white lamps that glow warm
+// The strings' buttons: on the GAK25H face the Freeman's own yellow-orange lamps
 // (owner's photo of a Freeman String Symphonizer); on the H25-4 face one colour per voice.
 yup::Color LowreyAudioProcessorEditor::stringLampColour (bool h25, int i)
 {
     static const yup::Color h25Colours[6] = { yup::Color (0xfff1efe6), yup::Color (0xff9a1c2c), yup::Color (0xff2f63b8),
                                               yup::Color (0xfff2c418), yup::Color (0xff1fa08a), yup::Color (0xfff1efe6) };
-    return h25 ? h25Colours[i] : yup::Color (0xfff4e6cf);
+    return h25 ? h25Colours[i] : yup::Color (0xfff2a531);
 }
 
 void LowreyAudioProcessorEditor::applyPlateFace()
