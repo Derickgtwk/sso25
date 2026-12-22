@@ -395,6 +395,12 @@ int main (int argc, char** argv)
             SynthSymphonizer::Params qs = on, qw = on; qs.wave = SynthSymphonizer::Square; qw.wave = SynthSymphonizer::Saw;
             std::vector<float> a, b; play (qs, false, -1, 0.4, 0.05, &a); play (qw, false, -1, 0.4, 0.05, &b);
             CHECK (a != b, "Synth: Saw (stairstep) differs from Square");
+            // the 4' past the bank's top (F6 .. C7) folds back an octave, as the organ's 4' does
+            for (int w : { (int) SynthSymphonizer::Square, (int) SynthSymphonizer::Saw })
+            {
+                SynthSymphonizer::Params q = on; q.wave = w; q.f8 = 0.0f; q.f4 = 1.0f; q.cutoff = 1.0f;
+                CHECK (play (q, false, -1, 0.5, 0.05, nullptr, nullptr, nullptr, { 60 }) > 1e-3, "Synth: the %s 4' sounds on the top key (folds back past E7)", w == 0 ? "Square" : "Saw");
+            }
         }
         // Cancel Upper: the upper organ silenced, the synthesizer left
         const double trumpet = play (off, false, 8, 0.5, 0.1), synthAlone = play (on, false, -1, 0.5, 0.1), cancelled = play (on, true, 8, 0.5, 0.1);

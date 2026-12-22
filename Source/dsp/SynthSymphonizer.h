@@ -177,7 +177,7 @@ public:
                 {
                     if (p.wave == Square) { const int t = toneOf (v.key, o); return t >= 0 ? (double) sq[t] : 0.0; }
                     double y = 0.0, w = 1.0;
-                    for (int u = o; u < o + 4; ++u, w *= 0.5) { const int t = toneOf (v.key, u); if (t >= 0) y += w * (double) sq[t]; }
+                    for (int u = o; u < o + 4; ++u, w *= 0.5) { const int t = toneOf (v.key, u, u == o); if (t >= 0) y += w * (double) sq[t]; }
                     return y * kStairScale;
                 };
                 if (p.f16 > 0.0f) x += (double) p.f16 * foot (0);
@@ -205,12 +205,17 @@ private:
     static constexpr double kPi = 3.141592653589793;
     // the stairstep's peak (1 + 1/2 + 1/4 + 1/8 = 1.875) brought back near a full-scale sawtooth's
     static constexpr double kStairScale = 1.0 / 1.875;
-    // key k's footage o (0 = 16', 1 = 8', 2 = 4' .. 5 = 1') in the 65-tone bank; -1 above its top
-    static int toneOf (int k, int o) noexcept
+    // key k's footage o (0 = 16', 1 = 8', 2 = 4' .. 5 = 1') in the 65-tone bank. Past its top (E7) a
+    // footage folds back an octave, as the organ's 4' and 2' do (owner, 2026-12-22: the 4' fell silent from
+    // F6 up); a stairstep's upper octaves past the top are left out (-1), as the Choir leaves them.
+    static int toneOf (int k, int o, bool fold = true) noexcept
     {
         int t = k + 12 * (o - 1);
         if (t < 0) t += 12;                       // the 16' below C2: its key an octave up
-        return t < 65 ? t : -1;
+        if (t < 65) return t;
+        if (! fold) return -1;
+        while (t >= 65) t -= 12;
+        return t;
     }
     static constexpr double kLevel = 0.22;   // one voice of 8' saw at volume 0.7 near the old Trumpet level (ESTIMATE)
 
