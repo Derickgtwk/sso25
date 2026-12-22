@@ -97,6 +97,7 @@ private:
     int shownMode = -99, fromMode = -99;
     float progress = 1.0f;                // 0..1 from fromMode to shownMode
     float lastShadowKey = -1.0e9f;
+    yup::Image marble;                    // the green marbled tabs' plastic, made on first paint
 };
 
 // A piston: the preset buttons, the glide switch and size. It fires on mouse down.

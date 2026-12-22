@@ -98,6 +98,9 @@ private:
 
 void drawWoodFallback (yup::Graphics&, yup::Rectangle<float>);
 void drawLacquer (yup::Graphics&, yup::Rectangle<float>);
+// pearlescent green marbled plastic, w x h pixels at k pixels per unit
+yup::Image makeMarble (int w, int h, float k, yup::uint32 seed);
+
 void drawPanel (yup::Graphics&, yup::Rectangle<float>, const yup::Image* metal, yup::Rectangle<float> console);
 void drawScrew (yup::Graphics&, yup::Point<float> centre, float radius, float angleRad);
 void drawSlot (yup::Graphics&, yup::Rectangle<float>);

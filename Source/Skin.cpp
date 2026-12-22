@@ -85,6 +85,43 @@ yup::uint8* rawPixels (yup::Image& img)
     return data.size() == (size_t) img.getWidth() * (size_t) img.getHeight() * 4 ? data.data() : nullptr;
 }
 
+} // namespace (the marble is used by the tabs)
+
+// ------------------------------------------------------------------ marble
+// Pearlescent marbled plastic (the green Wow Wow tab, owner's photo 2026-12-21): colour folded by
+// warped noise into deeper and paler clouds, silky pearly veins through it and a faint sheen.
+// k = pixels per unit, so the pattern keeps its size whatever the resolution.
+yup::Image makeMarble (int w, int h, float k, yup::uint32 seed)
+{
+    yup::Image img (w, h, yup::PixelFormat::RGBA);
+    auto* raw = rawPixels (img);
+    const float base[3] = { 18.0f, 150.0f, 86.0f }, deep[3] = { 6.0f, 96.0f, 52.0f }, pearl[3] = { 175.0f, 238.0f, 205.0f };
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+        {
+            const float X = (float) x / k / 22.0f, Y = (float) y / k / 22.0f;
+            const float qx = fbm (X, Y, seed, 4), qy = fbm (X + 5.2f, Y + 1.3f, seed + 1, 4);
+            const float rx = fbm (X + 4.0f * qx + 1.7f, Y + 4.0f * qy + 9.2f, seed + 2, 4);
+            const float ry = fbm (X + 4.0f * qx + 8.3f, Y + 4.0f * qy + 2.8f, seed + 3, 4);
+            const float v = fbm (X + 4.0f * rx, Y + 4.0f * ry, seed + 4, 4);
+            const float t = smooth (0.35f, 0.75f, v);
+            const float s = 0.5f + 0.5f * std::sin (14.0f * v + 6.0f * rx);
+            const float vein = 0.75f * smooth (0.80f, 0.98f, s) * smooth (0.3f, 0.7f, qx);
+            const float sh = 0.15f * smooth (0.5f, 0.9f, ry);
+            float c[3];
+            for (int i = 0; i < 3; ++i)
+            {
+                c[i] = base[i] + (deep[i] - base[i]) * t;
+                c[i] = c[i] * (1.0f - vein) + pearl[i] * vein;
+            }
+            c[0] = c[0] * (1.0f - sh) + 220.0f * sh; c[1] = c[1] * (1.0f - sh) + 255.0f * sh; c[2] = c[2] * (1.0f - sh) + 240.0f * sh;
+            putPixel (img, raw, x, y, c[0], c[1], c[2]);
+        }
+    return img;
+}
+
+namespace
+{
 // ------------------------------------------------------------------ wood
 // Straight-grained teak veneer like the cabinet in the photos: growth lines run along x and
 // wander slowly, with fine fibres, open pores and broad colour drift, under a coat of wax.

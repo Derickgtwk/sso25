@@ -513,44 +513,29 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         // every side (no hard glassy edge, owner 2026-12-17)
         slantedSheen (g, face, 0.02f + 0.05f * gl);
 
-        // marbled plastic (the green Wow Wow tab on the owner's photo): cloudy paler and deeper
-        // patches through the colour, the same on every draw
+        // marbled plastic (the green Wow Wow tab on the owner's photo)
         if (def.colour == lowrey::TabColour::Green)
         {
             uint32_t hs = 0x9e3779b9u;
             for (const char* q = def.id; *q != 0; ++q) hs = (hs ^ (uint32_t) *q) * 16777619u;
-            auto rnd = [&hs] { hs = hs * 1664525u + 1013904223u; return (float) (hs >> 8) / 16777216.0f; };
-            // pearlescent marble: a few soft cloudy patches under silky, flowing swirls of paler,
-            // pearly plastic, each a bundle of fine strands that thin out at their edges
-            for (int k = 0; k < 10; ++k)
+            hs &= 0xffffu;
+            // pearlescent marble (a texture made once per tab, 3 pixels per unit, seeded by its id),
+            // then the lean's shading laid back over it
+            if (marble.getWidth() == 0)
+                marble = skin::makeMarble ((int) std::ceil (w * 3.0f), (int) std::ceil (h * 3.0f), 3.0f, hs);
             {
-                const float cx = x0 + fw * rnd(), cy = y0 + fh * rnd(), rr = fw * (0.10f + 0.25f * rnd());
-                const auto col = rnd() < 0.5f ? skin::mix (c, yup::Colors::white, 0.35f) : skin::darker (c, 0.5f);
-                g.setFillColorGradient (yup::ColorGradient (col.withAlpha (0.18f + 0.15f * rnd()), cx, cy, col.withAlpha (0.0f), cx + rr, cy, yup::ColorGradient::Radial));
-                g.fillRect ({ cx - rr, cy - rr, 2.0f * rr, 2.0f * rr });
+                auto st = g.saveState();
+                g.setOpacity (g.getOpacity() * 0.92f);
+                g.drawImage (marble, R (0.0f, 0.0f, w, h));
             }
-            const auto pearl = skin::mix (skin::mix (c, yup::Color (0xffd8fff0), 0.6f), yup::Colors::white, 0.15f);
-            for (int k = 0; k < 8; ++k)
-            {
-                // a swirl: in from one side, curling back across the face
-                const float sx = rnd() < 0.5f ? x0 - 3.0f : x1 + 3.0f, sy = y0 + fh * rnd();
-                const float c1x = x0 + fw * rnd(), c1y = y0 + fh * rnd(), c2x = x0 + fw * rnd(), c2y = y0 + fh * rnd();
-                const float ex = x0 + fw * rnd(), ey = y0 + fh * rnd();
-                const float width = 2.0f + 4.0f * rnd(), alpha = 0.20f + 0.22f * rnd();
-                for (int st = -3; st <= 3; ++st)
-                {
-                    const float o = (float) st * width * 0.45f;
-                    yup::Path swirl;
-                    swirl.moveTo (sx, sy + o);
-                    swirl.cubicTo (ex + o * 0.5f, ey + o, c1x + o, c1y, c2x, c2y + o);
-                    g.setStrokeColor (pearl.withAlpha (alpha * (1.0f - std::abs ((float) st) / 4.0f)));
-                    g.setStrokeWidth (0.6f + 0.5f * rnd());
-                    g.strokePath (swirl);
-                }
-            }
-            // the pearly sheen: a soft lighter wash that shifts slightly towards mint across the face
-            g.setFillColorGradient (yup::ColorGradient (yup::Color (0xffe8fff6).withAlpha (0.10f), x0, y0, yup::Color (0xffe8fff6).withAlpha (0.0f), x1, y1));
+            g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+                yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.40f * ua), 0.0f, y0, 0.0f),
+                yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.0f), 0.0f, face.getCenterY(), 0.5f),
+                yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.40f * la), 0.0f, y1, 1.0f) }));
             g.fillRect ({ x0, y0, fw, fh });
+            g.setFillColorGradient (band (yup::Colors::white.withAlpha (gl * 0.09f + 0.02f), bandC - bandH * 0.5f, bandC + bandH * 0.5f));
+            g.fillRect ({ x0, bandC - bandH * 0.5f, fw, bandH });
+            slantedSheen (g, face, 0.02f + 0.05f * gl);
         }
 
         // the pivot: the two planes meet at a very slight angle, only a faint line of light
