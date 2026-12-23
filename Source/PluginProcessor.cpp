@@ -1201,7 +1201,8 @@ void LowreyAudioProcessor::fillPresetList()
     const auto folder = getUserPresetFolder();
     if (! folder.isDirectory()) return;
     std::vector<PresetEntry> user;
-    for (const auto& e : yup::RangedDirectoryIterator (folder, true, "*.fxp", yup::File::findFiles))
+    for (const auto& e : yup::RangedDirectoryIterator (folder, true, "*.fxp", yup::File::findFiles,
+                                                       yup::File::FollowSymlinks::noCycles)) // a linked folder counts, once
     {
         const auto f = e.getFile();
         const auto rel = f.getParentDirectory() == folder ? yup::String() : f.getParentDirectory().getRelativePathFrom (folder);
