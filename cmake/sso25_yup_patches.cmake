@@ -97,6 +97,18 @@ sso25_patch ("${sso25_vst3w}" "SSO25_JUCE_CLASS_IDS"
     "static const auto YupPlugin_Controller_UID = toFUID (YupPlugin_Id \".controller\");"
     "static const FUID YupPlugin_Controller_UID (0xABCDEF01, 0x1234ABCD, 0x4C777279, 0x4C667374);")
 
+# The numbers a DAW keeps for the Bypass and (VST3) Program controls. YUP takes the first free one after
+# the plugin's parameters, so every version that added a parameter moved them (71 and 72 up to 0.8.4, 107
+# and 108 in 0.8.4.9) and a project's automation of Bypass lost its target. They stay where 0.8.4.9 had
+# them; a VST3 host that asks what an unknown control became (IRemapParamID) is told of the older ones.
+# Vst3Host midi and ClapHost check them.
+sso25_patch ("${sso25_yup_src}/modules/yup_audio_plugin_client/common/yup_AudioPluginUtilities.h" "SSO25_FIXED_IDS"
+    "    return findFirstUnusedHostParameterID (processor, static_cast<uint32> (processor.getParameters().size()));"
+    "    return findFirstUnusedHostParameterID (processor, 107); // SSO25_FIXED_IDS: not the number of parameters, which grows")
+sso25_patch ("${sso25_vst3w}" "SSO25_FIXED_IDS"
+    "            newParamID = oldParamID;\n            return kResultOk;\n        }\n\n        return kResultFalse;\n"
+    "            newParamID = oldParamID;\n            return kResultOk;\n        }\n\n        if (oldParamID == 71 || (oldParamID == 72 && hasProgramList())) // SSO25_FIXED_IDS: Bypass and Program up to 0.8.4\n        {\n            newParamID = oldParamID == 71 ? static_cast<Vst::ParamID> (bypass.getHostParameterID()) : programParameterID;\n            return kResultOk;\n        }\n\n        return kResultFalse;\n")
+
 # VST3: MIDI controllers (CC 11 expression, CC 64 glide, MIDI learn, all notes off). VST3 hosts send
 # them only to the parameters a plugin names in IMidiMapping, and YUP names none, so they never
 # arrived. cmake/sso25_vst3_midi_cc.inl gives each controller a hidden parameter, as JUCE did in

@@ -389,6 +389,7 @@ int main (int argc, char** argv)
     {
         clap_id byp = CLAP_INVALID_ID;
         for (uint32_t i = 0; i < q.params->count (q.p); ++i) { clap_param_info in {}; q.params->get_info (q.p, i, &in); if (in.flags & CLAP_PARAM_IS_BYPASS) byp = in.id; }
+        check (byp == 107, "Bypass keeps the number projects hold (107)", (double) byp);
         q.block (&on); q.rms (40);
         EvList b1; b1.param (byp, 1.0);
         std::fill (q.L.begin(), q.L.end(), 0.25f); std::fill (q.R.begin(), q.R.end(), 0.25f);

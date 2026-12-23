@@ -524,6 +524,8 @@ CMake changes the downloaded YUP code in a few places, all from `cmake/sso25_yup
   numbers are the ones JUCE gave (hash of the ID). State saved by 1.0.0 is read. So a project made
   with 1.0.0 opens with this version, with automation on the same controls. The CLAP id is still
   `com.derickgtwk.sso25`.
+- the numbers of the DAW's Bypass and (VST3) Program controls are fixed at 107 and 108, as in 0.8.4.9. YUP
+  numbers them after the plugin's own parameters, so they moved with every parameter added.
 - on Windows, compiled Direct3D shaders are cached (`cmake/rive_d3d_shader_cache.inl`, in
   `%LOCALAPPDATA%\SSO-25\ShaderCache`), so they are not compiled again every time the DAW loads the
   plugin.
