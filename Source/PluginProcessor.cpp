@@ -276,6 +276,10 @@ void LowreyAudioProcessor::addParameters()
     // the Ensemble by family (owner, 2026-12-22)
     add (choice (kParamEnsTibia, "Ensemble Tibia", { "Off", "On" }, 1), "Vibrato - Glide");
     add (choice (kParamEnsReed, "Ensemble Reed/String/Diapason", { "Off", "On" }, 1), "Vibrato - Glide");
+    // Percussion (owner, 2026-12-23), after every other parameter
+    add (choice (kParamPercussion, "Percussion", { "Off", "Short", "Long" }, 0), "Special Effects");
+    add (choice (kParamPercVoice, "Percussion Voice", { "Flute", "Reed" }, 0), "Special Effects");
+    add (choice (kParamPercRepeat, "Percussion Repeat", { "Off", "On" }, 0), "Special Effects");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -372,6 +376,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.synthMode = P (kParamSynthMode);   ap.synthManual = P (kParamSynthManual);   ap.synthCancel = P (kParamSynthCancel);
     ap.ensembleManual = P (kParamEnsembleManual);
     ap.ensTibia = P (kParamEnsTibia); ap.ensReed = P (kParamEnsReed);
+    ap.percussion = P (kParamPercussion); ap.percVoice = P (kParamPercVoice); ap.percRepeat = P (kParamPercRepeat);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -469,6 +474,8 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.master = val (ap.master);
     s.driveDb = val (ap.drive);
     s.repeatOn = on (ap.marimbaRepeat);
+    s.percussion = yup::jlimit (0, 2, (int) std::lround (val (ap.percussion)));
+    s.percReeds = on (ap.percVoice); s.percRepeat = on (ap.percRepeat);
     s.harpSpeed = val (ap.harpSpeed);
     s.glideWhole = on (ap.glideWhole);
     s.gakKeying = keying.load() == 1;
@@ -523,6 +530,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.stringBass = val (ap.strBass);
     s.stringTreble = val (ap.strTreble);
     s.repeatPeriod = 1.0 / yup::jlimit (Engine::kRepeatHzMin, Engine::kRepeatHzMax, (double) val (ap.repeatSpeed));
+    s.percPeriod = s.repeatPeriod;
 }
 
 // ------------------------------------------------------------------------- MIDI learn
@@ -699,9 +707,12 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (mono.empty()) { buffer.clear(); return; } // not prepared yet
 
     Settings s; buildSettings (s);
-    // Marimba Repeat in time with the DAW: the period from its tempo, the phase from its position
-    double repeatPhase = -1.0;
-    if (s.repeatOn && on (ap.repeatSync))
+    // Marimba Repeat and Percuss. Repeat in time with the DAW: the period from its tempo, the phase from its
+    // position. The lever's note value is the time from one strike to the next: the Marimba Repeat's two
+    // pulse trains take turns, so each has twice that period; the Percussion strikes every time.
+    double repeatPhase = -1.0, percPhase = -1.0;
+    const bool percRepeats = s.percussion > 0 && s.percRepeat;
+    if ((s.repeatOn || percRepeats) && on (ap.repeatSync))
     {
         const int note = yup::jlimit (0, kNumRepeatNotes - 1, (int) std::lround (val (ap.repeatNote)));
         const double busQuarters = 2.0 * kRepeatNoteQuarters[note];   // Pulse #1 to Pulse #1
@@ -714,9 +725,12 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
                 {
                     const double q = std::fmod (*ppq, busQuarters);
                     repeatPhase = (q < 0.0 ? q + busQuarters : q) / busQuarters;
+                    percPhase = std::fmod (2.0 * repeatPhase, 1.0);
                 }
             }
         s.repeatPeriod = busQuarters * 60.0 / bpm;
+        s.percPeriod = 0.5 * s.repeatPeriod;
+        s.percSynced = percPhase >= 0.0;
     }
     // the Magic Genie's rhythm: with Follow on and a DAW that reports where it is, it runs while the DAW
     // plays, on the DAW's beats; otherwise (stopped DAW without Follow, Standalone) at its own tempo
@@ -737,6 +751,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     }
     engine.setSettings (s);
     if (repeatPhase >= 0.0) engine.syncRepeat (repeatPhase);
+    if (percPhase >= 0.0) engine.syncPercussion (percPhase);
     tube.setDriveDb (s.driveDb);
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
@@ -900,6 +915,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         a.add (kParamEnsemble);
         a.add (kParamEnsembleManual);
         a.add (kParamEnsTibia); a.add (kParamEnsReed);
+        a.add (kParamPercussion); a.add (kParamPercVoice); a.add (kParamPercRepeat);
         for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower, kParamStringsModel }) a.add (id);
         for (auto* id : kParamH25StringIds) a.add (id);
         for (auto* id : kParamChoirIds) a.add (id);

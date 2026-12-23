@@ -71,6 +71,14 @@ open with the new one.
       by the buss, so new keys do not cut the sustain of others. The manual gives no times; from the
       owner's recordings, the note dies about 0.65 s (Med.) and 2.4 s (Long) after the key is
       released.
+- **Percussion** (`Source/dsp/Percussion.h`), from the GAK25H (service manual Dwg. 5), not on the
+  Festival. It works on the Swell's filtered flutes, or on its reeds and strings, after the tabs' filters:
+  one FET modulator for all notes (a high-pass path), struck by every key press, plus a bass bypass (a
+  low-pass path) that sounds while the key is held. The length comes from .47 MFD (Short) or 1.87 MFD (Long),
+  with VR6 set for the manual's 2.5 to 3 s. Percuss. Repeat strikes again at the REPEAT SPEED lever's speed,
+  or once per note value with SYNC. The other Lowreys checked: the T2 (Dwg. 4B) has the same idea with a
+  neon lamp and photocells; the H25-4 keys separate percussion voices digitally. On the GAK the lower
+  manual's voices share the filters and are struck too; here the percussion is the Swell's alone.
 - **Flutes by key group** (`Source/dsp/FluteGroups.h`): each footage has its collector groups
   (16': 5 groups; 8'/4'/2': 7; 5 1/3' and 2 2/3': 9, the 9th only on the 2 2/3'), and each group
   feeds a fixed 2-pole RC low-pass, with no resonance (the exception is Tone Color up to A5: a model of the

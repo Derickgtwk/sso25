@@ -3,7 +3,7 @@ with two keyboards and pedals.
 
 ## What's new since 0.8.4
 
-Three new stops and the Golden Harp from a later Lowrey, two Symphonizers, the H25-4's Ensemble chorus, stereo from the organ's two
+Three new stops, a Percussion and the Golden Harp from a later Lowrey, two Symphonizers, the H25-4's Ensemble chorus, stereo from the organ's two
 amplifiers, a new look, sound
 refinements taken from the organ's drawings, and fixes. Projects and presets saved with earlier versions open with the settings they were saved with
 (the new stops off).
@@ -19,6 +19,17 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
   range of the GAK25H. With **SYNC** on, the lever picks a note value instead (1/4 to 1/32, dotted and
   triplet values included) and the strikes follow the DAW's tempo and bar (the Standalone app runs at
   120 BPM). All of these can be automated and learned with MIDI Learn.
+
+## New: Percussion
+
+- **A PERCUSSION group** after the effect voices, from the circuit of the same later Lowrey (the GAK25H).
+  Every key you press strikes the Swell's flutes, which ring and die away, while a soft bass stays under
+  the low notes for as long as you hold them, as on the organ. The tab has two levels: half way down
+  **Short** (0.7 seconds), all the way **Long** (2.75 seconds, inside the 2.5 to 3 the service manual asks for).
+- **PERCUSS. VOICE** picks what is struck: the flutes, or the reeds and strings. The others play on as
+  usual, so a percussive flute can sit on a held string.
+- **PERCUSS. REPEAT** strikes the held notes again and again, starting from each key press. It follows
+  the REPEAT SPEED lever and SYNC, which it shares with the Marimba Repeat.
 
 ## New: Nazard 2 2/3'
 
@@ -365,7 +376,7 @@ audio output and MIDI keyboard in Settings).
 - AOC (Automatic Orchestra Control), which fills in the harmony under the melody from the left-hand
   chord.
 - Pedals with Bourdon and String Bass.
-- A Marimba Repeat, a true Nazard 2 2/3', a Kinura 8' and the Golden Harp, from a later Lowrey (the GAK25H).
+- A Marimba Repeat, a Percussion, a true Nazard 2 2/3', a Kinura 8' and the Golden Harp, from a later Lowrey (the GAK25H).
 - A built-in Leslie (slow, stop, fast) with a choice of speakers, and a tube amplifier with Drive.
 - 108 factory presets, many from the registration books of the era, plus your own presets.
 - MIDI Learn with a right click, and a resizable panel.

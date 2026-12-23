@@ -196,6 +196,10 @@ target_compile_features (GlideTest PRIVATE cxx_std_17)
 add_executable (RepeatTest tests/RepeatTest.cpp)
 target_include_directories (RepeatTest PRIVATE Source)
 target_compile_features (RepeatTest PRIVATE cxx_std_17)
+# Percussion tests: length, new strikes, the bass that stays, Flute / Reed, repeat and sync, off = unchanged
+add_executable (PercussionTest tests/PercussionTest.cpp)
+target_include_directories (PercussionTest PRIVATE Source)
+target_compile_features (PercussionTest PRIVATE cxx_std_17)
 
 # A minimal VST3 host that loads the built plugin and plays it (tests the binary as a DAW would load it).
 include (FetchContent)
