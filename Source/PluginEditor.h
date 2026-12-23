@@ -493,7 +493,7 @@ private:
     yup::Component* lastTouched = nullptr; // a finger's last one (its menu offers the balloon)
     const char* hoveredHelp = nullptr;     // its text's name in HelpTexts.h
     yup::uint32 hoverSince = 0, hoverWait = 0, helpSeenAt = 0;
-    bool helpMuted = false, touchPointer = false, noticeShown = false;
+    bool helpMuted = false, pressUnderWay = false, noticeShown = false;
     yup::uint32 touchHelpUntil = 0;        // the balloon a finger asked for stays until then
     yup::String noticeText;
     yup::uint32 noticeUntil = 0;

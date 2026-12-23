@@ -1807,7 +1807,10 @@ bool LowreyAudioProcessorEditor::isInMenu (yup::Component& root, yup::Point<floa
 bool LowreyAudioProcessorEditor::MenuClickGuard::mouseEventFiltered (InputEventType type, yup::Component& root, const yup::MouseEvent& e)
 {
     using T = InputEventType;
-    owner.touchPointer = e.isTouch();
+    // The events that pass here never say they come from a finger, but only a finger enters a control with its press
+    // already under way (see hoverChanged): the mouse enters first and presses later.
+    if (type == T::mouseDown) owner.pressUnderWay = true;
+    else if (type == T::mouseUp || type == T::mouseMove) owner.pressUnderWay = false;
     if (type == T::mouseDown)
     {
         owner.ownPressAt = yup::Time::getMillisecondCounterHiRes();
@@ -3963,8 +3966,8 @@ void LowreyAudioProcessorEditor::hoverChanged (yup::Component* c, const char* he
         hoveredHelp = helpId;
         hoverSince = now;
         hoverWait = helpSeenAt != 0 && now - helpSeenAt < kNextHelpWithinMs ? kNextHelpWaitMs : kHelpWaitMs;
-        helpMuted = touchPointer;
-        lastTouched = touchPointer ? c : nullptr;
+        helpMuted = pressUnderWay;   // a finger: its menu offers the balloon instead
+        lastTouched = pressUnderWay ? c : nullptr;
     }
     else if (hovered == c)
     {

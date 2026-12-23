@@ -22,7 +22,7 @@ inline constexpr HelpText kHelpTexts[] = {
     { "sw_cello16",    "Cello 16'",     "Low bowed string, an octave below the keys." },
     { "sw_solo8",      "Solo 8'",       "Makes the Swell's 8' tabs louder (+5 dB). No sound of its own." },
     { "sw_flute8",     "Flute 8'",      "The basic organ flute, at the pitch of the keys." },
-    { "sw_string8",    "String 8'",     "Bright string, with a little of its octave." },
+    { "sw_string8",    "String 8'",     "Bright string, with its octave mixed in." },
     { "sw_clarinet8",  "Clarinet 8'",   "Woody reed, at the pitch of the keys." },
     { "sw_trumpet8",   "Trumpet 8'",    "Bright brass." },
     { "sw_sax8",       "Saxophone 8'",  "Warm, full reed." },
@@ -57,7 +57,7 @@ inline constexpr HelpText kHelpTexts[] = {
       "note at a time. It switches on the long sustain while it is down." },
     { kParamMarimbaRepeat, "Marimba Repeat",
       "The notes you hold on the Swell repeat like marimba mallets. The note names are in two groups that take turns, so a chord "
-      "splits between two hands. Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC. From the Lowrey GAK25H." },
+      "usually splits between two hands. Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC. From the Lowrey GAK25H." },
     { kParamPercussion, "Percussion: Off / Short / Long",
       "Each key you strike on the Swell rings and dies away, over a soft bass that stays. Halfway down is Short, all the way down "
       "is Long. Click to go one step down, or drag the tab. From the Lowrey GAK25H." },
@@ -71,7 +71,7 @@ inline constexpr HelpText kHelpTexts[] = {
     { "gr_solo8",        "Solo 8'",         "Makes the Great's 8' tabs louder, 4 dB above Accomp Med. No sound of its own." },
     { "gr_melodia8",     "Melodia 8'",      "Soft, round flute, at the pitch of the keys." },
     { "gr_diapason8",    "Diapason 8'",     "Full, solid church organ tone." },
-    { "gr_viola8",       "Viola 8'",        "Bright string, with a little of its octave." },
+    { "gr_viola8",       "Viola 8'",        "Bright string, with its octave mixed in." },
     { "gr_clarinet8",    "Clarinet 8'",     "Woody reed, at the pitch of the keys." },
     { "gr_cornet8",      "Cornet 8'",       "Bright, light brass." },
     { "gr_trombone8",    "Trombone 8'",     "Broad, dark brass." },
