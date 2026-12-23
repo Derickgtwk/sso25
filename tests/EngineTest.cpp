@@ -1155,6 +1155,25 @@ int main (int argc, char** argv)
         CHECK (std::fabs (20 * std::log10 (strSolo / str) - 8.0) < 1.0, "Solo 8' raises String 8' by 8 dB");
         const double greatSolo = rmsOf (renderTabs ({ 6, kVoiceGreatBase }, A4, 0.5, 0.5), 0.1, 0.5);
         CHECK (std::fabs (greatSolo - str) < 0.02 * str, "Great Solo 8' does not touch the Swell");
+        // Accomp 8' (2026-12-23): the level of the Great's 8' voices, no sound of its own; Solo 8' overrides it
+        {
+            auto great = [&] (std::initializer_list<int> voices, bool soft, int division)
+            {
+                Engine e; e.prepare (SR); Settings st; st.accompSoft = soft;
+                for (int v : voices) st.voice[v] = 1.0f;
+                e.setSettings (st);
+                std::vector<float> settle (4800); e.render (settle.data(), (int) settle.size());
+                std::vector<Ev> ev { { 0.0, division, 24, true } };
+                return rmsOf (renderScore (e, ev, 0.6), 0.2, 0.6);
+            };
+            const int melodia = kVoiceGreatBase + 1, flute4 = kVoiceGreatBase + 11, solo8 = kVoiceGreatBase;
+            const double step = 20 * std::log10 (great ({ melodia }, true, 1) / great ({ melodia }, false, 1));
+            CHECK (std::fabs (step + 4.0) < 0.1, "Accomp Soft: Melodia 8' %.2f dB against Med.", step);
+            CHECK (great ({}, true, 1) < 1.0e-4 && great ({}, false, 1) < 1.0e-4, "Accomp alone makes no sound");
+            CHECK (std::fabs (20 * std::log10 (great ({ melodia, solo8 }, true, 1) / great ({ melodia, solo8 }, false, 1))) < 0.05, "Solo 8' down: Accomp does nothing");
+            CHECK (great ({ flute4 }, true, 1) == great ({ flute4 }, false, 1), "Accomp leaves the Great's 4' alone");
+            CHECK (great ({ 5 }, true, 0) == great ({ 5 }, false, 0), "Accomp leaves the Swell alone");
+        }
 
         const double tcAlone = rmsOf (renderTabs ({ kVoiceToneColor }, A4, 0.5, 0.5), 0.1, 0.5);
         const double quint = rmsOf (renderTabs ({ kVoiceQuint }, A4, 0.5, 0.5), 0.1, 0.5);

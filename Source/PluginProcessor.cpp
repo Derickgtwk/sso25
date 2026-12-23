@@ -94,7 +94,7 @@ void LowreyAudioProcessor::addParameters()
     for (auto& t : kEffectTabs) add (tab (t, "Effect "), "Special Effects");
     for (auto& t : kGreatTabs)
     {
-        if (isAccompTab (t.id)) add (choice (t.id, "Great Accomp 8'", { "Off", "Soft", "Med." }, 0), "Great");
+        if (isOldAccomp (t.id)) add (choice (t.id, "Great Accomp 8'", { "Off", "Soft", "Med." }, 0), "Great");
         else                    add (tab (t, "Great "), "Great");
     }
     for (int i = 0; i < kNumRockerTabs; ++i)
@@ -279,6 +279,8 @@ void LowreyAudioProcessor::addParameters()
     // Percussion (owner, 2026-12-23), after every other parameter
     add (choice (kParamPercussion, "Percussion", { "Off", "Short", "Long" }, 0), "Special Effects");
     add (choice (kParamPlainRepeat, "Percussion Repeat", { "Off", "On" }, 0), "Special Effects");
+    // Accomp 8' as on the organ (owner, 2026-12-23): the level of the Great's 8' voices
+    add (choice (kParamAccompLevel, "Great Accomp Level", { "Soft", "Med." }, 1), "Great");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -375,7 +377,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.synthMode = P (kParamSynthMode);   ap.synthManual = P (kParamSynthManual);   ap.synthCancel = P (kParamSynthCancel);
     ap.ensembleManual = P (kParamEnsembleManual);
     ap.ensTibia = P (kParamEnsTibia); ap.ensReed = P (kParamEnsReed);
-    ap.percussion = P (kParamPercussion); ap.plainRepeat = P (kParamPlainRepeat);
+    ap.percussion = P (kParamPercussion); ap.plainRepeat = P (kParamPlainRepeat); ap.accompLevel = P (kParamAccompLevel);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -455,8 +457,9 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 void LowreyAudioProcessor::buildSettings (Settings& s) const
 {
     for (int v = 0; v < kNumVoices; ++v) s.voice[v] = on (ap.voice[v]) ? 1.0f : 0.0f;
-    const int accomp = (int) std::lround (val (ap.voice[kVoiceAccomp])); // Off / Soft / Med.
+    const int accomp = (int) std::lround (val (ap.voice[kVoiceAccomp])); // the old voice: Off / Soft / Med.
     s.voice[kVoiceAccomp] = accomp == 0 ? 0.0f : (accomp == 1 ? 0.6f : 1.0f);
+    s.accompSoft = ap.accompLevel != nullptr && ! on (ap.accompLevel);
 
     s.sustOn = on (ap.sustOn);         s.sustLong = on (ap.sustLong);      s.attackSlow = on (ap.attackSlow);
     s.vibOn = on (ap.vibOn);           s.vibHeavy = on (ap.vibHeavy);      s.vibFast = on (ap.vibFast);
@@ -912,7 +915,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         a.add (kParamEnsemble);
         a.add (kParamEnsembleManual);
         a.add (kParamEnsTibia); a.add (kParamEnsReed);
-        a.add (kParamPercussion); a.add (kParamPlainRepeat);
+        a.add (kParamPercussion); a.add (kParamPlainRepeat); a.add (kParamAccompLevel);
         for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower, kParamStringsModel }) a.add (id);
         for (auto* id : kParamH25StringIds) a.add (id);
         for (auto* id : kParamChoirIds) a.add (id);

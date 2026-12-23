@@ -80,7 +80,7 @@ inline constexpr int kRepeatNoteDefault = 4;   // 1/16, as in "Baba O'Riley"
 
 // Percussion (owner, 2026-12-23): not on the Festival; the Lowrey GAK25H's (service manual Dwg. 5, see
 // dsp/Percussion.h), a group of its own after the effect voices: Off / Short / Long is one tab with two
-// levels of descent, like Accomp 8', then its repeat. No choice of family (the GAK has a tab for it; owner:
+// levels of descent, then its repeat. No choice of family (the GAK has a tab for it; owner:
 // not here). Percuss. Repeat strikes every note together, with the Percussion on or off, at the REPEAT SPEED
 // lever's speed (and SYNC), like the Marimba Repeat, whose two groups take turns. One repeat at a time on the
 // panel; with both on (automation, MIDI) the plain one plays. Parameters after every other one.
@@ -159,7 +159,9 @@ inline constexpr const char* kParamStringBass     = "str_bass";
 inline constexpr const char* kParamStringTreble   = "str_treble";
 
 // ---------------------------------------------------------------- Great (lower manual), 14 tabs
-// The first one, Accomp 8', is a three-state choice (Off / Soft / Med.); the rest are on/off.
+// The first one is not on the panel any more: until 2026-12-23 Accomp 8' was a voice of its own (Off / Soft /
+// Med.), made by ear. It stays as a parameter, so projects and presets that used it sound as they did; the
+// panel's tab is kAccompTab below.
 inline constexpr TabDef kGreatTabs[] = {
     { "gr_accomp8",      "Accomp",       "8'", "Soft", "Med.", C::Black, "" },
     { "gr_solo8",        "Solo",         "8'", "", "", C::Black, "" },
@@ -399,6 +401,14 @@ inline constexpr ComboRocker kComboStereoReed = { { kParamStereoReed, "Reeds", "
 
 inline constexpr int kNumSwellTabs  = (int) (sizeof (kSwellTabs)  / sizeof (TabDef));
 inline constexpr int kNumEffectTabs = (int) (sizeof (kEffectTabs) / sizeof (TabDef));
+
+// Accomp 8' (owner, 2026-12-23, from the drawings): not a voice but the level of the Great's 8' voices. On the
+// Lincolnwood / Festival (Dwg. 5B) the tab loads every 8' group of the lower manual to ground, 47K up (SOFT)
+// or 150K down (MED.), and Solo 8' takes the load off. Heritage, DSA and T2 print SOFT / FULL; the GAK25H has
+// two tabs, Med and Full. Med. is the level the voices always had, so it is the default. After every other parameter.
+inline constexpr const char* kParamAccompLevel = "gr_accomp_level";   // Soft / Med.
+inline constexpr TabDef kAccompTab = { kParamAccompLevel, "Accomp", "8'", "Soft", "Med.", C::Black, "" };
+
 inline constexpr int kNumGreatTabs  = (int) (sizeof (kGreatTabs)  / sizeof (TabDef));
 inline constexpr int kNumRockerTabs = (int) (sizeof (kRockerTabs) / sizeof (TabDef));
 inline constexpr int kNumLeslieTabs = (int) (sizeof (kLeslieTabs) / sizeof (TabDef));
@@ -424,10 +434,10 @@ constexpr bool sameId (const char* a, const char* b) noexcept
     return *a == *b;
 }
 
-// Accomp 8': Off / Soft / Med.
-constexpr bool isAccompTab (const char* id) noexcept { return sameId (id, "gr_accomp8"); }
-// stop tabs with two levels of descent (Off / half way / all the way): Accomp 8'
-constexpr bool isLevelTab (const char* id) noexcept { return isAccompTab (id) || sameId (id, kParamPercussion); }
+// the old Accomp 8' voice: Off / Soft / Med., only a parameter now
+constexpr bool isOldAccomp (const char* id) noexcept { return sameId (id, "gr_accomp8"); }
+// stop tabs with two levels of descent (Off / half way / all the way): the Percussion
+constexpr bool isLevelTab (const char* id) noexcept { return sameId (id, kParamPercussion); }
 
 // The Pedal Volume tabs: the level each one sets (0 Soft, 1 Med., 2 Full), or -1 for any other tab.
 constexpr int pedalLevelOfTab (const char* id) noexcept
@@ -471,7 +481,7 @@ static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kVoiceKin
                "Accomp 8', then Nazard 2 2/3' and Kinura 8', are the last voices");
 static_assert (sameId (voiceTabId (kVoiceNazard), kParamNazard), "kVoiceNazard");
 static_assert (sameId (voiceTabId (kVoiceKinura), kParamKinura), "kVoiceKinura");
-static_assert (isAccompTab (voiceTabId (kVoiceAccomp)), "Accomp 8' is the first Great tab");
+static_assert (isOldAccomp (voiceTabId (kVoiceAccomp)), "the old Accomp 8' is the first Great parameter");
 static_assert (sameId (voiceTabId (kVoiceQuint), "sw_quint513"), "kVoiceQuint");
 static_assert (sameId (voiceTabId (kVoiceToneColor), "sw_tonecolor"), "kVoiceToneColor");
 static_assert (sameId (voiceTabId (kVoiceChimes), "fx_chimes"), "kVoiceChimes");

@@ -16,7 +16,7 @@ class TabButton : public yup::Component
 public:
     TabButton (const lowrey::TabDef& d, bool isRocker, bool isEffect, bool isGreat);
 
-    std::function<int()> getState;         // 0 = up / off, 1 = down / on, 2 = second "on" state (Accomp Med.)
+    std::function<int()> getState;         // 0 = up / off, 1 = down / on, 2 = second "on" state (Percussion Long)
     std::function<void()> onPress;
     std::function<void (bool)> setOn;      // plain two-state tabs only: lets a sweep set them
     std::function<void (const yup::MouseEvent&)> onDrag;
@@ -63,7 +63,7 @@ public:
     yup::String hint;                      // help text
 
     // Touch screens (the browser version on phones and tablets): a finger acts when it lifts, or
-    // when it slides on (a sweep, the Accomp 8' drag), not when it lands, so that a finger which
+    // when it slides on (a sweep, the Percussion's drag), not when it lands, so that a finger which
     // lands on a tab to start a pinch or a hold for the menu leaves the tab alone. The editor
     // counts those gestures here; a finger that saw one go by since it landed does nothing.
     static inline int touchGestures = 0;

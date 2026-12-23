@@ -297,7 +297,7 @@ open with the new one.
   Trombone, French Horn, Flute 4' and String 4' follow it (some tabs only switch certain key groups,
   like Trombone 8': groups 1–5 with the 8' at 850 and the 4' at 600, groups 6–7 only with the 8' at
   1200), and so do Clarinet (8' at 1200), English Horn and Vox Humana. Those two have the same row in
-  the chart (4' and 8' at 1700), so they sound the same. The Great's Accomp and all gains are still
+  the chart (4' and 8' at 1700), so they sound the same. All gains are still
   by ear. Editable table: "Lowrey Tab Voicing".
 - "Vib S-H" on the effect tabs was read as vibrato Slow + Heavy. When the panel's sustain and an
   effect's sustain are on together, the longer one wins.
@@ -309,9 +309,14 @@ open with the new one.
   Great keys C1..C4 form the chord; each held Swell key between C3 and C6 gets the chord notes that
   lie 3 to 11 semitones below it (points F2..A5), through the 8'-4'-2' system. The same note and the
   two just below the melody are left out. Soft 330 V, Full 430 V. (Manual's note names.)
-- Accomp 8' (Soft/Med.) became a three-state tab: Off, Soft, Med. Since Dec. 2026 it goes down in
-  two steps like the other tabs (half way Soft, all the way Med.); a click moves one step, dragging
-  down/up snaps to the nearest step.
+- Accomp 8' is the level of the Great's 8' voices (`gr_accomp_level`, Soft / Med., default Med.), not a voice.
+  On the Lincolnwood / Festival (Dwg. 5B) it loads each 8' group of the lower manual to ground, with 47K up
+  (SOFT) or 150K down (MED.); Solo 8' takes the load off, so with it down Accomp does nothing. It has no row in
+  the voice chart. The Heritage (Dwg. 5C), DSA (Dwg. 5) and T2 (Dwg. 4B) print SOFT / FULL; the GAK25H has two
+  tabs, Med and Full; the T1 has none. Med. is the level the voices always had here; Soft is 4 dB below, an
+  estimate: the resistors allow up to 5.9 dB, and the source impedance is not printed. Until Dec. 23, 2026 it
+  was a voice made by ear, with Off / Soft / Med.: that parameter (`gr_accomp8`) stays, off the panel, so older
+  projects and presets sound as they did, until the tab is clicked.
 - Pedal Soft/Med./Full is a three-position selector.
 - The Festival has no registration memories: neither the manual nor the photos show any preset
   piston. The PRESETS block is an addition of the plugin and follows the model of most plugins:
@@ -423,7 +428,7 @@ open with the new one.
     harpsichord, vibraharp, guitar and "music box" voices together (Mal Evans and Neil Aspinall
     speak of a sound "like a celeste"). Owner's registration (2026-12-06): of the effects only
     Harpsichord and Music Box, plus Piccolo 2' and fast, light vibrato; on the lower manual Viola 8',
-    Trombone 8', English Horn 8' and Accomp on Med. A soft Bourdon 16' on the pedals is my choice;
+    Trombone 8', English Horn 8' and Accomp on Med. (the default). A soft Bourdon 16' on the pedals is my choice;
     the Leslie is off (External), owner's request.
   - The last 11 (submenu "Harry Stoneham", owner's request, 2026-12-10) are presets a friend of the
     owner made in SSO-25, in the style of the English organist Harry Stoneham, and saved as .fxp:

@@ -133,6 +133,7 @@ struct Settings
     bool strikeSynced = false;          // the DAW places its clock: a key strikes at once but does not move it
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
     bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of the stock half step (both only roughly: kGlideCents)
+    bool accompSoft = false;            // Accomp 8' up: the Great's 8' voices softer (Solo 8' takes it off)
     bool gakKeying = false;             // upper manual keyed as on the GAK25H (diode keying) instead of the Festival's
     // the Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place: see SynthSymphonizer.h)
     SynthSymphonizer::Params synth;
@@ -298,6 +299,7 @@ public:
         for (auto& a : pointAmp) a = 0.0f;
         supplyV = bussV = 1.0f; barV[0] = barV[1] = 1.0f; attackGrid = 0.0f;
         for (auto& v : voiceLevel) v = 0.0f;
+        accompGain = settings.accompSoft ? kAccompSoft : 1.0f;
         for (auto& c : chassis) c.reset();
         for (auto& row : coilA) for (auto& f : row) f.reset();
         for (auto& row : coilB) for (auto& f : row) f.reset();
@@ -720,6 +722,9 @@ public:
             float familyGain[kNumFamilies];
             for (int f = 0; f < kNumFamilies; ++f)
                 familyGain[f] = 1.0f + (kSoloBoost - 1.0f) * voiceLevel[kFamilySolo[f]];
+            // Accomp 8' loads the Great's 8' groups; Solo 8' lifts the load, so with it down Accomp does nothing
+            accompGain += ((settings.accompSoft ? kAccompSoft : 1.0f) - accompGain) * cSmooth;
+            familyGain[FamGr8] = accompGain + (kSoloBoost - accompGain) * voiceLevel[kFamilySolo[FamGr8]];
 
             for (int v = 0; v < kNumVoices; ++v)
             {
@@ -1921,6 +1926,10 @@ private:
     float gakH = 0.0f, gakDiv[8] {};   // its dt / C and backward Euler divisors (prepare)
     float supplyV = 1.0f, bussV = 1.0f, barV[2] { 1.0f, 1.0f }, attackGrid = 0.0f;
     float voiceLevel[kNumVoices] {};
+    // Accomp 8' up, against Med.: 47K instead of 150K across each group's other loads (100K into the voicing
+    // collector's 22K). The groups' source impedance is not printed: 0 to -5.9 dB; -4 dB is for 100K (estimate).
+    static constexpr float kAccompSoft = 0.63f;
+    float accompGain = 1.0f;
     Proj projUD[kNumFootages], projUS[kNumFootages], projLD[kNumFootages];
     bool firingDirty = true;
 

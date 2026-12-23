@@ -310,8 +310,7 @@ projects and MIDI Program Change still pick the same sounds):
   SPEED, each with its name and the ends of its travel printed on the metal.
 - The maker's name and emblem on the Great's title line.
 - **The words on a tab stand where the tab does**: at the top what it does when up, at the bottom what it
-  does all the way down. Accomp 8' now reads Off / Soft / Med., and Swell Cancel and the two pedal voices
-  read Off / On. What they do is unchanged.
+  does all the way down. Swell Cancel and the two pedal voices, which had no words, read Off / On.
 - **Larger lettering on every tab and rocker**, easier to read when the window is small: bigger
   names, footages and effect keying, footages printed as on the console (5⅓', 2⅔'), and the rocker
   words that are not engaged less faded.
@@ -321,6 +320,10 @@ projects and MIDI Program Change still pick the same sounds):
 
 ## Sound
 
+- **Accomp 8' works as on the organ**: it is not a voice but the level of the Great's 8' voices, up **Soft**,
+  down **Med.**, and Solo 8' is the loudest, over both. It used to add a sound of its own that the organ does not
+  have. Older projects and presets sound as they did: the old voice stays in them until you click the tab. Ten
+  factory presets that used it now use the real tab.
 - **The firing system of the upper 8'-4'-2' tabs follows the organ's keying drawing more closely**:
   every key has its own 10K feed and sustain capacitor (.33 MFD, .22 on the top 8 keys), and Swell to
   Great and AOC charge the keys through their own resistors. Notes with sustain take a little longer

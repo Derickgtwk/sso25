@@ -174,7 +174,9 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 
 ### Tabs, rockers and the plate
 
-- **Tabs** tip down when on. The Great's Accomp 8' tab drops in two steps: half way is Soft, all the way Medium.
+- **Tabs** tip down when on. The words on a tab stand where it does: at the top
+  what it does when up, at the bottom when down. The Great's Accomp 8' has no sound of its own: it sets the level of
+  the Great's 8' voices, up Soft, down Medium. The Percussion drops in two steps, Short and Long.
 - **Rockers** have two or three positions: click the top, middle or bottom. The three-position
   ones are Vibrato (Off / Light / Heavy), AOC (Off / Soft / Full), Swell to Great (Off / Soft /
   Full), Pedal Sustain (Off / Medium / Long), Pedal volume (Soft / Medium / Full) and LESLIE TREM.

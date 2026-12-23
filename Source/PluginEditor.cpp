@@ -201,7 +201,7 @@ bool TabButton::commitTouchPress()
 void TabButton::mouseDrag (const yup::MouseEvent& e)
 {
     if (menuClick) return;
-    // a finger that slides on is a sweep (or the Accomp 8' drag): the press comes first, as with the mouse
+    // a finger that slides on is a sweep (or the Percussion's drag): the press comes first, as with the mouse
     if (touchPending && (e.getPosition().distanceTo (touchPressAt) < 6.0f || ! commitTouchPress())) return;
     if (onDrag) onDrag (e);
 }
@@ -215,8 +215,8 @@ void TabButton::mouseUp (const yup::MouseEvent&)
 
 // Resting positions. Stop tablets: -1 level (off); 2 on: tipped down, the lower end swings in
 // while the top stays put; 0 upper end in, 1 lower end in (two-word tabs, which rock about the
-// middle). Rockers: 0 upper end in, 1 lower end in. Accomp 8' tips down from its top hinge like
-// the other stop tabs, in two steps: 3 half way (Soft), 4 all the way (Med.).
+// middle). Rockers: 0 upper end in, 1 lower end in. The Percussion tips down from its top hinge like
+// the other stop tabs, in two steps: 3 half way (Short), 4 all the way (Long).
 int TabButton::modeForState (int state) const
 {
     if (rocker && threeWay) return yup::jlimit (0, 2, state);
@@ -245,8 +245,8 @@ TabButton::Pose TabButton::poseFor (int mode) const
         // the Sustain / Attack tabs stood off their rail), narrower and in shade
         case 0:  p.insetTop = w * 0.10f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
-        case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Accomp Soft: half way down
-        case 4:  p = poseFor (2); p.label = 2; break;                           // Accomp Med.: all the way down
+        case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Short: half way down
+        case 4:  p = poseFor (2); p.label = 2; break;                           // Long: all the way down
         default: break;
     }
     return p;
@@ -2995,8 +2995,8 @@ void LowreyAudioProcessorEditor::buildTabs()
         if (isLevelTab (d.id))
         {
             t->getState = [this, id] { return (int) std::lround (proc.getPlain (id)); };
-            // Two levels of descent (owner, 2026-12-09): half way down Soft, all the way down Med.,
-            // up Off. A click steps one level down and from Med. back up to Off; dragging the
+            // Two levels of descent (owner, 2026-12-09): half way down Short, all the way down Long,
+            // up Off. A click steps one level down and from Long back up to Off; dragging the
             // tablet down or up moves it level by level and it settles on the nearest one.
             auto from = std::make_shared<int> (-1);
             t->onPress  = [this, id, from]
@@ -3016,12 +3016,8 @@ void LowreyAudioProcessorEditor::buildTabs()
                 if ((int) std::lround (proc.getPlain (id)) != to) proc.setPlain (id, (float) to);
             };
             t->onRelease = [from] { *from = -1; };
-            if (id == kParamPercussion)
-                t->hint = "Percussion (as on the Lowrey GAK25H, not on the Festival): every key struck makes the Swell ring and die away, "
-                          "over a soft bass that stays. Two levels down: half way Short, all the way Long, up Off. Click to go one level down or drag the tab.";
-            else
-                t->hint = "Accomp 8': two levels down. Half way Soft, all the way Med., up Off. "
-                          "Click to go one level down (from Med. back to Off) or drag the tab down or up.";
+            t->hint = "Percussion (as on the Lowrey GAK25H, not on the Festival): every key struck makes the Swell ring and die away, "
+                      "over a soft bass that stays. Two levels down: half way Short, all the way Long, up Off. Click to go one level down or drag the tab.";
         }
         else if (pedalLevel >= 0)
         {
@@ -3125,6 +3121,18 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = "Multi-Channel Chorus (as on the Lowrey GAK25H, not on the Festival): two lamp-driven phasers on the "
                           "manuals, swinging at random against each other, as from the GAK's two speakers. Stronger with the "
                           "Leslie on Fast.";
+            else if (id == kParamAccompLevel)
+            {
+                t->hint = "Accomp 8': how loud the Great's 8' voices are. Up Soft, down Med.; Solo 8' is the loudest and overrides it. "
+                          "It has no sound of its own, as on the organ.";
+                // a project or preset with the old Accomp 8' voice: the tab takes over from it when it is moved
+                t->onPress = [this, id]
+                {
+                    if (proc.getPlain (kGreatTabs[0].id) > 0.5f) proc.setPlain (kGreatTabs[0].id, 0.0f);
+                    proc.setPlain (id, proc.getPlain (id) > 0.5f ? 0.0f : 1.0f);
+                };
+                t->setOn = nullptr;   // a sweep over the Great's voices passes it by
+            }
             else if (id == kParamPlainRepeat || id == kParamMarimbaRepeat)
             {
                 const bool plain = id == kParamPlainRepeat;
@@ -3225,7 +3233,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     // Percussion and its repeat (additions, 2026-12-23), a group of their own
     effects.groups.push_back (comboGroup ("PERCUSSION", { add (kPercussionTab, false, true, false), add (kPlainRepeatTab, false, true, false) }));
     great.silk = "GREAT";
-    great.groups = { group ("8'", kGreatTabs, 0, 11, false, false, true), group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true) };
+    great.groups = { group ("8'", &kAccompTab, 0, 1, false, false, true), group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true) };
+    for (int i = 1; i < 11; ++i) great.groups[0].tabs.push_back (add (kGreatTabs[i], false, false, true));
     vibGlide.silk = "VIBRATO - GLIDE";
     // three-position rockers (owner, 2026-12-19): Vibrato Off/Light/Heavy, AOC Off/Soft/Full,
     // Swell to Great Off/Soft/Full, Pedal Sust. Off/Med./Long, Pedal volume Soft/Med./Full
@@ -4007,15 +4016,11 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
                                      + (isOn (kParamStringChorus) ? " Ensemble" : ""));
     }
     if (which == 2)
+    {
+        if (! isOn (kParamAccompLevel)) on.add ("Accomp Soft");
         for (auto& t : kGreatTabs)
-        {
-            if (isAccompTab (t.id))
-            {
-                const int a = (int) std::lround (proc.getPlain (t.id));
-                if (a > 0) on.add (tabName (t) + " " + (a == 1 ? t.up : t.dn));
-            }
-            else if (isOn (t.id)) on.add (tabName (t));
-        }
+            if (isOn (t.id)) on.add (isOldAccomp (t.id) ? yup::String ("Accomp 8' (old voice)") : tabName (t));
+    }
     if (which == 3)
     {
         auto shortName = [] (const yup::String& n)
