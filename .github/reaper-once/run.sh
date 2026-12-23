@@ -52,7 +52,12 @@ while (( SECONDS - start < limit )); do
       windows) powershell -NoProfile -Command "\$s=New-Object -ComObject WScript.Shell; [void]\$s.AppActivate('REAPER'); \$s.SendKeys('{ENTER}')" ;;
       macos) # REAPER asks for an administrator's password at its first start: that is declined; Enter for the rest
         osascript -e 'tell application "System Events" to if exists process "SecurityAgent" then click button "Cancel" of window 1 of process "SecurityAgent"' 2>&1 | head -1
-        if pgrep -x SecurityAgent > /dev/null && (( t < 36 )); then osascript -e 'tell application "System Events" to key code 53' 2>&1 | head -1; else osascript -e 'tell application "System Events" to key code 36' 2>&1 | head -1; fi
+        if (( t < 24 )); then pgrep -x SecurityAgent > /dev/null && osascript -e 'tell application "System Events" to key code 53' 2>&1 | head -1
+        else  # its own questions (scan the system's plug-in folders? yes) wait behind the Finder: bring REAPER to the front, press Yes, then Enter
+          osascript -e 'tell application "System Events" to set frontmost of process "REAPER" to true' 2>&1 | head -1; sleep 0.5
+          osascript -e 'tell application "System Events" to tell process "REAPER" to click button "Yes" of window 1' 2>&1 | head -1
+          osascript -e 'tell application "System Events" to key code 36' 2>&1 | head -1
+        fi
         osascript -e 'tell application "System Events" to get name of every window of (every process whose visible is true)' 2>&1 | head -1 ;;
     esac; shot "$out/asked_$t.png"
   fi
