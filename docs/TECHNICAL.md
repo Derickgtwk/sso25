@@ -266,10 +266,12 @@ open with the new one.
   - Drive is gain at the grid of the manuals' pre-amps (V72A/V77A, ½ 12AX7 each, 100K plate, no
     local feedback: Festival p. 318, type in the Heritage Dwg. 7A, V53A/V59A). They are the only
     stages between the generator and the amplifier that can saturate: the V68 switching pre-amp has
-    680K from plate to grid against 470K at the input (gain ~1.4, linear). The organ has one per
-    manual; the plugin runs a single one on the sum of the manuals (owner: not one per manual, to
-    keep it light), after the volume switches (in the organ they come before). The pedals do not go
-    through it (they enter the switching pre-amp), but rise with the Drive to keep the balance.
+    680K from plate to grid against 470K at the input (gain ~1.4, linear). One per manual, before the
+    volume switches, as in the organ (since 2026-12-23; before, a single one on the sum of the
+    manuals, after the switches): at high Drive a chord on one manual no longer dirties or squashes
+    the other (chord + solo, 888, intermodulation: -23 to -31 dB at +12 dB, -17 to -33 dB at +24),
+    and a volume switch at Soft lowers the sound without cleaning it. With both amplifiers in use,
+    each has its own pair. The pedals do not go through them (they enter the switching pre-amp), but rise with the Drive to keep the balance.
     Curve: tanh with a small offset (the grid current side harder: a little 2nd harmonic) and the
     coupling capacitor;
   - both nonlinear parts can run oversampled (default Off; 4x at 44.1/48 kHz = 2x at 88.2/96 kHz,

@@ -870,14 +870,16 @@ public:
                 continue;
             }
 
-            // the manuals' pre-amp (one stage on their sum; on the organ, one per manual before the
-            // volume tabs), with Drive at its grid; the pedal joins after it
+            // the manuals' pre-amps (V72A, V77), one per manual, with Drive at their grids; then the
+            // volume tabs and the chorus; the pedal joins after them
             float x, xR = 0.0f, extraR = 0.0f;
             float extra = pedalOut;
             if (! mainRun && ampDefault)
             {
                 // one amplifier, as before the stereo rockers (everything on the Leslie amplifier)
-                x = upperOut * swellGain + lowerOut * greatGain;
+                float u = upperOut, l = lowerOut;
+                tube.manuals (u, l);
+                x = u * swellGain + l * greatGain;
                 if (chorusActive) x = chorus.process (x, 0);   // Multi-Channel Chorus: on the manuals only
                 // the brass comes in with the pedal, at the main mixing pre-amps (GAK25H Schematic 11)
                 // the strings likewise (the Freeman's output goes into an amplifier's input, not the manuals')
@@ -886,8 +888,9 @@ public:
             }
             else
             {
-                // the two amplifiers: each source's share for the Leslie (x) and the Main (xR)
-                const float S = upperOut * swellGain, G = lowerOut * greatGain;
+                // the two amplifiers: each source's share for the Leslie (x) and the Main (xR), each
+                // with a pair of pre-amps of its own (a family sent to one amplifier only goes
+                // through that one's)
                 for (int i = 0; i < 4; ++i)
                 {
                     gainL[i] += (targetL[i] - gainL[i]) * cWidth;
@@ -900,19 +903,25 @@ public:
                 mirrorMix += (mirrorTarget - mirrorMix) * cWidth;
                 if (std::fabs (mirrorTarget - mirrorMix) < 1.0e-5f) mirrorMix = mirrorTarget;
                 ampDefault = ! mainRun && mainMix == 0.0f && mirrorMix == mirrorTarget && gainsAtDefault();
-                float a, b;
+                float uL, lL, uM, lM;
                 if (gainL[0] == gainL[1] && gainM[0] == gainM[1] && gainL[2] == gainL[3] && gainM[2] == gainM[3])
                 {
-                    a = gainL[0] * S + gainL[2] * G;   // by manual (the Lincolnwood's rockers)
-                    b = gainM[0] * S + gainM[2] * G;
+                    uL = gainL[0] * upperOut; lL = gainL[2] * lowerOut;   // by manual (the Lincolnwood's rockers)
+                    uM = gainM[0] * upperOut; lM = gainM[2] * lowerOut;
                 }
                 else
                 {
                     // by family too (the GAK's): the flutes (Tibia) and the rest (Reed/String/Diapason)
-                    const float SF = upperFlute * swellGain, GF = lowerFlute * greatGain;
-                    const float SR = S - SF, GR = G - GF;
-                    a = gainL[0] * SF + gainL[1] * SR + gainL[2] * GF + gainL[3] * GR;
-                    b = gainM[0] * SF + gainM[1] * SR + gainM[2] * GF + gainM[3] * GR;
+                    const float upperRest = upperOut - upperFlute, lowerRest = lowerOut - lowerFlute;
+                    uL = gainL[0] * upperFlute + gainL[1] * upperRest; lL = gainL[2] * lowerFlute + gainL[3] * lowerRest;
+                    uM = gainM[0] * upperFlute + gainM[1] * upperRest; lM = gainM[2] * lowerFlute + gainM[3] * lowerRest;
+                }
+                tube.manuals (uL, lL);
+                float a = uL * swellGain + lL * greatGain, b = 0.0f;
+                if (mainRun)
+                {
+                    tubeR.manuals (uM, lM);
+                    b = uM * swellGain + lM * greatGain;
                 }
                 const float d = mainMix;
                 // outside the built-in Leslie, the Main side plays the Leslie's sound while it has
@@ -944,7 +953,6 @@ public:
             // 470K + 22K, and the pre-amp's 680K feedback through .02: a bass shelf, down 0.8 dB at
             // 65 Hz and 2.4 dB at 33 Hz (the pedal comes in straight through its 470K)
             x -= manualCouplingLP.lp (x) * kManualCouplingCut;
-            x = tube.manuals (x);
             x += tube.pedal (extra);
 
             expression += (expressionTarget - expression) * cSlow;
@@ -972,7 +980,6 @@ public:
             {
                 // the Main amplifier: the same chain with states of its own
                 xR -= manualCouplingR.lp (xR) * kManualCouplingCut;
-                xR = tubeR.manuals (xR);
                 xR += tubeR.pedal (extraR);
                 brillianceR.a = lastBrillianceA;
                 const float darkR = brillianceR.lp (xR);
@@ -1134,6 +1141,7 @@ private:
                 if (settings.chorusStereo)
                 {
                     tubeR = tube;   // a plain copy: the tube models are shared, nothing is allocated
+                    tubeR.resetPreamps();   // the Leslie's sound comes in after them; they start with nothing
                     manualCouplingR = manualCouplingLP; brillianceR = brillianceLP; bassR = bassLP; dcR = dcHP;
                     chorus.copyChain (0, 1);
                 }

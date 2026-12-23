@@ -2,13 +2,14 @@
 // TubeAmp: the tube distortion of the SSO-25 as its own DSP, apart from the organ (dsp/) and the
 // Leslie (leslie/). It depends on nothing else in the plugin.
 //
-// It holds the two tube stages (TubeStages.h): the manuals' pre-amp (12AX7) and the power
-// amplifier (7591 push-pull), the Drive control and the oversampling. On the
-// organ the pre-amp sits inside the console, before Brilliance and the expression shoe, and the
+// It holds the tube stages (TubeStages.h): the manuals' pre-amps (12AX7, one per manual: V72A
+// and V77 on the Festival) and the power amplifier (7591 push-pull), the Drive control and the oversampling. On the
+// organ the pre-amps sit inside the console, before Brilliance and the expression shoe, and the
 // power amp after them, so the organ calls it at three points of its signal, once per sample and
 // in this order:
-//      manuals (x)  the manuals' sum after the volume tabs: Drive gain, the pre-amp, then down
-//                   by half the Drive (in dB): the power tubes get only half of it
+//      manuals (u, l)  the upper and the lower manual, before the volume tabs: Drive gain, each
+//                   its own pre-amp, then down by half the Drive (in dB): the power tubes get
+//                   only half of it
 //      pedal (p)    the pedal, which skips the pre-amp but follows the same net gain
 //      power (x)    after Brilliance and the expression shoe: the power amp
 // So Drive pushes the pre-amp tube by its full amount and the power tubes by half, and the clean
@@ -35,7 +36,7 @@ public:
     void prepare (double sampleRate)
     {
         cSlow = tauCoef (0.030, sampleRate);
-        preamp.prepare (sampleRate, oversampling, preTube);
+        for (auto& p : preamp) p.prepare (sampleRate, oversampling, preTube);
         amp.prepare (sampleRate, oversampling, powerTube);
         reset();
     }
@@ -43,12 +44,14 @@ public:
     // stages cleared; Drive jumps to its target
     void reset()
     {
-        preamp.reset();
+        resetPreamps();
         amp.reset();
         drive = driveTarget;
         dIn = drive;
         dOut = 1.0f / std::sqrt (dIn);
     }
+
+    void resetPreamps() { for (auto& p : preamp) p.reset(); }
 
     void setDriveDb (float dB) noexcept { driveTarget = std::pow (10.0f, dB * 0.05f); }
 
@@ -57,7 +60,7 @@ public:
     void setOversampling (int factorAt48k) noexcept
     {
         oversampling = factorAt48k;
-        preamp.setOversampling (factorAt48k);
+        for (auto& p : preamp) p.setOversampling (factorAt48k);
         amp.setOversampling (factorAt48k);
     }
 
@@ -66,7 +69,7 @@ public:
     void setPreampTube (int index) noexcept
     {
         preTube = index < 0 || index >= kNumTriodes ? 0 : index;
-        preamp.setTube (preTube);
+        for (auto& p : preamp) p.setTube (preTube);
     }
     void setPowerTube (int index) noexcept
     {
@@ -103,12 +106,14 @@ public:
         if (powerTube != o.powerTube) setPowerTube (o.powerTube);
     }
 
-    inline float manuals (float x) noexcept
+    // upper and lower manual, each through its own pre-amp, in place
+    inline void manuals (float& upper, float& lower) noexcept
     {
         drive += (driveTarget - drive) * cSlow;
         dIn = drive;
         dOut = 1.0f / std::sqrt (dIn);
-        return preamp.process (x * dIn) * dOut;
+        upper = preamp[0].process (upper * dIn) * dOut;
+        lower = preamp[1].process (lower * dIn) * dOut;
     }
 
     inline float pedal (float p) const noexcept { return p * dIn * dOut; }
@@ -119,7 +124,7 @@ public:
     }
 
 private:
-    ManualPreamp preamp;
+    ManualPreamp preamp[2];   // upper, lower
     PowerAmp amp;
     int oversampling = kDefaultAmpOversampling, preTube = 0, powerTube = 0;
     float cSlow = 1.0f, drive = 1.0f, driveTarget = 1.0f, dIn = 1.0f, dOut = 1.0f;

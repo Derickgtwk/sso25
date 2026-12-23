@@ -892,6 +892,29 @@ int main (int argc, char** argv)
         }
     }
 
+    // ------------------------------------------------ one pre-amp per manual (2026-12-23)
+    {
+        // Drive at its top and the shoe nearly closed (it comes after the pre-amps, so the power amp stays
+        // linear): the two manuals together are the sum of each one alone. One pre-amp on their sum: -10 dB or so.
+        auto run = [] (bool upper, bool lower)
+        {
+            Engine e; e.prepare (SR); tube::TubeAmp t; t.setDriveDb (24.0f); t.prepare (SR);
+            Settings s; s.driveDb = 24.0f; s.voice[5] = 1.0f; s.voice[kVoiceGreatBase + 1] = 1.0f;
+            e.setSettings (s); e.setExpression (0.0f);
+            if (upper) for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
+            if (lower) for (int k : { 12, 16, 19 }) e.noteOn (Engine::kLower, k);
+            std::vector<float> o ((size_t) SR), m (256);
+            for (size_t pos = 0; pos + 256 <= o.size(); pos += 256) { e.render (m.data(), 256, t); std::copy (m.begin(), m.end(), o.begin() + (long) pos); }
+            return o;
+        };
+        const auto u = run (true, false), l = run (false, true), both = run (true, true);
+        double err = 0, ref = 0;
+        for (size_t i = (size_t) (SR * 0.5); i < both.size(); ++i) { const double d = both[i] - (double) u[i] - l[i]; err += d * d; ref += (double) both[i] * both[i]; }
+        const double db = 10 * std::log10 ((err + 1e-30) / (ref + 1e-30));
+        std::printf ("info: Drive +24, both manuals against each alone: %.1f dB\n", db);
+        CHECK (ref > 1e-6 && db < -30.0, "Pre-amps: at full Drive one manual does not distort the other (%.1f dB)", db);
+    }
+
     // ------------------------------------------------ the two amplifiers (2026-12-20): Main / Leslie rockers
     {
         // Swell: Flute 8' (a flute) + Trumpet 8' (a reed); Great: Melodia 8'. Leslie amplifier in L, Main in R.
