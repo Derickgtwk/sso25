@@ -29,6 +29,17 @@ esac
 printf '[audioconfig]\nmode=4\ndummy_blocksize=512\ndummy_srate=48000\n[REAPER]\nlinux_audio_mode=2\naudiocloseinactive=0\nerrnowarn=2047\nnewprojdo=0\nautosaveonrender=0\nrenderclosewhendone=1\nsplash=0\nwarnmaxram64=0\n[verchk]\nverchk=0\nautoupdate=0\n' > "$ini"
 export SSO_FORMATS=$formats SSO_OUT="$out"; lua=$here/run.lua
 [[ $os == windows ]] && { export SSO_OUT="$(cygpath -m "$out")"; lua=$(cygpath -w "$lua"); }
+if [[ $os == windows ]]; then   # which number is REAPER's dummy sound device here
+  cat > probe.lua <<'L'
+local _, m = reaper.GetAudioDeviceInfo ("MODE", ""); local f = io.open (os.getenv ("SSO_OUT") .. "/probe.txt", "a")
+f:write (os.getenv ("PM") .. " " .. tostring (m) .. " running " .. reaper.Audio_IsRunning() .. "\n"); f:close(); reaper.Main_OnCommand (40004, 0)
+L
+  for m in 0 1 2 3 5 6 7; do
+    sed -i "s/^mode=.*/mode=$m/" "$ini"; PM=$m "$bin" -new -nosplash "$(cygpath -w "$PWD/probe.lua")" > /dev/null 2>&1 & p=$!
+    for i in $(seq 9); do sleep 1; grep -q "^$m " "$out/probe.txt" 2>/dev/null && break; done; sleep 1; taskkill //F //IM reaper.exe > /dev/null 2>&1; sleep 1
+    grep -qi "^$m .*running 1" "$out/probe.txt" 2>/dev/null && break
+  done; cat "$out/probe.txt"; grep -n "mode" "$ini"
+fi
 "$bin" -new -nosplash "$lua" > "$out/stdout.txt" 2>&1 & pid=$!
 start=$SECONDS; limit=${LIMIT:-420}; first=0
 while (( SECONDS - start < limit )); do

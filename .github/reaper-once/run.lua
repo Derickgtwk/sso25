@@ -6,7 +6,8 @@ for f in (os.getenv ("SSO_FORMATS") or "VST3,CLAP"):gmatch ("[^,]+") do formats[
 local logf = io.open (out .. "/result.txt", "w")
 local function log (s) logf:write (string.format ("%7.1f  %s\n", reaper.time_precise() - (T0 or 0), s)); logf:flush() end
 T0 = reaper.time_precise()
-log ("REAPER " .. reaper.GetAppVersion())
+local function audio() local _, m = reaper.GetAudioDeviceInfo ("MODE", ""); return tostring (m) .. ", running " .. reaper.Audio_IsRunning() end
+log ("REAPER " .. reaper.GetAppVersion() .. ", audio " .. audio())
 
 local function mark (name) local f = io.open (out .. "/" .. name, "w"); if f then f:write ("x"); f:close() end end
 local function exists (name) local f = io.open (out .. "/" .. name, "r"); if f then f:close(); return true end return false end
@@ -66,6 +67,25 @@ local co = coroutine.create (function()
       end
       wait (1.5)
       local set = readAll (tr, fx)
+      -- one control moved with the sound device closed, read again with it closed and open
+      reaper.Audio_Quit(); wait (0.5)
+      local before = set[3]; reaper.TrackFX_SetParamNormalized (tr, fx, 3, 1 - before); wait (1.5)
+      local closed = reaper.TrackFX_GetParamNormalized (tr, fx, 3); reaper.Audio_Init(); wait (1.5)
+      log (string.format ("INFO sound device closed: control set %.0f -> %.0f, reads %.0f; opened again: %.0f (%s)", before, 1 - before, closed, reaper.TrackFX_GetParamNormalized (tr, fx, 3), audio()))
+      set = readAll (tr, fx)
+      -- the DAW's own preset list, on a copy
+      do
+        local c = reaper.TrackFX_AddByName (tr, fmt .. ":SSO-25", false, -1); wait (0.5)
+        local idx, count = reaper.TrackFX_GetPresetIndex (tr, c); local a = readAll (tr, c); local txt = ""
+        for _, want in ipairs ({ 0, 5, 0, count - 1 }) do
+          if count > want and want >= 0 then
+            reaper.TrackFX_SetPresetByIndex (tr, c, want); wait (0.8)
+            local b, m = readAll (tr, c), 0; for i, v in pairs (a) do if math.abs (b[i] - v) > 0.0005 then m = m + 1 end end
+            local _, nm = reaper.TrackFX_GetPreset (tr, c, ""); txt = txt .. string.format ("; %d '%s' moved %d", want, nm, m); a = b
+          end
+        end
+        log ("INFO preset list: " .. count .. " entries, at " .. idx .. txt); reaper.TrackFX_Delete (tr, c); wait (0.3)
+      end
       -- offline (REAPER unloads the plugin) and back
       reaper.TrackFX_SetOffline (tr, fx, true); wait (1); reaper.TrackFX_SetOffline (tr, fx, false); wait (1.5)
       compare ("offline and back", tr, fx, set)
