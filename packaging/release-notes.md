@@ -331,6 +331,7 @@ projects and MIDI Program Change still pick the same sounds):
   with every version that added a control, so a project's Bypass automation did nothing after an update. It now
   keeps the number it had in 0.8.4.9, and in the VST3 its place in the list, which Ardour's projects go by.
 - **Linked folders among your presets are read once.** A link that led back to its own folder froze the plugin when it
+- **Windows:** the log file keeps its lines whole when the program is in a folder named in Russian, Japanese or another non-Latin script.
   loaded.
 - **Linux: the plugin window opens inside the DAW's window.** On systems as installed (Debian, Fedora, Ubuntu, Linux
   Mint, openSUSE), the DAW showed an empty window and the organ opened in a second one, in VST3 and CLAP, in every

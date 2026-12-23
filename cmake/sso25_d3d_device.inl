@@ -69,7 +69,7 @@ std::unique_ptr<GpuDevice> yup_constructDirect3DGpuDevice (GpuDevice::Options fi
     {
       adapter->GetDesc(&desc);
       contextOptions.isIntel = desc.VendorId == 0x163C || desc.VendorId == 0x8086 || desc.VendorId == 0x8087;
-      sso25_diag_log("D3D: graphics card \"%ls\" (vendor %04X, device %04X, %u MB)", desc.Description,
+      sso25_diag_log("D3D: graphics card \"%s\" (vendor %04X, device %04X, %u MB)", sso25_utf8(desc.Description).c_str(),
                      desc.VendorId, desc.DeviceId, (unsigned) (desc.DedicatedVideoMemory >> 20));
       hr = create(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN);
     }

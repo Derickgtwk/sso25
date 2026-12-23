@@ -22,6 +22,19 @@
 #include <cstdio>
 #include <string>
 
+// A path or a name for the log. Not %ls: in the C locale it cannot write letters beyond Latin-1, and the
+// whole line was then lost (a DAW or an app in a folder with a Japanese or Russian name).
+inline std::string sso25_utf8(const wchar_t* text)
+{
+  const int n = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+  if (n <= 1)
+    return {};
+  std::string out((size_t)n, '\0');
+  WideCharToMultiByte(CP_UTF8, 0, text, -1, &out[0], n, nullptr, nullptr);
+  out.resize((size_t)n - 1);
+  return out;
+}
+
 inline void sso25_diag_vlog(const char* fmt, va_list args)
 {
   static std::atomic<int> lines{0};
