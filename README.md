@@ -55,7 +55,7 @@ the latest release.
   of faders (oscillator, filter, a Wow-style filter envelope, volume envelope, tremolo, repeat, vibrato;
   on either manual or the pedals) built from the parts of the Lowrey Symphonizers, plus the GAK25H's
   **Multi-Channel Chorus**.
-- **Glide Depth**: Half is the stock Lowrey glide, Whole the whole-tone bend Garth Hudson of The
+- **Glide Depth**: Half is the stock Lowrey glide, Whole about the whole-tone bend Garth Hudson of The
   Band had on his Lowreys.
 - **The Lincolnwood's built-in Leslie**: the LESLIE rocker chooses between the organ's own rotating
   speaker (Internal), the output without it (External), so you can use your own Leslie, plugin or

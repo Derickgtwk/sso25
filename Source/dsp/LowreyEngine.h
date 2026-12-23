@@ -124,7 +124,7 @@ struct Settings
     bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
-    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of the stock two thirds of a half step
+    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of the stock half step (both only roughly: kGlideCents)
     bool gakKeying = false;             // upper manual keyed as on the GAK25H (diode keying) instead of the Festival's
     // the Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place: see SynthSymphonizer.h)
     SynthSymphonizer::Params synth;
@@ -592,9 +592,20 @@ public:
             // C2 diodes out of the vibrato as it goes (74 ms with the vibrato on), in the Vibrato
             // position the vibrato signal is V67B itself, so it dies with the oscillator (26 ms).
             const float vibDepth = vibAmt * oscAmp * (1.0f - glideAmt);
-            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * glideDepthCents();
-            if (cents != lastCents) { lastCents = cents; lastPitchMul = std::pow (2.0, cents / 1200.0); }
-            gen.tick (lastPitchMul, toneNeed);
+            // The vibrato moves the twelve masters together; the glide drops each one by its own amount
+            // (kGlideCents). lastPitchMul is their middle, for whatever does not come from a master.
+            const double mean = glideMean (settings.glideWhole ? 1 : 0);
+            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * mean;
+            if (cents != lastCents || glideSoft != lastGlide)
+            {
+                lastCents = cents;
+                lastGlide = glideSoft;
+                lastPitchMul = std::pow (2.0, cents / 1200.0);
+                for (int fam = 0; fam < 12; ++fam)
+                    masterMul[fam] = glideSoft == 0.0f ? lastPitchMul
+                                   : lastPitchMul * std::exp2 (glideSoft * (mean - kGlideCents[settings.glideWhole ? 1 : 0][fam]) / 1200.0);
+            }
+            gen.tick (masterMul, toneNeed);
 
             // ---------------- doubler coils (DBLR): tuned on the V1 master tones themselves, so
             // what leaves a coil is just another tone. It is keyed and collected like any other
@@ -989,7 +1000,24 @@ public:
         for (int k = 0; k < kNumKeys; ++k) n += (envUpper[k] != 0.0f) + (envLower[k] != 0.0f);
         return n;
     }
-    float glideCents() const { return glideSoft * (float) glideDepthCents(); } // how far the glide has pulled the pitch down
+    // how far the glide has pulled one master down, in cents (0 = C ... 11 = B)
+    float glideCents (int fam = 0) const { return glideSoft * (float) kGlideCents[settings.glideWhole ? 1 : 0][fam]; }
+
+    // How far the glide drops each of the twelve masters, C to B, in cents: Half, then Whole.
+    // The glide switch makes the diode of each master's 6KM8 put its C2 into the tank, next to C1 (Dwg. 2A), so
+    // the drop goes with C2 / C1. Both come in a few standard values, so it is not the same on every note
+    // (values from the table on the Heritage DSO's Drawing 2; the Festival's drawing has the same circuit
+    // without values):
+    //   C1, uF:  F F# .022 | G G# .018 | A A# B C .015 | C# D .01 | D# E .0082
+    //   C2, uF:  F F# G .0033 | G# A A# .0027 | B C C# .0022 | D D# E .0018
+    // cents = 600 log2 (1 + k 0.506 C2 / C1). The 0.506 is fitted: C2 is already partly in at rest and sits
+    // on part of the coil. A Lincolnwood on record (Jerry Allen) drops C, D, G, A and A# by 64, 73, 76, 81
+    // and 72 cents, within 6 of this. The manual says "approximately a semi tone" (p. 315).
+    // Whole: the mod Garth Hudson (The Band) had on his Lowreys, a whole tone. How it was done is not
+    // documented; here every C2 is three times as big (k = 3), about a whole tone on average (owner, 2026-12-23).
+    static constexpr double kGlideCents[2][12] = {
+        { 62.0, 91.4, 75.5, 91.2, 91.2, 63.3, 63.3, 76.8, 63.3, 75.5, 75.5, 62.0 },
+        { 174.0, 249.4, 209.1, 248.9, 248.9, 177.6, 177.6, 212.5, 177.6, 209.1, 209.1, 174.0 } };
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:
@@ -1671,12 +1699,12 @@ private:
     // 0.65 s (Med.) and 2.4 s (Long) after the key is released, the last few dB falling quickly.
     static constexpr float kSustainTauMed  = 0.244f; // 0.65 s / ln (1 / kNeonOffset)
     static constexpr float kSustainTauLong = 0.903f; // 2.4 s / ln (1 / kNeonOffset)
-    // How far the glide drops. The manual says "approximately a semi tone" (p. 315), but a Lincolnwood on
-    // record (Jerry Allen) drops 64 to 81 cents, about two thirds of one (owner, 2026-12-23). Whole is the mod
-    // Garth Hudson (The Band) had on his Lowreys, a whole tone.
-    static constexpr double kGlideHalfCents  = 68.0;
-    static constexpr double kGlideWholeCents = 200.0;
-    double glideDepthCents() const noexcept { return settings.glideWhole ? kGlideWholeCents : kGlideHalfCents; }
+    static constexpr double glideMean (int depth) noexcept
+    {
+        double sum = 0.0;
+        for (int fam = 0; fam < 12; ++fam) sum += kGlideCents[depth][fam];
+        return sum / 12.0;
+    }
     static constexpr double kGlideSoftTau  = 0.012;  // the glide's soft start, by ear (owner, 2026-12-04)
     // Swell Trem swings the buss; this depth keeps the tone's swing as it was (-3.3 dB)
     static constexpr float kTremDepth     = 0.294f;
@@ -1849,6 +1877,8 @@ private:
     float expression = 1.0f, expressionTarget = 1.0f;
     // last values of the per-sample curves, so that each is worked out only when its input changed
     double lastCents = 0.0, lastPitchMul = 1.0;
+    double masterMul[12] { 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 };   // pitch ratio of each master, C to B
+    float lastGlide = 0.0f;
     float lastExpression = -1.0f, lastExpressionGain = 0.0f, lastBrillianceGain = -1.0f, lastBrillianceA = 0.0f;
     float meterUpper = 0.0f, meterLower = 0.0f; // peaks since the last takeMeterPeaks()
 

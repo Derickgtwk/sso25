@@ -128,16 +128,17 @@ public:
 
     double masterHz (int fam) const { return hz[fam]; }
 
-    // Advance one sample. pitchMul carries vibrato and glide (applied to all masters).
+    // Advance one sample. pitchMul carries vibrato and glide, one ratio per master (C, C#, ... B): the glide
+    // drops each master by its own amount.
     // need (optional): bit i of need[i / 64] set = tone i is read this sample. The other divider
     // tones are not worked out (sq[i] keeps an old value): a tone is a pure function of the
     // masters' phase and count, so the ones that are worked out come out exactly the same.
     // The V1 tones (masters) are always worked out.
-    void tick (double pitchMul, const uint64_t* need = nullptr) noexcept
+    void tick (const double (&pitchMul)[12], const uint64_t* need = nullptr) noexcept
     {
         for (int fam = 0; fam < 12; ++fam)
         {
-            const double inc = masterHz (fam) / sr * pitchMul;
+            const double inc = masterHz (fam) / sr * pitchMul[fam];
             incNow[fam] = inc;
             phase[fam] += inc;
             if (phase[fam] >= 1.0) { phase[fam] -= 1.0; ++counter[fam]; }
@@ -153,6 +154,14 @@ public:
             if (n <= 0) sq[i] = v1z[family[i]] * kV1Gain;
             else if (need == nullptr || ((need[i >> 6] >> (i & 63)) & 1u) != 0) sq[i] = toneAt (family[i], n);
         }
+    }
+
+    // The same ratio for all twelve.
+    void tick (double pitchMul, const uint64_t* need = nullptr) noexcept
+    {
+        double all[12];
+        for (double& m : all) m = pitchMul;
+        tick (all, need);
     }
 
     // Any stage of a family (used by the pedal dividers, which count further down).

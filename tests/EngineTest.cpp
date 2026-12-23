@@ -1013,8 +1013,8 @@ int main (int argc, char** argv)
             Settings s; s.vibOn = vib; s.glideAuto = autoGlide; e->setSettings (s);
             return e;
         };
-        // how far down, in percent of the stock depth (68 cents, measured on a Lincolnwood recording)
-        auto percent = [] (const Engine& e) { return e.glideCents() / 0.68f; };
+        // how far down, in percent of the stock depth
+        auto percent = [] (const Engine& e) { return 100.0f * e.glideCents() / (float) Engine::kGlideCents[0][0]; };
         {   // CONT, vibrato on: the 10 MFD vibrato capacitor sits on the line (23.5K x 10.5 uF)
             auto e = make (true, false);
             e->setGlideSwitch (true);  run (*e, 0.5);

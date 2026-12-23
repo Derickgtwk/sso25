@@ -3081,8 +3081,8 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = "Kinura 8' (as on the Lowrey GAK25H, not on the Festival): the 8' and 2' collectors through one "
                           "fixed coil peaking near 4.1 kHz, into the string preamp. A thin, buzzy theatre reed.";
             else if (id == kParamGlideWhole)
-                t->hint = "Glide depth: Half, the stock Lowrey glide (about two thirds of a half step down, as on a Lincolnwood), or Whole, the mod Garth Hudson "
-                          "of The Band had on his Lowreys (a whole tone down).";
+                t->hint = "Glide depth: Half, the stock Lowrey glide (62 to 91 cents down, each note by its own capacitors), or Whole, the mod Garth Hudson "
+                          "of The Band had on his Lowreys (about a whole tone down, 174 to 249 cents).";
             else if (id == kParamWowHigh)
                 t->hint = "Wow Wow range (Lowrey GAK25H): Low sweeps up to about 2.6 kHz, High higher and brighter.";
             else if (id == kParamChorus)
