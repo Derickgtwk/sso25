@@ -85,7 +85,7 @@ inline constexpr int kRepeatNoteDefault = 4;   // 1/16, as in "Baba O'Riley"
 inline constexpr const char* kParamPercussion = "percussion";      // Off / Short / Long
 inline constexpr const char* kParamPercVoice  = "perc_voice";      // Flute / Reed (and strings)
 inline constexpr const char* kParamPercRepeat = "perc_repeat";
-inline constexpr TabDef kPercussionTab = { kParamPercussion, "Percus-sion", "", "Short", "Long", C::Ivory, "" };
+inline constexpr TabDef kPercussionTab = { kParamPercussion, "Percuss.", "", "Short", "Long", C::Ivory, "" };
 inline constexpr TabDef kPercVoiceTab  = { kParamPercVoice, "Percuss. Voice", "", "Flute", "Reed", C::Bordo, "" };
 inline constexpr TabDef kPercRepeatTab = { kParamPercRepeat, "Percuss. Repeat", "", "", "", C::Ivory, "" };
 
