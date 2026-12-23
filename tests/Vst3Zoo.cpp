@@ -13,6 +13,7 @@
 // Build it with -fsanitize=thread (or address) to see the races and memory errors behind a pass.
 #define SSO25_HOST_NO_MAIN
 #include "Vst3Host.cpp"
+#include "zoo_common.h"
 #include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include <atomic>
@@ -30,9 +31,6 @@
 namespace Steinberg { DEF_CLASS_IID (IPlugViewContentScaleSupport) }
 
 static const char* gPath = nullptr;
-static double gSecs = 3.0;
-static std::atomic<int> gFailures { 0 };
-static void fail (const char* host, const std::string& why) { ++gFailures; printf ("  FAIL in %s: %s\n", host, why.c_str()); fflush (stdout); }
 
 // ---------------------------------------------------------------------------------- building blocks
 
@@ -123,10 +121,7 @@ static void playBlock (Plug& p, Bus& b, Rng& r, int n, int buses = 3, int32 mode
 
 // ------------------------------------------------------------------------------- the hosts
 
-struct HostDef { const char* name; const char* what; std::function<bool()> fn; };
 static std::vector<HostDef> gHosts;
-
-static bool timed (std::function<void()> step) { auto t0 = Clock::now(); while (ms (t0, Clock::now()) < gSecs * 1000.0) step(); return true; }
 
 // Reaper / Cubase style: the audio thread plays without a break while the UI thread saves the
 // project, loads presets (component and controller state), moves controls, asks for display
@@ -430,15 +425,6 @@ struct Frame : IPlugFrame
     NOREF
 };
 
-static Display* dpy() { static Display* d = XOpenDisplay (nullptr); return d; }
-
-struct Win
-{
-    Window w = 0;
-    Win (int wd, int ht) { w = XCreateSimpleWindow (dpy(), DefaultRootWindow (dpy()), 0, 0, (unsigned) std::max (1, wd), (unsigned) std::max (1, ht), 0, 0, 0); XMapWindow (dpy(), w); XSync (dpy(), False); }
-    ~Win() { XDestroyWindow (dpy(), w); XSync (dpy(), False); }
-};
-
 static void pumpUi (double msTotal)
 {
     auto t0 = Clock::now();
@@ -688,48 +674,6 @@ static bool hostEditorParentGone()
     p.close();
     return true;
 }
-
-// A host window that takes over the showing of the windows inside it, as GTK's socket does (Ardour):
-// X asks the host to show the plugin's window, and the host answers only when it is back in its own
-// event loop. A plugin that waits for its window to be shown, inside the call that opens it, then
-// freezes the host for good.
-struct SocketWin : public Win
-{
-    using Win::Win;
-    void redirect() { XSelectInput (dpy(), w, SubstructureRedirectMask | SubstructureNotifyMask); XSync (dpy(), False); }
-    int asked = 0;
-    void answer()
-    {
-        while (XPending (dpy()))
-        {
-            XEvent e; XNextEvent (dpy(), &e);
-            if (e.type == MapRequest) { ++asked; XMapWindow (dpy(), e.xmaprequest.window); }
-            else if (e.type == ConfigureRequest)
-            {
-                const auto& c = e.xconfigurerequest;
-                XWindowChanges ch { c.x, c.y, c.width, c.height, c.border_width, c.above, c.detail };
-                XConfigureWindow (dpy(), c.window, (unsigned) c.value_mask, &ch);
-            }
-        }
-        XSync (dpy(), False);
-    }
-    // the plugin's window inside this one: shown, in the corner, and of the size asked for
-    bool childIsRight (unsigned wd, unsigned ht)
-    {
-        Window root, parent, *kids = nullptr; unsigned n = 0;
-        if (! XQueryTree (dpy(), w, &root, &parent, &kids, &n) || n == 0) { printf ("  no window of the plugin inside the host's\n"); return false; }
-        XWindowAttributes a {}; XGetWindowAttributes (dpy(), kids[n - 1], &a); XFree (kids);
-        printf ("  the plugin's window: %s, at %d,%d, %dx%d (asked %ux%u); the host was asked to show it %d time(s)\n",
-                a.map_state == IsViewable ? "shown" : "NOT shown", a.x, a.y, a.width, a.height, wd, ht, asked);
-        return a.map_state == IsViewable && a.x == 0 && a.y == 0 && a.width == (int) wd && a.height == (int) ht;
-    }
-};
-// a host that hangs says nothing: end the program instead
-struct HangGuard
-{
-    explicit HangGuard (unsigned seconds) { signal (SIGALRM, [] (int) { const char m[] = "  FAIL the plugin never came back: the host is frozen\n"; (void) ! write (1, m, sizeof (m) - 1); _exit (1); }); alarm (seconds); }
-    ~HangGuard() { alarm (0); }
-};
 
 static bool hostEditorGtkSocket()
 {
@@ -1007,27 +951,5 @@ int main (int argc, char** argv)
         for (auto& h : gHosts) if (mode == h.name) return runOne (h);
         printf ("no host called %s\n", mode.c_str()); return 1;
     }
-    int failed = 0;
-    for (auto& h : gHosts)
-    {
-        // each host in a process of its own: a crash names its host, and the others still run
-        const std::string cmd = "\"" + std::string (argv[0]) + "\" \"" + gPath + "\" " + h.name + " " + std::to_string (gSecs);
-        fflush (stdout);
-#ifdef _WIN32
-        // cmd.exe: the program by its full path, and the whole line in one more pair of quotes
-        char self[MAX_PATH] {}; GetModuleFileNameA (nullptr, self, MAX_PATH);
-        const std::string line = "\"\"" + std::string (self) + cmd.substr (cmd.find ('"', 1)) + "\"";
-        const int st = std::system (line.c_str());
-#else
-        const int st = std::system (cmd.c_str());
-#endif
-#ifndef _WIN32
-        if (WIFSIGNALED (st) || (WIFEXITED (st) && WEXITSTATUS (st) > 128)) { printf ("FAIL %s: crashed\n", h.name); ++failed; }
-        else if (! WIFEXITED (st) || WEXITSTATUS (st) != 0) { if (WEXITSTATUS (st) != 1) printf ("FAIL %s: exit code %d\n", h.name, WEXITSTATUS (st)); ++failed; }
-#else
-        if (st != 0) { if (st != 1) printf ("FAIL %s: exit code %d (crashed)\n", h.name, st); ++failed; }
-#endif
-    }
-    printf ("zoo: %d hosts, %d failed\n", (int) gHosts.size(), failed);
-    return failed == 0 ? 0 : 2;
+    return runAll (gHosts, argv[0], gPath);
 }

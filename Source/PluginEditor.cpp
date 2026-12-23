@@ -1890,6 +1890,72 @@ bool LowreyAudioProcessorEditor::MenuClickGuard::mouseWheelFiltered (yup::Compon
     return &root == owner.getTopLevelComponent() && owner.isMenuShowing() && ! owner.isInMenu (root, e.getPosition());
 }
 
+// Every button, switch and fader of the panel is tied to its parameter here, once: its menu, its help
+// balloon (the text helpId in HelpTexts.h), what the host finds under the mouse, and its repaint when the
+// parameter moves by itself all come from this.
+void LowreyAudioProcessorEditor::wire (Control& c, const char* helpId, ParamOf id)
+{
+    jassert (lowrey::helpText (helpId) != nullptr);
+    c.paramID = id;
+    if (id) c.onMenu = [this, &c, id] { if (const char* now = id()) showParamMenu (now, c); };
+    c.onHover = [this, &c, helpId] (bool in) { hoverChanged (&c, helpId, in); };
+    panelControls.push_back (&c);
+    surface.addAndMakeVisible (c);
+}
+
+void LowreyAudioProcessorEditor::wireFader (Fader& f, const char* helpId, ParamOf id)
+{
+    f.getValue = [this, id] { auto* p = proc.param (id()); return p != nullptr ? p->getNormalizedValue() : 0.0f; };
+    f.setValue = [this, id] (float v) { if (auto* p = proc.param (id())) p->setValueNotifyingHost (p->convertToDenormalizedValue (v)); };
+    f.onGesture = [this, id] (bool begin) { if (auto* p = proc.param (id())) { if (begin) p->beginChangeGesture(); else p->endChangeGesture(); } };
+    f.onReset = [this, id, &f] { if (auto* p = proc.param (id())) proc.setPlain (id(), p->getDefaultValue()); f.repaint(); };
+    wire (f, helpId, std::move (id));
+}
+
+void LowreyAudioProcessorEditor::wireToggle (Piston& b, const char* helpId, ParamOf id, std::function<void()> also)
+{
+    // an amount (the synthesizer's Ensemble send) is on from the first bit of it
+    b.isLatched = [this, id]
+    {
+        const char* now = id();
+        auto* p = now != nullptr ? proc.param (now) : nullptr;
+        return p != nullptr && (p->isStepped() ? p->getValue() >= 0.5f : p->getValue() > 0.0f);
+    };
+    b.onPress = [this, id, also, &b]
+    {
+        if (const char* now = id()) proc.setPlain (now, b.isLatched() ? 0.0f : 1.0f);
+        b.repaint();
+        if (also) also();
+    };
+    wire (b, helpId, std::move (id));
+}
+
+void LowreyAudioProcessorEditor::wireSwitch (ModelSwitch& w, const char* id, std::initializer_list<const char*> names, std::function<void()> also)
+{
+    w.count = (int) names.size();
+    std::copy (names.begin(), names.end(), w.names);
+    w.get = [this, id, n = w.count] { return yup::jlimit (0, n - 1, (int) std::lround (proc.getPlain (id))); };
+    w.set = [this, id, also] (int m) { proc.setPlain (id, (float) m); if (also) also(); };
+    wire (w, id, [id] { return id; });
+}
+
+// the light of lit buttons on the plate round them
+void LowreyAudioProcessorEditor::paintLampLight (yup::Graphics& g, const Painter& layer, Piston* lamps, int count)
+{
+    const auto off = layer.getBounds().getTopLeft();
+    for (int i = 0; i < count; ++i)
+    {
+        auto& b = lamps[i];
+        if (! b.isVisible() || ! b.isLatched || ! b.isLatched()) continue;
+        const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
+        const auto c = bb.getCenter();
+        g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
+                                                    b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
+                                                    yup::ColorGradient::Radial));
+        g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
+    }
+}
+
 LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     : proc (p)
 {
@@ -1907,72 +1973,44 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     surface.addAndMakeVisible (vuUpper);
     surface.addAndMakeVisible (vuLower);
 
-    // the help balloon of a control: the text of that name in HelpTexts.h
-    auto helpFor = [this] (yup::Component& c, const char* helpId)
-    {
-        jassert (lowrey::helpText (helpId) != nullptr);
-        return [this, &c, helpId] (bool in) { hoverChanged (&c, helpId, in); };
-    };
-
     prevButton.round = nextButton.round = true;
     prevButton.onPress   = [this] { stepPreset (-1); };
     nextButton.onPress   = [this] { stepPreset (1); };
     browseButton.onPress = [this] { showPresetMenu (true); };
     saveButton.onPress   = [this] { saveCurrentPreset(); };
     loadButton.onPress   = [this] { loadPresetFromFile(); };
-    vuUpper.onHover = helpFor (vuUpper, "ui_vu_upper");
-    vuLower.onHover = helpFor (vuLower, "ui_vu_lower");
-    prevButton.onHover   = helpFor (prevButton, "ui_prev");
-    nextButton.onHover   = helpFor (nextButton, "ui_next");
-    browseButton.onHover = helpFor (browseButton, "ui_browse");
-    saveButton.onHover   = helpFor (saveButton, "ui_save");
-    loadButton.onHover   = helpFor (loadButton, "ui_load");
-    for (auto* b : { &prevButton, &nextButton, &browseButton, &saveButton, &loadButton }) surface.addAndMakeVisible (*b);
+    vuUpper.onHover = [this] (bool in) { hoverChanged (&vuUpper, "ui_vu_upper", in); };
+    vuLower.onHover = [this] (bool in) { hoverChanged (&vuLower, "ui_vu_lower", in); };
+    wire (prevButton, "ui_prev");
+    wire (nextButton, "ui_next");
+    wire (browseButton, "ui_browse");
+    wire (saveButton, "ui_save");
+    wire (loadButton, "ui_load");
 
-    glideButton.onPress   = [this] { proc.setPlain (kParamGlide, 1.0f); };
-    glideButton.onRelease = [this] { proc.setPlain (kParamGlide, 0.0f); };
-    glideButton.onMenu    = [this] { showParamMenu (kParamGlide, glideButton); };
-    glideButton.onHover   = helpFor (glideButton, kParamGlide);
-    glideButton.large = harpButton.large = true;
-    surface.addAndMakeVisible (glideButton);
-
-    harpButton.onPress   = [this] { proc.setPlain (kParamHarp, 1.0f); };
-    harpButton.onRelease = [this] { proc.setPlain (kParamHarp, 0.0f); };
-    harpButton.onMenu    = [this] { showParamMenu (kParamHarp, harpButton); };
-    harpButton.onHover   = helpFor (harpButton, kParamHarp);
-    surface.addAndMakeVisible (harpButton);
+    // the two that sound only while they are held
+    auto held = [this] (Piston& b, const char* id)
+    {
+        b.large = true;
+        b.onPress   = [this, id] { proc.setPlain (id, 1.0f); };
+        b.onRelease = [this, id] { proc.setPlain (id, 0.0f); };
+        wire (b, id, [id] { return id; });
+    };
+    held (glideButton, kParamGlide);
+    held (harpButton, kParamHarp);
 
     splitButton.isLatched = [this] { return splitPage; };
     splitButton.onPress   = [this] { splitPage = ! splitPage; splitButton.repaint(); timerCallback(); };
-    splitButton.onHover   = helpFor (splitButton, "ui_split");
-    surface.addAndMakeVisible (splitButton);
+    wire (splitButton, "ui_split");
     // the Symphonizer section on/off (owner, 2026-12-22): off, its plate leaves the panel and the window
     // gets shorter; on, it comes back
-    symphButton.isLatched = [this] { return symphShown(); };
-    symphButton.onPress   = [this] { proc.setPlain (kParamSymphOn, symphShown() ? 0.0f : 1.0f); symphButton.repaint(); timerCallback(); };
-    symphButton.onMenu    = [this] { showParamMenu (kParamSymphOn, symphButton); };
-    symphButton.onHover   = helpFor (symphButton, kParamSymphOn);
-    surface.addAndMakeVisible (symphButton);
+    wireToggle (symphButton, kParamSymphOn, [] { return kParamSymphOn; }, [this] { timerCallback(); });
     {
         // the stop tabs' shadows on the metal, behind every tab (they follow each tablet as it moves)
         tabShadows.fn = [this] (yup::Graphics& g) { for (auto& t : tabs) t->paintShadow (g); };
         surface.addAndMakeVisible (tabShadows);
         tabShadows.toBack();
         background.toBack();   // the console's cached painting stays at the very back
-        strGlow.fn = [this] (yup::Graphics& g)
-        {
-            const auto off = strGlow.getBounds().getTopLeft();
-            for (auto& b : strLamps)
-                if (b.isLatched && b.isLatched())
-                {
-                    const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
-                    const auto c = bb.getCenter();
-                    g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
-                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
-                                                                yup::ColorGradient::Radial));
-                    g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
-                }
-        };
+        strGlow.fn = [this] (yup::Graphics& g) { paintLampLight (g, strGlow, strLamps, 6); };
         surface.addAndMakeVisible (strGlow);
     }
     // String Symphonizer row (the Lowrey "Brass and String Symphonizer" panel, owner's photo): each
@@ -1983,35 +2021,26 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         static const char* ids[6] = { kParamStringCancel, kParamStringLow, kParamStringHigh, kParamStringChorus, kParamStringTouchVib, nullptr };
         static const char* h25Ids[6] = { kParamStringCancel, kParamH25StringIds[0], kParamH25StringIds[1], kParamH25StringIds[2],
                                          kParamH25StringIds[3], kParamH25StringIds[4] };
-        auto strRepaint = [this] { for (auto& o : strLamps) o.repaint(); strGlow.repaint(); timerCallback(); };
         for (int i = 0; i < 6; ++i)
         {
             auto& b = strLamps[i];
             b.lamp = true;
             b.lampColor = stringLampColour (false, i);
-            surface.addAndMakeVisible (b);
-            auto idOf = [this, i] { return symStrings() ? h25Ids[i] : ids[i]; };
-            b.isLatched = [this, idOf] { const char* id = idOf(); return id != nullptr && proc.getPlain (id) >= 0.5f; };
-            b.onPress   = [this, idOf, strRepaint]
-            {
-                if (const char* id = idOf()) proc.setPlain (id, proc.getPlain (id) >= 0.5f ? 0.0f : 1.0f);
-                else for (auto* v : { kParamStringLow, kParamStringHigh }) proc.setPlain (v, 0.0f);   // Cancel Preset
-                strRepaint();
-            };
-            b.onMenu    = [this, idOf, &b] { if (const char* id = idOf()) showParamMenu (id, b); };
-            b.onHover   = helpFor (b, ids[i] != nullptr ? ids[i] : "ui_str_off");   // the Symphonic set's: see helpNow
+            // the Symphonic set's help: see helpNow
+            wireToggle (b, ids[i] != nullptr ? ids[i] : "ui_str_off", [this, i] { return symStrings() ? h25Ids[i] : ids[i]; },
+                        [this] { for (auto& o : strLamps) o.repaint(); strGlow.repaint(); timerCallback(); });
+            b.onStale = [this] { strGlow.repaint(); };
         }
+        // the Freeman's sixth is no switch: Cancel Preset, which puts the voices out
+        strLamps[5].onPress = [this, flip = strLamps[5].onPress]
+        {
+            if (! symStrings()) for (auto* v : { kParamStringLow, kParamStringHigh }) proc.setPlain (v, 0.0f);
+            flip();
+        };
     }
     {
         // the strings' own model (owner, 2026-12-22): the Freeman, or the H25-4's and D575's Symphonic Strings
-        stringsSwitch.count = 2;
-        stringsSwitch.names[0] = "FREEMAN";
-        stringsSwitch.names[1] = "SYMPHONIC";
-        stringsSwitch.get = [this] { return symStrings() ? 1 : 0; };
-        stringsSwitch.set = [this] (int m) { proc.setPlain (kParamStringsModel, (float) m); timerCallback(); };
-        stringsSwitch.onMenu = [this] { showParamMenu (kParamStringsModel, stringsSwitch); };
-        stringsSwitch.onHover = helpFor (stringsSwitch, kParamStringsModel);
-        surface.addAndMakeVisible (stringsSwitch);
+        wireSwitch (stringsSwitch, kParamStringsModel, { "FREEMAN", "SYMPHONIC" }, [this] { timerCallback(); });
 
         // the Symphonizer synthesizer's strip (owner, 2026-12-22): its faders, then its four small switches
         for (int i = 0; i < kNumSynthFaders; ++i)
@@ -2020,28 +2049,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             const auto& d = kSynthFaders[i];
             f.kind = Fader::Mini;
             f.title = [&d] { return yup::String (d.label); };
-            auto* prm = proc.param (d.id);
-            const char* id = d.id;
-            f.getValue = [prm] { return prm != nullptr ? prm->getNormalizedValue() : 0.0f; };
-            f.setValue = [prm] (float v) { if (prm != nullptr) prm->setValueNotifyingHost (prm->convertToDenormalizedValue (v)); };
-            f.onGesture = [prm] (bool begin) { if (prm == nullptr) return; if (begin) prm->beginChangeGesture(); else prm->endChangeGesture(); };
-            f.onReset = [this, id, &f] { if (auto* q = proc.param (id)) proc.setPlain (id, q->getDefaultValue()); f.repaint(); };
-            f.onMenu = [this, id, &f] { showParamMenu (id, f); };
-            f.onHover = helpFor (f, id);
-            surface.addAndMakeVisible (f);
+            wireFader (f, d.id, [&d] { return d.id; });
         }
-        auto synthSwitch = [this, helpFor] (ModelSwitch& w, const char* id, std::initializer_list<const char*> names)
-        {
-            w.vertical = true;
-            w.count = (int) names.size();
-            int i = 0;
-            for (auto* n : names) w.names[i++] = n;
-            w.get = [this, id, n = w.count] { return yup::jlimit (0, n - 1, (int) std::lround (proc.getPlain (id))); };
-            w.set = [this, id] (int m) { proc.setPlain (id, (float) m); timerCallback(); };
-            w.onMenu = [this, id, &w] { showParamMenu (id, w); };
-            w.onHover = helpFor (w, id);
-            surface.addAndMakeVisible (w);
-        };
         // the wave and the Ensemble send on lit buttons, as the Symphonizers' own (owner, 2026-12-22)
         {
             static const yup::Color waveCol[3] = { yup::Color (0xfff1efe6), yup::Color (0xff1fa08a), yup::Color (0xff9a1c2c) };
@@ -2053,40 +2062,24 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                 b.lampColor = waveCol[i];
                 b.isLatched = [this, i] { return (int) std::lround (proc.getPlain (kParamSynthWave)) == i; };
                 b.onPress = [this, i] { proc.setPlain (kParamSynthWave, (float) i); for (auto& o : synthWaveLamps) o.repaint(); };
-                b.onMenu = [this, &b] { showParamMenu (kParamSynthWave, b); };
-                b.onHover = helpFor (b, waveHelp[i]);
-                surface.addAndMakeVisible (b);
+                wire (b, waveHelp[i], [] { return kParamSynthWave; });
             }
             synthEnsLamp.lamp = true;
             synthEnsLamp.lampColor = yup::Color (0xff2f63b8);
-            synthEnsLamp.isLatched = [this] { return proc.getPlain ("synth_ensemble") > 0.0f; };
-            synthEnsLamp.onPress = [this] { proc.setPlain ("synth_ensemble", proc.getPlain ("synth_ensemble") > 0.0f ? 0.0f : 1.0f); synthEnsLamp.repaint(); };
-            synthEnsLamp.onMenu = [this] { showParamMenu ("synth_ensemble", synthEnsLamp); };
-            synthEnsLamp.onHover = helpFor (synthEnsLamp, "ui_synth_ens");
-            surface.addAndMakeVisible (synthEnsLamp);
+            wireToggle (synthEnsLamp, "ui_synth_ens", [] { return "synth_ensemble"; });
         }
-        synthSwitch (synthFilterSw, kParamSynthFilter, { "LOW", "BAND", "HIGH" });
-        synthSwitch (synthModeSw, kParamSynthMode, { "POLY", "SOLO" });
-        synthSwitch (synthManualSw, kParamSynthManual, { "LOWER", "UPPER", "PEDALS" });
-        synthSwitch (synthCancelSw, kParamSynthCancel, { "ORGAN", "CANCEL" });
+        for (auto* w : { &synthFilterSw, &synthModeSw, &synthManualSw, &synthCancelSw }) w->vertical = true;
+        auto refresh = [this] { timerCallback(); };
+        wireSwitch (synthFilterSw, kParamSynthFilter, { "LOW", "BAND", "HIGH" }, refresh);
+        wireSwitch (synthModeSw, kParamSynthMode, { "POLY", "SOLO" }, refresh);
+        wireSwitch (synthManualSw, kParamSynthManual, { "LOWER", "UPPER", "PEDALS" }, refresh);
+        wireSwitch (synthCancelSw, kParamSynthCancel, { "ORGAN", "CANCEL" }, refresh);
     }
 
-
     sizeButton.onPress = [this] { showSizeMenu(); };
-    sizeButton.onHover = helpFor (sizeButton, "ui_size");
-    surface.addAndMakeVisible (sizeButton);
+    wire (sizeButton, "ui_size");
 
-    auto setupFader = [this, helpFor] (Fader& f, const char* id)
-    {
-        auto* prm = proc.param (id);
-        f.getValue = [prm] { return prm != nullptr ? prm->getNormalizedValue() : 0.0f; };
-        f.setValue = [prm] (float v) { if (prm != nullptr) prm->setValueNotifyingHost (prm->convertToDenormalizedValue (v)); };
-        f.onGesture = [prm] (bool begin) { if (prm == nullptr) return; if (begin) prm->beginChangeGesture(); else prm->endChangeGesture(); };
-        f.onReset = [this, id, &f] { if (auto* q = proc.param (id)) proc.setPlain (id, q->getDefaultValue()); f.repaint(); };
-        f.onMenu = [this, id, &f] { showParamMenu (id, f); };
-        f.onHover = helpFor (f, id);
-        surface.addAndMakeVisible (f);
-    };
+    auto setupFader = [this] (Fader& f, const char* id) { wireFader (f, id, [id] { return id; }); };
     // the hardware is on the metal strip above the Swell stops: T-handle slide levers, each with
     // its name printed above and the ends of its travel below (owner, 2026-12-17)
     auto lever = [] (Fader& f, const char* name, const char* lo, const char* hi)
@@ -2124,44 +2117,22 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setupFader (strAnimFader, kParamStringAnim);
     setupFader (strBalanceFader, kParamStringBalance);
     setupFader (strReverbFader, kParamStringReverb);
-    keyboardSwitch.names[0] = "LOWER";
-    keyboardSwitch.names[1] = "UPPER";
-    keyboardSwitch.get = [this] { return proc.getPlain (kParamStringManual) >= 0.5f ? 1 : 0; };
-    keyboardSwitch.set = [this] (int m) { proc.setPlain (kParamStringManual, (float) m); keyboardSwitch.repaint(); for (auto& o : strLamps) o.repaint(); };
-    keyboardSwitch.onMenu = [this] { showParamMenu (kParamStringManual, keyboardSwitch); };
-    keyboardSwitch.onHover = helpFor (keyboardSwitch, kParamStringManual);
-    surface.addAndMakeVisible (keyboardSwitch);
+    wireSwitch (keyboardSwitch, kParamStringManual, { "LOWER", "UPPER" }, [this] { keyboardSwitch.repaint(); for (auto& o : strLamps) o.repaint(); });
     // the D575 Choir's row: Upper Choir, Lower Choir, Solo Voice (each on its own), the volume, the vowel
     {
         lever (choirVolumeFader, "CHOIR VOLUME", "LOW", "HIGH");
         setupFader (choirVolumeFader, kParamChoirVolume);
         static const yup::Color colours[3] = { yup::Color (0xfff1efe6), yup::Color (0xfff2c418), yup::Color (0xff9a1c2c) };
-        auto choirRepaint = [this] { for (auto& o : choirLamps) o.repaint(); choirGlow.repaint(); timerCallback(); };
         for (int i = 0; i < 3; ++i)
         {
             auto& b = choirLamps[i];
             b.lamp = true;
             b.lampColor = colours[i];
-            surface.addAndMakeVisible (b);
-            b.isLatched = [this, i] { return proc.getPlain (kParamChoirIds[i]) >= 0.5f; };
-            b.onPress   = [this, i, choirRepaint] { proc.setPlain (kParamChoirIds[i], proc.getPlain (kParamChoirIds[i]) >= 0.5f ? 0.0f : 1.0f); choirRepaint(); };
-            b.onMenu    = [this, i, &b] { showParamMenu (kParamChoirIds[i], b); };
-            b.onHover   = helpFor (b, kParamChoirIds[i]);
+            wireToggle (b, kParamChoirIds[i], [i] { return kParamChoirIds[i]; },
+                        [this] { for (auto& o : choirLamps) o.repaint(); choirGlow.repaint(); timerCallback(); });
+            b.onStale = [this] { choirGlow.repaint(); choirVowels.repaint(); };
         }
-        choirGlow.fn = [this] (yup::Graphics& g)
-        {
-            const auto off = choirGlow.getBounds().getTopLeft();
-            for (auto& b : choirLamps)
-                if (b.isVisible() && b.isLatched && b.isLatched())
-                {
-                    const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
-                    const auto c = bb.getCenter();
-                    g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
-                                                                b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
-                                                                yup::ColorGradient::Radial));
-                    g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
-                }
-        };
+        choirGlow.fn = [this] (yup::Graphics& g) { paintLampLight (g, choirGlow, choirLamps, 3); };
         surface.addAndMakeVisible (choirGlow);
         // the vowel of the moment: six names on the black field, the sounding one lit
         choirVowels.fn = [this] (yup::Graphics& g)
@@ -2203,7 +2174,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     // The one lever moves whichever of the two parameters is in use.
     {
         auto synced = [this] { return proc.getPlain (kParamRepeatSync) >= 0.5f; };
-        auto active = [this, synced] { return proc.param (synced() ? kParamRepeatNote : kParamRepeatSpeed); };
+        auto activeId = [synced] { return synced() ? kParamRepeatNote : kParamRepeatSpeed; };
+        wireFader (repeatFader, kParamRepeatSpeed, activeId);
         repeatFader.kind = Fader::Lever;
         repeatFader.title = [this, synced]
         {
@@ -2222,33 +2194,15 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             auto* p = proc.param (kParamRepeatSpeed);
             return p != nullptr ? p->getNormalizedValue() : 0.0f;
         };
-        repeatFader.setValue = [synced, active] (float v)
+        repeatFader.setValue = [this, synced, activeId] (float v)
         {
-            auto* p = active();
+            auto* p = proc.param (activeId());
             if (p == nullptr) return;
             if (synced()) p->setValueNotifyingHost ((float) std::lround (v * (float) (kNumRepeatNotes - 1)));
             else p->setValueNotifyingHost (p->convertToDenormalizedValue (v));
         };
         repeatFader.steps = [synced] { return synced() ? kNumRepeatNotes - 1 : 0; };
-        repeatFader.onGesture = [active] (bool begin)
-        {
-            if (auto* p = active()) { if (begin) p->beginChangeGesture(); else p->endChangeGesture(); }
-        };
-        repeatFader.onReset = [this, synced]
-        {
-            const char* id = synced() ? kParamRepeatNote : kParamRepeatSpeed;
-            if (auto* q = proc.param (id)) proc.setPlain (id, q->getDefaultValue());
-            repeatFader.repaint();
-        };
-        repeatFader.onMenu = [this, synced] { showParamMenu (synced() ? kParamRepeatNote : kParamRepeatSpeed, repeatFader); };
-        repeatFader.onHover = helpFor (repeatFader, kParamRepeatSpeed);
-        surface.addAndMakeVisible (repeatFader);
-
-        syncButton.isLatched = synced;
-        syncButton.onPress = [this, synced] { proc.setPlain (kParamRepeatSync, synced() ? 0.0f : 1.0f); syncButton.repaint(); repeatFader.repaint(); };
-        syncButton.onMenu = [this] { showParamMenu (kParamRepeatSync, syncButton); };
-        syncButton.onHover = helpFor (syncButton, kParamRepeatSync);
-        surface.addAndMakeVisible (syncButton);
+        wireToggle (syncButton, kParamRepeatSync, [] { return kParamRepeatSync; }, [this] { repeatFader.repaint(); });
     }
 
     bubble.setVisible (false);
@@ -2421,44 +2375,12 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
         return i >= 0 ? proc.getParameters()[(size_t) i] : nullptr;
     };
     for (auto& t : tabs) if (t->getBounds().contains (p)) return ptr (t->activeId());
-    if (expressionFader.getBounds().contains (p)) return ptr (kParamExpression);
-    if (masterFader.getBounds().contains (p)) return ptr (kParamMaster);
-    if (driveFader.getBounds().contains (p)) return ptr (kParamDrive);
-    if (repeatFader.getBounds().contains (p)) return ptr (proc.getPlain (kParamRepeatSync) >= 0.5f ? kParamRepeatNote : kParamRepeatSpeed);
-    if (syncButton.getBounds().contains (p)) return ptr (kParamRepeatSync);
-    if (glideButton.getBounds().contains (p)) return ptr (kParamGlide);
-    if (harpButton.getBounds().contains (p)) return ptr (kParamHarp);
-    if (symphButton.getBounds().contains (p)) return ptr (kParamSymphOn);
-    for (int i = 0; i < kNumSynthFaders; ++i) if (synthFaders[i].isVisible() && synthFaders[i].getBounds().contains (p)) return ptr (kSynthFaders[i].id);
-    for (auto& b : synthWaveLamps) if (b.isVisible() && b.getBounds().contains (p)) return ptr (kParamSynthWave);
-    if (synthEnsLamp.isVisible() && synthEnsLamp.getBounds().contains (p)) return ptr ("synth_ensemble");
-    if (synthFilterSw.isVisible() && synthFilterSw.getBounds().contains (p)) return ptr (kParamSynthFilter);
-    if (synthModeSw.isVisible() && synthModeSw.getBounds().contains (p)) return ptr (kParamSynthMode);
-    if (synthManualSw.isVisible() && synthManualSw.getBounds().contains (p)) return ptr (kParamSynthManual);
-    if (synthCancelSw.isVisible() && synthCancelSw.getBounds().contains (p)) return ptr (kParamSynthCancel);
-    if (stringsSwitch.getBounds().contains (p)) return ptr (kParamStringsModel);
-    if (symStrings())
-    {
-        static const char* h25Ids[6] = { kParamStringCancel, kParamH25StringIds[0], kParamH25StringIds[1], kParamH25StringIds[2],
-                                         kParamH25StringIds[3], kParamH25StringIds[4] };
-        for (int i = 0; i < 6; ++i) if (strLamps[i].getBounds().contains (p)) return ptr (h25Ids[i]);
-    }
-    for (int i = 0; i < 3; ++i) if (choirLamps[i].isVisible() && choirLamps[i].getBounds().contains (p)) return ptr (kParamChoirIds[i]);
-    if (choirVolumeFader.isVisible() && choirVolumeFader.getBounds().contains (p)) return ptr (kParamChoirVolume);
-    if (harpSpeedFader.getBounds().contains (p)) return ptr (kParamHarpSpeed);
-    if (chorusSpeedFader.getBounds().contains (p)) return ptr (kParamChorusSpeed);
-    {
-        static const char* ids[5] = { kParamStringCancel, kParamStringLow, kParamStringHigh, kParamStringChorus, kParamStringTouchVib };
-        if (! symStrings()) for (int i = 0; i < 5; ++i) if (strLamps[i].getBounds().contains (p)) return ptr (ids[i]);
-    }
-    if (strBassFader.isVisible() && strBassFader.getBounds().contains (p)) return ptr (kParamStringBass);
-    if (strTrebleFader.isVisible() && strTrebleFader.getBounds().contains (p)) return ptr (kParamStringTreble);
-    if (strSustainFader.getBounds().contains (p)) return ptr (kParamStringSustain);
-    if (strVolumeFader.getBounds().contains (p)) return ptr (kParamStringVolume);
-    if (strAnimFader.isVisible() && strAnimFader.getBounds().contains (p)) return ptr (kParamStringAnim);
-    if (strBalanceFader.getBounds().contains (p)) return ptr (kParamStringBalance);
-    if (strReverbFader.isVisible() && strReverbFader.getBounds().contains (p)) return ptr (kParamStringReverb);
-    if (keyboardSwitch.isVisible() && keyboardSwitch.getBounds().contains (p)) return ptr (kParamStringManual);
+    for (auto* c : panelControls)
+        if (c->isVisible() && c->paramID && c->getBounds().contains (p))
+        {
+            const char* id = c->paramID();
+            return id != nullptr ? ptr (id) : nullptr;
+        }
     return nullptr;
 }
 
@@ -4125,24 +4047,13 @@ void LowreyAudioProcessorEditor::timerCallback()
         t->animate (dt);
         if (t->takeShadowChange()) tabShadows.repaint (t->getBounds().enlarged (8.0f, 10.0f));
     }
-    // the faders follow their parameters (host automation, MIDI): repainted only when they moved
-    for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader, &harpSpeedFader, &chorusSpeedFader,
-                     &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader, &strReverbFader,
-                     &choirVolumeFader })
-        if ((f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) || (f->isDisabled && f->isDisabled() != f->lastDisabled)
-            || (f->title && f->title() != f->lastTitle))
-            f->repaint();
-    for (auto& f : synthFaders)
-        if (f.isVisible() && f.getValue && std::abs (f.getValue() - f.lastDrawn) > 1.0e-5f) f.repaint();
-    for (auto* w : { &synthFilterSw, &synthModeSw, &synthManualSw, &synthCancelSw })
-        if (w->isVisible() && w->get && w->get() != w->lastDrawn) w->repaint();
-    for (auto& b : synthWaveLamps) if (b.isVisible() && b.isLatched() != b.lastLatched) b.repaint();
-    if (synthEnsLamp.isVisible() && synthEnsLamp.isLatched() != synthEnsLamp.lastLatched) synthEnsLamp.repaint();
-    if (syncButton.isLatched() != syncButton.lastLatched) syncButton.repaint();
-    if (symphButton.isLatched() != symphButton.lastLatched) symphButton.repaint();
-    if (keyboardSwitch.get && keyboardSwitch.get() != keyboardSwitch.lastDrawn) keyboardSwitch.repaint();
-    for (auto& b : strLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); strGlow.repaint(); }
-    for (auto& b : choirLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); choirGlow.repaint(); choirVowels.repaint(); }
+    // the controls follow their parameters (host automation, MIDI, presets): repainted only when they moved
+    for (auto* c : panelControls)
+        if (c->isVisible() && c->isStale())
+        {
+            c->repaint();
+            if (c->onStale) c->onStale();
+        }
     if (choirVowels.isVisible() && proc.getChoirVowel() != choirVowelShown) choirVowels.repaint();
     // the Symphonizer section on/off: the plate leaves or joins the panel and the window follows
     const bool heightChanged = (symphShown() ? 1 : 0) != shownPlate;
@@ -4174,7 +4085,6 @@ void LowreyAudioProcessorEditor::timerCallback()
         for (auto& b : strLamps) b.repaint();
         strGlow.repaint();
     }
-    if (stringsSwitch.get && stringsSwitch.get() != stringsSwitch.lastDrawn) stringsSwitch.repaint();
 
     // the help balloon, after the pointer has rested on a control for a moment
     if (hovered != nullptr && ! helpMuted && (! bubble.isVisible() || noticeShown) && nowMs() - hoverSince > hoverWait

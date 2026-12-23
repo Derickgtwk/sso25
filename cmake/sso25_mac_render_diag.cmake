@@ -10,7 +10,7 @@
 option (SSO25_MAC_RENDER_DIAG "Mac: log panel drawing to the system log (diagnostics)" OFF)
 
 if (APPLE AND SSO25_MAC_RENDER_DIAG)
-    sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_Windowing_sdl.cpp" "SSO25_MAC_RENDER_DIAG"
+    sso25_patch ("${sso25_sdlw}" "SSO25_MAC_RENDER_DIAG"
         "namespace yup\n{"
         "#include <os/log.h> // SSO25_MAC_RENDER_DIAG\n\nnamespace yup\n{"
         "        pacedByPresent = didPaint && presentWaitsForVsync;\n"
@@ -22,7 +22,7 @@ if (APPLE AND SSO25_MAC_RENDER_DIAG)
         "#import <simd/simd.h>"
         "#import <simd/simd.h>\n#include <os/log.h> // SSO25_MAC_RENDER_DIAG_INCLUDE\n#include <QuartzCore/QuartzCore.h>")
     # the AU editor view's life in the host (or Apple's hosting service): window changes, attach, detach, end
-    sso25_patch ("${sso25_yup_src}/modules/yup_audio_plugin_client/au/yup_audio_plugin_client_AU.mm" "SSO25_MAC_RENDER_DIAG"
+    sso25_patch ("${sso25_wrappers}/au/yup_audio_plugin_client_AU.mm" "SSO25_MAC_RENDER_DIAG"
         "// Objective-C editor view\n"
         "// Objective-C editor view\n#include <os/log.h> // SSO25_MAC_RENDER_DIAG\n"
         "    void viewDidMoveToWindow()\n    {\n"

@@ -8,10 +8,9 @@
 #
 # Included by CMakeLists.txt only when building with Emscripten.
 
-set (sso25_standalone_dir "${sso25_yup_src}/modules/yup_audio_plugin_client/standalone")
 
 # On a web page most visitors have no MIDI keyboard: the on-screen keyboard is open from the start.
-sso25_patch ("${sso25_standalone_dir}/yup_StandaloneContent.h" "SSO25_WEB_KEYBOARD"
+sso25_patch ("${sso25_standalone_content}" "SSO25_WEB_KEYBOARD"
     "        addChildComponent (keyboard);\n"
     "        addChildComponent (keyboard);\n#if YUP_EMSCRIPTEN // SSO25_WEB_KEYBOARD: the on-screen keyboard is open from the start\n        keyboard.setVisible (playsNotes);\n#endif\n")
 
@@ -19,7 +18,7 @@ sso25_patch ("${sso25_standalone_dir}/yup_StandaloneContent.h" "SSO25_WEB_KEYBOA
 # on-screen keyboard grows taller and shows fewer, wider keys (about 44 px a white key, for
 # fingers), with octave buttons wide enough to tap. A mouse on a large window keeps YUP's 80 px
 # keyboard of seven octaves.
-sso25_patch ("${sso25_standalone_dir}/yup_StandaloneContent.h" "SSO25_WEB_TOUCH_KEYBOARD"
+sso25_patch ("${sso25_standalone_content}" "SSO25_WEB_TOUCH_KEYBOARD"
     "        if (isKeyboardVisible())\n            keyboard.setBounds (bounds.removeFromBottom (static_cast<float> (keyboardHeight)));\n"
     "        if (isKeyboardVisible())\n        {\n#if YUP_EMSCRIPTEN // SSO25_WEB_TOUCH_KEYBOARD\n            const bool small = bounds.getHeight() < 600.0f || bounds.getWidth() < 700.0f || EM_ASM_INT ({ return window.matchMedia && matchMedia (\"(pointer: coarse)\").matches ? 1 : 0; }) != 0;\n            const float height = small ? jlimit (80.0f, 170.0f, std::round (bounds.getHeight() * 0.32f)) : static_cast<float> (keyboardHeight);\n            keyboard.setBounds (bounds.removeFromBottom (height));\n            sso25FitKeys (small);\n#else\n            keyboard.setBounds (bounds.removeFromBottom (static_cast<float> (keyboardHeight)));\n#endif\n        }\n"
     "    Rectangle<float> getLetterboxedBounds() const\n"

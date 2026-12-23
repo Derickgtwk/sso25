@@ -2,8 +2,6 @@
 # (included by cmake/sso25_yup_patches.cmake, which defines sso25_patch; sso25_yup_src is the YUP
 # checkout).
 
-set (sso25_clapw "${sso25_yup_src}/modules/yup_audio_plugin_client/clap/yup_audio_plugin_client_CLAP.cpp")
-set (sso25_vst3w "${sso25_yup_src}/modules/yup_audio_plugin_client/vst3/yup_audio_plugin_client_VST3.cpp")
 
 # CLAP had no plugin window: YUP's CLAP wrapper sized the editor inside it but never itself, so the
 # window it put in the DAW's window stayed 0 x 0 (1 x 1 on screen) unless the host happened to call
@@ -66,10 +64,9 @@ sso25_patch ("${sso25_vst3w}" "SSO25_VIEW_OUTLIVES"
 # ends the process. Once a plugin window is embedded in a host window, X errors on the plugin's own
 # X connection are ignored, as JUCE plugins do; errors on the host's connections still go to the
 # handler that was there before.
-set (sso25_sdlw "${sso25_yup_src}/modules/yup_gui/native/yup_Windowing_sdl.cpp")
 sso25_patch ("${sso25_sdlw}" "SSO25_X11_PARENT_GONE"
     "SDLComponentNative::SDLComponentNative (Component& component,"
-    "#if YUP_LINUX // SSO25_X11_PARENT_GONE\nnamespace\n{\nstd::atomic<::Display*> sso25PluginDisplay { nullptr };\nXErrorHandler sso25HostErrorHandler = nullptr;\n\nint sso25X11ErrorFilter (::Display* display, XErrorEvent* error)\n{\n    // the plugin's own connection: a window of ours whose parent the host destroyed\n    if (display == sso25PluginDisplay.load())\n        return 0;\n    return sso25HostErrorHandler != nullptr ? sso25HostErrorHandler (display, error) : 0;\n}\n\nvoid sso25FilterPluginX11Errors (SDL_Window* window)\n{\n    auto* display = window != nullptr ? (::Display*) SDL_GetPointerProperty (SDL_GetWindowProperties (window), SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr) : nullptr;\n    if (display == nullptr || sso25PluginDisplay.exchange (display) == display)\n        return;\n    auto previous = XSetErrorHandler (sso25X11ErrorFilter);\n    if (previous != sso25X11ErrorFilter)\n        sso25HostErrorHandler = previous;\n}\n} // namespace\n#endif\n\nSDLComponentNative::SDLComponentNative (Component& component,"
+    "#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_window_helpers.inl\"\n\nSDLComponentNative::SDLComponentNative (Component& component,"
     "    // Start the rendering\n    startRendering();\n"
     "#if YUP_LINUX\n    if (parentWindow != nullptr)\n        sso25FilterPluginX11Errors (window); // SSO25_X11_PARENT_GONE\n#endif\n\n    // Start the rendering\n    startRendering();\n")
 # CLAP window that could not be resized (user report on 0.8.2): the host resized the plugin window

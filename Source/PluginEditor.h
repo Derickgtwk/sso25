@@ -99,16 +99,29 @@ private:
     yup::Image marble;                    // the green marbled tabs' plastic, made on first paint
 };
 
+// What every button, switch and fader of the panel has. The editor's wire() fills it in and keeps them all
+// in one list, which answers "which parameter is under this point" for the host and repaints what moved.
+class Control : public yup::Component
+{
+public:
+    std::function<const char*()> paramID;   // the parameter it moves now (a few change with a mode); none: not one
+    std::function<void()> onMenu;
+    std::function<void (bool)> onHover;
+    std::function<void()> onStale;          // what else is drawn from it (the light round a lit button)
+    virtual bool isStale() const = 0;       // moved since it was painted: automation, MIDI, a preset
+
+    void mouseEnter (const yup::MouseEvent&) override { if (onHover) onHover (true); }
+    void mouseExit (const yup::MouseEvent&) override { if (onHover) onHover (false); }
+};
+
 // A piston: the preset buttons, the glide switch and size. It fires on mouse down.
-class Piston : public yup::Component
+class Piston : public Control
 {
 public:
     enum Style { Ivory, Bordo, Black };
     Piston (yup::String t, Style s) : text (std::move (t)), style (s) {}
 
     std::function<void()> onPress, onRelease;
-    std::function<void()> onMenu;
-    std::function<void (bool)> onHover;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
     bool stud = false;    // a chrome toe stud (the glide switch)
     bool large = false;   // GLIDE and HARP: larger lettering
@@ -117,12 +130,13 @@ public:
     bool additive = false; // the last press came with Shift (or Cmd): add to the lit ones
     std::function<bool()> isLatched;   // a latching button (SYNC): drawn pushed in and lit while true
     bool lastLatched = false;          // as painted last
+    bool isStale() const override { return isLatched && isLatched() != lastLatched; }
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
     void mouseUp (const yup::MouseEvent&) override;
-    void mouseEnter (const yup::MouseEvent&) override { hover = true; repaint(); if (onHover) onHover (true); }
-    void mouseExit (const yup::MouseEvent&) override { hover = false; repaint(); if (onHover) onHover (false); }
+    void mouseEnter (const yup::MouseEvent& e) override { hover = true; repaint(); Control::mouseEnter (e); }
+    void mouseExit (const yup::MouseEvent& e) override { hover = false; repaint(); Control::mouseExit (e); }
 
 private:
     void paintRound (yup::Graphics&);
@@ -135,14 +149,13 @@ private:
 
 // A small two-way slide switch printed on the Symphonizer plate's title line (owner, 2026-12-22): the
 // Symphonizer model, GAK25H (the GAK25H Brass and the Freeman strings), H25-4 or D575 (three positions)
-class ModelSwitch : public yup::Component
+class ModelSwitch : public Control
 {
 public:
     std::function<int()> get;
     std::function<void (int)> set;
-    std::function<void()> onMenu;
-    std::function<void (bool)> onHover;
     int lastDrawn = -1;
+    bool isStale() const override { return get && get() != lastDrawn; }
     const char* names[3] { "GAK25H", "H25-4", "D575" };   // left to right
     int count = 2;                                         // positions: 2 or 3
     float nameX[4] {};                                     // where the three names were printed
@@ -150,12 +163,10 @@ public:
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
-    void mouseEnter (const yup::MouseEvent&) override { if (onHover) onHover (true); }
-    void mouseExit (const yup::MouseEvent&) override { if (onHover) onHover (false); }
 };
 
 // A fader cut into the wood: dark groove, brass fill, ivory cap. Double-click: default.
-class Fader : public yup::Component
+class Fader : public Control
 {
 public:
     // Slider: a groove in the wood. Knob: a rotary volume knob (drag up/down, wheel).
@@ -170,8 +181,7 @@ public:
     float lastDrawn = -1.0f;                      // the value painted last
     std::function<void (float)> setValue;
     std::function<void (bool)> onGesture;         // begin / end of a drag
-    std::function<void()> onMenu, onReset;
-    std::function<void (bool)> onHover;
+    std::function<void()> onReset;
     std::function<bool()> isDisabled;             // true: drawn faded and not moved by the mouse (DRIVE in LINE)
     bool lastDisabled = false;                    // as painted last
     std::function<yup::String()> title;           // Lever: the name printed above it
@@ -180,14 +190,17 @@ public:
     bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last
     std::function<int()> steps;                   // > 0: the value moves in that many steps (a wheel notch = one)
+    bool isStale() const override
+    {
+        return (getValue && std::abs (getValue() - lastDrawn) > 1.0e-5f) || (isDisabled && isDisabled() != lastDisabled)
+            || (title && title() != lastTitle);
+    }
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
     void mouseDrag (const yup::MouseEvent& e) override;
     void mouseUp (const yup::MouseEvent&) override;
     void mouseDoubleClick (const yup::MouseEvent&) override { if (onReset) onReset(); }
-    void mouseEnter (const yup::MouseEvent&) override { if (onHover) onHover (true); }
-    void mouseExit (const yup::MouseEvent&) override { if (onHover) onHover (false); }
     bool mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel) override;
 
 private:
@@ -367,6 +380,12 @@ private:
     void paintVu (yup::Graphics&, const VuMeter&);
     void updateVu (VuMeter&, float peak, double now, float dt);
     void buildTabs();
+    using ParamOf = std::function<const char*()>;
+    void wire (Control& c, const char* helpId, ParamOf id = {});             // help, menu, the list of controls
+    void wireFader (Fader& f, const char* helpId, ParamOf id);
+    void wireToggle (Piston& b, const char* helpId, ParamOf id, std::function<void()> also = {});   // press: on, press: off
+    void wireSwitch (ModelSwitch& w, const char* id, std::initializer_list<const char*> names, std::function<void()> also = {});
+    void paintLampLight (yup::Graphics& g, const Painter& layer, Piston* lamps, int count);
     void layout();
     float groupWidth (const Group& g) const;
     float groupAdvance (const Group& g) const;
@@ -420,6 +439,7 @@ private:
     yup::Image woodImage, metalImage;
 
     std::vector<std::unique_ptr<TabButton>> tabs;
+    std::vector<Control*> panelControls;   // every button, switch and fader (wire), the tabs apart
     Section swell, effects, great, vibGlide, controls;
     yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, woodArea, presetBox, syncLabel, brassPlate;
 
@@ -453,7 +473,7 @@ private:
     int choirVowelShown = -1;
     // the Symphonizer synthesizer's strip (owner, 2026-12-22): its faders and four small switches
     Fader synthFaders[lowrey::kNumSynthFaders];
-    ModelSwitch synthWaveSw, synthFilterSw, synthModeSw, synthManualSw, synthCancelSw;
+    ModelSwitch synthFilterSw, synthModeSw, synthManualSw, synthCancelSw;
     // lit buttons on the strip (owner, 2026-12-22): the wave (Square, Saw, Pulse) and the Ensemble send
     Piston synthWaveLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Piston synthEnsLamp { "", Piston::Black };

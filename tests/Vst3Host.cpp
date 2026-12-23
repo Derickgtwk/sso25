@@ -48,8 +48,7 @@ namespace Linux { DEF_CLASS_IID (IRunLoop) }
 DEF_CLASS_IID (IPlugView) DEF_CLASS_IID (IPlugFrame) DEF_CLASS_IID (IPluginBase) DEF_CLASS_IID (IPluginFactory) DEF_CLASS_IID (IBStream) DEF_CLASS_IID (FUnknown)
 }
 
-using Clock = std::chrono::steady_clock;
-static double ms (Clock::time_point a, Clock::time_point b) { return std::chrono::duration<double, std::milli> (b - a).count(); }
+#include "host_clock.h"
 #ifdef _WIN32
 static double rssMB() { PROCESS_MEMORY_COUNTERS c {}; GetProcessMemoryInfo (GetCurrentProcess(), &c, sizeof c); return c.WorkingSetSize / 1048576.0; }
 #else
@@ -1089,24 +1088,30 @@ int main (int argc, char** argv)
         check (soft < loud * 0.3, "CC 11 = 0 turns the organ down (rms before, after)", loud, soft);
         sendCc (0, 11, 127);
 
-        // a learned controller: CC 20 on channel 1 switches Swell Trombone 16'
+        // learned controllers on channel 1: CC 20 switches Swell Trombone 16', CC 21 moves the synthesizer's
+        // CUTOFF, one of the last controls in the list (the DAW was never told about those after the 128th)
         {
-            const char* xml = "<LowreyState><MidiMap><Map key=\"20\" param=\"sw_trombone16\" toggle=\"0\"/></MidiMap></LowreyState>";
+            const char* xml = "<LowreyState><MidiMap><Map key=\"20\" param=\"sw_trombone16\" toggle=\"0\"/><Map key=\"21\" param=\"synth_cutoff\" toggle=\"0\"/></MidiMap></LowreyState>";
             Stream st; st.d.assign (xml, xml + strlen (xml));
             p.comp->setState (&st);
             if (p.ctrl) { st.pos = 0; p.ctrl->setComponentState (&st); }
-            const int64 trom = idOf ("Swell Trombone 16'");
-            Changes tromOff; if (trom >= 0) tromOff.q.emplace_back ((ParamID) trom, 0.0);
-            p.block (nullptr, &tromOff);
-            const double before = trom >= 0 && p.ctrl ? p.ctrl->getParamNormalized ((ParamID) trom) : -1;
-            sendCc (0, 20, 127);
-            const double after = trom >= 0 && p.ctrl ? p.ctrl->getParamNormalized ((ParamID) trom) : -1;
-            check (before < 0.5 && after > 0.5, "a MIDI-learned CC switches its tab (value before, after)", before, after);
-            // the DAW must hear of it (its display, automation recording): the plugin tells it from its message thread
-            handler.edits.clear();
-            for (int i = 0; i < 40; ++i) { pumpMessages(); p.block(); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
-            const auto told = std::count (handler.edits.begin(), handler.edits.end(), (ParamID) trom);
-            check (told > 0, "the DAW is told about a MIDI-learned change (performEdit calls)", (double) told);
+            for (auto [cc, title] : { std::pair { 20, "Swell Trombone 16'" }, std::pair { 21, "Synth Cutoff" } })
+            {
+                const int64 id = idOf (title);
+                auto valueNow = [&] { return id >= 0 && p.ctrl ? p.ctrl->getParamNormalized ((ParamID) id) : -1.0; };
+                printf ("%s:\n", title);
+                Changes down; if (id >= 0) down.q.emplace_back ((ParamID) id, 0.0);
+                p.block (nullptr, &down);
+                const double before = valueNow();
+                sendCc (0, cc, 127);
+                const double after = valueNow();
+                check (before >= 0 && before < 0.5 && after > 0.5, "a MIDI-learned CC moves its control (value before, after)", before, after);
+                // the DAW must hear of it (its display, automation recording): the plugin tells it from its message thread
+                handler.edits.clear();
+                for (int i = 0; i < 40; ++i) { pumpMessages(); p.block(); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+                const auto told = std::count (handler.edits.begin(), handler.edits.end(), (ParamID) id);
+                check (told > 0, "the DAW is told about a MIDI-learned change (performEdit calls)", (double) told);
+            }
         }
 
         // panic: CC 123 releases held notes

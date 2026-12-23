@@ -70,11 +70,8 @@ public:
 
     void load()
     {
-        if (file == File() || ! file.existsAsFile())
-            return;
-
-        const auto root = XmlDocument::parse (file.loadFileAsString());
-        if (root == nullptr || ! root->hasTagName ("SSO25_OUTPUTS"))
+        const auto root = lowrey::readXmlFile (file, "SSO25_OUTPUTS");
+        if (root == nullptr)
             return;
 
         for (auto* e = root->getFirstChildElement(); e != nullptr; e = e->getNextElement())
@@ -114,9 +111,6 @@ public:
 private:
     void save() const
     {
-        if (file == File())
-            return;
-
         XmlElement root ("SSO25_OUTPUTS");
         for (int bus = 0; bus < numBuses; ++bus)
         {
@@ -126,8 +120,7 @@ private:
             e->setAttribute ("destination", getDestination (bus));
         }
 
-        file.getParentDirectory().createDirectory();
-        file.replaceWithText (root.toString());
+        lowrey::writeXmlFile (file, root);
     }
 
     int numBuses = 0;

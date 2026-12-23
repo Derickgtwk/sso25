@@ -8,10 +8,8 @@
 
 static std::filesystem::path sso25_shader_cache_dir()
 {
-  const wchar_t* base = _wgetenv(L"LOCALAPPDATA");
-  if (base == nullptr || *base == 0)
-    return {};
-  return std::filesystem::path(base) / L"SSO-25" / L"ShaderCache";
+  const std::wstring folder = sso25_local_folder();
+  return folder.empty() ? std::filesystem::path() : std::filesystem::path(folder) / L"ShaderCache";
 }
 
 static bool sso25_shader_log()

@@ -1,5 +1,5 @@
 #pragma once
-#include <yup_core/yup_core.h>
+#include "../cmake/sso25_xml_file.h"
 #include <atomic>
 
 // Settings of the user, not of a project or a preset (owner, 2026-12-08: "a configuration of the
@@ -96,7 +96,7 @@ private:
     {
         auto& s = state();
         s.fileTime = t;
-        if (auto xml = yup::parseXML (getFile()); xml != nullptr && xml->hasTagName ("SSO25Settings"))
+        if (auto xml = readXmlFile (getFile(), "SSO25Settings"))
             s.oversampling = validOversampling (xml->getIntAttribute ("ampOversampling", kDefaultAmpOversampling));
     }
 
@@ -106,8 +106,7 @@ private:
         const auto file = getFile();
         yup::XmlElement xml ("SSO25Settings");
         xml.setAttribute ("ampOversampling", s.oversampling.load());
-        if (file.getParentDirectory().createDirectory())
-            file.replaceWithText (xml.toString());
+        writeXmlFile (file, xml);
         s.fileTime = file.getLastModificationTime();
     }
 };

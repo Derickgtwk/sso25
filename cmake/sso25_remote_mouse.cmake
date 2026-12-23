@@ -11,7 +11,7 @@
 # Reproduced and checked by tests/mac_au_gui_click.mm (.github/workflows/mac-au-click.yml,
 # out-of-process-logic on macOS 26).
 if (APPLE)
-    sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_WindowingUtilities_sdl.cpp" "SSO25_REMOTE_MOUSE"
+    sso25_patch ("${sso25_sdlutil}" "SSO25_REMOTE_MOUSE"
         "void installHostKeyEventForwarding (SDL_Window* window)\n{"
         "#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_remote_mouse_mac.inl\" // SSO25_REMOTE_MOUSE\n\nvoid installHostKeyEventForwarding (SDL_Window* window)\n{"
         "        originalSendEvent (self, selector, event);\n    };"
