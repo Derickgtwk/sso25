@@ -324,6 +324,9 @@ projects and MIDI Program Change still pick the same sounds):
   fits the screen, and a window saved out of reach opens in the middle again.
 - **Web version: no more black screen on Android phones.** In Chrome on Android the organ could play with nothing on the
   screen. Phones and tablets now draw with WebGL2 instead of WebGPU.
+- **Web version: opens in GNOME Web** and other Linux browsers built on WebKit, where it stopped with "Runtime error".
+- **Web version: a browser that can't run the organ says why.** Tor, Mullvad Browser and LibreWolf come with WebGL2 turned
+  off, and the page now says so and names browsers that work, instead of a technical message.
 - **Web version: the whole organ on a laptop.** In a browser window shorter than the organ, the on-screen keyboard was
   cut off at the bottom. The organ now takes the full window there.
 - **A project opens with the synthesizer and the strings it was saved with.** When a project also held one of the old brass,

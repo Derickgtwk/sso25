@@ -29,8 +29,9 @@ bars, and a USB MIDI keyboard plays in Chrome; the iPhone and iPad have no Web M
 
 It is the Standalone app built for the web (WebAssembly), with the same sound. The browser adds
 some delay between key and sound, so for playing and recording use the plugin or the Standalone
-app. It needs a recent browser; the page is rebuilt from the main branch, so it can be ahead of
-the latest release.
+app. It runs in recent versions of Firefox, Chrome, Edge, Safari and GNOME Web, but not in Tor,
+Mullvad Browser or LibreWolf, which come with WebGL2 turned off for privacy. The page is rebuilt from
+the main branch, so it can be ahead of the latest release.
 
 ## What it has
 
