@@ -1009,6 +1009,10 @@ int main (int argc, char** argv)
         FILE* f = fopen (argv[3], "wb"); if (! f) return 7;
         fwrite (st.d.data(), 1, st.d.size(), f); fclose (f);
         printf ("saved %zu bytes\n", st.d.size());
+        // what it held, in loadstate's format: loading it back must give the same (tests/states/compare.py)
+        for (auto& [id, title] : p.params())
+            if (title.find ("MIDI CC") == std::string::npos && title != "Bypass" && title != "Program")
+                printf ("%u %.3f %s\n", id, p.ctrl->getParamNormalized (id), title.c_str());
         p.close();
         return 0;
     }
