@@ -160,25 +160,6 @@ The String Symphonizer row has a **FREEMAN | SYMPHONIC** switch on the plate's t
 String Symphonizer or the Symphonic Strings of the H25-4 and D575. Presets and projects saved before keep
 the strings they had.
 
-## New: Magic Genie (after the D575, no drums)
-
-A **GENIE** button in the top bar adds a Magic Genie plate under the Symphonizers (the window grows
-with it). It brings the Lowrey D575 Cotillion's easy-play accompaniment, with no drum machine:
-
-- **18 rhythms** (Ballad to Latin Rock, plus Metronome). Each plays the accompaniment and the bass
-  exactly as printed in the D575's rhythm pattern charts: which beats carry the chord, which are
-  accented or held, and where the bass plays root or fifth.
-- **Piano**, **Guitar** and **Banjo** play the lower keyboard's chord in the rhythm; two or three on
-  take turns. **Genie Bass** plays root and fifth; a pedal played takes over.
-- **Music Chord System**: a chord from one lower key (major), with the minor third (minor), the key
-  two below (seventh), the diminished fifth (diminished) or third and raised fifth (augmented), as in
-  the D575's chord recognition chart. F1 = Minor, F#1 = No Chord.
-- **Start**, **Follow DAW** (the rhythm takes the DAW's tempo and beats and runs while it plays),
-  **Tempo** (40 to 240, when not following the DAW), **Genie Volume**, **Bass Volume**.
-
-The voices' tone and envelopes are estimates; the patterns and the chord rules are from the manual.
-With the Genie off, or on but not started, the sound is exactly as before.
-
 ## New: stereo, the organ's two amplifiers
 
 The Lincolnwood has two amplifiers, Main and Leslie, fed by two separate tone chassis "for the
@@ -320,9 +301,8 @@ projects and MIDI Program Change still pick the same sounds):
 ## Sound
 
 - **Each Solo tab has its own gain**, solved from the organ's drawings (the mutations' is a choice) instead of +8 dB
-  for all: Swell 16' +8.5,
-  8' +5, 4' +9, 2' +4, mutations +8.5; Great 8' +4, 4' +8. Sounds that use Solo 8' or Solo 2' are 3 to 4 dB softer
-  on those tabs.
+  for all: Swell 16' +8.5, 8' +5, 4' +9, 2' +4, mutations +8.5; Great 8' +4, 4' +8. Sounds that use Solo 8' or
+  Solo 2' are 3 to 4 dB softer on those tabs.
 - **Accomp 8' works as on the organ**: it is not a voice but the level of the Great's 8' voices, up **Soft**,
   down **Med.**, and Solo 8' is the loudest, over both. It used to add a sound of its own that the organ does not
   have. Older projects and presets sound as they did: the old voice stays in them until you click the tab. Ten

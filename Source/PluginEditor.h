@@ -420,21 +420,6 @@ private:
     Piston harpButton   { "HARP", Piston::Bordo };
     Piston splitButton  { "SPLIT", Piston::Black };
     Piston symphButton  { "SYMPH", Piston::Black };
-    Piston genieButton  { "GENIE", Piston::Black };
-    // the Magic Genie plate (owner, 2026-12-22: the D575's Music Chord System, Genie accompaniment and bass,
-    // no drums): the 18 rhythms; Start, Follow DAW, Music Chord System, Piano, Guitar, Banjo, Genie Bass;
-    // Tempo, Genie Volume, Bass Volume
-#define SSO25_LAMP { "", Piston::Black }
-    Piston rhythmLamps[18] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP,
-                             SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
-    Piston genieLamps[7] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
-#undef SSO25_LAMP
-    Fader genieTempoFader, genieVolumeFader, genieBassVolumeFader;
-    Painter genieGlow;
-    yup::Rectangle<float> geniePlate, genieBand[2];
-    int shownGenie = -1;
-    bool genieShown() const;
-    void paintGeniePlate (yup::Graphics&);
     // the Golden Harp's speed and the Multi-Channel Chorus's speed, on the Choir's row of the plate
     Fader harpSpeedFader, chorusSpeedFader;
     Painter tabShadows;

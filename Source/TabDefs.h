@@ -282,19 +282,6 @@ inline constexpr const char* kParamD575SoloTremDepth = "d575_solo_trem_depth";
 inline constexpr const char* kParamD575SoloTremSpeed = "d575_solo_trem_speed";
 inline constexpr const char* kParamD575SoloVolume = "d575_solo_volume";
 inline constexpr const char* kParamD575DoubleBass = "d575_double_bass";
-// the D575's Magic Genie (owner, 2026-12-22: no drums; dsp/GenieD575.h)
-inline constexpr const char* kParamGenieOn = "genie_on";
-inline constexpr const char* kParamGenieMcs = "genie_mcs";
-inline constexpr const char* kParamGenieRhythm = "genie_rhythm";
-inline constexpr const char* kParamGenieStart = "genie_start";
-inline constexpr const char* kParamGenieSync = "genie_sync";
-inline constexpr const char* kParamGenieTempo = "genie_tempo";
-inline constexpr const char* kParamGeniePiano = "genie_piano";
-inline constexpr const char* kParamGenieGuitar = "genie_guitar";
-inline constexpr const char* kParamGenieBanjo = "genie_banjo";
-inline constexpr const char* kParamGenieBass = "genie_bass";
-inline constexpr const char* kParamGenieVolume = "genie_volume";
-inline constexpr const char* kParamGenieBassVolume = "genie_bass_volume";
 // the String Symphonizer's own model (owner, 2026-12-22), apart from the brass/orchestral one: 0 the Freeman,
 // 1 the Symphonic Strings (H25-4 and D575, the same circuit). A preset or project without it follows symph_model.
 inline constexpr const char* kParamStringsModel = "strings_model";

@@ -246,22 +246,7 @@ void LowreyAudioProcessor::addParameters()
         add (plain (kParamD575SoloVolume, "D575 Solo Volume", 0.0f, 1.0f, 0.7f), "Symphonizer D575");
         add (choice (kParamD575DoubleBass, "D575 Double Bass", { "Off", "On" }, 0), "Symphonizer D575");
     }
-    // the D575's Magic Genie (2026-12-22), after every older parameter
     {
-        yup::StringArray rhythms;
-        for (const auto& p : genie::kPatterns) rhythms.add (p.name);
-        add (choice (kParamGenieOn, "Magic Genie", { "Off", "On" }, 0), "Magic Genie");
-        add (choice (kParamGenieMcs, "Music Chord System", { "Off", "On" }, 0), "Magic Genie");
-        add (choice (kParamGenieRhythm, "Genie Rhythm", rhythms, 0), "Magic Genie");
-        add (choice (kParamGenieStart, "Genie Start", { "Off", "On" }, 0), "Magic Genie");
-        add (choice (kParamGenieSync, "Genie Follows the DAW", { "Off", "On" }, 1), "Magic Genie");
-        add (plain (kParamGenieTempo, "Genie Tempo", 40.0f, 240.0f, 100.0f), "Magic Genie");
-        add (choice (kParamGeniePiano, "Genie Piano", { "Off", "On" }, 0), "Magic Genie");
-        add (choice (kParamGenieGuitar, "Genie Guitar", { "Off", "On" }, 0), "Magic Genie");
-        add (choice (kParamGenieBanjo, "Genie Banjo", { "Off", "On" }, 0), "Magic Genie");
-        add (choice (kParamGenieBass, "Genie Bass", { "Off", "On" }, 0), "Magic Genie");
-        add (plain (kParamGenieVolume, "Genie Volume", 0.0f, 1.0f, 0.7f), "Magic Genie");
-        add (plain (kParamGenieBassVolume, "Genie Bass Volume", 0.0f, 1.0f, 0.7f), "Magic Genie");
         add (choice (kParamStringsModel, "Strings Model", { "Freeman", "Symphonic Strings" }, 0), "String Symphonizer");
         // the Symphonizer synthesizer (owner, 2026-12-22): appended last
         for (auto& f : kSynthFaders) add (plain (f.id, f.name, 0.0f, 1.0f, f.def), "Symphonizer Synth");
@@ -368,10 +353,6 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.d575SoloTuning = P (kParamD575SoloTuning);   ap.d575SoloTremDepth = P (kParamD575SoloTremDepth);
     ap.d575SoloTremSpeed = P (kParamD575SoloTremSpeed);   ap.d575SoloVolume = P (kParamD575SoloVolume);
     ap.d575DoubleBass = P (kParamD575DoubleBass);
-    ap.genieOn = P (kParamGenieOn);   ap.genieMcs = P (kParamGenieMcs);   ap.genieRhythm = P (kParamGenieRhythm);
-    ap.genieStart = P (kParamGenieStart);   ap.genieSync = P (kParamGenieSync);   ap.genieTempo = P (kParamGenieTempo);
-    ap.geniePiano = P (kParamGeniePiano);   ap.genieGuitar = P (kParamGenieGuitar);   ap.genieBanjo = P (kParamGenieBanjo);
-    ap.genieBass = P (kParamGenieBass);   ap.genieVolume = P (kParamGenieVolume);   ap.genieBassVolume = P (kParamGenieBassVolume);
     for (int i = 0; i < kNumSynthFaders; ++i) ap.synthF[i] = P (kSynthFaders[i].id);
     ap.synthWave = P (kParamSynthWave);   ap.synthFilter = P (kParamSynthFilter);
     ap.synthMode = P (kParamSynthMode);   ap.synthManual = P (kParamSynthManual);   ap.synthCancel = P (kParamSynthCancel);
@@ -507,10 +488,6 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     for (int i = 0; i < 3; ++i) if (on (ap.choir[i])) s.choirMask |= 1u << i;
     s.choirVolume = val (ap.choirVolume);
     s.stringsModel = val (ap.stringsModel) >= 0.5f ? 1 : 0;
-    s.genieOn = on (ap.genieOn);   s.genieMcs = on (ap.genieMcs);   s.genieRun = on (ap.genieStart);   s.genieBass = on (ap.genieBass);
-    s.genieRhythm = yup::jlimit (0, genie::kNumRhythms - 1, (int) std::lround (val (ap.genieRhythm)));
-    s.genieVoices = (on (ap.geniePiano) ? 1u : 0u) | (on (ap.genieGuitar) ? 2u : 0u) | (on (ap.genieBanjo) ? 4u : 0u);
-    s.genieBpm = val (ap.genieTempo);   s.genieVolume = val (ap.genieVolume);   s.genieBassVolume = val (ap.genieBassVolume);
     s.h25Strings = 0;
     for (int i = 0; i < 5; ++i) if (on (ap.h25Strings[i])) s.h25Strings |= 1u << i;   // stereo where no built-in rotor takes it in mono
     // the rockers have two sets of values: Main/Both/Leslie inside the built-in Leslie, Left/Centre/Right
@@ -732,23 +709,6 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
         s.strikePeriod = 0.5 * s.repeatPeriod;
         s.strikeSynced = strikePhase >= 0.0;
     }
-    // the Magic Genie's rhythm: with Follow on and a DAW that reports where it is, it runs while the DAW
-    // plays, on the DAW's beats; otherwise (stopped DAW without Follow, Standalone) at its own tempo
-    if (s.genieOn)
-    {
-        bool hostClock = false;
-        double beats = 0.0, bpm = 120.0;
-        if (on (ap.genieSync) && context.playHead != nullptr)
-            if (const auto pos = context.playHead->getPosition())
-                if (const auto ppq = pos->getPpqPosition())
-                {
-                    hostClock = true;
-                    beats = *ppq;
-                    if (const auto b = pos->getBpm(); b && *b >= 20.0 && *b <= 999.0) bpm = *b;
-                    if (! pos->getIsPlaying()) s.genieRun = false;
-                }
-        engine.setGenieClock (hostClock, beats, bpm);
-    }
     engine.setSettings (s);
     if (repeatPhase >= 0.0) engine.syncRepeat (s.repeatTogether ? strikePhase : repeatPhase);
     if (strikePhase >= 0.0) engine.syncPercussion (strikePhase);
@@ -921,8 +881,6 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : kParamChoirIds) a.add (id);
         a.add (kParamChoirVolume);
         for (auto* id : { kParamStringLow, kParamStringHigh, kParamStringTouchVib, kParamStringManual, kParamStringReverb }) a.add (id);
-        for (auto* id : { kParamGenieOn, kParamGenieMcs, kParamGenieRhythm, kParamGenieSync, kParamGenieTempo, kParamGeniePiano,
-                          kParamGenieGuitar, kParamGenieBanjo, kParamGenieBass, kParamGenieVolume, kParamGenieBassVolume }) a.add (id);
         for (auto& f : kSynthFaders) a.add (f.id);
         for (auto* id : { kParamSynthWave, kParamSynthFilter, kParamSynthMode, kParamSynthManual, kParamSynthCancel }) a.add (id);
         for (auto* id : { kParamD575Orch, kParamD575Repeat, kParamD575OrchChorus, kParamD575Sustain, kParamD575Vibrato, kParamD575Solo,
