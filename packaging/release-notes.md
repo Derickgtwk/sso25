@@ -329,7 +329,7 @@ projects and MIDI Program Change still pick the same sounds):
   set the synthesizer or the strings again as if the project came from that version.
 - **Automation of the plugin's Bypass control keeps working from one version to the next.** Its number in the DAW changed
   with every version that added a control, so a project's Bypass automation did nothing after an update. It now
-  keeps the number it had in 0.8.4.9.
+  keeps the number it had in 0.8.4.9, and in the VST3 its place in the list, which Ardour's projects go by.
 - **Linux: the plugin window opens inside the DAW's window.** On systems as installed (Debian, Fedora, Ubuntu, Linux
   Mint, openSUSE), the DAW showed an empty window and the organ opened in a second one, in VST3 and CLAP, in every
   version up to 0.8.4.9. It only worked where the developer package of libX11 was installed, or on Arch.

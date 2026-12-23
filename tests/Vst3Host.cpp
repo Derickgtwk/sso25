@@ -1123,6 +1123,9 @@ int main (int argc, char** argv)
         {
             const int64 bypass = idOf ("Bypass");
             check (bypass == 107 && idOf ("Program") == 108, "Bypass and Program keep the numbers projects hold (107, 108)", (double) bypass, (double) idOf ("Program"));
+            const auto list = p.params(); // Ardour's projects hold a control's place in the list instead
+            const auto placeOf = [&] (const char* t) { for (size_t i = 0; i < list.size(); ++i) if (list[i].second == t) return (double) i; return -1.0; };
+            check (placeOf ("Program") == 107 && placeOf ("Bypass") == 108, "... and their places in the list (107, 108)", placeOf ("Program"), placeOf ("Bypass"));
             p.block (&on); rmsOver (40);
             Changes byOn; if (bypass >= 0) byOn.q.emplace_back ((ParamID) bypass, 1.0);
             std::fill (p.L.begin(), p.L.end(), 0.25f); std::fill (p.R.begin(), p.R.end(), 0.25f); // what the host's buffer held

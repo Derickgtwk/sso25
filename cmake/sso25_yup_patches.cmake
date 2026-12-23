@@ -113,7 +113,7 @@ sso25_patch ("${sso25_vst3w}" "SSO25_FIXED_IDS"
 # them only to the parameters a plugin names in IMidiMapping, and YUP names none, so they never
 # arrived. cmake/sso25_vst3_midi_cc.inl gives each controller a hidden parameter, as JUCE did in
 # 1.0.0, and turns its changes back into MIDI messages. In order: the include; IMidiMapping; the
-# hidden parameters after the Bypass parameter (the last of setupParameters(); SSO-25 does not own
+# hidden parameters at the end of the list (the last of setupParameters(); SSO-25 does not own
 # its bypass); the controllers become MIDI before the note events are read, so the buffer is
 # cleared first.
 sso25_patch ("${sso25_vst3w}" "SSO25_MIDI_CC"
@@ -129,3 +129,15 @@ sso25_patch ("${sso25_vst3w}" "SSO25_MIDI_CC"
     "        midiBuffer.clear();\n\n        // --- Process Parameters ---\n"
     "                    const auto parameter = processor->getParameterByHostID (static_cast<uint32> (tag));\n"
     "                    if (sso25_midi_cc::isCcParam (tag))\n                    {\n                        sso25_midi_cc::addToMidi (*queue, tag, lastSampleOffset, midiBuffer);\n                        continue;\n                    }\n\n                    const auto parameter = processor->getParameterByHostID (static_cast<uint32> (tag));\n")
+
+# VST3: Program and Bypass keep their places in the list too. Ardour writes a control's place in the list,
+# not its number, into a project: at the end of the list, where YUP puts them, every new parameter of the
+# organ took the place Bypass had, and automation of Bypass in a project of 0.8.4.9 moved the new control
+# instead. They stay after the 107 parameters of 0.8.4.9; later ones come after them. Vst3Host midi checks it.
+sso25_patch ("${sso25_vst3w}" "SSO25_FIXED_PLACES"
+    "            const auto parameter = processor->getParameters()[parameterIndex];\n            auto flags = "
+    "            if (parameterIndex == 107) // SSO25_FIXED_PLACES\n                addProgramAndBypass();\n\n            const auto parameter = processor->getParameters()[parameterIndex];\n            auto flags = "
+    "        addProgramParameter();\n\n        if (bypass.isProcessorOwned())\n            return;\n\n        // VST3 bypass parameter (always the last parameter)\n"
+    "        sso25_midi_cc::addParameters (parameters);\n    }\n\n    void addProgramAndBypass()\n    {\n        addProgramParameter();\n\n        if (bypass.isProcessorOwned())\n            return;\n\n"
+    "            nullptr);\n\n        sso25_midi_cc::addParameters (parameters);\n    }\n"
+    "            nullptr);\n    }\n")
