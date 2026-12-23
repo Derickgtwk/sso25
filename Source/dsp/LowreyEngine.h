@@ -1143,6 +1143,7 @@ private:
                     const FluteGroup& fg = kFluteGroups[f].g[i];
                     fl[f][i].set (fg.fc, fg.q, sr);
                 }
+            for (int i = 0; i < kToneColorPacks; ++i) tonePack[i].set (kToneColorPack[i], kFluteGroups[F223].g[i].fc, sr);
             // triode tone filters are RC networks: no resonance (Q 0.5 = two real poles)
             for (int i = 0; i < kNumFormants; ++i) formLP[i].set (kFormantHz[i], 0.5, sr);
             strHP.setLP (90.0, sr);
@@ -1153,11 +1154,27 @@ private:
         void reset()
         {
             for (auto& row : fl) for (auto& f : row) f.reset();
+            for (auto& p : tonePack) p.reset();
             for (auto& f : formLP) f.reset();
             strHP.reset(); strLP.reset();
             kinHP.reset(); kinBP.reset();
             clearInputs();
         }
+        struct Pack   // one tone filter pack P-5789 (kToneColorPack, FluteGroups.h)
+        {
+            Biquad q[3];
+            void set (const TonePack& t, double fc, double sr) noexcept
+            {
+                const double w = 6.283185307179586 * fc, w2 = w * w;
+                q[0].setAnalog (0.0, 0.0, t.gain * w2, 1.0, t.lpA1 * w, t.lpA0 * w2, sr);
+                for (int i = 0; i < 2; ++i)
+                    q[i + 1].setAnalog (t.sec[i][0], t.sec[i][1] * w, t.sec[i][2] * w2, 1.0, t.sec[i][3] * w, t.sec[i][4] * w2, sr);
+            }
+            float process (float x) noexcept { return (float) q[2].process (q[1].process (q[0].process (x))); }
+            bool silent() const noexcept { return q[0].silent() && q[1].silent() && q[2].silent(); }
+            void reset() noexcept { for (auto& b : q) b.reset(); }
+        };
+
         void clearInputs()
         {
             for (auto& row : flute) for (auto& f : row) f = 0.0f;
@@ -1167,12 +1184,20 @@ private:
         float process() noexcept
         {
             float y = 0.0f;
-            // flute collector groups: one 2-pole low-pass per group of each footage
+            // flute collector groups: one 2-pole low-pass per group of each footage, and the resonant
+            // packs for Tone Color below its coil keys
             for (int f = 0; f < kNumFootages; ++f)
                 for (int i = 0; i < kFluteGroups[f].numGroups; ++i)
                 {
-                    SVF& a = fl[f][i];
                     const float in = flute[f][i];
+                    if (f == F223 && i < kToneColorPacks)
+                    {
+                        Pack& p = tonePack[i];
+                        if (std::fabs (in) < kSilent && p.silent()) p.reset();
+                        else y += p.process (in);
+                        continue;
+                    }
+                    SVF& a = fl[f][i];
                     if (std::fabs (in) < kSilent && std::fabs (a.ic1) + std::fabs (a.ic2) < 1.0e-7f)
                     {
                         a.reset();
@@ -1209,6 +1234,7 @@ private:
         float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f, kin = 0.0f;
         float fluteSum = 0.0f;   // last process(): its flute part (the rest are reeds, strings, diapasons)
         SVF fl[kNumFootages][kMaxFluteGroups], formLP[kNumFormants], kinBP;
+        Pack tonePack[kToneColorPacks];
         OnePole strHP, strLP, kinHP;
     };
 
