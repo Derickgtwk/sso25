@@ -901,6 +901,38 @@ static bool hostGuiGtkSocket()
 #endif
 
 #ifndef _WIN32
+// Runs the host as a click-to-focus window manager over it does: at each press it holds the pointer for
+// a moment, gives a window the keyboard if there is one to give it to, then lets the click through.
+static void pumpClickToFocus (Inst& in, Window focusTo, double msTotal)
+{
+    auto t0 = Clock::now();
+    do
+    {
+        in.service(); pumpTimers();
+        while (XPending (dpy()))
+        {
+            XEvent e; XNextEvent (dpy(), &e);
+            if (e.type != ButtonPress) continue;
+            std::this_thread::sleep_for (std::chrono::milliseconds (3));
+            if (focusTo != None) XSetInputFocus (dpy(), focusTo, RevertToPointerRoot, CurrentTime);
+            XAllowEvents (dpy(), ReplayPointer, e.xbutton.time); XSync (dpy(), False);
+        }
+        std::this_thread::sleep_for (std::chrono::milliseconds (2));
+    } while (ms (t0, Clock::now()) < msTotal);
+}
+
+static std::vector<double> paramValues (Inst& in)
+{
+    std::vector<double> v;
+    for (uint32_t i = 0; i < in.params->count (in.p); ++i)
+    {
+        clap_param_info info {}; double x = 0.0;
+        if (in.params->get_info (in.p, i, &info)) in.params->get_value (in.p, info.id, &x);
+        v.push_back (x);
+    }
+    return v;
+}
+
 // A tap shorter than the time a window manager takes to pass a click on: it holds the pointer for a
 // moment at each press (click to focus), then lets the click through. The tab under the pointer must
 // move once per tap (SDL heard the tap twice and the tab went down and up again).
@@ -919,46 +951,78 @@ static bool hostGuiQuickTap()
         Win win (w, h); clap_window cw { api, {} }; cw.x11 = win.w;
         XGrabButton (dpy(), 1, AnyModifier, win.w, False, ButtonPressMask, GrabModeSync, GrabModeAsync, None, None);
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
-        auto pump = [&] (double msTotal) {
-            auto t0 = Clock::now();
-            do
-            {
-                in.service(); pumpTimers();
-                while (XPending (dpy()))
-                {
-                    XEvent e; XNextEvent (dpy(), &e);
-                    if (e.type != ButtonPress) continue;
-                    std::this_thread::sleep_for (std::chrono::milliseconds (3));
-                    XAllowEvents (dpy(), ReplayPointer, e.xbutton.time); XSync (dpy(), False);
-                }
-                std::this_thread::sleep_for (std::chrono::milliseconds (2));
-            } while (ms (t0, Clock::now()) < msTotal);
-        };
-        auto values = [&] {
-            std::vector<double> v;
-            for (uint32_t i = 0; i < in.params->count (in.p); ++i)
-            {
-                clap_param_info info {}; double x = 0.0;
-                if (in.params->get_info (in.p, i, &info)) in.params->get_value (in.p, info.id, &x);
-                v.push_back (x);
-            }
-            return v;
-        };
+        auto pump = [&] (double msTotal) { pumpClickToFocus (in, None, msTotal); };
         pump (800);
         int rx = 0, ry = 0; { Window c; XTranslateCoordinates (dpy(), win.w, DefaultRootWindow (dpy()), 0, 0, &rx, &ry, &c); }
         const int x = rx + (int) std::lround (w * 0.244), y = ry + (int) std::lround (h * 0.424);   // Swell, Flute 8'
         XTestFakeMotionEvent (dpy(), -1, x, y, 0); XSync (dpy(), False); pump (200);
         for (int held : { 100, 0, 0, 0, 0, 10, 10 })
         {
-            const auto before = values();
+            const auto before = paramValues (in);
             XTestFakeButtonEvent (dpy(), 1, True, 0); XSync (dpy(), False);
             if (held > 0) pump (held);
             XTestFakeButtonEvent (dpy(), 1, False, 0); XSync (dpy(), False);
             pump (400);
-            const auto after = values();
+            const auto after = paramValues (in);
             int moved = 0; for (size_t i = 0; i < before.size() && i < after.size(); ++i) moved += before[i] != after[i];
             printf ("  tap of %3d ms: %d control(s) moved\n", held, moved); fflush (stdout);
             if (moved != 1) { fail (H, held == 100 ? "no tab under the pointer (has the panel's layout changed?)" : "a quick tap did not move the tab once"); ok = false; break; }
+        }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 30);
+    }
+    in.close();
+    return ok;
+}
+
+// A lever dragged by a click that also gives the window the keyboard, on past the window's edge and
+// around it: the lever must follow the pointer out there too, and be let go of there.
+static bool hostGuiDragOutside()
+{
+    const char* H = "gui-drag-outside";
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    int ev, er, maj, mnr;
+    if (! XTestQueryExtension (dpy(), &ev, &er, &maj, &mnr)) { printf ("  no XTest: skipped\n"); return true; }
+    const char* api = CLAP_WINDOW_API_X11;
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.params || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    bool ok = true;
+    {
+        Win win (w, h); clap_window cw { api, {} }; cw.x11 = win.w;
+        XGrabButton (dpy(), 1, AnyModifier, win.w, False, ButtonPressMask, GrabModeSync, GrabModeAsync, None, None);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        Window plugin = None;   // hosts pass the keyboard on to the plugin's own window
+        auto pump = [&] (double msTotal) { pumpClickToFocus (in, plugin, msTotal); };
+        pump (800);
+        { Window root, parent, *kids = nullptr; unsigned n = 0; if (XQueryTree (dpy(), win.w, &root, &parent, &kids, &n) && n > 0) plugin = kids[n - 1]; if (kids) XFree (kids); }
+        int rx = 0, ry = 0; { Window c; XTranslateCoordinates (dpy(), win.w, DefaultRootWindow (dpy()), 0, 0, &rx, &ry, &c); }
+        const int below = ry + (int) h + 25;
+        if (below >= DisplayHeight (dpy(), DefaultScreen (dpy()))) printf ("  no room below the window on this screen: skipped\n");
+        else for (int turn = 0; turn < 2; ++turn)
+        {
+            // the plugin has the keyboard, then the host takes it back
+            if (plugin != None) { XSetInputFocus (dpy(), plugin, RevertToPointerRoot, CurrentTime); XSync (dpy(), False); pump (150); }
+            XSetInputFocus (dpy(), win.w, RevertToPointerRoot, CurrentTime); XSync (dpy(), False); pump (300);
+            int px = rx + (int) std::lround (w * 0.773), py = ry + (int) std::lround (h * 0.070);   // Master
+            auto moveTo = [&] (int tx, int ty) {
+                for (int i = 1; i <= 12; ++i) { XTestFakeMotionEvent (dpy(), -1, px + (tx - px) * i / 12, py + (ty - py) * i / 12, 0); XSync (dpy(), False); pump (15); }
+                px = tx; py = ty;
+            };
+            XTestFakeMotionEvent (dpy(), -1, px, py, 0); XSync (dpy(), False); pump (200);
+            const auto before = paramValues (in);
+            XTestFakeButtonEvent (dpy(), 1, True, 0); XSync (dpy(), False); pump (100);
+            moveTo (px, below);                                  // out of the window
+            moveTo (px - (int) (w * 0.1), below);                // and on along it: the lever goes all the way down
+            XTestFakeButtonEvent (dpy(), 1, False, 0); XSync (dpy(), False); pump (150);
+            const auto dragged = paramValues (in);
+            moveTo (px + (int) (w * 0.1), ry + (int) std::lround (h * 0.070)); pump (150);   // back over the lever, button up
+            const auto after = paramValues (in);
+            int moved = 0, still = 0; double value = 1.0;
+            for (size_t i = 0; i < before.size() && i < after.size(); ++i) { if (before[i] != dragged[i]) { ++moved; value = dragged[i]; } still += after[i] != dragged[i]; }
+            printf ("  dragged out of the window: %d control(s) moved, to %.2f; %d moved after letting go\n", moved, value, still); fflush (stdout);
+            if (turn == 0 && (moved != 1 || value > 0.01)) { fail (H, "the lever did not follow the pointer outside the window"); ok = false; }
+            if (still != 0) { fail (H, "the lever went on following after the button was let go of outside"); ok = false; }
+            if (! ok) break;
         }
         in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 30);
     }
@@ -1167,6 +1231,7 @@ static std::vector<HostDef> gHosts = {
     { "gui-parent-gone", "the host destroys its window before gui.destroy", hostGuiParentGone },
     { "gui-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostGuiGtkSocket },
     { "gui-quick-tap", "taps shorter than a window manager's click to focus: a tab moves once per tap", hostGuiQuickTap },
+    { "gui-drag-outside", "a lever dragged by the click that gives the window the keyboard, out of the window and around it", hostGuiDragOutside },
 #endif
     { "two-copies", "two copies of the plugin's file loaded together (VST3 and CLAP, or two versions), both windows open", hostTwoCopies },
     { "careless-teardown", "(invalid) plugin destroyed with its window open, while active, while processing", hostCarelessTeardown },
