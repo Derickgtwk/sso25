@@ -29,6 +29,8 @@ sso25_patch ("${sso25_standalone_dir}/yup_StandaloneContent.h" "SSO25_WEB_TOUCH_
 # off the screen is a touch, not a click (the windowing code takes over the touches), so on a phone
 # the organ stayed silent. The end of a touch turns it on as well. (A plain page listener could
 # resume the browser's audio, but the device must also prepare the organ, as the click does.)
+# The sound is ready some time after the organ shows (seconds in Firefox on a slow computer): a click in
+# between was lost, and the organ stayed silent until the next one. Now it turns the sound on when ready.
 set (sso25_worklet "${sso25_yup_src}/modules/yup_audio_devices/native/yup_AudioWorklet_emscripten.cpp")
 sso25_patch ("${sso25_worklet}" "SSO25_WEB_TOUCH_AUDIO"
     "class AudioWorkletAudioIODevice final : public AudioIODevice\n{"
@@ -36,7 +38,7 @@ sso25_patch ("${sso25_worklet}" "SSO25_WEB_TOUCH_AUDIO"
     "            emscripten_set_click_callback (\"canvas\", nullptr, 0, nullptr);\n"
     "            emscripten_set_click_callback (\"canvas\", nullptr, 0, nullptr);\n            void* self = this;\n            sso25TouchAudioDevice.compare_exchange_strong (self, nullptr);\n"
     "        emscripten_set_click_callback (\"canvas\", reinterpret_cast<void*> (this), 0, canvasClickCallback);\n    }\n"
-    "        emscripten_set_click_callback (\"canvas\", reinterpret_cast<void*> (this), 0, canvasClickCallback);\n\n        sso25TouchAudioDevice = this;\n        EM_ASM ({\n            var canvas = document.querySelector (\"canvas\");\n            if (! canvas || canvas.sso25TouchAudio)\n                return;\n            canvas.sso25TouchAudio = true;\n            canvas.addEventListener (\"touchend\", function () { Module._sso25WebTouchAudio(); }, true);\n        });\n    }\n\npublic:\n    void sso25TouchAudio() { canvasClick(); }\n\nprivate:\n"
+    "        emscripten_set_click_callback (\"canvas\", reinterpret_cast<void*> (this), 0, canvasClickCallback);\n\n        sso25TouchAudioDevice = this;\n        EM_ASM ({\n            var canvas = document.querySelector (\"canvas\");\n            if (! canvas || canvas.sso25TouchAudio)\n                return;\n            canvas.sso25TouchAudio = true;\n            canvas.addEventListener (\"touchend\", function () { Module._sso25WebTouchAudio(); }, true);\n        });\n\n        // A click made while the sound was still getting ready counts too\n        if (EM_ASM_INT ({ return navigator.userActivation && navigator.userActivation.hasBeenActive ? 1 : 0; }) != 0)\n            canvasClick();\n    }\n\npublic:\n    void sso25TouchAudio() { canvasClick(); }\n\nprivate:\n"
     "} // namespace yup"
     "extern \"C\" void EMSCRIPTEN_KEEPALIVE sso25WebTouchAudio()\n{\n    if (auto* device = static_cast<AudioWorkletAudioIODevice*> (sso25TouchAudioDevice.load()))\n        device->sso25TouchAudio();\n}\n\n} // namespace yup")
 
