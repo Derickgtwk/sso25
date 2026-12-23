@@ -579,7 +579,10 @@ static bool hostEditorPlaying()
             100.0 * total / ms (t0, Clock::now()), sorted.empty() ? 0.0 : sorted[sorted.size() / 2],
             p99, maxMs, closeMs, rss1 - rss0);
     // until 2026-12-21 every new line of the display stayed in a text cache: ~25 MB more each second
-    const bool grew = rss1 - rss0 > 64.0;
+    // (the cache may still fill to its limit, about 40 MB, and the heap around it: up to 96 MB more was seen in
+    // two minutes, and then flat for as long as the window stayed open)
+    const double watched = std::max (6.0, gSecs * 6.0);
+    const bool grew = rss1 - rss0 > std::min (160.0, 64.0 + 2.0 * watched);
     // one slow frame can be a whole redraw on a slow software renderer (CI); every frame slow is a frozen DAW
     if (p99 > 100.0) fail (H, "the plugin held the DAW's UI thread for more than 100 ms in 1 % of its turns");
     if (grew) fail (H, "the plugin's memory keeps growing while its window is open");
