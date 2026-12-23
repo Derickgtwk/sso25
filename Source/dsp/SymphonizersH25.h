@@ -43,39 +43,6 @@ namespace lowrey
 
 namespace h25
 {
-inline constexpr double kPi = 3.141592653589793;
-
-struct LP1
-{
-    double a = 1.0, z = 0.0;
-    void set (double fc, double sr) noexcept { a = 1.0 - std::exp (-2.0 * kPi * std::min (fc, 0.45 * sr) / sr); }
-    double lp (double x) noexcept { z += a * (x - z); return z; }
-    double hp (double x) noexcept { return x - lp (x); }
-    void reset() noexcept { z = 0.0; }
-};
-
-// op-amp sections (inverting signs dropped: each voice keeps one consistent sign)
-inline void mfbLP (Biquad& b, double R1, double R2, double R3, double C1, double C2, double sr) noexcept
-{
-    // input R1 to node A, C1 A-ground, R2 A-output, R3 A-(-), C2 (-)-output
-    b.setAnalog (0.0, 0.0, R2 / R1, C1 * C2 * R2 * R3, C2 * (R2 + R3 + R2 * R3 / R1), 1.0, sr);
-}
-inline void skLP (Biquad& b, double R1, double R2, double C1, double C2, double sr) noexcept
-{
-    // unity Sallen-Key: R1, R2 in series, C1 from their junction to the output, C2 at the + input
-    b.setAnalog (0.0, 0.0, 1.0, R1 * R2 * C1 * C2, C2 * (R1 + R2), 1.0, sr);
-}
-inline void mfbBP (Biquad& b, double R1, double R2, double R3, double C1, double C2, double sr) noexcept
-{
-    // input R1 to node A, R2 A-ground, C1 A-output, C2 A-(-), R3 (-)-output
-    const double k = R3 * C1 * C2;
-    b.setAnalog (0.0, C2 * R3 / R1, 0.0, k, (C1 + C2), (1.0 / R1 + 1.0 / R2), sr);
-}
-inline void mfbHP (Biquad& b, double C1, double C2, double C3, double R1, double R2, double sr) noexcept
-{
-    // input C1 to node A, R1 A-ground, C3 A-output, C2 A-(-), R2 (-)-output
-    b.setAnalog (C1 / C3, 0.0, 0.0, 1.0, (C1 + C2 + C3) / (R2 * C2 * C3), 1.0 / (R1 * R2 * C2 * C3), sr);
-}
 
 // A third-order network, discretised once (trapezoidal): the Symphonic String group networks.
 struct Net3

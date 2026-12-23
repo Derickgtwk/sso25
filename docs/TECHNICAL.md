@@ -98,7 +98,8 @@ open with the new one.
 - **Quality control chassis** (one per manual): a ladder of tone filters for the flutes, one for the
   reeds and diapasons, and the "string doubler" amplifier. The tone filters are 2-pole RC low-passes with
   no resonance; only the DBLR coils are tuned. Each tab only defines routing gains into this network
-  (`Source/dsp/Voicing.h`). The next section reads it beside the real organs.
+  (`Source/dsp/Voicing.h`), and tabs that share a connection share its path (`Source/dsp/TabPaths.h`).
+  The next section reads it beside the real organs.
 - **Solo tabs** have no sound of their own: each one raises the tab family of its group: Swell
   16' +8.5 dB, 8' +5, 4' +9, 2' +4, mutations +8.5; Great 8' +4 (over Accomp Med.), 4' +8. The gains come from
   solving the tab networks of drawings 5 to 5C with the generator's series resistors (drawing 2A), on the flutes.
@@ -208,6 +209,38 @@ factory preset.
 **Making a change.** A figure changes for every footage at once in `kToneFilterHz`. To send some
 keys to another figure, change their row in `kFluteGroups`. To change what a tab is made of, change
 its lines in `kVoices`. A key group whose figure is not on the ladder stops the build.
+
+## One of each: what the engines share, and what they keep apart
+
+The ladder's rule holds for the rest of the sound engines too. When two copies of a circuit are
+equal and linear, and their outputs meet, one is enough: add the signals first and process the sum.
+It is the same sound, with one place to change and none to forget. Since Dec. 23, 2026:
+
+- **The tabs' paths** (`TabPaths.h`). The voice table makes 167 connections between the key
+  collectors and the filters, but only 104 different ones. The gains of the tabs on the same
+  connection are added, and the audio loop goes through each connection once. The gains are worked
+  out only while a tab, a Solo or Accomp moves.
+- **Symphonic Strings.** One set of 13 group networks for both manuals, which leave by the same wire
+  to the Ensemble. Each manual keeps its keyers and its side of the balance.
+- **Freeman strings.** One chain (filters, spring, delay) for both manuals, as in the instrument,
+  which has one keyboard. In LINE its output follows the manual that plays it.
+- **The way out** (`OutputChain` in `LowreyEngine.h`). Coupling, Brilliance, expression shoe and DC
+  block are one block, and each output has its own. Written out by hand for each output, they had
+  drifted: with the built-in Leslie the Main amplifier's copy had no coefficients, so it played
+  without the shoe's bass boost.
+- **The Leslie's ways out.** The five paths to the two microphones differ by fixed angles, so they are
+  worked out from one sine and one cosine of the rotor, not ten cosines.
+- **One 2-pole filter** (`StateVariable` in `Filters.h`) for the ladder, the Choir and the synthesizer.
+
+What stays in copies, because the sum would not be the same:
+
+- the pre-amps of the two manuals and the Leslie and Main amplifiers: tubes distort, so mixing
+  before them would make one manual or family distort the other;
+- the synthesizer's filters, one per voice: each follows its own envelope;
+- the Ensemble's three delay lines and the two phasers of the Multi-Channel Chorus: each moves
+  differently;
+- the organ, the tube amplifier and the Leslie (`dsp/`, `tube/`, `leslie/`) as code: they share
+  nothing on purpose, not even the small filters, so that any of them can be used alone.
 
 ## Where it is my interpretation
 
@@ -616,6 +649,7 @@ Tests:
   output.
 - `Source/dsp/Voicing.h`: what each tab connects to what.
 - `Source/dsp/FluteGroups.h`: key groups and flute filters, per footage.
+- `Source/dsp/TabPaths.h`: the voice table turned into paths, each connection once.
 - `Source/TabDefs.h`: every tab on the panel (parameter ids).
 - `Source/PluginProcessor.*`: parameters, MIDI, presets (list, .fxp files).
 - `Source/FxpFile.h`: reading and writing .fxp (VST 2 program).

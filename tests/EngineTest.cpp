@@ -846,6 +846,29 @@ int main (int argc, char** argv)
         CHECK (ref > 1e-6 && db < -30.0, "Pre-amps: at full Drive one manual does not distort the other (%.1f dB)", db);
     }
 
+    // ------------------------------------------------ the tabs' paths: each connection once, at the sum of its tabs' gains
+    {
+        auto paths = std::make_unique<TabPaths>();
+        std::mt19937 rng (3);
+        std::uniform_real_distribution<float> u (-1.0f, 1.0f);
+        float worst = 0.0f;
+        for (int round = 0; round < 200; ++round)
+        {
+            float level[kNumVoices], collector[kNumCollectors];
+            for (auto& x : level) x = rng() % 2 != 0 ? 0.5f + u (rng) * 0.5f : 0.0f;
+            for (auto& x : collector) x = u (rng);
+            float tabByTab[2][kNumChassisInputs] {}, byPath[2][kNumChassisInputs] {};
+            forEachLink ([&] (int voice, int manual, int from, int to, float gain) { tabByTab[manual][to] += level[voice] * gain * collector[from]; });
+            paths->setLevels (level);
+            paths->run (collector, [&] (int manual, int input, float x) { byPath[manual][input] += x; });
+            for (int m = 0; m < 2; ++m)
+                for (int i = 0; i < kNumChassisInputs; ++i) worst = std::max (worst, std::fabs (tabByTab[m][i] - byPath[m][i]));
+        }
+        CHECK (paths->count() < TabPaths::kNumLinks && worst < 1.0e-6f,
+               "Tabs' paths: %d connections of the voice table on %d paths, the same inputs as tab by tab (max diff %.1e)",
+               TabPaths::kNumLinks, paths->count(), (double) worst);
+    }
+
     // ------------------------------------------------ the two amplifiers (2026-12-20): Main / Leslie rockers
     {
         // Swell: Flute 8' (a flute) + Trumpet 8' (a reed); Great: Melodia 8'. Leslie amplifier in L, Main in R.

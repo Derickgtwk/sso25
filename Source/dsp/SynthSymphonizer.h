@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "Filters.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -228,7 +229,8 @@ private:
         double ph[3] {}, t = 0.0, hz = 261.6;
         double aEnv = 0.0, fEnv = 0.0;
         int aStage = 0, fStage = 0;        // 0 attack, 1 decay/sustain, 2 release
-        double s1 = 0.0, s2 = 0.0, g = 0.1, k = 1.4, a1 = 0.0, a2 = 0.0, a3 = 0.0;
+        SVFd filter;
+        double k = 1.4;   // its damping
         uint32_t age = 0;
         bool fresh = true;
     };
@@ -279,7 +281,7 @@ private:
                 if ((! v.gate && best->gate) || (v.gate == best->gate && v.age < best->age)) best = &v;
         }
         auto& v = *best;
-        if (v.key < 0) { v.s1 = v.s2 = 0.0; v.aEnv = v.fEnv = 0.0; for (auto& q : v.ph) q = 0.0; }
+        if (v.key < 0) { v.filter.reset(); v.aEnv = v.fEnv = 0.0; for (auto& q : v.ph) q = 0.0; }
         v.key = k; v.gate = true; v.t = 0.0; v.aStage = 0; v.fStage = 0; v.age = ++ageCounter; v.fresh = true;
     }
     void noteOff (int k) noexcept
@@ -335,28 +337,21 @@ private:
     // the topology-preserving state-variable filter (Zavalishin)
     void setFilter (Voice& v, double fc) const noexcept
     {
-        fc = std::clamp (fc, 20.0, 0.45 * sr);
-        v.g = std::tan (kPi * fc / sr);
         v.k = 2.0 - 1.9 * (double) std::clamp (p.res, 0.0f, 1.0f);
-        v.a1 = 1.0 / (1.0 + v.g * (v.g + v.k));
-        v.a2 = v.g * v.a1;
-        v.a3 = v.g * v.a2;
+        v.filter.setDamping (std::max (fc, 20.0), v.k, sr);
     }
     double svf (Voice& v, double x) const noexcept
     {
-        const double v3 = x - v.s2;
-        const double v1 = v.a1 * v.s1 + v.a2 * v3;
-        const double v2 = v.s2 + v.a2 * v.s1 + v.a3 * v3;
-        v.s1 = 2.0 * v1 - v.s1;
-        v.s2 = 2.0 * v2 - v.s2;
-        if (std::fabs (v.s1) < 1.0e-15) v.s1 = 0.0;
-        if (std::fabs (v.s2) < 1.0e-15) v.s2 = 0.0;
-        if (! std::isfinite (v.s1) || ! std::isfinite (v.s2)) { v.s1 = v.s2 = 0.0; return 0.0; }
+        auto& f = v.filter;
+        const auto y = f.step (x);
+        if (std::fabs (f.ic1) < 1.0e-15) f.ic1 = 0.0;
+        if (std::fabs (f.ic2) < 1.0e-15) f.ic2 = 0.0;
+        if (! std::isfinite (f.ic1) || ! std::isfinite (f.ic2)) { f.reset(); return 0.0; }
         switch (p.ftype)
         {
-            case BandPass: return v1 * v.k;
-            case HighPass: return x - v.k * v1 - v2;
-            default:       return v2;
+            case BandPass: return y.band * v.k;
+            case HighPass: return x - v.k * y.band - y.low;
+            default:       return y.low;
         }
     }
 

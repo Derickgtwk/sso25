@@ -34,6 +34,7 @@
 #include "../tube/TubeAmp.h"
 #include "Voicing.h"
 #include "FluteGroups.h"
+#include "TabPaths.h"
 #include "Symphonizers.h"
 #include "MultiChannelChorus.h"
 #include "Percussion.h"
@@ -282,6 +283,7 @@ public:
         supplyV = bussV = 1.0f; barV[0] = barV[1] = 1.0f; attackGrid = 0.0f;
         for (auto& v : voiceLevel) v = 0.0f;
         accompGain = settings.accompSoft ? kAccompSoft : 1.0f;
+        pathsMoving = true;
         for (auto& c : chassis) c.reset();
         for (auto& row : coilA) for (auto& f : row) f.reset();
         for (auto& row : coilB) for (auto& f : row) f.reset();
@@ -315,6 +317,7 @@ public:
                                 || (s.voice[kVoiceChimes] > 0) != (settings.voice[kVoiceChimes] > 0);
         const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
         settings = s;
+        pathsMoving = true;
         ownTube.setDriveDb (s.driveDb);
         sym.set (s);
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
@@ -587,7 +590,7 @@ public:
                 const float cap = ! sus ? kCKeyNoSustain : (k >= kTopKeysFirst ? kCKeyTop : kCKeyLow);
                 const float drive = std::max (p.ext, p.chime * barV[b]);
                 const float gIn = drive > p.line ? (p.ext >= p.chime * barV[b] ? p.extG : kGChime) : 0.0f;
-                const float c = dt / cap;
+                const float c = p.c = dt / cap;
                 p.n = p.line + c * gIn * drive;
                 p.d = 1.0f + c * (gIn + kGKeyLoad + (p.onBar ? kGKey : 0.0f));
                 p.drv = drive;
@@ -605,8 +608,7 @@ public:
                     p.line = p.pac = p.amp = pointAmp[k] = 0.0f;
                     continue;
                 }
-                const float cap = ! sus ? kCKeyNoSustain : (k >= kTopKeysFirst ? kCKeyTop : kCKeyLow);
-                if (p.onBar)               p.line = (p.n + dt / cap * kGKey * bar) / p.d;
+                if (p.onBar)               p.line = (p.n + p.c * kGKey * bar) / p.d;
                 else if (p.drv > p.line)   p.line = p.n / p.d;
                 // released, the line runs down on its sustain capacitor (times fitted to recordings)
                 else p.line = std::max (p.drv, p.line * (k >= kTopKeysFirst ? lineDecayTop : lineDecayLow));
@@ -621,72 +623,16 @@ public:
             if (gak) tickGakKeying (gakLive, gakBias, gakCtl);
 
             // ---------------- collectors
-            clearProjections();
-            project (envUpper, footMask[0], projUD, gak ? gakLive : upperLive, repeatActive ? repeatGain : nullptr);
-            project (pointAmp, footMask[1], projUS, gak ? gakLive : firingLive, repeatActive ? repeatGain : nullptr);
-            project (envLower, footMask[2], projLD, lowerLive);
+            for (auto& x : collector) x = 0.0f;
+            project (envUpper, footMask[0], KeyedDirect, gak ? gakLive : upperLive, repeatActive ? repeatGain : nullptr);
+            project (pointAmp, footMask[1], KeyedByNeon, gak ? gakLive : firingLive, repeatActive ? repeatGain : nullptr);
+            project (envLower, footMask[2], KeyedLower, lowerLive);
 
             // ---------------- tabs -> quality control chassis
+            if (pathsMoving) updatePaths();
             chassis[0].clearInputs();
             chassis[1].clearInputs();
-            for (int v = 0; v < kNumVoices; ++v)
-                voiceLevel[v] = flushTail (voiceLevel[v] + (settings.voice[v] - voiceLevel[v]) * cSmooth);
-            float familyGain[kNumFamilies];
-            for (int f = 0; f < kNumFamilies; ++f)
-                familyGain[f] = 1.0f + (kSoloBoost[f] - 1.0f) * voiceLevel[kFamilySolo[f]];
-            // Accomp 8' loads the Great's 8' groups; Solo 8' lifts the load, so with it down Accomp does nothing
-            accompGain += ((settings.accompSoft ? kAccompSoft : 1.0f) - accompGain) * cSmooth;
-            familyGain[FamGr8] = accompGain + (kSoloBoost[FamGr8] - accompGain) * voiceLevel[kFamilySolo[FamGr8]];
-
-            for (int v = 0; v < kNumVoices; ++v)
-            {
-                float lv = voiceLevel[v];
-                if (v == kVoiceToneColor) lv *= voiceLevel[kVoiceQuint]; // Tone Color only plays with Quint on
-                if (lv < 1.0e-5f) continue;
-                if (kVoiceFamily[v] != NoFamily) lv *= familyGain[kVoiceFamily[v]];
-
-                const VoiceDef& vd = kVoices[v];
-                Chassis& ch = chassis[vd.manual];
-                for (int c = 0; c < vd.numComps; ++c)
-                {
-                    const Comp& cp = vd.comps[c];
-                    const Proj* p;
-                    float g = cp.gain * lv;
-                    if (vd.manual == Upper)
-                    {
-                        if (isDirectFootage (cp.foot)) p = &projUD[cp.foot];
-                        else p = &projUS[cp.foot];
-                    }
-                    else p = &projLD[cp.foot];
-
-                    const FluteGroupSet& groups = kFluteGroups[cp.foot];
-                    const int numGroups = groups.numGroups;
-                    if (cp.dest == Flute)
-                    {
-                        for (int gI = 0; gI < numGroups; ++gI)
-                            if ((cp.groups >> gI) & 1u)
-                            {
-                                const FluteGroup& fg = groups.g[cp.into > 0 ? cp.into - 1 : gI];
-                                ch.flutes.in[fg.filter] += g * p->grp[gI] * fg.gain;
-                            }
-                    }
-                    else
-                    {
-                        float s = p->sq;
-                        if (cp.groups != kAllGroups)
-                        {
-                            s = 0.0f;
-                            for (int gI = 0; gI < numGroups; ++gI)
-                                if ((cp.groups >> gI) & 1u) s += p->grp[gI];
-                        }
-                        const float x = g * s;
-                        if (cp.dest == StrAmp) ch.str += x;
-                        else if (cp.dest == KinuraCoil) ch.kin += x;
-                        else if (cp.dest == VoxCoupling) ch.vox += x;
-                        else ch.reeds.in[cp.dest - Form212] += x;
-                    }
-                }
-            }
+            paths.run (collector, [this] (int manual, int input, float x) { chassis[manual].in[input] += x; });
 
             float upperOut = chassis[0].process();
             if (perc.active())
@@ -1131,7 +1077,6 @@ private:
     // OutMain: the Leslie amplifier, or the Swell's line; OutMainR: the Main amplifier, or that line's right side
     enum Output { OutMain, OutMainR, OutGreat, OutGreatR, OutPedal, kNumOutputs };
 
-    struct Proj { float sq = 0; float grp[kMaxFluteGroups] {}; };
     struct KeyRange { int lo = 0, hi = 0; };   // keys lo .. hi - 1
 
     // One firing point (one key position of the upper 8'-4'-2'): the key line with its sustain
@@ -1144,7 +1089,7 @@ private:
         float ext = 0.0f;    // drive from Swell to Great or AOC (their own supplies), 0 = none
         float chime = 0.0f;  // drive from a chime contact, as a fraction of the buss
         float extG = 0.0f;   // conductance of the S2G / AOC feed (1/megohm)
-        float n = 0.0f, d = 1.0f, drv = 0.0f; // this sample's backward Euler terms (render loop)
+        float n = 0.0f, d = 1.0f, drv = 0.0f, c = 0.0f; // this sample's backward Euler terms (render loop)
         bool onBar = false;  // upper key down: its line sits on the key buss bar
     };
 
@@ -1153,13 +1098,8 @@ private:
     struct ToneFilters
     {
         void prepare (double sr) { for (int i = 0; i < kNumToneFilters; ++i) lp[i].set (kToneFilterHz[i], kToneFilterQ, sr); }
-        void reset()
-        {
-            for (auto& f : lp) f.reset();
-            clear();
-        }
-        void clear() { for (auto& x : in) x = 0.0f; }
-        float process() noexcept
+        void reset() { for (auto& f : lp) f.reset(); }
+        float process (const float* in) noexcept   // in: one input per figure
         {
             float y = 0.0f;
             for (int i = 0; i < kNumToneFilters; ++i)
@@ -1171,7 +1111,6 @@ private:
             return y;
         }
         static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
-        float in[kNumToneFilters] {};
         SVF lp[kNumToneFilters];
     };
 
@@ -1197,21 +1136,18 @@ private:
             voxNet.z1 = voxNet.z2 = 0.0;
             clearInputs();
         }
-        void clearInputs()
-        {
-            flutes.clear(); reeds.clear();
-            str = kin = vox = 0.0f;
-        }
+        void clearInputs() { for (auto& x : in) x = 0.0f; }
         float process() noexcept
         {
-            fluteSum = flutes.process();   // the flutes alone (the GAK's Tibia channel)
+            fluteSum = flutes.process (in + FluteIn);   // the flutes alone (the GAK's Tibia channel)
             // Vox Humana: its coupling network, then the same 1700 filter grid as the English Horn
+            const float vox = in[VoxIn], kin = in[KinuraIn];
             if (std::fabs (vox) >= kSilent || std::fabs (voxNet.z1) + std::fabs (voxNet.z2) >= 1.0e-9)
-                reeds.in[Form1700 - Form212] += (float) voxNet.process ((double) vox);
+                in[ReedIn + Form1700 - Form212] += (float) voxNet.process ((double) vox);
             else voxNet.z1 = voxNet.z2 = 0.0;
-            float y = fluteSum + reeds.process();
+            float y = fluteSum + reeds.process (in + ReedIn);
             // Kinura 8' (GAK25H Dwg. 2): its coil network feeds the string preamp, like Cello and Violin
-            float s = str;
+            float s = in[StringIn];
             if (std::fabs (kin) >= kSilent || std::fabs (kinBP.ic1) + std::fabs (kinBP.ic2) + std::fabs (kinHP.z) >= 1.0e-7f)
                 s += kinBP.bp (kinHP.hp (kin)) * (float) (1.0 / kKinuraQ);   // unity gain at the coil's peak
             else { kinHP.reset(); kinBP.reset(); }
@@ -1241,26 +1177,47 @@ private:
 
         static constexpr float kSilent = ToneFilters::kSilent;
         ToneFilters flutes, reeds;
-        float str = 0.0f, kin = 0.0f, vox = 0.0f;
+        float in[kNumChassisInputs] {};   // what the tabs' paths feed (ChassisInput)
         float fluteSum = 0.0f;   // last process(): its flute part (the rest are reeds, strings, diapasons)
         SVF kinBP;
         OnePole strHP, strLP, kinHP;
         Biquad voxNet;
     };
 
-    static bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223 || f == FNazard; }
-
-    void clearProjections()
+    // One sample of the tabs' levels (4 ms glides, no click), and the gain of every path. Once no level moves any
+    // more the gains stand still, and this is not called again until a tab moves.
+    void updatePaths() noexcept
     {
-        for (auto& p : projUD) p = Proj {};
-        for (auto& p : projUS) p = Proj {};
-        for (auto& p : projLD) p = Proj {};
+        pathsMoving = false;
+        auto glide = [this] (float& x, float target)
+        {
+            const float was = x;
+            x = flushTail (x + (target - x) * cSmooth);
+            if (x != was) pathsMoving = true;
+        };
+        for (int v = 0; v < kNumVoices; ++v) glide (voiceLevel[v], settings.voice[v]);
+        float familyGain[kNumFamilies];
+        for (int f = 0; f < kNumFamilies; ++f)
+            familyGain[f] = 1.0f + (kSoloBoost[f] - 1.0f) * voiceLevel[kFamilySolo[f]];
+        // Accomp 8' loads the Great's 8' groups; Solo 8' lifts the load, so with it down Accomp does nothing
+        glide (accompGain, settings.accompSoft ? kAccompSoft : 1.0f);
+        familyGain[FamGr8] = accompGain + (kSoloBoost[FamGr8] - accompGain) * voiceLevel[kFamilySolo[FamGr8]];
+
+        float level[kNumVoices];
+        for (int v = 0; v < kNumVoices; ++v)
+        {
+            level[v] = voiceLevel[v];
+            if (v == kVoiceToneColor) level[v] *= voiceLevel[kVoiceQuint]; // Tone Color only plays with Quint on
+            if (level[v] < 1.0e-5f) level[v] = 0.0f;
+            else if (kVoiceFamily[v] != NoFamily) level[v] *= familyGain[kVoiceFamily[v]];
+        }
+        paths.setLevels (level);
     }
 
     // Sum the keyed tones of one keying system into its footage collectors.
     // (only the keys in 'live': the others have level 0)
     // groupGain (Marimba Repeat, upper manual only): the gain of each key's repeat group, or nullptr.
-    void project (const float* env, unsigned mask, Proj* proj, KeyRange live, const float* groupGain = nullptr) noexcept
+    void project (const float* env, unsigned mask, KeyingSystem keying, KeyRange live, const float* groupGain = nullptr) noexcept
     {
         if (mask == 0) return;
         int feet[kNumFootages], numFeet = 0;   // the footages in the mask, lowest first
@@ -1274,12 +1231,12 @@ private:
             {
                 const int f = feet[i];
                 const ToneMap& tm = keyMap[f][k];
-                Proj& p = proj[f];
+                float* const c = collector + collectorOf (keying, f, 0);
                 // a coil tone takes the same path as every other tone (flute groups, triode filters, string amp)
                 const float tone = tm.coil != NoCoil ? coilTone[tm.coil - 1][tm.tone - kFirstMasterTone] : gen.sq[tm.tone];
                 const float s = tone * e;
-                p.sq += s;
-                if (tm.group >= 0) p.grp[tm.group] += s;
+                c[0] += s;
+                if (tm.group >= 0) c[1 + tm.group] += s;
             }
         }
     }
@@ -1820,7 +1777,9 @@ private:
     // collector's 22K). Solved with the generator's 1M per key (Dwg. 2A): -3.5 to -4.9 dB on the flutes.
     static constexpr float kAccompSoft = 0.63f;
     float accompGain = 1.0f;
-    Proj projUD[kNumFootages], projUS[kNumFootages], projLD[kNumFootages];
+    float collector[kNumCollectors] {};
+    TabPaths paths;             // from the collectors to the chassis' inputs
+    bool pathsMoving = true;    // a tab, a Solo or Accomp is on its way to its new level
     bool firingDirty = true;
 
     float tremGain = 1.0f, cancelGain = 1.0f;
