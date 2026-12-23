@@ -345,6 +345,9 @@ projects and MIDI Program Change still pick the same sounds):
   plugin twice: a tab went down and up again, or a menu opened and closed.
 - **Linux Standalone: sound at the first start where JACK owns the sound card.** The app tried ALSA only and started
   silent. While no driver has been chosen in Settings, it now uses JACK when ALSA cannot open.
+- **Less work for the computer while the window is open and nothing plays.** The blinking cursor redrew the whole green
+  display twice a second. It now redraws only itself: without a graphics card (virtual machines, remote desktops) the
+  idle window goes from about 40% of a core to about 13%.
 - **Web version: the first click always turns the sound on**, also when it comes while the page is still loading (seen in
   Firefox).
 - **No more memory growing without end while the plugin window is open.** Every new line the display
