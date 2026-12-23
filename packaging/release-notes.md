@@ -8,13 +8,14 @@ amplifiers, a new look, sound
 refinements taken from the organ's drawings, and fixes. Projects and presets saved with earlier versions open with the settings they were saved with
 (the new stops off).
 
-## New: Marimba Repeat
+## New: Repeat, Marimba or plain
 
-- **A MARIMBA REPEAT tab** at the end of the effect voices, taken from the circuit of a later Lowrey
-  (the GAK25H). It is not a plain percussion repeat: two pulse trains take turns, and every other group
-  of three notes is on each of them (F F# G and B C C# on one, G# A A# and D D# E on the other), so half
-  of a chord strikes on the beat and the other half off it. Each strike is a 47 ms pulse that dies
-  away over about 50 ms, as on the organ. It works on the upper keyboard only.
+- **A REPEAT rocker** next to the effect voices: Off, **Marimba** or **Plain**. It works on the upper keyboard only.
+- **Marimba** is taken from the circuit of a later Lowrey (the GAK25H). Two pulse trains take turns, and
+  every other group of three notes is on each of them (F F# G and B C C# on one, G# A A# and D D# E on
+  the other), so half of a chord strikes on the beat and the other half off it. Each strike is a 47 ms
+  pulse that dies away over about 50 ms, as on the organ.
+- **Plain** strikes every note together, with no alternating rhythm, and starts from each key you press.
 - **REPEAT SPEED**, a new lever on the top rail, sets the speed: 4.3 to 10.6 strikes a second, the
   range of the GAK25H. With **SYNC** on, the lever picks a note value instead (1/4 to 1/32, dotted and
   triplet values included) and the strikes follow the DAW's tempo and bar (the Standalone app runs at
@@ -22,14 +23,13 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
 
 ## New: Percussion
 
-- **A PERCUSSION group** after the effect voices, from the circuit of the same later Lowrey (the GAK25H).
-  Every key you press strikes the Swell's flutes, which ring and die away, while a soft bass stays under
-  the low notes for as long as you hold them, as on the organ. The tab has two levels: half way down
-  **Short** (0.7 seconds), all the way **Long** (2.75 seconds, inside the 2.5 to 3 the service manual asks for).
-- **PERCUSS. VOICE** picks what is struck: the flutes, or the reeds and strings. The others play on as
+- **A PERCUSSION rocker** next to the Repeat, from the circuit of the same later Lowrey (the GAK25H).
+  Every key you press strikes the Swell, which rings and dies away, while a soft bass stays under the
+  low notes for as long as you hold them, as on the organ. **Short** lasts 0.7 seconds, **Long** 2.75
+  seconds, inside the 2.5 to 3 the service manual asks for.
+- **Right-click it** to strike only the flutes, or only the reeds and strings. The others play on as
   usual, so a percussive flute can sit on a held string.
-- **PERCUSS. REPEAT** strikes the held notes again and again, starting from each key press. It follows
-  the REPEAT SPEED lever and SYNC, which it shares with the Marimba Repeat.
+- **With the Repeat on**, the held notes are struck again and again.
 
 ## New: Nazard 2 2/3'
 

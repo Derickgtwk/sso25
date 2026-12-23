@@ -79,15 +79,14 @@ inline constexpr int kNumRepeatNotes = 7;
 inline constexpr int kRepeatNoteDefault = 4;   // 1/16, as in "Baba O'Riley"
 
 // Percussion (owner, 2026-12-23): not on the Festival; the Lowrey GAK25H's (service manual Dwg. 5, see
-// dsp/Percussion.h), a group of its own after the effect voices. The GAK's four tabs in three: Off /
-// Short / Long is one tab with two levels of descent, like Accomp 8'. Its repeat runs at the REPEAT
-// SPEED lever's speed (and SYNC), which the Marimba Repeat uses too. Parameters after every other one.
-inline constexpr const char* kParamPercussion = "percussion";      // Off / Short / Long
-inline constexpr const char* kParamPercVoice  = "perc_voice";      // Flute / Reed (and strings)
-inline constexpr const char* kParamPercRepeat = "perc_repeat";
-inline constexpr TabDef kPercussionTab = { kParamPercussion, "Percuss.", "", "Short", "Long", C::Ivory, "" };
-inline constexpr TabDef kPercVoiceTab  = { kParamPercVoice, "Percuss. Voice", "", "Flute", "Reed", C::Bordo, "" };
-inline constexpr TabDef kPercRepeatTab = { kParamPercRepeat, "Percuss. Repeat", "", "", "", C::Ivory, "" };
+// dsp/Percussion.h). It and the repeat are two three-position rockers next to the effect voices (owner,
+// 2026-12-23: fewer tabs; kComboPercussion, kComboRepeat): one repeat for everything, as on the H25-4 and
+// D575. What the Percussion strikes (the GAK's Tibia / Reed String tab) is in its right-click menu, All by
+// default. Parameters after every other one.
+inline constexpr const char* kParamPercussion     = "percussion";       // Off / Short / Long
+inline constexpr const char* kParamPercVoice      = "perc_voice";       // All / Flutes / Reeds and strings
+inline constexpr const char* kPercVoiceNames[]    = { "All", "Flutes", "Reeds and strings" };
+inline constexpr const char* kParamRepeatTogether = "repeat_together";  // with marimba_repeat on: two groups in turn / every note at once
 
 // Nazard 2 2/3' (owner, 2026-12-18): the true 2 2/3', which the Festival does not have; the Lowrey
 // GAK25H's Tibia 2 2/3' (see FNazard in dsp/Voicing.h). An ivory tab next to Tone Color in the
@@ -248,6 +247,14 @@ inline constexpr ComboRocker kComboPedSust = { { "ped_sust_on", "Pedal Sust.", "
     { "Off", "Med.", "Long" }, "Pedal Sustain: click the top, middle or bottom of the rocker. Off, Medium or Long." };
 inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "", "Soft", "Full", C::Ivory, "" }, "ped_level", nullptr,
     { "Soft", "Med.", "Full" }, "Pedal volume: click the top, middle or bottom of the rocker. Soft, Medium or Full." };
+// Percussion and Repeat (owner, 2026-12-23). marimba_repeat keeps its meaning (projects and presets with it
+// on open at Marimba); repeat_together turns it into the plain repeat.
+inline constexpr ComboRocker kComboPercussion = { { kParamPercussion, "Percussion", "", "Off", "Long", C::Ivory, "" }, kParamPercussion, nullptr,
+    { "Off", "Short", "Long" }, "Percussion (as on the Lowrey GAK25H, not on the Festival): every key struck makes the Swell ring and die away, over a "
+    "soft bass that stays. Click the top, middle or bottom: Off, Short or Long. Right-click: all the voices, or only the flutes or the reeds and strings." };
+inline constexpr ComboRocker kComboRepeat = { { kParamMarimbaRepeat, "Repeat", "", "Off", "Plain", C::Bordo, "" }, kParamMarimbaRepeat, kParamRepeatTogether,
+    { "Off", "Marimba", "Plain" }, "Repeat, on the Swell. Click the top, middle or bottom. Marimba (Lowrey GAK25H): F F# G and B C C# strike on the beat, "
+    "G# A A# and D D# E off it. Plain: every note together, starting from each key press. Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC." };
 // Ensemble (owner, 2026-12-22), the three-phase bucket-brigade chorus of the Lowrey H25-4 (Schematic 17,
 // see dsp/EnsembleBBD.h): Off / Ensemble / Celeste, on every tab of both manuals and the String
 // Symphonizer (the H25's Flute Chorus took only its flutes; owner 2026-12-22: every tab), and Chorus Celeste. One choice parameter, after every other one.
@@ -427,7 +434,7 @@ constexpr bool sameId (const char* a, const char* b) noexcept
 // Accomp 8': Off / Soft / Med.
 constexpr bool isAccompTab (const char* id) noexcept { return sameId (id, "gr_accomp8"); }
 // stop tabs with two levels of descent (Off / half way / all the way): Accomp 8'
-constexpr bool isLevelTab (const char* id) noexcept { return isAccompTab (id) || sameId (id, kParamPercussion); }
+constexpr bool isLevelTab (const char* id) noexcept { return isAccompTab (id); }
 
 // The Pedal Volume tabs: the level each one sets (0 Soft, 1 Med., 2 Full), or -1 for any other tab.
 constexpr int pedalLevelOfTab (const char* id) noexcept

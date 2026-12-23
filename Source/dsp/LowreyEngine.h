@@ -19,7 +19,8 @@
 //   Marimba Repeat (not on the Festival; the Lowrey GAK25H's, service manual Dwg. 1): the upper
 //   manual's keys are keyed by two alternating pulse trains, every other group of three note
 //   names on each, so half the notes strike on the beat and the others off it (see tickRepeat).
-//   Percussion (the GAK25H's too, Dwg. 5): the upper manual's flutes, or its reeds and strings,
+//   Its plain form strikes every held note together.
+//   Percussion (the GAK25H's too, Dwg. 5): the upper manual (or only its flutes, or its reeds and strings)
 //   struck at each key press and dying away over a soft bass that stays (see Percussion.h).
 //
 //   Pedal: monophonic, lowest note priority, drive taken from the generator and counted
@@ -124,13 +125,13 @@ struct Settings
     bool swellVolFull = true, greatVolFull = true, organVolSolo = true, brillianceFull = false;
     bool pedBourdon = false, pedStringBass = false, pedSustOn = false, pedSustLong = false;
     int pedLevel = 1; // 0 soft, 1 med, 2 full
-    bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
+    bool repeatOn = false;              // Repeat (not on the Festival: see tickRepeat)
+    bool repeatTogether = false;        // plain: every note at once; otherwise the Marimba's two groups in turn
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
     int percussion = 0;                 // Percussion (GAK25H, see Percussion.h): 0 Off, 1 Short, 2 Long
-    bool percReeds = false;             // it takes the reeds and strings instead of the flutes
-    bool percRepeat = false;            // Percuss. Repeat
-    double percPeriod = 1.0 / 6.0;     // seconds between two of its strikes
-    bool percSynced = false;            // the DAW places its clock (syncPercussion)
+    int percVoice = 0;                  // what it strikes: 0 all, 1 the flutes, 2 the reeds and strings
+    double strikePeriod = 1.0 / 6.0;   // plain repeat: seconds between two strikes
+    bool strikeSynced = false;          // the DAW places its clock: a key strikes at once but does not move it
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
     bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of the stock half step (both only roughly: kGlideCents)
     bool gakKeying = false;             // upper manual keyed as on the GAK25H (diode keying) instead of the Festival's
@@ -291,9 +292,9 @@ public:
         std::memset (envUpper, 0, sizeof (envUpper));
         std::memset (envLower, 0, sizeof (envLower));
         std::memset (gakV, 0, sizeof (gakV));
-        repeatTime = 0.0; repeatMix = 0.0f;
+        repeatTime = 0.0; repeatMix = 0.0f; repeatKick = 0;
         perc.reset();
-        for (int c = 0; c < 2; ++c) { repeatKey[c] = 0.0f; repeatGain[c] = 1.0f; }
+        for (int c = 0; c < 2; ++c) { repeatKey[c] = 0.0f; repeatGain[c] = 1.0f; repeatPulse[c] = false; }
         for (auto& p : point) p = FiringPoint {};
         for (auto& a : pointAmp) a = 0.0f;
         supplyV = bussV = 1.0f; barV[0] = barV[1] = 1.0f; attackGrid = 0.0f;
@@ -339,8 +340,8 @@ public:
         const bool mcs = s.genieOn && s.genieMcs;
         if (mcs != mcsActive) { mcsActive = mcs; updateLowerKeys(); }
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
-        perc.set (s.percussion, s.percReeds ? Percussion::Reeds : Percussion::Flutes, s.percRepeat,
-                  std::clamp (s.percPeriod, kRepeatMinPeriod, kRepeatMaxPeriod), s.percSynced);
+        perc.set (s.percussion, (Percussion::Voices) std::clamp (s.percVoice, 0, 2), s.repeatOn && s.repeatTogether,
+                  std::clamp (s.strikePeriod, kRepeatMinPeriod, kRepeatMaxPeriod), s.strikeSynced);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -369,7 +370,15 @@ public:
     void noteOn (int division, int key)
     {
         // the Percussion's pulse detector hears the upper keys and the lower ones coupled to the Swell tabs
-        if (key >= 0 && key < kNumKeys && (division == kUpper || (division == kLower && settings.s2gOn))) perc.strike();
+        if (key >= 0 && key < kNumKeys && (division == kUpper || (division == kLower && settings.s2gOn)))
+        {
+            perc.strike();
+            if (repeatKeying() && settings.repeatTogether)   // so does the plain repeat
+            {
+                if (settings.strikeSynced) repeatKick = (int) (std::min (kRepeatPulse, 0.5 * repeatClock()) * sr);
+                else repeatTime = 0.0;
+            }
+        }
         if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = true; firingDirty = true; }
         if (division == kLower && key >= 0 && key < kNumKeys)
         {
@@ -574,8 +583,8 @@ public:
         const float gakCtl = sus ? kGakSustainCtl : 0.0f;
         // Marimba Repeat: while its tab is on, or until the tab's switch-over has faded; otherwise
         // the upper collectors go straight to the tabs, as on the Festival, and nothing changes
-        const bool repeatActive = settings.repeatOn || repeatMix != 0.0f;
-        const double repeatPeriod = std::clamp (settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod);
+        const bool repeatActive = repeatKeying() || repeatMix != 0.0f;
+        const double repeatPeriod = repeatClock();
 
         for (int n = 0; n < numSamples; ++n)
         {
@@ -1011,7 +1020,7 @@ public:
     static constexpr double kRepeatHzMin = 4.3, kRepeatHzMax = 10.6;     // the GAK's range, per bus (VR3)
     static constexpr double kRepeatMinPeriod = 0.02, kRepeatMaxPeriod = 4.0; // what tempo sync may ask for
 
-    // The same for the Percussion's repeat (its period is Settings::percPeriod).
+    // The same for the Percussion under the plain repeat (its period is Settings::strikePeriod).
     void syncPercussion (double phase) noexcept { perc.sync (phase); }
 
     // Tempo sync: where the repeat clock is in its period (0..1), from the DAW's position. Called
@@ -1019,7 +1028,16 @@ public:
     void syncRepeat (double phase) noexcept
     {
         if (! settings.repeatOn || ! (phase >= 0.0 && phase < 1.0)) return;
-        repeatTime = phase * std::clamp (settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod);
+        repeatTime = phase * repeatClock();
+    }
+
+    // The keying pulses are on the upper manual. Not with the plain repeat and the Percussion together:
+    // there the Percussion's own multivibrator repeats, as on the GAK.
+    bool repeatKeying() const noexcept { return settings.repeatOn && ! (settings.repeatTogether && settings.percussion > 0); }
+    // The period of the keying clock: one strike (plain) or one of each group (Marimba).
+    double repeatClock() const noexcept
+    {
+        return std::clamp (settings.repeatTogether ? settings.strikePeriod : settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod);
     }
 
     // --------------------------------------------------------------- test hooks
@@ -1541,24 +1559,36 @@ private:
     // percussion repeat). The keying gain
     // is taken as proportional to the line voltage. Every upper footage and both keying systems of the
     // Swell go through it (the GAK has no neon firing system); the Great and the pedal never do.
+    //
+    // Plain repeat (owner, 2026-12-23, asked for by a player of a Wandering Genie): the same pulse on both
+    // lines at once, every note together, and a key restarts it, as on the later Lowreys (H25-4 Schematic 11,
+    // D575 Schematics 6 and 7, whose Harmonic, Banjo and Guitar voices repeat this way).
+    // With the Percussion on, the Marimba's pulses strike it too, or it would die away under them.
     void tickRepeat (double period) noexcept
     {
         // the tab moves the keyswitches from the steady supply to the pulse lines over a few ms: no click
-        repeatMix = flushTail (repeatMix + ((settings.repeatOn ? 1.0f : 0.0f) - repeatMix) * cSmooth);
+        repeatMix = flushTail (repeatMix + ((repeatKeying() ? 1.0f : 0.0f) - repeatMix) * cSmooth);
         bool pulse[2] { false, false };
-        if (settings.repeatOn)
+        if (repeatKeying())
         {
             // Pulse #1 first, as soon as the tab is on; Pulse #2 half a period later
             const double half = 0.5 * period, width = std::min (kRepeatPulse, half);
             pulse[0] = repeatTime < width;
             pulse[1] = repeatTime >= half && repeatTime < half + width;
+            if (settings.repeatTogether)
+            {
+                if (repeatKick > 0) { --repeatKick; pulse[0] = true; }   // a key off the DAW's beat
+                pulse[1] = pulse[0];
+            }
+            else if (settings.percussion > 0 && ((pulse[0] && ! repeatPulse[0]) || (pulse[1] && ! repeatPulse[1]))) perc.strike();
             repeatTime += 1.0 / sr;
             if (repeatTime >= period) repeatTime -= period;
             if (repeatTime >= period) repeatTime = 0.0;   // the speed changed to a shorter period
         }
-        else repeatTime = 0.0;
+        else { repeatTime = 0.0; repeatKick = 0; }
         for (int c = 0; c < 2; ++c)
         {
+            repeatPulse[c] = pulse[c];
             if (pulse[c]) repeatKey[c] += (1.0f - repeatKey[c]) * cRepeatRise;   // the shaper's 2.6 ms
             else          repeatKey[c] = flushTail (repeatKey[c] * cRepeatFall);  // 500 MFD into 100 ohm
             repeatGain[c] = 1.0f + (repeatKey[c] - 1.0f) * repeatMix;
@@ -1883,6 +1913,8 @@ private:
     double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s
     float repeatMix = 0.0f;                // the Marimba Repeat tab, steady supply (0) to pulses (1), smoothed
     float repeatKey[2] { 0.0f, 0.0f };     // Pulse #1 / #2 keying voltage, relative to +22 V
+    bool repeatPulse[2] { false, false };  // each line's pulse, the sample before
+    int repeatKick = 0;                    // samples left of a key's own strike
     float repeatGain[2] { 1.0f, 1.0f };    // each key group's keying gain
     FiringPoint point[kNumKeys];
     float pointAmp[kNumKeys] {};

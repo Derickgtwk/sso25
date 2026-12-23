@@ -153,6 +153,70 @@ int main (int argc, char** argv)
         CHECK (fin, "absurd period from a host (1 us) is clamped, output finite");
     }
 
+    // ---- the plain repeat (2026-12-23): every note together, from the key on, once per strikePeriod
+    {
+        Settings s = rep; s.repeatTogether = true; s.strikePeriod = 1.0 / kFastHz;
+        auto opensOf = [] (Engine& e, std::vector<float>& g, int group, int n, int syncEvery = 0, double beat = 0.125)
+        {
+            float x = 0.0f; std::vector<double> at;
+            for (int i = 0; i < n; ++i)
+            {
+                if (syncEvery > 0 && i % syncEvery == 0) e.syncRepeat (std::fmod (i / SR / beat, 1.0));
+                e.render (&x, 1);
+                g.push_back (e.repeatGain[group]);
+                if (g.size() > 1 && g[g.size() - 2] < 0.5f && g.back() >= 0.5f) at.push_back ((double) i / SR);
+            }
+            return at;
+        };
+        Engine e; e.prepare (SR); e.setSettings (s);
+        std::vector<float> g;
+        (void) opensOf (e, g, 0, (int) (0.1 * SR));   // 100 ms in, the line has fallen: a key starts the clock again
+        e.noteOn (Engine::kUpper, 31);
+        const auto at = opensOf (e, g, 0, (int) SR);
+        bool even = at.size() >= 7 && at[0] < 0.005;
+        for (size_t i = 1; i < at.size(); ++i) even = even && std::fabs (at[i] - at[i - 1] - 1.0 / kFastHz) < 0.002;
+        CHECK (even, "plain: a key strikes at once and %zu strikes follow in 1 s, one period apart", at.size());
+        CHECK (e.repeatGain[0] == e.repeatGain[1], "plain: both groups of notes strike together");
+
+        // with the DAW's clock: on the beat, and a key off the beat is heard at once without moving it
+        Settings d = s; d.strikePeriod = 0.125; d.strikeSynced = true;
+        Engine y; y.prepare (SR); y.setSettings (d);
+        std::vector<float> h;
+        const auto beats = opensOf (y, h, 1, (int) SR, 480);
+        bool on = beats.size() >= 7;
+        for (double b : beats) on = on && std::fmod (b + 0.01, 0.125) < 0.02;
+        CHECK (on, "plain, tempo sync: %zu strikes in 1 s of 1/16 at 120 BPM, all on the beat", beats.size());
+        (void) opensOf (y, h, 1, (int) (0.1 * SR), 480);
+        const double clock = y.repeatTime;
+        y.noteOn (Engine::kUpper, 31);
+        CHECK (y.repeatTime == clock && ! opensOf (y, h, 1, (int) (0.01 * SR)).empty(), "plain, tempo sync: a key off the beat sounds at once, the clock stays");
+    }
+
+    // ---- with the Percussion on
+    {
+        Settings s = rep; s.percussion = 1; s.repeatPeriod = 0.25; s.strikePeriod = 0.125;
+        auto strikes = [] (Settings st, bool& gated)
+        {
+            Engine e; e.prepare (SR); e.setSettings (st); e.noteOn (Engine::kUpper, 31);
+            float x = 0.0f, last = 0.0f; int n = 0; gated = false;
+            for (int i = 0; i < (int) SR; ++i)
+            {
+                e.render (&x, 1);
+                const float v = e.perc.volt;
+                if (v > last + 1.0e-4f && e.perc.pulseLeft == e.perc.pulseLen - 1) ++n;
+                last = v;
+                gated = gated || e.repeatGain[0] < 0.5f;
+            }
+            return n;
+        };
+        bool gated = false;
+        const int m = strikes (s, gated);
+        CHECK (gated && m == 8, "Marimba with the Percussion: both groups' pulses strike it (%d in 1 s of 8)", m);
+        s.repeatTogether = true;
+        const int p = strikes (s, gated);
+        CHECK (! gated && p == 8, "plain with the Percussion: its own strikes (%d in 1 s of 8), the keys on the steady supply", p);
+    }
+
     // ---- block size does not matter
     {
         const Run a = play (rep, 28, 1.0, 1.2, 1);

@@ -117,17 +117,20 @@ int main()
 
     // ---- Flute / Reed: the other channel goes by untouched
     {
-        Settings r = shortP; r.percReeds = true;
+        Settings r = shortP; r.percVoice = 2;
         CHECK (play (r, hold (48), 1.0).out == play (organ, hold (48), 1.0).out, "Reed: the flutes are left exactly as they were");
         Settings str = organ; str.voice[kFlute8] = 0.0f; str.voice[kVoiceSwellBase + 6] = 1.0f;
-        Settings strP = str; strP.percussion = 1; strP.percReeds = true;
+        Settings strP = str; strP.percussion = 1; strP.percVoice = 2;
         const double d = dB (rms (play (strP, hold (48), 2.0).out, 1.5, 2.0), rms (play (str, hold (48), 2.0).out, 1.5, 2.0));
         CHECK (d < -15.0, "Reed: a string dies away (%.1f dB)", d);
+        strP.percVoice = 0;
+        CHECK (play (strP, hold (48), 0.5).out != play (str, hold (48), 0.5).out && play (shortP, hold (48), 0.5).out != play (organ, hold (48), 0.5).out,
+               "All: strings and flutes are both struck");
     }
 
     // ---- the repeat: its rate, from the key on, and with the DAW's clock
     {
-        Settings s = shortP; s.percRepeat = true; s.percPeriod = 1.0 / 7.0;
+        Settings s = shortP; s.repeatOn = s.repeatTogether = true; s.strikePeriod = 1.0 / 7.0;
         const std::vector<Key> keys { { 0.05, 36, true, Engine::kUpper } };
         const auto at = strikes (play (s, keys, 2.05, 1).level);
         bool even = at.size() > 10;
@@ -135,7 +138,7 @@ int main()
         CHECK (even && std::fabs (at[1] - 0.05) < 0.005, "repeat: %zu strikes in 2 s, one period apart, the first with the key", at.size());
 
         // 120 BPM, 1/16; the DAW's position each block, a little early or late as hosts give it
-        s.percPeriod = 0.125; s.percSynced = true;
+        s.strikePeriod = 0.125; s.strikeSynced = true;
         Engine e; e.prepare (SR); e.setSettings (s);
         std::vector<float> level;
         float x = 0.0f;
@@ -154,7 +157,7 @@ int main()
 
     // ---- off: exactly the organ as it was, also after it has been on; no click going off
     {
-        Settings other = organ; other.percReeds = true; other.percRepeat = true; other.percPeriod = 0.1;
+        Settings other = organ; other.percVoice = 2; other.repeatTogether = true; other.strikePeriod = 0.1;
         CHECK (play (other, hold (31), 0.5).out == play (organ, hold (31), 0.5).out, "tab off: output identical, whatever the other two say");
         Engine e; e.prepare (SR); e.setSettings (longP);
         std::vector<float> buf ((size_t) (0.5 * SR));
@@ -172,7 +175,7 @@ int main()
 
     // ---- block size, odd periods, other sample rates
     {
-        Settings s = longP; s.percRepeat = true; s.percPeriod = 0.17;
+        Settings s = longP; s.repeatOn = s.repeatTogether = true; s.strikePeriod = 0.17;
         const Run a = play (s, hold (28), 1.0, 1), b = play (s, hold (28), 1.0, 512);
         double diff = 0.0;
         for (size_t i = 0; i < a.out.size(); ++i) diff = std::max (diff, (double) std::fabs (a.out[i] - b.out[i]));
@@ -181,7 +184,7 @@ int main()
         for (double sr : { 8000.0, 44100.0, 192000.0 })
         {
             Engine e; e.prepare (sr);
-            Settings t = s; t.percPeriod = 1.0e-9; e.setSettings (t);
+            Settings t = s; t.strikePeriod = 1.0e-9; e.setSettings (t);
             e.noteOn (Engine::kUpper, 60);
             std::vector<float> buf (4096);
             for (int i = 0; i < 8; ++i) { e.render (buf.data(), (int) buf.size()); for (float v : buf) fin = fin && std::isfinite (v) && std::fabs (v) < 4.0f; }

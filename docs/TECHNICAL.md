@@ -72,13 +72,22 @@ open with the new one.
       owner's recordings, the note dies about 0.65 s (Med.) and 2.4 s (Long) after the key is
       released.
 - **Percussion** (`Source/dsp/Percussion.h`), from the GAK25H (service manual Dwg. 5), not on the
-  Festival. It works on the Swell's filtered flutes, or on its reeds and strings, after the tabs' filters:
-  one FET modulator for all notes (a high-pass path), struck by every key press, plus a bass bypass (a
-  low-pass path) that sounds while the key is held. The length comes from .47 MFD (Short) or 1.87 MFD (Long),
-  with VR6 set for the manual's 2.5 to 3 s. Percuss. Repeat strikes again at the REPEAT SPEED lever's speed,
-  or once per note value with SYNC. The other Lowreys checked: the T2 (Dwg. 4B) has the same idea with a
-  neon lamp and photocells; the H25-4 keys separate percussion voices digitally. On the GAK the lower
-  manual's voices share the filters and are struck too; here the percussion is the Swell's alone.
+  Festival. It works on the Swell after the tabs' filters (all of it by default, or only the flutes or
+  the reeds and strings, in the rocker's right-click menu; the GAK has one modulator and a tab that
+  picks one of the two): an FET modulator for all notes (a high-pass path), struck by every key press,
+  plus a bass bypass (a low-pass path) that sounds while the key is held. The length comes from .47 MFD
+  (Short) or 1.87 MFD (Long), with VR6 set for the manual's 2.5 to 3 s. The other Lowreys checked: the
+  T2 (Dwg. 4B) has the same idea with a neon lamp and photocells; the H25-4 keys separate percussion
+  voices digitally. On the GAK the lower manual's voices share the filters and are struck too; here the
+  percussion is the Swell's alone.
+- **Repeat** (`Engine::tickRepeat`), one rocker, Off / Marimba / Plain, at the REPEAT SPEED lever's speed
+  or once per note value with SYNC. Marimba is the GAK25H's (Dwg. 1): two pulse trains in turn, each
+  keying every other group of three notes, free running. Plain keys every note together and starts again
+  with each key press (with the DAW's clock running, the key sounds at once and the clock stays put).
+  The later Lowreys have both behind one Repeat button, by voice: H25-4 (Schematic 11) and D575
+  (Schematics 6 and 7) repeat the Harmonic, Banjo or Guitar voices together and alternate the Marimba
+  and Mandolin. With the Percussion on, Plain is the Percussion's own repeat (the GAK's Percuss. Repeat),
+  and the Marimba's pulses strike it. Parameters: `marimba_repeat` (as in 0.8.4.9) and `repeat_together`.
 - **Flutes by key group** (`Source/dsp/FluteGroups.h`): each footage has its collector groups
   (16': 5 groups; 8'/4'/2': 7; 5 1/3' and 2 2/3': 9, the 9th only on the 2 2/3'), and each group
   feeds a fixed 2-pole RC low-pass, with no resonance (the exception is Tone Color up to A5: a model of the
