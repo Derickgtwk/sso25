@@ -17,7 +17,9 @@
  #define RTLD_NOW 0
 #else
  #include <dlfcn.h>
+ #include <csignal>
  #include <sys/wait.h>
+ #include <unistd.h>
  #include <X11/Xlib.h>
  #include <X11/Xutil.h>
  #include <X11/extensions/XTest.h>
@@ -828,6 +830,76 @@ static bool hostGuiParentGone()
 }
 #endif
 
+#ifndef _WIN32
+// A host window that takes over the showing of the windows inside it, as GTK's socket does (Ardour):
+// X asks the host to show the plugin's window, and the host answers only when it is back in its own
+// event loop. A plugin that waits for its window to be shown, inside the call that opens it, then
+// freezes the host for good.
+struct SocketWin : public Win
+{
+    using Win::Win;
+    void redirect() { XSelectInput (dpy(), w, SubstructureRedirectMask | SubstructureNotifyMask); XSync (dpy(), False); }
+    int asked = 0;
+    void answer()
+    {
+        while (XPending (dpy()))
+        {
+            XEvent e; XNextEvent (dpy(), &e);
+            if (e.type == MapRequest) { ++asked; XMapWindow (dpy(), e.xmaprequest.window); }
+            else if (e.type == ConfigureRequest)
+            {
+                const auto& c = e.xconfigurerequest;
+                XWindowChanges ch { c.x, c.y, c.width, c.height, c.border_width, c.above, c.detail };
+                XConfigureWindow (dpy(), c.window, (unsigned) c.value_mask, &ch);
+            }
+        }
+        XSync (dpy(), False);
+    }
+    // the plugin's window inside this one: shown, in the corner, and of the size asked for
+    bool childIsRight (unsigned wd, unsigned ht)
+    {
+        Window root, parent, *kids = nullptr; unsigned n = 0;
+        if (! XQueryTree (dpy(), w, &root, &parent, &kids, &n) || n == 0) { printf ("  no window of the plugin inside the host's\n"); return false; }
+        XWindowAttributes a {}; XGetWindowAttributes (dpy(), kids[n - 1], &a); XFree (kids);
+        printf ("  the plugin's window: %s, at %d,%d, %dx%d (asked %ux%u); the host was asked to show it %d time(s)\n",
+                a.map_state == IsViewable ? "shown" : "NOT shown", a.x, a.y, a.width, a.height, wd, ht, asked);
+        return a.map_state == IsViewable && a.x == 0 && a.y == 0 && a.width == (int) wd && a.height == (int) ht;
+    }
+};
+// a host that hangs says nothing: end the program instead
+struct HangGuard
+{
+    explicit HangGuard (unsigned seconds) { signal (SIGALRM, [] (int) { const char m[] = "  FAIL the plugin never came back: the host is frozen\n"; (void) ! write (1, m, sizeof (m) - 1); _exit (1); }); alarm (seconds); }
+    ~HangGuard() { alarm (0); }
+};
+
+static bool hostGuiGtkSocket()
+{
+    const char* H = "gui-gtk-socket";
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    const char* api = CLAP_WINDOW_API_X11;
+    Inst in; if (! in.open()) return false;
+    for (int opening = 0; opening < 2; ++opening)
+    {
+        if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); break; }
+        uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+        SocketWin win (w, h); win.redirect(); clap_window cw { api, {} }; cw.x11 = win.w;
+        fflush (stdout);
+        {
+            HangGuard guard (30);
+            in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+            auto t0 = Clock::now();
+            while (ms (t0, Clock::now()) < 600.0) { in.service(); pumpTimers(); win.answer(); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
+        }
+        if (! win.childIsRight (w, h)) fail (H, "the plugin's window is not shown in the host's");
+        in.gui->hide (in.p); in.gui->destroy (in.p);
+        pumpUi ({ &in }, 30);
+    }
+    in.close();
+    return true;
+}
+#endif
+
 // (invalid) Teardown shortcuts: plugin destroyed with its window still created and shown, while
 // still active, and while processing (CLAP wants gui.destroy, stop_processing and deactivate first).
 static bool hostCarelessTeardown()
@@ -1026,6 +1098,7 @@ static std::vector<HostDef> gHosts = {
     { "gui-daw-window", "window in a DAW-like layout (toolbar, WM placement), the DAW window moved, area moved and floated", hostGuiDawWindow },
 #endif
     { "gui-parent-gone", "the host destroys its window before gui.destroy", hostGuiParentGone },
+    { "gui-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostGuiGtkSocket },
 #endif
     { "two-copies", "two copies of the plugin's file loaded together (VST3 and CLAP, or two versions), both windows open", hostTwoCopies },
     { "careless-teardown", "(invalid) plugin destroyed with its window open, while active, while processing", hostCarelessTeardown },

@@ -21,7 +21,9 @@
 #include <array>
 #include <memory>
 #ifndef _WIN32
+ #include <csignal>
  #include <sys/wait.h>
+ #include <unistd.h>
  #include <X11/Xlib.h>
 #endif
 
@@ -682,6 +684,75 @@ static bool hostEditorParentGone()
     return true;
 }
 
+// A host window that takes over the showing of the windows inside it, as GTK's socket does (Ardour):
+// X asks the host to show the plugin's window, and the host answers only when it is back in its own
+// event loop. A plugin that waits for its window to be shown, inside the call that opens it, then
+// freezes the host for good.
+struct SocketWin : public Win
+{
+    using Win::Win;
+    void redirect() { XSelectInput (dpy(), w, SubstructureRedirectMask | SubstructureNotifyMask); XSync (dpy(), False); }
+    int asked = 0;
+    void answer()
+    {
+        while (XPending (dpy()))
+        {
+            XEvent e; XNextEvent (dpy(), &e);
+            if (e.type == MapRequest) { ++asked; XMapWindow (dpy(), e.xmaprequest.window); }
+            else if (e.type == ConfigureRequest)
+            {
+                const auto& c = e.xconfigurerequest;
+                XWindowChanges ch { c.x, c.y, c.width, c.height, c.border_width, c.above, c.detail };
+                XConfigureWindow (dpy(), c.window, (unsigned) c.value_mask, &ch);
+            }
+        }
+        XSync (dpy(), False);
+    }
+    // the plugin's window inside this one: shown, in the corner, and of the size asked for
+    bool childIsRight (unsigned wd, unsigned ht)
+    {
+        Window root, parent, *kids = nullptr; unsigned n = 0;
+        if (! XQueryTree (dpy(), w, &root, &parent, &kids, &n) || n == 0) { printf ("  no window of the plugin inside the host's\n"); return false; }
+        XWindowAttributes a {}; XGetWindowAttributes (dpy(), kids[n - 1], &a); XFree (kids);
+        printf ("  the plugin's window: %s, at %d,%d, %dx%d (asked %ux%u); the host was asked to show it %d time(s)\n",
+                a.map_state == IsViewable ? "shown" : "NOT shown", a.x, a.y, a.width, a.height, wd, ht, asked);
+        return a.map_state == IsViewable && a.x == 0 && a.y == 0 && a.width == (int) wd && a.height == (int) ht;
+    }
+};
+// a host that hangs says nothing: end the program instead
+struct HangGuard
+{
+    explicit HangGuard (unsigned seconds) { signal (SIGALRM, [] (int) { const char m[] = "  FAIL the plugin never came back: the host is frozen\n"; (void) ! write (1, m, sizeof (m) - 1); _exit (1); }); alarm (seconds); }
+    ~HangGuard() { alarm (0); }
+};
+
+static bool hostEditorGtkSocket()
+{
+    const char* H = "editor-gtk-socket";
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    Plug p; if (! p.open (gPath)) return false;
+    Frame frame;
+    for (int opening = 0; opening < 2; ++opening)   // the second time as well: Ardour's user closes and opens it
+    {
+        IPlugView* v = p.ctrl->createView (ViewType::kEditor);
+        if (! v) { fail (H, "no editor"); return false; }
+        ViewRect r {}; v->getSize (&r);
+        SocketWin w (r.getWidth(), r.getHeight()); w.redirect();
+        v->setFrame (&frame);
+        fflush (stdout);
+        {
+            HangGuard guard (30);
+            v->attached ((void*) w.w, kPlatformTypeX11EmbedWindowID);
+            auto t0 = Clock::now();
+            while (ms (t0, Clock::now()) < 600.0) { pumpMessages(); w.answer(); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
+        }
+        if (! w.childIsRight ((unsigned) r.getWidth(), (unsigned) r.getHeight())) fail (H, "the plugin's window is not shown in the host's");
+        v->removed(); v->setFrame (nullptr); v->release(); pumpUi (30);
+    }
+    p.close();
+    return true;
+}
+
 // Two instances, the first one deleted (a user removing a track): on Linux the plugin's message
 // thread runs from a timer on the host's run loop, which must stay registered for the instance left.
 // (The CLAP wrapper lost it: ClapZoo first-instance-deleted.)
@@ -897,6 +968,7 @@ static void addHosts()
         { "teardown-orders", "every order VST3 allows for closing the plugin with its editor open, then invalid ones", hostTeardownOrders },
         { "first-instance-deleted", "two instances, the first deleted: the second keeps its run loop timer (Linux)", hostFirstInstanceDeleted },
         { "editor-parent-gone", "(invalid) the host destroys its window before removed()", hostEditorParentGone },
+        { "editor-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostEditorGtkSocket },
         { "editor-careless", "(invalid) view released after its controller, removed() twice", hostEditorCareless },
 #endif
         { "activation-race", "(invalid) setActive/setupProcessing from the UI thread during process()", hostActivationRace },

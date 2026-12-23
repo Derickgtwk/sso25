@@ -124,6 +124,14 @@ function (sso25_patch_sdl)
         "            if (!SSO25_IsEmbedded(window)) {\n                X11_XMoveWindow(display, data->xwindow, dest_x, dest_y);\n            }\n            X11_XRaiseWindow(display, data->xwindow);"
         "        data->pending_position = false;\n        X11_XMoveWindow(display, data->xwindow, x, y);"
         "        data->pending_position = false;\n        if (!SSO25_IsEmbedded(window)) {\n            X11_XMoveWindow(display, data->xwindow, x, y);\n        }")
+    # Linux: Ardour froze for good when the plugin window opened (and any host whose window takes over the
+    # showing of the windows inside it, as GTK's socket does). SDL asked X to show the window and waited
+    # to hear that it was shown, but there X asks the host to show it, and the host was waiting for the
+    # plugin. An embedded window no longer waits: the news comes later, as any other event (ClapZoo
+    # gui-gtk-socket, Vst3Zoo editor-gtk-socket).
+    sso25_patch ("${sso25_sdl_x11w}" "SSO25_X11_EMBEDDED_SHOW"
+        "        if (!(window->flags & SDL_WINDOW_EXTERNAL) && X11_IsDisplayOk(display)) {\n            X11_XIfEvent(display, &event, &isMapNotify, (XPointer)&data->xwindow);"
+        "        if (!(window->flags & SDL_WINDOW_EXTERNAL) && !SSO25_IsEmbedded(window) && X11_IsDisplayOk(display)) { // SSO25_X11_EMBEDDED_SHOW\n            X11_XIfEvent(display, &event, &isMapNotify, (XPointer)&data->xwindow);")
 endfunction()
 
 # Linux, CLAP: with two or more SSO-25 in a project, deleting the first one froze the others
