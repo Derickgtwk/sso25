@@ -1013,41 +1013,43 @@ int main (int argc, char** argv)
             Settings s; s.vibOn = vib; s.glideAuto = autoGlide; e->setSettings (s);
             return e;
         };
+        // how far down, in percent of the stock depth (68 cents, measured on a Lincolnwood recording)
+        auto percent = [] (const Engine& e) { return e.glideCents() / 0.68f; };
         {   // CONT, vibrato on: the 10 MFD vibrato capacitor sits on the line (23.5K x 10.5 uF)
             auto e = make (true, false);
             e->setGlideSwitch (true);  run (*e, 0.5);
-            const float down = e->glideCents();
+            const float down = percent (*e);
             e->setGlideSwitch (false); run (*e, 0.25);
-            const float tau = e->glideCents();
+            const float tau = percent (*e);
             run (*e, 0.75);
-            const float back = e->glideCents();
-            std::printf ("info: glide, vibrato on: %.1f cents down, %.1f after 0.25 s, %.2f after 1 s\n", down, tau, back);
-            CHECK (down > 99.0f, "glide pulls the pitch down a semitone");
+            const float back = percent (*e);
+            std::printf ("info: glide, vibrato on: %.1f %% of the depth down, %.1f after 0.25 s, %.2f after 1 s\n", down, tau, back);
+            CHECK (down > 99.0f, "glide goes all the way down");
             CHECK (tau > 30.0f && tau < 44.0f, "glide with vibrato on returns with a 0.25 s time constant");
             CHECK (back < 2.0f, "glide with vibrato on is back in tune within 1 s");
         }
         {   // CONT, vibrato off: only 0.5 uF on the line, then the 12 ms soft start
             auto e = make (false, false);
             e->setGlideSwitch (true);  run (*e, 0.003);
-            const float start = e->glideCents();
+            const float start = percent (*e);
             run (*e, 0.047);
-            const float at50 = e->glideCents();
-            std::printf ("info: glide, vibrato off: %.1f cents at 3 ms, %.1f at 50 ms\n", start, at50);
-            CHECK (start < 15.0f, "glide starts without a step (%.1f cents at 3 ms)", start);
+            const float at50 = percent (*e);
+            std::printf ("info: glide, vibrato off: %.1f %% of the depth at 3 ms, %.1f at 50 ms\n", start, at50);
+            CHECK (start < 15.0f, "glide starts without a step (%.1f %% of the depth at 3 ms)", start);
             CHECK (at50 > 90.0f, "glide with vibrato off is down within 50 ms");
             run (*e, 0.05);
             e->setGlideSwitch (false); run (*e, 0.08);
-            CHECK (e->glideCents() < 2.0f, "glide with vibrato off is back in tune within 80 ms");
+            CHECK (percent (*e) < 2.0f, "glide with vibrato off is back in tune within 80 ms");
         }
         {   // AUTO: the 10 MFD glide capacitor charges while the switch is held
             auto e = make (false, true);
             e->setGlideSwitch (true); run (*e, 0.05);
-            const float early = e->glideCents();
+            const float early = percent (*e);
             run (*e, 0.3);
-            const float tau = e->glideCents();
+            const float tau = percent (*e);
             run (*e, 0.85);
-            const float late = e->glideCents();
-            std::printf ("info: auto glide: %.1f cents at 50 ms, %.1f at 0.35 s, %.2f at 1.2 s (switch held)\n", early, tau, late);
+            const float late = percent (*e);
+            std::printf ("info: auto glide: %.1f %% of the depth at 50 ms, %.1f at 0.35 s, %.2f at 1.2 s (switch held)\n", early, tau, late);
             CHECK (early > 80.0f, "auto glide drops at once");
             CHECK (tau > 30.0f && tau < 44.0f, "auto glide starts returning at once (10 MFD x 34.5K = 0.35 s)");
             CHECK (late < 5.0f, "auto glide is back in tune with the switch still held");

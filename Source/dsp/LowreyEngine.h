@@ -124,7 +124,7 @@ struct Settings
     bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
-    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of a half step
+    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of the stock two thirds of a half step
     bool gakKeying = false;             // upper manual keyed as on the GAK25H (diode keying) instead of the Festival's
     // the Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place: see SynthSymphonizer.h)
     SynthSymphonizer::Params synth;
@@ -592,8 +592,7 @@ public:
             // C2 diodes out of the vibrato as it goes (74 ms with the vibrato on), in the Vibrato
             // position the vibrato signal is V67B itself, so it dies with the oscillator (26 ms).
             const float vibDepth = vibAmt * oscAmp * (1.0f - glideAmt);
-            // the stock glide drops a half step; Garth Hudson (The Band) had his Lowreys set to a whole tone
-            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * (settings.glideWhole ? 200.0 : 100.0);
+            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * glideDepthCents();
             if (cents != lastCents) { lastCents = cents; lastPitchMul = std::pow (2.0, cents / 1200.0); }
             gen.tick (lastPitchMul, toneNeed);
 
@@ -990,7 +989,7 @@ public:
         for (int k = 0; k < kNumKeys; ++k) n += (envUpper[k] != 0.0f) + (envLower[k] != 0.0f);
         return n;
     }
-    float glideCents() const { return glideSoft * (settings.glideWhole ? 200.0f : 100.0f); } // how far the glide has pulled the pitch down
+    float glideCents() const { return glideSoft * (float) glideDepthCents(); } // how far the glide has pulled the pitch down
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:
@@ -1672,6 +1671,12 @@ private:
     // 0.65 s (Med.) and 2.4 s (Long) after the key is released, the last few dB falling quickly.
     static constexpr float kSustainTauMed  = 0.244f; // 0.65 s / ln (1 / kNeonOffset)
     static constexpr float kSustainTauLong = 0.903f; // 2.4 s / ln (1 / kNeonOffset)
+    // How far the glide drops. The manual says "approximately a semi tone" (p. 315), but a Lincolnwood on
+    // record (Jerry Allen) drops 64 to 81 cents, about two thirds of one (owner, 2026-12-23). Whole is the mod
+    // Garth Hudson (The Band) had on his Lowreys, a whole tone.
+    static constexpr double kGlideHalfCents  = 68.0;
+    static constexpr double kGlideWholeCents = 200.0;
+    double glideDepthCents() const noexcept { return settings.glideWhole ? kGlideWholeCents : kGlideHalfCents; }
     static constexpr double kGlideSoftTau  = 0.012;  // the glide's soft start, by ear (owner, 2026-12-04)
     // Swell Trem swings the buss; this depth keeps the tone's swing as it was (-3.3 dB)
     static constexpr float kTremDepth     = 0.294f;

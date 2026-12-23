@@ -98,7 +98,8 @@ open with the new one.
   instantly if it is off. In AUTO mode the return starts right away, with the glide's 10 µF
   capacitor charging (0.35 s), even with the switch held. Glide always starts smoothly, with no
   step: the pitch follows the line with an extra 12 ms lag (by ear, owner's request). Without
-  vibrato it reaches 90 cents in about 32 ms.
+  vibrato it is 90% of the way down in about 32 ms. The stock depth (Half) is 68 cents: the manual says
+  "approximately a semi tone", and a Lincolnwood on record drops 64 to 81. Whole is 200 cents.
 - Output: volume tabs, Brilliance, expression pedal with the bass boost, soft saturation of the tube
   amplifier. There is no CLEAN any more (owner, 2026-12-09): in Internal and External the signal
   leaves the Power amp for a speaker, so the tubes are always in the sound; the clean signal is the
