@@ -258,7 +258,8 @@ inline constexpr const char* kParamEnsemble = "ensemble";
 // the synthesizer took the Orchestral's place it is hidden, only read by the migrations of older presets
 inline constexpr const char* kParamSymphModel = "symph_model";
 // the whole Symphonizer section on or off (owner, 2026-12-22): off, its plate leaves the panel (the
-// window gets shorter) and none of it plays
+// window gets shorter) and none of it plays. Off at first; a preset turns it on only if it plays one of them
+// (owner, 2026-12-23)
 inline constexpr const char* kParamSymphOn = "symph_on";
 // the Lowrey D575 Cotillion's Choir (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice and its volume
 inline constexpr const char* kParamChoirIds[3] = { "choir_upper", "choir_lower", "choir_solo" };

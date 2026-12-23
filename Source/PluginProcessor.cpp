@@ -219,7 +219,7 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamOrchToLower, "Orchestral to Lower (H25-4)", { "Off", "On" }, 0), "Brass Symphonizer");
     for (int i = 0; i < 5; ++i)
         add (choice (kParamH25StringIds[i], yup::String ("Symphonic Strings ") + kH25StringNames[i] + " (H25-4)", { "Off", "On" }, 0), "String Symphonizer");
-    add (choice (kParamSymphOn, "Symphonizers", { "Off", "On" }, 1), "Brass Symphonizer");
+    add (choice (kParamSymphOn, "Symphonizers", { "Off", "On" }, 0), "Brass Symphonizer");   // Off since 2026-12-23 (owner)
     for (int i = 0; i < 3; ++i)
         add (choice (kParamChoirIds[i], yup::String ("Choir: ") + kChoirNames[i] + " (D575)", { "Off", "On" }, 0), "Choir");
     add (plain (kParamChoirVolume, "Choir Volume (D575)", 0.0f, 1.0f, 0.7f), "Choir");
@@ -876,6 +876,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         a.add (kParamEnsembleManual);
         a.add (kParamEnsTibia); a.add (kParamEnsReed);
         a.add (kParamPercussion); a.add (kParamPlainRepeat); a.add (kParamAccompLevel);
+        a.add (kParamSymphOn);
         for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower, kParamStringsModel }) a.add (id);
         for (auto* id : kParamH25StringIds) a.add (id);
         for (auto* id : kParamChoirIds) a.add (id);
@@ -910,7 +911,7 @@ LowreyAudioProcessor::Registration LowreyAudioProcessor::captureRegistration() c
 void LowreyAudioProcessor::applyRegistration (const Registration& values)
 {
     for (auto& id : registrationParamIDs())
-        if (auto* p = param (id))
+        if (auto* p = param (id); p != nullptr && id != kParamSymphOn)   // the Symphonizers' switch: below
         {
             const auto it = values.find (id);
             setPlain (id, it != values.end() ? it->second : p->getDefaultValue());
@@ -939,6 +940,21 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     if (! held (kParamStringLow)) migrateLegacyStrings();
     migrateStringsModel (held (kParamStringsModel));
     if (! held (kParamSynthMode)) migrateLegacyBrass();
+    // The Symphonizers' switch (owner, 2026-12-23): on only for a preset that plays one of them, so every
+    // other one closes the plate. A preset saved with it off, a voice lit or not, stays off.
+    const auto sw = values.find (kParamSymphOn);
+    setPlain (kParamSymphOn, usesSymphonizers() && (sw == values.end() || sw->second >= 0.5f) ? 1.0f : 0.0f);
+}
+
+// A voice of the Symphonizer section is lit: the strings of the model that plays, the Choir, or the
+// synthesizer with its volume up. Without one the section's switch changes no sound.
+bool LowreyAudioProcessor::usesSymphonizers() const
+{
+    auto lit = [this] (const char* id) { return on (param (id)); };
+    if (getPlain (kParamStringsModel) >= 0.5f) { for (auto* id : kParamH25StringIds) if (lit (id)) return true; }
+    else if (lit (kParamStringLow) || lit (kParamStringHigh)) return true;
+    for (auto* id : kParamChoirIds) if (lit (id)) return true;
+    return getPlain ("synth_volume") > 0.0f;
 }
 
 // The strings got their own model on 2026-12-22; before, the H25-4 and D575 models brought their Symphonic
@@ -1165,6 +1181,9 @@ bool LowreyAudioProcessor::isPresetModified() const
         // at the organ's own; the keyboard layout and the Drive stay as they were, so they are not a change
         const auto it = current.values.find (id);
         const auto* p = param (id);
+        // opening or closing the Symphonizers' plate with nothing lit there changes no sound; a preset
+        // from before the switch opened with it as its voices needed
+        if (id == kParamSymphOn && (it == current.values.end() || ! usesSymphonizers())) continue;
         // the strings' model, missing from a preset saved before it: the one the Symphonizer model brought
         if (it == current.values.end() && id == kParamStringsModel)
         {
@@ -1497,6 +1516,8 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
     if (! held (kParamStringLow)) migrateLegacyStrings();
     migrateStringsModel (held (kParamStringsModel));
     if (! held (kParamSynthMode)) migrateLegacyBrass();
+    // a project from before the Symphonizers' switch always had them on: on if it plays one of them
+    if (! held (kParamSymphOn)) setPlain (kParamSymphOn, usesSymphonizers() ? 1.0f : 0.0f);
 
     clearMidiMap(); // the learned controls belong to the project: a state without them has none
     if (auto* map = state->getChildByName ("MidiMap"))

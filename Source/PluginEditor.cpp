@@ -1874,8 +1874,9 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     symphButton.onPress   = [this] { proc.setPlain (kParamSymphOn, symphShown() ? 0.0f : 1.0f); symphButton.repaint(); timerCallback(); };
     symphButton.onMenu    = [this] { showParamMenu (kParamSymphOn, symphButton); };
     symphButton.onHover   = hoverFor (symphButton, "Symphonizers on/off: off, the Brass and String Symphonizer plate leaves the panel "
-                                                   "(the window gets shorter) and none of it plays. The Golden Harp and chorus speed "
-                                                   "levers live on that plate too. Right-click: MIDI Learn.");
+                                                   "(the window gets shorter) and none of it plays. Presets open it only when they "
+                                                   "use it. The Golden Harp and chorus speed levers live on that plate too. "
+                                                   "Right-click: MIDI Learn.");
     surface.addAndMakeVisible (symphButton);
     {
         // the stop tabs' shadows on the metal, behind every tab (they follow each tablet as it moves)
@@ -2253,6 +2254,7 @@ float LowreyAudioProcessorEditor::defaultScale() const
 void LowreyAudioProcessorEditor::setScale (float s)
 {
     s = yup::jlimit (kMinScale, kMaxScale, s);
+    plateScale = 0.0f;
     setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
 }
 
@@ -2260,6 +2262,7 @@ void LowreyAudioProcessorEditor::resized()
 {
     if (baseW <= 0) return;
     if (heldScale > 0.0f && getSize() != heldSize) heldScale = 0.0f;   // the page was resized: fit it again
+    if (plateScale > 0.0f && nowMs() - plateSince > 700) plateScale = 0.0f;   // resized by hand: that is the scale now
     // the console scales as a whole; if a host forces another aspect ratio it is centred
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
@@ -4046,13 +4049,18 @@ void LowreyAudioProcessorEditor::timerCallback()
     const bool heightChanged = (symphShown() ? 1 : 0) != shownPlate;
     if (heightChanged && shownPlate >= 0)
     {
-        const float s = fitScale();
+        // The scale from before the plate came or went, not the one that fits now: a window that could not
+        // take the exact size (a small screen, the Standalone's bar) got smaller at every change, and
+        // presets open and close the plate too (2026-12-23)
+        const float s = plateScale > 0.0f ? plateScale : fitScale();
         layout();   // the textures already cover the tallest console (texH): no new ones
 #if YUP_EMSCRIPTEN
         if (heldScale <= 0.0f) heldTop = viewOrigin.getY();
         heldScale = s;
         heldSize = getSize();
 #else
+        plateScale = s;
+        plateSince = nowMs();
         setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
 #endif
         resized();
