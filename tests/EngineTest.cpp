@@ -405,6 +405,26 @@ int main (int argc, char** argv)
             SynthSymphonizer::Params qs = on, qw = on; qs.wave = SynthSymphonizer::Square; qw.wave = SynthSymphonizer::Saw;
             std::vector<float> a, b; play (qs, false, -1, 0.4, 0.05, &a); play (qw, false, -1, 0.4, 0.05, &b);
             CHECK (a != b, "Synth: Saw (stairstep) differs from Square");
+            // the Pulse follows the organ's glide (a semitone down), as the Square and Saw do through the generator
+            {
+                SynthSymphonizer::Params qp = on; qp.wave = SynthSymphonizer::Pulse; qp.pw = 0.3f; qp.cutoff = 1.0f; qp.envAmt = 0.0f;
+                auto glided = [&] (bool glide)
+                {
+                    Engine e; e.prepare (SR); Settings s; s.synth = qp; e.setSettings (s);
+                    e.setGlideSwitch (glide); e.noteOn (Engine::kUpper, 24);
+                    std::vector<float> x ((size_t) (SR * 0.5)); e.render (x.data(), (int) x.size());
+                    int zc = 0; for (size_t i = (size_t) (SR * 0.25); i + 1 < x.size(); ++i) zc += (x[i] <= 0.0f && x[i + 1] > 0.0f) ? 1 : 0;
+                    return zc;
+                };
+                const int z0 = glided (false), z1 = glided (true);
+                CHECK (z1 < z0 && z1 > z0 * 0.88, "Synth: the Pulse follows the organ's glide down a semitone (%d -> %d crossings)", z0, z1);
+            }
+            // the 4' past the bank's top (F6 .. C7) folds back an octave, as the organ's 4' does
+            for (int w : { (int) SynthSymphonizer::Square, (int) SynthSymphonizer::Saw })
+            {
+                SynthSymphonizer::Params q = on; q.wave = w; q.f8 = 0.0f; q.f4 = 1.0f; q.cutoff = 1.0f;
+                CHECK (play (q, false, -1, 0.5, 0.05, nullptr, nullptr, nullptr, { 60 }) > 1e-3, "Synth: the %s 4' sounds on the top key (folds back past E7)", w == 0 ? "Square" : "Saw");
+            }
         }
         // Cancel Upper: the upper organ silenced, the synthesizer left
         const double trumpet = play (off, false, 8, 0.5, 0.1), synthAlone = play (on, false, -1, 0.5, 0.1), cancelled = play (on, true, 8, 0.5, 0.1);
@@ -597,10 +617,11 @@ int main (int argc, char** argv)
     // ------------------------------------------------ Ensemble: the H25-4 bucket-brigade chorus (2026-12-22)
     {
         // whole organ and Line; mode 0 off, 1 Ensemble, 2 Celeste; voice 5 Flute 8', 8 Trumpet 8'
-        auto run = [] (bool lineMode, int mode, int voice, bool withOutputs, std::vector<float>& M, std::vector<float>& EL, std::vector<float>& ER, int& wrote, int manual = 1)
+        auto run = [] (bool lineMode, int mode, int voice, bool withOutputs, std::vector<float>& M, std::vector<float>& EL, std::vector<float>& ER, int& wrote, int manual = 1, int families = 3)
         {
             Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
-            Settings s; s.voice[voice] = 1.0f; s.ensembleMode = mode; s.ensembleManual = manual; e.setSettings (s);
+            Settings s; s.voice[voice] = 1.0f; s.ensembleMode = mode; s.ensembleManual = manual;
+            s.ensTibia = (families & 1) != 0; s.ensReed = (families & 2) != 0; e.setSettings (s);
             const int blk = 256, n = (int) (SR * 3) / blk * blk;
             std::vector<float> m (blk), mr (blk), g (blk), gr (blk), el (blk), er (blk);
             if (withOutputs) e.setEnsembleOutputs (el.data(), er.data());
@@ -641,6 +662,20 @@ int main (int argc, char** argv)
                 run (lineMode, 1, 5, true, ma, eg, x1, wa, 2);
                 bool sameSw = true; for (size_t i = 0; i < eb.size(); ++i) sameSw = sameSw && eb[i] == es[i];
                 CHECK (sameSw && rmsFrom (eg, (size_t) SR) < 1e-6, "Ensemble Manual (%s): an upper chord goes through on Swell and Both alike, not on Great", lineMode ? "Line" : "whole organ");
+            }
+            // by family (owner, 2026-12-22): the flutes only with Tibia on, the Trumpet only with Reed/String/Diapason on
+            {
+                std::vector<float> ma, fb, fr, ft, tb, tt, x1; int wa = 0;
+                run (lineMode, 1, 5, true, ma, fb, x1, wa, 1, 3);
+                run (lineMode, 1, 5, true, ma, fr, x1, wa, 1, 1);
+                run (lineMode, 1, 5, true, ma, ft, x1, wa, 1, 2);
+                run (lineMode, 1, 8, true, ma, tb, x1, wa, 1, 3);
+                run (lineMode, 1, 8, true, ma, tt, x1, wa, 1, 1);
+                const double f0 = rmsFrom (fb, (size_t) SR), f1 = rmsFrom (fr, (size_t) SR), f2 = rmsFrom (ft, (size_t) SR);
+                const double t0 = rmsFrom (tb, (size_t) SR), t1 = rmsFrom (tt, (size_t) SR);
+                CHECK (f1 > f0 * 0.99 && f1 < f0 * 1.01 && f2 < f0 * 1e-3 && t0 > 0.0 && t1 < t0 * 1e-3,
+                       "Ensemble by family (%s): the Flute through Tibia (%.3g/%.3g, off %.3g), the Trumpet through Reed/String/Diapason (%.3g, off %.3g)",
+                       lineMode ? "Line" : "whole organ", f1, f0, f2, t0, t1);
             }
         }
         // the delays: 4 .. 9 ms; Celeste keeps the slow swing and drops the fast one
@@ -1240,6 +1275,28 @@ int main (int argc, char** argv)
             const double cl = h2h1 (kVoiceGreatBase + 4), eh = h2h1 (kVoiceGreatBase + 8);
             std::printf ("info: Great Clarinet h2/h1 %.3f, English Horn h2/h1 %.3f\n", cl, eh);
             CHECK (cl < 0.2 && eh > 0.3, "Great Clarinet 8' has no 4' content, English Horn has (chart note 3)");
+        }
+
+        // Vox Humana 8' (Heritage Dwg. 5C): 4.7M || 50 pF against the English Horn's 100 pF, both into the
+        // 1700 filter grid: about half the English Horn in the treble, more of the fundamental below 677 Hz.
+        {
+            auto harm = [] (int voice, int key, double f)
+            {
+                Engine e; e.prepare (SR); Settings st; st.voice[voice] = 1.0f; e.setSettings (st);
+                e.noteOn (Engine::kLower, key - kBaseMidi);
+                std::vector<float> x ((size_t) (SR * 0.5)); e.render (x.data(), (int) x.size());
+                std::vector<float> y (x.begin() + 9600, x.end());
+                const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+                for (float v : y) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; }
+                return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2);
+            };
+            const int eh = kVoiceGreatBase + 8, vox = kVoiceGreatBase + 9;
+            const double lowE = harm (eh, 48, 130.81), lowV = harm (vox, 48, 130.81);     // C3 fundamental
+            const double hiE = harm (eh, 84, 1046.5 * 2), hiV = harm (vox, 84, 1046.5 * 2); // C6, 2nd harmonic
+            std::printf ("info: Vox/E.Horn C3 fundamental %+.1f dB, C6 2nd harmonic %+.1f dB\n",
+                         20 * std::log10 (lowV / lowE), 20 * std::log10 (hiV / hiE));
+            CHECK (lowV > 1.5 * lowE, "Vox Humana keeps more fundamental than the English Horn (4.7M)");
+            CHECK (hiV < 0.7 * hiE && hiV > 0.35 * hiE, "Vox Humana is about half the English Horn in the treble (50 vs 100 pF)");
         }
 
         // Harpsichord = String 8' routing + medium sustain from its effect tab

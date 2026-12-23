@@ -23,7 +23,8 @@ namespace lowrey
 //               about 1/n as a sawtooth's. So they carry the generator's tuning, its divider shape, and the
 //               organ's vibrato and glide line; the strip's own vibrato cannot bend them. Pulse is its own
 //               band-limited oscillator, as the D575 Solo's comparator (IC5A) is, with a width and a slow
-//               width sweep, and takes the strip's vibrato. The bank's 16' ends at C2: the lowest octave's
+//               width sweep, and takes the strip's vibrato; it follows the organ's vibrato and glide line
+//               too (organPitch), as the H25-4's and D575's glide detunes the master oscillator for every voice. The bank's 16' ends at C2: the lowest octave's
 //               16' takes its own key an octave up (as the Choir and the Cello 16' do).
 //   filter    - a state-variable filter, low / band / high pass (the GAK voicing nets are low-pass, peak and
 //               high-pass shapes), with resonance (the D575 VCF) and key tracking
@@ -51,6 +52,7 @@ class SynthSymphonizer
 public:
     static constexpr int kNumKeys = 61, kVoices = 8;
     enum Wave { Square = 0, Saw, Pulse };
+    double organPitch = 1.0;   // the organ's vibrato/glide pitch ratio this sample (the Pulse follows it; owner, 2026-12-22)
     enum FilterType { LowPass = 0, BandPass, HighPass };
 
     struct Params
@@ -160,7 +162,7 @@ public:
                 const double cents = (double) p.tuneCents + 40.0 * (double) p.vibDepth * vibAmt * vibSin;
                 v.hz = 65.40639 * std::pow (2.0, (v.key + cents / 100.0) / 12.0);   // key 0 = C2 at 8'
             }
-            const double hz = v.hz;
+            const double hz = v.hz * organPitch;
             const double pw = p.wave == Square ? 0.5
                             : std::clamp (0.5 - 0.45 * (1.0 - (double) p.pw) + 0.4 * (double) p.pwm * pwmSin, 0.04, 0.96);
             double x = 0.0;
@@ -177,7 +179,7 @@ public:
                 {
                     if (p.wave == Square) { const int t = toneOf (v.key, o); return t >= 0 ? (double) sq[t] : 0.0; }
                     double y = 0.0, w = 1.0;
-                    for (int u = o; u < o + 4; ++u, w *= 0.5) { const int t = toneOf (v.key, u); if (t >= 0) y += w * (double) sq[t]; }
+                    for (int u = o; u < o + 4; ++u, w *= 0.5) { const int t = toneOf (v.key, u, u == o); if (t >= 0) y += w * (double) sq[t]; }
                     return y * kStairScale;
                 };
                 if (p.f16 > 0.0f) x += (double) p.f16 * foot (0);
@@ -205,12 +207,17 @@ private:
     static constexpr double kPi = 3.141592653589793;
     // the stairstep's peak (1 + 1/2 + 1/4 + 1/8 = 1.875) brought back near a full-scale sawtooth's
     static constexpr double kStairScale = 1.0 / 1.875;
-    // key k's footage o (0 = 16', 1 = 8', 2 = 4' .. 5 = 1') in the 65-tone bank; -1 above its top
-    static int toneOf (int k, int o) noexcept
+    // key k's footage o (0 = 16', 1 = 8', 2 = 4' .. 5 = 1') in the 65-tone bank. Past its top (E7) a
+    // footage folds back an octave, as the organ's 4' and 2' do (owner, 2026-12-22: the 4' fell silent from
+    // F6 up); a stairstep's upper octaves past the top are left out (-1), as the Choir leaves them.
+    static int toneOf (int k, int o, bool fold = true) noexcept
     {
         int t = k + 12 * (o - 1);
         if (t < 0) t += 12;                       // the 16' below C2: its key an octave up
-        return t < 65 ? t : -1;
+        if (t < 65) return t;
+        if (! fold) return -1;
+        while (t >= 65) t -= 12;
+        return t;
     }
     static constexpr double kLevel = 0.22;   // one voice of 8' saw at volume 0.7 near the old Trumpet level (ESTIMATE)
 

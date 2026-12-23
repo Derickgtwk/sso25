@@ -273,6 +273,9 @@ void LowreyAudioProcessor::addParameters()
     }
     // the Ensemble's manual (owner, 2026-12-22), after every other parameter
     add (choice (kParamEnsembleManual, "Ensemble Manual", { "Swell", "Both", "Great" }, 1), "Vibrato - Glide");
+    // the Ensemble by family (owner, 2026-12-22)
+    add (choice (kParamEnsTibia, "Ensemble Tibia", { "Off", "On" }, 1), "Vibrato - Glide");
+    add (choice (kParamEnsReed, "Ensemble Reed/String/Diapason", { "Off", "On" }, 1), "Vibrato - Glide");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -368,6 +371,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.synthWave = P (kParamSynthWave);   ap.synthFilter = P (kParamSynthFilter);
     ap.synthMode = P (kParamSynthMode);   ap.synthManual = P (kParamSynthManual);   ap.synthCancel = P (kParamSynthCancel);
     ap.ensembleManual = P (kParamEnsembleManual);
+    ap.ensTibia = P (kParamEnsTibia); ap.ensReed = P (kParamEnsReed);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -489,6 +493,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusStereo = leslieMode() != kLeslieInternal;
     s.ensembleMode = yup::jlimit (0, 2, (int) std::lround (val (ap.ensemble)));
     s.ensembleManual = yup::jlimit (0, 2, (int) std::lround (val (ap.ensembleManual)));
+    s.ensTibia = on (ap.ensTibia); s.ensReed = on (ap.ensReed);
     s.symphOn = on (ap.symphOn);
     s.choirMask = 0;
     for (int i = 0; i < 3; ++i) if (on (ap.choir[i])) s.choirMask |= 1u << i;
@@ -894,6 +899,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         for (auto* id : { kParamPanSwell, kParamPanGreat, kParamPanTibia, kParamPanReed }) a.add (id);
         a.add (kParamEnsemble);
         a.add (kParamEnsembleManual);
+        a.add (kParamEnsTibia); a.add (kParamEnsReed);
         for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower, kParamStringsModel }) a.add (id);
         for (auto* id : kParamH25StringIds) a.add (id);
         for (auto* id : kParamChoirIds) a.add (id);

@@ -121,6 +121,7 @@ public:
     bool stringsActive() const noexcept { return strings.active(); }
     bool h25StringsActive() const noexcept { return h25Strings.active() || choir.active() || synth.active(); }
     int choirVowel() const noexcept { return choir.currentVowel(); }
+    void setOrganPitch (double ratio) noexcept { synth.organPitch = ratio; }   // the organ's vibrato/glide, for the synth's Pulse
 
 private:
     SynthSymphonizer synth;

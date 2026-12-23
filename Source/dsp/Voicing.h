@@ -49,7 +49,8 @@ enum Dest
     Flute = 0,               // flute filters: one low-pass per key-range collector group
     Form212, Form300, Form425, Form600, Form850, Form1200, Form1700, Form2400, // triode tone filters
     StrAmp,                  // string doubler amplifier (broadband)
-    KinuraCoil               // Kinura 8' (GAK25H): a fixed coil band-pass, then the string amp (see Chassis)
+    KinuraCoil,              // Kinura 8' (GAK25H): a fixed coil band-pass, then the string amp (see Chassis)
+    VoxCoupling              // Vox Humana 8': its own coupling network into the 1700 filter (Heritage Dwg. 5C)
 };
 inline constexpr int kNumFormants = 8;
 inline constexpr double kFormantHz[kNumFormants] = { 212, 300, 425, 600, 850, 1200, 1700, 2400 };
@@ -175,7 +176,7 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     /* Trombone 8'   */ { Lower, 3, { { F8, Form850, .106f, Grps (1, 5) }, { F8, Form1200, .106f, Grps (6, 7) }, { F4, Form600, .053f, Grps (1, 5) } } }, // chart: 8' grps 1-5 (850) with the 4' coll (600); grps 6-7 only 8' (1200) (owner, 2026-12-02)
     /* French Horn 8'*/ { Lower, 4, { { F8, Flute, .066f, Grps (1, 3), 3 }, { F8, Flute, .066f, Grps (4, 7) }, { F8, Form425, .029f }, { F4, Form425, .029f } } }, // chart: flute part as Diapason; 8' & 4' voicing collectors to 425
     /* English Horn  */ { Lower, 2, { { F8, Form1700, .084f }, { F4, Form1700, .042f } } },                // chart: 4' & 8' colls (1700 grid)
-    /* Vox Humana 8' */ { Lower, 2, { { F8, Form1700, .084f }, { F4, Form1700, .042f } } },                // chart: 4' & 8' colls (1700 grid), same line as English Horn
+    /* Vox Humana 8' */ { Lower, 2, { { F8, VoxCoupling, .084f }, { F4, VoxCoupling, .042f } } },          // chart: 4' & 8' colls (1700 grid), as English Horn; coupling from the Heritage (see Chassis)
     /* Solo 4'       */ { Lower, 0, {} },                                                                 // +8 dB on the Great 4' family (owner)
     /* Flute 4'      */ { Lower, 1, { { F4, Flute, .12f } } },   // chart: 4' groups 1..7 (flute)
     /* String 4'     */ { Lower, 1, { { F4, StrAmp, .056f } } },   // chart: 4' coll (str. amp)
