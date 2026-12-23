@@ -26,6 +26,10 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
   the pitch of the Tibia 2 2/3' of the Lowrey GAK25H (the Festival's Quint and Tone Color sound a fifth
   above 8'). It plays on its own, has the Tone Color's flute filters, and folds back through the
   doubler coils at the top of the keyboard as the 2' does. Solo 5 1/3'-2 2/3' raises it too.
+- **Tone Color** now uses the doubler coils at the top, as the Festival's drawing 5A wires it: from A#5
+  up it sounds a true 2 2/3', an octave above the Quint, instead of doubling the Quint's own pitch.
+  Below A#5 it goes through a model of the organ's own resonant tone filters, so its 2 2/3' comes through
+  about 10 dB stronger, closer to recordings of a Lowrey Heritage. The other flutes are unchanged.
 
 ## New: Kinura 8'
 
@@ -221,9 +225,12 @@ stereo features". Until now everything went through one. A new **STEREO** group 
 
 ## New: Glide Depth (Half / Whole)
 
-- **A Glide Depth rocker** in the GLIDE group: Half is the stock Lowrey glide (a half step down);
+- **A Glide Depth rocker** in the GLIDE group: Half is the stock Lowrey glide;
   Whole is the mod Garth Hudson of The Band had on his Lowreys, which bends a whole tone down. The
   timing stays the same. Saved with presets.
+- **Each note now glides by its own amount**, as the capacitors of its oscillator set it on the organ: 62 to
+  91 cents on Half (it used to be 100 on every note), 174 to 249 on Whole. It agrees with a recording of a
+  Lowrey Lincolnwood. Chords spread slightly while the glide is held and come back in tune.
 
 ## New: keyboard split on the display
 

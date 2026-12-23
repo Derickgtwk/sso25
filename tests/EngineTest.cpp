@@ -5,6 +5,7 @@
 #include "dsp/LowreyEngine.h"
 #include "leslie/LeslieEngine.h"
 #include "UiNoteQueue.h"
+#include <complex>
 #include <atomic>
 #include <random>
 #include <thread>
@@ -183,9 +184,18 @@ int main (int argc, char** argv)
         for (int k = 0; k < kNumKeys; ++k)
         {
             const auto q = mapFootage (k, F513), t = mapFootage (k, F223);
-            if (q.tone != t.tone || q.octShift != t.octShift || q.coil != t.coil) sameAsQuint = false;
+            if (q.tone != t.tone || q.octShift != t.octShift || q.coil != NoCoil) sameAsQuint = false;
         }
-        CHECK (sameAsQuint, "Tone Color (5 1/3'-2 2/3' tab) plays the same tones as the Quint on every key");
+        CHECK (sameAsQuint, "Tone Color (5 1/3'-2 2/3' tab) is keyed from the Quint's tones on every key; the Quint never uses the coils");
+        // Dwg. 5A: its tab sends the top collectors to the doubler coils
+        bool toneColorCoils = true;
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            const int midi = k + kBaseMidi;
+            const Coil want = midi < 82 ? NoCoil : (midi >= 88 && midi <= 93) ? Coil4800 : Coil3400;
+            if (mapFootage (k, F223).coil != want) toneColorCoils = false;
+        }
+        CHECK (toneColorCoils, "Tone Color: no coil up to A5; A#5..D#6 on 3400, E6..A6 on 4800, A#6..C7 (repeat) on 3400");
 
         // Nazard 2 2/3' (true pitch, GAK25H, 2026-12-18): +19 while the bank lasts (to A5), then the coils like the 2'
         const int A5 = 81 - kBaseMidi, Bb5 = 82 - kBaseMidi, Eb6 = 87 - kBaseMidi, E6 = 88 - kBaseMidi, A6 = 93 - kBaseMidi, Bb6 = 94 - kBaseMidi, C7 = 96 - kBaseMidi;
@@ -1038,41 +1048,43 @@ int main (int argc, char** argv)
             Settings s; s.vibOn = vib; s.glideAuto = autoGlide; e->setSettings (s);
             return e;
         };
+        // how far down, in percent of the stock depth
+        auto percent = [] (const Engine& e) { return 100.0f * e.glideCents() / (float) Engine::kGlideCents[0][0]; };
         {   // CONT, vibrato on: the 10 MFD vibrato capacitor sits on the line (23.5K x 10.5 uF)
             auto e = make (true, false);
             e->setGlideSwitch (true);  run (*e, 0.5);
-            const float down = e->glideCents();
+            const float down = percent (*e);
             e->setGlideSwitch (false); run (*e, 0.25);
-            const float tau = e->glideCents();
+            const float tau = percent (*e);
             run (*e, 0.75);
-            const float back = e->glideCents();
-            std::printf ("info: glide, vibrato on: %.1f cents down, %.1f after 0.25 s, %.2f after 1 s\n", down, tau, back);
-            CHECK (down > 99.0f, "glide pulls the pitch down a semitone");
+            const float back = percent (*e);
+            std::printf ("info: glide, vibrato on: %.1f %% of the depth down, %.1f after 0.25 s, %.2f after 1 s\n", down, tau, back);
+            CHECK (down > 99.0f, "glide goes all the way down");
             CHECK (tau > 30.0f && tau < 44.0f, "glide with vibrato on returns with a 0.25 s time constant");
             CHECK (back < 2.0f, "glide with vibrato on is back in tune within 1 s");
         }
         {   // CONT, vibrato off: only 0.5 uF on the line, then the 12 ms soft start
             auto e = make (false, false);
             e->setGlideSwitch (true);  run (*e, 0.003);
-            const float start = e->glideCents();
+            const float start = percent (*e);
             run (*e, 0.047);
-            const float at50 = e->glideCents();
-            std::printf ("info: glide, vibrato off: %.1f cents at 3 ms, %.1f at 50 ms\n", start, at50);
-            CHECK (start < 15.0f, "glide starts without a step (%.1f cents at 3 ms)", start);
+            const float at50 = percent (*e);
+            std::printf ("info: glide, vibrato off: %.1f %% of the depth at 3 ms, %.1f at 50 ms\n", start, at50);
+            CHECK (start < 15.0f, "glide starts without a step (%.1f %% of the depth at 3 ms)", start);
             CHECK (at50 > 90.0f, "glide with vibrato off is down within 50 ms");
             run (*e, 0.05);
             e->setGlideSwitch (false); run (*e, 0.08);
-            CHECK (e->glideCents() < 2.0f, "glide with vibrato off is back in tune within 80 ms");
+            CHECK (percent (*e) < 2.0f, "glide with vibrato off is back in tune within 80 ms");
         }
         {   // AUTO: the 10 MFD glide capacitor charges while the switch is held
             auto e = make (false, true);
             e->setGlideSwitch (true); run (*e, 0.05);
-            const float early = e->glideCents();
+            const float early = percent (*e);
             run (*e, 0.3);
-            const float tau = e->glideCents();
+            const float tau = percent (*e);
             run (*e, 0.85);
-            const float late = e->glideCents();
-            std::printf ("info: auto glide: %.1f cents at 50 ms, %.1f at 0.35 s, %.2f at 1.2 s (switch held)\n", early, tau, late);
+            const float late = percent (*e);
+            std::printf ("info: auto glide: %.1f %% of the depth at 50 ms, %.1f at 0.35 s, %.2f at 1.2 s (switch held)\n", early, tau, late);
             CHECK (early > 80.0f, "auto glide drops at once");
             CHECK (tau > 30.0f && tau < 44.0f, "auto glide starts returning at once (10 MFD x 34.5K = 0.35 s)");
             CHECK (late < 5.0f, "auto glide is back in tune with the switch still held");
@@ -1146,6 +1158,51 @@ int main (int argc, char** argv)
                                         for (float v : t2) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
             std::printf ("info: Nazard on A#5: F6 %.4f, F7 %.4f\n", amp (1396.9), amp (2793.8));
             CHECK (amp (2793.8) > 2.0 * amp (1396.9), "Nazard on A#5: the 3400 coil gives F7 (true pitch), not F6");
+        }
+
+        // Tone Color from A#5 up: through the coils (Dwg. 5A). Its own part = with Quint minus Quint alone.
+        for (int midi = 81; midi <= 96; ++midi)
+        {
+            const auto both2 = renderTabs ({ kVoiceQuint, kVoiceToneColor }, midi - kBaseMidi, 0.6, 0.6), q2 = renderTabs ({ kVoiceQuint }, midi - kBaseMidi, 0.6, 0.6);
+            auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+                                        for (size_t i = 4800; i < both2.size(); ++i) { const double s0 = both2[i] - q2[i] + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2) / (double) (both2.size() - 4800); };
+            const int sounding = midi >= 94 ? midi - 12 : midi;
+            const double f1 = 440.0 * std::pow (2.0, (sounding + 7 - 69) / 12.0), a1 = amp (f1), a2 = amp (2.0 * f1);
+            std::printf ("info: Tone Color on MIDI %d: Quint pitch %.5f, octave above %.5f\n", midi, a1, a2);
+            if (midi == 81) CHECK (a1 > a2, "Tone Color on A5: the Quint's pitch, no coil");
+            else            CHECK (a2 > 1.5 * a1, "Tone Color on MIDI %d: the coil gives the octave above the Quint (2 2/3')", midi);
+        }
+
+        // ... and below A#5 through the resonant tone filter packs, at any sample rate: the octave above the
+        // Quint (the tab's 2 2/3') comes through, about 10 dB more than the 2-pole low-pass let by.
+        {
+            using Pk = TonePack;
+            auto dB = [] (const Pk& t, double x) { const std::complex<double> s (0, x); std::complex<double> h = t.gain / (s * s + t.lpA1 * s + t.lpA0);
+                for (const auto& c : t.sec) h *= (c[0] * s * s + c[1] * s + c[2]) / (s * s + c[3] * s + c[4]); return 20 * std::log10 (std::abs (h)); };
+            for (int i = 0; i < kToneColorPacks; ++i)
+            {
+                double peak = -200, at = 0;
+                for (double x = 0.1; x < 10; x *= 1.01) if (dB (kToneColorPack[i], x) > peak) { peak = dB (kToneColorPack[i], x); at = x; }
+                CHECK (at > 0.9 && at < 1.1, "Tone Color pack %d Hz peaks on its printed figure (x%.2f)", (int) kFluteGroups[F223].g[i].fc, at);
+                for (const auto& c : kToneColorPack[i].sec) CHECK (c[3] > 0 && c[4] > 0, "Tone Color pack %d Hz is stable", (int) kFluteGroups[F223].g[i].fc);
+            }
+            for (double rate : { 44100.0, 48000.0, 96000.0 })
+            {
+                double ratio[2];
+                for (int withTab = 0; withTab < 2; ++withTab)
+                {
+                    auto e = std::make_unique<Engine>(); e->prepare (rate); Settings s;
+                    s.voice[kVoiceQuint] = 1.0f; s.voice[kVoiceToneColor] = (float) withTab; e->setSettings (s);
+                    e->noteOn (Engine::kUpper, 78 - kBaseMidi);
+                    std::vector<float> x ((size_t) rate); e->render (x.data(), (int) x.size());
+                    auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / rate, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+                                                for (size_t n = x.size() / 2; n < x.size(); ++n) { const double s0 = x[n] + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
+                    const double f1 = 440.0 * std::pow (2.0, (78 + 7 - 69) / 12.0);
+                    ratio[withTab] = 20 * std::log10 (amp (2 * f1) / amp (f1));
+                }
+                std::printf ("info: Tone Color on F#5 at %.0f Hz: octave above the Quint %.1f dB, Quint alone %.1f dB\n", rate, ratio[1], ratio[0]);
+                CHECK (ratio[1] > -14.0 && ratio[1] < -8.0, "Tone Color on F#5 at %.0f Hz: the 2 2/3' comes through", rate);
+            }
         }
 
         // String 8' = 8' + 4' collectors: the second harmonic is there (a lone square has none)

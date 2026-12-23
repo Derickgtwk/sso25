@@ -3118,7 +3118,7 @@ void LowreyAudioProcessorEditor::buildTabs()
             if (id.startsWith ("sw_solo") || id.startsWith ("gr_solo"))
                 t->hint = "Solo: no tone of its own. Raises the other tabs of its group by 8 dB.";
             else if (id == "sw_tonecolor")
-                t->hint = "Tone Color 5 1/3'-2 2/3': the Quint's pitch through the 2 2/3' filters. Sounds only while Quint 5 1/3' is on.";
+                t->hint = "Tone Color 5 1/3'-2 2/3': the Quint's tones through brighter, resonant 2 2/3' filters; from A#5 up, an octave higher through the doubler coils. Sounds only while Quint 5 1/3' is on.";
             else if (id == kParamNazard)
                 t->hint = "Nazard 2 2/3' (as on the Lowrey GAK25H, not on the Festival): the true 2 2/3', an octave and a fifth "
                           "above 8'. Sounds on its own; the top keys fold back through the doubler coils like the 2'.";
@@ -3126,8 +3126,8 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = "Kinura 8' (as on the Lowrey GAK25H, not on the Festival): the 8' and 2' collectors through one "
                           "fixed coil peaking near 4.1 kHz, into the string preamp. A thin, buzzy theatre reed.";
             else if (id == kParamGlideWhole)
-                t->hint = "Glide depth: Half, the stock Lowrey glide (a half step down), or Whole, the mod Garth Hudson "
-                          "of The Band had on his Lowreys (a whole tone down).";
+                t->hint = "Glide depth: Half, the stock Lowrey glide (62 to 91 cents down, each note by its own capacitors), or Whole, the mod Garth Hudson "
+                          "of The Band had on his Lowreys (about a whole tone down, 174 to 249 cents).";
             else if (id == kParamWowHigh)
                 t->hint = "Wow Wow range (Lowrey GAK25H): Low sweeps up to about 2.6 kHz, High higher and brighter.";
             else if (id == kParamChorus)

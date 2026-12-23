@@ -32,8 +32,8 @@ open with the new one.
 - **Keys and tabs only do keying and filtering**. Nothing is allocated per note or per tab, so
   polyphony is unlimited: the 61 keys of both manuals with every tab on cost the same.
 - **Footages**: key k plays tone `k + offset` of the bank (16' = -12, 4' = +12, 2' = +24,
-  5 1/3' = +7). Tone Color (the 5 1/3'-2 2/3' tab) has the same pitch as the Quint, +7, and the 2 2/3'
-  flute filters. **8' never folds back** (C2..C7 fits in the bank).
+  5 1/3' = +7). Tone Color (the 5 1/3'-2 2/3' tab) has the same pitch as the Quint, +7, and
+  resonant 2 2/3' filters (the P-5789 packs, see `kToneColorPack`); from A#5 up it goes through the doubler coils and sounds an octave higher. **8' never folds back** (C2..C7 fits in the bank).
 - **No voice has a waveform of its own**: every component takes the raw tone (the divider's square
   or the V1's pulse at the top). The timbre of each tab comes only from the footages it takes and the
   filters they go through.
@@ -44,7 +44,9 @@ open with the new one.
     and F6..C7 repeats F5..C6 (two repeats from F), all on the 3400. This follows the manual (Lowrey
     names F4/F5..C6). What comes out of the coil is a tone like any other: it goes through the flute
     group and the tab's filters, with no separate path.
-  - Mutations above E7: repeat an octave down.
+  - Mutations above E7: the top keys (A#6..C7) repeat an octave down.
+  - Tone Color from A#5 up: the V1 masters through the doubler coils, a true 2 2/3' (drawing 5A).
+    A#5..D#6 on the 3400, E6..A6 on the 4800, A#6..C7 repeat A#5..C6 on the 3400.
 - **Two keying systems**, as in the organ:
   - direct contacts: Swell 16', 5 1/3', 2 2/3' and Great 8', 4';
   - neon and capacitor "firing": Swell 8'-4'-2'. This is what gives Sustain (Med./Long), slow
@@ -71,7 +73,8 @@ open with the new one.
       released.
 - **Flutes by key group** (`Source/dsp/FluteGroups.h`): each footage has its collector groups
   (16': 5 groups; 8'/4'/2': 7; 5 1/3' and 2 2/3': 9, the 9th only on the 2 2/3'), and each group
-  feeds a fixed 2-pole RC low-pass, with no resonance. In the organ the flute groups go into the same
+  feeds a fixed 2-pole RC low-pass, with no resonance (the exception is Tone Color up to A5: a model of the
+  organ's P-5789 filter pack, a twin-T around a triode that peaks near its printed figure). In the organ the flute groups go into the same
   triode filters as the other voices (Dwg. 5), so flute and reed stay in phase and add up. Each
   group's gain keeps the volume it had with the earlier 4-pole filters. The cutoffs come from the
   212..4800 Hz ladder: the 4' is one ladder octave above the 8', the 2' one above the 4' and the
@@ -79,7 +82,7 @@ open with the new one.
   design). The editable "Flute Groups" table generates that file.
 - **Quality control chassis** (one per manual): the flute filters above, the 8 triode filters
   (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, non-resonant RC) and the "string doubler"
-  amplifier. Only the DBLR coils are tuned.
+  amplifier. Only the DBLR coils and Tone Color's packs are tuned.
   Each tab only defines routing gains into this network (`Source/dsp/Voicing.h`).
 - **Solo tabs** have no sound of their own: each one raises the tab family of its group by 8 dB
   (Swell 16', 8', 4', 2', mutations; Great 8', 4'). **Tone Color** only sounds with Quint 5 1/3' on.
@@ -95,7 +98,8 @@ open with the new one.
   instantly if it is off. In AUTO mode the return starts right away, with the glide's 10 µF
   capacitor charging (0.35 s), even with the switch held. Glide always starts smoothly, with no
   step: the pitch follows the line with an extra 12 ms lag (by ear, owner's request). Without
-  vibrato it reaches 90 cents in about 32 ms.
+  vibrato it is 90% of the way down in about 32 ms. The depth is each master's own, from its
+  capacitors C1 and C2 (`kGlideCents`): 62 to 91 cents on Half, 174 to 249 on Whole.
 - Output: volume tabs, Brilliance, expression pedal with the bass boost, soft saturation of the tube
   amplifier. There is no CLEAN any more (owner, 2026-12-09): in Internal and External the signal
   leaves the Power amp for a speaker, so the tubes are always in the sound; the clean signal is the
@@ -279,8 +283,9 @@ open with the new one.
 - "Vib S-H" on the effect tabs was read as vibrato Slow + Heavy. When the panel's sustain and an
   effect's sustain are on together, the longer one wins.
 - The bank now has 65 tones, like the real generator, so the foldback lands on F.
-- Foldback of the mutations (5 1/3', 2 2/3') in the treble is a simple repeat; the manual shows no
-  DBLR on them.
+- The Quint's foldback in the treble is a simple repeat (A#6..C7 play A#5..C6), as in the manual's
+  notes. For the same three keys on Tone Color the manual disagrees with itself: the chart (drawing 1)
+  prints 3400, while drawings 3 and 5A leave them on the collector of the 4800 coil. The chart is used.
 - AOC follows drawing 4 of the manual (Automatic Orchestra) and the text of the DSO/DSL manual: the
   Great keys C1..C4 form the chord; each held Swell key between C3 and C6 gets the chord notes that
   lie 3 to 11 semitones below it (points F2..A5), through the 8'-4'-2' system. The same note and the

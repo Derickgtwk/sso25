@@ -59,7 +59,14 @@ inline constexpr float  kManualCouplingCut = (float) (1.0 - (1.0 / (2.0 * 3.1415
 //    2' F4..A#4 uses 3400, B4..E5 uses 4800, and F5..C6 repeats F4..C5 all on 3400. (Lowrey key names;
 //    the plugin calls these keys F6..C7, F5..A#5, B5..E6.) So 4' starts at F and 2' repeats
 //    twice starting from F.
-//  - Above E7 on the mutations: the top octave repeats, one octave down.
+//  - Above E7 on the mutations: the top keys (A#6..C7) repeat, one octave down.
+//  - Tone Color (F223, 2026-12-22) shares the Quint's contacts and collectors, so it is keyed from the
+//    Quint's tones; but its tab sends the top collectors to the doubler coils, not to a filter (service
+//    manual Dwg. 5A, Quint 5 1/3'-2 2/3' table and tab wiring: 500 pF to "3400 DBLR" and "4800 DBLR").
+//    Those keys take their tone from the V1 masters: A#5..D#6 (F6..A#6) through the 3400 coil, E6..A6
+//    (B6..E7) through the 4800, so there Tone Color sounds an octave above the Quint, a true 2 2/3'.
+//    A#6..C7 repeat A#5..C6 on the 3400, as the chart (Dwg. 1) and the owner's group 9 have it; Dwg. 3
+//    and 5A leave them on the last collector instead, which goes to the 4800.
 //  - Above E7 on the Nazard 2 2/3' (true pitch, from the Lowrey GAK25H, 2026-12-18): like the 2'. The
 //    GAK's Tibia 2 2/3' (service manual Dwg. 2 + Dwg. 5) sends the keys past its generator to the
 //    2400 and 3400 doublers, and its last group goes back to the lower doubler an octave down. Here
@@ -81,7 +88,11 @@ inline ToneMap mapFootage (int key, Footage f) noexcept
     int w = key + kFootageOffset[f];
     int shift = 0;
     while (w < 0) { w += 12; ++shift; }
-    if (w < kNumTones) return { w, NoCoil, shift };
+    if (w < kNumTones)
+    {
+        if (f == F223 && w >= kFirstMasterTone) return { w, w - kFirstMasterTone < 6 ? Coil3400 : Coil4800, shift };
+        return { w, NoCoil, shift };
+    }
 
     if (f == F4 || f == F2 || f == FNazard)
     {
@@ -94,7 +105,7 @@ inline ToneMap mapFootage (int key, Footage f) noexcept
         return { s, coil, -(m - 1) };
     }
     while (w >= kNumTones) { w -= 12; --shift; }
-    return { w, NoCoil, shift };
+    return { w, f == F223 ? Coil3400 : NoCoil, shift };
 }
 
 struct Settings
@@ -113,7 +124,7 @@ struct Settings
     bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
-    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of a half step
+    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of the stock half step (both only roughly: kGlideCents)
     bool gakKeying = false;             // upper manual keyed as on the GAK25H (diode keying) instead of the Festival's
     // the Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place: see SynthSymphonizer.h)
     SynthSymphonizer::Params synth;
@@ -584,10 +595,20 @@ public:
             // C2 diodes out of the vibrato as it goes (74 ms with the vibrato on), in the Vibrato
             // position the vibrato signal is V67B itself, so it dies with the oscillator (26 ms).
             const float vibDepth = vibAmt * oscAmp * (1.0f - glideAmt);
-            // the stock glide drops a half step; Garth Hudson (The Band) had his Lowreys set to a whole tone
-            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * (settings.glideWhole ? 200.0 : 100.0);
-            if (cents != lastCents) { lastCents = cents; lastPitchMul = std::pow (2.0, cents / 1200.0); }
-            gen.tick (lastPitchMul, toneNeed);
+            // The vibrato moves the twelve masters together; the glide drops each one by its own amount
+            // (kGlideCents). lastPitchMul is their middle, for whatever does not come from a master.
+            const double mean = glideMean (settings.glideWhole ? 1 : 0);
+            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * mean;
+            if (cents != lastCents || glideSoft != lastGlide)
+            {
+                lastCents = cents;
+                lastGlide = glideSoft;
+                lastPitchMul = std::pow (2.0, cents / 1200.0);
+                for (int fam = 0; fam < 12; ++fam)
+                    masterMul[fam] = glideSoft == 0.0f ? lastPitchMul
+                                   : lastPitchMul * std::exp2 (glideSoft * (mean - kGlideCents[settings.glideWhole ? 1 : 0][fam]) / 1200.0);
+            }
+            gen.tick (masterMul, toneNeed);
 
             // ---------------- doubler coils (DBLR): tuned on the V1 master tones themselves, so
             // what leaves a coil is just another tone. It is keyed and collected like any other
@@ -984,7 +1005,24 @@ public:
         for (int k = 0; k < kNumKeys; ++k) n += (envUpper[k] != 0.0f) + (envLower[k] != 0.0f);
         return n;
     }
-    float glideCents() const { return glideSoft * (settings.glideWhole ? 200.0f : 100.0f); } // how far the glide has pulled the pitch down
+    // how far the glide has pulled one master down, in cents (0 = C ... 11 = B)
+    float glideCents (int fam = 0) const { return glideSoft * (float) kGlideCents[settings.glideWhole ? 1 : 0][fam]; }
+
+    // How far the glide drops each of the twelve masters, C to B, in cents: Half, then Whole.
+    // The glide switch makes the diode of each master's 6KM8 put its C2 into the tank, next to C1 (Dwg. 2A), so
+    // the drop goes with C2 / C1. Both come in a few standard values, so it is not the same on every note
+    // (values from the table on the Heritage DSO's Drawing 2; the Festival's drawing has the same circuit
+    // without values):
+    //   C1, uF:  F F# .022 | G G# .018 | A A# B C .015 | C# D .01 | D# E .0082
+    //   C2, uF:  F F# G .0033 | G# A A# .0027 | B C C# .0022 | D D# E .0018
+    // cents = 600 log2 (1 + k 0.506 C2 / C1). The 0.506 is fitted: C2 is already partly in at rest and sits
+    // on part of the coil. A Lincolnwood on record (Jerry Allen) drops C, D, G, A and A# by 64, 73, 76, 81
+    // and 72 cents, within 6 of this. The manual says "approximately a semi tone" (p. 315).
+    // Whole: the mod Garth Hudson (The Band) had on his Lowreys, a whole tone. How it was done is not
+    // documented; here every C2 is three times as big (k = 3), about a whole tone on average (owner, 2026-12-23).
+    static constexpr double kGlideCents[2][12] = {
+        { 62.0, 91.4, 75.5, 91.2, 91.2, 63.3, 63.3, 76.8, 63.3, 75.5, 75.5, 62.0 },
+        { 174.0, 249.4, 209.1, 248.9, 248.9, 177.6, 177.6, 212.5, 177.6, 209.1, 209.1, 174.0 } };
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:
@@ -1146,6 +1184,7 @@ private:
                     const FluteGroup& fg = kFluteGroups[f].g[i];
                     fl[f][i].set (fg.fc, fg.q, sr);
                 }
+            for (int i = 0; i < kToneColorPacks; ++i) tonePack[i].set (kToneColorPack[i], kFluteGroups[F223].g[i].fc, sr);
             // triode tone filters are RC networks: no resonance (Q 0.5 = two real poles)
             for (int i = 0; i < kNumFormants; ++i) formLP[i].set (kFormantHz[i], 0.5, sr);
             strHP.setLP (90.0, sr);
@@ -1159,12 +1198,28 @@ private:
         void reset()
         {
             for (auto& row : fl) for (auto& f : row) f.reset();
+            for (auto& p : tonePack) p.reset();
             for (auto& f : formLP) f.reset();
             strHP.reset(); strLP.reset();
             kinHP.reset(); kinBP.reset();
             voxNet.z1 = voxNet.z2 = 0.0;
             clearInputs();
         }
+        struct Pack   // one tone filter pack P-5789 (kToneColorPack, FluteGroups.h)
+        {
+            Biquad q[3];
+            void set (const TonePack& t, double fc, double sr) noexcept
+            {
+                const double w = 6.283185307179586 * fc, w2 = w * w;
+                q[0].setAnalog (0.0, 0.0, t.gain * w2, 1.0, t.lpA1 * w, t.lpA0 * w2, sr);
+                for (int i = 0; i < 2; ++i)
+                    q[i + 1].setAnalog (t.sec[i][0], t.sec[i][1] * w, t.sec[i][2] * w2, 1.0, t.sec[i][3] * w, t.sec[i][4] * w2, sr);
+            }
+            float process (float x) noexcept { return (float) q[2].process (q[1].process (q[0].process (x))); }
+            bool silent() const noexcept { return q[0].silent() && q[1].silent() && q[2].silent(); }
+            void reset() noexcept { for (auto& b : q) b.reset(); }
+        };
+
         void clearInputs()
         {
             for (auto& row : flute) for (auto& f : row) f = 0.0f;
@@ -1174,12 +1229,20 @@ private:
         float process() noexcept
         {
             float y = 0.0f;
-            // flute collector groups: one 2-pole low-pass per group of each footage
+            // flute collector groups: one 2-pole low-pass per group of each footage, and the resonant
+            // packs for Tone Color below its coil keys
             for (int f = 0; f < kNumFootages; ++f)
                 for (int i = 0; i < kFluteGroups[f].numGroups; ++i)
                 {
-                    SVF& a = fl[f][i];
                     const float in = flute[f][i];
+                    if (f == F223 && i < kToneColorPacks)
+                    {
+                        Pack& p = tonePack[i];
+                        if (std::fabs (in) < kSilent && p.silent()) p.reset();
+                        else y += p.process (in);
+                        continue;
+                    }
+                    SVF& a = fl[f][i];
                     if (std::fabs (in) < kSilent && std::fabs (a.ic1) + std::fabs (a.ic2) < 1.0e-7f)
                     {
                         a.reset();
@@ -1231,6 +1294,7 @@ private:
         float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f, kin = 0.0f, vox = 0.0f;
         float fluteSum = 0.0f;   // last process(): its flute part (the rest are reeds, strings, diapasons)
         SVF fl[kNumFootages][kMaxFluteGroups], formLP[kNumFormants], kinBP;
+        Pack tonePack[kToneColorPacks];
         OnePole strHP, strLP, kinHP;
         Biquad voxNet;
     };
@@ -1669,6 +1733,12 @@ private:
     // 0.65 s (Med.) and 2.4 s (Long) after the key is released, the last few dB falling quickly.
     static constexpr float kSustainTauMed  = 0.244f; // 0.65 s / ln (1 / kNeonOffset)
     static constexpr float kSustainTauLong = 0.903f; // 2.4 s / ln (1 / kNeonOffset)
+    static constexpr double glideMean (int depth) noexcept
+    {
+        double sum = 0.0;
+        for (int fam = 0; fam < 12; ++fam) sum += kGlideCents[depth][fam];
+        return sum / 12.0;
+    }
     static constexpr double kGlideSoftTau  = 0.012;  // the glide's soft start, by ear (owner, 2026-12-04)
     // Swell Trem swings the buss; this depth keeps the tone's swing as it was (-3.3 dB)
     static constexpr float kTremDepth     = 0.294f;
@@ -1842,6 +1912,8 @@ private:
     float expression = 1.0f, expressionTarget = 1.0f;
     // last values of the per-sample curves, so that each is worked out only when its input changed
     double lastCents = 0.0, lastPitchMul = 1.0;
+    double masterMul[12] { 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 };   // pitch ratio of each master, C to B
+    float lastGlide = 0.0f;
     float lastExpression = -1.0f, lastExpressionGain = 0.0f, lastBrillianceGain = -1.0f, lastBrillianceA = 0.0f;
     float meterUpper = 0.0f, meterLower = 0.0f; // peaks since the last takeMeterPeaks()
 
