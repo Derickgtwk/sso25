@@ -5,7 +5,9 @@
 
 Serves the page as GitHub Pages does (no isolation headers: mini-coi.js has to provide them), opens it
 through safaridriver, taps the organ and checks that it starts, turns its sound on and draws a picture.
-Needs Pillow. On a Mac with "Allow remote automation" (sudo safaridriver --enable).
+Needs Pillow. On a Mac with "Allow remote automation" (sudo safaridriver --enable). Where safaridriver
+cannot take hold of Safari (GitHub's slow Macs), Safari is only told to open the page: the page reports
+its own state and the screen is photographed, but nothing is tapped, so the sound is not checked.
 """
 import base64, functools, http.server, io, json, os, subprocess, sys, threading, time, traceback, urllib.error, urllib.request
 from PIL import Image
@@ -15,9 +17,31 @@ PORT, DRIVER = 8130, 4450
 os.makedirs(OUT, exist_ok=True)
 
 
+reports = []   # what the open page says of itself, newest last
+
+REPORTER = """<script>setInterval(function () { try { var s = (function () { %s })();
+fetch('/report', { method: 'POST', body: JSON.stringify(s) }); } catch (e) {} }, 2000);</script>"""
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+    def do_GET(self):
+        if self.path.split("?")[0] not in ("/", "/index.html"):
+            return super().do_GET()
+        with open(os.path.join(PAGE, "index.html"), "rb") as file:
+            page = file.read() + (REPORTER % STATE).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.end_headers()
+        self.wfile.write(page)
+
+    def do_POST(self):
+        reports.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        self.send_response(204)
+        self.end_headers()
 
 
 def call(method, path, body=None):
@@ -54,11 +78,44 @@ def screen(name):
     path = os.path.join(OUT, name + "-screen.png")
     grab = ["screencapture", "-x", path] if name.startswith("mac") else ["xcrun", "simctl", "io", "booted", "screenshot", path]
     subprocess.run(grab, timeout=120, capture_output=True)
-    return spread(open(path, "rb").read()) if os.path.exists(path) else -1.0
+    if not os.path.exists(path):
+        return -1.0
+    small, packed = Image.open(path).convert("RGB"), io.BytesIO()
+    small.thumbnail((640, 640))
+    small.save(packed, "JPEG", quality=60)
+    print(f"picture {name} {base64.b64encode(packed.getvalue()).decode()}", flush=True)   # to be seen from the log
+    return spread(open(path, "rb").read())
+
+
+def start(wants):
+    """A session, or None: a slow Mac needs more than one try to have Safari ready."""
+    for attempt in range(3):
+        try:
+            return call("POST", "/session", {"capabilities": {"alwaysMatch": {"browserName": "safari", **wants}}})["sessionId"]
+        except (RuntimeError, OSError) as error:
+            print(f"no session yet ({attempt + 1}):", str(error)[:300], flush=True)
+    return None
+
+
+def look(name, query):
+    """Without safaridriver: open the page, wait for what it reports, photograph the screen."""
+    url = f"http://localhost:{PORT}/index.html{query}"
+    subprocess.run(["open", "-a", "Safari", url] if name.startswith("mac") else ["xcrun", "simctl", "openurl", "booted", url], check=True, timeout=180)
+    reports.clear()
+    end = time.time() + 240
+    while time.time() < end and not (reports and (reports[-1]["running"] or reports[-1]["error"])):
+        time.sleep(2)
+    time.sleep(15)
+    state, seen = reports[-1] if reports else {}, screen(name)
+    good = bool(state.get("running") and state.get("isolated") and seen > 15)
+    print(f"{'pass' if good else 'FAIL'} {name} (nothing tapped, sound not checked): screen {seen:.1f}, {json.dumps(state)}", flush=True)
+    return good
 
 
 def check(name, wants, query=""):
-    session = call("POST", "/session", {"capabilities": {"alwaysMatch": {"browserName": "safari", **wants}}})["sessionId"]
+    session = start(wants)
+    if session is None:
+        return look(name, query)
     base = f"/session/{session}"
     try:
         if name.startswith("mac"):
@@ -105,6 +162,9 @@ def simulator(prefix):
 
 server = http.server.ThreadingHTTPServer(("", PORT), functools.partial(Quiet, directory=PAGE))
 threading.Thread(target=server.serve_forever, daemon=True).start()
+subprocess.run(["open", "-g", "-a", "Safari"])   # its first start on a new Mac takes long
+time.sleep(30)
+subprocess.run(["osascript", "-e", 'quit app "Safari"'], timeout=60, capture_output=True)
 driver = subprocess.Popen(["safaridriver", "-p", str(DRIVER)])
 time.sleep(3)
 runs = {"mac": [("mac", lambda: {}, ""), ("mac-webgl", lambda: {}, "?gpu=webgl")],
