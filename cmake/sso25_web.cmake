@@ -96,5 +96,13 @@ sso25_web_replace ("      body.has-error #status { color: var(--danger); }\n"
     "      body.has-error #status { box-sizing: border-box; max-width: min(620px, 100vw); padding: 0 20px; color: var(--danger); text-align: center; text-transform: none; letter-spacing: 0.02em; font-size: 14px; line-height: 1.6; }\n")
 sso25_web_replace ("      Module.setStatus('Downloading module');\n"
     "      Module.setStatus('Downloading module');\n\n      // SSO-25: no threads for the page. Without service workers it is known at once; with them, the page\n      // is isolated after mini-coi.js reloads it, within a moment of the first visit.\n      window.setTimeout(function () {\n        if (!runtimeReady && !self.crossOriginIsolated)\n          haltStartup('This browser does not let a page run the threads that make the sound (Tor and Mullvad block them for privacy).' + sso25OtherBrowser);\n      }, typeof Atomics !== 'undefined' && 'serviceWorker' in navigator ? 10000 : 0);\n")
+# A browser can take the graphics away from a page (short of memory, or a phone's tab left in the background):
+# a notice with a Reload button over the organ, instead of the browser's alert box, which also stopped the page.
+sso25_web_replace ("alert('WebGL context lost. You will need to reload the page.'); e.preventDefault();"
+    "e.preventDefault(); document.body.classList.add('graphics-lost');")
+sso25_web_replace ("      .gesture-hint {\n        left: 50%;"
+    "      .lost {\n        position: fixed; z-index: 6; inset: 0; display: none; place-content: center; justify-items: center; gap: 18px; padding: 32px;\n        background: rgb(18 13 8 / 0.94); color: #f3ecdc; font: 400 15px/1.5 var(--sans); text-align: center;\n      }\n      .lost b { font-size: 19px; color: #fff; }\n      .lost button { padding: 10px 18px; border: 1px solid #6e5a39; border-radius: 4px; color: #e8dcc0; font: 500 13px/1.2 var(--sans); }\n      body.graphics-lost .lost { display: grid; }\n      .gesture-hint {\n        left: 50%;")
+sso25_web_replace ("    <div class=\"gesture-hint\" role=\"status\">"
+    "    <div class=\"lost\" role=\"alertdialog\" aria-label=\"The organ is no longer drawn\">\n      <b>The browser stopped drawing the organ</b>\n      <p>It took the graphics memory away from this page. Reload the page to go on playing.</p>\n      <button type=\"button\" onclick=\"location.reload()\">Reload</button>\n    </div>\n    <div class=\"gesture-hint\" role=\"status\">")
 set (sso25_web_shell "${CMAKE_BINARY_DIR}/sso25_web_shell.html")
 file (WRITE "${sso25_web_shell}" "${sso25_shell}")
