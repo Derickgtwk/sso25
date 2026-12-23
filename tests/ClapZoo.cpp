@@ -28,6 +28,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -924,6 +925,87 @@ static bool hostFirstInstanceDeleted()
 }
 #endif
 
+// Two copies of the plugin's file in one DAW, each with its window open: the VST3 and the CLAP together,
+// or two versions side by side. Each copy brings its own window library, and the names it gives the
+// system (window classes, X11 atoms, on the Mac the Objective-C classes) must not collide with the
+// other's. The second file is a copy of the first, or ZOO_SECOND (another version of SSO-25.clap).
+static std::string gModulePath;
+static bool hostTwoCopies()
+{
+    const char* H = "two-copies";
+#ifndef _WIN32
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    const char* api = CLAP_WINDOW_API_X11;
+#else
+    const char* api = CLAP_WINDOW_API_WIN32;
+#endif
+    std::string second = getenv ("ZOO_SECOND") ? getenv ("ZOO_SECOND") : "";
+    std::error_code ec; std::filesystem::path made;
+    if (second.empty())
+    {
+        made = std::filesystem::temp_directory_path (ec) / ("sso25-second-" + std::to_string (Clock::now().time_since_epoch().count()) + ".clap");
+        if (! std::filesystem::copy_file (gModulePath, made, ec)) { fail (H, "could not copy the plugin: " + ec.message()); return false; }
+        second = made.string();
+    }
+    void* lib2 = dlopen (second.c_str(), RTLD_NOW);
+    auto* entry2 = lib2 ? (const clap_plugin_entry*) dlsym (lib2, "clap_entry") : nullptr;
+    if (! entry2 || ! entry2->init (second.c_str())) { fail (H, "the second copy did not load"); return false; }
+    auto* factory1 = gFactory; auto* factory2 = (const clap_plugin_factory*) entry2->get_factory (CLAP_PLUGIN_FACTORY_ID);
+    bool ok = true;
+    {
+        Inst a, b;
+        const bool openA = a.open(); gFactory = factory2; const bool openB = b.open(); gFactory = factory1;
+        if (! openA || ! openB) { fail (H, "an instance did not open"); return false; }
+        activate (a); activate (b);
+        std::atomic<bool> stop { false }, bad { false };
+        std::thread audio ([&] { tAudioThread = true; a.p->start_processing (a.p); b.p->start_processing (b.p); Bufs x; Rng r (12);
+                                 while (! stop)
+                                 {
+                                     // notes only: a control that shows or hides a panel would change the window's size
+                                     for (auto* in : { &a, &b }) { EvList ev; if (r() % 16 == 0) ev.note (r() % 2, (int) (r() % 3), 48 + (int) (r() % 25)); process (*in, x, 256, &ev); if (! x.finite (256)) bad = true; }
+                                     std::this_thread::sleep_for (std::chrono::milliseconds (1));
+                                 }
+                                 a.p->stop_processing (a.p); b.p->stop_processing (b.p); });
+        auto show = [&] (Inst& in) -> HostWin
+        {
+            uint32_t w = 0, h = 0; HostWin win {};
+            if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); ok = false; return win; }
+            in.gui->set_scale (in.p, 1.0); in.gui->get_size (in.p, &w, &h);
+            win = makeHostWin (w, h); auto cw = clapWin (api, win);
+            if (! in.gui->set_parent (in.p, &cw)) { fail (H, "set_parent failed"); ok = false; }
+            in.gui->show (in.p);
+            return win;
+        };
+        auto check = [&] (const char* what, HostWin win)
+        {
+            const auto h = hostSize (win), c = childSize (win);
+            printf ("  %-34s host window %dx%d, plugin window %dx%d\n", what, h.w, h.h, c.w, c.h); fflush (stdout);
+            if (c.w < 100 || ! closeTo (h.w, c.w) || ! closeTo (h.h, c.h)) { fail (H, std::string (what) + ": the plugin window does not fill the host's"); ok = false; }
+        };
+        for (int round = 0; round < 2; ++round)
+        {
+            // the first copy's window opened first, then the second's; closed in that order, then in the other
+            HostWin wa = show (a); pumpUi ({ &a, &b }, 400); HostWin wb = show (b); pumpUi ({ &a, &b }, gSecs * 1000.0);
+            check ("first copy, both windows open", wa); check ("second copy, both windows open", wb);
+            Inst& one = round == 0 ? a : b; Inst& other = round == 0 ? b : a;
+            one.gui->hide (one.p); one.gui->destroy (one.p); destroyHostWin (round == 0 ? wa : wb); pumpUi ({ &a, &b }, 500);
+            check ("the other window after one closed", round == 0 ? wb : wa);
+            other.gui->hide (other.p); other.gui->destroy (other.p); destroyHostWin (round == 0 ? wb : wa); pumpUi ({ &a, &b }, 50);
+        }
+        stop = true; audio.join();
+        if (bad) { fail (H, "non-finite output"); ok = false; }
+        a.p->deactivate (a.p); b.p->deactivate (b.p); pumpUi ({ &a, &b }, 20);
+        b.close();
+        // the second copy leaves the DAW; the first goes on, and opens its window again
+        entry2->deinit();
+        HostWin wa = show (a); pumpUi ({ &a }, 500); check ("first copy after the second left", wa);
+        a.gui->hide (a.p); a.gui->destroy (a.p); destroyHostWin (wa); pumpUi ({ &a }, 20);
+        a.close();
+    }
+    if (! made.empty()) std::filesystem::remove (made, ec);   // (Windows keeps a loaded file: left in the temporary folder)
+    return ok;
+}
+
 struct HostDef { const char* name; const char* what; std::function<bool()> fn; };
 static std::vector<HostDef> gHosts = {
     { "threaded", "audio thread plays while the main thread saves/loads state, reads values, services timers", hostThreaded },
@@ -945,6 +1027,7 @@ static std::vector<HostDef> gHosts = {
 #endif
     { "gui-parent-gone", "the host destroys its window before gui.destroy", hostGuiParentGone },
 #endif
+    { "two-copies", "two copies of the plugin's file loaded together (VST3 and CLAP, or two versions), both windows open", hostTwoCopies },
     { "careless-teardown", "(invalid) plugin destroyed with its window open, while active, while processing", hostCarelessTeardown },
     { "unsorted-events", "(invalid) events out of time order and past the block", hostUnsortedEvents },
 };
@@ -992,6 +1075,7 @@ int main (int argc, char** argv)
         printf ("zoo: %d hosts, %d failed\n", (int) gHosts.size(), failed);
         return failed == 0 ? 0 : 2;
     }
+    gModulePath = argv[1];
     void* lib = dlopen (argv[1], RTLD_NOW);
     if (! lib) { printf ("cannot load %s\n", argv[1]); return 2; }
     auto* entry = (const clap_plugin_entry*) dlsym (lib, "clap_entry");
