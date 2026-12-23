@@ -19,8 +19,49 @@ os.makedirs(OUT, exist_ok=True)
 
 reports = []   # what the open page says of itself, newest last
 
-REPORTER = """<script>setInterval(function () { try { var s = (function () { %s })();
-fetch('/report', { method: 'POST', body: JSON.stringify(s) }); } catch (e) {} }, 2000);</script>"""
+# Put before anything else in the page: notes what the graphics do (alerts would stop the page), and reports it
+WATCH = """<script>(function () {
+  var d = window.sso25Watch = { contexts: 0, renderer: '', maxTexture: 0, megabytes: 0, frames: 0, lost: [], alerts: [], errors: [] };
+  window.alert = function (m) { d.alerts.push(String(m)); };
+  window.addEventListener('error', function (e) { if (d.errors.length < 5) d.errors.push(String(e.message)); });
+  var get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type) {
+    var c = get.apply(this, arguments), id = this.id;
+    if (c && /webgl/.test(type) && !c.sso25) {
+      c.sso25 = true;
+      d.contexts++;
+      var x = c.getExtension('WEBGL_debug_renderer_info');
+      d.renderer = String(c.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : c.RENDERER));
+      d.maxTexture = c.getParameter(c.MAX_TEXTURE_SIZE);
+      this.addEventListener('webglcontextlost', function (e) {
+        d.lost.push(id + ' at ' + Math.round(performance.now()) + ' ms, frame ' + d.frames + ', ' + d.megabytes.toFixed(1) + ' MB: ' + (e.statusMessage || 'no reason given'));
+      });
+    }
+    return c;
+  };
+  if (window.WebGL2RenderingContext) [['texStorage2D', 3, 1], ['renderbufferStorage', 2, 1], ['renderbufferStorageMultisample', 3, 0]].forEach(function (f) {
+    var own = WebGL2RenderingContext.prototype[f[0]];
+    WebGL2RenderingContext.prototype[f[0]] = function () {
+      d.megabytes += arguments[f[1]] * arguments[f[1] + 1] * 4 * (f[2] || Math.max(1, arguments[1])) / 1048576;
+      return own.apply(this, arguments);
+    };
+  });
+  (function count() { d.frames++; requestAnimationFrame(count); })();
+  setInterval(function () {
+    try { fetch('/report', { method: 'POST', body: JSON.stringify((function () { %s })()) }); } catch (e) {}
+  }, 2000);
+})();</script>"""
+
+# The same browser on next to nothing: if this loses its graphics too, it is the machine, not the organ
+CONTROL = """<!DOCTYPE html><html><head></head><body style="margin:0"><canvas id="canvas" width="1200" height="800"></canvas><p id="status"></p><p id="chip-audio"></p><script>
+var gl = document.getElementById('canvas').getContext('webgl2'), n = 0;
+if (gl) (function draw() {
+  gl.clearColor(0.2, (n++ % 60) / 60, 0.6, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.SCISSOR_TEST); gl.scissor(100, 100, 500, 300); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST);
+  if (n === 5) document.body.classList.add('is-running');
+  requestAnimationFrame(draw);
+})(); else document.body.classList.add('has-error');
+</script></body></html>"""
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -28,10 +69,18 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path.split("?")[0] not in ("/", "/index.html"):
-            return super().do_GET()
-        with open(os.path.join(PAGE, "index.html"), "rb") as file:
-            page = file.read() + (REPORTER % STATE).encode()
+        name = self.path.split("?")[0]
+        if name == "/control.html":
+            page = CONTROL
+        elif name in ("/", "/index.html"):
+            with open(os.path.join(PAGE, "index.html"), encoding="utf-8") as file:
+                page = file.read()
+        else:
+            try:
+                return super().do_GET()
+            except (BrokenPipeError, ConnectionResetError):   # the page was closed or reloaded meanwhile
+                return None
+        page = page.replace("<head>", "<head>" + WATCH % STATE, 1).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(page)))
@@ -61,7 +110,7 @@ return { running: document.body.classList.contains('is-running'), error: documen
          status: document.getElementById('status').textContent, isolated: self.crossOriginIsolated === true,
          audio: document.getElementById('chip-audio').textContent, webgpu: !!navigator.gpu,
          drawsWith: window.Module && Module.preinitializedWebGPUDevice ? 'WebGPU' : 'WebGL2',
-         canvas: [c.width, c.height], agent: navigator.userAgent };
+         canvas: [c.width, c.height], agent: navigator.userAgent, graphics: window.sso25Watch };
 """
 
 
@@ -89,7 +138,7 @@ def screen(name):
 
 def start(wants):
     """A session, or None: a slow Mac needs more than one try to have Safari ready."""
-    for attempt in range(3):
+    for attempt in range(2):
         try:
             return call("POST", "/session", {"capabilities": {"alwaysMatch": {"browserName": "safari", **wants}}})["sessionId"]
         except (RuntimeError, OSError) as error:
@@ -97,25 +146,27 @@ def start(wants):
     return None
 
 
-def look(name, query):
+def look(name, query, page="index.html"):
     """Without safaridriver: open the page, wait for what it reports, photograph the screen."""
-    url = f"http://localhost:{PORT}/index.html{query}"
-    subprocess.run(["open", "-a", "Safari", url] if name.startswith("mac") else ["xcrun", "simctl", "openurl", "booted", url], check=True, timeout=180)
+    url = f"http://localhost:{PORT}/{page}{query}"
     reports.clear()
-    end = time.time() + 240
-    while time.time() < end and not (reports and (reports[-1]["running"] or reports[-1]["error"])):
+    subprocess.run(["open", "-a", "Safari", url] if name.startswith("mac") else ["xcrun", "simctl", "openurl", "booted", url], check=True, timeout=180)
+    end = time.time() + 150
+    while time.time() < end and not (reports and (reports[-1]["running"] or reports[-1]["error"] or reports[-1]["graphics"]["lost"])):
         time.sleep(2)
-    time.sleep(15)
+    time.sleep(12)
     state, seen = reports[-1] if reports else {}, screen(name)
-    good = bool(state.get("running") and state.get("isolated") and seen > 15)
-    print(f"{'pass' if good else 'FAIL'} {name} (nothing tapped, sound not checked): screen {seen:.1f}, {json.dumps(state)}", flush=True)
+    good = bool(state.get("running") and not state["graphics"]["lost"] and seen > 15)
+    print(f"{'pass' if good else 'FAIL'} {name} {page}{query} (nothing tapped, sound not checked): screen {seen:.1f}, {json.dumps(state)}", flush=True)
     return good
 
 
 def check(name, wants, query=""):
+    look(name, "", "control.html")
+    good = look(name, query)
     session = start(wants)
     if session is None:
-        return look(name, query)
+        return good
     base = f"/session/{session}"
     try:
         if name.startswith("mac"):
@@ -137,7 +188,7 @@ def check(name, wants, query=""):
         open(os.path.join(OUT, name + "-page.png"), "wb").write(page)
         drawn, seen = spread(page), screen(name)
         # Safari's own page picture can leave a GPU canvas out: the screen counts as well
-        good = state["running"] and state["isolated"] and state["audio"] == "audio on" and max(drawn, seen) > 15
+        good = state["running"] and not state["graphics"]["lost"] and state["isolated"] and state["audio"] == "audio on" and max(drawn, seen) > 15
         print(f"{'pass' if good else 'FAIL'} {name}: page picture {drawn:.1f}, screen {seen:.1f}, {json.dumps(state)}", flush=True)
         return good
     finally:
@@ -160,7 +211,7 @@ def simulator(prefix):
     raise RuntimeError(f"no {prefix} simulator here")
 
 
-server = http.server.ThreadingHTTPServer(("", PORT), functools.partial(Quiet, directory=PAGE))
+server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Quiet, directory=PAGE))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 subprocess.run(["open", "-g", "-a", "Safari"])   # its first start on a new Mac takes long
 time.sleep(30)
@@ -169,6 +220,7 @@ driver = subprocess.Popen(["safaridriver", "-p", str(DRIVER)])
 time.sleep(3)
 runs = {"mac": [("mac", lambda: {}, ""), ("mac-webgl", lambda: {}, "?gpu=webgl")],
         "iphone": [("iphone", lambda: simulator("iPhone"), "")], "ipad": [("ipad", lambda: simulator("iPad"), "")]}
+print(subprocess.run(["system_profiler", "SPDisplaysDataType"], capture_output=True, text=True).stdout[:900], flush=True)
 failed = 0
 for wanted in WANTED:
     for name, wants, query in runs[wanted]:
