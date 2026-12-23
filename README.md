@@ -131,7 +131,7 @@ SSO-25 has three divisions, each answering its own MIDI channel:
 | 2 | Lower keyboard (**Great**) | C2 to C7 (notes 36–96) |
 | 3 | **Pedals** | from C2 (note 36) up |
 
-Notes on other channels are ignored. With **one keyboard**, press **SPLIT** (next to HARP): the
+Notes on other channels are ignored. With **one keyboard**, press **SPLIT** (left of the EXPRESSION lever): the
 display shows the KEYBOARD SPLIT page. Click the SPL line to switch the split on, and the AT line
 (or the mouse wheel over it) to choose where the Swell starts, from C3 to C6 (C4 by default).
 Below C2 plays the pedals, from C2 up to the split the Great, and from the split up the Swell, all

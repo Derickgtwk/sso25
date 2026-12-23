@@ -225,7 +225,7 @@ stereo features". Until now everything went through one. A new **STEREO** group 
 
 ## New: keyboard split on the display
 
-- **A SPLIT button** next to HARP opens a KEYBOARD SPLIT page on the display: click the SPL line to
+- **A SPLIT button** left of the EXPRESSION lever opens a KEYBOARD SPLIT page on the display: click the SPL line to
   switch the one-channel split on or off, and the AT line (left half down, right half up, or the
   mouse wheel) to choose where the Swell starts, from C3 to C6 (C4 as before). Press SPLIT again,
   or click the title bar, to go back. The split point is saved with the keyboard layout in presets

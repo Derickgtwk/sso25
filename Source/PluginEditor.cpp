@@ -1135,7 +1135,7 @@ void Piston::paint (yup::Graphics& g)
         if (words.containsChar (ch)) { arrow = ch; words = words.removeCharacters (yup::String::charToString (ch)).trim(); }
 
     auto area = face.withHeight (face.getHeight() - 2.0f);
-    const auto font = skin::sans (words.isEmpty() ? 11.0f : 9.5f);
+    const auto font = skin::sans (words.isEmpty() ? 11.0f : large ? 13.5f : 9.5f);
     const float tri = 7.0f, gap = words.isEmpty() ? 0.0f : 6.0f;
     const float wordsW = skin::textWidth (words, font, 0.08f);
     const float total = wordsW + (arrow != 0 ? gap + tri : 0.0f);
@@ -1854,6 +1854,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     glideButton.onRelease = [this] { proc.setPlain (kParamGlide, 0.0f); };
     glideButton.onMenu    = [this] { showParamMenu (kParamGlide, glideButton); };
     glideButton.onHover   = hoverFor (glideButton, "Glide switch (toe switch): hold to bend the pitch. Also MIDI CC 64. Right-click: MIDI Learn.");
+    glideButton.large = harpButton.large = true;
     surface.addAndMakeVisible (glideButton);
 
     harpButton.onPress   = [this] { proc.setPlain (kParamHarp, 1.0f); };
@@ -3442,8 +3443,9 @@ void LowreyAudioProcessorEditor::layout()
     lcdArea = box;
     display.setBounds (lcdArea.enlarged (3.0f));
 
-    // the hardware strip: SIZE and GLIDE on the left; right-aligned the four
-    // slide levers (EXPRESSION, DRIVE, MASTER, REPEAT SPEED) and the repeat's SYNC button
+    // the hardware strip: on the left GLIDE and HARP, large and red, apart from the plain buttons since they
+    // are played (owner, 2026-12-23); right-aligned SIZE, SPLIT and SYMPH, the four slide levers (EXPRESSION,
+    // DRIVE, MASTER, REPEAT SPEED) and the repeat's SYNC button
     {
         auto bar = brandArea.withTrimmedTop (4.0f).withTrimmedBottom (2.0f);
         const float leverW = 142.0f, leverGap = 10.0f, btnY = bar.getY() + 10.0f, btnH = 20.0f;
@@ -3458,11 +3460,12 @@ void LowreyAudioProcessorEditor::layout()
             right.removeFromRight (leverGap);
         }
         right.removeFromRight (6.0f);
-        sizeButton.setBounds ({ bar.getX(), btnY, 48.0f, btnH });
-        glideButton.setBounds ({ bar.getX() + 48.0f + 8.0f, btnY, 56.0f, btnH });
-        harpButton.setBounds ({ bar.getX() + 48.0f + 8.0f + 56.0f + 8.0f, btnY, 52.0f, btnH });
-        splitButton.setBounds ({ harpButton.getRight() + 8.0f, btnY, 54.0f, btnH });
-        symphButton.setBounds ({ splitButton.getRight() + 8.0f, btnY, 62.0f, btnH });
+        const float playW = 92.0f, playH = 32.0f, playY = bar.getY() + 1.0f;
+        glideButton.setBounds ({ bar.getX(), playY, playW, playH });
+        harpButton.setBounds ({ glideButton.getRight() + 10.0f, playY, playW, playH });
+        symphButton.setBounds ({ right.getRight() - 62.0f, btnY, 62.0f, btnH });
+        splitButton.setBounds ({ symphButton.getX() - 8.0f - 54.0f, btnY, 54.0f, btnH });
+        sizeButton.setBounds ({ splitButton.getX() - 8.0f - 48.0f, btnY, 48.0f, btnH });
     }
 }
 

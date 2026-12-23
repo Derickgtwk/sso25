@@ -113,6 +113,7 @@ public:
     yup::String hint;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
     bool stud = false;    // a chrome toe stud (the glide switch)
+    bool large = false;   // GLIDE and HARP: larger lettering
     bool lamp = false;    // a square lit push button (Brass Symphonizer), in lampColor
     yup::Color lampColor;
     bool additive = false; // the last press came with Shift (or Cmd): add to the lit ones
@@ -416,7 +417,7 @@ private:
     Piston browseButton { yup::String::fromUTF8 ("BROWSE \xe2\x96\xbc"), Piston::Black };
     Piston saveButton   { "SAVE", Piston::Bordo };
     Piston loadButton   { "LOAD", Piston::Black };
-    Piston glideButton  { "GLIDE", Piston::Black };
+    Piston glideButton  { "GLIDE", Piston::Bordo };
     Piston harpButton   { "HARP", Piston::Bordo };
     Piston splitButton  { "SPLIT", Piston::Black };
     Piston symphButton  { "SYMPH", Piston::Black };
