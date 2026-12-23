@@ -90,16 +90,15 @@ open with the new one.
   which wins if both are on.
 - **Flutes by key group** (`Source/dsp/FluteGroups.h`): each footage has its collector groups
   (16': 5 groups; 8'/4'/2': 7; 5 1/3' and 2 2/3': 9, the 9th only on the 2 2/3'), and each group
-  feeds a fixed 2-pole RC low-pass, with no resonance. In the organ the flute groups go into the same
-  triode filters as the other voices (Dwg. 5), so flute and reed stay in phase and add up. Each
-  group's gain keeps the volume it had with the earlier 4-pole filters. The cutoffs come from the
-  212..4800 Hz ladder: the 4' is one ladder octave above the 8', the 2' one above the 4' and the
-  2 2/3' one above the 5 1/3' (the top group of the 2' and the 9th of the 2 2/3' go back to 3400 by
-  design). The editable "Flute Groups" table generates that file.
-- **Quality control chassis** (one per manual): the flute filters above, the 8 triode filters
-  (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, non-resonant RC) and the "string doubler"
-  amplifier. Only the DBLR coils are tuned.
-  Each tab only defines routing gains into this network (`Source/dsp/Voicing.h`).
+  feeds one filter of the manual's flute ladder (212 to 4800 Hz) at its own gain. The gains keep the
+  volume each group had with the earlier 4-pole filters. The 4' sits one ladder octave above the 8',
+  the 2' one above the 4' and the 2 2/3' one above the 5 1/3' (the top group of the 2' and the 9th of
+  the 2 2/3' go back to 3400 by design). The editable "Flute Groups" table generates the table in that
+  file.
+- **Quality control chassis** (one per manual): a ladder of tone filters for the flutes, one for the
+  reeds and diapasons, and the "string doubler" amplifier. The tone filters are 2-pole RC low-passes with
+  no resonance; only the DBLR coils are tuned. Each tab only defines routing gains into this network
+  (`Source/dsp/Voicing.h`). The next section reads it beside the real organs.
 - **Solo tabs** have no sound of their own: each one raises the tab family of its group: Swell
   16' +8.5 dB, 8' +5, 4' +9, 2' +4, mutations +8.5; Great 8' +4 (over Accomp Med.), 4' +8. The gains come from
   solving the tab networks of drawings 5 to 5C with the generator's series resistors (drawing 2A), on the flutes.
@@ -145,6 +144,70 @@ open with the new one.
   answer is found and the answer read off it. Until Dec. 23, 2026 it was Newton's method, stopped
   after 12 steps, which left a few wrong samples (clicks) when a full organ drove the amplifier
   hard, as in the Full Organ preset.
+
+## Reading the filters beside a real Lowrey
+
+Every Lowrey filters its flutes with a ladder of low-passes, and each organ arranges the ladder in
+its own way. Four questions are enough to read any of them, on a drawing or in this code:
+
+1. **Which figures are on the ladder?** On paper, the numbers on the filters ("600~"). Here,
+   `kToneFilterHz` in `Voicing.h`.
+2. **What sends a note to a figure?** On the tube models and the GAK25H, the key's collector group
+   of that footage. On the later ones, the pitch that sounds, or the octave within the footage.
+   Here, the rows of `kFluteGroups` in `FluteGroups.h`.
+3. **How many copies of a figure are there?** One per organ, per manual or per footage. Here,
+   `ToneFilters` in `LowreyEngine.h`: one per manual and family.
+4. **Who shares a copy?** Flutes only, or flutes and reeds. Here, the `Dest` of each line of a tab
+   in `kVoices` (`Voicing.h`): `Flute` for the flutes' ladder, `Form212` to `Form2400` for the
+   reeds'.
+
+| | Flute figures | Copies of a figure | Shared by | What picks the figure |
+|---|---|---|---|---|
+| **Lincolnwood** (Dwg. 5A to 5C) | 8, 212 to 2400 | one per manual | every footage, and the reeds too | key group of the footage |
+| **GAK25H** (Dwg. 5) | 8, 150 to 1700 | one for both manuals | every footage; the reeds and diapasons have 5 filters of their own, 425 to 1700 | key group, two semitones higher than the Lincolnwood's |
+| **H25-4** (Schematic 16) | 14, half an octave each | one for both manuals | every footage | the pitch that sounds |
+| **D575** (Schematic 5) | 4 per footage, an octave each | one per footage | nothing | the octave within the footage |
+| **SSO-25** | 10, 212 to 4800 | one per manual | every footage; the reeds and diapasons have a ladder of their own, with the same figures | key group, the Lincolnwood's |
+
+The Heritage and the DSA use the Lincolnwood's filter packs (P-5789).
+
+So the plugin has the Lincolnwood's figures and key groups, kept per manual as there, with the
+flutes and the reeds apart as on the GAK25H.
+
+**Following one note.** Flute 4', key C5 (an octave lower in Lowrey's names), on the Swell:
+
+- on the Lincolnwood: the 4' collector of keys B4 to E5, a tab resistor, and the 1200 filter of the
+  upper manual;
+- here: the line `F4, Flute` of the tab in `kVoices`, the 4th group of the 4' row in `kFluteGroups`
+  (keys 71 to 76, 1200 Hz, gain .54), and the 1200 filter of the Swell's flute ladder.
+
+C6 on Flute 8' and C4 on Flute 2' sound the same pitch, 1046 Hz, and meet that same filter. That is
+what the ladder is for: over most of the keyboard, a pitch gets the same filter from any footage.
+
+**Where the plugin differs from the paper, and why:**
+
+- **Two ladders per manual instead of one.** The Ensemble and the stereo rockers treat the flutes
+  and the reeds separately, so the two families have to leave the filters apart. The filters are
+  linear and equal, so with both families going the same way the sum is what a single ladder would
+  give.
+- **No loading between tabs.** In the organ the tabs meet at the filter's input through resistors
+  (mostly 470K to 1.5M on the flutes), which keep one tab from pulling another down, though not
+  completely. Here they add up exactly. The separate "GRID" inputs of some reeds are not modelled
+  either.
+- **3400 and 4800 are low-passes only here.** The organ has just the doubler coils at those figures,
+  and they go straight to the string and doubler amplifier. Here a coil's output is a tone like any
+  other and goes through its key group's filter (owner's rule).
+- **No resonance.** The pack P-5789 is a twin-T network around a tube (drawn for the DSA in Dwg. 6),
+  which by calculation peaks at its figure. The plugin keeps a plain 2-pole RC slope, the owner's
+  choice after listening to both.
+
+**Until Dec. 23, 2026** each key group of each footage had a filter of its own: 57 low-passes in use
+on the Swell and 19 on the Great, for ten figures. With the shared ladders they are 15 and 13. The sound is the same: the difference is rounding, more than 80 dB below the music in every
+factory preset.
+
+**Making a change.** A figure changes for every footage at once in `kToneFilterHz`. To send some
+keys to another figure, change their row in `kFluteGroups`. To change what a tab is made of, change
+its lines in `kVoices`. A key group whose figure is not on the ladder stops the build.
 
 ## Where it is my interpretation
 

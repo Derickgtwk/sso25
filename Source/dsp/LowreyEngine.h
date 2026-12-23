@@ -11,8 +11,8 @@
 //        v
 //   footage collectors (key k -> tone fold(k + footage offset))
 //        v
-//   quality control chassis, one per manual: flute group filters, 8 triode tone filters,
-//   string doubler amp. Tabs only set routing gains into this fixed network.
+//   quality control chassis, one per manual: a ladder of tone filters for the flutes, one for
+//   the reeds, string doubler amp. Tabs only set routing gains into this fixed network.
 //        v
 //   volume tabs -> manuals' pre-amp (12AX7, Drive) + pedal -> Brilliance -> expression shoe (with bass boost) -> power amp
 //
@@ -670,12 +670,16 @@ public:
                     }
                     else p = &projLD[cp.foot];
 
-                    const int numGroups = kFluteGroups[cp.foot].numGroups;
+                    const FluteGroupSet& groups = kFluteGroups[cp.foot];
+                    const int numGroups = groups.numGroups;
                     if (cp.dest == Flute)
                     {
                         for (int gI = 0; gI < numGroups; ++gI)
                             if ((cp.groups >> gI) & 1u)
-                                ch.flute[cp.foot][cp.into > 0 ? cp.into - 1 : gI] += g * p->grp[gI];
+                            {
+                                const FluteGroup& fg = groups.g[cp.into > 0 ? cp.into - 1 : gI];
+                                ch.flutes.in[fg.filter] += g * p->grp[gI] * fg.gain;
+                            }
                     }
                     else
                     {
@@ -690,7 +694,7 @@ public:
                         if (cp.dest == StrAmp) ch.str += x;
                         else if (cp.dest == KinuraCoil) ch.kin += x;
                         else if (cp.dest == VoxCoupling) ch.vox += x;
-                        else ch.form[cp.dest - Form212] += x;
+                        else ch.reeds.in[cp.dest - Form212] += x;
                     }
                 }
             }
@@ -1148,18 +1152,39 @@ private:
         bool onBar = false;  // upper key down: its line sits on the key buss bar
     };
 
+    // One ladder of tone filters (kToneFilterHz): one low-pass per figure, and every collector or key group that needs a
+    // figure adds into the same one. They are linear, so this is the same sound as a filter for each group.
+    struct ToneFilters
+    {
+        void prepare (double sr) { for (int i = 0; i < kNumToneFilters; ++i) lp[i].set (kToneFilterHz[i], kToneFilterQ, sr); }
+        void reset()
+        {
+            for (auto& f : lp) f.reset();
+            clear();
+        }
+        void clear() { for (auto& x : in) x = 0.0f; }
+        float process() noexcept
+        {
+            float y = 0.0f;
+            for (int i = 0; i < kNumToneFilters; ++i)
+            {
+                SVF& f = lp[i];
+                if (std::fabs (in[i]) < kSilent && std::fabs (f.ic1) + std::fabs (f.ic2) < 1.0e-7f) { f.reset(); continue; }
+                y += f.lp (in[i]);
+            }
+            return y;
+        }
+        static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
+        float in[kNumToneFilters] {};
+        SVF lp[kNumToneFilters];
+    };
+
     struct Chassis
     {
         void prepare (double sr)
         {
-            for (int f = 0; f < kNumFootages; ++f)
-                for (int i = 0; i < kFluteGroups[f].numGroups; ++i)
-                {
-                    const FluteGroup& fg = kFluteGroups[f].g[i];
-                    fl[f][i].set (fg.fc, fg.q, sr);
-                }
-            // triode tone filters are RC networks: no resonance (Q 0.5 = two real poles)
-            for (int i = 0; i < kNumFormants; ++i) formLP[i].set (kFormantHz[i], 0.5, sr);
+            flutes.prepare (sr);
+            reeds.prepare (sr);
             strHP.setLP (90.0, sr);
             strLP.setLP (7000.0, sr);
             kinHP.setLP (kKinuraHpHz, sr);
@@ -1170,8 +1195,7 @@ private:
         }
         void reset()
         {
-            for (auto& row : fl) for (auto& f : row) f.reset();
-            for (auto& f : formLP) f.reset();
+            flutes.reset(); reeds.reset();
             strHP.reset(); strLP.reset();
             kinHP.reset(); kinBP.reset();
             voxNet.z1 = voxNet.z2 = 0.0;
@@ -1179,37 +1203,17 @@ private:
         }
         void clearInputs()
         {
-            for (auto& row : flute) for (auto& f : row) f = 0.0f;
-            for (auto& f : form) f = 0.0f;
+            flutes.clear(); reeds.clear();
             str = kin = vox = 0.0f;
         }
         float process() noexcept
         {
-            float y = 0.0f;
-            // flute collector groups: one 2-pole low-pass per group of each footage
-            for (int f = 0; f < kNumFootages; ++f)
-                for (int i = 0; i < kFluteGroups[f].numGroups; ++i)
-                {
-                    SVF& a = fl[f][i];
-                    const float in = flute[f][i];
-                    if (std::fabs (in) < kSilent && std::fabs (a.ic1) + std::fabs (a.ic2) < 1.0e-7f)
-                    {
-                        a.reset();
-                        continue;
-                    }
-                    y += a.lp (in) * kFluteGroups[f].g[i].gain;
-                }
-            fluteSum = y;   // the flutes alone (the GAK's Tibia channel)
+            fluteSum = flutes.process();   // the flutes alone (the GAK's Tibia channel)
             // Vox Humana: its coupling network, then the same 1700 filter grid as the English Horn
             if (std::fabs (vox) >= kSilent || std::fabs (voxNet.z1) + std::fabs (voxNet.z2) >= 1.0e-9)
-                form[Form1700 - Form212] += (float) voxNet.process ((double) vox);
+                reeds.in[Form1700 - Form212] += (float) voxNet.process ((double) vox);
             else voxNet.z1 = voxNet.z2 = 0.0;
-            for (int i = 0; i < kNumFormants; ++i)
-            {
-                SVF& f = formLP[i];
-                if (std::fabs (form[i]) < kSilent && std::fabs (f.ic1) + std::fabs (f.ic2) < 1.0e-7f) { f.reset(); continue; }
-                y += f.lp (form[i]);
-            }
+            float y = fluteSum + reeds.process();
             // Kinura 8' (GAK25H Dwg. 2): its coil network feeds the string preamp, like Cello and Violin
             float s = str;
             if (std::fabs (kin) >= kSilent || std::fabs (kinBP.ic1) + std::fabs (kinBP.ic2) + std::fabs (kinHP.z) >= 1.0e-7f)
@@ -1239,10 +1243,11 @@ private:
         static constexpr double kVoxZeroHz  = 677.0;
         static constexpr double kVoxFloorHz = 150.0;
 
-        static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
-        float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f, kin = 0.0f, vox = 0.0f;
+        static constexpr float kSilent = ToneFilters::kSilent;
+        ToneFilters flutes, reeds;
+        float str = 0.0f, kin = 0.0f, vox = 0.0f;
         float fluteSum = 0.0f;   // last process(): its flute part (the rest are reeds, strings, diapasons)
-        SVF fl[kNumFootages][kMaxFluteGroups], formLP[kNumFormants], kinBP;
+        SVF kinBP;
         OnePole strHP, strLP, kinHP;
         Biquad voxNet;
     };
