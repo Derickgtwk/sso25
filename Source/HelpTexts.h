@@ -103,8 +103,8 @@ inline constexpr HelpText kHelpTexts[] = {
       "How the pitch comes back. Cont. (continuous): it stays down until you let go of GLIDE. Auto: it comes back by itself in about a "
       "third of a second, even if you keep holding." },
     { kParamGlideWhole, "Glide Depth: Half / Whole",
-      "How far GLIDE bends. Half: a little under a semitone, as Lowrey made it. Whole: about two semitones, the change Garth Hudson "
-      "of The Band had made to his. Each note bends by a slightly different amount, as on the organ." },
+      "How far GLIDE bends. Half: a semitone, as Lowrey made it. Whole: two semitones, the change Garth Hudson of The Band had made "
+      "to his. Each note bends by a slightly different amount, as on the organ." },
     { "aoc_on", "Automatic Orchestra Control (AOC)",
       "Hold a chord on the Great and play a melody on the Swell: every melody key also sounds the notes of the chord just below it, so one "
       "finger plays full harmony. Needs an 8', 4' or 2' tab on the Swell. Soft or Full: how loud the added notes are." },

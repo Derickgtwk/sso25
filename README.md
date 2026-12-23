@@ -30,7 +30,7 @@ are all its own. The others make it stronger:
 | **D575 Cotillion** (integrated circuits) | The Choir, which sings a new vowel with each key you press |
 | **Freeman String Symphonizer** | A string section that moves, with its own bass, treble, sustain and reverb |
 | **The Symphonizers together** | A synthesizer on a strip of faders: oscillator, filter, two envelopes, tremolo, repeat and vibrato |
-| **Garth Hudson's Lowreys** (The Band) | The deeper glide, about a whole tone, next to the stock one |
+| **Garth Hudson's Lowreys** (The Band) | The deeper glide, a whole tone, next to the stock semitone |
 
 SSO-25 does not copy each of these organs tab by tab: the panel stays the Lincolnwood's, with the others'
 voices added where they fit. Leave them off and you have the Lincolnwood alone. What came from each

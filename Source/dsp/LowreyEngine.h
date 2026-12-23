@@ -132,7 +132,7 @@ struct Settings
     double strikePeriod = 1.0 / 6.0;   // plain repeat: seconds between two strikes
     bool strikeSynced = false;          // the DAW places its clock: a key strikes at once but does not move it
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
-    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of the stock half step (both only roughly: kGlideCents)
+    bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of the stock half step (kGlideDepth)
     bool accompSoft = false;            // Accomp 8' up: the Great's 8' voices softer (Solo 8' takes it off)
     bool gakKeying = false;             // upper manual keyed as on the GAK25H (diode keying) instead of the Festival's
     // the Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place: see SynthSymphonizer.h)
@@ -535,9 +535,8 @@ public:
             // position the vibrato signal is V67B itself, so it dies with the oscillator (26 ms).
             const float vibDepth = vibAmt * oscAmp * (1.0f - glideAmt);
             // The vibrato moves the twelve masters together; the glide drops each one by its own amount
-            // (kGlideCents). lastPitchMul is their middle, for whatever does not come from a master.
-            const double mean = glideMean (settings.glideWhole ? 1 : 0);
-            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * mean;
+            // (kGlideSpread). lastPitchMul is their middle, for whatever does not come from a master.
+            const double cents = vibDepth * vibDepthCents * vibSin - glideSoft * kGlideDepth[settings.glideWhole ? 1 : 0];
             if (cents != lastCents || glideSoft != lastGlide)
             {
                 lastCents = cents;
@@ -545,7 +544,7 @@ public:
                 lastPitchMul = std::pow (2.0, cents / 1200.0);
                 for (int fam = 0; fam < 12; ++fam)
                     masterMul[fam] = glideSoft == 0.0f ? lastPitchMul
-                                   : lastPitchMul * std::exp2 (glideSoft * (mean - kGlideCents[settings.glideWhole ? 1 : 0][fam]) / 1200.0);
+                                   : lastPitchMul * std::exp2 (-glideSoft * kGlideSpread[fam] / 1200.0);
             }
             gen.tick (masterMul, toneNeed);
 
@@ -892,23 +891,26 @@ public:
         return n;
     }
     // how far the glide has pulled one master down, in cents (0 = C ... 11 = B)
-    float glideCents (int fam = 0) const { return glideSoft * (float) kGlideCents[settings.glideWhole ? 1 : 0][fam]; }
+    float glideCents (int fam = 0) const { return glideSoft * (float) glideDepth (settings.glideWhole, fam); }
 
-    // How far the glide drops each of the twelve masters, C to B, in cents: Half, then Whole.
-    // The glide switch makes the diode of each master's 6KM8 put its C2 into the tank, next to C1 (Dwg. 2A), so
-    // the drop goes with C2 / C1. Both come in a few standard values, so it is not the same on every note
-    // (values from the table on the Heritage DSO's Drawing 2; the Festival's drawing has the same circuit
-    // without values):
+    // How far the glide drops each of the twelve masters, C to B, in cents: a semitone on Half (the manual's
+    // "approximately a semi tone", p. 315), a whole tone on Whole (the mod Garth Hudson of The Band had on his
+    // Lowreys), and on every note a little more or less than that (owner, 2026-12-23, after playing both: the
+    // literal depth, with slight variations around it).
+    // Which notes go further comes from the parts: the glide switch makes the diode of each master's 6KM8 put its C2
+    // into the tank, next to C1 (Dwg. 2A), so the drop goes with C2 / C1, and both come in a few standard values
+    // (table on the Heritage DSO's Drawing 2; the Festival's drawing has the same circuit without values):
     //   C1, uF:  F F# .022 | G G# .018 | A A# B C .015 | C# D .01 | D# E .0082
     //   C2, uF:  F F# G .0033 | G# A A# .0027 | B C C# .0022 | D D# E .0018
-    // cents = 600 log2 (1 + k 0.506 C2 / C1). The 0.506 is fitted: C2 is already partly in at rest and sits
-    // on part of the coil. A Lincolnwood on record (Jerry Allen) drops C, D, G, A and A# by 64, 73, 76, 81
-    // and 72 cents, within 6 of this. The manual says "approximately a semi tone" (p. 315).
-    // Whole: the mod Garth Hudson (The Band) had on his Lowreys, a whole tone. How it was done is not
-    // documented; here every C2 is three times as big (k = 3), about a whole tone on average (owner, 2026-12-23).
-    static constexpr double kGlideCents[2][12] = {
-        { 62.0, 91.4, 75.5, 91.2, 91.2, 63.3, 63.3, 76.8, 63.3, 75.5, 75.5, 62.0 },
-        { 174.0, 249.4, 209.1, 248.9, 248.9, 177.6, 177.6, 212.5, 177.6, 209.1, 209.1, 174.0 } };
+    // By those alone the drop would be 600 log2 (1 + 0.506 C2 / C1): 62 to 91 cents, 74 on average, as on a
+    // recorded Lincolnwood (Jerry Allen). Parts were good to 10 %, so no two organs were alike: this is one that
+    // such parts can give, moved to the literal depth. It is not a typical one (those spread about 40 cents, the
+    // owner found that too much and 12 too little): it spreads 27, and was picked because each master stays within
+    // 14 cents of the one a fifth above. The Quint and the Tone Color take their fifth from that other master, so
+    // with a big difference there one key alone sounds out of tune while the glide is held. The table adds up to zero.
+    static constexpr double kGlideDepth[2] = { 100.0, 200.0 };
+    static constexpr double kGlideSpread[12] = { -13.7, 3.0, 9.4, 12.7, 5.7, -14.2, 0.6, -3.5, -0.3, 8.6, 0.0, -8.3 };
+    static constexpr double glideDepth (bool whole, int fam) noexcept { return kGlideDepth[whole ? 1 : 0] + kGlideSpread[fam]; }
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:
@@ -1651,12 +1653,6 @@ private:
     // 0.65 s (Med.) and 2.4 s (Long) after the key is released, the last few dB falling quickly.
     static constexpr float kSustainTauMed  = 0.244f; // 0.65 s / ln (1 / kNeonOffset)
     static constexpr float kSustainTauLong = 0.903f; // 2.4 s / ln (1 / kNeonOffset)
-    static constexpr double glideMean (int depth) noexcept
-    {
-        double sum = 0.0;
-        for (int fam = 0; fam < 12; ++fam) sum += kGlideCents[depth][fam];
-        return sum / 12.0;
-    }
     static constexpr double kGlideSoftTau  = 0.012;  // the glide's soft start, by ear (owner, 2026-12-04)
     // Swell Trem swings the buss; this depth keeps the tone's swing as it was (-3.3 dB)
     static constexpr float kTremDepth     = 0.294f;

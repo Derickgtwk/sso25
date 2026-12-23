@@ -112,20 +112,20 @@ int main()
         Settings s = base();
         const Trace off = glideTrace (sr, s, 0.1, 0.4, 0.7);
         const double tl = 0.0035, tu = 0.012, ts = Engine::kGlideSoftTau;
-        const double errDown = worst (off.cents, sr, 0.1, 0.4, [&] (double t) { return -Engine::kGlideCents[0][0] * twoPoles (tl, ts, t - 0.1); });
+        const double errDown = worst (off.cents, sr, 0.1, 0.4, [&] (double t) { return -Engine::glideDepth (false, 0) * twoPoles (tl, ts, t - 0.1); });
         const double errUp = worst (off.cents, sr, 0.42, 0.7, [&] (double t)
         {
             // the line left the switch fully down (to within a few 1e-9) after 0.3 s
             const double u = t - 0.4;
-            return -Engine::kGlideCents[0][0] * (1.0 - twoPoles (tu, ts, u));
+            return -Engine::glideDepth (false, 0) * (1.0 - twoPoles (tu, ts, u));
         });
         s.vibOn = true; s.vibHeavy = false;
         Settings sv = s; sv.vibOn = true;
         const Trace on = glideTrace (sr, sv, 0.6, 1.6, 3.0);
         // with the vibrato on, the vibrato rides on the glide (it fades out as the glide starts and back
         // in after it), so the glide is read apart
-        const double errDownV = worst (on.glide, sr, 0.6, 1.6, [&] (double t) { return -Engine::kGlideCents[0][0] * twoPoles (0.074, ts, t - 0.6); });
-        const double errUpV = worst (on.glide, sr, 1.6, 3.0, [&] (double t) { return -Engine::kGlideCents[0][0] * (1.0 - twoPoles (0.25, ts, t - 1.6)); });
+        const double errDownV = worst (on.glide, sr, 0.6, 1.6, [&] (double t) { return -Engine::glideDepth (false, 0) * twoPoles (0.074, ts, t - 0.6); });
+        const double errUpV = worst (on.glide, sr, 1.6, 3.0, [&] (double t) { return -Engine::glideDepth (false, 0) * (1.0 - twoPoles (0.25, ts, t - 1.6)); });
         std::printf ("info: %6.0f Hz: vibrato off: down %.1f cents after 10 ms, %.2f after 50 ms; back to %.2f 30 ms after release; "
                      "vibrato on: %.1f cents after 74 ms, %.1f 0.25 s after release\n",
                      sr, at (off.cents, sr, 0.11), at (off.cents, sr, 0.15), at (off.cents, sr, 0.43),
@@ -139,17 +139,17 @@ int main()
             for (double u = 1.2; u < 1.6; u += 1.0 / sr) late = std::max (late, std::fabs (at (on.cents, sr, u) - at (on.glide, sr, u)));
             CHECK (early > 2.0 && late < 0.05, "%.0f Hz: the vibrato fades with the line (up to %.2f cents 20-60 ms in, %.4f after 0.6 s)", sr, early, late);
         }
-        CHECK (std::fabs (at (off.cents, sr, 0.39) + Engine::kGlideCents[0][0]) < 0.01, "%.0f Hz: the stock glide holds the C master 62 cents down (%.4f cents)", sr, at (off.cents, sr, 0.39));
+        CHECK (std::fabs (at (off.cents, sr, 0.39) + Engine::glideDepth (false, 0)) < 0.01, "%.0f Hz: Glide Depth Half holds the C master 86 cents down (%.4f cents)", sr, at (off.cents, sr, 0.39));
         // Glide Depth Whole (Garth Hudson's mod): the same timing, further down
         Settings w = base(); w.glideWhole = true;
         const Trace whole = glideTrace (sr, w, 0.1, 0.4, 1.0);
         double shape = 0.0;
-        for (double u = 0.1; u < 1.0; u += 0.001) shape = std::max (shape, std::fabs (at (whole.cents, sr, u) - Engine::kGlideCents[1][0] / Engine::kGlideCents[0][0] * at (off.cents, sr, u)));
-        CHECK (std::fabs (at (whole.cents, sr, 0.39) + Engine::kGlideCents[1][0]) < 0.02 && shape < 0.05,
-               "%.0f Hz: Glide Depth Whole holds the C master 174 cents down, same timing (%.4f cents, shape %.4f)", sr, at (whole.cents, sr, 0.39), shape);
+        for (double u = 0.1; u < 1.0; u += 0.001) shape = std::max (shape, std::fabs (at (whole.cents, sr, u) - Engine::glideDepth (true, 0) / Engine::glideDepth (false, 0) * at (off.cents, sr, u)));
+        CHECK (std::fabs (at (whole.cents, sr, 0.39) + Engine::glideDepth (true, 0)) < 0.02 && shape < 0.05,
+               "%.0f Hz: Glide Depth Whole holds the C master 186 cents down, same timing (%.4f cents, shape %.4f)", sr, at (whole.cents, sr, 0.39), shape);
     }
 
-    // ---------------------------------------------------------------- each master drops by its own C2 / C1
+    // ---------------------------------------------------------------- a semitone / a whole tone, each master a little off it
     std::printf ("== glide depth per master\n");
     {
         const double c1[12] = { 15, 10, 10, 8.2, 8.2, 22, 22, 18, 18, 15, 15, 15 };            // nF, C to B
@@ -160,14 +160,21 @@ int main()
             Engine e; e.prepare (48000.0); e.setSettings (s);
             std::vector<float> out (24000);
             e.setGlideSwitch (true); e.render (out.data(), 24000);
-            double err = 0.0, mean = 0.0;
+            const double literal = depth == 1 ? 200.0 : 100.0;
+            double drop[12], mean = 0.0;
+            for (int fam = 0; fam < 12; ++fam) mean += (drop[fam] = -pitchCents (e, fam)) / 12.0;
+            CHECK (std::fabs (mean - literal) < 0.01, "%s: the masters drop by %.0f cents on average (%.3f)", depth == 1 ? "Whole" : "Half", literal, mean);
+            // the spread is one that 10 % parts can give, moved from the capacitors' own depth (74 cents) to the literal one
+            double outside = 0.0, fifth = 0.0;
             for (int fam = 0; fam < 12; ++fam)
             {
-                const double want = 600.0 * std::log2 (1.0 + (depth == 1 ? 3.0 : 1.0) * 0.506 * c2[fam] / c1[fam]);
-                err = std::max (err, std::fabs (pitchCents (e, fam) + want));
-                mean += want / 12.0;
+                auto cents = [&] (double e1, double e2) { return 600.0 * std::log2 (1.0 + 0.506 * c2[fam] * e2 / (c1[fam] * e1)); };
+                const double own = drop[fam] - literal + 74.3;
+                outside = std::max ({ outside, cents (1.1, 0.9) - own, own - cents (0.9, 1.1) });
+                fifth = std::max (fifth, std::fabs (drop[(fam + 7) % 12] - drop[fam]));
             }
-            CHECK (err < 0.06, "%s: every master drops by what its capacitors give (mean %.1f cents, worst error %.3f)", depth == 1 ? "Whole" : "Half", mean, err);
+            CHECK (outside < 3.0, "%s: every master is where 10 %% capacitors can put it (%.2f cents outside)", depth == 1 ? "Whole" : "Half", outside);
+            CHECK (fifth < 15.0, "%s: the Quint's fifth stays near its note while the glide is held (worst %.1f cents)", depth == 1 ? "Whole" : "Half", fifth);
             e.setGlideSwitch (false);
             for (int i = 0; i < 10; ++i) e.render (out.data(), 24000);
             bool tuned = true;
@@ -185,7 +192,7 @@ int main()
         // the drive fades with 0.345 s while the switch is held; the pitch follows it through the line
         // (12 ms back up) and the soft start (12 ms), which once settled only scale an exponential
         const double T = 0.345, lag = T / (T - 0.012) * T / (T - Engine::kGlideSoftTau);
-        const double err = worst (t.cents, sr, 0.4, 2.9, [&] (double u) { return -Engine::kGlideCents[0][0] * lag * std::exp (-(u - 0.1) / T); });
+        const double err = worst (t.cents, sr, 0.4, 2.9, [&] (double u) { return -Engine::glideDepth (false, 0) * lag * std::exp (-(u - 0.1) / T); });
         std::printf ("info: %6.0f Hz: AUTO held: %.1f cents after 0.1 s, %.1f after 0.5 s, %.2f after 1.5 s\n", sr,
                      at (t.cents, sr, 0.2), at (t.cents, sr, 0.6), at (t.cents, sr, 1.6));
         CHECK (err < 0.2, "%.0f Hz: AUTO fades with the 0.345 s of 10 MFD x 34.5K while held (worst %.3f cents from 0.4 s on)", sr, err);
