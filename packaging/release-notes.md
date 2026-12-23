@@ -1,5 +1,5 @@
-**SSO-25** 0.8.4.9, a free organ plugin that recreates the Lowrey Lincolnwood, the 1960s American home organ
-with two keyboards and pedals.
+**SSO-25** 0.8.4.9, a free organ plugin: the Lowrey Lincolnwood, a 1960s American tube home organ with two keyboards
+and pedals, made stronger by the rest of the Lowrey family.
 
 ## What's new since 0.8.4
 
@@ -406,7 +406,9 @@ audio output and MIDI keyboard in Settings).
 - AOC (Automatic Orchestra Control), which fills in the harmony under the melody from the left-hand
   chord.
 - Pedals with Bourdon and String Bass.
-- A Marimba Repeat, a Percussion, a true Nazard 2 2/3', a Kinura 8' and the Golden Harp, from a later Lowrey (the GAK25H).
+- A Marimba Repeat, a Percussion, a true Nazard 2 2/3', a Kinura 8', a Multi-Channel Chorus and the Golden Harp, from a later Lowrey (the GAK25H).
+- The Ensemble chorus and the Symphonic Strings of the H25-4, the strings of the Freeman String Symphonizer, the
+  Choir of the D575 Cotillion, and a synthesizer built from the parts of the Lowrey Symphonizers.
 - A built-in Leslie (slow, stop, fast) with a choice of speakers, and a tube amplifier with Drive.
 - 108 factory presets, many from the registration books of the era, plus your own presets.
 - MIDI Learn with a right click, and a resizable panel.
