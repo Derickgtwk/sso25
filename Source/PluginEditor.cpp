@@ -4085,7 +4085,11 @@ void LowreyAudioProcessorEditor::timerCallback()
             placeBubble (display, noticeText);
     }
 
-    auto text = lcdText();
+    // The text compares every control with the preset's (the " *" after its name), which was most of
+    // this thread's work at every frame: 15 times a second is enough, and a new message shows at once.
+    const bool readText = ++lcdTick % 4 == 0 || lastLcd.isEmpty() || lcdMessage != lastLcdMessage;
+    if (readText) lastLcdMessage = lcdMessage;
+    auto text = readText ? lcdText() : lastLcd;
     const bool blink = std::fmod (now, 1.06) < 0.53;   // the cursor blinks about once a second
     if (text != lastLcd) { lastLcd = std::move (text); cursorOn = blink; display.repaint(); }
     else if (blink != cursorOn)

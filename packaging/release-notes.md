@@ -347,7 +347,8 @@ projects and MIDI Program Change still pick the same sounds):
   silent. While no driver has been chosen in Settings, it now uses JACK when ALSA cannot open.
 - **Less work for the computer while the window is open and nothing plays.** The blinking cursor redrew the whole green
   display twice a second. It now redraws only itself: without a graphics card (virtual machines, remote desktops) the
-  idle window goes from about 40% of a core to about 13%.
+  idle window goes from about 40% of a core to about 13%. The display's text is also compared with the
+  preset 15 times a second instead of 60.
 - **Web version: the first click always turns the sound on**, also when it comes while the page is still loading (seen in
   Firefox).
 - **No more memory growing without end while the plugin window is open.** Every new line the display

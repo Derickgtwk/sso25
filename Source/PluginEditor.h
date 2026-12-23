@@ -473,6 +473,8 @@ private:
     void splitPageClick (yup::Point<float> at);
     void splitPageStep (int row, int delta);
     yup::StringArray lastLcd;
+    yup::String lastLcdMessage;   // the message the text above was made with
+    unsigned lcdTick = 0;
 
     yup::Component* hovered = nullptr;
     yup::String hoveredText;
