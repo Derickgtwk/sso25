@@ -2279,13 +2279,13 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             repeatFader.repaint();
         };
         repeatFader.onMenu = [this, synced] { showParamMenu (synced() ? kParamRepeatNote : kParamRepeatSpeed, repeatFader); };
-        repeatFader.onHover = hoverFor (repeatFader, "Repeat speed: strikes a second (at Marimba, for each of its two groups of notes; 4.3 to 10.6, as the GAK25H's trimmer). With SYNC on, a note value at the DAW's tempo instead. Double-click: the default. Right-click: MIDI Learn.");
+        repeatFader.onHover = hoverFor (repeatFader, "Repeat speed, for the Marimba Repeat and the Percussion Repeat: strikes a second (for each of the Marimba Repeat's two groups of notes; 4.3 to 10.6, as the GAK25H's trimmer). With SYNC on, a note value at the DAW's tempo instead. Double-click: the default. Right-click: MIDI Learn.");
         surface.addAndMakeVisible (repeatFader);
 
         syncButton.isLatched = synced;
         syncButton.onPress = [this, synced] { proc.setPlain (kParamRepeatSync, synced() ? 0.0f : 1.0f); syncButton.repaint(); repeatFader.repaint(); };
         syncButton.onMenu = [this] { showParamMenu (kParamRepeatSync, syncButton); };
-        syncButton.onHover = hoverFor (syncButton, "Tempo sync for the Repeat: on, the strikes follow the DAW's tempo and bar (the Standalone runs at 120 BPM). Right-click: MIDI Learn.");
+        syncButton.onHover = hoverFor (syncButton, "Tempo sync for the Marimba Repeat and the Percussion Repeat: on, the strikes follow the DAW's tempo and bar (the Standalone runs at 120 BPM). Right-click: MIDI Learn.");
         surface.addAndMakeVisible (syncButton);
     }
 
@@ -2539,16 +2539,6 @@ void LowreyAudioProcessorEditor::showParamMenu (const yup::String& paramID, yup:
     const bool learning = proc.getMidiLearnParam() == idx;
     m.item (learning ? "Cancel MIDI Learn" : "MIDI Learn: move a control or press a key", true, learning,
             [this, idx, learning] { if (learning) proc.cancelMidiLearn(); else proc.startMidiLearn (idx); timerCallback(); });
-
-    if (paramID == kParamPercussion)   // the GAK's Short / Long tab
-    {
-        const bool isLong = proc.getPlain (kParamPercLength) > 0.5f;
-        auto length = m.sub();
-        length.note ("Saved in presets");
-        length.item ("Short  (0.7 s)", true, ! isLong, [this] { proc.setPlain (kParamPercLength, 0.0f); });
-        length.item ("Long  (2.75 s)", true, isLong, [this] { proc.setPlain (kParamPercLength, 1.0f); });
-        m.addSub (yup::String ("Length: ") + (isLong ? "Long" : "Short"), length);
-    }
 
     const bool stepped = prm->isStepped();
     for (int key : proc.getMidiKeys (idx))
@@ -3039,8 +3029,12 @@ void LowreyAudioProcessorEditor::buildTabs()
                 if ((int) std::lround (proc.getPlain (id)) != to) proc.setPlain (id, (float) to);
             };
             t->onRelease = [from] { *from = -1; };
-            t->hint = "Accomp 8': two levels down. Half way Soft, all the way Med., up Off. "
-                      "Click to go one level down (from Med. back to Off) or drag the tab down or up.";
+            if (id == kParamPercussion)
+                t->hint = "Percussion (as on the Lowrey GAK25H, not on the Festival): every key struck makes the Swell ring and die away, "
+                          "over a soft bass that stays. Two levels down: half way Short, all the way Long, up Off. Click to go one level down or drag the tab.";
+            else
+                t->hint = "Accomp 8': two levels down. Half way Soft, all the way Med., up Off. "
+                          "Click to go one level down (from Med. back to Off) or drag the tab down or up.";
         }
         else if (pedalLevel >= 0)
         {
@@ -3144,13 +3138,10 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = "Multi-Channel Chorus (as on the Lowrey GAK25H, not on the Festival): two lamp-driven phasers on the "
                           "manuals, swinging at random against each other, as from the GAK's two speakers. Stronger with the "
                           "Leslie on Fast.";
-            else if (id == kParamPercussion)
-                t->hint = "Percussion (as on the Lowrey GAK25H, not on the Festival): every key struck makes the Swell ring and die away, over a soft bass "
-                          "that stays. Right-click: Short or Long.";
             else if (id == kParamPlainRepeat || id == kParamMarimbaRepeat)
             {
                 const bool plain = id == kParamPlainRepeat;
-                t->hint = plain ? "Repeat: the Swell's held notes strike again and again, all together, starting from each key press. "
+                t->hint = plain ? "Percussion Repeat: the Swell's held notes strike again and again, all together, starting from each key press, with the Percussion on or off. "
                                   "Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC."
                                 : "Marimba Repeat (as on the Lowrey GAK25H, not on the Festival): the Swell's notes repeat like mallets, "
                                   "F F# G and B C C# on the beat, G# A A# and D D# E off it. Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC.";
@@ -3244,7 +3235,7 @@ void LowreyAudioProcessorEditor::buildTabs()
                        group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false) };
     // Marimba Repeat (an addition, 2026-12-17) at the end of the effect voices
     effects.groups.back().tabs.push_back (add (kMarimbaRepeatTab, false, true, false));
-    // Percussion and the plain Repeat (additions, 2026-12-23), a group of their own
+    // Percussion and its repeat (additions, 2026-12-23), a group of their own
     effects.groups.push_back (comboGroup ("PERCUSSION", { add (kPercussionTab, false, true, false), add (kPlainRepeatTab, false, true, false) }));
     great.silk = "GREAT";
     great.groups = { group ("8'", kGreatTabs, 0, 11, false, false, true), group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true) };
@@ -4018,8 +4009,7 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? tabName (t) + " " + t.dn : tabName (t)); }
         if (isOn (kParamPlainRepeat)) on.add (tabName (kPlainRepeatTab));
         else if (isOn (kParamMarimbaRepeat)) on.add (tabName (kMarimbaRepeatTab));
-        if (isOn (kParamPercussion))
-            on.add (isOn (kParamPercLength) ? "Perc. Long" : "Perc. Short");
+        if (const int pc = (int) std::lround (proc.getPlain (kParamPercussion)); pc > 0) on.add (pc == 1 ? "Perc. Short" : "Perc. Long");
         yup::StringArray brass;
         for (int v = 0; v < 4; ++v) if (isOn (kParamBrassVoiceIds[v])) brass.add (kBrassVoiceNames[v + 1]);
         if (! brass.isEmpty()) on.add ("Brass " + brass.joinIntoString (" + ") + (isOn (kParamBrassCancel) ? " Solo" : ""));

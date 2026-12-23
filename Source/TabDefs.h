@@ -79,15 +79,15 @@ inline constexpr int kNumRepeatNotes = 7;
 inline constexpr int kRepeatNoteDefault = 4;   // 1/16, as in "Baba O'Riley"
 
 // Percussion (owner, 2026-12-23): not on the Festival; the Lowrey GAK25H's (service manual Dwg. 5, see
-// dsp/Percussion.h): a group of two plain Off/On tabs, Percussion and Repeat, next to the effect voices with
-// the Marimba Repeat (owner: few tabs, none of three levels, no choice of family). The repeats exclude each
-// other on the panel; with both on (automation, MIDI) the plain one plays. The Percussion's Short / Long (a
-// tab on the GAK) is in its right-click menu. Parameters after every other one.
-inline constexpr const char* kParamPercussion  = "percussion";    // Off / On
-inline constexpr const char* kParamPercLength  = "perc_length";   // Short / Long
-inline constexpr const char* kParamPlainRepeat = "plain_repeat";  // every note at once (the Marimba's: two groups in turn)
-inline constexpr TabDef kPercussionTab  = { kParamPercussion, "Percuss.", "", "", "", C::Ivory, "" };
-inline constexpr TabDef kPlainRepeatTab = { kParamPlainRepeat, "Repeat", "", "", "", C::Ivory, "" };
+// dsp/Percussion.h), a group of its own after the effect voices: Off / Short / Long is one tab with two
+// levels of descent, like Accomp 8', then its repeat. No choice of family (the GAK has a tab for it; owner:
+// not here). Percuss. Repeat strikes every note together, with the Percussion on or off, at the REPEAT SPEED
+// lever's speed (and SYNC), like the Marimba Repeat, whose two groups take turns. One repeat at a time on the
+// panel; with both on (automation, MIDI) the plain one plays. Parameters after every other one.
+inline constexpr const char* kParamPercussion  = "percussion";    // Off / Short / Long
+inline constexpr const char* kParamPlainRepeat = "plain_repeat";
+inline constexpr TabDef kPercussionTab  = { kParamPercussion, "Percuss.", "", "Short", "Long", C::Ivory, "" };
+inline constexpr TabDef kPlainRepeatTab = { kParamPlainRepeat, "Percuss. Repeat", "", "", "", C::Ivory, "" };
 
 // Nazard 2 2/3' (owner, 2026-12-18): the true 2 2/3', which the Festival does not have; the Lowrey
 // GAK25H's Tibia 2 2/3' (see FNazard in dsp/Voicing.h). An ivory tab next to Tone Color in the
@@ -427,7 +427,7 @@ constexpr bool sameId (const char* a, const char* b) noexcept
 // Accomp 8': Off / Soft / Med.
 constexpr bool isAccompTab (const char* id) noexcept { return sameId (id, "gr_accomp8"); }
 // stop tabs with two levels of descent (Off / half way / all the way): Accomp 8'
-constexpr bool isLevelTab (const char* id) noexcept { return isAccompTab (id); }
+constexpr bool isLevelTab (const char* id) noexcept { return isAccompTab (id) || sameId (id, kParamPercussion); }
 
 // The Pedal Volume tabs: the level each one sets (0 Soft, 1 Med., 2 Full), or -1 for any other tab.
 constexpr int pedalLevelOfTab (const char* id) noexcept

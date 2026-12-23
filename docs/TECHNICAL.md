@@ -73,14 +73,13 @@ open with the new one.
       released.
 - **Percussion** (`Source/dsp/Percussion.h`), from the GAK25H (service manual Dwg. 5), not on the
   Festival. It works on the Swell after the tabs' filters (all of it; the GAK has one modulator and a tab
-  that sends it either the flutes or the reeds and strings; Short / Long is in the tab's right-click
-  menu): an FET modulator for all notes (a high-pass path), struck by every key press,
+  that sends it either the flutes or the reeds and strings): an FET modulator for all notes (a high-pass path), struck by every key press,
   plus a bass bypass (a low-pass path) that sounds while the key is held. The length comes from .47 MFD
   (Short) or 1.87 MFD (Long), with VR6 set for the manual's 2.5 to 3 s. The other Lowreys checked: the
   T2 (Dwg. 4B) has the same idea with a neon lamp and photocells; the H25-4 keys separate percussion
   voices digitally. On the GAK the lower manual's voices share the filters and are struck too; here the
   percussion is the Swell's alone.
-- **Repeat** (`Engine::tickRepeat`), two tabs, Repeat (plain) and Marimba Repeat, one at a time, at the REPEAT SPEED lever's speed
+- **Repeat** (`Engine::tickRepeat`), two tabs, Percuss. Repeat (plain) and Marimba Repeat, one at a time, at the REPEAT SPEED lever's speed
   or once per note value with SYNC. Marimba is the GAK25H's (Dwg. 1): two pulse trains in turn, each
   keying every other group of three notes, free running. Plain keys every note together and starts again
   with each key press (with the DAW's clock running, the key sounds at once and the clock stays put).

@@ -47,8 +47,8 @@ the latest release.
   organ fills in the harmony under each melody note, like a small orchestra.
 - **Pedalboard** with Bourdon and String Bass, for the low end.
 - **From a later Lowrey, the GAK25H**: the **Marimba Repeat** (half of a chord strikes on the beat,
-  half off it) and a plain **Repeat** (every note together), free or in time with the DAW, the **Percussion** (notes
-  that are struck and die away, Short or Long), a true **Nazard 2 2/3'**, the buzzy theatre reed
+  half off it, free or in time with the DAW), the **Percussion** (notes that are struck and die away,
+  Short or Long, with a repeat that strikes every note together), a true **Nazard 2 2/3'**, the buzzy theatre reed
   **Kinura 8'** and the **Golden Harp** (hold a chord on the Great, press HARP, and it sweeps up the
   Swell).
 - **The Symphonizer plate**: strings played from the organ's own tones (the Freeman String
