@@ -318,7 +318,7 @@ jobs:
             ZOO_GUI_SCALE=2 SDL_VIDEO_X11_SCALING_FACTOR=2 xvfb-run -a -s "-screen 0 4600x3000x24" "$clapzoo" "$clapmod" gui-daw-window 1 | tee dawwin.txt | grep -E '^(PASS|FAIL)|FAIL in|skipped'; if grep -q skipped dawwin.txt; then exit 1; fi
             echo "== Standalone used, resized, two copies, closed"
             sudo apt-get install -y xdotool > /dev/null
-            gcc -O1 -o sendclose tests/sendclose.c -lX11
+            gcc -O1 -o sendclose tests/sendclose.c -l:libX11.so.6   # libX11.so was removed above
             xvfb-run -a tests/standalone_stress.sh "$SSO25_DEST/Standalone/SSO-25" ./sendclose
             echo "== Standalone MIDI controllers: every one at first, the choice kept, plugged in and out"
             gcc -O1 -shared -fPIC -o fake_alsa_seq.so tests/fake_alsa_seq.c -lpthread
