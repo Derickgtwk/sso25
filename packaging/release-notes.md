@@ -330,6 +330,8 @@ projects and MIDI Program Change still pick the same sounds):
 - **Linux: the plugin window opens inside the DAW's window.** On systems as installed (Debian, Fedora, Ubuntu, Linux
   Mint, openSUSE), the DAW showed an empty window and the organ opened in a second one, in VST3 and CLAP, in every
   version up to 0.8.4.9. It only worked where the developer package of libX11 was installed, or on Arch.
+- **Linux: the VST3 window opens in DAWs that use SDL themselves.** The plugin's window code could be swapped for the
+  DAW's own copy of the same library: no window opened, and the DAW hung.
 - **No more memory growing without end while the plugin window is open.** Every new line the display
   printed (each registration, each preset browsed, each tab moved by automation or MIDI) was kept in
   memory, and a long line once more for every letter cut off (several MB each time): with tabs automated,

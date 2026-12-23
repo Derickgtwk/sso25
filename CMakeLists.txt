@@ -177,6 +177,16 @@ foreach (binary standalone_plugin vst3_plugin clap_plugin lv2_plugin lv2_ttl_gen
     endif()
 endforeach()
 
+# Linux: the VST3 exports only its entry points, as YUP already does for the CLAP and LV2. It exported
+# all of SDL 3 too (over 4000 names), and Linux lets a name the DAW has loaded first replace the
+# plugin's own: in a DAW that uses SDL 2 the organ's SDL 3 calls went to SDL 2, no window opened and
+# the DAW hung. CI checks the names (build.yml).
+if (UNIX AND NOT APPLE AND TARGET ${target_name}_vst3_plugin)
+    set (sso25_vst3_exports "${CMAKE_CURRENT_BINARY_DIR}/${target_name}_vst3_plugin_exports.map")
+    file (WRITE "${sso25_vst3_exports}" "{\n  global:\n    GetPluginFactory;\n    ModuleEntry;\n    ModuleExit;\n  local:\n    *;\n};\n")
+    target_link_options (${target_name}_vst3_plugin PRIVATE "LINKER:--version-script=${sso25_vst3_exports}")
+endif()
+
 # Offline engine test (no framework): renders demo WAVs and checks tuning, locking and foldback.
 add_executable (EngineTest tests/EngineTest.cpp)
 target_include_directories (EngineTest PRIVATE Source)

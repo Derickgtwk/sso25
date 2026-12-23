@@ -276,6 +276,15 @@ jobs:
           # from here on without the libraries' developer names (libX11.so): players' computers only have
           # libX11.so.6, and there the plugin window stayed outside the DAW's (up to 0.8.4.9)
           if [[ "${{ matrix.name }}" == linux ]]; then sudo rm -f /usr/lib/x86_64-linux-gnu/libX*.so /usr/lib/x86_64-linux-gnu/libxkb*.so; fi
+          # only the entry points may be visible: a DAW that uses another SDL took the place of the plugin's
+          # own (up to 0.8.4.9 the VST3 window did not open there and the DAW hung)
+          if [[ "${{ matrix.name }}" == linux ]]; then
+            echo "== exported names"
+            for so in "$mod" "$clapmod"; do
+              names=$(nm -D --defined-only "$so" | awk '{print $3}' | sort | tr '\n' ' '); echo "$so: ${names:0:200}"
+              case "$names" in "GetPluginFactory ModuleEntry ModuleExit "|"clap_entry ") ;; *) echo "FAIL: exports more than its entry points"; exit 1;; esac
+            done
+          fi
           # the plugin window, opened as a DAW opens it, must fill the size it asks for (0.8.1: 0 x 0)
           echo "== CLAP window"
           if [[ "${{ matrix.name }}" == linux ]]; then xvfb-run -a "$claphost" "$clapmod" gui; else "$claphost" "$clapmod" gui; fi
