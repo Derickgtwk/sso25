@@ -174,6 +174,8 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
     setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, 12AT7, 6SN7, 300B),
     **Power tubes** (7591, 6L6GC, KT88) and the **Leslie speaker** used by Leslie Internal. Tubes
     and speaker are saved in presets.
+- **Rest the pointer on any control**: a balloon says what it does. On a phone or tablet, hold a tab and choose
+  *What it does*.
 - **Right-click a tab, a rocker, a lever, a lit button of the plate, GLIDE or HARP**: **MIDI Learn** for that control, then move a
   knob or press a key or pad. Each learned control gets a submenu: *Switch/Follow* (on while held,
   or the knob follows) or *Toggle* (every press flips it), and *Forget this control*. Rockers and

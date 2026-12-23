@@ -292,6 +292,10 @@ projects and MIDI Program Change still pick the same sounds):
 - The maker's name and emblem on the Great's title line.
 - **The words on a tab stand where the tab does**: at the top what it does when up, at the bottom what it
   does all the way down. Swell Cancel and the two pedal voices, which had no words, read Off / On.
+- **Every control explains itself**: rest the pointer on any tab, rocker, lever, fader or button and a balloon
+  says what it does. A plain voice gets one short line; AOC, Swell Cancel, the Glide modes, the Leslie and the
+  others that need it get a real explanation. The balloons come sooner, and leave when you click. On a
+  phone or tablet, hold a tab and choose *What it does*.
 - **Larger lettering on every tab and rocker**, easier to read when the window is small: bigger
   names, footages and effect keying, footages printed as on the console (5⅓', 2⅔'), and the rocker
   words that are not engaged less faded.

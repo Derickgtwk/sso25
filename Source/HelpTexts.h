@@ -1,0 +1,305 @@
+#pragma once
+// The help balloon of every control on the panel (owner, 2026-12-23: "every tab has one, short where the
+// tab is simple, well explained where it is not"). One table, looked up by parameter ID; the ui_ entries are
+// the buttons that drive no parameter, and controls whose meaning changes with another one's position.
+//
+// Rules: a plain voice gets one short sentence. A control that needs explaining says what you hear, how to
+// play it, and what else it depends on. What came from another Lowrey says which. "Right-click: MIDI Learn"
+// is never written here: the balloon prints it in small letters at its foot.
+// The static_asserts at the end stop the build if a tab, rocker or synthesizer fader has no text.
+
+#include "TabDefs.h"
+
+namespace lowrey
+{
+struct HelpText { const char* id; const char* title; const char* body; };
+
+inline constexpr HelpText kHelpTexts[] = {
+    // ---------------------------------------------------------------- Swell
+    { "sw_solo16",     "Solo 16'",      "Makes the Swell's 16' tabs louder (+8.5 dB). No sound of its own." },
+    { "sw_flute16",    "Flute 16'",     "Deep, round flute, an octave below the keys." },
+    { "sw_trombone16", "Trombone 16'",  "Dark brass, an octave below the keys." },
+    { "sw_cello16",    "Cello 16'",     "Low bowed string, an octave below the keys." },
+    { "sw_solo8",      "Solo 8'",       "Makes the Swell's 8' tabs louder (+5 dB). No sound of its own." },
+    { "sw_flute8",     "Flute 8'",      "The basic organ flute, at the pitch of the keys." },
+    { "sw_string8",    "String 8'",     "Bright string, with a little of its octave." },
+    { "sw_clarinet8",  "Clarinet 8'",   "Woody reed, at the pitch of the keys." },
+    { "sw_trumpet8",   "Trumpet 8'",    "Bright brass." },
+    { "sw_sax8",       "Saxophone 8'",  "Warm, full reed." },
+    { "sw_oboe8",      "Oboe 8'",       "Thin, nasal reed." },
+    { kParamKinura,    "Kinura 8'",     "Buzzy theatre organ reed, very thin. From the Lowrey GAK25H." },
+    { "sw_solo4",      "Solo 4'",       "Makes the Swell's 4' tabs louder (+9 dB). No sound of its own." },
+    { "sw_flute4",     "Flute 4'",      "Clear flute, an octave above the keys." },
+    { "sw_string4",    "String 4'",     "Bright string, an octave above the keys." },
+    { "sw_solo2",      "Solo 2'",       "Makes Piccolo 2' louder (+4 dB). No sound of its own." },
+    { "sw_piccolo2",   "Piccolo 2'",    "High flute, two octaves above the keys." },
+    { "sw_solo513",    "Solo 5 1/3'-2 2/3'", "Makes Quint, Tone Color and Nazard louder (+8.5 dB). No sound of its own." },
+    { "sw_quint513",   "Quint 5 1/3'",  "A flute a fifth above the keys. Meant to be mixed with the other flutes, not played alone." },
+    { "sw_tonecolor",  "Tone Color 5 1/3'-2 2/3'",
+      "Works only while Quint 5 1/3' is down, and makes it brighter. From A#5 up it sounds an octave above the Quint, a true 2 2/3'." },
+    { kParamNazard,    "Nazard 2 2/3'",
+      "A flute an octave and a fifth above the keys, the bright edge of a jazz registration. Unlike Tone Color, it sounds "
+      "on its own. From the Lowrey GAK25H." },
+
+    // ---------------------------------------------------------------- Special Effects
+    { "fx_sust_long",   "Manual Sustain: Med. / Long",
+      "How long the notes ring on: Med. about 0.7 seconds, Long about 2.4. Works only while the Manual Sust. tab next to it is On." },
+    { "fx_sust_on",     "Manual Sustain: Off / On",
+      "The Swell's 8', 4' and 2' tabs ring on after you let go of the key, like a struck bell. The tab next to it sets how long." },
+    { "fx_attack_slow", "Manual Attack: Normal / Slow", "Slow: the Swell's 8', 4' and 2' tabs start softly instead of at once." },
+    { "fx_accordion",   "Accordion",    "Reedy accordion. Its notes start softly: it sets Manual Attack to Slow while it is down." },
+    { "fx_harpsichord", "Harpsichord",  "Bright and wiry. Its notes ring on: it switches on the medium sustain while it is down." },
+    { "fx_vibraharp",   "Vibra-Harp",   "Mellow, like a vibraphone. While it is down it also switches on the long sustain and a slow, heavy vibrato." },
+    { "fx_guitar",      "Guitar",       "Hawaiian guitar. While it is down it also switches on the long sustain and a slow, heavy vibrato." },
+    { "fx_musicbox",    "Music Box",    "Small, high and tinkling. It switches on the long sustain while it is down." },
+    { "fx_chimes",      "Chimes",
+      "Church bells. From the fourth C to the top F each key also sounds three lower tones, which make the bell, so play one "
+      "note at a time. It switches on the long sustain while it is down." },
+    { kParamMarimbaRepeat, "Marimba Repeat",
+      "The notes you hold on the Swell repeat like marimba mallets. The note names are in two groups that take turns, so a chord "
+      "splits between two hands. Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC. From the Lowrey GAK25H." },
+    { kParamPercussion, "Percussion: Off / Short / Long",
+      "Each key you strike on the Swell rings and dies away, over a soft bass that stays. Halfway down is Short, all the way down "
+      "is Long. Click to go one step down, or drag the tab. From the Lowrey GAK25H." },
+    { kParamPlainRepeat, "Percussion Repeat",
+      "The notes you hold on the Swell strike again and again, all together, starting from each key press. It works with Percuss. "
+      "on or off. Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC." },
+
+    // ---------------------------------------------------------------- Great
+    { kParamAccompLevel, "Accomp 8': Soft / Med.",
+      "How loud the Great's 8' tabs are: up is Soft, down is Med. It has no sound of its own, and Solo 8' overrides it." },
+    { "gr_solo8",        "Solo 8'",         "Makes the Great's 8' tabs louder, 4 dB above Accomp Med. No sound of its own." },
+    { "gr_melodia8",     "Melodia 8'",      "Soft, round flute, at the pitch of the keys." },
+    { "gr_diapason8",    "Diapason 8'",     "Full, solid church organ tone." },
+    { "gr_viola8",       "Viola 8'",        "Bright string, with a little of its octave." },
+    { "gr_clarinet8",    "Clarinet 8'",     "Woody reed, at the pitch of the keys." },
+    { "gr_cornet8",      "Cornet 8'",       "Bright, light brass." },
+    { "gr_trombone8",    "Trombone 8'",     "Broad, dark brass." },
+    { "gr_frenchhorn8",  "French Horn 8'",  "Soft, mellow brass." },
+    { "gr_englishhorn8", "English Horn 8'", "Thin, nasal reed." },
+    { "gr_voxhumana8",   "Vox Humana 8'",   "Soft reed that suggests a human voice. Try it with the vibrato." },
+    { "gr_solo4",        "Solo 4'",         "Makes the Great's 4' tabs louder (+8 dB). No sound of its own." },
+    { "gr_flute4",       "Flute 4'",        "Clear flute, an octave above the keys." },
+    { "gr_string4",      "String 4'",       "Bright string, an octave above the keys." },
+
+    // ---------------------------------------------------------------- Vibrato, chorus, ensemble
+    { "vib_fast", "Tremolo and Vibrato speed", "Slow or Fast, for the Vibrato and for Swell Trem together." },
+    { "vib_on",   "Vibrato: Off / Light / Heavy", "The pitch wavers, like a singer's. The rocker on its left sets the speed." },
+    { kParamChorus, "Multi-Channel Chorus",
+      "Two phasers swing at random against each other on both manuals, as if from two speakers. It is stronger with Leslie Trem on "
+      "Fast. Its CHORUS SPEED lever is on the SYMPH plate. From the Lowrey GAK25H." },
+    { kParamEnsemble, "Ensemble: Off / Ensemble / Celeste",
+      "Makes the organ wide and thick: three moving copies of the sound, at the left, centre and right, beside the dry organ. "
+      "Celeste keeps only the slow movement. The two rockers on its right choose which tabs go through it. From the Lowrey H25-4." },
+    { kParamEnsTibia, "Ensemble on the flutes", "Sends the flutes of both manuals through the Ensemble. Does nothing while the Ensemble rocker is Off." },
+    { kParamEnsReed,  "Ensemble on the reeds and strings",
+      "Sends the reeds, strings and diapasons of both manuals through the Ensemble. Does nothing while the Ensemble rocker is Off." },
+
+    // ---------------------------------------------------------------- Glide and AOC
+    { "glide_vibrato", "Glide: Normal / Vibrato",
+      "What the GLIDE button does. Normal: it bends the pitch down. Vibrato: the pitch stays where it is, and the vibrato and the "
+      "Swell Trem stop while you hold it." },
+    { "glide_auto", "Glide: Cont. / Auto",
+      "How the pitch comes back. Cont. (continuous): it stays down until you let go of GLIDE. Auto: it comes back by itself in about a "
+      "third of a second, even if you keep holding." },
+    { kParamGlideWhole, "Glide Depth: Half / Whole",
+      "How far GLIDE bends. Half: a little under a semitone, as Lowrey made it. Whole: about two semitones, the change Garth Hudson "
+      "of The Band had made to his. Each note bends by a slightly different amount, as on the organ." },
+    { "aoc_on", "Automatic Orchestra Control (AOC)",
+      "Hold a chord on the Great and play a melody on the Swell: every melody key also sounds the notes of the chord just below it, so one "
+      "finger plays full harmony. Needs an 8', 4' or 2' tab on the Swell. Soft or Full: how loud the added notes are." },
+
+    // ---------------------------------------------------------------- Leslie and stereo
+    { kParamLeslieTrem, "Leslie speed: Slow / Stop / Fast",
+      "The motor of the built-in rotating speaker. Slow: a gentle chorus. Stop: the rotor coasts to a halt. Fast: tremolo." },
+    { kParamLeslieExt, "Leslie: Internal / External / Line",
+      "Where the sound comes out. Internal: the organ's own rotating speaker. External: no rotating speaker, for a Leslie of your own. "
+      "Line: no Leslie and no Drive, and in the DAW the Swell, the Great and the pedal each have their own output. If the DAW leaves "
+      "the third output off, the pedal plays on the other two." },
+    { kParamStereoSwell, "Swell: Main / Both / Leslie",
+      "Which speakers play the Swell. Main: the ones that stand still. Leslie: the rotating one. Both: all of them." },
+    { kParamStereoGreat, "Great: Main / Both / Leslie",
+      "Which speakers play the Great. Main: the ones that stand still. Leslie: the rotating one. Both: all of them." },
+    { kParamStereoTibia, "Flutes: Main / Both / Leslie",
+      "Which speakers play the flutes of both manuals. Main: the ones that stand still. Leslie: the rotating one. On Both, the Swell and "
+      "Great rockers decide. From the Lowrey GAK25H." },
+    { kParamStereoReed, "Reeds and strings: Main / Both / Leslie",
+      "Which speakers play the reeds, strings and diapasons of both manuals. Main: the ones that stand still. Leslie: the rotating one. "
+      "On Both, the Swell and Great rockers decide. From the Lowrey GAK25H." },
+    { kParamPanSwell, "Swell: Left / Centre / Right",
+      "Where the Swell sits between your speakers. With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
+    { kParamPanGreat, "Great: Left / Centre / Right",
+      "Where the Great sits between your speakers. With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
+    { kParamPanTibia, "Flutes: Left / Centre / Right",
+      "Where the flutes of both manuals sit between your speakers. At Centre, the Swell and Great rockers decide. With the Leslie rocker "
+      "on Internal, this one chooses Main or Leslie instead." },
+    { kParamPanReed, "Reeds and strings: Left / Centre / Right",
+      "Where the reeds, strings and diapasons of both manuals sit between your speakers. At Centre, the Swell and Great rockers decide. "
+      "With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
+    { "ui_stereo_line", "Stereo", "Does nothing while the Leslie rocker is on Line, where each manual has an output of its own." },
+
+    // ---------------------------------------------------------------- Swell to Great, trem, cancel, volumes, pedal
+    { "s2g_on", "Swell to Great: Off / Soft / Full",
+      "The keys of the Great also play the Swell's 8', 4' and 2' tabs, softly or at full level." },
+    { "swell_trem", "Swell Trem", "The volume of the Swell's 8', 4' and 2' tabs pulses. The Trem. Vibrato rocker sets the speed." },
+    { "swell_cancel", "Swell Cancel",
+      "Silences the Swell's 8', 4' and 2' tabs on its own keys only. With Swell to Great they still play from the Great, so you can set "
+      "up tabs there that the Swell does not sound. AOC and Chimes still play too." },
+    { "swell_vol_full",  "Swell Volume: Soft / Full",   "Soft lowers the whole Swell by about 4 dB." },
+    { "great_vol_full",  "Great Volume: Soft / Full",   "Soft lowers the whole Great by about 4 dB." },
+    { "organ_vol_solo",  "Organ Volume: Normal / Solo", "Normal lowers both manuals by 3 dB and leaves the pedal as it is. Solo is full volume." },
+    { "brilliance_full", "Brilliance: Normal / Full",   "Full lets all the treble through. Normal rounds it off." },
+    { "ped_bourdon16",   "Pedal Bourdon 16'",           "Deep, round bass. The pedal plays one note at a time, the lowest." },
+    { "ped_stringbass8", "Pedal String Bass 8'",        "Brighter bass, an octave above the Bourdon." },
+    { "ped_sust_on",     "Pedal Sustain: Off / Med. / Long", "The bass note rings on after you let go of the pedal." },
+    { kParamPedLevel,    "Pedal Volume: Soft / Med. / Full", "How loud the pedal is." },
+
+    // ---------------------------------------------------------------- top strip
+    { kParamGlide, "GLIDE",
+      "Hold it to bend the pitch, let go and it comes back. The sustain pedal of a MIDI keyboard (CC 64) does the same. The three Glide "
+      "rockers choose how it bends." },
+    { kParamHarp, "HARP (Golden Harp)",
+      "Hold a chord on the Great, then hold this button: the chord sweeps up the Swell like a harp, once for each press. Needs an 8', "
+      "4' or 2' tab on the Swell. Its GOLDEN HARP SPEED lever is on the SYMPH plate. From the Lowrey GAK25H." },
+    { "ui_split", "SPLIT",
+      "For playing with a single MIDI keyboard: opens a page on the display that splits it into pedal, Great and Swell, and sets where the "
+      "Swell starts. Press again to close the page." },
+    { kParamSymphOn, "SYMPH",
+      "Opens the plate with the strings, the choir and the synthesizer. While it is closed none of them plays. A preset opens it only if it "
+      "uses one of them. The speed levers of HARP and Chorus are there too." },
+    { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
+    { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. MIDI CC 11 moves it too." },
+    { kParamDrive,       "Drive",
+      "How hard the tube amplifier is pushed: 0 dB is the organ as it is, +24 dB is heavy distortion. It rests while the Leslie rocker is "
+      "on Line, which has no amplifier." },
+    { kParamMaster,      "Master",     "The plugin's overall volume." },
+    { kParamRepeatSpeed, "Repeat Speed",
+      "The speed of Percuss. Repeat and Marimba Repeat. With SYNC on, the lever picks a note value instead, from 1/4 to 1/32." },
+    { kParamRepeatSync,  "SYNC",       "The two repeats follow the tempo and the bar of the DAW. In the standalone app: 120 BPM." },
+    { "ui_vu_upper", "Upper manual level", "How loud the Swell is after every volume control. Red: the tube amplifier is pushed hard." },
+    { "ui_vu_lower", "Lower manual level", "How loud the Great is after every volume control. Red: the tube amplifier is pushed hard." },
+    { "ui_prev",   "Previous preset", "The left arrow key does the same." },
+    { "ui_next",   "Next preset",     "The right arrow key does the same." },
+    { "ui_browse", "BROWSE",          "The list of presets, where you can also start from an empty panel (Init) or delete one of yours. A click on the display opens it too." },
+    { "ui_save",   "SAVE",            "Saves everything on the panel as a preset (.fxp). You choose the folder and the name." },
+    { "ui_load",   "LOAD",            "Opens a preset file (.fxp) from any folder." },
+
+    // ---------------------------------------------------------------- strings
+    { kParamStringsModel, "Which strings: Freeman / Symphonic",
+      "Freeman: the Freeman String Symphonizer, one keyboard with Low and High, and its own ensemble and reverb. Symphonic: the strings of the "
+      "Lowrey H25-4 and D575, a Cello and a Viola and Violina for each manual, through the Ensemble." },
+    { kParamStringCancel, "Cancel Organ",
+      "Only the strings play: the organ's own tabs on the strings' manual go silent while Low or High is lit." },
+    { kParamStringLow,      "Strings Low",      "The strings at the pitch of the keys (8')." },
+    { kParamStringHigh,     "Strings High",     "The strings an octave above the keys (4'). As on the Freeman, the top octave has none." },
+    { kParamStringChorus,   "Strings Ensemble", "One straight and two moving copies together: the width of a string section." },
+    { kParamStringTouchVib, "Touch Vibrato",    "Each new key starts still, and the movement comes back in a moment later, as a violinist's vibrato does." },
+    { "ui_str_off",         "Cancel Preset",    "Puts out Low and High." },
+    { "ui_str_cancel_symphonic", "Cancel Lower", "Only the strings play: the Great's own tabs go silent while a lower string is lit." },
+    { kParamH25StringIds[0], "Cello 16'",          "Low strings on the Swell's keys, an octave below them." },
+    { kParamH25StringIds[1], "Viola 8' (upper)",   "Strings on the Swell's keys, at their pitch." },
+    { kParamH25StringIds[2], "Violina 4' (upper)", "High strings on the Swell's keys, an octave above them." },
+    { kParamH25StringIds[3], "Viola 8' (lower)",   "Strings on the Great's keys, at their pitch." },
+    { kParamH25StringIds[4], "Violina 4' (lower)", "High strings on the Great's keys, an octave above them." },
+    { kParamStringManual,  "Strings keyboard: Lower / Upper", "Which manual plays the strings: the Great (Lower) or the Swell (Upper)." },
+    { kParamStringBass,    "Strings Bass",    "More or less bass in the strings. The middle is flat." },
+    { kParamStringTreble,  "Strings Treble",  "More or less treble in the strings. The middle is flat." },
+    { kParamStringSustain, "Strings Sustain", "How long the strings and the choir ring on after you let go of the key." },
+    { kParamStringVolume,  "String Volume",   "How loud the strings are." },
+    { kParamStringAnim,    "Animation",       "How far the pitch of the strings moves. With Ensemble lit it makes them wider, without it it is a vibrato." },
+    { kParamStringReverb,  "Reverberation",   "The Freeman's own spring reverb, on the strings only." },
+    { kParamStringBalance, "Keyboard Balance", "The low half of the keyboard against the high half. In the middle both are at full level." },
+    { "ui_str_balance_symphonic", "Strings Balance", "The lower manual's strings against the upper manual's. In the middle both are at full level." },
+    { kParamHarpSpeed,     "Golden Harp Speed", "How fast the HARP button sweeps the chord up the Swell." },
+    { kParamChorusSpeed,   "Chorus Speed",      "The speed of the Chorus rocker's movement. The middle is the GAK25H's own." },
+
+    // ---------------------------------------------------------------- choir
+    { kParamChoirIds[0], "Upper Choir",
+      "The Swell's keys sing. Each new key brings the next vowel, and the lit name shows which. The strings' sustain lever sets how long they ring. "
+      "From the Lowrey D575." },
+    { kParamChoirIds[1], "Lower Choir", "The Great's keys sing, with a new vowel on each new key. From the Lowrey D575." },
+    { kParamChoirIds[2], "Solo Voice",  "One singer, on the highest key you hold on the Swell. From the Lowrey D575." },
+    { kParamChoirVolume, "Choir Volume", "How loud the choir and the solo voice are." },
+
+    // ---------------------------------------------------------------- synthesizer
+    { "ui_wave_square", "Square wave", "Hollow and full. It comes from the organ's own tone generator, as on the GAK25H." },
+    { "ui_wave_saw",    "Saw wave",    "Bright, for brass and strings. It comes from the organ's own tone generator, as on the H25-4 and D575." },
+    { "ui_wave_pulse",  "Pulse wave",  "Its own oscillator, from hollow to thin and nasal: the WIDTH and PWM faders shape it." },
+    { "ui_synth_ens",   "Ensemble (synthesizer)", "Sends the synthesizer through the Ensemble too. The ENS. fader sets how much." },
+    { kParamSynthFilter, "Filter: Low / Band / High",
+      "Low keeps what is below CUTOFF: round and dark. Band keeps only a narrow part around it: the Wow Wow sound. High keeps what is above "
+      "it: thin." },
+    { kParamSynthMode,   "Poly / Solo", "Poly plays up to eight keys at once. Solo plays only the highest one." },
+    { kParamSynthManual, "Where it plays: Lower / Upper / Pedals",
+      "The synthesizer plays from the Great (Lower), from the Swell (Upper), or from the pedals, where it takes only the lowest note." },
+    { kParamSynthCancel, "Organ / Cancel", "Cancel: while the synthesizer sounds, the organ's own tabs on the same manual go silent." },
+    { "synth_16", "16' level", "The oscillator an octave below the keys." },
+    { "synth_8",  "8' level",  "The oscillator at the pitch of the keys." },
+    { "synth_4",  "4' level",  "The oscillator an octave above the keys." },
+    { "synth_pw",  "Pulse Width", "Thin and nasal at the bottom, hollow at the top. Only for the Pulse wave." },
+    { "synth_pwm", "Pulse Width Modulation", "Keeps the pulse width moving slowly, which thickens the sound. Only for the Pulse wave." },
+    { "synth_cutoff", "Filter Cutoff",    "Where the filter cuts: darker at the bottom, brighter at the top (with the filter on Low)." },
+    { "synth_res",    "Filter Resonance", "Stresses the tones around CUTOFF: the higher, the more it whistles." },
+    { "synth_env",    "Filter Envelope Amount", "How far each key opens the filter. High up, it makes the Wow Wow: A, D, S and R beside it shape the wow." },
+    { "synth_kbd",    "Keyboard Tracking", "Makes the higher keys brighter, so the sound does not get dull going up." },
+    { "synth_fa", "Filter Attack",  "How long the filter takes to open after you press a key." },
+    { "synth_fd", "Filter Decay",   "How long it takes to close again, down to the S level." },
+    { "synth_fs", "Filter Sustain", "How far open the filter stays while you hold the key. At the bottom it closes completely." },
+    { "synth_fr", "Filter Release", "How long the filter takes to close after you let go." },
+    { "synth_aa", "Volume Attack",  "How long a note takes to reach full volume." },
+    { "synth_ad", "Volume Decay",   "How long it takes to fall to the S level." },
+    { "synth_as", "Volume Sustain", "How loud a held note stays. At the bottom it dies away, like a piano or a guitar." },
+    { "synth_ar", "Volume Release", "How long a note rings on after you let go." },
+    { "synth_trem_speed", "Tremolo Speed", "How fast the volume pulses." },
+    { "synth_trem_depth", "Tremolo Depth", "How much the volume pulses. At the bottom it is off." },
+    { "synth_repeat",     "Repeat", "Strikes the held notes again and again, like a mandolin or a banjo. Faster going up, off at the bottom." },
+    { "synth_vib_delay",  "Vibrato Delay", "How long after the key the vibrato comes in, up to 2 seconds." },
+    { "synth_vib_depth",  "Vibrato Depth", "How far the pitch wavers. At the bottom it is off." },
+    { "synth_volume",     "Synthesizer Volume", "At the bottom the synthesizer is off. Start here if you hear nothing." },
+    { "synth_ensemble",   "Ensemble Amount", "How much of the synthesizer goes through the Ensemble's three speakers." },
+};
+
+constexpr const HelpText* helpText (const char* id) noexcept
+{
+    for (const auto& h : kHelpTexts) if (sameId (h.id, id)) return &h;
+    return nullptr;
+}
+
+// ---------------------------------------------------------------- no control without a text
+constexpr int textLength (const char* s) noexcept { int n = 0; while (s[n] != 0) ++n; return n; }
+
+constexpr bool helpTextsFit() noexcept
+{
+    for (const auto& h : kHelpTexts)
+    {
+        const int n = textLength (h.body);
+        if (h.title[0] == 0 || n == 0 || n > 340) return false;   // a longer one is not read
+    }
+    return true;
+}
+
+template <typename Def, int N>
+constexpr bool allHaveHelp (const Def (&defs)[N], int from = 0) noexcept
+{
+    for (int i = from; i < N; ++i) if (helpText (defs[i].id) == nullptr) return false;
+    return true;
+}
+
+template <typename... Defs>
+constexpr bool haveHelp (const Defs&... d) noexcept { return ((helpText (d.id) != nullptr) && ...); }
+template <typename... Combos>
+constexpr bool combosHaveHelp (const Combos&... c) noexcept { return ((helpText (c.onId) != nullptr) && ...); }
+
+static_assert (helpTextsFit(), "a help text is empty or too long");
+static_assert (allHaveHelp (kSwellTabs), "every Swell tab needs a help text");
+static_assert (allHaveHelp (kEffectTabs), "every Special Effects tab needs a help text");
+static_assert (allHaveHelp (kGreatTabs, 1), "every Great tab needs a help text (the first one is not on the panel)");
+static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text");
+static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
+static_assert (haveHelp (kNazardTab, kKinuraTab, kMarimbaRepeatTab, kPercussionTab, kPlainRepeatTab, kAccompTab, kGlideDepthTab,
+                         kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
+                         kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
+                         kRockerTabs[16]), "every rocker on the panel needs a help text");
+static_assert (combosHaveHelp (kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedSust, kComboPedLevel, kComboStereoSwell,
+                               kComboStereoGreat, kComboStereoTibia, kComboStereoReed), "every three-position rocker needs a help text");
+} // namespace lowrey

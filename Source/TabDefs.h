@@ -238,18 +238,18 @@ inline constexpr const char* kLeslieTremWords[3] = { "Slow", "Stop", "Fast" };  
 // sets the same parameters the old tabs did, so projects, presets, automation and MIDI Learn are
 // unchanged: top = onId off; middle = onId on with levelId at its first value; bottom = onId on with
 // levelId at its second. With levelId null, onId is one parameter of three values (0, 1, 2).
-struct ComboRocker { TabDef def; const char* onId; const char* levelId; const char* words[3]; const char* hint;
+struct ComboRocker { TabDef def; const char* onId; const char* levelId; const char* words[3];
                      bool showName = false; };   // showName: def.name printed between the top and middle words
 inline constexpr ComboRocker kComboVibrato = { { "vib_on", "Vibrato", "", "Off", "On", C::Black, "" }, "vib_on", "vib_heavy",
-    { "Off", "Light", "Heavy" }, "Vibrato: click the top, middle or bottom of the rocker. Off, Light or Heavy." };
+    { "Off", "Light", "Heavy" } };
 inline constexpr ComboRocker kComboAoc = { { "aoc_on", "Auto Orch.", "", "Off", "On", C::Bordo, "" }, "aoc_on", "aoc_full",
-    { "Off", "Soft", "Full" }, "Automatic Orchestra Control: click the top, middle or bottom of the rocker. Off, Soft or Full." };
+    { "Off", "Soft", "Full" } };
 inline constexpr ComboRocker kComboS2g = { { "s2g_on", "Swell to Great 8'-4'-2'", "", "Off", "On", C::Bordo, "" }, "s2g_on", "s2g_full",
-    { "Off", "Soft", "Full" }, "Swell to Great 8'-4'-2': click the top, middle or bottom of the rocker. Off, Soft or Full." };
+    { "Off", "Soft", "Full" } };
 inline constexpr ComboRocker kComboPedSust = { { "ped_sust_on", "Pedal Sust.", "", "Off", "On", C::Black, "" }, "ped_sust_on", "ped_sust_long",
-    { "Off", "Med.", "Long" }, "Pedal Sustain: click the top, middle or bottom of the rocker. Off, Medium or Long." };
+    { "Off", "Med.", "Long" } };
 inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "", "Soft", "Full", C::Ivory, "" }, "ped_level", nullptr,
-    { "Soft", "Med.", "Full" }, "Pedal volume: click the top, middle or bottom of the rocker. Soft, Medium or Full." };
+    { "Soft", "Med.", "Full" } };
 // Ensemble (owner, 2026-12-22), the three-phase bucket-brigade chorus of the Lowrey H25-4 (Schematic 17,
 // see dsp/EnsembleBBD.h): Off / Ensemble / Celeste, on every tab of both manuals and the String
 // Symphonizer (the H25's Flute Chorus took only its flutes; owner 2026-12-22: every tab), and Chorus Celeste. One choice parameter, after every other one.
@@ -291,32 +291,32 @@ inline constexpr const char* kParamStringsModel = "strings_model";
 // mode 0 Poly 1 Solo; manual 0 Lower 1 Upper 2 Pedals; cancel: the organ on its manual silenced while it sounds.
 // The H25-4 and D575 Orchestral Symphonizers went into it too (owner, 2026-12-22): their params below stay,
 // hidden, for presets and projects saved before (LowreyAudioProcessor::migrateLegacyBrass).
-struct SynthFaderDef { const char* id; const char* name; const char* label; float def; const char* hint; };
+struct SynthFaderDef { const char* id; const char* name; const char* label; float def; };
 inline constexpr SynthFaderDef kSynthFaders[] = {
-    { "synth_16", "Synth 16'", "16'", 0.0f, "The 16' footage: the level of the oscillator an octave below." },
-    { "synth_8", "Synth 8'", "8'", 1.0f, "The 8' footage: the level of the oscillator at the key's pitch." },
-    { "synth_4", "Synth 4'", "4'", 0.0f, "The 4' footage: the level of the oscillator an octave above." },
-    { "synth_pw", "Synth Pulse Width", "WIDTH", 0.5f, "Pulse width (Pulse wave): narrow at the bottom, square at the top." },
-    { "synth_pwm", "Synth PWM", "PWM", 0.0f, "How much a slow sweep moves the pulse width (Pulse wave)." },
-    { "synth_cutoff", "Synth Cutoff", "CUTOFF", 0.6f, "The filter's corner frequency." },
-    { "synth_res", "Synth Resonance", "RES", 0.2f, "The filter's resonance: a peak at the corner." },
-    { "synth_env", "Synth Filter Envelope", "ENV", 0.3f, "How far the filter envelope (the Wow) opens the filter." },
-    { "synth_kbd", "Synth Keyboard Track", "KBD", 0.5f, "How much the corner follows the key: higher keys brighter." },
-    { "synth_fa", "Synth Filter Attack", "A", 0.1f, "Filter envelope attack (the Wow's opening)." },
-    { "synth_fd", "Synth Filter Decay", "D", 0.4f, "Filter envelope decay." },
-    { "synth_fs", "Synth Filter Sustain", "S", 0.5f, "Filter envelope sustain level." },
-    { "synth_fr", "Synth Filter Release", "R", 0.4f, "Filter envelope release." },
-    { "synth_aa", "Synth Attack", "A", 0.05f, "Volume envelope attack." },
-    { "synth_ad", "Synth Decay", "D", 0.4f, "Volume envelope decay." },
-    { "synth_as", "Synth Sustain", "S", 0.8f, "Volume envelope sustain (bottom: percussive, as a piano or a xylophone)." },
-    { "synth_ar", "Synth Release", "R", 0.3f, "Volume envelope release." },
-    { "synth_trem_speed", "Synth Tremolo Speed", "SPEED", 0.5f, "Tremolo speed (2 to 9 Hz)." },
-    { "synth_trem_depth", "Synth Tremolo Depth", "DEPTH", 0.0f, "Tremolo depth: how far the volume pulses." },
-    { "synth_repeat", "Synth Repeat", "REPEAT", 0.0f, "Repeat (the Orchestral Symphonizers' Mandolin and Banjo): the held notes struck again and again, faster up the fader (bottom: off)." },
-    { "synth_vib_delay", "Synth Vibrato Delay", "DELAY", 0.4f, "How long after the key the vibrato comes in (up to 2 s)." },
-    { "synth_vib_depth", "Synth Vibrato Depth", "DEPTH", 0.0f, "Vibrato depth (up to 40 cents)." },
-    { "synth_volume", "Synth Volume", "VOLUME", 0.0f, "The synthesizer's volume (bottom: silent, off)." },
-    { "synth_ensemble", "Synth Ensemble", "ENS.", 0.0f, "How much of it goes through the Ensemble's three speakers." },
+    { "synth_16", "Synth 16'", "16'", 0.0f },
+    { "synth_8", "Synth 8'", "8'", 1.0f },
+    { "synth_4", "Synth 4'", "4'", 0.0f },
+    { "synth_pw", "Synth Pulse Width", "WIDTH", 0.5f },
+    { "synth_pwm", "Synth PWM", "PWM", 0.0f },
+    { "synth_cutoff", "Synth Cutoff", "CUTOFF", 0.6f },
+    { "synth_res", "Synth Resonance", "RES", 0.2f },
+    { "synth_env", "Synth Filter Envelope", "ENV", 0.3f },
+    { "synth_kbd", "Synth Keyboard Track", "KBD", 0.5f },
+    { "synth_fa", "Synth Filter Attack", "A", 0.1f },
+    { "synth_fd", "Synth Filter Decay", "D", 0.4f },
+    { "synth_fs", "Synth Filter Sustain", "S", 0.5f },
+    { "synth_fr", "Synth Filter Release", "R", 0.4f },
+    { "synth_aa", "Synth Attack", "A", 0.05f },
+    { "synth_ad", "Synth Decay", "D", 0.4f },
+    { "synth_as", "Synth Sustain", "S", 0.8f },
+    { "synth_ar", "Synth Release", "R", 0.3f },
+    { "synth_trem_speed", "Synth Tremolo Speed", "SPEED", 0.5f },
+    { "synth_trem_depth", "Synth Tremolo Depth", "DEPTH", 0.0f },
+    { "synth_repeat", "Synth Repeat", "REPEAT", 0.0f },
+    { "synth_vib_delay", "Synth Vibrato Delay", "DELAY", 0.4f },
+    { "synth_vib_depth", "Synth Vibrato Depth", "DEPTH", 0.0f },
+    { "synth_volume", "Synth Volume", "VOLUME", 0.0f },
+    { "synth_ensemble", "Synth Ensemble", "ENS.", 0.0f },
 };
 inline constexpr int kNumSynthFaders = (int) (sizeof (kSynthFaders) / sizeof (kSynthFaders[0]));
 inline constexpr const char* kParamSynthWave = "synth_wave";
@@ -340,15 +340,11 @@ inline constexpr const char* kOrchPresetNames[17] = { "Off", "Grand Piano", "Hon
                                                       "Electric Guitar", "French Horn", "Trombone", "Post Horn", "Trumpet", "Trumpet Mute",
                                                       "Saxophone", "Krumet Horn", "Oboe", "Mandolin", "Banjo" };
 inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", "", "Off", "On", C::Slate, "" }, kParamEnsemble, nullptr,
-    { "Off", "Ensemble", "Celeste" }, "Ensemble (as on the Lowrey H25-4, not on the Festival): three bucket-brigade delays "
-    "swinging 120 degrees apart on every tab of both manuals and the String Symphonizer, heard on the Main and two "
-    "chorus speakers (centre, left, right), beside the dry organ. Celeste: the slow swing alone." };
+    { "Off", "Ensemble", "Celeste" } };
 inline constexpr ComboRocker kComboEnsembleManual = { { kParamEnsembleManual, "To Ens.", "", "Swell", "Great", C::Slate, "" }, kParamEnsembleManual, nullptr,
-    { "Swell", "Both", "Great" }, "Which manual goes through the Ensemble: the Swell, both, or the Great. The pedal never does; "
-    "the String Symphonizer and the synthesizer's Ensemble share go as before.", true };
+    { "Swell", "Both", "Great" }, true };
 inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Green, "" }, "wow_on", "wow_full",
-    { "Mute", "On", "Full" }, "Wow Wow (as on the Lowrey GAK25H): a filter on the brass that opens with the first key and closes "
-    "again (Attack and Decay on the brass plate). Mute, On, or Full (sharper, louder, and no brass tremolo)." };
+    { "Mute", "On", "Full" } };
 
 // ---------------------------------------------------------------- the two amplifiers (stereo, 2026-12-20)
 // The owner asked for a plugin strong in stereo, from what the organs had. The Lincolnwood / Festival
@@ -375,17 +371,13 @@ inline constexpr const char* kParamPanReed  = "pan_reed";
 inline constexpr const char* kPanWords[3] = { "Left", "Centre", "Right" };
 inline constexpr int kStereoMain = 0, kStereoBoth = 1, kStereoLeslie = 2;
 inline constexpr ComboRocker kComboStereoSwell = { { kParamStereoSwell, "Swell", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoSwell, nullptr,
-    { "Main", "Both", "Leslie" }, "Main/Leslie Swell (Lowrey Lincolnwood): the Swell through the Main amplifier (the stationary "
-    "speakers), both (Add Main to Leslie), or the Leslie amplifier. Outside the built-in Leslie: Main left, Both centre, Leslie right.", true };
+    { "Main", "Both", "Leslie" }, true };
 inline constexpr ComboRocker kComboStereoGreat = { { kParamStereoGreat, "Great", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoGreat, nullptr,
-    { "Main", "Both", "Leslie" }, "Main/Leslie Great (Lowrey Lincolnwood): the Great through the Main amplifier (the stationary "
-    "speakers), both (Add Main to Leslie), or the Leslie amplifier. Outside the built-in Leslie: Main left, Both centre, Leslie right.", true };
+    { "Main", "Both", "Leslie" }, true };
 inline constexpr ComboRocker kComboStereoTibia = { { kParamStereoTibia, "Tibia", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoTibia, nullptr,
-    { "Main", "Both", "Leslie" }, "Tibia Main/Leslie (Lowrey GAK25H): the flutes of both manuals through the Main amplifier, both, "
-    "or the Leslie amplifier. Both leaves them to the Swell and Great rockers (all four at Both: the neutral).", true };
+    { "Main", "Both", "Leslie" }, true };
 inline constexpr ComboRocker kComboStereoReed = { { kParamStereoReed, "Reeds", "", "Main", "Leslie", C::Gold, "" }, kParamStereoReed, nullptr,
-    { "Main", "Both", "Leslie" }, "Reed/String/Diapason Main/Leslie (Lowrey GAK25H): the reeds, strings and diapasons of both manuals "
-    "through the Main amplifier, both, or the Leslie amplifier. Both leaves them to the Swell and Great rockers (all four at Both: the neutral).", true };
+    { "Main", "Both", "Leslie" }, true };
 
 inline constexpr int kNumSwellTabs  = (int) (sizeof (kSwellTabs)  / sizeof (TabDef));
 inline constexpr int kNumEffectTabs = (int) (sizeof (kEffectTabs) / sizeof (TabDef));
