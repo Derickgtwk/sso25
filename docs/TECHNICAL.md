@@ -531,6 +531,10 @@ CMake changes the downloaded YUP code in a few places, all from `cmake/sso25_yup
 - on Windows, compiled Direct3D shaders are cached (`cmake/rive_d3d_shader_cache.inl`, in
   `%LOCALAPPDATA%\SSO-25\ShaderCache`), so they are not compiled again every time the DAW loads the
   plugin.
+- on Windows 7, the plugin window draws without DXGI 1.2 (`cmake/sso25_d3d_swapchain.inl`), and the shader
+  compiler is loaded only when a window opens. Microsoft's C++ library asks for one function newer than
+  Windows 7, `CreateFile2`; `Source/Windows7.cpp` stands in for it. `tests/windows7_imports_check.py`
+  fails the build when a file asks for anything else Windows 7 lacks.
 
 Tests:
 - `EngineTest` (offline, no framework): tuning, octave locking, foldback and cost at full polyphony,

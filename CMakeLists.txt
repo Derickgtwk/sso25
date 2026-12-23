@@ -181,6 +181,19 @@ foreach (binary standalone_plugin vst3_plugin clap_plugin lv2_plugin lv2_ttl_gen
     endif()
 endforeach()
 
+# Windows 7: a stand-in for the only function newer than Windows 7 that the C++ library asks for, and
+# the shader compiler loaded only when the window opens, so that the plugin loads where the update that
+# brings it is missing (Source/Windows7.cpp, cmake/sso25_d3d_device.inl).
+if (MSVC)
+    foreach (binary standalone_plugin vst3_plugin clap_plugin lv2_plugin)
+        if (TARGET ${target_name}_${binary})
+            target_sources (${target_name}_${binary} PRIVATE Source/Windows7.cpp)
+            target_link_libraries (${target_name}_${binary} PRIVATE delayimp)
+            target_link_options (${target_name}_${binary} PRIVATE "/DELAYLOAD:D3DCOMPILER_47.dll")
+        endif()
+    endforeach()
+endif()
+
 # Linux: the VST3 exports only its entry points, as YUP already does for the CLAP and LV2. It exported
 # all of SDL 3 too (over 4000 names), and Linux lets a name the DAW has loaded first replace the
 # plugin's own: in a DAW that uses SDL 2 the organ's SDL 3 calls went to SDL 2, no window opened and

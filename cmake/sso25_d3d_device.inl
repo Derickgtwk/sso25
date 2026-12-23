@@ -12,7 +12,13 @@
 // Every step goes to the SSO-25 log (cmake/sso25_diag_log.h).
 //
 // SSO25_D3D=warp starts at step 2, SSO25_D3D=warp11_0 also asks only for Direct3D 11.0 (the CI
-// draws the plugin window that way, as on a card without 11.1).
+// draws the plugin window that way, as on a card without 11.1), SSO25_D3D=warp7 also makes the swap
+// chain as on a Windows 7 without its updates (cmake/sso25_d3d_swapchain.inl).
+//
+// Before all that, the shader compiler, D3DCOMPILER_47.dll. Windows 8.1 and later have it; Windows 7
+// gets it with the update KB4019990. It is loaded late (/DELAYLOAD, CMakeLists.txt), so without it the
+// plugin still loads and plays, and the window says what is missing instead of the DAW not finding
+// the plugin. SSO25_D3D=nocompiler acts as if it were missing, for the tests.
 
 static const char* sso25_feature_level_name(D3D_FEATURE_LEVEL level)
 {
@@ -26,6 +32,14 @@ static const char* sso25_feature_level_name(D3D_FEATURE_LEVEL level)
 
 std::unique_ptr<GpuDevice> yup_constructDirect3DGpuDevice (GpuDevice::Options fiddleOptions)
 {
+  const char* forced = std::getenv("SSO25_D3D");
+  static const HMODULE compiler = LoadLibraryW(L"D3DCOMPILER_47.dll"); // stays loaded, the late loading finds it
+  if (compiler == nullptr || (forced != nullptr && std::strcmp(forced, "nocompiler") == 0))
+  {
+    sso25_diag_log("D3D: no D3DCOMPILER_47.dll (on Windows 7 it comes with the update KB4019990): the plugin window stays empty");
+    return nullptr;
+  }
+
   rive::gpu::D3DContextOptions contextOptions;
   if (fiddleOptions.disableRasterOrdering)
   {
@@ -33,9 +47,8 @@ std::unique_ptr<GpuDevice> yup_constructDirect3DGpuDevice (GpuDevice::Options fi
     contextOptions.disableTypedUAVLoadStore = true;
   }
 
-  const char* forced = std::getenv("SSO25_D3D");
   const bool forceWarp = forced != nullptr && std::strncmp(forced, "warp", 4) == 0;
-  const bool only11_0 = forced != nullptr && std::strcmp(forced, "warp11_0") == 0;
+  const bool only11_0 = forced != nullptr && (std::strcmp(forced, "warp11_0") == 0 || std::strcmp(forced, "warp7") == 0);
 
   D3D_FEATURE_LEVEL levels11_1[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0 };
   D3D_FEATURE_LEVEL levels11_0[] = { D3D_FEATURE_LEVEL_11_0 };

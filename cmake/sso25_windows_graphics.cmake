@@ -3,14 +3,16 @@
 # sso25_yup_src is the YUP checkout).
 #
 # rive (YUP's renderer) and YUP end the whole process with abort() on Direct3D errors, and inside a
-# DAW nobody sees the line they print first. Two changes:
+# DAW nobody sees the line they print first. The changes:
 #  - the Direct3D device: YUP took only a Direct3D 11.1 device on the first graphics card and
 #    aborted without one; now 11.1 or 11.0, then WARP (Windows' software renderer), then no device
 #    (empty window) instead of a crash: cmake/sso25_d3d_device.inl;
 #  - a log, %LOCALAPPDATA%\SSO-25\SSO-25-log.txt (cmake/sso25_diag_log.h): the graphics card, the
 #    Direct3D level, every Direct3D error before rive aborts, shader compiler errors, and from the
 #    plugin itself the host, the format, the sample rate and the window opening and closing. A
-#    user whose DAW closes can send it.
+#    user whose DAW closes can send it;
+#  - Windows 7 (2026-12-23): a swap chain without DXGI 1.2, and a message instead of a crash when the
+#    shader compiler is not installed.
 
 set (sso25_diag_h "${CMAKE_CURRENT_LIST_DIR}/sso25_diag_log.h")
 
@@ -40,3 +42,20 @@ sso25_patch ("${sso25_yup_src}/modules/yup_graphics/native/yup_GraphicsContext_d
     "#include <dxgi1_2.h>\n#include \"${sso25_diag_h}\" // SSO25_DIAG_LOG\n"
     "fprintf (stderr, \"D3D: "
     "sso25_diag_log (\"D3D: ")
+
+# The swap chain without DXGI 1.2 (Windows 7 without the update KB2670838): cmake/sso25_d3d_swapchain.inl
+sso25_patch ("${sso25_yup_src}/modules/yup_graphics/native/yup_GraphicsContext_d3d.cpp" "SSO25_SWAPCHAIN"
+    "class GraphicsContextD3D : public GraphicsContext\n"
+    "#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_d3d_swapchain.inl\" // SSO25_SWAPCHAIN\n\nclass GraphicsContextD3D : public GraphicsContext\n"
+    "#include <dxgi1_2.h>\n"
+    "#include <dxgi1_2.h>\n#include <atomic>\n#include <cstdlib>\n#include <cstring>\n"
+    "    GraphicsContextD3D (ComPtr<IDXGIFactory2> d3dFactory,"
+    "    GraphicsContextD3D (ComPtr<IDXGIFactory> d3dFactory,"
+    "    ComPtr<IDXGIFactory2> d3dFactory;\n"
+    "    ComPtr<IDXGIFactory> d3dFactory;\n"
+    "    ComPtr<IDXGISwapChain1> swapchain;\n"
+    "    ComPtr<IDXGISwapChain> swapchain;\n"
+    "            const HRESULT hr = d3dFactory->CreateSwapChainForHwnd (device.Get(),\n                                                                   (HWND) window,\n                                                                   &scd,\n                                                                   nullptr,\n                                                                   nullptr,\n                                                                   swapchain.ReleaseAndGetAddressOf());\n"
+    "            const HRESULT hr = sso25_make_swap_chain (d3dFactory.Get(), device.Get(), (HWND) window, scd, swapchain);\n"
+    "    ComPtr<IDXGIFactory2> factory;\n    VERIFY_OK (CreateDXGIFactory (__uuidof (IDXGIFactory2), reinterpret_cast<void**> (factory.ReleaseAndGetAddressOf())));\n"
+    "    ComPtr<IDXGIFactory> factory = sso25_factory_of (device.Get());\n    if (factory == nullptr)\n        return nullptr;\n")

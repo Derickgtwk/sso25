@@ -83,6 +83,18 @@ jobs:
           assert plugins and not any(has_asio(p) for p in plugins), "a plugin has the ASIO driver"
           PY
 
+      # Windows 7 loads a file only when it has every function the file asks for; Microsoft's compilers
+      # stopped caring in 2025, so this looks at what the finished files ask for
+      - name: Windows 7 can load the files
+        if: matrix.name == 'windows'
+        shell: bash
+        run: |
+          files=()
+          for n in SSO-25.exe SSO-25.vst3 SSO-25.clap; do
+            files+=("$(find build -path build/_deps -prune -o -name "$n" -type f -print | head -1)")
+          done
+          python tests/windows7_imports_check.py "${files[@]}"
+
       # The plugin must run on any x86-64 CPU (SSE2): an AVX/AVX2/FMA instruction outside a function
       # that checks the CPU first closes the DAW on older CPUs (pre-2013, no AVX2) as soon as it runs.
       # The binaries are stripped, so this checks every object file and static library they are linked
@@ -330,7 +342,10 @@ jobs:
             # still draw, through Direct3D 11.0 or WARP, and the log must say which one it got
             echo "== editor on WARP"; SSO25_D3D=warp "$host" "$mod" editor 2
             echo "== editor on Direct3D 11.0 only"; SSO25_D3D=warp11_0 "$host" "$mod" editor 2
+            # and as on a Windows 7 without its Direct3D updates (the older swap chain)
+            echo "== editor as on Windows 7"; SSO25_D3D=warp7 "$host" "$mod" editor 2
             echo "== SSO-25 log"; cat "$LOCALAPPDATA/SSO-25/SSO-25-log.txt"
+            grep -q "using the older swap chain" "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" || { echo "no window with the older swap chain in the log"; exit 1; }
             grep -q "WARP (software), Direct3D 11.0" "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" || { echo "no Direct3D 11.0 window in the log"; exit 1; }
             grep -q "VST3 loaded by" "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" || { echo "the plugin wrote no start line"; exit 1; }
             echo "== shaders, first start"; rm -rf "$LOCALAPPDATA/SSO-25/ShaderCache"

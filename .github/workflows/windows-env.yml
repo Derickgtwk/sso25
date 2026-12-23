@@ -77,6 +77,9 @@ jobs:
           t saved-above-screen
           t warp SSO25_D3D=warp
           t d3d11_0 SSO25_D3D=warp11_0
+          t as-windows7 SSO25_D3D=warp7
+          # without the shader compiler (Windows 7 without KB4019990): a message, then it quits
+          t no-shader-compiler SSO25_D3D=nocompiler
           # a user called João Ñuñez, a folder with spaces and accents (shader cache, log, presets)
           acc="C:/Users/João Ñuñez Ção"; mkdir -p "$acc/AppData/Local" "$acc/AppData/Roaming" "$acc/Documents"
           t accented-user "LOCALAPPDATA=$acc/AppData/Local" "APPDATA=$acc/AppData/Roaming" "USERPROFILE=$acc"

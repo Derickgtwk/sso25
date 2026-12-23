@@ -78,7 +78,7 @@ It needs a 64-bit system and a DAW that loads one of these formats (the Standalo
 
 | | Windows | macOS | Linux |
 |---|---|---|---|
-| System | Windows 10 or 11, 64-bit (Windows 7 cannot load it) | macOS 11 Big Sur or newer | glibc 2.35 or newer: Ubuntu 22.04+, Linux Mint 21+, Debian 12+, Fedora 39+, Arch, openSUSE Leap 15.6 / Tumbleweed |
+| System | Windows 10 or 11, 64-bit. Windows 7 SP1 64-bit: experimental, see below | macOS 11 Big Sur or newer | glibc 2.35 or newer: Ubuntu 22.04+, Linux Mint 21+, Debian 12+, Fedora 39+, Arch, openSUSE Leap 15.6 / Tumbleweed |
 | Processor | Any 64-bit x86 CPU (SSE2; AVX/AVX2 not needed). Windows on ARM runs the x64 build through emulation | Apple Silicon or Intel (universal binary) | Any 64-bit x86 CPU (SSE2; AVX/AVX2 not needed) |
 | Graphics | Direct3D 11. Without a Direct3D 11.1 GPU the panel falls back to software drawing (WARP), which works but is slower | Metal (every Mac that runs macOS 11) | OpenGL 4.2 |
 
@@ -86,6 +86,14 @@ Older Linux systems (Ubuntu 20.04, Debian 11, RHEL/Rocky/Alma 8 and 9, CentOS 7)
 distributions such as Alpine are not supported by the release builds; you can try building from
 source there. The Standalone plays through WASAPI, DirectSound or ASIO on Windows, Core Audio on
 macOS, and ALSA or JACK on Linux (JACK also covers PipeWire, through pipewire-jack).
+
+**Windows 7** (64-bit, Service Pack 1) is experimental: the files no longer ask for anything it does
+not have, but nobody has confirmed it on a real Windows 7 yet. It needs a free update from Microsoft,
+[KB4019990](https://support.microsoft.com/help/4019990) (the shader compiler), and
+the [platform update](https://learn.microsoft.com/en-us/windows/win32/direct3darticles/platform-update-for-windows-7)
+(KB2670838) is recommended. Without
+the first the organ still loads and plays, but its window cannot be drawn. Reports are welcome.
+Windows Vista and XP cannot load it.
 
 ### Recommended
 

@@ -339,6 +339,9 @@ projects and MIDI Program Change still pick the same sounds):
   loaded.
 - **Windows:** the log keeps whole lines when the program is in a folder named in Russian, Japanese or another
   script with letters of its own.
+- **Windows 7 (experimental):** the plugin and the Standalone no longer ask Windows for anything Windows 7 (64-bit, SP1)
+  does not have, which kept them from loading there. The window needs Microsoft's free update KB4019990. It has not been
+  confirmed on a real Windows 7 yet: reports are welcome.
 - **Linux: the plugin window opens inside the DAW's window.** On systems as installed (Debian, Fedora, Ubuntu, Linux
   Mint, openSUSE), the DAW showed an empty window and the organ opened in a second one, in VST3 and CLAP, in every
   version up to 0.8.4.9. It only worked where the developer package of libX11 was installed, or on Arch.
@@ -409,7 +412,7 @@ audio output and MIDI keyboard in Settings).
 
 ## System requirements
 
-Windows 10 or 11 (64-bit); macOS 11 or later (Apple silicon or Intel); Linux 64-bit with glibc 2.35
+Windows 10 or 11 (64-bit; Windows 7 SP1 64-bit is experimental); macOS 11 or later (Apple silicon or Intel); Linux 64-bit with glibc 2.35
 or later (Ubuntu 22.04, Debian 12, Fedora 39 or newer). Graphics: Direct3D 11 on Windows, OpenGL 4.2
 on Linux, Metal on the Mac. Details, and what is recommended, in the
 [README](https://github.com/Derickgtwk/sso25#system-requirements).
