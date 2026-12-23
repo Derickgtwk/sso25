@@ -309,6 +309,9 @@ projects and MIDI Program Change still pick the same sounds):
 - **The top rail is a metal strip with T-handle slide levers** for EXPRESSION, DRIVE, MASTER and REPEAT
   SPEED, each with its name and the ends of its travel printed on the metal.
 - The maker's name and emblem on the Great's title line.
+- **The words on a tab stand where the tab does**: at the top what it does when up, at the bottom what it
+  does all the way down. Accomp 8' now reads Off / Soft / Med., and Swell Cancel and the two pedal voices
+  read Off / On. What they do is unchanged.
 - **Larger lettering on every tab and rocker**, easier to read when the window is small: bigger
   names, footages and effect keying, footages printed as on the console (5⅓', 2⅔'), and the rocker
   words that are not engaged less faded.

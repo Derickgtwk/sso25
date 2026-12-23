@@ -612,12 +612,17 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
     paintLabel (g, full, threeWay ? (pos < 0.25f ? 1 : (pos > 0.75f ? 3 : 2)) : (u >= 0.5f ? 1 : 2));
 }
 
-// Printed lettering. For tabs that rock, state 1 = upper word engaged, 2 = lower word engaged.
+// Printed lettering. For tabs that rock, state 1 = upper word engaged, 2 = lower word engaged. One rule
+// on every tab and rocker with words (owner, 2026-12-23): each word stands where the tab does, at the top
+// what holds with it up, at the bottom what holds with it all the way down.
 void TabButton::paintLabel (yup::Graphics& g, R face, int state)
 {
     const auto look = lookFor (def, effect, great, rocker, age);
     const auto ink = look.ink;
-    const bool two = *def.up != 0;
+    const bool two = *def.up != 0 || rocker;
+    // a rocker with no words of its own (Swell Cancel, the pedal voices) is Off at the top, On at the bottom
+    const char* const upWord = *def.up != 0 ? def.up : "Off";
+    const char* const dnWord = *def.up != 0 ? def.dn : "On";
     const auto area = face.reduced (2.5f, 0.0f);
     const auto C = yup::Justification::center;
 
@@ -657,10 +662,19 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const auto wf = skin::sans (fsWord);
         const R top (area.getX(), area.getY() + face.getHeight() * 0.07f, area.getWidth(), fsWord + 3.0f);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.12f - (fsWord + 3.0f), area.getWidth(), fsWord + 3.0f);
-        g.setFillColor (ink.withAlpha (state == 1 ? 1.0f : kWordOff));
-        skin::text (g, yup::String (def.up).toUpperCase(), wf, top, C, 0.08f);
-        g.setFillColor (ink.withAlpha (state == 2 ? 1.0f : kWordOff));
-        skin::text (g, yup::String (def.dn).toUpperCase(), wf, bottom, C, 0.08f);
+        auto word = [&] (const char* text, R at, bool engaged)
+        {
+            g.setFillColor (ink.withAlpha (engaged ? 1.0f : kWordOff));
+            skin::text (g, yup::String (text).toUpperCase(), wf, at, C, 0.08f);
+        };
+        if (isLevelTab (def.id))
+        {
+            // two levels of descent: Off with the tab up, then its two words, half way and all the way down
+            word ("Off", top, state == 0);
+            word (def.up, top.withY ((top.getY() + bottom.getY()) * 0.5f + face.getHeight() * 0.06f), state == 1);
+        }
+        else word (def.up, top, state == 1);
+        word (def.dn, bottom, state == 2);
 
         const auto nf = skin::sans (fs);
         yup::StringArray lines;
@@ -683,9 +697,9 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const R top (area.getX(), area.getY() + face.getHeight() * 0.06f, area.getWidth(), fsWord + 3.0f);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.07f - (fsWord + 3.0f), area.getWidth(), fsWord + 3.0f);
         g.setFillColor (ink.withAlpha (state == 1 ? 1.0f : kWordOff));
-        skin::text (g, yup::String (def.up).toUpperCase(), wf, top, C, 0.06f);
+        skin::text (g, yup::String (upWord).toUpperCase(), wf, top, C, 0.06f);
         g.setFillColor (ink.withAlpha (state == 2 ? 1.0f : kWordOff));
-        skin::text (g, yup::String (def.dn).toUpperCase(), wf, bottom, C, 0.06f);
+        skin::text (g, yup::String (dnWord).toUpperCase(), wf, bottom, C, 0.06f);
 
         // the name between them, on as many lines as it has words that do not fit together
         const float fs = kRockName;
@@ -718,33 +732,6 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         float y = 0.5f * (top.getBottom() + bottom.getY()) - lineH * (float) lines.size() * 0.5f;
         g.setFillColor (ink);
         for (auto& l : lines)
-        {
-            skin::text (g, l, nf, { area.getX(), y, area.getWidth(), lineH }, C, 0.04f);
-            y += lineH;
-        }
-        return;
-    }
-
-    if (rocker)
-    {
-        // plain rocker (Swell Cancel, pedal tabs): name in the upper part
-        const float fs = kRockName;
-        const auto nf = skin::sans (fs);
-        yup::StringArray lines;
-        lines.addTokens (printedFeet (unhyphenated (def.name).toUpperCase()), " ", "");
-        // join short words back together when they fit on one line
-        yup::StringArray joined;
-        for (auto& l : lines)
-        {
-            if (! joined.isEmpty() && skin::textWidth (joined[joined.size() - 1] + " " + l, nf, 0.04f) <= area.getWidth())
-                joined.set (joined.size() - 1, joined[joined.size() - 1] + " " + l);
-            else joined.add (l);
-        }
-        const float lineH = fs + 1.2f;
-        const float midY = area.getY() + face.getHeight() * (0.10f + 0.29f);
-        float y = midY - lineH * (float) joined.size() * 0.5f;
-        g.setFillColor (ink);
-        for (auto& l : joined)
         {
             skin::text (g, l, nf, { area.getX(), y, area.getWidth(), lineH }, C, 0.04f);
             y += lineH;
