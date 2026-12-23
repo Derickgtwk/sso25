@@ -617,9 +617,10 @@ static bool hostEditorResize()
         if (mustChange && std::abs (cw - beforeW) <= 2) { fail (H, std::string (what) + ": the plugin window did not change size"); ok = false; }
         return cw;
     };
+    bool opensAt125 = false;   // as it does on a big screen: then the menu picks 150%
     for (int pass = 0; pass < 2; ++pass)
     {
-        if (pass == 1) setenv ("SSO25_TEST_SCALE", "1.25", 1);   // the Size menu picks 125% a moment after opening
+        if (pass == 1) setenv ("SSO25_TEST_SCALE", opensAt125 ? "1.5" : "1.25", 1);   // the Size menu picks another size a moment after opening
         Plug p; if (! p.open (gPath)) return false;
         prepare (p);
         IPlugView* v = p.ctrl->createView (ViewType::kEditor);
@@ -630,6 +631,7 @@ static bool hostEditorResize()
         v->attached ((void*) w.w, kPlatformTypeX11EmbedWindowID);
         if (pass == 0)
         {
+            opensAt125 = std::abs (r.getWidth() - 1600) < 10;   // the panel is 1280 wide at 100%
             pumpUi (300);
             int cw = check ("opened", v, w.w, 0, false);
             for (int k = 0; k < 2; ++k)
@@ -650,7 +652,7 @@ static bool hostEditorResize()
         {
             pumpUi (3000);
             printf ("  Size menu: resizeView %d\n", frame.resizes);
-            check ("Size menu 125%", v, w.w, r.getWidth(), true);
+            check (opensAt125 ? "Size menu 150%" : "Size menu 125%", v, w.w, r.getWidth(), true);
             unsetenv ("SSO25_TEST_SCALE");
         }
         v->removed(); v->setFrame (nullptr); v->release(); pumpUi (20);

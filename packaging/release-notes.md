@@ -334,6 +334,8 @@ projects and MIDI Program Change still pick the same sounds):
   DAW's own copy of the same library: no window opened, and the DAW hung.
 - **Linux: Ardour no longer freezes when the plugin window opens.** The plugin waited for its window to be shown, and
   Ardour was waiting for the plugin. Other DAWs that hold plugins in a GTK window could freeze the same way.
+- **Linux: a quick tap on a touchpad counts once.** A tap shorter than the window manager's own click handling reached the
+  plugin twice: a tab went down and up again, or a menu opened and closed.
 - **Web version: the first click always turns the sound on**, also when it comes while the page is still loading (seen in
   Firefox).
 - **No more memory growing without end while the plugin window is open.** Every new line the display

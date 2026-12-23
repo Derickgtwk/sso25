@@ -132,6 +132,15 @@ function (sso25_patch_sdl)
     sso25_patch ("${sso25_sdl_x11w}" "SSO25_X11_EMBEDDED_SHOW"
         "        if (!(window->flags & SDL_WINDOW_EXTERNAL) && X11_IsDisplayOk(display)) {\n            X11_XIfEvent(display, &event, &isMapNotify, (XPointer)&data->xwindow);"
         "        if (!(window->flags & SDL_WINDOW_EXTERNAL) && !SSO25_IsEmbedded(window) && X11_IsDisplayOk(display)) { // SSO25_X11_EMBEDDED_SHOW\n            X11_XIfEvent(display, &event, &isMapNotify, (XPointer)&data->xwindow);")
+    # Linux: a quick tap (a touchpad's, a remote desktop's) moved a tab down and up again, or opened a
+    # menu and closed it. SDL hears each click twice, from the mouse itself and from the X pointer it
+    # moves, and takes the second for a repeat only while the button is still down. A window manager holds
+    # the pointer's copy for a moment (click to focus): a short tap was over by then, and its copy was a
+    # second tap. Only the X pointer's clicks count now (the wheel stays with the mouse, as SDL has it):
+    # ClapZoo gui-quick-tap.
+    sso25_patch ("${CMAKE_BINARY_DIR}/externals/SDL3/src/video/x11/SDL_x11xinput2.c" "SSO25_X11_ONE_TAP"
+        "                    button = xinput2_pointer_button_map[button - 1];\n                }\n"
+        "                    button = xinput2_pointer_button_map[button - 1];\n                }\n\n                // SSO25_X11_ONE_TAP: the master pointer sends the same click\n                if (xev->deviceid == xev->sourceid && !X11_IsWheelEvent(button, &x_ticks, &y_ticks)) {\n                    break;\n                }\n")
 endfunction()
 
 # Linux, CLAP: with two or more SSO-25 in a project, deleting the first one froze the others
