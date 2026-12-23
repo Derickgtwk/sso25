@@ -324,6 +324,8 @@ projects and MIDI Program Change still pick the same sounds):
 
 ## Fixes
 
+- **No more stray clicks from the power amplifier on a full organ.** With many tabs on and full chords, the amplifier
+  model now and then gave a few wrong samples. The Full Organ factory preset had them.
 - **Windows, Standalone app: the title bar stays on the screen.** On small screens (1366 x 768, or 1920 x 1080 at 150%)
   the window opened with its title bar above the top of the screen, where the mouse could not move or close it. It now
   fits the screen, and a window saved out of reach opens in the middle again.

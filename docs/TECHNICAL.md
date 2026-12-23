@@ -140,8 +140,11 @@ open with the new one.
 - The Power amp is a feedback loop with a frequency response (2026-12-09): a 150 pF + 12K step at
   the voltage amplifier's plate (5.1 kHz / 88 kHz), .047 µF coupling at 20 Hz, output transformer at
   20 Hz (inductance not printed: my estimate). Flat at small signal, but deep bass and treble
-  distort before the mids (the feedback is weaker there). Solved exactly at each sample (Newton on
-  the table of the push-pull pair).
+  distort before the mids (the feedback is weaker there). Solved exactly at each sample: the
+  push-pull pair is a table with straight lines between its points, so the line that holds the
+  answer is found and the answer read off it. Until Dec. 23, 2026 it was Newton's method, stopped
+  after 12 steps, which left a few wrong samples (clicks) when a full organ drove the amplifier
+  hard, as in the Full Organ preset.
 
 ## Where it is my interpretation
 

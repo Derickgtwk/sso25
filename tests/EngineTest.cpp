@@ -1476,6 +1476,24 @@ int main (int argc, char** argv)
         tone (33, 0.7f, hBass); tone (1000, 0.7f, hMid); tone (6000, 0.7f, hTreble);
         CHECK (std::abs (g1k) < 0.1 && std::abs (g33) < 0.5 && std::abs (g10k) < 0.5, "small signal flat: %+.2f dB at 33 Hz, %+.2f at 1 kHz, %+.2f at 10 kHz", g33, g1k, g10k);
         CHECK (hBass > hMid + 6 && hTreble > hMid + 6, "3rd harmonic at 0.7: %.0f dB at 33 Hz, %.0f at 1 kHz, %.0f at 6 kHz", hBass, hMid, hTreble);
+        // the loop's equation, g + k * pair (g) = q, solved for any jump from one sample to the next (2026-12-23: the
+        // earlier solver gave up after 12 steps, and a hard-driven full organ had wrong samples)
+        std::mt19937 rng (7); std::uniform_real_distribution<float> uni (-1.0f, 1.0f);
+        for (int tube = 0; tube < tube::kNumPowerTubes; ++tube)
+        {
+            const auto& m = tube::PowerAmp::models()[tube];
+            tube::PowerAmp::Stage st; st.model = &m;
+            double worst = 0;
+            for (int i = 0; i < 200000; ++i)
+            {
+                const float sc = 0.96f + 0.04f * uni (rng), k = m.A * (0.5f + 0.5f * std::abs (uni (rng))), q = uni (rng) * (i % 3 == 0 ? 40.0f : i % 3 == 1 ? 8.0f : 0.1f);
+                const double p = st.solve (q, k, sc), g = (double) q - (double) k * p;             // the grid that p implies
+                const double u = std::min (std::abs (g) / sc * m.gScale, (double) m.st.size() - 1.001);
+                const size_t j = (size_t) u; const double pair = std::copysign (sc * (m.st[j] + (m.st[j + 1] - m.st[j]) * (u - (double) j)), g);
+                worst = std::max (worst, std::abs (pair - p));
+            }
+            CHECK (worst < 1.0e-4, "%s: feedback loop solved at every sample (worst error %.1e of %.2f)", m.name, worst, m.stMax);
+        }
     }
 
     // ---------------------------------------------------------------- pre-amp tubes: same headroom
