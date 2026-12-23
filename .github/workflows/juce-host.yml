@@ -53,6 +53,8 @@ jobs:
           [[ -z "$host" ]] && host=$(find build-juce-host -type f -name JuceHost.exe | head -1)
           echo "host: $host  plugin: $vst3"
           r=results/${{ matrix.name }}; mkdir -p $r
+          # players' computers have libX11.so.6 but not the developer name libX11.so (see build.yml)
+          [[ "${{ matrix.name }}" == linux ]] && sudo rm -f /usr/lib/x86_64-linux-gnu/libX*.so
           if [[ "${{ matrix.name }}" == linux ]]; then run=(xvfb-run -a -s "-screen 0 2560x1600x24"); else run=(); fi
           set -o pipefail
           "${run[@]}" "$host" "$vst3" $r 10 2>&1 | tee $r/log.txt

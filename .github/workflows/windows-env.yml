@@ -21,7 +21,7 @@ jobs:
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
         shell: bash
-        run: cmake --build build --config Release --parallel --target sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin Vst3Host ClapHost
+        run: cmake --build build --config Release --parallel --target sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin Vst3Host ClapHost Vst3Zoo ClapZoo
       - name: Collect
         shell: bash
         run: |
@@ -31,6 +31,7 @@ jobs:
           cp -R "$(pick -name SSO-25.vst3)" out/
           cp "$(pick -name SSO-25.clap)" out/
           cp "$(pick -name Vst3Host.exe -type f)" "$(pick -name ClapHost.exe -type f)" out/
+          cp "$(pick -name Vst3Zoo.exe -type f)" "$(pick -name ClapZoo.exe -type f)" out/
           ls -lR out | head -30
       - uses: actions/upload-artifact@v4
         with: { name: win-build, path: out }
@@ -92,6 +93,31 @@ jobs:
           echo "== VST3 size menu at 150%"; SSO25_TEST_SCALE=1.5 ./app/Vst3Host.exe "$mod" resize; echo "exit $?"
           echo "== CLAP window"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" gui; echo "exit $?"
           echo "== CLAP hostfuzz"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" hostfuzz | tail -3
+      # the generated DAWs of tests/Vst3Zoo.cpp and ClapZoo.cpp for longer than in the build's CI, old
+      # projects, odd hosts and every parameter moving, on each of these Windows
+      - name: Plugin in generated DAWs
+        shell: bash
+        run: |
+          set +e
+          mod="$PWD/app/SSO-25.vst3/Contents/x86_64-win/SSO-25.vst3"; clap="$PWD/app/SSO-25.clap"
+          out="$PWD/results/${{ matrix.os }}"; mkdir -p "$out"; bad=0
+          run() { label="$1"; shift; echo "== $label"; timeout 1500 "$@" > "$out/$label.txt" 2>&1; rc=$?; tail -n 3 "$out/$label.txt"; echo "exit $rc"; [[ $rc == 0 ]] || { bad=$((bad+1)); grep -E "FAIL" "$out/$label.txt" | head -20; }; }
+          for m in load play state stress midi hostbuses hostfuzz; do run "vst3-$m" ./app/Vst3Host.exe "$mod" $m; done
+          run vst3-stressall ./app/Vst3Host.exe "$mod" stressall 120
+          for st in tests/states/*.vst3state; do
+            n=$(basename "$st" .vst3state); run "project-$n" ./app/Vst3Host.exe "$mod" loadstate "$st"
+            python tests/states/compare.py "tests/states/$n.expected" "$out/project-$n.txt" || bad=$((bad+1))
+          done
+          run vst3-zoo ./app/Vst3Zoo.exe "$mod" all 5
+          run clap-midi ./app/ClapHost.exe "$clap"
+          run clap-zoo ./app/ClapZoo.exe "$clap" all 5
+          # the public validators DAW makers and plugin makers use
+          curl -sSLf -o pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip && unzip -qo pv.zip -d pv
+          curl -sSLf -o cv.zip https://github.com/free-audio/clap-validator/releases/download/0.3.2/clap-validator-0.3.2-windows.zip && unzip -qo cv.zip -d cv
+          run vst3-pluginval "$(find pv -name pluginval.exe | head -1)" --strictness-level 10 --validate-in-process --timeout-ms 600000 "$PWD/app/SSO-25.vst3"
+          run clap-validator "$(find cv -name clap-validator.exe | head -1)" validate "$clap"
+          grep -hE "^(PASS|FAIL)" "$out"/*-zoo.txt | sort | uniq -c | sort -rn | head -80
+          echo "$bad" > "$out/hosts-failures.txt"; [[ $bad == 0 ]]
       - uses: actions/upload-artifact@v4
         if: always()
         with:

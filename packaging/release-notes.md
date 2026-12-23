@@ -319,6 +319,12 @@ projects and MIDI Program Change still pick the same sounds):
 
 ## Fixes
 
+- **A project opens with the synthesizer and the strings it was saved with.** When a project also held one of the old brass,
+  Wow Wow or string controls (an automation lane from an earlier version still moving it, for one), opening it
+  set the synthesizer or the strings again as if the project came from that version.
+- **Linux: the plugin window opens inside the DAW's window.** On systems as installed (Debian, Fedora, Ubuntu, Linux
+  Mint, openSUSE), the DAW showed an empty window and the organ opened in a second one, in VST3 and CLAP, in every
+  version up to 0.8.4.9. It only worked where the developer package of libX11 was installed, or on Arch.
 - **No more memory growing without end while the plugin window is open.** Every new line the display
   printed (each registration, each preset browsed, each tab moved by automation or MIDI) was kept in
   memory, and a long line once more for every letter cut off (several MB each time): with tabs automated,

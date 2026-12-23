@@ -255,19 +255,27 @@ jobs:
           # odd hosts and broken projects (layouts, rates, block sizes, events, states): the last
           # lines name the case if it crashes; a crash here is a crash in the DAW
           echo "== hostfuzz"; "$host" "$mod" hostfuzz | tail -n 5
-          # projects saved by older releases (1.0.0 on JUCE, 0.8.1) must open with the values they held
+          # projects saved by older releases (1.0.0 on JUCE, 0.8.1, 0.8.4, 0.8.4.9) must open with the values they held
           py=$(command -v python3 || command -v python)
           for st in tests/states/*.vst3state; do
             echo "== old project: $(basename "$st")"
             "$host" "$mod" loadstate "$st" > loaded.txt
             "$py" tests/states/compare.py "${st%.vst3state}.expected" loaded.txt
           done
+          # a project saved now, with the controls that only old projects show moved too, opens as it was saved
+          echo "== project saved and opened"
+          "$host" "$mod" savestate now.vst3state > saved.txt
+          "$host" "$mod" loadstate now.vst3state > loaded.txt
+          "$py" tests/states/compare.py saved.txt loaded.txt
           echo "== CLAP midi"
           claphost=$(find build -path build/_deps -prune -o \( -name ClapHost -o -name ClapHost.exe \) -type f -print | head -1)
           clapmod="$SSO25_DEST/CLAP/SSO-25.clap"
           "$claphost" "$clapmod"
           echo "== CLAP hostfuzz"
           "$claphost" "$clapmod" hostfuzz | tail -n 3
+          # from here on without the libraries' developer names (libX11.so): players' computers only have
+          # libX11.so.6, and there the plugin window stayed outside the DAW's (up to 0.8.4.9)
+          if [[ "${{ matrix.name }}" == linux ]]; then sudo rm -f /usr/lib/x86_64-linux-gnu/libX*.so /usr/lib/x86_64-linux-gnu/libxkb*.so; fi
           # the plugin window, opened as a DAW opens it, must fill the size it asks for (0.8.1: 0 x 0)
           echo "== CLAP window"
           if [[ "${{ matrix.name }}" == linux ]]; then xvfb-run -a "$claphost" "$clapmod" gui; else "$claphost" "$clapmod" gui; fi
