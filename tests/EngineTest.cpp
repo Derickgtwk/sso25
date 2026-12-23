@@ -849,12 +849,13 @@ int main (int argc, char** argv)
     // ------------------------------------------------ the two amplifiers (2026-12-20): Main / Leslie rockers
     {
         // Swell: Flute 8' (a flute) + Trumpet 8' (a reed); Great: Melodia 8'. Leslie amplifier in L, Main in R.
-        auto run = [] (int sw, int gr, int tib, int reed, std::vector<float>& A, std::vector<float>& B, bool& mainRan, bool brass = false)
+        auto run = [] (int sw, int gr, int tib, int reed, std::vector<float>& A, std::vector<float>& B, bool& mainRan, bool brass = false, bool builtIn = false)
         {
             Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
             Settings s; s.voice[5] = 1.0f; s.voice[8] = 1.0f; s.voice[kVoiceGreatBase + 1] = 1.0f;
             s.stereo[0] = sw; s.stereo[1] = gr; s.stereo[2] = tib; s.stereo[3] = reed;
-            s.chorusStereo = true;
+            s.chorusStereo = ! builtIn;
+            if (builtIn) e.setExpression (0.35f);   // the shoe half closed: its bass boost is in
             if (brass) s.synth.volume = 0.7f;
             e.setSettings (s);
             for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
@@ -900,6 +901,11 @@ int main (int argc, char** argv)
         run (M, M, L, L, a1, b1, ran);
         double diff = 0; for (size_t i = (size_t) (SR * 0.5); i < a1.size(); ++i) diff = std::max (diff, (double) std::fabs (a1[i] - b1[i]));
         CHECK (ran && diff < 1e-4 && rmsOf (a1) > 1e-4, "Two amplifiers: Main and Leslie rockers on the same source give it to both amplifiers alike (max diff %.1e)", diff);
+        // the same with the built-in Leslie, where the Main amplifier's filters start from rest and not as a copy: until
+        // 2026-12-23 they had no coefficients there, so the Main amplifier missed the bass boost of the expression shoe
+        run (M, M, L, L, a1, b1, ran, false, true);
+        diff = 0; for (size_t i = (size_t) SR; i < a1.size(); ++i) diff = std::max (diff, (double) std::fabs (a1[i] - b1[i]));
+        CHECK (ran && diff < 1e-4 && rmsOf (a1) > 1e-4, "Two amplifiers: alike with the built-in Leslie too, the shoe half closed (max diff %.1e)", diff);
         // GAK: Tibia on the Main takes the flutes; Reeds on the Main the reeds (the manual rockers at Both)
         run (Bo, Bo, M, L, a1, b1, ran);
         const double tibL = rmsOf (a1), tibM = rmsOf (b1);

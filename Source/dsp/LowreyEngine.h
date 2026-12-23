@@ -218,17 +218,8 @@ public:
         pedBourdonLP1.set (150.0, 0.7, sr); pedBourdonLP2.set (150.0, 0.6, sr);
         pedStringLP.set (700.0, 0.9, sr);
         pedHP.setLP (25.0, sr);
-        brillianceLP.setLP (kBrillianceHz, sr);
-        brillianceA = brillianceLP.a;
-        manualCouplingLP.setLP (kManualCouplingHz, sr);
-        bassLP.setLP (180.0, sr);
-        dcHP.setLP (12.0, sr);
-        lineBrillianceLP.setLP (3000.0, sr);
-        lineBassLP.setLP (180.0, sr);
-        lineDcHP.setLP (12.0, sr);
-        linePedalBrillianceLP.setLP (3000.0, sr);
-        linePedalBassLP.setLP (180.0, sr);
-        linePedalDcHP.setLP (12.0, sr);
+        for (auto& o : outputs) o.prepare (sr);
+        brillianceA = outputs[OutMain].brilliance.a;
 
         cDirectAtk = tauCoef (0.0010, sr);
         cDirectRel = tauCoef (0.0040, sr);
@@ -304,9 +295,7 @@ public:
         mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f; mirrorMix = mirrorTarget = 1.0f;
         for (int i = 0; i < 4; ++i) { gainL[i] = targetL[i] = 1.0f; gainM[i] = targetM[i] = 0.0f; }
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
-        brillianceLP.reset(); bassLP.reset(); dcHP.reset(); manualCouplingLP.reset();
-        lineBrillianceLP.reset(); lineBassLP.reset(); lineDcHP.reset();
-        linePedalBrillianceLP.reset(); linePedalBassLP.reset(); linePedalDcHP.reset();
+        for (auto& o : outputs) o.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
         ownTube.setDriveDb (settings.driveDb);
         ownTube.reset();
@@ -765,14 +754,7 @@ public:
                 brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
                 expression += (expressionTarget - expression) * cSlow;
                 const float eGain = expressionGain();
-                auto line = [&] (float v, OnePole& bLP, OnePole& eLP, OnePole& dc)
-                {
-                    const float d = bLP.lp (v);
-                    v = d + (v - d) * brillianceMix;
-                    v += eLP.lp (v) * (1.0f - expression) * 1.2f;
-                    return dc.hp (v * eGain) * masterGain;
-                };
-                brillianceLP.a = brillianceA;
+                auto line = [&] (float v, Output o) { return outputs[o].process (v, brillianceA, brillianceMix, expression, eGain) * masterGain; };
                 // the brass joins the pedal at the mixing pre-amps: in Line, it goes with the Swell
                 // the chorus works on each manual's line (the flute and reed/string channels only)
                 float swellLine, greatLine, swellLineR = 0.0f, greatLineR = 0.0f;
@@ -790,18 +772,17 @@ public:
                 float swellIn = brassActive ? swellLine + ped + brassOut * kLinePedal : swellLine + ped;
                 float greatIn = greatLine + ped;
                 if (stringsActive) { swellIn += strUpper * kLinePedal; greatIn += strLower * kLinePedal; }
-                out[n] = line (swellIn, brillianceLP, bassLP, dcHP);
-                lineGreat[n] = line (greatIn, lineBrillianceLP, lineBassLP, lineDcHP);
+                out[n] = line (swellIn, OutMain);
+                lineGreat[n] = line (greatIn, OutGreat);
                 if (linePedal != nullptr)
-                    linePedal[n] = line (pedalOut, linePedalBrillianceLP, linePedalBassLP, linePedalDcHP);
+                    linePedal[n] = line (pedalOut, OutPedal);
                 if (st)
                 {
                     float swellInR = brassActive ? swellLineR + ped + brassOut * kLinePedal : swellLineR + ped;
                     float greatInR = greatLineR + ped;
                     if (stringsActive) { swellInR += strUpper * kLinePedal; greatInR += strLower * kLinePedal; }
-                    brillianceR.a = brillianceA;
-                    outR[n] = line (swellInR, brillianceR, bassR, dcR);
-                    lineGreatR[n] = line (greatInR, lineBrillianceR, lineBassR, lineDcR);
+                    outR[n] = line (swellInR, OutMainR);
+                    lineGreatR[n] = line (greatInR, OutGreatR);
                 }
                 else if (stereoOk) { outR[n] = out[n]; lineGreatR[n] = lineGreat[n]; }
                 if (ensWrote) ensembleSample (n, upperOut, lowerOut, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
@@ -887,11 +868,7 @@ public:
                 extra += brass * (1.0f - d) + (strAll - strM * d);
                 extraR = d * (pedalOut + brass + strM) + mirror * extra;
             }
-            // the manuals' coupling into the switching pre-amp (Festival p. 319, DSO Dwg. 7A): .01 into
-            // 470K + 22K, and the pre-amp's 680K feedback through .02: a bass shelf, down 0.8 dB at
-            // 65 Hz and 2.4 dB at 33 Hz (the pedal comes in straight through its 470K)
-            x -= manualCouplingLP.lp (x) * kManualCouplingCut;
-            x += tube.pedal (extra);
+            x = outputs[OutMain].couple (x) + tube.pedal (extra);
 
             expression += (expressionTarget - expression) * cSlow;
             const float eGain = expressionGain();
@@ -902,14 +879,7 @@ public:
             // the shoe closes: 3 kHz with the shoe open, ~10x higher near closed (softer = brighter).
             brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
             if (eGain != lastBrillianceGain) { lastBrillianceGain = eGain; lastBrillianceA = 1.0f - std::exp (-twoPiOverSr * (float) kBrillianceHz / eGain); }
-            brillianceLP.a = lastBrillianceA;
-            const float dark = brillianceLP.lp (x);
-            x = dark + (x - dark) * brillianceMix;
-
-            x += bassLP.lp (x) * (1.0f - expression) * 1.2f; // bass boost network of the expression shoe
-            x *= eGain;
-
-            x = dcHP.hp (x);
+            x = outputs[OutMain].process (x, lastBrillianceA, brillianceMix, expression, eGain);
             // power amp: the 7591 push-pull with its feedback; the output comes down by half the Drive
             x = tube.power (x);
             out[n] = x * masterGain;
@@ -917,16 +887,9 @@ public:
             if (mainRun)
             {
                 // the Main amplifier: the same chain with states of its own
-                xR -= manualCouplingR.lp (xR) * kManualCouplingCut;
-                xR += tubeR.pedal (extraR);
-                brillianceR.a = lastBrillianceA;
-                const float darkR = brillianceR.lp (xR);
-                xR = darkR + (xR - darkR) * brillianceMix;
-                xR += bassR.lp (xR) * (1.0f - expression) * 1.2f;
-                xR *= eGain;
-                xR = dcR.hp (xR);
-                xR = tubeR.power (xR);
-                outR[n] = xR * masterGain;
+                xR = outputs[OutMainR].couple (xR) + tubeR.pedal (extraR);
+                xR = outputs[OutMainR].process (xR, lastBrillianceA, brillianceMix, expression, eGain);
+                outR[n] = tubeR.power (xR) * masterGain;
             }
             else if (stereoOk) outR[n] = out[n];
             if (ensWrote) ensembleSample (n, upperOut, lowerOut, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
@@ -1089,13 +1052,13 @@ private:
                 {
                     tubeR = tube;   // a plain copy: the tube models are shared, nothing is allocated
                     tubeR.resetPreamps();   // the Leslie's sound comes in after them; they start with nothing
-                    manualCouplingR = manualCouplingLP; brillianceR = brillianceLP; bassR = bassLP; dcR = dcHP;
+                    outputs[OutMainR] = outputs[OutMain];
                     chorus.copyChain (0, 1);
                 }
                 else
                 {
                     tubeR = tube; tubeR.reset();
-                    manualCouplingR.reset(); bassR.reset(); dcR.reset(); brillianceR.reset();
+                    outputs[OutMainR].reset();
                 }
             }
             mainRun = true;
@@ -1125,8 +1088,8 @@ private:
             if (stereoTail == 0)
             {
                 tubeR = tube;   // a plain copy: the tube models are shared, nothing is allocated
-                manualCouplingR = manualCouplingLP; brillianceR = brillianceLP; bassR = bassLP; dcR = dcHP;
-                lineBrillianceR = lineBrillianceLP; lineBassR = lineBassLP; lineDcR = lineDcHP;
+                outputs[OutMainR] = outputs[OutMain];
+                outputs[OutGreatR] = outputs[OutGreat];
             }
             stereoTail = stereoTailLen;
             return true;
@@ -1134,6 +1097,39 @@ private:
         if (stereoTail > 0) { --stereoTail; return true; }
         return false;
     }
+
+    // The way out after the volume tabs, the same for every output: the coupling, the Brilliance rocker, the expression
+    // shoe and the DC block. Each output keeps its own (Output), and only the ones in use run.
+    struct OutputChain
+    {
+        void prepare (double sr)
+        {
+            coupling.setLP (kManualCouplingHz, sr);
+            brilliance.setLP (kBrillianceHz, sr);
+            bass.setLP (180.0, sr);
+            dc.setLP (12.0, sr);
+        }
+        void reset() { coupling.reset(); brilliance.reset(); bass.reset(); dc.reset(); }
+
+        // the manuals' coupling into the switching pre-amp (Festival p. 319, DSO Dwg. 7A): .01 into
+        // 470K + 22K, and the pre-amp's 680K feedback through .02: a bass shelf, down 0.8 dB at
+        // 65 Hz and 2.4 dB at 33 Hz (the pedal comes in straight through its 470K, after it)
+        float couple (float x) noexcept { return x - coupling.lp (x) * kManualCouplingCut; }
+
+        // brillianceA: the Brilliance filter's coefficient at this moment; mix: Normal (0) to Full (1)
+        float process (float x, float brillianceA, float mix, float shoe, float shoeGain) noexcept
+        {
+            brilliance.a = brillianceA;
+            const float dark = brilliance.lp (x);
+            x = dark + (x - dark) * mix;
+            x += bass.lp (x) * (1.0f - shoe) * 1.2f;   // bass boost network of the expression shoe
+            return dc.hp (x * shoeGain);
+        }
+
+        OnePole coupling, brilliance, bass, dc;
+    };
+    // OutMain: the Leslie amplifier, or the Swell's line; OutMainR: the Main amplifier, or that line's right side
+    enum Output { OutMain, OutMainR, OutGreat, OutGreatR, OutPedal, kNumOutputs };
 
     struct Proj { float sq = 0; float grp[kMaxFluteGroups] {}; };
     struct KeyRange { int lo = 0, hi = 0; };   // keys lo .. hi - 1
@@ -1854,17 +1850,14 @@ private:
     SVF pedBourdonLP1, pedBourdonLP2, pedStringLP;
     OnePole pedHP;
 
-    OnePole brillianceLP, bassLP, dcHP, manualCouplingLP;
+    OutputChain outputs[kNumOutputs];
     float brillianceA = 0.0f;   // the fixed 3 kHz of the line outputs
-    OnePole lineBrillianceLP, lineBassLP, lineDcHP;   // the Great's own, in Line mode
-    OnePole linePedalBrillianceLP, linePedalBassLP, linePedalDcHP;   // the pedal's own, on its Line output
     static constexpr float kLinePedal = 0.70710678f;  // -3 dB: the pedal goes to both lines
     static constexpr float kEnsembleLevel = 0.7f;     // the Ensemble's speakers: each side about 4 dB under the organ (a Flute 8' chord)
     float brillianceMix = 0.0f;
     tube::TubeAmp ownTube;
-    // the stereo chorus's right channel: its own amplifier and filters (copies while it runs)
+    // the Main amplifier, or the stereo chorus's right channel (its filters: OutMainR, OutGreatR)
     tube::TubeAmp tubeR;
-    OnePole manualCouplingR, brillianceR, bassR, dcR, lineBrillianceR, lineBassR, lineDcR;
     float width = 0.0f, cWidth = 0.0f;
     int stereoTail = 0, stereoTailLen = 96000;
     // the two amplifiers: each source's gain into the Leslie (L) and Main (M) amplifier, their
