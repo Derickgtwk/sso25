@@ -191,9 +191,8 @@ public:
             { 500e-12, 500e-12, 33e3, 68e3, .0015e-6 },
             { 500e-12, 500e-12, 33e3, 82e3, 800e-12 },   // b 11
         };
-        for (int m = 0; m < 2; ++m)
-            for (int g = 0; g < kNumGroups; ++g)
-                net[m][g].design (kNet[g][0], kNet[g][1], kNet[g][2], kNet[g][3], kNet[g][4], sr);
+        for (int g = 0; g < kNumGroups; ++g)
+            net[g].design (kNet[g][0], kNet[g][1], kNet[g][2], kNet[g][3], kNet[g][4], sr);
         for (int k = 0; k < kNumKeys; ++k)
         {
             const int j = k / 6 - (k / 12);   // half-octave of the keyboard: C-F, F#-B
@@ -215,7 +214,7 @@ public:
     void reset() noexcept
     {
         std::memset (env, 0, sizeof (env));
-        for (auto& mm : net) for (auto& n : mm) n.reset();
+        for (auto& n : net) n.reset();
         for (auto& g : footGain) g = 0.0;
         live = false;
     }
@@ -251,8 +250,9 @@ public:
         }
     }
 
-    // One sample: the strings of each manual (for the Ensemble)
-    void process (const bool* upperHeld, const bool* lowerHeld, const float* sq, float& outLower, float& outUpper) noexcept
+    // One sample: the strings of both manuals (for the Ensemble). They play through one set of group networks: the
+    // networks are linear and the two manuals leave by the same wire, so each keeps only its keyers and its balance.
+    float process (const bool* upperHeld, const bool* lowerHeld, const float* sq) noexcept
     {
         // the FET switchers (a short fade)
         bool anyFoot = false;
@@ -263,14 +263,15 @@ public:
             if (t == 0.0 && footGain[f] < 1.0e-6) footGain[f] = 0.0;
             anyFoot = anyFoot || footGain[f] != 0.0;
         }
-        double bus[2][kNumGroups] {};
+        double bus[kNumGroups] {};
         bool any = false;
         for (int m = 0; m < 2; ++m)
         {
             const bool* held = m == 0 ? lowerHeld : upperHeld;
-            const double g0 = m == 0 ? 0.0 : footGain[Cello16] * kCelloLevel;
-            const double g1 = m == 0 ? footGain[Viola8Low] : footGain[Viola8Up];
-            const double g2 = m == 0 ? footGain[Violina4Low] : footGain[Violina4Up];
+            const double bal = m == 0 ? balLower : balUpper;
+            const double g0 = m == 0 ? 0.0 : footGain[Cello16] * kCelloLevel * bal;
+            const double g1 = (m == 0 ? footGain[Viola8Low] : footGain[Viola8Up]) * bal;
+            const double g2 = (m == 0 ? footGain[Violina4Low] : footGain[Violina4Up]) * bal;
             for (int k = lo[m]; k < hi[m]; ++k)
             {
                 double& e = env[m][k];
@@ -278,24 +279,21 @@ public:
                 else { e -= e * cRel; if (e < 1.0e-5) e = 0.0; }
                 if (e == 0.0) continue;
                 any = true;
-                if (g0 != 0.0) bus[m][group[0][k]] += e * g0 * (double) sq[tone[0][k]];
-                if (g1 != 0.0) bus[m][group[1][k]] += e * g1 * (double) sq[tone[1][k]];
-                if (g2 != 0.0) bus[m][group[2][k]] += e * g2 * (double) sq[tone[2][k]];
+                if (g0 != 0.0) bus[group[0][k]] += e * g0 * (double) sq[tone[0][k]];
+                if (g1 != 0.0) bus[group[1][k]] += e * g1 * (double) sq[tone[1][k]];
+                if (g2 != 0.0) bus[group[2][k]] += e * g2 * (double) sq[tone[2][k]];
             }
         }
-        double o[2] { 0.0, 0.0 };
+        double out = 0.0;
         bool ring = false;
-        for (int m = 0; m < 2; ++m)
-            for (int g = 0; g < kNumGroups; ++g)
-            {
-                auto& n = net[m][g];
-                if (bus[m][g] == 0.0 && n.silent()) continue;
-                o[m] += n.process (bus[m][g]);
-                ring = true;
-            }
+        for (int g = 0; g < kNumGroups; ++g)
+        {
+            if (bus[g] == 0.0 && net[g].silent()) continue;
+            out += net[g].process (bus[g]);
+            ring = true;
+        }
         live = any || ring || anyFoot;
-        outLower = (float) (o[0] * vol * balLower * kOutputScale);
-        outUpper = (float) (o[1] * vol * balUpper * kOutputScale);
+        return (float) (out * vol * kOutputScale);
     }
 
 private:
@@ -308,7 +306,7 @@ private:
     double footGain[5] {};
     int tone[3][kNumKeys] {}, group[3][kNumKeys] {};
     int lo[2] { 0, 0 }, hi[2] { kNumKeys, kNumKeys };
-    h25::Net3 net[2][kNumGroups];
+    h25::Net3 net[kNumGroups];
 };
 
 // (The H25-4's Orchestral Symphonizer, Schematics 22-26, was here until 2026-12-22: owner, "o orchestral

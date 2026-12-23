@@ -103,12 +103,7 @@ public:
             o.ensStrings += toEns;
         }
         if (stringsOn) strings.process (upperHeld, lowerHeld, sq, o.strLower, o.strUpper, &o.strMainLower, &o.strMainUpper);
-        if (h25On)
-        {
-            float lo = 0.0f, up = 0.0f;
-            h25Strings.process (upperHeld, lowerHeld, sq, lo, up);
-            o.ensStrings += lo + up;
-        }
+        if (h25On) o.ensStrings += h25Strings.process (upperHeld, lowerHeld, sq);
         if (choirOn) o.ensStrings += choir.process (upperHeld, lowerHeld, sq);
         return o;
     }

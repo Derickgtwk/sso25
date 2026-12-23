@@ -80,9 +80,9 @@ public:
     void prepare (double sampleRate) noexcept
     {
         sr = sampleRate;
-        // the delay lives on the heap: 64 KB inside the engine would overflow the stack of a
+        // the delay lives on the heap: 32 KB inside the engine would overflow the stack of a
         // caller that keeps an Engine there (1 MB on Windows)
-        dlv.assign (2 * (size_t) kDlSize, 0.0f);
+        dlv.assign ((size_t) kDlSize, 0.0f);
         for (int i = 0; i < 2; ++i)
         {
             rvLen[i] = std::max (8, (int) std::lround (kSpringDelay[i] * sr));
@@ -118,10 +118,10 @@ public:
         // bridged T: H(s) = (1 + 2sRC1 + s^2 R^2 C1 C2) / (1 + sR(2C1 + C2) + s^2 R^2 C1 C2)
         {
             const double R = 2200.0, C1 = 0.015e-6, C2 = 0.12e-6;
-            for (auto& t : tee) t.setAnalog (R * R * C1 * C2, 2.0 * R * C1, 1.0, R * R * C1 * C2, R * (2.0 * C1 + C2), 1.0, sr);
+            tee.setAnalog (R * R * C1 * C2, 2.0 * R * C1, 1.0, R * R * C1 * C2, R * (2.0 * C1 + C2), 1.0, sr);
         }
-        for (auto& b : bassSh) b.setLowShelf (200.0, 0.0, sr);
-        for (auto& t : trebSh) t.setHighShelf (3000.0, 0.0, sr);
+        bassSh.setLowShelf (200.0, 0.0, sr);
+        trebSh.setHighShelf (3000.0, 0.0, sr);
         cVoice = coef (0.004);
         cFast = coef (0.020);
         cAnim = coef (0.050);
@@ -138,9 +138,7 @@ public:
         std::memset (env, 0, sizeof (env));
         std::memset (hpZ, 0, sizeof (hpZ));
         std::memset (lpZ, 0, sizeof (lpZ));
-        for (auto& t : tee) t.reset();
-        for (auto& b : bassSh) b.reset();
-        for (auto& t : trebSh) t.reset();
+        tee.reset(); bassSh.reset(); trebSh.reset();
         for (auto& g : voiceGain) g = 0.0f;
         manGain[0] = manTarget == 0 ? 1.0f : 0.0f; manGain[1] = 1.0f - manGain[0];
         resetReverb();
@@ -170,8 +168,8 @@ public:
         balHighHalf = std::min (1.0f, 2.0f * bal);
         const double bDb = 20.0 * ((double) std::clamp (bass, 0.0f, 1.0f) - 0.5);
         const double tDb = 20.0 * ((double) std::clamp (treble, 0.0f, 1.0f) - 0.5);
-        if (bDb != lastBass)   { for (auto& b : bassSh) b.setLowShelf (200.0, bDb, sr);   lastBass = bDb; }
-        if (tDb != lastTreble) { for (auto& t : trebSh) t.setHighShelf (3000.0, tDb, sr); lastTreble = tDb; }
+        if (bDb != lastBass)   { bassSh.setLowShelf (200.0, bDb, sr);   lastBass = bDb; }
+        if (tDb != lastTreble) { trebSh.setHighShelf (3000.0, tDb, sr); lastTreble = tDb; }
     }
 
     bool active() const noexcept { return voices != 0 || live; }
@@ -205,7 +203,8 @@ public:
     }
 
     // One sample. pitchMul = the organ's pitch of the moment (glide), as the masters get it.
-    // outLower / outUpper: the strings of each keyboard (in Line mode they go with their manual).
+    // outLower / outUpper: the strings of each keyboard (in Line mode they go with their manual). The Freeman
+    // is one keyboard: both manuals' keyers feed one chain, whose output follows the manual that plays it.
     // mainLower / mainUpper (if given): of the outputs, the Ensemble's Channel 1 with half the TOS, which the
     // stereo amplifiers send to the Main (2026-12-20: an addition, the Freeman sums its channels)
     void process (const bool* upperHeld, const bool* lowerHeld, const float* sq, float& outLower, float& outUpper,
@@ -240,7 +239,7 @@ public:
             touchT += 1.0 / sr;
         }
         // keyers, octave collectors
-        double coll[2][5] {};
+        double coll[5] {};
         bool anyKey = false;
         for (int m = 0; m < 2; ++m)   // 0 lower, 1 upper
         {
@@ -266,47 +265,41 @@ public:
                     const double a = hpCoef[k];
                     const double lp = hpZ[slot][k] + a * (s - hpZ[slot][k]);
                     hpZ[slot][k] = lp;
-                    coll[m][octOf[f][k]] += (s - lp) * e * (double) vg * (double) (k < 24 ? balLowHalf : balHighHalf);
+                    coll[octOf[f][k]] += (s - lp) * e * (double) vg * (double) (k < 24 ? balLowHalf : balHighHalf);
                 }
             }
         }
-        double y[2] {};
+        double y = 0.0;
         bool ringing = false;
-        for (int m = 0; m < 2; ++m)
+        for (int o = 0; o < 5; ++o)
         {
-            for (int o = 0; o < 5; ++o)
-            {
-                lpZ[m][o] += lpA[o] * (coll[m][o] - lpZ[m][o]);
-                if (std::fabs (lpZ[m][o]) < 1.0e-12) lpZ[m][o] = 0.0;
-                else ringing = true;
-                y[m] += lpZ[m][o];
-            }
-            y[m] = tee[m].process (y[m]);
-            if (! tee[m].silent()) ringing = true;
+            lpZ[o] += lpA[o] * (coll[o] - lpZ[o]);
+            if (std::fabs (lpZ[o]) < 1.0e-12) lpZ[o] = 0.0;
+            else ringing = true;
+            y += lpZ[o];
         }
-        // the spring: fed by both (only one plays but for a fade), back on the strings' manual
-        const double wet = reverb (y[0] + y[1]);
+        y = tee.process (y);
+        if (! tee.silent()) ringing = true;
+        y += reverb (y);
         if (rvTail > 0) ringing = true;
-        y[manTarget] += wet;
-        for (int m = 0; m < 2; ++m) y[m] = trebSh[m].process (bassSh[m].process (y[m]));
-        double ch1[2] {};
+        y = trebSh.process (bassSh.process (y));
+        double ch1 = 0.0;
         animate (y, ch1);
         if (tail > 0) ringing = true;
         live = anyVoice || anyKey || ringing;
         if (! live)
         {
             if (dlDirty) { std::fill (dlv.begin(), dlv.end(), 0.0f); dlDirty = false; }
-            for (auto& t : tee) t.reset();
-            for (auto& b : bassSh) b.reset();
-            for (auto& t : trebSh) t.reset();
+            tee.reset(); bassSh.reset(); trebSh.reset();
             std::memset (lpZ, 0, sizeof (lpZ));
             if (rvDirty) resetReverb();
         }
         const double g = (double) (vol * vol) * kOutputScale;
-        outLower = (float) (y[0] * g);
-        outUpper = (float) (y[1] * g);
-        if (mainLower != nullptr) *mainLower = (float) (ch1[0] * g);
-        if (mainUpper != nullptr) *mainUpper = (float) (ch1[1] * g);
+        const double lower = g * (double) manGain[0], upper = g * (double) manGain[1];   // all on one, but for the fade
+        outLower = (float) (y * lower);
+        outUpper = (float) (y * upper);
+        if (mainLower != nullptr) *mainLower = (float) (ch1 * lower);
+        if (mainUpper != nullptr) *mainUpper = (float) (ch1 * upper);
     }
 
     // level into the mixing pre-amps: at Volume 0.7, Chorus on, a held chord about as loud as the
@@ -332,13 +325,13 @@ private:
         return anim * gateZ * (fast + slow) + 0.00035 * std::sin (tp * ph[2] + 1.3);
     }
 
-    double tap (int m, double delaySec) const noexcept
+    double tap (double delaySec) const noexcept
     {
         double d = delaySec * sr;
         d = std::clamp (d, 2.0, (double) (kDlSize - 3));
         const int di = (int) d;
         const double fr = d - (double) di;
-        auto at = [&] (int i) { return (double) dlv[(size_t) (m * kDlSize + ((dlPos - i) & (kDlSize - 1)))]; };
+        auto at = [&] (int i) { return (double) dlv[(size_t) ((dlPos - i) & (kDlSize - 1))]; };
         const double xm1 = at (di - 1), x0 = at (di), x1 = at (di + 1), x2 = at (di + 2);
         // 4-point Hermite
         const double c1 = 0.5 * (x1 - xm1), c2 = xm1 - 2.5 * x0 + 2.0 * x1 - 0.5 * x2;
@@ -346,7 +339,7 @@ private:
         return ((c3 * fr + c2) * fr + c1) * fr + x0;
     }
 
-    void animate (double* y, double* ch1Share) noexcept
+    void animate (double& y, double& ch1Share) noexcept
     {
         anim += (animTarget - anim) * cAnim;
         gateZ += (touchGate() - gateZ) * cFast;   // the oscillators stop and start again within ~20 ms
@@ -354,24 +347,19 @@ private:
         for (int i = 0; i < kNumLfo; ++i) { lfoPh[i] += lfoInc[i]; if (lfoPh[i] >= 1.0) lfoPh[i] -= 1.0; }
         const double d1 = kBaseDelay[0] + sweep (0), d2 = kBaseDelay[1] + sweep (1);
         dlPos = (dlPos + 1) & (kDlSize - 1);
-        bool any = false;
-        for (int m = 0; m < 2; ++m)
+        dlv[(size_t) dlPos] = (float) y;
+        tail = y != 0.0 ? kDlSize : std::max (0, tail - 1);
+        const double ch2 = tap (d2);
+        const double e = (double) ensGain;
+        // TOS (straight) and Channel 1 only with the Ensemble; three about equal players add to
+        // about sqrt 3 of one: kept as loud as Channel 2 alone
+        if (e != 0.0)
         {
-            dlv[(size_t) (m * kDlSize + dlPos)] = (float) y[m];
-            if (y[m] != 0.0) any = true;
-            const double ch2 = tap (m, d2);
-            const double e = (double) ensGain;
-            // TOS (straight) and Channel 1 only with the Ensemble; three about equal players add to
-            // about sqrt 3 of one: kept as loud as Channel 2 alone
-            if (e != 0.0)
-            {
-                const double ch1 = tap (m, d1);
-                ch1Share[m] = e * (0.5 * y[m] + ch1) / (1.0 + 0.732 * e);
-                y[m] = (ch2 + e * (y[m] + ch1)) / (1.0 + 0.732 * e);
-            }
-            else y[m] = ch2;
+            const double ch1 = tap (d1);
+            ch1Share = e * (0.5 * y + ch1) / (1.0 + 0.732 * e);
+            y = (ch2 + e * (y + ch1)) / (1.0 + 0.732 * e);
         }
-        tail = any ? kDlSize : std::max (0, tail - 1);
+        else y = ch2;
         dlDirty = true;
     }
 
@@ -441,10 +429,10 @@ private:
     bool ensOn = false;
     double env[4][kNumKeys] {}, hpZ[4][kNumKeys] {};
     double hpA[kNumKeys] {}, hpA4[kNumKeys] {}, atk[kNumKeys] {};
-    double lpA[5] {}, lpZ[2][5] {};
+    double lpA[5] {}, lpZ[5] {};
     int toneOf[2][kNumKeys] {}, octOf[2][kNumKeys] {};
     int lo[2] { 0, 0 }, hi[2] { kNumKeys, kNumKeys };   // live keys of the block, lower / upper
-    Biquad tee[2], bassSh[2], trebSh[2];
+    Biquad tee, bassSh, trebSh;
     double relCoef = 0.0, cVoice = 0.0, cFast = 0.0;
     double lastBass = 0.0, lastTreble = 0.0;
     float voiceGain[kNumVoices] {}, vol = 0.7f, balLowHalf = 1.0f, balHighHalf = 1.0f;
