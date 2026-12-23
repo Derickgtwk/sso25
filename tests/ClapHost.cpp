@@ -400,6 +400,22 @@ int main (int argc, char** argv)
         check (byp != CLAP_INVALID_ID && bp == 0.0f, "bypassed: silence", bp);
         check (pk < 1e-3f, "notes released while bypassed do not stick", pk);
     }
+    // a control the DAW moves while nothing plays comes through params.flush: active but not processing, then not
+    // even active (REAPER with its sound device closed); the value reads back and stays
+    {
+        clap_output_events nowhere { nullptr, [] (const clap_output_events*, const clap_event_header*) { return true; } };
+        const clap_id trom = q.idOf ("Swell Trombone 16'");
+        for (bool active : { true, false })
+        {
+            q.p->stop_processing (q.p); if (! active) q.p->deactivate (q.p);
+            EvList v; v.param (trom, 1.0); q.params->flush (q.p, &v.in, &nowhere); const double on1 = q.value (trom);
+            EvList w; w.param (trom, 0.0); q.params->flush (q.p, &w.in, &nowhere); const double off1 = q.value (trom);
+            q.params->flush (q.p, &v.in, &nowhere);
+            if (! active) q.p->activate (q.p, SR, 1, BS); q.p->start_processing (q.p); q.rms (4);
+            check (on1 == 1.0 && off1 == 0.0 && q.value (trom) == 1.0, active ? "a control moved while not processing" : "a control moved while not active", on1, off1, q.value (trom));
+            q.block (&w);
+        }
+    }
     // Leslie rocker on Line: Swell on the main output, Great on the second, pedal on the third;
     // External: all on the main. Then a host that gives only two ports: the pedal on both manual lines.
     {
