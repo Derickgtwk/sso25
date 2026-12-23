@@ -72,10 +72,11 @@ jobs:
 
   # The page in the real Safari: Mac, iPhone and iPad (the last two in Apple's simulator). By hand, from
   # Actions > Web version > Run workflow, because GitHub's Macs are few and often busy.
+  # An Intel one: the Apple silicon Macs were not available for hours on 23 December 2026.
   safari:
     if: github.event_name == 'workflow_dispatch'
     needs: build
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
