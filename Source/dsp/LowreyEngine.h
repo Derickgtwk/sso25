@@ -19,7 +19,7 @@
 //   Marimba Repeat (not on the Festival; the Lowrey GAK25H's, service manual Dwg. 1): the upper
 //   manual's keys are keyed by two alternating pulse trains, every other group of three note
 //   names on each, so half the notes strike on the beat and the others off it (see tickRepeat).
-//   Its plain form strikes every held note together.
+//   The plain Repeat strikes every held note together.
 //   Percussion (the GAK25H's too, Dwg. 5): the upper manual (or only its flutes, or its reeds and strings)
 //   struck at each key press and dying away over a soft bass that stays (see Percussion.h).
 //
