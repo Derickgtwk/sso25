@@ -25,7 +25,7 @@ constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGa
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
 constexpr float plateH = 139; // the Symphonizer plate under it (the strings' row, the Choir's row; the synthesizer's strip below)
 constexpr float kPlateRowH = 58;   // the plate's rows, close together (owner, 2026-12-22: squeeze it)
-constexpr float kSynthRowH = 80;   // the synthesizer's fader strip at the plate's foot (owner, 2026-12-22)
+constexpr float kSynthRowH = 78;   // the synthesizer's fader strip at the plate's foot; the Swell's title right under it (owner, 2026-12-23)
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
 } // namespace dims
@@ -3300,7 +3300,9 @@ void LowreyAudioProcessorEditor::layout()
     // the Symphonizer plate leaves the panel when the section is off (owner, 2026-12-22)
     const bool plateShown = symphShown();
     const float pH = plateShown ? plateH + kSynthRowH : 0.0f;
-    const float upperH = stripH + pH + panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
+    // the Swell row's distance from what is above it: the fader strip brings its own
+    const float padTop = plateShown ? 0.0f : panelPadTop;
+    const float upperH = stripH + pH + padTop + 3 * rowH + 2 * rowGap + panelPadBottom;
     const float lowerH = panelPadTop + lowerRowH + panelPadBottom;
 
     baseW = (int) (panelW + 2 * frameX);
@@ -3308,7 +3310,7 @@ void LowreyAudioProcessorEditor::layout()
     // the wood and metal are rendered once for the tallest console (the plate shown), and only
     // their top part shows: turning a section on or off then needs no new textures (a new pair each time
     // grew the memory by ~28 MB in a DAW automating those switches)
-    texH = baseH + (int) std::ceil (plateH + kSynthRowH - pH);
+    texH = baseH + (int) std::ceil (plateH + kSynthRowH - pH - padTop);
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     // the background keeps the tallest console's size too, so YUP keeps one cached texture for it, not one
@@ -3406,7 +3408,7 @@ void LowreyAudioProcessorEditor::layout()
         {
             // owner (2026-12-22): on the organ's own dark metal, as a continuation of the panel, no frame of its own
             const float top = brassPlate.getY() + plateH;
-            synthBand = R (brassPlate.getX(), top + 2.0f, brassPlate.getWidth(), kSynthRowH - 4.0f);
+            synthBand = R (brassPlate.getX(), top + 2.0f, brassPlate.getWidth(), kSynthRowH - 2.0f);
             const float pad = 14.0f, G = 16.0f, sw = 57.0f;
             static constexpr int groupFaders[7] = { 5, 4, 4, 4, 3, 2, 2 };   // the last is the Ensemble's lamp, not a fader
             static constexpr bool groupSwitch[7] = { true, true, false, false, false, false, true };
@@ -3456,7 +3458,7 @@ void LowreyAudioProcessorEditor::layout()
         applyPlateFace();
         if (! plateShown) hidePlate();
     }
-    float y = brassPlate.getBottom() + panelPadTop;
+    float y = brassPlate.getBottom() + padTop;
     place (swell, { left, y, inner, rowH }, false, false);
     y += rowH + rowGap;
 
