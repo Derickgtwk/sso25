@@ -35,3 +35,6 @@ target_link_libraries (JuceHost PRIVATE
 if (APPLE)
     target_link_libraries (JuceHost PRIVATE "-framework CoreGraphics")
 endif()
+if (UNIX AND NOT APPLE)
+    target_link_libraries (JuceHost PRIVATE X11)
+endif()

@@ -82,4 +82,4 @@ jobs:
           cd results && zip -r -q ../juce-host-results.zip . && cd ..
           gh release delete juce-host-test --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
           gh release create juce-host-test juce-host-results.zip --repo "$GITHUB_REPOSITORY" --draft \
-            --target "$GITHUB_SHA" --title "JUCE host test (draft, not a release)" --notes "Screenshots and logs of the JUCE host test, run $GITHUB_RUN_ID."
+            --title "JUCE host test (draft, not a release)" --notes "Screenshots and logs of the JUCE host test, run $GITHUB_RUN_ID."

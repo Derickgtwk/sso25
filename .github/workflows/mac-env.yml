@@ -192,4 +192,4 @@ jobs:
           cd results && zip -r -q ../mac-env-results.zip . && cd ..
           gh release delete mac-env-test --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
           gh release create mac-env-test mac-env-results.zip --repo "$GITHUB_REPOSITORY" --draft \
-            --target "$GITHUB_SHA" --title "macOS and iOS environment test (draft, not a release)" --notes "Screenshots and logs of the macOS and iOS environment test, run $GITHUB_RUN_ID."
+            --title "macOS and iOS environment test (draft, not a release)" --notes "Screenshots and logs of the macOS and iOS environment test, run $GITHUB_RUN_ID."

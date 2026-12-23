@@ -152,4 +152,4 @@ jobs:
           cd results && zip -r -q ../windows-env-results.zip . && cd ..
           gh release delete windows-env-test --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
           gh release create windows-env-test windows-env-results.zip --repo "$GITHUB_REPOSITORY" --draft \
-            --target "$GITHUB_SHA" --title "Windows environment test (draft, not a release)" --notes "Screenshots and logs of the Windows environment test, run $GITHUB_RUN_ID."
+            --title "Windows environment test (draft, not a release)" --notes "Screenshots and logs of the Windows environment test, run $GITHUB_RUN_ID."
