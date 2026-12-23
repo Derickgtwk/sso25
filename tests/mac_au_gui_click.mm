@@ -4,8 +4,8 @@
 // it do nothing (issue #90).
 //
 //   clang++ -fobjc-arc -std=c++17 tests/mac_au_gui_click.mm -framework Cocoa -framework AudioToolbox \
-//       -framework CoreAudioKit -o auclick
-//   ./auclick <results folder>        (SSO-25.component installed in ~/Library/Audio/Plug-Ins/Components)
+//       -framework CoreAudioKit -I <folder of clap/clap.h> -o auclick
+//   ./auclick <results folder> [SSO-25.clap]        (SSO-25.component installed in ~/Library/Audio/Plug-Ins/Components)
 //
 // Host windows ("variants"):
 //   window  a plain titled window holding the plugin view at its top left
@@ -28,6 +28,8 @@
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
 #import <CoreAudioKit/CoreAudioKit.h>
+#include <clap/clap.h>
+#include <dlfcn.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -347,11 +349,11 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     pump (3.0);
     dumpWindows ("after open");
 
-    // the first three Swell tabs at 100%: 823 points is the panel's design height (671 before the
-    // 152-point Brass and String Symphonizer plate went in above the Swell, which moved the tabs down
-    // by as much)
-    const CGFloat s = NSHeight ([view bounds]) / 823.0;
-    const NSPoint tabs[] = { { 55 * s, 286 * s }, { 104 * s, 286 * s }, { 153 * s, 286 * s } };
+    // the first three Swell tabs at 100% (the panel is 1280 points wide there), counted from the bottom:
+    // the plates added above the Swell over time moved the tabs down, away from a fixed height
+    const CGFloat s = NSWidth ([view bounds]) / 1280.0;
+    const CGFloat tabY = NSHeight ([view bounds]) - 540 * s;
+    const NSPoint tabs[] = { { 55 * s, tabY }, { 104 * s, tabY }, { 153 * s, tabY } };
 
     // the windows of the hosting service, each captured on its own (out of process only)
     const auto services = prefix == "out-of-process-" ? serviceWindows() : std::vector<std::pair<int, CGRect>> {};
@@ -424,6 +426,120 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     [window close];
     if (mainWindow) [mainWindow close];
     pump (1.0);
+}
+
+// Two copies of SSO-25.clap in one host (with the AU: three), each with its window open. Every copy
+// brings SDL's Objective-C classes under the same names, and names are global in a Mac process, so a
+// click or a picture could go to the wrong copy. Same clicks as above, on each copy with the other open.
+struct ClapCopy
+{
+    const clap_plugin_entry* entry = nullptr;
+    const clap_plugin* p = nullptr;
+    const clap_plugin_params* params = nullptr;
+    const clap_plugin_gui* gui = nullptr;
+    bool callback = false;
+    clap_host host {};
+
+    bool open (NSString* bundle)
+    {
+        void* lib = dlopen ([[[NSBundle bundleWithPath:bundle] executablePath] UTF8String], RTLD_NOW | RTLD_LOCAL);
+        entry = lib != nullptr ? (const clap_plugin_entry*) dlsym (lib, "clap_entry") : nullptr;
+        if (entry == nullptr || ! entry->init ([bundle UTF8String])) { say ("  %s: %s", [bundle UTF8String], lib != nullptr ? "no entry" : dlerror()); return false; }
+        host = { CLAP_VERSION, this, "two-copies", "test", "", "1", [] (const clap_host*, const char*) -> const void* { return nullptr; },
+                 [] (const clap_host*) {}, [] (const clap_host*) {}, [] (const clap_host* h) { ((ClapCopy*) h->host_data)->callback = true; } };
+        auto* factory = (const clap_plugin_factory*) entry->get_factory (CLAP_PLUGIN_FACTORY_ID);
+        p = factory->create_plugin (factory, &host, factory->get_plugin_descriptor (factory, 0)->id);
+        if (p == nullptr || ! p->init (p)) return false;
+        params = (const clap_plugin_params*) p->get_extension (p, CLAP_EXT_PARAMS);
+        gui = (const clap_plugin_gui*) p->get_extension (p, CLAP_EXT_GUI);
+        return params != nullptr && gui != nullptr && gui->is_api_supported (p, CLAP_WINDOW_API_COCOA, false);
+    }
+
+    Params read()
+    {
+        static const clap_input_events none { nullptr, [] (const clap_input_events*) -> uint32_t { return 0; }, [] (const clap_input_events*, uint32_t) -> const clap_event_header* { return nullptr; } };
+        static const clap_output_events ignore { nullptr, [] (const clap_output_events*, const clap_event_header*) { return true; } };
+        params->flush (p, &none, &ignore);
+        if (callback) { callback = false; p->on_main_thread (p); }
+        Params values;
+        for (uint32_t i = 0; i < params->count (p); ++i)
+        {
+            clap_param_info info {}; double v = 0;
+            if (params->get_info (p, i, &info) && params->get_value (p, info.id, &v)) values[info.id] = (float) v;
+        }
+        return values;
+    }
+
+    std::string nameOf (clap_id id)
+    {
+        for (uint32_t i = 0; i < params->count (p); ++i) { clap_param_info info {}; if (params->get_info (p, i, &info) && info.id == id) return info.name; }
+        return std::to_string (id);
+    }
+
+    void close() { p->destroy (p); entry->deinit(); }
+};
+
+// The host's view for a CLAP: the plugin's window opens when the view enters a window, and closes when it leaves
+@interface SSOClapView : NSView
+{ @public ClapCopy* copy; bool attached; }
+@end
+@implementation SSOClapView
+- (void)viewDidMoveToWindow
+{
+    [super viewDidMoveToWindow];
+    if ([self window] != nil && ! attached)
+    {
+        clap_window w { CLAP_WINDOW_API_COCOA, {} }; w.cocoa = (__bridge void*) self;
+        attached = copy->gui->set_parent (copy->p, &w);
+        copy->gui->show (copy->p);
+    }
+}
+- (void)viewWillMoveToWindow:(NSWindow*)w
+{
+    [super viewWillMoveToWindow:w];
+    if (w == nil && attached) { attached = false; copy->gui->hide (copy->p); copy->gui->destroy (copy->p); }
+}
+@end
+
+static NSView* clapView (ClapCopy& c)
+{
+    uint32_t w = 0, h = 0;
+    if (! c.gui->create (c.p, CLAP_WINDOW_API_COCOA, false) || ! c.gui->get_size (c.p, &w, &h)) return nil;
+    SSOClapView* v = [[SSOClapView alloc] initWithFrame:NSMakeRect (0, 0, w, h)];
+    v->copy = &c;
+    return v;
+}
+
+static void runTwoCopies (NSString* bundle)
+{
+    NSString* second = [NSTemporaryDirectory() stringByAppendingPathComponent:@"SSO-25 second copy.clap"];
+    NSError* error = nil;
+    [[NSFileManager defaultManager] removeItemAtPath:second error:nil];   // from an earlier run of this test
+    if (! [[NSFileManager defaultManager] copyItemAtPath:bundle toPath:second error:&error]) { result ("two-copies-open", false, [[error description] UTF8String]); return; }
+    ClapCopy a, b;
+    if (! a.open (bundle) || ! b.open (second)) { result ("two-copies-open", false, "a copy did not open"); return; }
+    for (int first = 0; first < 2; ++first)
+    {
+        ClapCopy& clicked = first == 0 ? a : b;
+        ClapCopy& other = first == 0 ? b : a;
+        // the other copy's window stays open under the one clicked
+        NSView* otherView = clapView (other);
+        NSWindow* otherWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect (230, 90, NSWidth ([otherView frame]), NSHeight ([otherView frame]))
+                                                            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
+        [otherWindow setReleasedWhenClosed:NO];
+        [[otherWindow contentView] addSubview:otherView];
+        [otherWindow makeKeyAndOrderFront:nil];
+        pump (1.5);
+        const auto before = other.read();
+        const std::string prefix = first == 0 ? "clap-first-copy-" : "clap-second-copy-";
+        runVariant ([&] { return clapView (clicked); }, [&] { return clicked.read(); }, [&] (AudioUnitParameterID id) { return clicked.nameOf (id); }, "window", "cg", prefix);
+        const auto moved = changes ([&] (AudioUnitParameterID id) { return other.nameOf (id); }, before, other.read());
+        result (prefix + "other-untouched", moved.empty(), moved.empty() ? "the other copy kept its registration" : moved);
+        [otherView removeFromSuperview];
+        [otherWindow close];
+        pump (0.5);
+    }
+    a.close(); b.close();
 }
 
 int main (int argc, char** argv)
@@ -521,6 +637,8 @@ int main (int argc, char** argv)
             unit = nil;
             pump (1.0);
         }
+
+        if (argc > 2) runTwoCopies ([NSString stringWithUTF8String:argv[2]]);
 
         if (results) fclose (results);
     }

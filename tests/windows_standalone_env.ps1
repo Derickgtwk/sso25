@@ -1,11 +1,12 @@
 # The Windows Standalone app started as a person starts it, in one environment (the caller sets the
-# environment variables): it must open its window, draw it (not a blank or one-colour window), keep
-# running, and quit by itself with exit code 0 when its window is closed.
+# environment variables): it must open its window on the screen, draw it (not a blank or one-colour
+# window), keep running, and quit by itself with exit code 0 when its window is closed.
 #   pwsh tests/windows_standalone_env.ps1 <SSO-25.exe> <label> <folder for the screenshot>
 # Prints one line: RESULT <label> PASS|FAIL <details>. Exit code 1 on FAIL.
 param([string]$Exe, [string]$Label, [string]$OutDir)
 
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -33,6 +34,9 @@ if (-not $p.HasExited -and $h -ne [IntPtr]::Zero) {
     Start-Sleep -Milliseconds 500
     $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null
     $size = "$($r.R - $r.L)x$($r.B - $r.T) at $($r.L),$($r.T)"
+    # the title bar must be on the screen, where the mouse can take it (the runners' screen is small, 1024 x 768)
+    if ($r.T -lt -8) { $fail += "title bar above the screen" }
+    if ($r.B -gt [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Bottom + 8) { $fail += "window below the screen" }
     $bmp = New-Object System.Drawing.Bitmap 1920, 1200
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)

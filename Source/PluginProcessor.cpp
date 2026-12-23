@@ -935,9 +935,10 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     // Drive (owner, 2026-12-19): held by the presets saved since then, by every factory preset and by
     // Init; a user preset saved before it leaves the Drive as it is
     if (const auto it = values.find (kParamDrive); it != values.end()) setPlain (kParamDrive, it->second);
-    migrateLegacyStrings();
-    migrateStringsModel (values.find (kParamStringsModel) != values.end());
-    migrateLegacyBrass();
+    auto held = [&values] (const char* id) { return values.find (id) != values.end(); };
+    if (! held (kParamStringLow)) migrateLegacyStrings();
+    migrateStringsModel (held (kParamStringsModel));
+    if (! held (kParamSynthMode)) migrateLegacyBrass();
 }
 
 // The strings got their own model on 2026-12-22; before, the H25-4 and D575 models brought their Symphonic
@@ -952,7 +953,8 @@ void LowreyAudioProcessor::migrateStringsModel (bool held)
 // Viola on the upper. A preset or project that holds them gets the Freeman's one keyboard instead: the
 // lower one when only lower voices were lit or the Cancel Lower was on (the strings were there to replace
 // the lower organ), else the upper one; LOW for a Viola, HIGH for the Violin. The old buttons are then
-// cleared, so this happens once.
+// cleared. Only for a preset or project saved before the one keyboard: a newer one can hold an old button
+// too (an old automation lane still moves it), and its own strings must open as they were saved.
 void LowreyAudioProcessor::migrateLegacyStrings()
 {
     bool v[3];
@@ -1029,7 +1031,9 @@ constexpr OrchPatch kD575Patches[20] = {
 // D575 Orchestral Symphonizers gave their place to the synthesizer on 2026-12-22 (owner). A preset or project
 // that holds one of them gets the synthesizer set as near that sound as its faders go (ESTIMATES, by ear and
 // from the manuals: the GAK voicing nets' corners Flugel ~530 Hz peak, Cornet ~1.6 kHz, Krumet flat, Post
-// 3.4 kHz; the Orchestral tables above), and the old controls are cleared, so this happens once. Only the
+// 3.4 kHz; the Orchestral tables above), and the old controls are cleared. Only for one saved before the
+// synthesizer: a newer one can hold an old control too (an old automation lane still moves it), and the
+// synthesizer must open with the faders it was saved with. Only the
 // model that was playing counts: the GAK25H's brass (Symphonizer model 0), the H25-4's Orchestral (1), the
 // D575's Orchestral, Solo and Double Bass (2).
 void LowreyAudioProcessor::migrateLegacyBrass()
@@ -1197,7 +1201,8 @@ void LowreyAudioProcessor::fillPresetList()
     const auto folder = getUserPresetFolder();
     if (! folder.isDirectory()) return;
     std::vector<PresetEntry> user;
-    for (const auto& e : yup::RangedDirectoryIterator (folder, true, "*.fxp", yup::File::findFiles))
+    for (const auto& e : yup::RangedDirectoryIterator (folder, true, "*.fxp", yup::File::findFiles,
+                                                       yup::File::FollowSymlinks::noCycles)) // a linked folder counts, once
     {
         const auto f = e.getFile();
         const auto rel = f.getParentDirectory() == folder ? yup::String() : f.getParentDirectory().getRelativePathFrom (folder);
@@ -1488,12 +1493,10 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
     }
     for (size_t i = 0; i < paramList.size(); ++i)
         if (! seen[i]) paramList[i]->setValue (paramList[i]->getDefaultValue());
-    migrateLegacyStrings();
-    {
-        const int si = paramIndex (kParamStringsModel);
-        migrateStringsModel (si >= 0 && seen[(size_t) si]);
-    }
-    migrateLegacyBrass();
+    auto held = [this, &seen] (const char* id) { const int i = paramIndex (id); return i >= 0 && seen[(size_t) i]; };
+    if (! held (kParamStringLow)) migrateLegacyStrings();
+    migrateStringsModel (held (kParamStringsModel));
+    if (! held (kParamSynthMode)) migrateLegacyBrass();
 
     clearMidiMap(); // the learned controls belong to the project: a state without them has none
     if (auto* map = state->getChildByName ("MidiMap"))

@@ -4,7 +4,7 @@
 # then close each with the window's close button. Every copy must keep running until it is closed,
 # and then quit by itself, without a crash, within a few seconds.
 #   tests/standalone_stress.sh <path of the SSO-25 app> <sendclose tool>
-# Needs DISPLAY (xvfb-run) and xdotool. sendclose: tests/sendclose.c (WM_DELETE_WINDOW to a window).
+# Needs DISPLAY (xvfb-run, with -noreset) and xdotool. sendclose: tests/sendclose.c (WM_DELETE_WINDOW to a window).
 set -u
 app="$1"; sendclose="$2"
 fail=0

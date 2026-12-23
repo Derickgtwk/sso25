@@ -1,0 +1,119 @@
+setState 0 setComponentState 0
+1348859263 1.000 Swell Solo 16'
+134941290 0.000 Swell Flute 16'
+1866670208 0.000 Swell Trombone 16'
+1558453079 1.000 Swell Cello 16'
+1775353246 0.000 Swell Solo 8'
+974184275 0.000 Swell Flute 8'
+1161016172 1.000 Swell String 8'
+1335054319 0.000 Swell Clarinet 8'
+1689207050 0.000 Swell Trumpet 8'
+334350985 1.000 Swell Saxophone 8'
+1771274452 0.000 Swell Oboe 8'
+1775353242 0.000 Swell Solo 4'
+974184271 1.000 Swell Flute 4'
+1161016168 0.000 Swell String 4'
+1775353240 0.000 Swell Solo 2'
+1238234964 1.000 Swell Piccolo 2'
+1012451581 0.000 Swell Solo 5 1/3'-2 2/3'
+928215399 0.000 Swell Quint 5 1/3'
+2029009174 1.000 Swell Tone Color 5 1/3'-2 2/3'
+649088459 0.000 Effect Manual Sust. (Med./Long)
+1938103534 0.000 Effect Manual Sust. (Off/On)
+2131304875 1.000 Effect Manual Attack (Normal/Slow)
+371682843 0.000 Effect Accordion
+682413826 0.000 Effect Harpsichord
+2119567688 1.000 Effect VibraHarp
+480682135 0.000 Effect Guitar
+222171731 0.000 Effect Music Box
+354153156 1.000 Effect Chimes
+375981267 0.500 Great Accomp 8'
+46430949 0.000 Great Solo 8'
+241801131 1.000 Great Melodia 8'
+1670444927 0.000 Great Diapason 8'
+1519793563 0.000 Great Viola 8'
+180883894 1.000 Great Clarinet 8'
+360870253 0.000 Great Cornet 8'
+776433732 0.000 Great Trombone 8'
+1535423591 1.000 Great French Horn 8'
+782178681 0.000 Great English Horn 8'
+86096889 0.000 Great Vox Humana 8'
+46430945 1.000 Great Solo 4'
+1064684264 0.000 Great Flute 4'
+1819032303 0.000 Great String 4'
+1088322188 1.000 Trem. Vibrato (Slow/Fast)
+1527682199 0.000 Vibrato (Light/Heavy)
+1330740239 0.000 Vibrato (Off/On)
+1520224991 1.000 Glide (Normal/Vibrato)
+1299706377 0.000 Glide (Cont./Auto)
+2055230105 0.000 Auto Orch. (Soft/Full)
+735098985 1.000 Auto Orch. (Off/On)
+877444678 0.000 Swell to Great 8'4'2' (Soft/Full)
+1194208086 0.000 Swell to Great 8'4'2' (Off/On)
+864136548 1.000 Swell Trem 8'4'2' (Off/On)
+1004400824 0.000 Swell Cancel 8'4'2'
+1389414713 0.000 Swell Volume (Soft/Full)
+1347686381 1.000 Great Volume (Soft/Full)
+888329017 0.000 Organ Volume (Normal/Solo)
+126437199 0.000 Brilliance (Normal/Full)
+1967893006 1.000 Pedal Bourdon 16'
+414566552 0.000 Pedal String Bass 8'
+1450412488 0.000 Pedal Sust. (Med./Long)
+233911339 1.000 Pedal Sust. (Off/On)
+737437780 0.500 Pedal Volume
+98444197 0.000 Glide Switch
+352031384 1.000 Expression
+1066216034 0.370 Master Volume
+3571704 0.370 Tuning (cents)
+2095136264 1.000 MIDI Layout
+94746185 0.000 Clean (unused)
+57329431 0.500 Leslie Trem (Slow/Stop/Fast)
+1110213776 1.000 Leslie (Internal/External/Line)
+95852938 0.370 Power Amp Drive (dB)
+360913113 0.000 Effect Marimba Repeat
+130134179 1.000 Marimba Repeat Speed (strikes/s)
+1597501119 0.000 Marimba Repeat Tempo Sync
+1597342742 0.333 Marimba Repeat Note Value
+1170869900 1.000 Swell Nazard 2 2/3'
+185184073 0.000 Swell Kinura 8'
+346440301 0.000 Golden Harp Switch
+2070499071 1.000 Golden Harp Speed
+1656117405 0.000 Glide Depth
+1807494647 0.361 Split Point
+1782104141 0.000 Brass Flugel Horn
+1698904613 0.000 Brass Cornet
+1930796796 0.000 Brass Krumet Horn
+1946287086 0.000 Brass Post Horn
+581819371 0.000 Brass Cancel Upper Manual
+794899260 0.370 Brass Tremolo Speed
+780729784 1.000 Brass Tremolo Depth
+95203048 0.370 Brass Volume
+2094008172 0.000 Multi-Channel Chorus
+1323864174 1.000 Chorus Speed
+1795765957 0.000 Strings Viola (lower)
+944233093 0.000 Strings Violin (lower)
+1804100710 0.000 Strings (old) Viola (upper)
+2123601780 0.000 Strings Chorus
+1257274442 0.000 Strings Cancel Lower Manual
+950732309 1.000 Strings Sustain Length
+1495173878 0.370 Strings Animation
+526449896 0.370 String Volume
+315953870 1.000 Strings Keyboard Balance
+1785411629 0.370 Strings Bass
+471735330 0.370 Strings Treble
+1365536127 0.000 Wow Wow
+167451183 0.000 Wow Wow Full
+167499074 0.000 Wow Wow Range
+1862958568 1.000 Wow Wow Attack
+893686810 0.370 Wow Wow Decay
+1800693535 1.000 Symphonizers
+265424966 1.000 Strings Low
+255917460 1.000 Strings Manual
+1833014792 0.000 Synth 16'
+405497845 1.000 Synth 8'
+405497841 0.000 Synth 4'
+825556817 0.370 Synth Tremolo Speed
+811387341 0.500 Synth Tremolo Depth
+537644413 0.370 Synth Volume
+592469190 0.000 Synth Mode
+267111977 0.500 Synth Manual

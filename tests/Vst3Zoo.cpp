@@ -21,7 +21,9 @@
 #include <array>
 #include <memory>
 #ifndef _WIN32
+ #include <csignal>
  #include <sys/wait.h>
+ #include <unistd.h>
  #include <X11/Xlib.h>
 #endif
 
@@ -577,7 +579,10 @@ static bool hostEditorPlaying()
             100.0 * total / ms (t0, Clock::now()), sorted.empty() ? 0.0 : sorted[sorted.size() / 2],
             p99, maxMs, closeMs, rss1 - rss0);
     // until 2026-12-21 every new line of the display stayed in a text cache: ~25 MB more each second
-    const bool grew = rss1 - rss0 > 64.0;
+    // (the cache may still fill to its limit, about 40 MB, and the heap around it: up to 96 MB more was seen in
+    // two minutes, and then flat for as long as the window stayed open)
+    const double watched = std::max (6.0, gSecs * 6.0);
+    const bool grew = rss1 - rss0 > std::min (160.0, 64.0 + 2.0 * watched);
     // one slow frame can be a whole redraw on a slow software renderer (CI); every frame slow is a frozen DAW
     if (p99 > 100.0) fail (H, "the plugin held the DAW's UI thread for more than 100 ms in 1 % of its turns");
     if (grew) fail (H, "the plugin's memory keeps growing while its window is open");
@@ -615,9 +620,10 @@ static bool hostEditorResize()
         if (mustChange && std::abs (cw - beforeW) <= 2) { fail (H, std::string (what) + ": the plugin window did not change size"); ok = false; }
         return cw;
     };
+    bool opensAt125 = false;   // as it does on a big screen: then the menu picks 150%
     for (int pass = 0; pass < 2; ++pass)
     {
-        if (pass == 1) setenv ("SSO25_TEST_SCALE", "1.25", 1);   // the Size menu picks 125% a moment after opening
+        if (pass == 1) setenv ("SSO25_TEST_SCALE", opensAt125 ? "1.5" : "1.25", 1);   // the Size menu picks another size a moment after opening
         Plug p; if (! p.open (gPath)) return false;
         prepare (p);
         IPlugView* v = p.ctrl->createView (ViewType::kEditor);
@@ -628,6 +634,7 @@ static bool hostEditorResize()
         v->attached ((void*) w.w, kPlatformTypeX11EmbedWindowID);
         if (pass == 0)
         {
+            opensAt125 = std::abs (r.getWidth() - 1600) < 10;   // the panel is 1280 wide at 100%
             pumpUi (300);
             int cw = check ("opened", v, w.w, 0, false);
             for (int k = 0; k < 2; ++k)
@@ -648,7 +655,7 @@ static bool hostEditorResize()
         {
             pumpUi (3000);
             printf ("  Size menu: resizeView %d\n", frame.resizes);
-            check ("Size menu 125%", v, w.w, r.getWidth(), true);
+            check (opensAt125 ? "Size menu 150%" : "Size menu 125%", v, w.w, r.getWidth(), true);
             unsetenv ("SSO25_TEST_SCALE");
         }
         v->removed(); v->setFrame (nullptr); v->release(); pumpUi (20);
@@ -678,6 +685,75 @@ static bool hostEditorParentGone()
     v->removed();
     v->release();
     pumpUi (50);
+    p.close();
+    return true;
+}
+
+// A host window that takes over the showing of the windows inside it, as GTK's socket does (Ardour):
+// X asks the host to show the plugin's window, and the host answers only when it is back in its own
+// event loop. A plugin that waits for its window to be shown, inside the call that opens it, then
+// freezes the host for good.
+struct SocketWin : public Win
+{
+    using Win::Win;
+    void redirect() { XSelectInput (dpy(), w, SubstructureRedirectMask | SubstructureNotifyMask); XSync (dpy(), False); }
+    int asked = 0;
+    void answer()
+    {
+        while (XPending (dpy()))
+        {
+            XEvent e; XNextEvent (dpy(), &e);
+            if (e.type == MapRequest) { ++asked; XMapWindow (dpy(), e.xmaprequest.window); }
+            else if (e.type == ConfigureRequest)
+            {
+                const auto& c = e.xconfigurerequest;
+                XWindowChanges ch { c.x, c.y, c.width, c.height, c.border_width, c.above, c.detail };
+                XConfigureWindow (dpy(), c.window, (unsigned) c.value_mask, &ch);
+            }
+        }
+        XSync (dpy(), False);
+    }
+    // the plugin's window inside this one: shown, in the corner, and of the size asked for
+    bool childIsRight (unsigned wd, unsigned ht)
+    {
+        Window root, parent, *kids = nullptr; unsigned n = 0;
+        if (! XQueryTree (dpy(), w, &root, &parent, &kids, &n) || n == 0) { printf ("  no window of the plugin inside the host's\n"); return false; }
+        XWindowAttributes a {}; XGetWindowAttributes (dpy(), kids[n - 1], &a); XFree (kids);
+        printf ("  the plugin's window: %s, at %d,%d, %dx%d (asked %ux%u); the host was asked to show it %d time(s)\n",
+                a.map_state == IsViewable ? "shown" : "NOT shown", a.x, a.y, a.width, a.height, wd, ht, asked);
+        return a.map_state == IsViewable && a.x == 0 && a.y == 0 && a.width == (int) wd && a.height == (int) ht;
+    }
+};
+// a host that hangs says nothing: end the program instead
+struct HangGuard
+{
+    explicit HangGuard (unsigned seconds) { signal (SIGALRM, [] (int) { const char m[] = "  FAIL the plugin never came back: the host is frozen\n"; (void) ! write (1, m, sizeof (m) - 1); _exit (1); }); alarm (seconds); }
+    ~HangGuard() { alarm (0); }
+};
+
+static bool hostEditorGtkSocket()
+{
+    const char* H = "editor-gtk-socket";
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    Plug p; if (! p.open (gPath)) return false;
+    Frame frame;
+    for (int opening = 0; opening < 2; ++opening)   // the second time as well: Ardour's user closes and opens it
+    {
+        IPlugView* v = p.ctrl->createView (ViewType::kEditor);
+        if (! v) { fail (H, "no editor"); return false; }
+        ViewRect r {}; v->getSize (&r);
+        SocketWin w (r.getWidth(), r.getHeight()); w.redirect();
+        v->setFrame (&frame);
+        fflush (stdout);
+        {
+            HangGuard guard (30);
+            v->attached ((void*) w.w, kPlatformTypeX11EmbedWindowID);
+            auto t0 = Clock::now();
+            while (ms (t0, Clock::now()) < 600.0) { pumpMessages(); w.answer(); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
+        }
+        if (! w.childIsRight ((unsigned) r.getWidth(), (unsigned) r.getHeight())) fail (H, "the plugin's window is not shown in the host's");
+        v->removed(); v->setFrame (nullptr); v->release(); pumpUi (30);
+    }
     p.close();
     return true;
 }
@@ -897,6 +973,7 @@ static void addHosts()
         { "teardown-orders", "every order VST3 allows for closing the plugin with its editor open, then invalid ones", hostTeardownOrders },
         { "first-instance-deleted", "two instances, the first deleted: the second keeps its run loop timer (Linux)", hostFirstInstanceDeleted },
         { "editor-parent-gone", "(invalid) the host destroys its window before removed()", hostEditorParentGone },
+        { "editor-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostEditorGtkSocket },
         { "editor-careless", "(invalid) view released after its controller, removed() twice", hostEditorCareless },
 #endif
         { "activation-race", "(invalid) setActive/setupProcessing from the UI thread during process()", hostActivationRace },

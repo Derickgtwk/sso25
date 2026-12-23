@@ -4085,9 +4085,21 @@ void LowreyAudioProcessorEditor::timerCallback()
             placeBubble (display, noticeText);
     }
 
-    auto text = lcdText();
+    // The text compares every control with the preset's (the " *" after its name), which was most of
+    // this thread's work at every frame: 15 times a second is enough, and a new message shows at once.
+    const bool readText = ++lcdTick % 4 == 0 || lastLcd.isEmpty() || lcdMessage != lastLcdMessage;
+    if (readText) lastLcdMessage = lcdMessage;
+    auto text = readText ? lcdText() : lastLcd;
     const bool blink = std::fmod (now, 1.06) < 0.53;   // the cursor blinks about once a second
-    if (text != lastLcd || blink != cursorOn) { lastLcd = std::move (text); cursorOn = blink; display.repaint(); }
+    if (text != lastLcd) { lastLcd = std::move (text); cursorOn = blink; display.repaint(); }
+    else if (blink != cursorOn)
+    {
+        // the cursor's own cell only: the whole screen, twice a second, kept a computer without a
+        // graphics card at 40 % of a core with nothing playing (15 % so)
+        cursorOn = blink;
+        if (cursorCell.isEmpty()) display.repaint();
+        else display.repaint (cursorCell.enlarged (1.0f));
+    }
 }
 
 void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
@@ -4389,11 +4401,11 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
                 for (float dx : { -0.6f, 0.6f })
                     skin::text (g, head, font, { row.getX() + dx, row.getY(), row.getWidth(), row.getHeight() }, L, 0.0f, 1.0f);
                 // the blinking block cursor, dark on the lit bar
+                cursorCell = R (row.getX() + skin::textWidth (head, font) + 5.0f, row.getCenterY() - 5.5f, 7.0f, 11.0f);
                 if (cursorOn)
                 {
-                    const float cx = row.getX() + skin::textWidth (head, font) + 5.0f;
                     g.setFillColor (ink);
-                    g.fillRect (R (cx, row.getCenterY() - 5.5f, 7.0f, 11.0f));
+                    g.fillRect (cursorCell);
                 }
                 continue;
             }

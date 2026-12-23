@@ -35,7 +35,7 @@ void diagLogStart (const char* version, const char* format)
             }
         }
 
-    sso25_diag_log ("SSO-25 %s %s loaded by %ls (Windows %u.%u build %u)", version, format, exe, major, minor, build);
+    sso25_diag_log ("SSO-25 %s %s loaded by %s (Windows %u.%u build %u)", version, format, sso25_utf8 (exe).c_str(), major, minor, build);
 #else
     (void) version; (void) format;
 #endif

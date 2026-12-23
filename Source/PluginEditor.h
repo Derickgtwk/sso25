@@ -397,6 +397,7 @@ private:
     Background background { *this };
     Display display { *this };
     bool cursorOn = true;   // the display's blinking cursor
+    yup::Rectangle<float> cursorCell;   // where it is drawn, in the display's coordinates
     VuMeter vuUpper { *this, 0 }, vuLower { *this, 1 };
     Bubble bubble;
     bool texturesShown = false;
@@ -472,6 +473,8 @@ private:
     void splitPageClick (yup::Point<float> at);
     void splitPageStep (int row, int delta);
     yup::StringArray lastLcd;
+    yup::String lastLcdMessage;   // the message the text above was made with
+    unsigned lcdTick = 0;
 
     yup::Component* hovered = nullptr;
     yup::String hoveredText;

@@ -6,7 +6,8 @@
 #      another ALSA number it plays again (found by its name); a new controller does not play
 #   3. a choice made in Settings by an older version (standalone.xml) is kept
 #   tests/standalone_midi.sh <path of the SSO-25 app> <fake_alsa_seq.so> <sendclose tool>
-# Needs DISPLAY (xvfb-run) and xdotool. sendclose: tests/sendclose.c.
+# Needs DISPLAY (xvfb-run -s "... -noreset": a virtual screen that resets when its last window closes can refuse the
+# next start) and xdotool. sendclose: tests/sendclose.c.
 set -u
 app="$1"; fake="$2"; sendclose="$3"
 fail=0
@@ -27,11 +28,14 @@ run() {   # run <name> <controllers plugged in at the start>
         [[ -n "$win" ]] && break
         sleep 0.2
     done
-    [[ -n "$win" ]] || { echo "FAIL ($name): no window"; fail=1; }
+    if [[ -z "$win" ]]; then
+        echo "FAIL ($name): no window"; tail -20 "$log"; fail=1
+    fi
     sleep 2
 }
 
-say() { echo "$1" > "$ctl"; sleep 1; }
+# The app reads the pipe: without it (it has quit) a plain write would wait for ever
+say() { timeout 5 bash -c 'echo "$1" > "$2"' _ "$1" "$ctl" || echo "  ($name) the app is not reading: $1"; sleep 1; }
 
 plays() {   # plays <client> <port> yes|no: a note from that controller reaches the organ or not
     note=$((note + 1))

@@ -17,6 +17,19 @@
 #elif JUCE_MAC
  #include <CoreGraphics/CoreGraphics.h>
  #include <unistd.h>
+#elif JUCE_LINUX
+ #include <functional>
+ #include <unistd.h>
+ namespace x11   // its Window, Font, Time ... are also names of JUCE's
+ {
+  #include <X11/Xlib.h>
+  #include <X11/Xutil.h>
+  #include <X11/Xatom.h>
+ }
+ #undef None
+ #undef Bool
+ #undef Status
+ #undef Success
 #endif
 
 using namespace juce;
@@ -50,6 +63,15 @@ struct NativeWindow
     juce::Rectangle<int> bounds;
     String name;
 };
+
+#if JUCE_LINUX
+// this test's own connection, and errors about a window that has just gone are not the end of it
+x11::Display* x11Display()
+{
+    static x11::Display* display = x11::XOpenDisplay (nullptr);
+    return display;
+}
+#endif
 
 Array<NativeWindow> listOwnWindows()
 {
@@ -102,6 +124,53 @@ Array<NativeWindow> listOwnWindows()
         }
 
         CFRelease (list);
+    }
+#elif JUCE_LINUX
+    // a window says whose it is with _NET_WM_PID; under a window manager it sits inside the manager's frame
+    if (auto* display = x11Display())
+    {
+        const auto pidAtom = x11::XInternAtom (display, "_NET_WM_PID", 0);
+        std::function<void (x11::Window, int)> look = [&] (x11::Window parent, int depth)
+        {
+            x11::Window root = 0, up = 0, *children = nullptr;
+            unsigned int count = 0;
+            if (! x11::XQueryTree (display, parent, &root, &up, &children, &count))
+                return;
+
+            for (unsigned int i = 0; i < count; ++i)
+            {
+                x11::XWindowAttributes at = {};
+                if (! x11::XGetWindowAttributes (display, children[i], &at) || at.map_state != IsViewable)
+                    continue;
+
+                x11::Atom type = 0;
+                int format = 0;
+                unsigned long items = 0, left = 0;
+                unsigned char* data = nullptr;
+                long owner = -1;
+                if (x11::XGetWindowProperty (display, children[i], pidAtom, 0, 1, 0, ((x11::Atom) 6), &type, &format, &items, &left, &data) == 0 && data != nullptr)
+                {
+                    if (items > 0) owner = *reinterpret_cast<long*> (data);
+                    x11::XFree (data);
+                }
+
+                if (owner == (long) getpid())
+                {
+                    int x = 0, y = 0;
+                    x11::Window child = 0;
+                    x11::XTranslateCoordinates (display, children[i], root, 0, 0, &x, &y, &child);
+                    result.add ({ { x, y, at.width, at.height }, "window " + String::toHexString ((int64) children[i]) });
+                }
+                else if (depth < 3)
+                {
+                    look (children[i], depth + 1);
+                }
+            }
+
+            if (children != nullptr)
+                x11::XFree (children);
+        };
+        look (x11::XDefaultRootWindow (display), 0);
     }
 #endif
 
@@ -175,6 +244,35 @@ int brightnessSpread (juce::Rectangle<int> area, const File& results, const Stri
             const auto c = image.getPixelAt (x, y);
             values.push_back ((c.getRed() * 3 + c.getGreen() * 6 + c.getBlue()) / 10);
         }
+#elif JUCE_LINUX
+    auto* display = x11Display();
+    if (display == nullptr)
+        return -1;
+
+    area = area.getIntersection ({ 0, 0, x11::XDisplayWidth (display, x11::XDefaultScreen (display)), x11::XDisplayHeight (display, x11::XDefaultScreen (display)) });
+    auto* picture = area.isEmpty() ? nullptr : x11::XGetImage (display, x11::XDefaultRootWindow (display), area.getX(), area.getY(),
+                                                               (unsigned int) area.getWidth(), (unsigned int) area.getHeight(), AllPlanes, ZPixmap);
+    if (picture == nullptr)
+        return -1;
+
+    Image image (Image::RGB, area.getWidth(), area.getHeight(), true);
+
+    for (int y = 0; y < area.getHeight(); ++y)
+        for (int x = 0; x < area.getWidth(); ++x)
+        {
+            const auto c = XGetPixel (picture, x, y);
+            const int red = (int) ((c >> 16) & 255), green = (int) ((c >> 8) & 255), blue = (int) (c & 255);
+            image.setPixelAt (x, y, Colour ((uint8) red, (uint8) green, (uint8) blue));
+
+            if (x % 4 == 0 && y % 4 == 0)
+                values.push_back ((red * 3 + green * 6 + blue) / 10);
+        }
+
+    XDestroyImage (picture);
+
+    if (results != File())
+        if (auto stream = results.getChildFile (name + ".png").createOutputStream())
+            PNGImageFormat().writeImageToStream (image, *stream);
 #else
     ignoreUnused (area, results, name);
     return -1;
@@ -266,7 +364,7 @@ void checkWindow (AudioPluginInstance& plugin, const String& round, const File& 
             outside.add (w);
     }
 
-#if JUCE_WINDOWS || JUCE_MAC
+#if JUCE_WINDOWS || JUCE_MAC || JUCE_LINUX
     report (outside.isEmpty(), round + " window",
             outside.isEmpty() ? String (windows.size()) + " top-level window(s), all inside the host window"
                               : String (outside.size()) + " window(s) outside the host window: the plugin opened a separate window");

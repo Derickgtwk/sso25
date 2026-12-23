@@ -255,19 +255,36 @@ jobs:
           # odd hosts and broken projects (layouts, rates, block sizes, events, states): the last
           # lines name the case if it crashes; a crash here is a crash in the DAW
           echo "== hostfuzz"; "$host" "$mod" hostfuzz | tail -n 5
-          # projects saved by older releases (1.0.0 on JUCE, 0.8.1) must open with the values they held
+          # projects saved by older releases (1.0.0 on JUCE, 0.8.1, 0.8.4, 0.8.4.9) must open with the values they held
           py=$(command -v python3 || command -v python)
           for st in tests/states/*.vst3state; do
             echo "== old project: $(basename "$st")"
             "$host" "$mod" loadstate "$st" > loaded.txt
             "$py" tests/states/compare.py "${st%.vst3state}.expected" loaded.txt
           done
+          # a project saved now, with the controls that only old projects show moved too, opens as it was saved
+          echo "== project saved and opened"
+          "$host" "$mod" savestate now.vst3state > saved.txt
+          "$host" "$mod" loadstate now.vst3state > loaded.txt
+          "$py" tests/states/compare.py saved.txt loaded.txt
           echo "== CLAP midi"
           claphost=$(find build -path build/_deps -prune -o \( -name ClapHost -o -name ClapHost.exe \) -type f -print | head -1)
           clapmod="$SSO25_DEST/CLAP/SSO-25.clap"
           "$claphost" "$clapmod"
           echo "== CLAP hostfuzz"
           "$claphost" "$clapmod" hostfuzz | tail -n 3
+          # from here on without the libraries' developer names (libX11.so): players' computers only have
+          # libX11.so.6, and there the plugin window stayed outside the DAW's (up to 0.8.4.9)
+          if [[ "${{ matrix.name }}" == linux ]]; then sudo rm -f /usr/lib/x86_64-linux-gnu/libX*.so /usr/lib/x86_64-linux-gnu/libxkb*.so; fi
+          # only the entry points may be visible: a DAW that uses another SDL took the place of the plugin's
+          # own (up to 0.8.4.9 the VST3 window did not open there and the DAW hung)
+          if [[ "${{ matrix.name }}" == linux ]]; then
+            echo "== exported names"
+            for so in "$mod" "$clapmod"; do
+              names=$(nm -D --defined-only "$so" | awk '{print $3}' | sort | tr '\n' ' '); echo "$so: ${names:0:200}"
+              case "$names" in "GetPluginFactory ModuleEntry ModuleExit "|"clap_entry ") ;; *) echo "FAIL: exports more than its entry points"; exit 1;; esac
+            done
+          fi
           # the plugin window, opened as a DAW opens it, must fill the size it asks for (0.8.1: 0 x 0)
           echo "== CLAP window"
           if [[ "${{ matrix.name }}" == linux ]]; then xvfb-run -a "$claphost" "$clapmod" gui; else "$claphost" "$clapmod" gui; fi
@@ -292,19 +309,20 @@ jobs:
             # the plugin window in a window laid out as a DAW lays it out, the DAW window moved, its plugin
             # area moved and floated (0.8.2 report: panel drawn far from the corner; clicks landing off
             # by how far the DAW window moved), without and with a window manager, and at 200%
+            # (a screen large enough for the window and its moves: on a smaller one the test skips itself, which fails here)
             echo "== CLAP window in a DAW window that moves"
             sudo apt-get install -y openbox > /dev/null
             clapzoo=$(find build -path build/_deps -prune -o -name ClapZoo -type f -print | head -1)
-            xvfb-run -a -s "-screen 0 3840x2400x24" "$clapzoo" "$clapmod" gui-daw-window 1 | grep -E '^(PASS|FAIL)|FAIL in|skipped'
-            xvfb-run -a -s "-screen 0 3840x2400x24" sh -c 'openbox & sleep 1; "$0" "$1" gui-daw-window 1' "$clapzoo" "$clapmod" | grep -E '^(PASS|FAIL)|FAIL in|skipped'
-            ZOO_GUI_SCALE=2 SDL_VIDEO_X11_SCALING_FACTOR=2 xvfb-run -a -s "-screen 0 3840x2400x24" "$clapzoo" "$clapmod" gui-daw-window 1 | grep -E '^(PASS|FAIL)|FAIL in|skipped'
+            xvfb-run -a -s "-screen 0 4600x3000x24" "$clapzoo" "$clapmod" gui-daw-window 1 | tee dawwin.txt | grep -E '^(PASS|FAIL)|FAIL in|skipped'; if grep -q skipped dawwin.txt; then exit 1; fi
+            xvfb-run -a -s "-screen 0 4600x3000x24" sh -c 'openbox & sleep 1; "$0" "$1" gui-daw-window 1' "$clapzoo" "$clapmod" | tee dawwin.txt | grep -E '^(PASS|FAIL)|FAIL in|skipped'; if grep -q skipped dawwin.txt; then exit 1; fi
+            ZOO_GUI_SCALE=2 SDL_VIDEO_X11_SCALING_FACTOR=2 xvfb-run -a -s "-screen 0 4600x3000x24" "$clapzoo" "$clapmod" gui-daw-window 1 | tee dawwin.txt | grep -E '^(PASS|FAIL)|FAIL in|skipped'; if grep -q skipped dawwin.txt; then exit 1; fi
             echo "== Standalone used, resized, two copies, closed"
             sudo apt-get install -y xdotool > /dev/null
-            gcc -O1 -o sendclose tests/sendclose.c -lX11
-            xvfb-run -a tests/standalone_stress.sh "$SSO25_DEST/Standalone/SSO-25" ./sendclose
+            gcc -O1 -o sendclose tests/sendclose.c -l:libX11.so.6   # libX11.so was removed above
+            xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" tests/standalone_stress.sh "$SSO25_DEST/Standalone/SSO-25" ./sendclose
             echo "== Standalone MIDI controllers: every one at first, the choice kept, plugged in and out"
             gcc -O1 -shared -fPIC -o fake_alsa_seq.so tests/fake_alsa_seq.c -lpthread
-            xvfb-run -a tests/standalone_midi.sh "$SSO25_DEST/Standalone/SSO-25" "$PWD/fake_alsa_seq.so" ./sendclose
+            xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" tests/standalone_midi.sh "$SSO25_DEST/Standalone/SSO-25" "$PWD/fake_alsa_seq.so" ./sendclose
           fi
           if [[ "${{ matrix.name }}" == windows ]]; then
             echo "== editor"; "$host" "$mod" editor 12

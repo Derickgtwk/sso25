@@ -17,7 +17,9 @@
  #define RTLD_NOW 0
 #else
  #include <dlfcn.h>
+ #include <csignal>
  #include <sys/wait.h>
+ #include <unistd.h>
  #include <X11/Xlib.h>
  #include <X11/Xutil.h>
  #include <X11/extensions/XTest.h>
@@ -28,6 +30,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -827,6 +830,207 @@ static bool hostGuiParentGone()
 }
 #endif
 
+#ifndef _WIN32
+// A host window that takes over the showing of the windows inside it, as GTK's socket does (Ardour):
+// X asks the host to show the plugin's window, and the host answers only when it is back in its own
+// event loop. A plugin that waits for its window to be shown, inside the call that opens it, then
+// freezes the host for good.
+struct SocketWin : public Win
+{
+    using Win::Win;
+    void redirect() { XSelectInput (dpy(), w, SubstructureRedirectMask | SubstructureNotifyMask); XSync (dpy(), False); }
+    int asked = 0;
+    void answer()
+    {
+        while (XPending (dpy()))
+        {
+            XEvent e; XNextEvent (dpy(), &e);
+            if (e.type == MapRequest) { ++asked; XMapWindow (dpy(), e.xmaprequest.window); }
+            else if (e.type == ConfigureRequest)
+            {
+                const auto& c = e.xconfigurerequest;
+                XWindowChanges ch { c.x, c.y, c.width, c.height, c.border_width, c.above, c.detail };
+                XConfigureWindow (dpy(), c.window, (unsigned) c.value_mask, &ch);
+            }
+        }
+        XSync (dpy(), False);
+    }
+    // the plugin's window inside this one: shown, in the corner, and of the size asked for
+    bool childIsRight (unsigned wd, unsigned ht)
+    {
+        Window root, parent, *kids = nullptr; unsigned n = 0;
+        if (! XQueryTree (dpy(), w, &root, &parent, &kids, &n) || n == 0) { printf ("  no window of the plugin inside the host's\n"); return false; }
+        XWindowAttributes a {}; XGetWindowAttributes (dpy(), kids[n - 1], &a); XFree (kids);
+        printf ("  the plugin's window: %s, at %d,%d, %dx%d (asked %ux%u); the host was asked to show it %d time(s)\n",
+                a.map_state == IsViewable ? "shown" : "NOT shown", a.x, a.y, a.width, a.height, wd, ht, asked);
+        return a.map_state == IsViewable && a.x == 0 && a.y == 0 && a.width == (int) wd && a.height == (int) ht;
+    }
+};
+// a host that hangs says nothing: end the program instead
+struct HangGuard
+{
+    explicit HangGuard (unsigned seconds) { signal (SIGALRM, [] (int) { const char m[] = "  FAIL the plugin never came back: the host is frozen\n"; (void) ! write (1, m, sizeof (m) - 1); _exit (1); }); alarm (seconds); }
+    ~HangGuard() { alarm (0); }
+};
+
+static bool hostGuiGtkSocket()
+{
+    const char* H = "gui-gtk-socket";
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    const char* api = CLAP_WINDOW_API_X11;
+    Inst in; if (! in.open()) return false;
+    for (int opening = 0; opening < 2; ++opening)
+    {
+        if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); break; }
+        uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+        SocketWin win (w, h); win.redirect(); clap_window cw { api, {} }; cw.x11 = win.w;
+        fflush (stdout);
+        {
+            HangGuard guard (30);
+            in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+            auto t0 = Clock::now();
+            while (ms (t0, Clock::now()) < 600.0) { in.service(); pumpTimers(); win.answer(); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
+        }
+        if (! win.childIsRight (w, h)) fail (H, "the plugin's window is not shown in the host's");
+        in.gui->hide (in.p); in.gui->destroy (in.p);
+        pumpUi ({ &in }, 30);
+    }
+    in.close();
+    return true;
+}
+#endif
+
+#ifndef _WIN32
+// Runs the host as a click-to-focus window manager over it does: at each press it holds the pointer for
+// a moment, gives a window the keyboard if there is one to give it to, then lets the click through.
+static void pumpClickToFocus (Inst& in, Window focusTo, double msTotal)
+{
+    auto t0 = Clock::now();
+    do
+    {
+        in.service(); pumpTimers();
+        while (XPending (dpy()))
+        {
+            XEvent e; XNextEvent (dpy(), &e);
+            if (e.type != ButtonPress) continue;
+            std::this_thread::sleep_for (std::chrono::milliseconds (3));
+            if (focusTo != None) XSetInputFocus (dpy(), focusTo, RevertToPointerRoot, CurrentTime);
+            XAllowEvents (dpy(), ReplayPointer, e.xbutton.time); XSync (dpy(), False);
+        }
+        std::this_thread::sleep_for (std::chrono::milliseconds (2));
+    } while (ms (t0, Clock::now()) < msTotal);
+}
+
+static std::vector<double> paramValues (Inst& in)
+{
+    std::vector<double> v;
+    for (uint32_t i = 0; i < in.params->count (in.p); ++i)
+    {
+        clap_param_info info {}; double x = 0.0;
+        if (in.params->get_info (in.p, i, &info)) in.params->get_value (in.p, info.id, &x);
+        v.push_back (x);
+    }
+    return v;
+}
+
+// A tap shorter than the time a window manager takes to pass a click on: it holds the pointer for a
+// moment at each press (click to focus), then lets the click through. The tab under the pointer must
+// move once per tap (SDL heard the tap twice and the tab went down and up again).
+static bool hostGuiQuickTap()
+{
+    const char* H = "gui-quick-tap";
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    int ev, er, maj, mnr;
+    if (! XTestQueryExtension (dpy(), &ev, &er, &maj, &mnr)) { printf ("  no XTest: skipped\n"); return true; }
+    const char* api = CLAP_WINDOW_API_X11;
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.params || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    bool ok = true;
+    {
+        Win win (w, h); clap_window cw { api, {} }; cw.x11 = win.w;
+        XGrabButton (dpy(), 1, AnyModifier, win.w, False, ButtonPressMask, GrabModeSync, GrabModeAsync, None, None);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        auto pump = [&] (double msTotal) { pumpClickToFocus (in, None, msTotal); };
+        pump (800);
+        int rx = 0, ry = 0; { Window c; XTranslateCoordinates (dpy(), win.w, DefaultRootWindow (dpy()), 0, 0, &rx, &ry, &c); }
+        const int x = rx + (int) std::lround (w * 0.244), y = ry + (int) std::lround (h * 0.424);   // Swell, Flute 8'
+        XTestFakeMotionEvent (dpy(), -1, x, y, 0); XSync (dpy(), False); pump (200);
+        for (int held : { 100, 0, 0, 0, 0, 10, 10 })
+        {
+            const auto before = paramValues (in);
+            XTestFakeButtonEvent (dpy(), 1, True, 0); XSync (dpy(), False);
+            if (held > 0) pump (held);
+            XTestFakeButtonEvent (dpy(), 1, False, 0); XSync (dpy(), False);
+            pump (400);
+            const auto after = paramValues (in);
+            int moved = 0; for (size_t i = 0; i < before.size() && i < after.size(); ++i) moved += before[i] != after[i];
+            printf ("  tap of %3d ms: %d control(s) moved\n", held, moved); fflush (stdout);
+            if (moved != 1) { fail (H, held == 100 ? "no tab under the pointer (has the panel's layout changed?)" : "a quick tap did not move the tab once"); ok = false; break; }
+        }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 30);
+    }
+    in.close();
+    return ok;
+}
+
+// A lever dragged by a click that also gives the window the keyboard, on past the window's edge and
+// around it: the lever must follow the pointer out there too, and be let go of there.
+static bool hostGuiDragOutside()
+{
+    const char* H = "gui-drag-outside";
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    int ev, er, maj, mnr;
+    if (! XTestQueryExtension (dpy(), &ev, &er, &maj, &mnr)) { printf ("  no XTest: skipped\n"); return true; }
+    const char* api = CLAP_WINDOW_API_X11;
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.params || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    bool ok = true;
+    {
+        Win win (w, h); clap_window cw { api, {} }; cw.x11 = win.w;
+        XGrabButton (dpy(), 1, AnyModifier, win.w, False, ButtonPressMask, GrabModeSync, GrabModeAsync, None, None);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        Window plugin = None;   // hosts pass the keyboard on to the plugin's own window
+        auto pump = [&] (double msTotal) { pumpClickToFocus (in, plugin, msTotal); };
+        pump (800);
+        { Window root, parent, *kids = nullptr; unsigned n = 0; if (XQueryTree (dpy(), win.w, &root, &parent, &kids, &n) && n > 0) plugin = kids[n - 1]; if (kids) XFree (kids); }
+        int rx = 0, ry = 0; { Window c; XTranslateCoordinates (dpy(), win.w, DefaultRootWindow (dpy()), 0, 0, &rx, &ry, &c); }
+        const int below = ry + (int) h + 25;
+        if (below >= DisplayHeight (dpy(), DefaultScreen (dpy()))) printf ("  no room below the window on this screen: skipped\n");
+        else for (int turn = 0; turn < 2; ++turn)
+        {
+            // the plugin has the keyboard, then the host takes it back
+            if (plugin != None) { XSetInputFocus (dpy(), plugin, RevertToPointerRoot, CurrentTime); XSync (dpy(), False); pump (150); }
+            XSetInputFocus (dpy(), win.w, RevertToPointerRoot, CurrentTime); XSync (dpy(), False); pump (300);
+            int px = rx + (int) std::lround (w * 0.773), py = ry + (int) std::lround (h * 0.070);   // Master
+            auto moveTo = [&] (int tx, int ty) {
+                for (int i = 1; i <= 12; ++i) { XTestFakeMotionEvent (dpy(), -1, px + (tx - px) * i / 12, py + (ty - py) * i / 12, 0); XSync (dpy(), False); pump (15); }
+                px = tx; py = ty;
+            };
+            XTestFakeMotionEvent (dpy(), -1, px, py, 0); XSync (dpy(), False); pump (200);
+            const auto before = paramValues (in);
+            XTestFakeButtonEvent (dpy(), 1, True, 0); XSync (dpy(), False); pump (100);
+            moveTo (px, below);                                  // out of the window
+            moveTo (px - (int) (w * 0.1), below);                // and on along it: the lever goes all the way down
+            XTestFakeButtonEvent (dpy(), 1, False, 0); XSync (dpy(), False); pump (150);
+            const auto dragged = paramValues (in);
+            moveTo (px + (int) (w * 0.1), ry + (int) std::lround (h * 0.070)); pump (150);   // back over the lever, button up
+            const auto after = paramValues (in);
+            int moved = 0, still = 0; double value = 1.0;
+            for (size_t i = 0; i < before.size() && i < after.size(); ++i) { if (before[i] != dragged[i]) { ++moved; value = dragged[i]; } still += after[i] != dragged[i]; }
+            printf ("  dragged out of the window: %d control(s) moved, to %.2f; %d moved after letting go\n", moved, value, still); fflush (stdout);
+            if (turn == 0 && (moved != 1 || value > 0.01)) { fail (H, "the lever did not follow the pointer outside the window"); ok = false; }
+            if (still != 0) { fail (H, "the lever went on following after the button was let go of outside"); ok = false; }
+            if (! ok) break;
+        }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 30);
+    }
+    in.close();
+    return ok;
+}
+#endif
+
 // (invalid) Teardown shortcuts: plugin destroyed with its window still created and shown, while
 // still active, and while processing (CLAP wants gui.destroy, stop_processing and deactivate first).
 static bool hostCarelessTeardown()
@@ -924,6 +1128,87 @@ static bool hostFirstInstanceDeleted()
 }
 #endif
 
+// Two copies of the plugin's file in one DAW, each with its window open: the VST3 and the CLAP together,
+// or two versions side by side. Each copy brings its own window library, and the names it gives the
+// system (window classes, X11 atoms, on the Mac the Objective-C classes) must not collide with the
+// other's. The second file is a copy of the first, or ZOO_SECOND (another version of SSO-25.clap).
+static std::string gModulePath;
+static bool hostTwoCopies()
+{
+    const char* H = "two-copies";
+#ifndef _WIN32
+    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    const char* api = CLAP_WINDOW_API_X11;
+#else
+    const char* api = CLAP_WINDOW_API_WIN32;
+#endif
+    std::string second = getenv ("ZOO_SECOND") ? getenv ("ZOO_SECOND") : "";
+    std::error_code ec; std::filesystem::path made;
+    if (second.empty())
+    {
+        made = std::filesystem::temp_directory_path (ec) / ("sso25-second-" + std::to_string (Clock::now().time_since_epoch().count()) + ".clap");
+        if (! std::filesystem::copy_file (gModulePath, made, ec)) { fail (H, "could not copy the plugin: " + ec.message()); return false; }
+        second = made.string();
+    }
+    void* lib2 = dlopen (second.c_str(), RTLD_NOW);
+    auto* entry2 = lib2 ? (const clap_plugin_entry*) dlsym (lib2, "clap_entry") : nullptr;
+    if (! entry2 || ! entry2->init (second.c_str())) { fail (H, "the second copy did not load"); return false; }
+    auto* factory1 = gFactory; auto* factory2 = (const clap_plugin_factory*) entry2->get_factory (CLAP_PLUGIN_FACTORY_ID);
+    bool ok = true;
+    {
+        Inst a, b;
+        const bool openA = a.open(); gFactory = factory2; const bool openB = b.open(); gFactory = factory1;
+        if (! openA || ! openB) { fail (H, "an instance did not open"); return false; }
+        activate (a); activate (b);
+        std::atomic<bool> stop { false }, bad { false };
+        std::thread audio ([&] { tAudioThread = true; a.p->start_processing (a.p); b.p->start_processing (b.p); Bufs x; Rng r (12);
+                                 while (! stop)
+                                 {
+                                     // notes only: a control that shows or hides a panel would change the window's size
+                                     for (auto* in : { &a, &b }) { EvList ev; if (r() % 16 == 0) ev.note (r() % 2, (int) (r() % 3), 48 + (int) (r() % 25)); process (*in, x, 256, &ev); if (! x.finite (256)) bad = true; }
+                                     std::this_thread::sleep_for (std::chrono::milliseconds (1));
+                                 }
+                                 a.p->stop_processing (a.p); b.p->stop_processing (b.p); });
+        auto show = [&] (Inst& in) -> HostWin
+        {
+            uint32_t w = 0, h = 0; HostWin win {};
+            if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); ok = false; return win; }
+            in.gui->set_scale (in.p, 1.0); in.gui->get_size (in.p, &w, &h);
+            win = makeHostWin (w, h); auto cw = clapWin (api, win);
+            if (! in.gui->set_parent (in.p, &cw)) { fail (H, "set_parent failed"); ok = false; }
+            in.gui->show (in.p);
+            return win;
+        };
+        auto check = [&] (const char* what, HostWin win)
+        {
+            const auto h = hostSize (win), c = childSize (win);
+            printf ("  %-34s host window %dx%d, plugin window %dx%d\n", what, h.w, h.h, c.w, c.h); fflush (stdout);
+            if (c.w < 100 || ! closeTo (h.w, c.w) || ! closeTo (h.h, c.h)) { fail (H, std::string (what) + ": the plugin window does not fill the host's"); ok = false; }
+        };
+        for (int round = 0; round < 2; ++round)
+        {
+            // the first copy's window opened first, then the second's; closed in that order, then in the other
+            HostWin wa = show (a); pumpUi ({ &a, &b }, 400); HostWin wb = show (b); pumpUi ({ &a, &b }, gSecs * 1000.0);
+            check ("first copy, both windows open", wa); check ("second copy, both windows open", wb);
+            Inst& one = round == 0 ? a : b; Inst& other = round == 0 ? b : a;
+            one.gui->hide (one.p); one.gui->destroy (one.p); destroyHostWin (round == 0 ? wa : wb); pumpUi ({ &a, &b }, 500);
+            check ("the other window after one closed", round == 0 ? wb : wa);
+            other.gui->hide (other.p); other.gui->destroy (other.p); destroyHostWin (round == 0 ? wb : wa); pumpUi ({ &a, &b }, 50);
+        }
+        stop = true; audio.join();
+        if (bad) { fail (H, "non-finite output"); ok = false; }
+        a.p->deactivate (a.p); b.p->deactivate (b.p); pumpUi ({ &a, &b }, 20);
+        b.close();
+        // the second copy leaves the DAW; the first goes on, and opens its window again
+        entry2->deinit();
+        HostWin wa = show (a); pumpUi ({ &a }, 500); check ("first copy after the second left", wa);
+        a.gui->hide (a.p); a.gui->destroy (a.p); destroyHostWin (wa); pumpUi ({ &a }, 20);
+        a.close();
+    }
+    if (! made.empty()) std::filesystem::remove (made, ec);   // (Windows keeps a loaded file: left in the temporary folder)
+    return ok;
+}
+
 struct HostDef { const char* name; const char* what; std::function<bool()> fn; };
 static std::vector<HostDef> gHosts = {
     { "threaded", "audio thread plays while the main thread saves/loads state, reads values, services timers", hostThreaded },
@@ -944,7 +1229,11 @@ static std::vector<HostDef> gHosts = {
     { "gui-daw-window", "window in a DAW-like layout (toolbar, WM placement), the DAW window moved, area moved and floated", hostGuiDawWindow },
 #endif
     { "gui-parent-gone", "the host destroys its window before gui.destroy", hostGuiParentGone },
+    { "gui-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostGuiGtkSocket },
+    { "gui-quick-tap", "taps shorter than a window manager's click to focus: a tab moves once per tap", hostGuiQuickTap },
+    { "gui-drag-outside", "a lever dragged by the click that gives the window the keyboard, out of the window and around it", hostGuiDragOutside },
 #endif
+    { "two-copies", "two copies of the plugin's file loaded together (VST3 and CLAP, or two versions), both windows open", hostTwoCopies },
     { "careless-teardown", "(invalid) plugin destroyed with its window open, while active, while processing", hostCarelessTeardown },
     { "unsorted-events", "(invalid) events out of time order and past the block", hostUnsortedEvents },
 };
@@ -992,6 +1281,7 @@ int main (int argc, char** argv)
         printf ("zoo: %d hosts, %d failed\n", (int) gHosts.size(), failed);
         return failed == 0 ? 0 : 2;
     }
+    gModulePath = argv[1];
     void* lib = dlopen (argv[1], RTLD_NOW);
     if (! lib) { printf ("cannot load %s\n", argv[1]); return 2; }
     auto* entry = (const clap_plugin_entry*) dlsym (lib, "clap_entry");

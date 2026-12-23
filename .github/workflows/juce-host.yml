@@ -53,7 +53,9 @@ jobs:
           [[ -z "$host" ]] && host=$(find build-juce-host -type f -name JuceHost.exe | head -1)
           echo "host: $host  plugin: $vst3"
           r=results/${{ matrix.name }}; mkdir -p $r
-          if [[ "${{ matrix.name }}" == linux ]]; then run=(xvfb-run -a -s "-screen 0 2560x1600x24"); else run=(); fi
+          # players' computers have libX11.so.6 but not the developer name libX11.so (see build.yml)
+          [[ "${{ matrix.name }}" == linux ]] && sudo rm -f /usr/lib/x86_64-linux-gnu/libX*.so
+          if [[ "${{ matrix.name }}" == linux ]]; then run=(xvfb-run -a -s "-screen 0 2560x1600x24 -noreset"); else run=(); fi
           set -o pipefail
           "${run[@]}" "$host" "$vst3" $r 10 2>&1 | tee $r/log.txt
       - name: SSO-25 log
@@ -80,4 +82,4 @@ jobs:
           cd results && zip -r -q ../juce-host-results.zip . && cd ..
           gh release delete juce-host-test --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
           gh release create juce-host-test juce-host-results.zip --repo "$GITHUB_REPOSITORY" --draft \
-            --target "$GITHUB_SHA" --title "JUCE host test (draft, not a release)" --notes "Screenshots and logs of the JUCE host test, run $GITHUB_RUN_ID."
+            --title "JUCE host test (draft, not a release)" --notes "Screenshots and logs of the JUCE host test, run $GITHUB_RUN_ID."

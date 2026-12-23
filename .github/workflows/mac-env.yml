@@ -104,6 +104,26 @@ jobs:
             tail -5 $r/auval-x86_64.txt; echo "RESULT auval-rosetta $([[ $rc == 0 ]] && echo PASS || echo FAIL)" | tee -a $r/results.txt
           fi
           ! grep -q "FAIL" $r/results.txt
+      # no test host of ours runs on the Mac, so the public validators load the VST3 and the CLAP there
+      - name: VST3 and CLAP validation (native, and the Intel half)
+        if: always()
+        run: |
+          set +e
+          r=results/${{ matrix.os }}
+          curl -sSLf -o pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip && unzip -qo pv.zip -d pv
+          mkdir -p cv && curl -sSLf https://github.com/free-audio/clap-validator/releases/download/0.3.2/clap-validator-0.3.2-macos-universal.tar.gz | tar xz -C cv
+          pv=$(find pv -path '*MacOS/pluginval' | head -1); cv=$(find cv -name clap-validator -type f | head -1)
+          archs=($(uname -m)); [[ $(uname -m) == arm64 ]] && archs+=(x86_64)
+          for a in "${archs[@]}"; do
+            for f in VST3:SSO-25.vst3 AU:SSO-25.component; do
+              b=$PWD/app/${f#*:}; [[ $f == AU:* ]] && b=~/Library/Audio/Plug-Ins/Components/SSO-25.component
+              perl -e 'alarm 600; exec @ARGV' arch -$a "$pv" --strictness-level 10 --validate-in-process --timeout-ms 300000 "$b" > $r/pluginval-${f%%:*}-$a.txt 2>&1; rc=$?
+              tail -3 $r/pluginval-${f%%:*}-$a.txt; echo "RESULT pluginval-${f%%:*}-$a $([[ $rc == 0 ]] && echo PASS || echo "FAIL $rc")" | tee -a $r/results.txt
+            done
+            perl -e 'alarm 600; exec @ARGV' arch -$a "$cv" validate app/SSO-25.clap > $r/clap-validator-$a.txt 2>&1; rc=$?
+            tail -3 $r/clap-validator-$a.txt; echo "RESULT clap-validator-$a $([[ $rc == 0 ]] && echo PASS || echo "FAIL $rc")" | tee -a $r/results.txt
+          done
+          ! grep -q "FAIL" $r/results.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'results-${{ matrix.os }}', path: results }
@@ -172,4 +192,4 @@ jobs:
           cd results && zip -r -q ../mac-env-results.zip . && cd ..
           gh release delete mac-env-test --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
           gh release create mac-env-test mac-env-results.zip --repo "$GITHUB_REPOSITORY" --draft \
-            --target "$GITHUB_SHA" --title "macOS and iOS environment test (draft, not a release)" --notes "Screenshots and logs of the macOS and iOS environment test, run $GITHUB_RUN_ID."
+            --title "macOS and iOS environment test (draft, not a release)" --notes "Screenshots and logs of the macOS and iOS environment test, run $GITHUB_RUN_ID."

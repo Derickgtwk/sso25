@@ -124,6 +124,33 @@ function (sso25_patch_sdl)
         "            if (!SSO25_IsEmbedded(window)) {\n                X11_XMoveWindow(display, data->xwindow, dest_x, dest_y);\n            }\n            X11_XRaiseWindow(display, data->xwindow);"
         "        data->pending_position = false;\n        X11_XMoveWindow(display, data->xwindow, x, y);"
         "        data->pending_position = false;\n        if (!SSO25_IsEmbedded(window)) {\n            X11_XMoveWindow(display, data->xwindow, x, y);\n        }")
+    # Linux: Ardour froze for good when the plugin window opened (and any host whose window takes over the
+    # showing of the windows inside it, as GTK's socket does). SDL asked X to show the window and waited
+    # to hear that it was shown, but there X asks the host to show it, and the host was waiting for the
+    # plugin. An embedded window no longer waits: the news comes later, as any other event (ClapZoo
+    # gui-gtk-socket, Vst3Zoo editor-gtk-socket).
+    sso25_patch ("${sso25_sdl_x11w}" "SSO25_X11_EMBEDDED_SHOW"
+        "        if (!(window->flags & SDL_WINDOW_EXTERNAL) && X11_IsDisplayOk(display)) {\n            X11_XIfEvent(display, &event, &isMapNotify, (XPointer)&data->xwindow);"
+        "        if (!(window->flags & SDL_WINDOW_EXTERNAL) && !SSO25_IsEmbedded(window) && X11_IsDisplayOk(display)) { // SSO25_X11_EMBEDDED_SHOW\n            X11_XIfEvent(display, &event, &isMapNotify, (XPointer)&data->xwindow);")
+    # Linux: a quick tap (a touchpad's, a remote desktop's) moved a tab down and up again, or opened a
+    # menu and closed it. SDL hears each click twice, from the mouse itself and from the X pointer it
+    # moves, and takes the second for a repeat only while the button is still down. A window manager holds
+    # the pointer's copy for a moment (click to focus): a short tap was over by then, and its copy was a
+    # second tap. Now a press counts only from the X pointer, and a release from whichever comes first (the
+    # wheel stays with the mouse, as SDL has it): ClapZoo gui-quick-tap. The mouse's press is left before its
+    # serial is kept, which would drop the X pointer's own as a repeat.
+    sso25_patch ("${CMAKE_BINARY_DIR}/externals/SDL3/src/video/x11/SDL_x11xinput2.c" "SSO25_X11_ONE_TAP"
+        "        // Store the button serial to filter out redundant core button events.\n"
+        "        // SSO25_X11_ONE_TAP: a mouse's own press is left to the pointer it moves, which sends it too\n        if (down && !pen && !pointer_emulated && xev->deviceid == xev->sourceid) {\n            int wheel_x = 0, wheel_y = 0;\n            const int mapped = button <= xinput2_pointer_button_map_size ? xinput2_pointer_button_map[button - 1] : button;\n            if (!X11_IsWheelEvent(mapped, &wheel_x, &wheel_y)) {\n                break;\n            }\n        }\n\n        // Store the button serial to filter out redundant core button events.\n")
+    # Linux: with that, a drag begun by the click that also gives its window the keyboard could miss its end.
+    # SDL lets go of the X pointer whenever the keyboard comes, also when it had not taken it, and X then
+    # ends the drag's own hold on it: the release went to whatever was under the pointer. SDL now lets go
+    # only of a pointer it took (ClapZoo gui-daw-window under a window manager, gui-drag-outside).
+    sso25_patch ("${sso25_sdl_x11w}" "SSO25_X11_KEEP_DRAG"
+        "    data->mouse_grabbed = false;\n    data->pending_grab = false;\n\n    display = data->videodata->display;\n"
+        "    const bool was_grabbed = data->mouse_grabbed; // SSO25_X11_KEEP_DRAG\n    data->mouse_grabbed = false;\n    data->pending_grab = false;\n\n    display = data->videodata->display;\n"
+        "    } else {\n        X11_XUngrabPointer(display, CurrentTime);\n\n        X11_Xinput2UngrabTouch(_this, window);"
+        "    } else {\n        if (was_grabbed || !data->xinput2_mouse_enabled) {\n            X11_XUngrabPointer(display, CurrentTime);\n        }\n\n        X11_Xinput2UngrabTouch(_this, window);")
 endfunction()
 
 # Linux, CLAP: with two or more SSO-25 in a project, deleting the first one froze the others

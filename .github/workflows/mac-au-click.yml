@@ -3,7 +3,7 @@ name: macOS AU panel clicks
 # Opens the SSO-25 AU in a small AU host and clicks tabs on its panel (tests/mac_au_gui_click.mm),
 # (and checks that the clicked tab changes on screen, report after 0.8.4),
 # in a plain window and in a Logic-like floating plugin window, with real (window server) and
-# in-app mouse events, loaded in the host and (as Logic on Apple silicon) out of process. Written for issue #90 (Logic 12: the panel draws but ignores clicks).
+# in-app mouse events, two copies of the CLAP open together, loaded in the host and (as Logic on Apple silicon) out of process. Written for issue #90 (Logic 12: the panel draws but ignores clicks).
 # Run by hand (Actions > macOS AU panel clicks > Run workflow) or by a push to a test branch.
 on:
   workflow_dispatch:
@@ -22,10 +22,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: brew install ninja
-      - name: Build the AU
+      - name: Build the AU and the CLAP
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --parallel --target sso25_au_plugin
+          cmake --build build --parallel --target sso25_au_plugin sso25_clap_plugin
       - name: Install
         run: |
           comp=$(find build -name SSO-25.component -type d -not -path '*/_deps/*' | head -1)
@@ -37,8 +37,10 @@ jobs:
         run: |
           sw_vers; uname -m
           r=results/${{ matrix.os }}; mkdir -p $r
-          clang++ -fobjc-arc -std=c++17 tests/mac_au_gui_click.mm -framework Cocoa -framework AudioToolbox -framework CoreAudioKit -o auclick
-          SSO25_OUT_OF_PROCESS_REPEATS=3 perl -e 'alarm 900; exec @ARGV' ./auclick $r 2>&1 | tee $r/log.txt
+          clapdir=$(find build -path '*/include/clap/clap.h' | head -1); clapdir=${clapdir%/clap/clap.h}
+          clang++ -fobjc-arc -std=c++17 tests/mac_au_gui_click.mm -I "$clapdir" -framework Cocoa -framework AudioToolbox -framework CoreAudioKit -o auclick
+          clap=$(find build -name SSO-25.clap -type d -not -path '*/_deps/*' | head -1); codesign --force --deep -s - "$clap"
+          SSO25_OUT_OF_PROCESS_REPEATS=3 perl -e 'alarm 1200; exec @ARGV' ./auclick $r "$PWD/$clap" 2>&1 | tee $r/log.txt
           echo; cat $r/results.txt
           ! grep -q " FAIL " $r/results.txt
       - name: Panel drawing log (SSO25_MAC_RENDER_DIAG)

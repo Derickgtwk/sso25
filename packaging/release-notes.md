@@ -319,6 +319,38 @@ projects and MIDI Program Change still pick the same sounds):
 
 ## Fixes
 
+- **Windows, Standalone app: the title bar stays on the screen.** On small screens (1366 x 768, or 1920 x 1080 at 150%)
+  the window opened with its title bar above the top of the screen, where the mouse could not move or close it. It now
+  fits the screen, and a window saved out of reach opens in the middle again.
+- **Web version: the whole organ on a laptop.** In a browser window shorter than the organ, the on-screen keyboard was
+  cut off at the bottom. The organ now takes the full window there.
+- **A project opens with the synthesizer and the strings it was saved with.** When a project also held one of the old brass,
+  Wow Wow or string controls (an automation lane from an earlier version still moving it, for one), opening it
+  set the synthesizer or the strings again as if the project came from that version.
+- **Automation of the plugin's Bypass control keeps working from one version to the next.** Its number in the DAW changed
+  with every version that added a control, so a project's Bypass automation did nothing after an update. It now
+  keeps the number it had in 0.8.4.9, and in the VST3 its place in the list, which Ardour's projects go by.
+- **Linked folders among your presets are read once.** A link that led back to its own folder froze the plugin when it
+  loaded.
+- **Windows:** the log keeps whole lines when the program is in a folder named in Russian, Japanese or another
+  script with letters of its own.
+- **Linux: the plugin window opens inside the DAW's window.** On systems as installed (Debian, Fedora, Ubuntu, Linux
+  Mint, openSUSE), the DAW showed an empty window and the organ opened in a second one, in VST3 and CLAP, in every
+  version up to 0.8.4.9. It only worked where the developer package of libX11 was installed, or on Arch.
+- **Linux: the VST3 window opens in DAWs that use SDL themselves.** The plugin's window code could be swapped for the
+  DAW's own copy of the same library: no window opened, and the DAW hung.
+- **Linux: Ardour no longer freezes when the plugin window opens.** The plugin waited for its window to be shown, and
+  Ardour was waiting for the plugin. Other DAWs that hold plugins in a GTK window could freeze the same way.
+- **Linux: a quick tap on a touchpad counts once.** A tap shorter than the window manager's own click handling reached the
+  plugin twice: a tab went down and up again, or a menu opened and closed.
+- **Linux Standalone: sound at the first start where JACK owns the sound card.** The app tried ALSA only and started
+  silent. While no driver has been chosen in Settings, it now uses JACK when ALSA cannot open.
+- **Less work for the computer while the window is open and nothing plays.** The blinking cursor redrew the whole green
+  display twice a second. It now redraws only itself: without a graphics card (virtual machines, remote desktops) the
+  idle window goes from about 40% of a core to about 13%. The display's text is also compared with the
+  preset 15 times a second instead of 60.
+- **Web version: the first click always turns the sound on**, also when it comes while the page is still loading (seen in
+  Firefox).
 - **No more memory growing without end while the plugin window is open.** Every new line the display
   printed (each registration, each preset browsed, each tab moved by automation or MIDI) was kept in
   memory, and a long line once more for every letter cut off (several MB each time): with tabs automated,

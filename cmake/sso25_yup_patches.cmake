@@ -62,6 +62,13 @@ if (UNIX AND NOT APPLE)
         "    int (*XFlush) (Display*) = nullptr;\n    Bool (*XTranslateCoordinates) (Display*, Window, Window, int, int, int*, int*, Window*) = nullptr; // SSO25_X11_EMBEDDED_SCREEN_POS (optional)\n"
         "        xfixesHandle = dlopen (\"libXfixes.so.3\", RTLD_GLOBAL | RTLD_LAZY);\n"
         "        this->XTranslateCoordinates = reinterpret_cast<decltype (this->XTranslateCoordinates)> (dlsym (libraryHandle, \"XTranslateCoordinates\"));\n\n        xfixesHandle = dlopen (\"libXfixes.so.3\", RTLD_GLOBAL | RTLD_LAZY);\n")
+    # YUP opened "libX11.so", the name that only the developer package (libx11-dev, libX11-devel) installs.
+    # Without it the plugin window was never put inside the DAW's: the DAW showed an empty window and the
+    # organ opened in another one (Debian, Ubuntu, Mint, Fedora, openSUSE as installed). The library's real
+    # name is libX11.so.6. CI removes the developer name before it tests the windows.
+    sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_Windowing_linux.cpp" "SSO25_X11_SONAME"
+        "        libraryHandle = dlopen (\"libX11.so\", RTLD_GLOBAL | RTLD_LAZY);\n"
+        "        libraryHandle = dlopen (\"libX11.so.6\", RTLD_GLOBAL | RTLD_LAZY); // SSO25_X11_SONAME\n        if (libraryHandle == nullptr)\n            libraryHandle = dlopen (\"libX11.so\", RTLD_GLOBAL | RTLD_LAZY);\n")
     sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_WindowingUtilities_sdl.cpp" "SSO25_X11_EMBEDDED_SCREEN_POS"
         "            return { static_cast<float> (clientOrigin.x), static_cast<float> (clientOrigin.y) };\n    }\n#endif\n\n    int x = 0, y = 0;\n    SDL_GetWindowPosition (window, &x, &y);"
         "            return { static_cast<float> (clientOrigin.x), static_cast<float> (clientOrigin.y) };\n    }\n#elif YUP_LINUX\n    // SSO25_X11_EMBEDDED_SCREEN_POS: a window inside a host window (marked by YUP) gets no move when the host's window moves\n    if (window != nullptr && SDL_GetBooleanProperty (SDL_GetWindowProperties (window), \"sso25.embedded\", false))\n    {\n        auto* x11 = X11Functions::getInstance();\n        const auto props = SDL_GetWindowProperties (window);\n        auto* display = static_cast<::Display*> (SDL_GetPointerProperty (props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr));\n        const auto xwindow = static_cast<::Window> (SDL_GetNumberProperty (props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));\n\n        if (x11->isX11Available() && x11->XTranslateCoordinates != nullptr && display != nullptr && xwindow != 0)\n        {\n            int rootX = 0, rootY = 0;\n            ::Window child = 0;\n            if (x11->XTranslateCoordinates (display, xwindow, DefaultRootWindow (display), 0, 0, &rootX, &rootY, &child))\n                return { static_cast<float> (rootX), static_cast<float> (rootY) };\n        }\n    }\n#endif\n\n    int x = 0, y = 0;\n    SDL_GetWindowPosition (window, &x, &y);")
@@ -90,11 +97,23 @@ sso25_patch ("${sso25_vst3w}" "SSO25_JUCE_CLASS_IDS"
     "static const auto YupPlugin_Controller_UID = toFUID (YupPlugin_Id \".controller\");"
     "static const FUID YupPlugin_Controller_UID (0xABCDEF01, 0x1234ABCD, 0x4C777279, 0x4C667374);")
 
+# The numbers a DAW keeps for the Bypass and (VST3) Program controls. YUP takes the first free one after
+# the plugin's parameters, so every version that added a parameter moved them (71 and 72 up to 0.8.4, 107
+# and 108 in 0.8.4.9) and a project's automation of Bypass lost its target. They stay where 0.8.4.9 had
+# them; a VST3 host that asks what an unknown control became (IRemapParamID) is told of the older ones.
+# Vst3Host midi and ClapHost check them.
+sso25_patch ("${sso25_yup_src}/modules/yup_audio_plugin_client/common/yup_AudioPluginUtilities.h" "SSO25_FIXED_IDS"
+    "    return findFirstUnusedHostParameterID (processor, static_cast<uint32> (processor.getParameters().size()));"
+    "    return findFirstUnusedHostParameterID (processor, 107); // SSO25_FIXED_IDS: not the number of parameters, which grows")
+sso25_patch ("${sso25_vst3w}" "SSO25_FIXED_IDS"
+    "            newParamID = oldParamID;\n            return kResultOk;\n        }\n\n        return kResultFalse;\n"
+    "            newParamID = oldParamID;\n            return kResultOk;\n        }\n\n        if (oldParamID == 71 || (oldParamID == 72 && hasProgramList())) // SSO25_FIXED_IDS: Bypass and Program up to 0.8.4\n        {\n            newParamID = oldParamID == 71 ? static_cast<Vst::ParamID> (bypass.getHostParameterID()) : programParameterID;\n            return kResultOk;\n        }\n\n        return kResultFalse;\n")
+
 # VST3: MIDI controllers (CC 11 expression, CC 64 glide, MIDI learn, all notes off). VST3 hosts send
 # them only to the parameters a plugin names in IMidiMapping, and YUP names none, so they never
 # arrived. cmake/sso25_vst3_midi_cc.inl gives each controller a hidden parameter, as JUCE did in
 # 1.0.0, and turns its changes back into MIDI messages. In order: the include; IMidiMapping; the
-# hidden parameters after the Bypass parameter (the last of setupParameters(); SSO-25 does not own
+# hidden parameters at the end of the list (the last of setupParameters(); SSO-25 does not own
 # its bypass); the controllers become MIDI before the note events are read, so the buffer is
 # cleared first.
 sso25_patch ("${sso25_vst3w}" "SSO25_MIDI_CC"
@@ -110,3 +129,15 @@ sso25_patch ("${sso25_vst3w}" "SSO25_MIDI_CC"
     "        midiBuffer.clear();\n\n        // --- Process Parameters ---\n"
     "                    const auto parameter = processor->getParameterByHostID (static_cast<uint32> (tag));\n"
     "                    if (sso25_midi_cc::isCcParam (tag))\n                    {\n                        sso25_midi_cc::addToMidi (*queue, tag, lastSampleOffset, midiBuffer);\n                        continue;\n                    }\n\n                    const auto parameter = processor->getParameterByHostID (static_cast<uint32> (tag));\n")
+
+# VST3: Program and Bypass keep their places in the list too. Ardour writes a control's place in the list,
+# not its number, into a project: at the end of the list, where YUP puts them, every new parameter of the
+# organ took the place Bypass had, and automation of Bypass in a project of 0.8.4.9 moved the new control
+# instead. They stay after the 107 parameters of 0.8.4.9; later ones come after them. Vst3Host midi checks it.
+sso25_patch ("${sso25_vst3w}" "SSO25_FIXED_PLACES"
+    "            const auto parameter = processor->getParameters()[parameterIndex];\n            auto flags = "
+    "            if (parameterIndex == 107) // SSO25_FIXED_PLACES\n                addProgramAndBypass();\n\n            const auto parameter = processor->getParameters()[parameterIndex];\n            auto flags = "
+    "        addProgramParameter();\n\n        if (bypass.isProcessorOwned())\n            return;\n\n        // VST3 bypass parameter (always the last parameter)\n"
+    "        sso25_midi_cc::addParameters (parameters);\n    }\n\n    void addProgramAndBypass()\n    {\n        addProgramParameter();\n\n        if (bypass.isProcessorOwned())\n            return;\n\n"
+    "            nullptr);\n\n        sso25_midi_cc::addParameters (parameters);\n    }\n"
+    "            nullptr);\n    }\n")
