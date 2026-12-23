@@ -60,7 +60,8 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
 ## New: Symphonizer synthesizer
 
 A synthesizer on a strip of small faders at the foot of the Symphonizer plate, with no preset buttons:
-the sound is made with the faders. It is built from the parts of the Lowrey Symphonizers (the GAK25H's
+the sound is made with the faders. They and the strip's toggle switches wear white vinyl caps, as on the
+modular synthesizers of the 1970s. It is built from the parts of the Lowrey Symphonizers (the GAK25H's
 divider squares, keyer and Wow Wow; the H25-4 and D575 Orchestral Symphonizers' stairstep, percussion and
 brass keying, octave coupler, filter envelope and Repeat; the D575 Solo's pulse and delayed vibrato; the
 D575's Double Bass on the pedals):

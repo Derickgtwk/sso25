@@ -148,7 +148,7 @@ public:
     const char* names[3] { "GAK25H", "H25-4", "D575" };   // left to right
     int count = 2;                                         // positions: 2 or 3
     float nameX[4] {};                                     // where the three names were printed
-    bool vertical = false;                                 // a small upright slide, the names stacked at its right
+    bool vertical = false;                                 // a toggle switch, the names stacked at its right
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -164,8 +164,8 @@ public:
     // Shoe: the expression shoe, a rubber tread sliding in a chrome track.
     // Lever: a T-handle slide lever in a slot cut in the metal, its name printed above and the
     // ends of its travel printed either side of the scale line (Lowrey Symphonizer panel).
-    // Mini: a short upright fader with a black cap, its name under it (the synthesizer's strip, after the
-    // fader band of the owner's Lowrey photo, 2026-12-22).
+    // Mini: an upright fader with a white vinyl cap, its name under it (the synthesizer's strip, after the
+    // owner's photos of a Buchla Music Easel, 2026-12-23).
     enum Kind { Slider, Knob, Shoe, Lever, Mini };
     Kind kind = Slider;
     std::function<float()> getValue;              // 0..1
@@ -179,7 +179,6 @@ public:
     bool lastDisabled = false;                    // as painted last
     std::function<yup::String()> title;           // Lever: the name printed above it
     std::function<yup::String (bool)> endLabel;   // Lever: the words at the low (false) and high (true) ends
-    yup::Color led { 0 };                        // Mini: the cap's LED colour (owner, 2026-12-22), by its group
     float textScale = 1.0f;                       // Lever: lettering size (the Symphonizer plate's are larger)
     bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last

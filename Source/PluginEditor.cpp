@@ -1486,9 +1486,94 @@ void Fader::paint (yup::Graphics& g)
     }
 }
 
-// The synthesizer's faders (owner's Lowrey photo, 2026-12-22): a short slot cut in the brushed metal, a
-// scale beside it, a black cap with a white index line; the name printed under it. Its travel: from
-// kMiniTop to the height less kMiniFoot.
+// The vinyl sleeve on the synthesizer's fader levers and toggle switches (owner's photos of a Buchla Music
+// Easel, 2026-12-23), white as the tabs. It stands out of the panel towards the player, so what shows
+// is its round end, at `tip`, over the body going back to where it leaves the metal, at `root`.
+static void paintVinylCap (yup::Graphics& g, yup::Point<float> root, yup::Point<float> tip, float rRoot, float rTip)
+{
+    const float pi = yup::MathConstants<float>::pi;
+    const float dir = tip.getY() >= root.getY() ? 1.0f : -1.0f;   // hangs below its root, or points up
+    yup::Path body;
+    constexpr int n = 14;
+    for (int i = 0; i <= n; ++i)
+    {
+        const float a = pi * (float) i / (float) n;
+        const auto p = yup::Point<float> (tip.getX() - rTip * std::cos (a), tip.getY() + dir * rTip * std::sin (a));
+        if (i == 0) body.moveTo (p); else body.lineTo (p);
+    }
+    for (int i = 0; i <= n; ++i)
+    {
+        const float a = pi * (float) i / (float) n;
+        body.lineTo ({ root.getX() + rRoot * std::cos (a), root.getY() - dir * rRoot * std::sin (a) });
+    }
+    body.close();
+    skin::softShadow (g, body, 1.4f, 2.2f, 1.8f, 0.7f);
+
+    const auto white = sc::ivoryNew;
+    const float x0 = tip.getX() - rTip, x1 = tip.getX() + rTip;
+    // the body: round across, lit from the upper left, in shade where it goes down into the panel
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (skin::darker (white, 0.22f), x0, 0.0f, 0.0f),
+        yup::ColorGradient::ColorStop (white, x0 + (x1 - x0) * 0.35f, 0.0f, 0.35f),
+        yup::ColorGradient::ColorStop (skin::darker (white, 0.42f), x1, 0.0f, 1.0f) }));
+    g.fillPath (body);
+    g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.38f), root.getY() - dir * rRoot,
+                                         yup::Colors::black.withAlpha (0.0f), tip.getY()));
+    g.fillPath (body);
+    // the round end, nearest the player
+    const R dome (tip.getX() - rTip, tip.getY() - rTip, 2.0f * rTip, 2.0f * rTip);
+    g.setFillColorGradient (yup::ColorGradient (yup::Colors::white, tip.getX() - rTip * 0.3f, tip.getY() - rTip * 0.35f,
+                                                skin::darker (white, 0.20f), tip.getX() + rTip * 0.95f, tip.getY() + rTip * 0.4f,
+                                                yup::ColorGradient::Radial));
+    g.fillEllipse (dome.reduced (0.25f));
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.45f));
+    g.setStrokeWidth (0.5f);
+    g.strokePath (body);
+}
+
+static constexpr float kToggleRoom = 3.0f;   // the switch's bounds beyond its names, for the lever's shadow
+
+// A toggle switch seen from the front: its hexagonal nut, the threaded collar, and the sleeved lever thrown
+// up (-1), standing towards the player (0) or down (+1).
+static void paintToggle (yup::Graphics& g, yup::Point<float> c, int thrown, float reach)
+{
+    const float pi = yup::MathConstants<float>::pi;
+    auto circle = [c] (float r) { return R (c.getX() - r, c.getY() - r, 2.0f * r, 2.0f * r); };
+    constexpr float nutR = 6.9f;
+    yup::Path nut;
+    for (int i = 0; i < 6; ++i)
+    {
+        const float a = pi * ((float) i / 3.0f + 0.08f);
+        const auto p = yup::Point<float> (c.getX() + nutR * std::cos (a), c.getY() + nutR * std::sin (a));
+        if (i == 0) nut.moveTo (p); else nut.lineTo (p);
+    }
+    nut.close();
+    skin::softShadow (g, nut, 0.8f, 1.4f, 1.4f, 0.7f);
+    g.setFillColorGradient (yup::ColorGradient (yup::Color (0xfff0eee9), c.getX() - nutR, c.getY() - nutR,
+                                                yup::Color (0xff77736c), c.getX() + nutR, c.getY() + nutR,
+                                                yup::ColorGradient::Linear));
+    g.fillPath (nut);
+    g.setStrokeColor (yup::Color (0xff24221f));
+    g.setStrokeWidth (0.5f);
+    g.strokePath (nut);
+    // the collar's thread inside the nut, then the hole the lever comes out of
+    g.setFillColorGradient (yup::ColorGradient (yup::Color (0xff8d8a84), c.getX() - 4.0f, c.getY() - 4.0f,
+                                                yup::Color (0xffeceae5), c.getX() + 4.0f, c.getY() + 4.0f,
+                                                yup::ColorGradient::Linear));
+    g.fillEllipse (circle (5.0f));
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.55f));
+    g.setStrokeWidth (0.5f);
+    g.strokeEllipse (circle (5.0f));
+    g.setFillColor (yup::Color (0xff0d0c0b));
+    g.fillEllipse (circle (3.7f));
+    // seen a little from above, a lever thrown to the middle still hangs a touch low
+    const float y = thrown < 0 ? c.getY() - reach : thrown > 0 ? c.getY() + reach : c.getY() + 1.8f;
+    paintVinylCap (g, c, { c.getX(), y }, 2.7f, 3.5f);
+}
+
+// The synthesizer's faders (owner's photos of a Buchla Music Easel, 2026-12-23; before, a Lowrey's black caps):
+// a long slot cut in the metal, the scale's lines printed at both sides of it, a white vinyl cap; the
+// name printed under it. Its travel: from kMiniTop to the height less kMiniFoot.
 static constexpr float kMiniTop = 6.0f, kMiniFoot = 17.0f;
 
 float Fader::valueAtY (float y) const
@@ -1505,43 +1590,25 @@ void Fader::paintMini (yup::Graphics& g)
     const float cx = std::floor (b.getCenterX()) + 0.5f;
     const float y0 = kMiniTop, y1 = b.getHeight() - kMiniFoot;
     const yup::Color ink = sc::silk;   // printed on the organ's dark panel metal (owner, 2026-12-22)
-    // the scale: eleven ticks at the left, the ends longer
-    g.setFillColor (ink.withAlpha (0.8f));
+    // the scale: eleven lines at both sides, every other one bold, nearly meeting the next fader's
     for (int i = 0; i <= 10; ++i)
     {
         const float ty = std::floor (y1 - (y1 - y0) * (float) i / 10.0f) + 0.5f;
-        const float len = i % 5 == 0 ? 5.0f : 3.0f;
-        g.fillRect (R (cx - 6.5f - len, ty - 0.4f, len, 0.8f));
+        const bool bold = i % 2 == 0;
+        g.setFillColor (ink.withAlpha (bold ? 0.75f : 0.38f));
+        const float h = bold ? 0.9f : 0.6f;
+        g.fillRect (R (b.getX() + 1.5f, ty - h * 0.5f, cx - 5.0f - b.getX() - 1.5f, h));
+        g.fillRect (R (cx + 5.0f, ty - h * 0.5f, b.getRight() - 1.5f - cx - 5.0f, h));
     }
     // the slot
-    const R slot (cx - 1.8f, y0 - 3.0f, 3.6f, y1 - y0 + 6.0f);
-    g.setFillColor (yup::Colors::white.withAlpha (0.14f));
-    g.fillRoundedRect (skin::moved (slot, 0.0f, 0.8f), 1.8f);
+    const R slot (cx - 2.4f, y0 - 4.0f, 4.8f, y1 - y0 + 8.0f);
+    g.setFillColor (yup::Colors::white.withAlpha (0.16f));
+    g.fillRoundedRect (skin::moved (slot, 0.0f, 0.8f), 2.4f);
     g.setFillColor (yup::Color (0xff050505));
-    g.fillRoundedRect (slot, 1.8f);
+    g.fillRoundedRect (slot, 2.4f);
     // the cap
     const float py = y1 - (y1 - y0) * lastDrawn;
-    const R cap (cx - 7.0f, py - 5.5f, 14.0f, 11.0f);
-    yup::Path capPath;
-    capPath.addRoundedRectangle (cap, 1.6f);
-    skin::softShadow (g, capPath, 0.6f, 1.8f, 1.6f, 0.6f);
-    // a black cap with an LED bar across it in its group's colour (owner, 2026-12-22): it glows
-    // brighter up the travel, dim at the bottom
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff3a3936), cap.getY(), yup::Color (0xff0c0c0b), cap.getBottom()));
-    g.fillPath (capPath);
-    g.setFillColor (yup::Colors::white.withAlpha (0.22f));
-    g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, 1.0f));
-    {
-        const auto c = led.getAlpha() > 0 ? led : yup::Color (0xffeeeae0);
-        const float on = 0.35f + 0.65f * lastDrawn;
-        const R bar (cap.getX() + 2.0f, py - 1.3f, cap.getWidth() - 4.0f, 2.6f);
-        g.setFillColorGradient (yup::ColorGradient (c.withAlpha (0.55f * on), bar.getCenterX(), bar.getCenterY(),
-                                                    c.withAlpha (0.0f), bar.getCenterX() + cap.getWidth() * 0.75f, bar.getCenterY(),
-                                                    yup::ColorGradient::Radial));
-        g.fillRect (bar.enlarged (cap.getWidth() * 0.3f, 4.0f));
-        g.setFillColor (skin::mix (skin::mix (c, yup::Colors::black, 0.6f * (1.0f - on)), yup::Colors::white, 0.25f * on));
-        g.fillRoundedRect (bar, 1.0f);
-    }
+    paintVinylCap (g, { cx, py - 2.0f }, { cx, py + 1.6f }, 3.4f, 4.3f);
     // the name
     g.setFillColor (ink);
     skin::text (g, lastTitle, skin::sans (6.8f * textScale), R (b.getX() - 6.0f, b.getBottom() - 11.0f, b.getWidth() + 12.0f, 10.0f),
@@ -1960,13 +2027,6 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             auto& f = synthFaders[i];
             const auto& d = kSynthFaders[i];
             f.kind = Fader::Mini;
-            {
-                // the caps' LEDs in the organ's tab colours: amber footage, green filter, red gain, blue modulation
-                static constexpr int group[] = { 0,0,0,0,0, 1,1,1,1, 2,2,2,2, 3,3,3,3, 4,4,4, 5,5, 3,6 };
-                static const yup::Color c[7] = { yup::Color (0xfff2a531), yup::Color (0xff3fd26a), yup::Color (0xff9be07a),
-                                                 yup::Color (0xffe8323a), yup::Color (0xff4a8cff), yup::Color (0xffb06cff), yup::Color (0xff4a8cff) };
-                f.led = c[group[std::min (i, (int) (sizeof (group) / sizeof (group[0])) - 1)]];
-            }
             f.title = [&d] { return yup::String (d.label); };
             auto* prm = proc.param (d.id);
             const char* id = d.id;
@@ -2128,6 +2188,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             const bool on = proc.getPlain (kParamChoirIds[0]) >= 0.5f || proc.getPlain (kParamChoirIds[1]) >= 0.5f
                          || proc.getPlain (kParamChoirIds[2]) >= 0.5f;
             const auto b = choirVowels.getLocalBounds().to<float>();
+            g.setFillColor (sc::silk);
             skin::text (g, "VOWEL", skin::sans (8.0f), b.withHeight (10.0f), yup::Justification::center, 0.3f, 0.85f);
             const float w = b.getWidth() / 6.0f, y = b.getY() + 14.0f, h = b.getHeight() - 16.0f;
             for (int i = 0; i < 6; ++i)
@@ -3346,7 +3407,7 @@ void LowreyAudioProcessorEditor::layout()
             // owner (2026-12-22): on the organ's own dark metal, as a continuation of the panel, no frame of its own
             const float top = brassPlate.getY() + plateH;
             synthBand = R (brassPlate.getX(), top + 2.0f, brassPlate.getWidth(), kSynthRowH - 4.0f);
-            const float pad = 14.0f, G = 16.0f, sw = 52.0f;
+            const float pad = 14.0f, G = 16.0f, sw = 57.0f;
             static constexpr int groupFaders[7] = { 5, 4, 4, 4, 3, 2, 2 };   // the last is the Ensemble's lamp, not a fader
             static constexpr bool groupSwitch[7] = { true, true, false, false, false, false, true };
             const float lampsW = 3.0f * 30.0f;
@@ -3377,14 +3438,14 @@ void LowreyAudioProcessorEditor::layout()
                         for (int i = 0; i < 3; ++i) synthWaveLamps[i].setBounds ({ x + 6.0f + 30.0f * (float) i, travelMid - 12.0f, 24.0f, 24.0f });
                         x += lampsW + 6.0f - sw;
                     }
-                    else if (gi == 1) synthFilterSw.setBounds ({ x + 6.0f, travelMid - 18.0f, sw - 6.0f, 36.0f });
+                    else if (gi == 1) synthFilterSw.setBounds (R (x + 6.0f, travelMid - 18.0f, sw - 6.0f, 36.0f).enlarged (0.0f, kToggleRoom));
                     else
                     {
                         // Poly/Solo and Organ/Cancel in one column, the manual (three places) in the next
-                        synthModeSw.setBounds ({ x + 6.0f, travelMid - 27.0f, sw - 6.0f, 24.0f });
-                        synthCancelSw.setBounds ({ x + 6.0f, travelMid + 3.0f, sw - 6.0f, 24.0f });
+                        synthModeSw.setBounds (R (x + 6.0f, travelMid - 27.0f, sw - 6.0f, 24.0f).enlarged (0.0f, kToggleRoom));
+                        synthCancelSw.setBounds (R (x + 6.0f, travelMid + 3.0f, sw - 6.0f, 24.0f).enlarged (0.0f, kToggleRoom));
                         x += sw;
-                        synthManualSw.setBounds ({ x + 6.0f, travelMid - 18.0f, sw - 6.0f, 36.0f });
+                        synthManualSw.setBounds (R (x + 6.0f, travelMid - 18.0f, sw - 6.0f, 36.0f).enlarged (0.0f, kToggleRoom));
                     }
                     x += sw;
                 }
@@ -3577,23 +3638,17 @@ void ModelSwitch::paint (yup::Graphics& g)
     g.setFillColor (ink);
     if (vertical)
     {
-        // an upright slide at the left, its names stacked at its right, the chosen one in full ink
-        const float rowH = b.getHeight() / (float) count;
-        const R slot (b.getX(), b.getY() + 1.0f, 9.0f, b.getHeight() - 2.0f);
-        g.setFillColor (yup::Color (0xff141312));
-        g.fillRoundedRect (slot, 2.0f);
-        g.setFillColor (yup::Colors::white.withAlpha (0.18f));
-        g.fillRect (R (slot.getRight() - 0.8f, slot.getY() + 1.0f, 0.8f, slot.getHeight() - 2.0f));
-        const float kh = (slot.getHeight() - 2.0f) / (float) count;
-        const R knob (slot.getX() + 1.0f, slot.getY() + 1.0f + kh * (float) m, slot.getWidth() - 2.0f, kh);
-        g.setFillColorGradient (skin::vgrad (yup::Color (0xfff4f3ef), knob.getY(), yup::Color (0xff8d8b86), knob.getBottom()));
-        g.fillRoundedRect (knob, 1.5f);
-        g.setFillColor (yup::Colors::black.withAlpha (0.35f));
-        g.fillRect (R (knob.getX() + 1.5f, knob.getCenterY() - 0.4f, knob.getWidth() - 3.0f, 0.8f));
-        g.setFillColor (sc::silk);   // on the dark panel metal, under the plate
+        // a toggle switch at the left, its names stacked at its right, the chosen one in full ink
+        const auto rows = b.reduced (0.0f, kToggleRoom);
+        const float rowH = rows.getHeight() / (float) count;
+        const int thrown = count == 2 ? (m == 0 ? -1 : 1) : m - 1;
+        paintToggle (g, { b.getX() + 7.5f, b.getCenterY() }, thrown, rows.getHeight() * 0.5f - 4.0f);
         for (int i = 0; i < count; ++i)
-            skin::text (g, names[i], f, R (slot.getRight() + 4.0f, b.getY() + rowH * (float) i, b.getWidth() - 13.0f, rowH),
-                        yup::Justification::centerLeft, 0.1f, m == i ? 1.0f : 0.35f);
+        {
+            g.setFillColor (sc::silk.withAlpha (m == i ? 1.0f : 0.45f));   // on the dark panel metal, under the plate
+            skin::text (g, names[i], f, R (b.getX() + 18.0f, rows.getY() + rowH * (float) i, b.getWidth() - 18.0f, rowH),
+                        yup::Justification::centerLeft, 0.1f, 1.0f);
+        }
         return;
     }
     if (count == 3)
@@ -3605,7 +3660,8 @@ void ModelSwitch::paint (yup::Graphics& g)
         for (int i = 0; i < 3; ++i)
         {
             const float w = skin::textWidth (names[i], f, 0.1f) + 8.0f;
-            skin::text (g, names[i], f, R (x, b.getY(), w, b.getHeight()), yup::Justification::centerLeft, 0.1f, m == i ? 1.0f : 0.35f);
+            g.setFillColor (ink.withAlpha (m == i ? 1.0f : 0.5f));
+            skin::text (g, names[i], f, R (x, b.getY(), w, b.getHeight()), yup::Justification::centerLeft, 0.1f, 1.0f);
             nameX[i] = x; nameX[i + 1] = x + w;
             x += w + 4.0f;
         }
@@ -3615,8 +3671,10 @@ void ModelSwitch::paint (yup::Graphics& g)
     const float sw = 26.0f;
     const float lw = (b.getWidth() - sw - 8.0f) * 0.5f;
     const R slot (b.getX() + lw + 4.0f, b.getCenterY() - sh * 0.5f, sw, sh);
-    skin::text (g, names[0], f, R (b.getX(), b.getY(), lw, b.getHeight()), yup::Justification::centerRight, 0.1f, m == 0 ? 1.0f : 0.35f);
-    skin::text (g, names[1], f, R (slot.getRight() + 4.0f, b.getY(), lw, b.getHeight()), yup::Justification::centerLeft, 0.1f, m == 1 ? 1.0f : 0.35f);
+    g.setFillColor (ink.withAlpha (m == 0 ? 1.0f : 0.5f));
+    skin::text (g, names[0], f, R (b.getX(), b.getY(), lw, b.getHeight()), yup::Justification::centerRight, 0.1f, 1.0f);
+    g.setFillColor (ink.withAlpha (m == 1 ? 1.0f : 0.5f));
+    skin::text (g, names[1], f, R (slot.getRight() + 4.0f, b.getY(), lw, b.getHeight()), yup::Justification::centerLeft, 0.1f, 1.0f);
     drawSlot (slot, 2);
 }
 
@@ -3628,7 +3686,7 @@ void ModelSwitch::mouseDown (const yup::MouseEvent& e)
     const int now = get ? get() : 0;
     int to = now;
     if (vertical)
-        to = yup::jlimit (0, count - 1, (int) (e.getPosition().getY() / yup::jmax (1.0f, (float) getHeight() / (float) count)));
+        to = yup::jlimit (0, count - 1, (int) ((e.getPosition().getY() - kToggleRoom) / yup::jmax (1.0f, ((float) getHeight() - 2.0f * kToggleRoom) / (float) count)));
     else if (count == 3)
     {
         // a click on a name picks it, a click on the slide steps to the next position
