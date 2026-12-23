@@ -5,7 +5,6 @@
 #include "dsp/LowreyEngine.h"
 #include "leslie/LeslieEngine.h"
 #include "UiNoteQueue.h"
-#include <complex>
 #include <atomic>
 #include <random>
 #include <thread>
@@ -1213,38 +1212,6 @@ int main (int argc, char** argv)
             std::printf ("info: Tone Color on MIDI %d: Quint pitch %.5f, octave above %.5f\n", midi, a1, a2);
             if (midi == 81) CHECK (a1 > a2, "Tone Color on A5: the Quint's pitch, no coil");
             else            CHECK (a2 > 1.5 * a1, "Tone Color on MIDI %d: the coil gives the octave above the Quint (2 2/3')", midi);
-        }
-
-        // ... and below A#5 through the resonant tone filter packs, at any sample rate: the octave above the
-        // Quint (the tab's 2 2/3') comes through, about 10 dB more than the 2-pole low-pass let by.
-        {
-            using Pk = TonePack;
-            auto dB = [] (const Pk& t, double x) { const std::complex<double> s (0, x); std::complex<double> h = t.gain / (s * s + t.lpA1 * s + t.lpA0);
-                for (const auto& c : t.sec) h *= (c[0] * s * s + c[1] * s + c[2]) / (s * s + c[3] * s + c[4]); return 20 * std::log10 (std::abs (h)); };
-            for (int i = 0; i < kToneColorPacks; ++i)
-            {
-                double peak = -200, at = 0;
-                for (double x = 0.1; x < 10; x *= 1.01) if (dB (kToneColorPack[i], x) > peak) { peak = dB (kToneColorPack[i], x); at = x; }
-                CHECK (at > 0.9 && at < 1.1, "Tone Color pack %d Hz peaks on its printed figure (x%.2f)", (int) kFluteGroups[F223].g[i].fc, at);
-                for (const auto& c : kToneColorPack[i].sec) CHECK (c[3] > 0 && c[4] > 0, "Tone Color pack %d Hz is stable", (int) kFluteGroups[F223].g[i].fc);
-            }
-            for (double rate : { 44100.0, 48000.0, 96000.0 })
-            {
-                double ratio[2];
-                for (int withTab = 0; withTab < 2; ++withTab)
-                {
-                    auto e = std::make_unique<Engine>(); e->prepare (rate); Settings s;
-                    s.voice[kVoiceQuint] = 1.0f; s.voice[kVoiceToneColor] = (float) withTab; e->setSettings (s);
-                    e->noteOn (Engine::kUpper, 78 - kBaseMidi);
-                    std::vector<float> x ((size_t) rate); e->render (x.data(), (int) x.size());
-                    auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / rate, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
-                                                for (size_t n = x.size() / 2; n < x.size(); ++n) { const double s0 = x[n] + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
-                    const double f1 = 440.0 * std::pow (2.0, (78 + 7 - 69) / 12.0);
-                    ratio[withTab] = 20 * std::log10 (amp (2 * f1) / amp (f1));
-                }
-                std::printf ("info: Tone Color on F#5 at %.0f Hz: octave above the Quint %.1f dB, Quint alone %.1f dB\n", rate, ratio[1], ratio[0]);
-                CHECK (ratio[1] > -14.0 && ratio[1] < -8.0, "Tone Color on F#5 at %.0f Hz: the 2 2/3' comes through", rate);
-            }
         }
 
         // String 8' = 8' + 4' collectors: the second harmonic is there (a lone square has none)

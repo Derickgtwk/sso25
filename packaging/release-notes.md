@@ -38,8 +38,7 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
   doubler coils at the top of the keyboard as the 2' does. Solo 5 1/3'-2 2/3' raises it too.
 - **Tone Color** now uses the doubler coils at the top, as the Festival's drawing 5A wires it: from A#5
   up it sounds a true 2 2/3', an octave above the Quint, instead of doubling the Quint's own pitch.
-  Below A#5 it goes through a model of the organ's own resonant tone filters, so its 2 2/3' comes through
-  about 10 dB stronger, closer to recordings of a Lowrey Heritage. The other flutes are unchanged.
+  Below A#5 nothing changes.
 
 ## New: Kinura 8'
 

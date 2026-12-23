@@ -32,8 +32,8 @@ open with the new one.
 - **Keys and tabs only do keying and filtering**. Nothing is allocated per note or per tab, so
   polyphony is unlimited: the 61 keys of both manuals with every tab on cost the same.
 - **Footages**: key k plays tone `k + offset` of the bank (16' = -12, 4' = +12, 2' = +24,
-  5 1/3' = +7). Tone Color (the 5 1/3'-2 2/3' tab) has the same pitch as the Quint, +7, and
-  resonant 2 2/3' filters (the P-5789 packs, see `kToneColorPack`); from A#5 up it goes through the doubler coils and sounds an octave higher. **8' never folds back** (C2..C7 fits in the bank).
+  5 1/3' = +7). Tone Color (the 5 1/3'-2 2/3' tab) has the same pitch as the Quint, +7, and the 2 2/3'
+  flute filters; from A#5 up it goes through the doubler coils and sounds an octave higher. **8' never folds back** (C2..C7 fits in the bank).
 - **No voice has a waveform of its own**: every component takes the raw tone (the divider's square
   or the V1's pulse at the top). The timbre of each tab comes only from the footages it takes and the
   filters they go through.
@@ -90,8 +90,7 @@ open with the new one.
   which wins if both are on.
 - **Flutes by key group** (`Source/dsp/FluteGroups.h`): each footage has its collector groups
   (16': 5 groups; 8'/4'/2': 7; 5 1/3' and 2 2/3': 9, the 9th only on the 2 2/3'), and each group
-  feeds a fixed 2-pole RC low-pass, with no resonance (the exception is Tone Color up to A5: a model of the
-  organ's P-5789 filter pack, a twin-T around a triode that peaks near its printed figure). In the organ the flute groups go into the same
+  feeds a fixed 2-pole RC low-pass, with no resonance. In the organ the flute groups go into the same
   triode filters as the other voices (Dwg. 5), so flute and reed stay in phase and add up. Each
   group's gain keeps the volume it had with the earlier 4-pole filters. The cutoffs come from the
   212..4800 Hz ladder: the 4' is one ladder octave above the 8', the 2' one above the 4' and the
@@ -99,7 +98,7 @@ open with the new one.
   design). The editable "Flute Groups" table generates that file.
 - **Quality control chassis** (one per manual): the flute filters above, the 8 triode filters
   (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, non-resonant RC) and the "string doubler"
-  amplifier. Only the DBLR coils and Tone Color's packs are tuned.
+  amplifier. Only the DBLR coils are tuned.
   Each tab only defines routing gains into this network (`Source/dsp/Voicing.h`).
 - **Solo tabs** have no sound of their own: each one raises the tab family of its group by 8 dB
   (Swell 16', 8', 4', 2', mutations; Great 8', 4'). **Tone Color** only sounds with Quint 5 1/3' on.
