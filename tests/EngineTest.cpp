@@ -183,9 +183,18 @@ int main (int argc, char** argv)
         for (int k = 0; k < kNumKeys; ++k)
         {
             const auto q = mapFootage (k, F513), t = mapFootage (k, F223);
-            if (q.tone != t.tone || q.octShift != t.octShift || q.coil != t.coil) sameAsQuint = false;
+            if (q.tone != t.tone || q.octShift != t.octShift || q.coil != NoCoil) sameAsQuint = false;
         }
-        CHECK (sameAsQuint, "Tone Color (5 1/3'-2 2/3' tab) plays the same tones as the Quint on every key");
+        CHECK (sameAsQuint, "Tone Color (5 1/3'-2 2/3' tab) is keyed from the Quint's tones on every key; the Quint never uses the coils");
+        // Dwg. 5A: its tab sends the top collectors to the doubler coils
+        bool toneColorCoils = true;
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            const int midi = k + kBaseMidi;
+            const Coil want = midi < 82 ? NoCoil : (midi >= 88 && midi <= 93) ? Coil4800 : Coil3400;
+            if (mapFootage (k, F223).coil != want) toneColorCoils = false;
+        }
+        CHECK (toneColorCoils, "Tone Color: no coil up to A5; A#5..D#6 on 3400, E6..A6 on 4800, A#6..C7 (repeat) on 3400");
 
         // Nazard 2 2/3' (true pitch, GAK25H, 2026-12-18): +19 while the bank lasts (to A5), then the coils like the 2'
         const int A5 = 81 - kBaseMidi, Bb5 = 82 - kBaseMidi, Eb6 = 87 - kBaseMidi, E6 = 88 - kBaseMidi, A6 = 93 - kBaseMidi, Bb6 = 94 - kBaseMidi, C7 = 96 - kBaseMidi;
@@ -1111,6 +1120,19 @@ int main (int argc, char** argv)
                                         for (float v : t2) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
             std::printf ("info: Nazard on A#5: F6 %.4f, F7 %.4f\n", amp (1396.9), amp (2793.8));
             CHECK (amp (2793.8) > 2.0 * amp (1396.9), "Nazard on A#5: the 3400 coil gives F7 (true pitch), not F6");
+        }
+
+        // Tone Color from A#5 up: through the coils (Dwg. 5A). Its own part = with Quint minus Quint alone.
+        for (int midi = 81; midi <= 96; ++midi)
+        {
+            const auto both2 = renderTabs ({ kVoiceQuint, kVoiceToneColor }, midi - kBaseMidi, 0.6, 0.6), q2 = renderTabs ({ kVoiceQuint }, midi - kBaseMidi, 0.6, 0.6);
+            auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+                                        for (size_t i = 4800; i < both2.size(); ++i) { const double s0 = both2[i] - q2[i] + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2) / (double) (both2.size() - 4800); };
+            const int sounding = midi >= 94 ? midi - 12 : midi;
+            const double f1 = 440.0 * std::pow (2.0, (sounding + 7 - 69) / 12.0), a1 = amp (f1), a2 = amp (2.0 * f1);
+            std::printf ("info: Tone Color on MIDI %d: Quint pitch %.5f, octave above %.5f\n", midi, a1, a2);
+            if (midi == 81) CHECK (a1 > a2, "Tone Color on A5: the Quint's pitch, no coil");
+            else            CHECK (a2 > 1.5 * a1, "Tone Color on MIDI %d: the coil gives the octave above the Quint (2 2/3')", midi);
         }
 
         // String 8' = 8' + 4' collectors: the second harmonic is there (a lone square has none)

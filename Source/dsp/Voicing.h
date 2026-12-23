@@ -14,8 +14,8 @@
 // Owner rules (2026-12-01):
 //  - Solo tabs have no tone of their own: each one raises its family of tabs by 8 dB
 //    (kVoiceFamily / kFamilySolo below).
-//  - Tone Color only sounds while Quint 5 1/3' is on. It is the same pitch as the Quint and
-//    differs only in its filters (2026-12-02).
+//  - Tone Color only sounds while Quint 5 1/3' is on. It is keyed from the Quint's
+//    tones and differs in its filters (2026-12-02) and, from A#5 up, in the doubler coils (2026-12-22).
 //  - Nazard 2 2/3' (an addition, 2026-12-18, not on the Festival) is the true 2 2/3' pitch, an
 //    octave and a fifth above 8', on its own tab: see FNazard below.
 //  - No voice has a waveform of its own: every component carries the raw tone (divider square,
@@ -34,8 +34,9 @@ enum Footage { F16 = 0, F8, F4, F2, F513, F223, FNazard, kNumFootages };
 
 // Semitone offset of each footage from the 8' pitch of the key.
 // F223 is the Tone Color collector. The tab reads 5 1/3'-2 2/3' (the Festival's lettering): it is
-// tuned like the Quint (+7) and goes through the 2 2/3' flute filters, so the two differ only in
-// their filters (owner, 2026-12-02).
+// tuned like the Quint (+7) and goes through the 2 2/3' flute filters (owner, 2026-12-02). From A#5 up
+// the drawings send it through the doubler coils, an octave higher: a true 2 2/3' (Dwg. 5A, owner
+// 2026-12-22; see mapFootage in LowreyEngine.h).
 // FNazard is the true 2 2/3' (+19), taken from the Lowrey GAK25H, whose Tibia 2 2/3' has its own 61
 // keyswitches (service manual Dwg. 2). It is not on the Festival: added 2026-12-18 (owner). It has the
 // Tone Color's flute groups (owner: that table is the right one for it); where the generator runs

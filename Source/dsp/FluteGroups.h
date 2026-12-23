@@ -27,11 +27,11 @@
 // share their frequencies). Owner rule (2026-12-01): a group of 4' sits one step-pair of the
 // ladder (about an octave) above the same group of 8' (212 -> 425, 300 -> 600 ...), 2' one more
 // above 4', capped at 4800; the same doubling goes from 5 1/3' to 2 2/3'. (Tone Color, the
-// "2 2/3'" collector, plays the same pitch as the Quint: only these filters differ.) By design the top
-// group goes back to 3400 on 2' (group 7) and on 2 2/3' (group 9). The mutations repeat at the
-// top but never use the coils.
-// Keys that the doubler coils play (4' and 2' above E7) go through these groups too: the coil
-// output is a tone like any other.
+// "2 2/3'" collector, is keyed from the Quint's tones: these filters and, in its groups 7-9, the
+// doubler coils set it apart.) By design the top group goes back to 3400 on 2' (group 7) and on
+// 2 2/3' (group 9). The Quint repeats at the top and never uses the coils.
+// Keys that the doubler coils play (4' and 2' above E7, Tone Color from A#5) go through these groups
+// too: the coil output is a tone like any other.
 //
 // This file can be regenerated from the "Flute Groups" table artifact (Copy C++ button).
 

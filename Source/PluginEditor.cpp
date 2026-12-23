@@ -3073,7 +3073,7 @@ void LowreyAudioProcessorEditor::buildTabs()
             if (id.startsWith ("sw_solo") || id.startsWith ("gr_solo"))
                 t->hint = "Solo: no tone of its own. Raises the other tabs of its group by 8 dB.";
             else if (id == "sw_tonecolor")
-                t->hint = "Tone Color 5 1/3'-2 2/3': the Quint's pitch through the 2 2/3' filters. Sounds only while Quint 5 1/3' is on.";
+                t->hint = "Tone Color 5 1/3'-2 2/3': the Quint's pitch through the 2 2/3' filters; from A#5 up, an octave higher through the doubler coils. Sounds only while Quint 5 1/3' is on.";
             else if (id == kParamNazard)
                 t->hint = "Nazard 2 2/3' (as on the Lowrey GAK25H, not on the Festival): the true 2 2/3', an octave and a fifth "
                           "above 8'. Sounds on its own; the top keys fold back through the doubler coils like the 2'.";

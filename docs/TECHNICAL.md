@@ -33,7 +33,7 @@ open with the new one.
   polyphony is unlimited: the 61 keys of both manuals with every tab on cost the same.
 - **Footages**: key k plays tone `k + offset` of the bank (16' = -12, 4' = +12, 2' = +24,
   5 1/3' = +7). Tone Color (the 5 1/3'-2 2/3' tab) has the same pitch as the Quint, +7, and the 2 2/3'
-  flute filters. **8' never folds back** (C2..C7 fits in the bank).
+  flute filters; from A#5 up it goes through the doubler coils and sounds an octave higher. **8' never folds back** (C2..C7 fits in the bank).
 - **No voice has a waveform of its own**: every component takes the raw tone (the divider's square
   or the V1's pulse at the top). The timbre of each tab comes only from the footages it takes and the
   filters they go through.
@@ -44,7 +44,9 @@ open with the new one.
     and F6..C7 repeats F5..C6 (two repeats from F), all on the 3400. This follows the manual (Lowrey
     names F4/F5..C6). What comes out of the coil is a tone like any other: it goes through the flute
     group and the tab's filters, with no separate path.
-  - Mutations above E7: repeat an octave down.
+  - Mutations above E7: the top keys (A#6..C7) repeat an octave down.
+  - Tone Color from A#5 up: the V1 masters through the doubler coils, a true 2 2/3' (drawing 5A).
+    A#5..D#6 on the 3400, E6..A6 on the 4800, A#6..C7 repeat A#5..C6 on the 3400.
 - **Two keying systems**, as in the organ:
   - direct contacts: Swell 16', 5 1/3', 2 2/3' and Great 8', 4';
   - neon and capacitor "firing": Swell 8'-4'-2'. This is what gives Sustain (Med./Long), slow
@@ -279,8 +281,9 @@ open with the new one.
 - "Vib S-H" on the effect tabs was read as vibrato Slow + Heavy. When the panel's sustain and an
   effect's sustain are on together, the longer one wins.
 - The bank now has 65 tones, like the real generator, so the foldback lands on F.
-- Foldback of the mutations (5 1/3', 2 2/3') in the treble is a simple repeat; the manual shows no
-  DBLR on them.
+- The Quint's foldback in the treble is a simple repeat (A#6..C7 play A#5..C6), as in the manual's
+  notes. For the same three keys on Tone Color the manual disagrees with itself: the chart (drawing 1)
+  prints 3400, while drawings 3 and 5A leave them on the collector of the 4800 coil. The chart is used.
 - AOC follows drawing 4 of the manual (Automatic Orchestra) and the text of the DSO/DSL manual: the
   Great keys C1..C4 form the chord; each held Swell key between C3 and C6 gets the chord notes that
   lie 3 to 11 semitones below it (points F2..A5), through the 8'-4'-2' system. The same note and the

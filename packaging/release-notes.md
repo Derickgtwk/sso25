@@ -26,6 +26,9 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
   the pitch of the Tibia 2 2/3' of the Lowrey GAK25H (the Festival's Quint and Tone Color sound a fifth
   above 8'). It plays on its own, has the Tone Color's flute filters, and folds back through the
   doubler coils at the top of the keyboard as the 2' does. Solo 5 1/3'-2 2/3' raises it too.
+- **Tone Color** now uses the doubler coils at the top, as the Festival's drawing 5A wires it: from A#5
+  up it sounds a true 2 2/3', an octave above the Quint, instead of doubling the Quint's own pitch.
+  Below A#5 nothing changes.
 
 ## New: Kinura 8'
 

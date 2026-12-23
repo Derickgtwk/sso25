@@ -59,7 +59,14 @@ inline constexpr float  kManualCouplingCut = (float) (1.0 - (1.0 / (2.0 * 3.1415
 //    2' F4..A#4 uses 3400, B4..E5 uses 4800, and F5..C6 repeats F4..C5 all on 3400. (Lowrey key names;
 //    the plugin calls these keys F6..C7, F5..A#5, B5..E6.) So 4' starts at F and 2' repeats
 //    twice starting from F.
-//  - Above E7 on the mutations: the top octave repeats, one octave down.
+//  - Above E7 on the mutations: the top keys (A#6..C7) repeat, one octave down.
+//  - Tone Color (F223, 2026-12-22) shares the Quint's contacts and collectors, so it is keyed from the
+//    Quint's tones; but its tab sends the top collectors to the doubler coils, not to a filter (service
+//    manual Dwg. 5A, Quint 5 1/3'-2 2/3' table and tab wiring: 500 pF to "3400 DBLR" and "4800 DBLR").
+//    Those keys take their tone from the V1 masters: A#5..D#6 (F6..A#6) through the 3400 coil, E6..A6
+//    (B6..E7) through the 4800, so there Tone Color sounds an octave above the Quint, a true 2 2/3'.
+//    A#6..C7 repeat A#5..C6 on the 3400, as the chart (Dwg. 1) and the owner's group 9 have it; Dwg. 3
+//    and 5A leave them on the last collector instead, which goes to the 4800.
 //  - Above E7 on the Nazard 2 2/3' (true pitch, from the Lowrey GAK25H, 2026-12-18): like the 2'. The
 //    GAK's Tibia 2 2/3' (service manual Dwg. 2 + Dwg. 5) sends the keys past its generator to the
 //    2400 and 3400 doublers, and its last group goes back to the lower doubler an octave down. Here
@@ -81,7 +88,11 @@ inline ToneMap mapFootage (int key, Footage f) noexcept
     int w = key + kFootageOffset[f];
     int shift = 0;
     while (w < 0) { w += 12; ++shift; }
-    if (w < kNumTones) return { w, NoCoil, shift };
+    if (w < kNumTones)
+    {
+        if (f == F223 && w >= kFirstMasterTone) return { w, w - kFirstMasterTone < 6 ? Coil3400 : Coil4800, shift };
+        return { w, NoCoil, shift };
+    }
 
     if (f == F4 || f == F2 || f == FNazard)
     {
@@ -94,7 +105,7 @@ inline ToneMap mapFootage (int key, Footage f) noexcept
         return { s, coil, -(m - 1) };
     }
     while (w >= kNumTones) { w -= 12; --shift; }
-    return { w, NoCoil, shift };
+    return { w, f == F223 ? Coil3400 : NoCoil, shift };
 }
 
 struct Settings
