@@ -154,6 +154,7 @@ int main()
     {
         const double c1[12] = { 15, 10, 10, 8.2, 8.2, 22, 22, 18, 18, 15, 15, 15 };            // nF, C to B
         const double c2[12] = { 2.2, 2.2, 1.8, 1.8, 1.8, 3.3, 3.3, 3.3, 2.7, 2.7, 2.7, 2.2 };
+        const double added[12] = { 5.6, 2.7, 3.3, 2.2, 2.2, 8.2, 8.2, 5.6, 6.8, 4.7, 4.7, 5.6 };  // in parallel with C2 for the whole tone
         for (int depth = 0; depth < 2; ++depth)
         {
             Settings s = base(); s.glideWhole = depth == 1;
@@ -164,16 +165,19 @@ int main()
             double drop[12], mean = 0.0;
             for (int fam = 0; fam < 12; ++fam) mean += (drop[fam] = -pitchCents (e, fam)) / 12.0;
             CHECK (std::fabs (mean - literal) < 0.01, "%s: the masters drop by %.0f cents on average (%.3f)", depth == 1 ? "Whole" : "Half", literal, mean);
-            // the spread is one that 10 % parts can give, moved from the capacitors' own depth (74 cents) to the literal one
-            double outside = 0.0, fifth = 0.0;
+            // the capacitors' own depth, moved to the literal one. Half: a spread that 10 % parts can give. Whole: the
+            // one that the added capacitors give at their printed values
+            const double part = depth == 1 ? 0.0 : 0.1, room = depth == 1 ? 0.2 : 3.0;
+            auto cents = [&] (int fam, double e1, double e2) { return 600.0 * std::log2 (1.0 + 0.506 * (c2[fam] + depth * added[fam]) * e2 / (c1[fam] * e1)); };
+            double own = 0.0, outside = 0.0, fifth = 0.0;
+            for (int fam = 0; fam < 12; ++fam) own += cents (fam, 1.0, 1.0) / 12.0;
             for (int fam = 0; fam < 12; ++fam)
             {
-                auto cents = [&] (double e1, double e2) { return 600.0 * std::log2 (1.0 + 0.506 * c2[fam] * e2 / (c1[fam] * e1)); };
-                const double own = drop[fam] - literal + 74.3;
-                outside = std::max ({ outside, cents (1.1, 0.9) - own, own - cents (0.9, 1.1) });
+                const double moved = drop[fam] - literal + own;
+                outside = std::max ({ outside, cents (fam, 1.0 + part, 1.0 - part) - moved, moved - cents (fam, 1.0 - part, 1.0 + part) });
                 fifth = std::max (fifth, std::fabs (drop[(fam + 7) % 12] - drop[fam]));
             }
-            CHECK (outside < 3.0, "%s: every master is where 10 %% capacitors can put it (%.2f cents outside)", depth == 1 ? "Whole" : "Half", outside);
+            CHECK (outside < room, "%s: every master is where the capacitors can put it (%.2f cents outside)", depth == 1 ? "Whole" : "Half", outside);
             CHECK (fifth < 15.0, "%s: the Quint's fifth stays near its note while the glide is held (worst %.1f cents)", depth == 1 ? "Whole" : "Half", fifth);
             e.setGlideSwitch (false);
             for (int i = 0; i < 10; ++i) e.render (out.data(), 24000);

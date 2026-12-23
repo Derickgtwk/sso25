@@ -118,10 +118,15 @@ open with the new one.
   capacitor charging (0.35 s), even with the switch held. Glide always starts smoothly, with no
   step: the pitch follows the line with an extra 12 ms lag (by ear, owner's request). Without
   vibrato it is 90% of the way down in about 32 ms. The depth is a semitone on Half and a whole
-  tone on Whole (`kGlideDepth`), and each master lands up to 14 cents off it (`kGlideSpread`): one
-  organ that capacitors C1 and C2 of 10 % can give, picked by ear for its size and so that a note and its
-  fifth (the Quint, the Tone Color) stay together. By the printed values alone Half would be 62 to 91
-  cents, as on a recorded Lincolnwood.
+  tone on Whole (`kGlideDepth`), and each master lands a little off it (`kGlideSpread`). The capacitors
+  that set which notes go further are printed in the corner of drawing 2B (C1 and C2); the tap of the
+  coil, which sets how far they all go, is not. By the printed values alone, with the tap fitted to a
+  recorded Lincolnwood, Half would be 62 to 91 cents; the manual's text says "approximately a semi tone".
+  - Half, up to 14 cents off: one organ that capacitors of 10 % can give, picked by ear for its size and
+    so that a note and its fifth (the Quint, the Tone Color) stay together.
+  - Whole, up to 8 cents off: the parts of Garth Hudson's mod were never published. The hypothesis is one
+    more capacitor in parallel with each C2, of the standard value that comes nearest to a whole tone on
+    that note (.0022 to .0082 µF).
 - Output: volume tabs, Brilliance, expression pedal with the bass boost, soft saturation of the tube
   amplifier. There is no CLEAN any more (owner, 2026-12-09): in Internal and External the signal
   leaves the Power amp for a speaker, so the tubes are always in the sound; the clean signal is the

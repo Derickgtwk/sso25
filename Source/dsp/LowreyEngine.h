@@ -246,8 +246,8 @@ public:
         //          fades while the switch is held: 10 MFD x (10K + 1K + 23.5K) = 0.35 s.
         //  soft start: the pitch follows the line through one more 12 ms lag, so a glide never starts
         //          with a step. Set by ear (owner, 2026-12-04): with the vibrato off the line alone
-        //          drops in a few ms, and each oscillator's diode node (270K and C2, whose value is
-        //          not printed) is the only other lag in the drawing.
+        //          drops in a few ms, and each oscillator's diode node (270K and C2, .0018 to .0033 uF)
+        //          only adds 0.5 to 0.9 ms.
         cGlideDown[1] = tauCoef (0.074, sr);  cGlideUp[1] = tauCoef (0.25, sr);
         cGlideDown[0] = tauCoef (0.0035, sr); cGlideUp[0] = tauCoef (0.012, sr);
         cGlideAuto    = (float) std::exp (-1.0 / (0.345 * sr));
@@ -544,7 +544,7 @@ public:
                 lastPitchMul = std::pow (2.0, cents / 1200.0);
                 for (int fam = 0; fam < 12; ++fam)
                     masterMul[fam] = glideSoft == 0.0f ? lastPitchMul
-                                   : lastPitchMul * std::exp2 (-glideSoft * kGlideSpread[fam] / 1200.0);
+                                   : lastPitchMul * std::exp2 (-glideSoft * kGlideSpread[settings.glideWhole ? 1 : 0][fam] / 1200.0);
             }
             gen.tick (masterMul, toneNeed);
 
@@ -899,18 +899,26 @@ public:
     // literal depth, with slight variations around it).
     // Which notes go further comes from the parts: the glide switch makes the diode of each master's 6KM8 put its C2
     // into the tank, next to C1 (Dwg. 2A), so the drop goes with C2 / C1, and both come in a few standard values
-    // (table on the Heritage DSO's Drawing 2; the Festival's drawing has the same circuit without values):
+    // (table in the corner of Dwg. 2B; the scan smears some digits, the Heritage DSO's Drawing 2 has the same table):
     //   C1, uF:  F F# .022 | G G# .018 | A A# B C .015 | C# D .01 | D# E .0082
     //   C2, uF:  F F# G .0033 | G# A A# .0027 | B C C# .0022 | D D# E .0018
-    // By those alone the drop would be 600 log2 (1 + 0.506 C2 / C1): 62 to 91 cents, 74 on average, as on a
-    // recorded Lincolnwood (Jerry Allen). Parts were good to 10 %, so no two organs were alike: this is one that
-    // such parts can give, moved to the literal depth. It is not a typical one (those spread about 40 cents, the
-    // owner found that too much and 12 too little): it spreads 27, and was picked because each master stays within
-    // 14 cents of the one a fifth above. The Quint and the Tone Color take their fifth from that other master, so
-    // with a big difference there one key alone sounds out of tune while the glide is held. The table adds up to zero.
+    // By those alone the drop would be 600 log2 (1 + 0.506 C2 / C1): 62 to 91 cents, 74 on average. The 0.506 is
+    // fitted to a recorded Lincolnwood (Jerry Allen); it hangs on the tap of coil L1, which is not printed.
+    // Half: parts were good to 10 %, so no two organs were alike, and this is one that such parts can give, moved to
+    // the literal depth. It is not a typical one (those spread about 40 cents, the owner found that too much and 12
+    // too little): it spreads 27, and was picked because each master stays within 14 cents of the one a fifth above.
+    // The Quint and the Tone Color take their fifth from that other master, so with a big difference there one key
+    // alone sounds out of tune while the glide is held.
+    // Whole: nobody published the parts of Garth Hudson's mod, so this is a hypothesis: one more standard capacitor in
+    // parallel with each C2, the one that comes nearest to a whole tone on that note,
+    //   uF:  F F# .0082 | G .0056 | G# .0068 | A A# .0047 | B C .0056 | C# .0027 | D .0033 | D# E .0022
+    // which puts the twelve notes within 14 cents of each other (three times every C2 would put them 75 apart, and a
+    // C major chord nearly turned minor while the glide was held). Both tables add up to zero.
     static constexpr double kGlideDepth[2] = { 100.0, 200.0 };
-    static constexpr double kGlideSpread[12] = { -13.7, 3.0, 9.4, 12.7, 5.7, -14.2, 0.6, -3.5, -0.3, 8.6, 0.0, -8.3 };
-    static constexpr double glideDepth (bool whole, int fam) noexcept { return kGlideDepth[whole ? 1 : 0] + kGlideSpread[fam]; }
+    static constexpr double kGlideSpread[2][12] = {
+        { -13.7,  3.0, 9.4, 12.7,  5.7, -14.2, 0.6, -3.5, -0.3,  8.6,  0.0, -8.3 },
+        {   4.9, -5.5, 1.6, -6.3, -6.3,   5.9, 5.9, -4.0,  7.7, -4.4, -4.4,  4.9 } };
+    static constexpr double glideDepth (bool whole, int fam) noexcept { return kGlideDepth[whole ? 1 : 0] + kGlideSpread[whole ? 1 : 0][fam]; }
     float vibOscAmp() const { return oscAmp; }              // V67B (vibrato and Swell Trem) running: 1
 
 private:

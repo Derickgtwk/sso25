@@ -220,8 +220,8 @@ stereo features". Until now everything went through one. A new **STEREO** group 
 - **A Glide Depth rocker** in the GLIDE group: Half is the stock Lowrey glide;
   Whole is the mod Garth Hudson of The Band had on his Lowreys, which bends a whole tone down. The
   timing stays the same. Saved with presets.
-- **Each note now glides by a slightly different amount**, up to 14 cents around the semitone or the whole tone,
-  as the 10 % capacitors of the organ's oscillators make it. Chords spread slightly while the glide is held and
+- **Each note now glides by a slightly different amount**, up to 14 cents around the semitone and up to 8 around
+  the whole tone, as the capacitors of the organ's oscillators make it. Chords spread slightly while the glide is held and
   come back in tune.
 
 ## New: keyboard split on the display
