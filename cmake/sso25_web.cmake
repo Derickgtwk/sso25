@@ -85,5 +85,16 @@ sso25_web_replace ("      pollMidiState();\n      pollAudioState();\n" "      //
 sso25_web_replace ("            if (typeof navigator === 'undefined' || !navigator.gpu) {\n"
     "            // SSO-25: WebGL2 on touch screens; ?gpu=webgl or ?gpu=webgpu picks one\n            var sso25Gpu = new URLSearchParams(location.search).get('gpu');\n            if ((sso25Gpu === 'webgl' || (sso25Touch && sso25Gpu !== 'webgpu')) && document.createElement('canvas').getContext('webgl2')) {\n              startWithoutWebGPU('not used here');\n              return;\n            }\n\n            if (typeof navigator === 'undefined' || !navigator.gpu) {\n")
 sso25_web_replace ("          function () { runtimeReady = true; }" "          function () { runtimeReady = true; sso25AfterStart(); }")
+# A browser that can't run the organ says so in plain words, with browsers that can, instead of a technical line
+# or a page that loads forever: Tor, Mullvad Browser and LibreWolf turn WebGL2 off, and Tor, Mullvad and
+# the young engines (Servo, Ladybird) can't give the page the isolation its threads need.
+sso25_web_replace ("      function haltStartup(reason) {\n"
+    "      var sso25OtherBrowser = ' Please open this page in Firefox, Chrome, Edge or Safari.';\n      function haltStartup(reason) {\n")
+sso25_web_replace ("haltStartup('This browser supports neither WebGPU nor WebGL2. Check that hardware acceleration is enabled.');"
+    "haltStartup('This browser has no WebGL2, which draws the organ. Some browsers turn it off for privacy (Tor, Mullvad, LibreWolf).' + sso25OtherBrowser);")
+sso25_web_replace ("      body.has-error #status { color: var(--danger); }\n"
+    "      body.has-error #status { box-sizing: border-box; max-width: min(620px, 100vw); padding: 0 20px; color: var(--danger); text-align: center; text-transform: none; letter-spacing: 0.02em; font-size: 14px; line-height: 1.6; }\n")
+sso25_web_replace ("      Module.setStatus('Downloading module');\n"
+    "      Module.setStatus('Downloading module');\n\n      // SSO-25: no threads for the page. Without service workers it is known at once; with them, the page\n      // is isolated after mini-coi.js reloads it, within a moment of the first visit.\n      window.setTimeout(function () {\n        if (!runtimeReady && !self.crossOriginIsolated)\n          haltStartup('This browser does not let a page run the threads that make the sound (Tor and Mullvad block them for privacy).' + sso25OtherBrowser);\n      }, typeof Atomics !== 'undefined' && 'serviceWorker' in navigator ? 10000 : 0);\n")
 set (sso25_web_shell "${CMAKE_BINARY_DIR}/sso25_web_shell.html")
 file (WRITE "${sso25_web_shell}" "${sso25_shell}")

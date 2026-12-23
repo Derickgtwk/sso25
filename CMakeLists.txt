@@ -118,6 +118,10 @@ yup_audio_plugin (
         yup::yup_gui_dialogs
         yup::yup_gui_theme
         yup::yup_audio_processors)
+if (EMSCRIPTEN)
+    target_link_options (sso25_standalone_plugin PRIVATE "SHELL:--pre-js \"${CMAKE_CURRENT_SOURCE_DIR}/cmake/sso25_web_pre.js\"")
+    set_property (TARGET sso25_standalone_plugin APPEND PROPERTY LINK_DEPENDS "${sso25_web_shell}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/sso25_web_pre.js")
+endif()
 if (APPLE AND NOT EMSCRIPTEN AND NOT IOS)
     include (cmake/sso25_au_version.cmake)
     sso25_fix_au_version ("${CMAKE_CURRENT_BINARY_DIR}/${target_name}_au_plugin.plist" "${target_version}")
