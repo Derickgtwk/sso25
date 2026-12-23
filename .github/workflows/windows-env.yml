@@ -55,6 +55,12 @@ jobs:
           Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, CurrentHorizontalResolution, CurrentVerticalResolution | Format-List
           Get-CimInstance Win32_SoundDevice | Select-Object Name | Format-List
           Get-ItemProperty 'HKCU:\Control Panel\Desktop' -Name LogPixels -ErrorAction SilentlyContinue | Select-Object LogPixels
+      # the ARM runner's desktop starts under Windows' first-use questions, which hid the app from the screenshots
+      - name: Close the first-use screen
+        shell: pwsh
+        run: |
+          Get-Process WWAHost, UserOOBEBroker, CloudExperienceHostBroker, OOBENetworkConnectionFlow, SystemSettings -ErrorAction SilentlyContinue | Tee-Object -Variable p | Stop-Process -Force -ErrorAction SilentlyContinue
+          $p | Select-Object Name, Id | Format-Table
       - name: Standalone in each environment
         shell: bash
         run: |
@@ -66,6 +72,9 @@ jobs:
           for i in 1 2 3; do t reopen$i; done
           sizes=$(grep -h "^RESULT reopen" "$out"/*.txt 2>/dev/null; true)
           echo "== saved window place"; cat "$APPDATA/derickgtwk/SSO-25/standalone.xml" 2>/dev/null | head -c 400; echo
+          # a place saved with the title bar above the screen (up to Dec 2026) must not be used again
+          sed -i -E 's/windowBounds="[^"]*"/windowBounds="63 9 918 687"/' "$APPDATA/derickgtwk/SSO-25/standalone.xml"
+          t saved-above-screen
           t warp SSO25_D3D=warp
           t d3d11_0 SSO25_D3D=warp11_0
           # a user called João Ñuñez, a folder with spaces and accents (shader cache, log, presets)
@@ -112,8 +121,8 @@ jobs:
           run clap-midi ./app/ClapHost.exe "$clap"
           run clap-zoo ./app/ClapZoo.exe "$clap" all 5
           # the public validators DAW makers and plugin makers use
-          curl -sSLf -o pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip && unzip -qo pv.zip -d pv
-          curl -sSLf -o cv.zip https://github.com/free-audio/clap-validator/releases/download/0.3.2/clap-validator-0.3.2-windows.zip && unzip -qo cv.zip -d cv
+          curl -sSLf -o pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip && 7z x -y -opv pv.zip > /dev/null
+          curl -sSLf -o cv.zip https://github.com/free-audio/clap-validator/releases/download/0.3.2/clap-validator-0.3.2-windows.zip && 7z x -y -ocv cv.zip > /dev/null
           run vst3-pluginval "$(find pv -name pluginval.exe | head -1)" --strictness-level 10 --validate-in-process --timeout-ms 600000 "$PWD/app/SSO-25.vst3"
           run clap-validator "$(find cv -name clap-validator.exe | head -1)" validate "$clap"
           grep -hE "^(PASS|FAIL)" "$out"/*-zoo.txt | sort | uniq -c | sort -rn | head -80

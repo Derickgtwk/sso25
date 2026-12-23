@@ -319,6 +319,11 @@ projects and MIDI Program Change still pick the same sounds):
 
 ## Fixes
 
+- **Windows, Standalone app: the title bar stays on the screen.** On small screens (1366 x 768, or 1920 x 1080 at 150%)
+  the window opened with its title bar above the top of the screen, where the mouse could not move or close it. It now
+  fits the screen, and a window saved out of reach opens in the middle again.
+- **Web version: the whole organ on a laptop.** In a browser window shorter than the organ, the on-screen keyboard was
+  cut off at the bottom. The organ now takes the full window there.
 - **A project opens with the synthesizer and the strings it was saved with.** When a project also held one of the old brass,
   Wow Wow or string controls (an automation lane from an earlier version still moving it, for one), opening it
   set the synthesizer or the strings again as if the project came from that version.

@@ -300,12 +300,13 @@ jobs:
             # the plugin window in a window laid out as a DAW lays it out, the DAW window moved, its plugin
             # area moved and floated (0.8.2 report: panel drawn far from the corner; clicks landing off
             # by how far the DAW window moved), without and with a window manager, and at 200%
+            # (a screen large enough for the window and its moves: on a smaller one the test skips itself, which fails here)
             echo "== CLAP window in a DAW window that moves"
             sudo apt-get install -y openbox > /dev/null
             clapzoo=$(find build -path build/_deps -prune -o -name ClapZoo -type f -print | head -1)
-            xvfb-run -a -s "-screen 0 3840x2400x24" "$clapzoo" "$clapmod" gui-daw-window 1 | grep -E '^(PASS|FAIL)|FAIL in|skipped'
-            xvfb-run -a -s "-screen 0 3840x2400x24" sh -c 'openbox & sleep 1; "$0" "$1" gui-daw-window 1' "$clapzoo" "$clapmod" | grep -E '^(PASS|FAIL)|FAIL in|skipped'
-            ZOO_GUI_SCALE=2 SDL_VIDEO_X11_SCALING_FACTOR=2 xvfb-run -a -s "-screen 0 3840x2400x24" "$clapzoo" "$clapmod" gui-daw-window 1 | grep -E '^(PASS|FAIL)|FAIL in|skipped'
+            xvfb-run -a -s "-screen 0 4600x3000x24" "$clapzoo" "$clapmod" gui-daw-window 1 | tee dawwin.txt | grep -E '^(PASS|FAIL)|FAIL in|skipped'; if grep -q skipped dawwin.txt; then exit 1; fi
+            xvfb-run -a -s "-screen 0 4600x3000x24" sh -c 'openbox & sleep 1; "$0" "$1" gui-daw-window 1' "$clapzoo" "$clapmod" | tee dawwin.txt | grep -E '^(PASS|FAIL)|FAIL in|skipped'; if grep -q skipped dawwin.txt; then exit 1; fi
+            ZOO_GUI_SCALE=2 SDL_VIDEO_X11_SCALING_FACTOR=2 xvfb-run -a -s "-screen 0 4600x3000x24" "$clapzoo" "$clapmod" gui-daw-window 1 | tee dawwin.txt | grep -E '^(PASS|FAIL)|FAIL in|skipped'; if grep -q skipped dawwin.txt; then exit 1; fi
             echo "== Standalone used, resized, two copies, closed"
             sudo apt-get install -y xdotool > /dev/null
             gcc -O1 -o sendclose tests/sendclose.c -lX11
