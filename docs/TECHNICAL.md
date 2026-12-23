@@ -100,8 +100,11 @@ open with the new one.
   (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, non-resonant RC) and the "string doubler"
   amplifier. Only the DBLR coils are tuned.
   Each tab only defines routing gains into this network (`Source/dsp/Voicing.h`).
-- **Solo tabs** have no sound of their own: each one raises the tab family of its group by 8 dB
-  (Swell 16', 8', 4', 2', mutations; Great 8', 4'). **Tone Color** only sounds with Quint 5 1/3' on.
+- **Solo tabs** have no sound of their own: each one raises the tab family of its group: Swell
+  16' +8.5 dB, 8' +5, 4' +9, 2' +4, mutations +8.5; Great 8' +4 (over Accomp Med.), 4' +8. The gains come from
+  solving the tab networks of drawings 5 to 5C with the generator's series resistors (drawing 2A), on the flutes.
+  The mutations' network gives +15 to +19, not backed by any recording, so they take the 16' value. Until
+  Dec. 23, 2026 every Solo was +8 dB, from one video. **Tone Color** only sounds with Quint 5 1/3' on.
 - **Special Effects**: each effect tab switches on its routing and also the circuit printed on the
   tab (Accordion: slow attack; Harpsichord: medium sustain; Vibra-Harp and Guitar: slow, heavy
   vibrato with long sustain; Music Box and Chimes: long sustain). Accordion and Harpsichord have the
@@ -312,8 +315,8 @@ open with the new one.
   On the Lincolnwood / Festival (Dwg. 5B) it loads each 8' group of the lower manual to ground, with 47K up
   (SOFT) or 150K down (MED.); Solo 8' takes the load off, so with it down Accomp does nothing. It has no row in
   the voice chart. The Heritage (Dwg. 5C), DSA (Dwg. 5) and T2 (Dwg. 4B) print SOFT / FULL; the GAK25H has two
-  tabs, Med and Full; the T1 has none. Med. is the level the voices always had here; Soft is 4 dB below, an
-  estimate: the resistors allow up to 5.9 dB, and the source impedance is not printed. Until Dec. 23, 2026 it
+  tabs, Med and Full; the T1 has none. Med. is the level the voices always had here; Soft is 4 dB below:
+  with the generator's 1M per key (drawing 2A) the network gives 3.5 to 4.9 dB on the flutes. Until Dec. 23, 2026 it
   was a voice made by ear, with Off / Soft / Med.: that parameter (`gr_accomp8`) stays, off the panel, so older
   projects and presets sound as they did, until the tab is clicked.
 - Pedal Soft/Med./Full is a three-position selector.

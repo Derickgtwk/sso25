@@ -3103,7 +3103,7 @@ void LowreyAudioProcessorEditor::buildTabs()
             }
 
             if (id.startsWith ("sw_solo") || id.startsWith ("gr_solo"))
-                t->hint = "Solo: no tone of its own. Raises the other tabs of its group by 8 dB.";
+                t->hint = "Solo: no tone of its own. Raises the other tabs of its group, by 4 to 9 dB depending on the tab.";
             else if (id == "sw_tonecolor")
                 t->hint = "Tone Color 5 1/3'-2 2/3': the Quint's pitch through the 2 2/3' filters; from A#5 up, an octave higher through the doubler coils. Sounds only while Quint 5 1/3' is on.";
             else if (id == kParamNazard)

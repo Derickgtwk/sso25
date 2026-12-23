@@ -1151,7 +1151,14 @@ int main (int argc, char** argv)
         const double strSolo = rmsOf (renderTabs ({ 6, 4 }, A4, 0.5, 0.5), 0.1, 0.5);
         std::printf ("info: Solo 8' alone %.5f, String 8' %.4f, String 8' + Solo 8' %.4f (%.1f dB)\n", soloAlone, str, strSolo, 20 * std::log10 (strSolo / str));
         CHECK (soloAlone < 1.0e-4, "Solo 8' alone makes no sound");
-        CHECK (std::fabs (20 * std::log10 (strSolo / str) - 8.0) < 1.0, "Solo 8' raises String 8' by 8 dB");
+        CHECK (std::fabs (20 * std::log10 (strSolo / str) - 5.0) < 0.5, "Solo 8' raises String 8' by 5 dB");
+        const struct { int solo, voice; double db; const char* name; } solos[] = {
+            { 0, 1, 8.5, "16'" }, { 4, 5, 5.0, "8'" }, { 11, 12, 9.0, "4'" }, { 14, 15, 4.0, "2'" }, { 16, 17, 8.5, "5 1/3'-2 2/3'" } };
+        for (const auto& t : solos)
+        {
+            const double up = rmsOf (renderTabs ({ t.voice, t.solo }, A4, 0.5, 0.5), 0.1, 0.5) / rmsOf (renderTabs ({ t.voice }, A4, 0.5, 0.5), 0.1, 0.5);
+            CHECK (std::fabs (20 * std::log10 (up) - t.db) < 0.3, "Swell Solo %s: %+.2f dB (network: %+.1f)", t.name, 20 * std::log10 (up), t.db);
+        }
         const double greatSolo = rmsOf (renderTabs ({ 6, kVoiceGreatBase }, A4, 0.5, 0.5), 0.1, 0.5);
         CHECK (std::fabs (greatSolo - str) < 0.02 * str, "Great Solo 8' does not touch the Swell");
         // Accomp 8' (2026-12-23): the level of the Great's 8' voices, no sound of its own; Solo 8' overrides it
@@ -1191,7 +1198,7 @@ int main (int argc, char** argv)
             CHECK (std::fabs (1200 * std::log2 (fz / want)) < 3.0, "Nazard on A4 sounds E6, an octave and a fifth up");
             CHECK (nzR > 1.0e-3, "Nazard sounds without Quint");
             const double nzSolo = rmsOf (renderTabs ({ kVoiceNazard, kFamilySolo[FamSwMut] }, A4, 0.5, 0.5), 0.1, 0.5);
-            CHECK (std::fabs (20 * std::log10 (nzSolo / rmsOf (nz, 0.1, 0.5)) - 8.0) < 1.0, "Solo 5 1/3'-2 2/3' raises the Nazard by 8 dB");
+            CHECK (std::fabs (20 * std::log10 (nzSolo / rmsOf (nz, 0.1, 0.5)) - 8.5) < 0.5, "Solo 5 1/3'-2 2/3' raises the Nazard by 8.5 dB");
             // a folded key: A#5 through the 3400 coil sounds F7, not F6
             const auto top = renderTabs ({ kVoiceNazard }, 82 - kBaseMidi, 0.6, 0.6);
             std::vector<float> t2 (top.begin() + 4800, top.end());

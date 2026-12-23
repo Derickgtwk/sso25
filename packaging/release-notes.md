@@ -319,6 +319,10 @@ projects and MIDI Program Change still pick the same sounds):
 
 ## Sound
 
+- **Each Solo tab has its own gain**, solved from the organ's drawings (the mutations' is a choice) instead of +8 dB
+  for all: Swell 16' +8.5,
+  8' +5, 4' +9, 2' +4, mutations +8.5; Great 8' +4, 4' +8. Sounds that use Solo 8' or Solo 2' are 3 to 4 dB softer
+  on those tabs.
 - **Accomp 8' works as on the organ**: it is not a voice but the level of the Great's 8' voices, up **Soft**,
   down **Med.**, and Solo 8' is the loudest, over both. It used to add a sound of its own that the organ does not
   have. Older projects and presets sound as they did: the old voice stays in them until you click the tab. Ten

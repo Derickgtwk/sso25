@@ -12,8 +12,8 @@
 // matrix. Turning on more tabs never costs more notes.
 //
 // Owner rules (2026-12-01):
-//  - Solo tabs have no tone of their own: each one raises its family of tabs by 8 dB
-//    (kVoiceFamily / kFamilySolo below).
+//  - Solo tabs have no tone of their own: each one raises its family of tabs
+//    (kVoiceFamily / kFamilySolo / kSoloBoost below).
 //  - Tone Color only sounds while Quint 5 1/3' is on. It is keyed from the Quint's
 //    tones and differs in its filters (2026-12-02) and, from A#5 up, in the doubler coils (2026-12-22).
 //  - Nazard 2 2/3' (an addition, 2026-12-18, not on the Festival) is the true 2 2/3' pitch, an
@@ -106,9 +106,21 @@ inline constexpr int kVoiceChimes     = kVoiceEffectBase + 5;
 inline constexpr int kVoiceQuint      = 17;
 inline constexpr int kVoiceToneColor  = 18;
 
-// Solo families: a Solo tab raises every tab of its family by kSoloBoost (8 dB).
+// Solo families: a Solo tab raises every tab of its family by its kSoloBoost. The gains come from solving the
+// Lincolnwood / Festival tab networks (Dwg. 5, 5A, 5B, 5C) with the generator's series resistors (Dwg. 2A), on the
+// flutes: Swell 16' +8.6, 8' +5.0..5.5, 4' +8.4..9.4, 2' +3.5..4.6, Great 8' +2.8..4.3 over Accomp Med., 4' +7.2..7.9.
+// The mutations' network gives +15..19, which no recording backs: they take the 16' value, the other Solo that
+// lifts a 56K load. Until Dec. 23, 2026 every Solo was +8 dB, measured by the owner on one video.
 enum Family { NoFamily = -1, FamSw16 = 0, FamSw8, FamSw4, FamSw2, FamSwMut, FamGr8, FamGr4, kNumFamilies };
-inline constexpr float kSoloBoost = 2.5118864f; // +8 dB
+inline constexpr float kSoloBoost[kNumFamilies] = {
+    2.6607251f,  // Swell 16'       +8.5 dB
+    1.7782794f,  // Swell 8'        +5 dB
+    2.8183829f,  // Swell 4'        +9 dB
+    1.5848932f,  // Swell 2'        +4 dB
+    2.6607251f,  // Swell mutations +8.5 dB
+    1.5848932f,  // Great 8'        +4 dB over Accomp Med.
+    2.5118864f   // Great 4'        +8 dB
+};
 inline constexpr int kFamilySolo[kNumFamilies] = { 0, 4, 11, 14, 16, 25, 35 };
 inline constexpr Family kVoiceFamily[kNumVoices] = {
     NoFamily, FamSw16, FamSw16, FamSw16,                                   // Solo 16', Flute, Trombone, Cello
@@ -138,23 +150,23 @@ inline constexpr EffectKeying kEffectKeying[kNumEffectVoices] = {
 
 inline constexpr VoiceDef kVoices[kNumVoices] = {
     // ------------------------------------------------ Swell
-    /* Solo 16'      */ { Upper, 0, {} },                                                                 // +8 dB on the 16' family (owner)
+    /* Solo 16'      */ { Upper, 0, {} },                                                                 // +8.5 dB on the 16' family
     /* Flute 16'     */ { Upper, 1, { { F16, Flute, .17f } } },
     /* Trombone 16'  */ { Upper, 2, { { F16, Form600, .093f }, { F16, Form850, .062f } } },   // chart: 16' coll (600 + 850)
     /* Cello 16'     */ { Upper, 1, { { F16, StrAmp, .086f } } },                                    // chart: 16' coll (str. amp)
-    /* Solo 8'       */ { Upper, 0, {} },                                                                 // +8 dB on the 8' family (owner)
+    /* Solo 8'       */ { Upper, 0, {} },                                                                 // +5 dB on the 8' family
     /* Flute 8'      */ { Upper, 1, { { F8, Flute, .17f } } },                                     // chart: groups 1..7
     /* String 8'     */ { Upper, 2, { { F8, StrAmp, .06f }, { F4, StrAmp, .06f } } },   // 8' + 4' collectors in the string amp (owner)
     /* Clarinet 8'   */ { Upper, 1, { { F8, StrAmp, .09f } } },                                    // chart: 8' coll (str. amp)
     /* Trumpet 8'    */ { Upper, 3, { { F8, Form1200, .098f }, { F4, Form1200, .035f }, { F4, Form1700, .028f } } }, // chart: 8' (1200), 4' (1200 + 1700)
     /* Saxophone 8'  */ { Upper, 3, { { F8, StrAmp, .032f }, { F8, Form600, .076f }, { F4, Form600, .032f } } },       // chart: 8' (str. amp, 600), 4' (600)
     /* Oboe 8'       */ { Upper, 3, { { F8, Form1700, .092f }, { F4, Form1700, .036f }, { F4, Form2400, .028f } } },  // chart: 8' (1700), 4' (1700, 2400)
-    /* Solo 4'       */ { Upper, 0, {} },                                                                 // +8 dB on the 4' family (owner)
+    /* Solo 4'       */ { Upper, 0, {} },                                                                 // +9 dB on the 4' family
     /* Flute 4'      */ { Upper, 1, { { F4, Flute, .14f } } },
     /* String 4'     */ { Upper, 1, { { F4, StrAmp, .062f } } },
-    /* Solo 2'       */ { Upper, 0, {} },                                                                 // +8 dB on the 2' family (owner)
+    /* Solo 2'       */ { Upper, 0, {} },                                                                 // +4 dB on the 2' family
     /* Piccolo 2'    */ { Upper, 1, { { F2, Flute, .11f } } },
-    /* Solo 5 1/3'-2 2/3' */ { Upper, 0, {} },                                                            // +8 dB on the mutations (owner)
+    /* Solo 5 1/3'-2 2/3' */ { Upper, 0, {} },                                                            // +8.5 dB on the mutations
     /* Quint 5 1/3'  */ { Upper, 1, { { F513, Flute, .1f } } },
     /* Tone Color 5 1/3'-2 2/3' */ { Upper, 1, { { F223, Flute, .09f } } },                             // flute groups (owner's table); only with Quint on
 
@@ -167,7 +179,7 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     /* Chimes        */ { Upper, 2, { { F8, Flute, .12f }, { F4, Flute, .05f } } },                                 // plus the chime keying (see Engine)
 
     // ------------------------------------------------ Great
-    /* Solo 8'       */ { Lower, 0, {} },                                                                 // +8 dB on the Great 8' family (owner)
+    /* Solo 8'       */ { Lower, 0, {} },                                                                 // +4 dB on the Great 8' family
     /* Melodia 8'    */ { Lower, 1, { { F8, Flute, .16f } } },   // chart: 8' groups 1..7 (flute)
     /* Diapason 8'   */ { Lower, 4, { { F8, Flute, .09f, Grps (1, 3), 3 }, { F8, Flute, .09f, Grps (4, 7) }, { F8, StrAmp, .038f }, { F4, StrAmp, .038f } } }, // chart: 8' grps 1-3 tied on the 425 filter, 4-7 as flute; 8' & 4' voicing collectors to str. amp
     /* Viola 8'      */ { Lower, 2, { { F8, StrAmp, .06f }, { F4, StrAmp, .06f } } },                     // chart: 8' & 4' coll (str. amp), like String 8' (owner)
@@ -177,7 +189,7 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     /* French Horn 8'*/ { Lower, 4, { { F8, Flute, .066f, Grps (1, 3), 3 }, { F8, Flute, .066f, Grps (4, 7) }, { F8, Form425, .029f }, { F4, Form425, .029f } } }, // chart: flute part as Diapason; 8' & 4' voicing collectors to 425
     /* English Horn  */ { Lower, 2, { { F8, Form1700, .084f }, { F4, Form1700, .042f } } },                // chart: 4' & 8' colls (1700 grid)
     /* Vox Humana 8' */ { Lower, 2, { { F8, VoxCoupling, .084f }, { F4, VoxCoupling, .042f } } },          // chart: 4' & 8' colls (1700 grid), as English Horn; coupling from the Heritage (see Chassis)
-    /* Solo 4'       */ { Lower, 0, {} },                                                                 // +8 dB on the Great 4' family (owner)
+    /* Solo 4'       */ { Lower, 0, {} },                                                                 // +8 dB on the Great 4' family
     /* Flute 4'      */ { Lower, 1, { { F4, Flute, .12f } } },   // chart: 4' groups 1..7 (flute)
     /* String 4'     */ { Lower, 1, { { F4, StrAmp, .056f } } },   // chart: 4' coll (str. amp)
     /* Accomp 8'     */ { Lower, 2, { { F8, Form425, .06f }, { F8, Flute, .08f } } },
