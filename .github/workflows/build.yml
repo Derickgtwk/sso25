@@ -319,10 +319,10 @@ jobs:
             echo "== Standalone used, resized, two copies, closed"
             sudo apt-get install -y xdotool > /dev/null
             gcc -O1 -o sendclose tests/sendclose.c -l:libX11.so.6   # libX11.so was removed above
-            xvfb-run -a tests/standalone_stress.sh "$SSO25_DEST/Standalone/SSO-25" ./sendclose
+            xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" tests/standalone_stress.sh "$SSO25_DEST/Standalone/SSO-25" ./sendclose
             echo "== Standalone MIDI controllers: every one at first, the choice kept, plugged in and out"
             gcc -O1 -shared -fPIC -o fake_alsa_seq.so tests/fake_alsa_seq.c -lpthread
-            xvfb-run -a tests/standalone_midi.sh "$SSO25_DEST/Standalone/SSO-25" "$PWD/fake_alsa_seq.so" ./sendclose
+            xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" tests/standalone_midi.sh "$SSO25_DEST/Standalone/SSO-25" "$PWD/fake_alsa_seq.so" ./sendclose
           fi
           if [[ "${{ matrix.name }}" == windows ]]; then
             echo "== editor"; "$host" "$mod" editor 12
