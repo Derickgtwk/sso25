@@ -3,15 +3,7 @@
 // opened behind the plugin window: YUP gave the panel no folder when the suggested file did not exist
 // yet, so macOS opened it where the host last saved, and the panel stayed at the normal window level.
 
-static File sso25_existingDirFor (const File& f)
-{
-    if (f.isDirectory())
-        return f;
-    if (f != File() && f.getParentDirectory().isDirectory())
-        return f.getParentDirectory();
-    const auto docs = File::getSpecialLocation (File::userDocumentsDirectory);
-    return docs.isDirectory() ? docs : File::getSpecialLocation (File::userHomeDirectory);
-}
+#include "sso25_file_chooser_dir.inl"
 
 static void sso25_startPanelAt (NSSavePanel* panel, const File& f, bool withName)
 {

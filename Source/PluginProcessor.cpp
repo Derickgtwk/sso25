@@ -301,6 +301,9 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     : yup::AudioProcessor (YupPlugin_Name, makeBusLayout())
 {
     addParameters();
+    for (auto& p : paramList) paramRole.push_back (inPreset (p->getID()));
+    learnedMoved = std::vector<std::atomic<bool>> (paramList.size());
+    learnGestureUntil.assign (paramList.size(), 0.0);
 
     auto P = [this] (const char* id)
     {
@@ -326,33 +329,22 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.repeatSync = P (kParamRepeatSync);        ap.repeatNote = P (kParamRepeatNote);
     ap.harp = P (kParamHarp);                    ap.harpSpeed = P (kParamHarpSpeed);
     ap.glideWhole = P (kParamGlideWhole);         ap.splitNote = P (kParamSplitNote);
-    for (int i = 0; i < 4; ++i) ap.brassVoices[i] = P (kParamBrassVoiceIds[i]);
-    ap.chorus = P (kParamChorus);          ap.chorusSpeed = P (kParamChorusSpeed);           ap.brassCancel = P (kParamBrassCancel);
-    ap.brassSpeed = P (kParamBrassSpeed);   ap.brassDepth = P (kParamBrassDepth);   ap.brassVolume = P (kParamBrassVolume);
-    for (int i = 0; i < 3; ++i) ap.strVoices[i] = P (kParamStringVoiceIds[i]);
+    ap.chorus = P (kParamChorus);          ap.chorusSpeed = P (kParamChorusSpeed);
     ap.strChorus = P (kParamStringChorus);   ap.strCancel = P (kParamStringCancel);   ap.strSustain = P (kParamStringSustain);
     ap.strAnim = P (kParamStringAnim);       ap.strVolume = P (kParamStringVolume);   ap.strBalance = P (kParamStringBalance);
     ap.strBass = P (kParamStringBass);       ap.strTreble = P (kParamStringTreble);
-    ap.wowOn = P (kParamWowOn);   ap.wowFull = P (kParamWowFull);   ap.wowHigh = P (kParamWowHigh);
-    ap.wowAttack = P (kParamWowAttack);   ap.wowDecay = P (kParamWowDecay);
     ap.stereo[0] = P (kParamStereoSwell); ap.stereo[1] = P (kParamStereoGreat);
     ap.stereo[2] = P (kParamStereoTibia); ap.stereo[3] = P (kParamStereoReed);
     ap.pan[0] = P (kParamPanSwell); ap.pan[1] = P (kParamPanGreat);
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
     ap.ensemble = P (kParamEnsemble);
-    ap.symphModel = P (kParamSymphModel);   ap.stringsModel = P (kParamStringsModel);   ap.orchPreset = P (kParamOrchPreset);
-    ap.orchOctave = P (kParamOrchOctave);   ap.orchToLower = P (kParamOrchToLower);
+    ap.stringsModel = P (kParamStringsModel);
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
     ap.symphOn = P (kParamSymphOn);
     for (int i = 0; i < 3; ++i) ap.choir[i] = P (kParamChoirIds[i]);
     ap.choirVolume = P (kParamChoirVolume);
     ap.strLow = P (kParamStringLow);   ap.strHigh = P (kParamStringHigh);   ap.strTouchVib = P (kParamStringTouchVib);
     ap.strManual = P (kParamStringManual);   ap.strReverb = P (kParamStringReverb);
-    ap.d575Orch = P (kParamD575Orch);   ap.d575Repeat = P (kParamD575Repeat);   ap.d575OrchChorus = P (kParamD575OrchChorus);
-    ap.d575Sustain = P (kParamD575Sustain);   ap.d575Vibrato = P (kParamD575Vibrato);   ap.d575Solo = P (kParamD575Solo);
-    ap.d575SoloTuning = P (kParamD575SoloTuning);   ap.d575SoloTremDepth = P (kParamD575SoloTremDepth);
-    ap.d575SoloTremSpeed = P (kParamD575SoloTremSpeed);   ap.d575SoloVolume = P (kParamD575SoloVolume);
-    ap.d575DoubleBass = P (kParamD575DoubleBass);
     for (int i = 0; i < kNumSynthFaders; ++i) ap.synthF[i] = P (kSynthFaders[i].id);
     ap.synthWave = P (kParamSynthWave);   ap.synthFilter = P (kParamSynthFilter);
     ap.synthMode = P (kParamSynthMode);   ap.synthManual = P (kParamSynthManual);   ap.synthCancel = P (kParamSynthCancel);
@@ -370,7 +362,6 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     current.values.erase (kParamMidiLayout);   // Init leaves the keyboard layout as it is
     current.values.erase (kParamSplitNote);
     refreshPresetList();
-    jassert (getNumParams() <= kMaxLearnParams);
     startTimerHz (30);
 
     const char* format = "(no wrapper)";
@@ -388,9 +379,8 @@ LowreyAudioProcessor::~LowreyAudioProcessor()
 {
     stopTimer();
     cancelPendingUpdate();
-    for (int i = 0; i < kMaxLearnParams; ++i)
-        if (learnGestureUntil[(size_t) i] != 0.0)
-            if (auto* p = paramAt (i)) p->endChangeGesture();
+    for (size_t i = 0; i < paramList.size(); ++i)
+        if (learnGestureUntil[i] != 0.0) paramList[i]->endChangeGesture();
 }
 
 void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
@@ -570,8 +560,8 @@ bool LowreyAudioProcessor::applyLearned (int key, int value, bool isCc, bool not
 
     if (stepped) norm = (float) yup::roundToInt (norm * (float) (steps - 1)) / (float) (steps - 1);
     p->setNormalizedValue (norm);
-    if (const int i = map & 0xffff; i < kMaxLearnParams)
-        learnedMoved[(size_t) (i >> 5)].fetch_or (1u << (i & 31)); // the message thread tells the host
+    learnedMoved[(size_t) (map & 0xffff)].store (true, std::memory_order_relaxed);
+    anyLearnedMoved.store (true, std::memory_order_release);   // the message thread tells the host
     return true;
 }
 
@@ -585,23 +575,20 @@ void LowreyAudioProcessor::timerCallback()
     if (--settingsPoll <= 0) { settingsPoll = 60; lowrey::UserSettings::poll(); }
 
     const double now = yup::Time::getMillisecondCounterHiRes();
-    for (int w = 0; w < kMaxLearnParams / 32; ++w)
-        for (yup::uint32 bits = learnedMoved[(size_t) w].exchange (0); bits != 0; bits &= bits - 1)
+    if (anyLearnedMoved.exchange (false, std::memory_order_acquire))
+        for (size_t i = 0; i < paramList.size(); ++i)
+            if (learnedMoved[i].exchange (false, std::memory_order_relaxed))
+            {
+                auto& p = paramList[i];
+                if (learnGestureUntil[i] == 0.0) p->beginChangeGesture();
+                learnGestureUntil[i] = now + 300.0;
+                p->setValueNotifyingHost (p->getValue());
+            }
+    for (size_t i = 0; i < paramList.size(); ++i)
+        if (learnGestureUntil[i] != 0.0 && now >= learnGestureUntil[i])
         {
-            int b = 0;
-            while (((bits >> b) & 1u) == 0) ++b;
-            const int i = w * 32 + b;
-            auto* p = paramAt (i);
-            if (p == nullptr) continue;
-            if (learnGestureUntil[(size_t) i] == 0.0) p->beginChangeGesture();
-            learnGestureUntil[(size_t) i] = now + 300.0;
-            p->setValueNotifyingHost (p->getValue());
-        }
-    for (int i = 0; i < kMaxLearnParams; ++i)
-        if (learnGestureUntil[(size_t) i] != 0.0 && now >= learnGestureUntil[(size_t) i])
-        {
-            learnGestureUntil[(size_t) i] = 0.0;
-            if (auto* p = paramAt (i)) p->endChangeGesture();
+            learnGestureUntil[i] = 0.0;
+            paramList[i]->endChangeGesture();
         }
 }
 
@@ -848,61 +835,50 @@ void LowreyAudioProcessor::processBlockBypassed (yup::AudioProcessContext<float>
 
 // ------------------------------------------------------------------------- presets
 
-const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
+// What a preset does with a parameter. Every one is kept, so a new control is in the presets from the
+// day it is declared; only the exceptions are written down.
+LowreyAudioProcessor::InPreset LowreyAudioProcessor::inPreset (const yup::String& id)
 {
-    static const yup::StringArray ids = []
-    {
-        yup::StringArray a;
-        for (auto& t : kSwellTabs)  a.add (t.id);
-        for (auto& t : kEffectTabs) a.add (t.id);
-        for (auto& t : kGreatTabs)  a.add (t.id);
-        for (auto& t : kRockerTabs) if (pedalLevelOfTab (t.id) < 0) a.add (t.id);
-        a.add (kParamPedLevel);
-        for (auto& t : kLeslieTabs) a.add (t.id);
-        a.add (kParamMarimbaRepeat); a.add (kParamRepeatSpeed); a.add (kParamRepeatSync); a.add (kParamRepeatNote);
-        a.add (kParamNazard);
-        a.add (kParamKinura);
-        a.add (kParamHarpSpeed);
-        a.add (kParamGlideWhole);
-        for (auto* id : kParamBrassVoiceIds) a.add (id);
-        for (auto* id : { kParamBrassCancel, kParamBrassSpeed, kParamBrassDepth, kParamBrassVolume, kParamChorus, kParamChorusSpeed }) a.add (id);
-        for (auto* id : kParamStringVoiceIds) a.add (id);
-        for (auto* id : { kParamStringChorus, kParamStringCancel, kParamStringSustain, kParamStringAnim, kParamStringVolume,
-                          kParamStringBalance, kParamStringBass, kParamStringTreble }) a.add (id);
-        for (auto* id : { kParamWowOn, kParamWowFull, kParamWowHigh, kParamWowAttack, kParamWowDecay }) a.add (id);
-        for (auto* id : { kParamStereoSwell, kParamStereoGreat, kParamStereoTibia, kParamStereoReed }) a.add (id);
-        for (auto* id : { kParamPanSwell, kParamPanGreat, kParamPanTibia, kParamPanReed }) a.add (id);
-        a.add (kParamEnsemble);
-        a.add (kParamEnsembleManual);
-        a.add (kParamEnsTibia); a.add (kParamEnsReed);
-        a.add (kParamPercussion); a.add (kParamPlainRepeat); a.add (kParamAccompLevel);
-        a.add (kParamSymphOn);
-        for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower, kParamStringsModel }) a.add (id);
-        for (auto* id : kParamH25StringIds) a.add (id);
-        for (auto* id : kParamChoirIds) a.add (id);
-        a.add (kParamChoirVolume);
-        for (auto* id : { kParamStringLow, kParamStringHigh, kParamStringTouchVib, kParamStringManual, kParamStringReverb }) a.add (id);
-        for (auto& f : kSynthFaders) a.add (f.id);
-        for (auto* id : { kParamSynthWave, kParamSynthFilter, kParamSynthMode, kParamSynthManual, kParamSynthCancel }) a.add (id);
-        for (auto* id : { kParamD575Orch, kParamD575Repeat, kParamD575OrchChorus, kParamD575Sustain, kParamD575Vibrato, kParamD575Solo,
-                          kParamD575SoloTuning, kParamD575SoloTremDepth, kParamD575SoloTremSpeed, kParamD575SoloVolume, kParamD575DoubleBass }) a.add (id);
-        return a;
-    }();
-    return ids;
+    // played, or the player's own room and tuning: a preset never touches them
+    for (auto* no : { kParamGlide, kParamHarp, kParamExpression, kParamMaster, kParamTune, kParamClean })
+        if (id == no) return InPreset::no;
+    // held by the presets saved since they are, left as they stand by an older one
+    for (auto* asIs : { kParamMidiLayout, kParamSplitNote, kParamDrive })
+        if (id == asIs) return InPreset::asIs;
+    return InPreset::yes;
+}
+
+// The organ's choices that are not parameters. Presets and projects hold them by name, as their numbers
+// change when a tube or speaker is added or taken out; one saved without a choice gets whenMissing.
+const std::array<LowreyAudioProcessor::Choice, 4>& LowreyAudioProcessor::choices()
+{
+    using lowrey::tube::TubeAmp;
+    using Me = LowreyAudioProcessor;
+    static const std::array<Choice, 4> all { {
+        { kPresetPreampTube, &TubeAmp::preampTubeName, [] (const yup::String& n) { return TubeAmp::preampTubeIndex (n.toRawUTF8()); },   // removed: the closest
+          &Me::getPreampTube, &Me::setPreampTube, 0 },
+        { kPresetPowerTube, &TubeAmp::powerTubeName, [] (const yup::String& n) { return TubeAmp::powerTubeIndex (n.toRawUTF8()); },   // removed: the 7591
+          &Me::getPowerTube, &Me::setPowerTube, 0 },
+        { kPresetSpeaker, &Me::speakerName, [] (const yup::String& n) { return speakerIndex (n); },
+          &Me::getLeslieSpeaker, &Me::setLeslieSpeaker, kSpeakerWhenMissing },   // saved before 0.8.4: Jensen legacy
+        { kPresetKeying, &Me::keyingName, [] (const yup::String& n) { return n == keyingName (0) ? 0 : n == keyingName (1) ? 1 : -1; },
+          &Me::getKeying, &Me::setKeying, 0 },
+    } };
+    return all;
+}
+
+const LowreyAudioProcessor::Choice* LowreyAudioProcessor::choice (const yup::String& key)
+{
+    for (auto& c : choices()) if (key == c.key) return &c;
+    return nullptr;
 }
 
 LowreyAudioProcessor::Registration LowreyAudioProcessor::captureRegistration() const
 {
     Registration r;
-    for (auto& id : registrationParamIDs())
-        if (auto* p = param (id)) r[id] = p->getValue();
-    r[kPresetPreampTube] = (float) getPreampTube();
-    r[kPresetPowerTube] = (float) getPowerTube();
-    r[kPresetSpeaker] = (float) getLeslieSpeaker();
-    r[kPresetKeying] = (float) getKeying();
-    if (auto* p = param (kParamMidiLayout)) r[kParamMidiLayout] = p->getValue();
-    if (auto* p = param (kParamSplitNote)) r[kParamSplitNote] = p->getValue();
-    if (auto* p = param (kParamDrive)) r[kParamDrive] = p->getValue();
+    for (size_t i = 0; i < paramList.size(); ++i)
+        if (paramRole[i] != InPreset::no) r[paramList[i]->getID()] = paramList[i]->getValue();
+    for (auto& c : choices()) r[c.key] = (float) (this->*c.get)();
     return r;
 }
 
@@ -910,22 +886,17 @@ LowreyAudioProcessor::Registration LowreyAudioProcessor::captureRegistration() c
 // the menu, so a preset with other tubes does not click.
 void LowreyAudioProcessor::applyRegistration (const Registration& values)
 {
-    for (auto& id : registrationParamIDs())
-        if (auto* p = param (id); p != nullptr && id != kParamSymphOn)   // the Symphonizers' switch: below
+    for (size_t i = 0; i < paramList.size(); ++i)
+        if (const auto& p = paramList[i]; paramRole[i] == InPreset::yes && p->getID() != kParamSymphOn)   // the Symphonizers' switch: below
         {
-            const auto it = values.find (id);
-            setPlain (id, it != values.end() ? it->second : p->getDefaultValue());
+            const auto it = values.find (p->getID());
+            setPlain (p->getID(), it != values.end() ? it->second : p->getDefaultValue());
         }
-    auto index = [&values] (const char* key)
+    for (auto& c : choices())
     {
-        const auto it = values.find (key);
-        return it != values.end() ? (int) std::lround (it->second) : 0;   // none: the organ's own
-    };
-    setPreampTube (index (kPresetPreampTube));
-    setPowerTube (index (kPresetPowerTube));
-    setKeying (index (kPresetKeying));   // none: the Festival's
-    if (const auto it = values.find (kPresetSpeaker); it != values.end()) setLeslieSpeaker ((int) std::lround (it->second));
-    else setLeslieSpeaker (kSpeakerWhenMissing);   // none (saved before 0.8.4): Jensen legacy
+        const auto it = values.find (c.key);
+        (this->*c.set) (it != values.end() ? (int) std::lround (it->second) : c.whenMissing);
+    }
     if (const auto it = values.find (kParamMidiLayout); it != values.end())   // none: as it is
     {
         setPlain (kParamMidiLayout, it->second);
@@ -937,9 +908,7 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     // Init; a user preset saved before it leaves the Drive as it is
     if (const auto it = values.find (kParamDrive); it != values.end()) setPlain (kParamDrive, it->second);
     auto held = [&values] (const char* id) { return values.find (id) != values.end(); };
-    if (! held (kParamStringLow)) migrateLegacyStrings();
-    migrateStringsModel (held (kParamStringsModel));
-    if (! held (kParamSynthMode)) migrateLegacyBrass();
+    migrateOldTabs (held);
     // The Symphonizers' switch (owner, 2026-12-23): on only for a preset that plays one of them, so every
     // other one closes the plate. A preset saved with it off, a voice lit or not, stays off.
     const auto sw = values.find (kParamSymphOn);
@@ -955,6 +924,15 @@ bool LowreyAudioProcessor::usesSymphonizers() const
     else if (lit (kParamStringLow) || lit (kParamStringHigh)) return true;
     for (auto* id : kParamChoirIds) if (lit (id)) return true;
     return getPlain ("synth_volume") > 0.0f;
+}
+
+// What a preset or a project saved by an older version holds of the tabs that are gone, turned into the
+// ones that took their place. held tells whether it holds a parameter.
+void LowreyAudioProcessor::migrateOldTabs (const std::function<bool (const char*)>& held)
+{
+    if (! held (kParamStringLow)) migrateLegacyStrings();
+    migrateStringsModel (held (kParamStringsModel));
+    if (! held (kParamSynthMode)) migrateLegacyBrass();
 }
 
 // The strings got their own model on 2026-12-22; before, the H25-4 and D575 models brought their Symphonic
@@ -1192,8 +1170,8 @@ bool LowreyAudioProcessor::isPresetModified() const
             continue;
         }
         const float was = it != current.values.end() ? it->second
-                        : (id == kParamMidiLayout || id == kParamSplitNote || id == kParamDrive ? v : id == kPresetSpeaker ? (float) kSpeakerWhenMissing
-                                                      : (p != nullptr ? p->getDefaultValue() : 0.0f));
+                        : p == nullptr ? (float) choice (id)->whenMissing
+                        : inPreset (id) == InPreset::asIs ? v : p->getDefaultValue();
         if (std::abs (was - v) > 1.0e-4f) return true;
     }
     return false;
@@ -1327,6 +1305,20 @@ bool LowreyAudioProcessor::stepPreset (int delta, yup::String& error)
     return false;
 }
 
+// The two things presets and projects have in common in their XML: a value by its id, and the choices
+static yup::XmlElement* addParam (yup::XmlElement& to, const yup::String& id, float value)
+{
+    auto* e = to.createNewChildElement ("PARAM");
+    e->setAttribute ("id", id);
+    e->setAttribute ("value", (double) value);
+    return e;
+}
+
+void LowreyAudioProcessor::saveChoices (yup::XmlElement& to) const
+{
+    for (auto& c : choices()) to.setAttribute (c.key, c.nameOf ((this->*c.get)()));
+}
+
 // The chunk of our .fxp files is XML with one PARAM per tab, the same as the JUCE version writes:
 //   <LowreyPreset name="..." preampTube="12AX7" powerTube="7591"><PARAM id="sw_flute8" value="1"/> ... </LowreyPreset>
 // so presets saved by either version load in the other (the JUCE version skips what it does not
@@ -1335,14 +1327,13 @@ bool LowreyAudioProcessor::stepPreset (int delta, yup::String& error)
 bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Registration& out, yup::String& error) const
 {
     if (prog.fxId != kFxId) { error = "this preset belongs to another plugin"; return false; }
-    const auto& ids = registrationParamIDs();
     out.clear();
     if (! prog.isChunk)
     {
         // a program saved by an older version has fewer parameters: new ones are only ever added at the end
         if (prog.params.empty() || prog.params.size() > paramList.size()) { error = "the preset has " + yup::String ((int) prog.params.size()) + " parameters, not " + yup::String ((int) paramList.size()); return false; }
         for (size_t i = 0; i < prog.params.size(); ++i)
-            if (auto* p = paramList[i].get(); p != nullptr && ids.contains (p->getID()))
+            if (auto* p = paramList[i].get(); p != nullptr && paramRole[i] == InPreset::yes)
                 out[p->getID()] = p->convertToDenormalizedValue (yup::jlimit (0.0f, 1.0f, prog.params[i]));
         return true;
     }
@@ -1351,15 +1342,15 @@ bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Re
     for (auto* e : xml->getChildWithTagNameIterator ("PARAM"))
     {
         const auto id = e->getStringAttribute ("id");
-        if ((ids.contains (id) || id == kPresetKeying || id == kParamMidiLayout || id == kParamSplitNote || id == kParamDrive) && e->hasAttribute ("value")) out[id] = (float) e->getDoubleAttribute ("value");
+        const int i = paramIndex (id);
+        // the keying was a number here before 2026-12-23
+        const bool known = i >= 0 ? paramRole[(size_t) i] != InPreset::no : id == kPresetKeying;
+        if (known && e->hasAttribute ("value")) out[id] = (float) e->getDoubleAttribute ("value");
     }
     if (out.empty()) { error = "the preset holds no tabs"; return false; }
-    // a tube this version does not know is left out, so the organ's own is used
-    using lowrey::tube::TubeAmp;
-    const auto pre = xml->getStringAttribute (kPresetPreampTube), pow = xml->getStringAttribute (kPresetPowerTube);
-    if (const int i = TubeAmp::preampTubeIndex (pre.toRawUTF8()); i >= 0) out[kPresetPreampTube] = (float) i;   // removed: the closest
-    if (const int i = TubeAmp::powerTubeIndex (pow.toRawUTF8()); i >= 0) out[kPresetPowerTube] = (float) i;   // removed: the 7591
-    if (const int i = speakerIndex (xml->getStringAttribute (kPresetSpeaker)); i >= 0) out[kPresetSpeaker] = (float) i;   // none: Jensen legacy
+    // a name this version does not know is left out, so the choice gets what a preset without it gets
+    for (auto& c : choices())
+        if (const int i = c.indexOf (xml->getStringAttribute (c.key)); i >= 0) out[c.key] = (float) i;
     return true;
 }
 
@@ -1385,16 +1376,9 @@ bool LowreyAudioProcessor::savePresetFile (const yup::File& target, yup::String&
     xml.setAttribute ("name", name);
     xml.setAttribute ("plugin", YupPlugin_Name);
     xml.setAttribute ("format", 1);
-    xml.setAttribute (kPresetPreampTube, lowrey::tube::TubeAmp::preampTubeName (getPreampTube()));
-    xml.setAttribute (kPresetPowerTube, lowrey::tube::TubeAmp::powerTubeName (getPowerTube()));
-    xml.setAttribute (kPresetSpeaker, speakerName (getLeslieSpeaker()));
+    saveChoices (xml);
     for (auto& [id, v] : captureRegistration())
-    {
-        if (id == kPresetPreampTube || id == kPresetPowerTube || id == kPresetSpeaker) continue;   // by name, above
-        auto* e = xml.createNewChildElement ("PARAM");
-        e->setAttribute ("id", id);
-        e->setAttribute ("value", (double) v);
-    }
+        if (choice (id) == nullptr) addParam (xml, id, v);
     const auto text = xml.toString();
     yup::MemoryBlock chunk (text.toRawUTF8(), text.getNumBytesAsUTF8());
     const auto data = fxp::writeChunkProgram (kFxId, 1, (int) paramList.size(), name, chunk);
@@ -1439,32 +1423,18 @@ void LowreyAudioProcessor::handleAsyncUpdate()
 yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
 {
     yup::XmlElement state ("LowreyState");
-    for (auto& p : paramList)
-    {
-        auto* e = state.createNewChildElement ("PARAM");
-        e->setAttribute ("id", p->getID());
-        e->setAttribute ("value", (double) p->getValue());
-    }
+    for (auto& p : paramList) addParam (state, p->getID(), p->getValue());
     auto* pr = state.createNewChildElement ("CurrentPreset");
     pr->setAttribute ("name", current.name);
     pr->setAttribute ("factory", current.factory);
     if (current.file != yup::File()) pr->setAttribute ("file", current.file.getFullPathName());
     for (auto& [id, v] : current.values)
     {
-        auto* e = pr->createNewChildElement ("PARAM");
-        e->setAttribute ("id", id);
-        e->setAttribute ("value", (double) v);
-        // the tubes also by name: their indices change when a tube is taken out
-        using lowrey::tube::TubeAmp;
-        if (id == kPresetPreampTube) e->setAttribute ("name", TubeAmp::preampTubeName ((int) std::lround (v)));
-        if (id == kPresetPowerTube)  e->setAttribute ("name", TubeAmp::powerTubeName ((int) std::lround (v)));
-        if (id == kPresetSpeaker)    e->setAttribute ("name", speakerName ((int) std::lround (v)));
+        auto* e = addParam (*pr, id, v);
+        if (auto* c = choice (id)) e->setAttribute ("name", c->nameOf ((int) std::lround (v)));
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
-    state.setAttribute ("preampTube", lowrey::tube::TubeAmp::preampTubeName (preampTube.load()));
-    state.setAttribute ("powerTube", lowrey::tube::TubeAmp::powerTubeName (powerTube.load()));
-    state.setAttribute (kPresetSpeaker, speakerName (leslieSpeaker.load()));
-    state.setAttribute (kPresetKeying, keyingName (keying.load()));
+    saveChoices (state);
 
     auto* map = state.createNewChildElement ("MidiMap");
     for (int key : getMidiKeys())
@@ -1513,9 +1483,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
     for (size_t i = 0; i < paramList.size(); ++i)
         if (! seen[i]) paramList[i]->setValue (paramList[i]->getDefaultValue());
     auto held = [this, &seen] (const char* id) { const int i = paramIndex (id); return i >= 0 && seen[(size_t) i]; };
-    if (! held (kParamStringLow)) migrateLegacyStrings();
-    migrateStringsModel (held (kParamStringsModel));
-    if (! held (kParamSynthMode)) migrateLegacyBrass();
+    migrateOldTabs (held);
     // a project from before the Symphonizers' switch always had them on: on if it plays one of them
     if (! held (kParamSymphOn)) setPlain (kParamSymphOn, usesSymphonizers() ? 1.0f : 0.0f);
 
@@ -1534,22 +1502,11 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
     // so whoever had chosen one keeps it; after that the user's setting wins.
     if (state->hasAttribute ("ampOversampling"))
         lowrey::UserSettings::adoptFromOldProject (state->getIntAttribute ("ampOversampling"));
-    // tubes by name; a project without them (or with a name this version does not know) gets the organ's own
+    // a project without a choice, or with a name this version does not know, gets what it sounded with then
+    for (auto& c : choices())
     {
-        using lowrey::tube::TubeAmp;
-        const auto pre = state->getStringAttribute ("preampTube"), pow = state->getStringAttribute ("powerTube");
-        int a = 0, b = 0;
-        if (const int i = TubeAmp::preampTubeIndex (pre.toRawUTF8()); i >= 0) a = i;   // removed: the closest
-        if (const int i = TubeAmp::powerTubeIndex (pow.toRawUTF8()); i >= 0) b = i;   // removed: the 7591
-        setPreampTube (a);
-        setPowerTube (b);
-    }
-    // the keying by name; a project without it gets the Festival's
-    setKeying (state->getStringAttribute (kPresetKeying) == keyingName (1) ? 1 : 0);
-    // the Leslie Internal speaker by name; a project without it (saved before 2026-12-11) gets Jensen legacy
-    {
-        const int i = speakerIndex (state->getStringAttribute (kPresetSpeaker));
-        setLeslieSpeaker (i >= 0 ? i : kSpeakerWhenMissing);
+        const int i = c.indexOf (state->getStringAttribute (c.key));
+        (this->*c.set) (i >= 0 ? i : c.whenMissing);
     }
 
     if (auto* pr = state->getChildByName ("CurrentPreset"))
@@ -1561,30 +1518,25 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         for (auto* e : pr->getChildWithTagNameIterator ("PARAM"))
         {
             const auto id = e->getStringAttribute ("id");
-            current.values[id] = (float) e->getDoubleAttribute ("value");
-            // The preset's tubes (for its "modified" mark) by name; a project saved before the names
-            // holds indices into the lists as they were until 2026-12-09.
-            using lowrey::tube::TubeAmp;
-            static constexpr const char* oldPre[] = { "12AX7", "5751", "12AT7", "12AY7", "12AU7", "6SN7", "300B" };
-            static constexpr const char* oldPow[] = { "7591", "6L6GC", "EL34", "6V6GT", "KT66", "KT88" };
-            const bool isPre = id == kPresetPreampTube, isPow = id == kPresetPowerTube;
-            if (isPre || isPow)
+            const double value = e->getDoubleAttribute ("value");
+            current.values[id] = (float) value;
+            if (auto* c = choice (id))   // the preset's own (for its "modified" mark), by name
             {
-                const int old = yup::jlimit (0, isPre ? 6 : 5, (int) std::lround (e->getDoubleAttribute ("value")));
-                const auto name = e->hasAttribute ("name") ? e->getStringAttribute ("name")
-                                                           : yup::String (isPre ? oldPre[old] : oldPow[old]);
-                const int i = isPre ? TubeAmp::preampTubeIndex (name.toRawUTF8()) : TubeAmp::powerTubeIndex (name.toRawUTF8());
-                current.values[id] = (float) yup::jmax (0, i);
-            }
-            if (id == kPresetSpeaker)
-            {
-                const int i = speakerIndex (e->getStringAttribute ("name"));
-                current.values[id] = (float) (i >= 0 ? i : kSpeakerWhenMissing);
+                // a project saved before the names holds the tubes' places in the lists as they were until 2026-12-09
+                static constexpr const char* oldPre[] = { "12AX7", "5751", "12AT7", "12AY7", "12AU7", "6SN7", "300B" };
+                static constexpr const char* oldPow[] = { "7591", "6L6GC", "EL34", "6V6GT", "KT66", "KT88" };
+                yup::String name = e->getStringAttribute ("name");
+                if (name.isEmpty() && id == kPresetPreampTube) name = oldPre[yup::jlimit (0, 6, (int) std::lround (value))];
+                if (name.isEmpty() && id == kPresetPowerTube)  name = oldPow[yup::jlimit (0, 5, (int) std::lround (value))];
+                if (name.isEmpty() && id == kPresetKeying)     name = keyingName ((int) std::lround (value));   // before 2026-12-23
+                const int i = c->indexOf (name);
+                current.values[id] = (float) (i >= 0 ? i : c->whenMissing);
             }
         }
         // 1.0.0 kept the preset's tabs as attributes of CurrentPreset
-        for (auto& id : registrationParamIDs())
-            if (pr->hasAttribute (id)) current.values[id] = (float) pr->getDoubleAttribute (id);
+        for (size_t i = 0; i < paramList.size(); ++i)
+            if (const auto id = paramList[i]->getID(); paramRole[i] == InPreset::yes && pr->hasAttribute (id))
+                current.values[id] = (float) pr->getDoubleAttribute (id);
     }
     else setCurrent ("Init", -1, {}, false);
     // the host shows (and in CLAP keeps its own copy of) every value: it must read them all again

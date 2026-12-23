@@ -320,11 +320,8 @@ private:
 
     bool load()
     {
-        if (file == File() || ! file.existsAsFile())
-            return false;
-
-        const auto root = XmlDocument::parse (file.loadFileAsString());
-        if (root == nullptr || ! root->hasTagName ("SSO25_MIDI_INPUTS"))
+        const auto root = lowrey::readXmlFile (file, "SSO25_MIDI_INPUTS");
+        if (root == nullptr)
             return false;
 
         automatic = root->getStringAttribute ("mode") != "chosen";
@@ -338,9 +335,6 @@ private:
 
     void save() const
     {
-        if (file == File())
-            return;
-
         XmlElement root ("SSO25_MIDI_INPUTS");
         root.setAttribute ("mode", automatic ? "all" : "chosen");
         if (! automatic)
@@ -353,8 +347,7 @@ private:
             }
         }
 
-        file.getParentDirectory().createDirectory();
-        file.replaceWithText (root.toString());
+        lowrey::writeXmlFile (file, root);
     }
 
     AudioDeviceManager* manager = nullptr;

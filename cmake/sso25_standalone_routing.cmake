@@ -4,19 +4,18 @@
 # YUP copied output n of the plugin to output n of the device, and SSO-25 kept the whole organ on
 # the first two outputs in the Standalone. The routing itself is cmake/sso25_standalone_routing.inl.
 
-set (sso25_standalone_dir "${sso25_yup_src}/modules/yup_audio_plugin_client/standalone")
 
 # The routing code goes into the wrapper ahead of the player that uses it.
-sso25_patch ("${sso25_standalone_dir}/yup_audio_plugin_client_Standalone.cpp" "SSO25_OUTPUT_ROUTING"
+sso25_patch ("${sso25_standalone}" "SSO25_OUTPUT_ROUTING"
     "#include \"yup_StandaloneProcessorPlayer.h\"\n"
-    "namespace yup\n{\n#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_routing.inl\" // SSO25_OUTPUT_ROUTING\n} // namespace yup\n\n#include \"yup_StandaloneProcessorPlayer.h\"\n"
+    "#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_xml_file.h\"\n\nnamespace yup\n{\n#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_routing.inl\" // SSO25_OUTPUT_ROUTING\n} // namespace yup\n\n#include \"yup_StandaloneProcessorPlayer.h\"\n"
     # the outputs of this processor, and the file the choices are kept in, before the device starts
     "        const auto deviceError = deviceManager.initialise ("
     "        StandaloneOutputRouting::get().setBuses (*processor);\n        StandaloneOutputRouting::get().setFile (stateStore.getFile() == File() ? File() : stateStore.getFile().getSiblingFile (\"outputs.xml\"));\n        StandaloneOutputRouting::get().load();\n\n        const auto deviceError = deviceManager.initialise (")
 
 # The player adds each output of the processor to the device outputs it is sent to. Output n of
 # the device is found by its number, whichever of the device's outputs are turned on.
-sso25_patch ("${sso25_standalone_dir}/yup_StandaloneProcessorPlayer.h" "SSO25_OUTPUT_ROUTING"
+sso25_patch ("${sso25_wrappers}/standalone/yup_StandaloneProcessorPlayer.h" "SSO25_OUTPUT_ROUTING"
     "        deviceMidi.ensureSize (midiStorageBytes);\n\n        prepare ("
     "        deviceMidi.ensureSize (midiStorageBytes);\n\n        // SSO25_OUTPUT_ROUTING: where each device output is in the callback's array (-1: not on)\n        const auto active = device->getActiveOutputChannels();\n        sso25ActiveIndex.assign ((size_t) jmax (0, active.getHighestBit() + 1), -1);\n        for (int output = 0, index = 0; output < (int) sso25ActiveIndex.size(); ++output)\n            if (active[output])\n                sso25ActiveIndex[(size_t) output] = index++;\n\n        prepare ("
     "        for (int ch = 0; ch < numOutputChannels; ++ch)\n        {\n            auto* destination = outputChannelData[ch];"
@@ -26,7 +25,7 @@ sso25_patch ("${sso25_standalone_dir}/yup_StandaloneProcessorPlayer.h" "SSO25_OU
 
 # The Settings window shows the card beside the device settings (or under them when the window is
 # narrow); a click outside both closes it, as before outside the device settings.
-sso25_patch ("${sso25_standalone_dir}/yup_StandaloneContent.h" "SSO25_OUTPUT_ROUTING"
+sso25_patch ("${sso25_standalone_content}" "SSO25_OUTPUT_ROUTING"
     "            , panel (manager)\n"
     "            , panel (manager)\n            , routingCard (manager) // SSO25_OUTPUT_ROUTING\n"
     "            addAndMakeVisible (panel);\n"
@@ -40,7 +39,7 @@ sso25_patch ("${sso25_standalone_dir}/yup_StandaloneContent.h" "SSO25_OUTPUT_ROU
 
 # Windows: the ASIO driver joins the list (CMakeLists.txt, SSO25_ASIO). YUP makes its own list of
 # drivers when it is first asked for it, so the list is made first and ASIO added after it.
-sso25_patch ("${sso25_standalone_dir}/yup_audio_plugin_client_Standalone.cpp" "SSO25_ASIO_DRIVER"
+sso25_patch ("${sso25_standalone}" "SSO25_ASIO_DRIVER"
     "extern \"C\" yup::AudioProcessor* YUP_AUDIO_PLUGIN_CREATE_FUNCTION();\n"
     "extern \"C\" yup::AudioProcessor* YUP_AUDIO_PLUGIN_CREATE_FUNCTION();\n\n#if SSO25_ASIO // SSO25_ASIO_DRIVER\nnamespace yup\n{\nAudioIODeviceType* sso25CreateAsioDeviceType();\n}\n#endif\n"
     "        StandaloneOutputRouting::get().load();\n"
@@ -50,6 +49,6 @@ sso25_patch ("${sso25_standalone_dir}/yup_audio_plugin_client_Standalone.cpp" "S
 # whose sound card belongs to a JACK server the app started without sound, though JACK was there. With no
 # driver chosen in Settings yet, the next one that opens is used; the choice is not saved, so every start
 # looks again until one is made in Settings (found with a JACK-only setup, 2026-12-23).
-sso25_patch ("${sso25_yup_src}/modules/yup_audio_plugin_client/standalone/yup_audio_plugin_client_Standalone.cpp" "SSO25_NEXT_DRIVER"
+sso25_patch ("${sso25_standalone}" "SSO25_NEXT_DRIVER"
     "            yup::Logger::outputDebugString (\"Unable to open the audio device: \" + deviceError);\n"
     "            yup::Logger::outputDebugString (\"Unable to open the audio device: \" + deviceError);\n\n#if YUP_LINUX // SSO25_NEXT_DRIVER\n        if (state.deviceState == nullptr && deviceManager.getCurrentAudioDevice() == nullptr)\n        {\n            const auto first = deviceManager.getCurrentAudioDeviceType();\n            StringArray others;\n            for (auto* type : deviceManager.getAvailableDeviceTypes())\n                if (type->getTypeName() != first && ! type->getDeviceNames (false).isEmpty())\n                    others.add (type->getTypeName());\n            for (auto& name : others)\n                if (deviceManager.getCurrentAudioDevice() == nullptr)\n                    deviceManager.setCurrentAudioDeviceType (name, false);\n            if (deviceManager.getCurrentAudioDevice() != nullptr)\n                yup::Logger::outputDebugString (\"Using \" + deviceManager.getCurrentAudioDeviceType() + \" instead\");\n            else if (! others.isEmpty())\n                deviceManager.setCurrentAudioDeviceType (first, false);\n        }\n#endif\n")

@@ -1,4 +1,5 @@
-// SSO-25: a short diagnostic log on Windows, %LOCALAPPDATA%\SSO-25\SSO-25-log.txt
+// SSO-25 on Windows: its folder, the setting the graphics tests use, and a short diagnostic log,
+// %LOCALAPPDATA%\SSO-25\SSO-25-log.txt
 //
 // Inside a DAW nobody sees what the plugin prints, and when the DAW closes the user has nothing to
 // send. This log keeps one line for each step that matters when a DAW crashes on Windows: which
@@ -20,6 +21,8 @@
 #include <atomic>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <string>
 
 // A path or a name for the log. Not %ls: in the C locale it cannot write letters beyond Latin-1, and the
@@ -35,17 +38,44 @@ inline std::string sso25_utf8(const wchar_t* text)
   return out;
 }
 
+// %LOCALAPPDATA%\SSO-25, where the log and the compiled shaders are kept; empty if Windows does not say
+inline std::wstring sso25_local_folder()
+{
+  wchar_t base[MAX_PATH];
+  const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
+  return n == 0 || n >= MAX_PATH ? std::wstring() : std::wstring(base) + L"\\SSO-25";
+}
+
+// SSO25_D3D, for the tests: draws as on a computer that lacks something. "warp": no graphics card;
+// "warp11_0": also only Direct3D 11.0; "warp7": also the older swap chain, as Windows 7 without its
+// updates; "nocompiler": no shader compiler.
+struct sso25_d3d_test
+{
+  bool warp = false, only11_0 = false, windows7 = false, noCompiler = false;
+
+  static sso25_d3d_test get()
+  {
+    const char* v = std::getenv("SSO25_D3D");
+    sso25_d3d_test t;
+    if (v == nullptr)
+      return t;
+    t.warp = std::strncmp(v, "warp", 4) == 0;
+    t.windows7 = std::strcmp(v, "warp7") == 0;
+    t.only11_0 = t.windows7 || std::strcmp(v, "warp11_0") == 0;
+    t.noCompiler = std::strcmp(v, "nocompiler") == 0;
+    return t;
+  }
+};
+
 inline void sso25_diag_vlog(const char* fmt, va_list args)
 {
   static std::atomic<int> lines{0};
   if (lines.fetch_add(1) >= 400)
     return;
 
-  wchar_t base[MAX_PATH];
-  const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
-  if (n == 0 || n >= MAX_PATH)
+  const std::wstring dir = sso25_local_folder();
+  if (dir.empty())
     return;
-  const std::wstring dir = std::wstring(base) + L"\\SSO-25";
   CreateDirectoryW(dir.c_str(), nullptr);
   const std::wstring path = dir + L"\\SSO-25-log.txt";
 

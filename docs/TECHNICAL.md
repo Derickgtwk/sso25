@@ -242,6 +242,34 @@ What stays in copies, because the sum would not be the same:
 - the organ, the tube amplifier and the Leslie (`dsp/`, `tube/`, `leslie/`) as code: they share
   nothing on purpose, not even the small filters, so that any of them can be used alone.
 
+### The same rule around the engines
+
+The controls, the presets, the panel and what talks to the computer follow it too (Dec. 23, 2026):
+
+- **A control is declared once.** Its line in `TabDefs.h` (or in the parameter list of
+  `PluginProcessor.cpp`) is enough for it to be in presets, projects, MIDI Learn and what the DAW is
+  told. Only the exceptions are listed: `inPreset()` names what a preset never touches (Glide, HARP,
+  Expression, Master, Tune) and what an older preset without it leaves as it stands (Drive, the split). Before, presets had their own list of 173 names,
+  and MIDI Learn a limit of 128 controls: with 182 of them, a learned synthesizer fader or Percussion
+  moved without the DAW's display and automation following (never in a release).
+- **Tubes, Leslie speaker and keying** are saved by name through one table (`choices()`), the same in
+  projects, `.fxp` files and the preset being edited.
+- **On the panel** every piston, switch and fader is a `Control` (`PluginEditor.h`) that carries its
+  parameter, its right-click menu and its balloon. One list of them (`panelControls`) repaints what changed
+  and answers the DAW's "which control is under the mouse"; hidden ones never answer.
+- **Files on this computer** (`settings.xml`, `midi-inputs.xml`, `outputs.xml`) are read and written
+  by `cmake/sso25_xml_file.h`: a damaged file counts as none, and the old one stays whole until the new
+  one is complete.
+- **Windows:** the folder `%LOCALAPPDATA%\SSO-25` and the `SSO25_D3D` setting of the graphics tests come
+  from `cmake/sso25_diag_log.h`. **File windows** open in the folder that
+  `cmake/sso25_file_chooser_dir.inl` picks, on Windows and the Mac.
+- **The plugin's window:** the X11 error handling and the "cannot draw its window" message are plain C++ in
+  `cmake/sso25_window_helpers.inl`.
+- **The host tests** `Vst3Zoo` and `ClapZoo` share `tests/zoo_common.h`.
+
+What stays apart: opening a file window (Windows, macOS and Linux each have their own way), the graphics
+of each system, and the VST3, CLAP and AU wrappers, which speak different languages to the DAW.
+
 ## Where it is my interpretation
 
 - Three separate DSPs (owner, 2026-12-08): the organ (`Source/dsp/`), the tube distortion
@@ -653,6 +681,7 @@ Tests:
 - `Source/TabDefs.h`: every tab on the panel (parameter ids).
 - `Source/PluginProcessor.*`: parameters, MIDI, presets (list, .fxp files).
 - `Source/FxpFile.h`: reading and writing .fxp (VST 2 program).
+- `Source/UserSettings.h`: what is kept per computer (the amplifier's oversampling), not in the project.
 - `Source/PluginEditor.*`: GUI from sketch B v3 (tabs, presets, layout, size, shortcuts).
 - `Source/FactoryPresets.cpp`: the factory presets.
 - `Source/Skin.*`: embedded fonts, waxed wood texture, satin metal, panels, screws, control drawing.

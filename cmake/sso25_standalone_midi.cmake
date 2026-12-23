@@ -4,21 +4,20 @@
 # choice kept in midi-inputs.xml. The patches here put it into YUP's Standalone wrapper and make the
 # list in Settings change the same choice.
 
-set (sso25_standalone_dir "${sso25_yup_src}/modules/yup_audio_plugin_client/standalone")
 set (sso25_device_panel_dir "${sso25_yup_src}/modules/yup_audio_gui/device_manager")
 
 # The wrapper: the choice is read after the device manager has opened what it kept, and let go
 # before the device manager closes.
-sso25_patch ("${sso25_standalone_dir}/yup_audio_plugin_client_Standalone.cpp" "SSO25_MIDI_INPUTS"
+sso25_patch ("${sso25_standalone}" "SSO25_MIDI_INPUTS"
     "#include \"yup_StandaloneContent.h\"\n"
-    "namespace yup\n{\n#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_midi.inl\" // SSO25_MIDI_INPUTS\n} // namespace yup\n\n#include \"yup_StandaloneContent.h\"\n"
+    "#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_xml_file.h\"\n\nnamespace yup\n{\n#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_midi.inl\" // SSO25_MIDI_INPUTS\n} // namespace yup\n\n#include \"yup_StandaloneContent.h\"\n"
     "        deviceManager.addMidiInputDeviceCallback ({}, &player.getMidiMessageCollector());\n"
     "        deviceManager.addMidiInputDeviceCallback ({}, &player.getMidiMessageCollector());\n        StandaloneMidiInputs::get().attach (deviceManager, stateStore.getFile() == File() ? File() : stateStore.getFile().getSiblingFile (\"midi-inputs.xml\"));\n"
     "        deviceManager.removeMidiInputDeviceCallback ({}, &player.getMidiMessageCollector());\n"
     "        StandaloneMidiInputs::get().detach();\n        deviceManager.removeMidiInputDeviceCallback ({}, &player.getMidiMessageCollector());\n")
 
 # The top bar: the MIDI button (with its light) left of Keyboard and Settings.
-sso25_patch ("${sso25_standalone_dir}/yup_StandaloneContent.h" "SSO25_MIDI_INPUTS"
+sso25_patch ("${sso25_standalone_content}" "SSO25_MIDI_INPUTS"
     "        addChildComponent (keyboardButton);\n        keyboardButton.setVisible (playsNotes);\n"
     "        addChildComponent (keyboardButton);\n        keyboardButton.setVisible (playsNotes);\n\n        // SSO25_MIDI_INPUTS: the MIDI controllers, on the top bar\n        sso25MidiBar.onShowSettings = [this] { showSettings(); };\n        addChildComponent (sso25MidiBar);\n        sso25MidiBar.setVisible (playsNotes);\n"
     "        keyboardButton.setVisible (toolbarVisible && playsNotes);\n"

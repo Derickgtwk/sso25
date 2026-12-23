@@ -32,11 +32,8 @@ static ComPtr<IDXGIFactory> sso25_factory_of(ID3D11Device* device)
 static HRESULT sso25_make_swap_chain(IDXGIFactory* factory, ID3D11Device* device, HWND window,
                                      const DXGI_SWAP_CHAIN_DESC1& wanted, ComPtr<IDXGISwapChain>& swapchain)
 {
-  const char* forced = std::getenv("SSO25_D3D");
-  const bool asWindows7 = forced != nullptr && std::strcmp(forced, "warp7") == 0;
-
   ComPtr<IDXGIFactory2> factory2;
-  if (! asWindows7 && SUCCEEDED (factory->QueryInterface(__uuidof (IDXGIFactory2), reinterpret_cast<void**> (factory2.GetAddressOf()))))
+  if (! sso25_d3d_test::get().windows7 && SUCCEEDED (factory->QueryInterface(__uuidof (IDXGIFactory2), reinterpret_cast<void**> (factory2.GetAddressOf()))))
   {
     ComPtr<IDXGISwapChain1> made;
     const HRESULT hr = factory2->CreateSwapChainForHwnd(device, window, &wanted, nullptr, nullptr, made.GetAddressOf());

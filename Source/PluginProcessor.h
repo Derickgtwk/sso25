@@ -2,6 +2,7 @@
 #include <yup_audio_processors/yup_audio_processors.h>
 #include <array>
 #include <atomic>
+#include <functional>
 #include <map>
 #include <vector>
 #include "TabDefs.h"
@@ -128,11 +129,8 @@ public:
 
     Registration captureRegistration() const;
     void applyRegistration (const Registration&);
-    void migrateLegacyStrings();
-    void migrateStringsModel (bool held);
-    void migrateLegacyBrass();
+    void migrateOldTabs (const std::function<bool (const char*)>& held);
     bool usesSymphonizers() const;
-    static const yup::StringArray& registrationParamIDs();
 
     float getUiScale() const noexcept   { return uiScale.load(); }
     void setUiScale (float s) noexcept  { uiScale = s; }
@@ -201,6 +199,26 @@ public:
     void queueUiNote (int division, int key, bool on) noexcept;
 
 private:
+    // What a preset does with a parameter: keeps it, keeps it but an older preset without it leaves it as
+    // it stands, or never touches it
+    enum class InPreset { yes, asIs, no };
+    static InPreset inPreset (const yup::String& id);
+    // The tubes, the speaker and the keying: not parameters, saved by name
+    struct Choice
+    {
+        const char* key;
+        const char* (*nameOf) (int) noexcept;
+        int (*indexOf) (const yup::String& name);   // -1: not known
+        int (LowreyAudioProcessor::*get)() const noexcept;
+        void (LowreyAudioProcessor::*set) (int) noexcept;
+        int whenMissing;
+    };
+    static const std::array<Choice, 4>& choices();
+    static const Choice* choice (const yup::String& key);   // nullptr: not one of them
+    void saveChoices (yup::XmlElement& to) const;
+    void migrateLegacyStrings();
+    void migrateStringsModel (bool held);
+    void migrateLegacyBrass();
     void fillPresetList();
     void makeMenuOrder();
     void addParameters();
@@ -225,6 +243,7 @@ private:
     static constexpr int kMaxChunk = 4096;
 
     std::vector<yup::AudioParameter::Ptr> paramList;
+    std::vector<InPreset> paramRole;   // one per parameter
     std::map<yup::String, int> paramIndexById;
 
     // Parameters read on the audio thread, looked up once (AudioParameter::getValue is an atomic load).
@@ -237,13 +256,13 @@ private:
                             *brillianceFull {}, *pedBourdon {}, *pedStringBass {}, *pedSustOn {}, *pedSustLong {},
                             *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {},
                             *leslieTrem {}, *leslieExt {}, *drive {}, *marimbaRepeat {}, *stereo[4] {}, *pan[4] {},
-                            *repeatSpeed {}, *repeatSync {}, *repeatNote {}, *harp {}, *harpSpeed {}, *glideWhole {}, *splitNote {},
-                            *brassVoices[4] {}, *chorus {}, *chorusSpeed {}, *brassCancel {}, *brassSpeed {}, *brassDepth {}, *brassVolume {},
-                            *strVoices[3] {}, *strChorus {}, *strCancel {}, *strSustain {}, *strAnim {}, *strVolume {},
-                            *strBalance {}, *strBass {}, *strTreble {},
-                            *wowOn {}, *wowFull {}, *wowHigh {}, *wowAttack {}, *wowDecay {}, *ensemble {},
-                            *symphOn {}, *choir[3] {}, *choirVolume {}, *strLow {}, *strHigh {}, *strTouchVib {}, *strManual {}, *strReverb {}, *d575Orch {}, *d575Repeat {}, *d575OrchChorus {}, *d575Sustain {}, *d575Vibrato {}, *d575Solo {}, *d575SoloTuning {}, *d575SoloTremDepth {}, *d575SoloTremSpeed {}, *d575SoloVolume {}, *d575DoubleBass {}, *symphModel {}, *stringsModel {}, *orchPreset {}, *orchOctave {}, *orchToLower {}, *h25Strings[5] {},
-                            *synthF[lowrey::kNumSynthFaders] {}, *synthWave {}, *synthFilter {}, *synthMode {}, *synthManual {}, *synthCancel {}, *ensembleManual {}, *ensTibia {}, *ensReed {},
+                            *repeatSpeed {}, *repeatSync {}, *repeatNote {}, *harp {}, *harpSpeed {}, *glideWhole {},
+                            *splitNote {}, *chorus {}, *chorusSpeed {}, *strChorus {}, *strCancel {}, *strSustain {},
+                            *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {},
+                            *symphOn {}, *choir[3] {}, *choirVolume {}, *strLow {}, *strHigh {}, *strTouchVib {},
+                            *strManual {}, *strReverb {}, *stringsModel {}, *h25Strings[5] {},
+                            *synthF[lowrey::kNumSynthFaders] {}, *synthWave {}, *synthFilter {}, *synthMode {},
+                            *synthManual {}, *synthCancel {}, *ensembleManual {}, *ensTibia {}, *ensReed {},
                             *percussion {}, *plainRepeat {}, *accompLevel {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
@@ -271,11 +290,11 @@ private:
     std::atomic<int> learnParam { -1 }, learnedKey { -1 };
     std::atomic<float> meterUpper { 0.0f }, meterLower { 0.0f };
     static_assert (std::atomic<float>::is_always_lock_free, "the meters need lock-free atomics");
-    // Parameters moved by a learned control on the audio thread (one bit per parameter index), and
-    // on the message thread until when each one's gesture stays open (ms; 0 = none).
-    static constexpr int kMaxLearnParams = 128;
-    std::array<std::atomic<yup::uint32>, kMaxLearnParams / 32> learnedMoved {};
-    std::array<double, kMaxLearnParams> learnGestureUntil {};
+    // Parameters moved by a learned control on the audio thread, and on the message thread until when each
+    // one's gesture stays open (ms; 0 = none): one place per parameter, made in the constructor.
+    std::vector<std::atomic<bool>> learnedMoved;
+    std::atomic<bool> anyLearnedMoved { false };
+    std::vector<double> learnGestureUntil;
 
     // notes from the editor: a lock-free single-producer queue, read on the audio thread
     lowrey::UiNoteQueue uiNotes;

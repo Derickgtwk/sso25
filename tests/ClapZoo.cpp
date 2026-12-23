@@ -39,12 +39,8 @@
 #include <thread>
 #include <vector>
 #include <algorithm>
+#include "zoo_common.h"
 
-using Clock = std::chrono::steady_clock;
-static double ms (Clock::time_point a, Clock::time_point b) { return std::chrono::duration<double, std::milli> (b - a).count(); }
-static double gSecs = 3.0;
-static std::atomic<int> gFailures { 0 };
-static void fail (const char* host, const std::string& why) { ++gFailures; printf ("  FAIL in %s: %s\n", host, why.c_str()); fflush (stdout); }
 
 // ------------------------------------------------------------------------------ the host side
 
@@ -233,22 +229,13 @@ struct Stream
 // start_processing on the audio thread
 static bool activate (Inst& in, double sr = 48000.0, uint32_t maxFrames = 1024) { return in.p->activate (in.p, sr, 1, maxFrames); }
 
-static bool timed (std::function<void()> step) { auto t0 = Clock::now(); while (ms (t0, Clock::now()) < gSecs * 1000.0) step(); return true; }
-
 #ifndef _WIN32
-static Display* dpy() { static Display* d = XOpenDisplay (nullptr); return d; }
 static void pumpUi (std::vector<Inst*> ins, double msTotal)
 {
     auto t0 = Clock::now();
     do { for (auto* i : ins) i->service(); pumpTimers(); if (dpy()) while (XPending (dpy())) { XEvent e; XNextEvent (dpy(), &e); } std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
     while (ms (t0, Clock::now()) < msTotal);
 }
-struct Win
-{
-    Window w = 0;
-    Win (uint32_t wd, uint32_t ht) { w = XCreateSimpleWindow (dpy(), DefaultRootWindow (dpy()), 0, 0, std::max (1u, wd), std::max (1u, ht), 0, 0, 0); XMapWindow (dpy(), w); XSync (dpy(), False); }
-    ~Win() { XDestroyWindow (dpy(), w); XSync (dpy(), False); }
-};
 #else
 static void pumpUi (std::vector<Inst*> ins, double msTotal)
 {
@@ -831,48 +818,6 @@ static bool hostGuiParentGone()
 #endif
 
 #ifndef _WIN32
-// A host window that takes over the showing of the windows inside it, as GTK's socket does (Ardour):
-// X asks the host to show the plugin's window, and the host answers only when it is back in its own
-// event loop. A plugin that waits for its window to be shown, inside the call that opens it, then
-// freezes the host for good.
-struct SocketWin : public Win
-{
-    using Win::Win;
-    void redirect() { XSelectInput (dpy(), w, SubstructureRedirectMask | SubstructureNotifyMask); XSync (dpy(), False); }
-    int asked = 0;
-    void answer()
-    {
-        while (XPending (dpy()))
-        {
-            XEvent e; XNextEvent (dpy(), &e);
-            if (e.type == MapRequest) { ++asked; XMapWindow (dpy(), e.xmaprequest.window); }
-            else if (e.type == ConfigureRequest)
-            {
-                const auto& c = e.xconfigurerequest;
-                XWindowChanges ch { c.x, c.y, c.width, c.height, c.border_width, c.above, c.detail };
-                XConfigureWindow (dpy(), c.window, (unsigned) c.value_mask, &ch);
-            }
-        }
-        XSync (dpy(), False);
-    }
-    // the plugin's window inside this one: shown, in the corner, and of the size asked for
-    bool childIsRight (unsigned wd, unsigned ht)
-    {
-        Window root, parent, *kids = nullptr; unsigned n = 0;
-        if (! XQueryTree (dpy(), w, &root, &parent, &kids, &n) || n == 0) { printf ("  no window of the plugin inside the host's\n"); return false; }
-        XWindowAttributes a {}; XGetWindowAttributes (dpy(), kids[n - 1], &a); XFree (kids);
-        printf ("  the plugin's window: %s, at %d,%d, %dx%d (asked %ux%u); the host was asked to show it %d time(s)\n",
-                a.map_state == IsViewable ? "shown" : "NOT shown", a.x, a.y, a.width, a.height, wd, ht, asked);
-        return a.map_state == IsViewable && a.x == 0 && a.y == 0 && a.width == (int) wd && a.height == (int) ht;
-    }
-};
-// a host that hangs says nothing: end the program instead
-struct HangGuard
-{
-    explicit HangGuard (unsigned seconds) { signal (SIGALRM, [] (int) { const char m[] = "  FAIL the plugin never came back: the host is frozen\n"; (void) ! write (1, m, sizeof (m) - 1); _exit (1); }); alarm (seconds); }
-    ~HangGuard() { alarm (0); }
-};
-
 static bool hostGuiGtkSocket()
 {
     const char* H = "gui-gtk-socket";
@@ -1209,7 +1154,6 @@ static bool hostTwoCopies()
     return ok;
 }
 
-struct HostDef { const char* name; const char* what; std::function<bool()> fn; };
 static std::vector<HostDef> gHosts = {
     { "threaded", "audio thread plays while the main thread saves/loads state, reads values, services timers", hostThreaded },
     { "worker-pool", "each block on a different worker thread, start/stop_processing there", hostWorkerPool },
@@ -1256,31 +1200,7 @@ int main (int argc, char** argv)
     if (argc > 3) gSecs = atof (argv[3]);
     if (mode == "list") { for (auto& h : gHosts) printf ("%-20s %s\n", h.name, h.what); return 0; }
     if (mode == "all")
-    {
-        int failed = 0;
-        for (auto& h : gHosts)
-        {
-            // each host in a process of its own: a crash names its host, and the others still run
-            const std::string cmd = "\"" + std::string (argv[0]) + "\" \"" + argv[1] + "\" " + h.name + " " + std::to_string (gSecs);
-            fflush (stdout);
-#ifdef _WIN32
-            // cmd.exe: the program by its full path, and the whole line in one more pair of quotes
-            char self[MAX_PATH] {}; GetModuleFileNameA (nullptr, self, MAX_PATH);
-            const std::string line = "\"\"" + std::string (self) + cmd.substr (cmd.find ('"', 1)) + "\"";
-            const int st = std::system (line.c_str());
-#else
-            const int st = std::system (cmd.c_str());
-#endif
-#ifndef _WIN32
-            if (WIFSIGNALED (st) || (WIFEXITED (st) && WEXITSTATUS (st) > 128)) { printf ("FAIL %s: crashed\n", h.name); ++failed; }
-            else if (! WIFEXITED (st) || WEXITSTATUS (st) != 0) { if (WEXITSTATUS (st) != 1) printf ("FAIL %s: exit code %d\n", h.name, WEXITSTATUS (st)); ++failed; }
-#else
-            if (st != 0) { if (st != 1) printf ("FAIL %s: exit code %d (crashed)\n", h.name, st); ++failed; }
-#endif
-        }
-        printf ("zoo: %d hosts, %d failed\n", (int) gHosts.size(), failed);
-        return failed == 0 ? 0 : 2;
-    }
+        return runAll (gHosts, argv[0], argv[1]);
     gModulePath = argv[1];
     void* lib = dlopen (argv[1], RTLD_NOW);
     if (! lib) { printf ("cannot load %s\n", argv[1]); return 2; }

@@ -32,9 +32,9 @@ static const char* sso25_feature_level_name(D3D_FEATURE_LEVEL level)
 
 std::unique_ptr<GpuDevice> yup_constructDirect3DGpuDevice (GpuDevice::Options fiddleOptions)
 {
-  const char* forced = std::getenv("SSO25_D3D");
+  const auto test = sso25_d3d_test::get();
   static const HMODULE compiler = LoadLibraryW(L"D3DCOMPILER_47.dll"); // stays loaded, the late loading finds it
-  if (compiler == nullptr || (forced != nullptr && std::strcmp(forced, "nocompiler") == 0))
+  if (compiler == nullptr || test.noCompiler)
   {
     sso25_diag_log("D3D: no D3DCOMPILER_47.dll (on Windows 7 it comes with the update KB4019990): the plugin window stays empty");
     return nullptr;
@@ -47,13 +47,10 @@ std::unique_ptr<GpuDevice> yup_constructDirect3DGpuDevice (GpuDevice::Options fi
     contextOptions.disableTypedUAVLoadStore = true;
   }
 
-  const bool forceWarp = forced != nullptr && std::strncmp(forced, "warp", 4) == 0;
-  const bool only11_0 = forced != nullptr && (std::strcmp(forced, "warp11_0") == 0 || std::strcmp(forced, "warp7") == 0);
-
   D3D_FEATURE_LEVEL levels11_1[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0 };
   D3D_FEATURE_LEVEL levels11_0[] = { D3D_FEATURE_LEVEL_11_0 };
-  D3D_FEATURE_LEVEL* levels = only11_0 ? levels11_0 : levels11_1;
-  const UINT numLevels = only11_0 ? 1u : 2u;
+  D3D_FEATURE_LEVEL* levels = test.only11_0 ? levels11_0 : levels11_1;
+  const UINT numLevels = test.only11_0 ? 1u : 2u;
 
   ComPtr<ID3D11Device> gpu;
   ComPtr<ID3D11DeviceContext> gpuContext;
@@ -64,13 +61,13 @@ std::unique_ptr<GpuDevice> yup_constructDirect3DGpuDevice (GpuDevice::Options fi
   {
     HRESULT hr = D3D11CreateDevice(adapter, type, nullptr, 0, levels, numLevels, D3D11_SDK_VERSION,
                                    gpu.ReleaseAndGetAddressOf(), &got, gpuContext.ReleaseAndGetAddressOf());
-    if (hr == E_INVALIDARG && ! only11_0) // a Direct3D runtime that does not know 11.1
+    if (hr == E_INVALIDARG && ! test.only11_0) // a Direct3D runtime that does not know 11.1
       hr = D3D11CreateDevice(adapter, type, nullptr, 0, levels11_0, 1, D3D11_SDK_VERSION,
                              gpu.ReleaseAndGetAddressOf(), &got, gpuContext.ReleaseAndGetAddressOf());
     return hr;
   };
 
-  if (! forceWarp)
+  if (! test.warp)
   {
     ComPtr<IDXGIFactory1> factory;
     ComPtr<IDXGIAdapter> adapter;

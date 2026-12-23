@@ -2,15 +2,7 @@
 // YUP gave the dialog no folder when the suggested file did not exist yet (Windows then opens where
 // the host last saved) and no owner window (so it could open behind the DAW and the plugin window).
 
-static File sso25_existingDirFor (const File& f)
-{
-    if (f.isDirectory())
-        return f;
-    if (f != File() && f.getParentDirectory().isDirectory())
-        return f.getParentDirectory();
-    const auto docs = File::getSpecialLocation (File::userDocumentsDirectory);
-    return docs.isDirectory() ? docs : File::getSpecialLocation (File::userHomeDirectory);
-}
+#include "sso25_file_chooser_dir.inl"
 
 // the window the user clicked in (the DAW's or the plugin's), taken on the message thread before the
 // dialog thread starts: the dialog is then modal to it and always in front of it
