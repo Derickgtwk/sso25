@@ -131,6 +131,7 @@ public:
     void migrateLegacyStrings();
     void migrateStringsModel (bool held);
     void migrateLegacyBrass();
+    bool usesSymphonizers() const;
     static const yup::StringArray& registrationParamIDs();
 
     float getUiScale() const noexcept   { return uiScale.load(); }

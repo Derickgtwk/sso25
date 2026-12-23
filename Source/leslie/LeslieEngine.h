@@ -128,6 +128,12 @@ public:
         {
             aNear[k] = OnePole::coef (std::fmin (kNearHz, kPaths[k].wallHz), sr);
             aFar[k]  = OnePole::coef (std::fmin (kFarHz, kPaths[k].wallHz), sr);
+            for (int m = 0; m < 2; ++m)
+            {
+                const double mic = m == 0 ? -kMicAngle : kMicAngle;
+                pathCos[m][k] = std::cos (mic - kPaths[k].dir);
+                pathSin[m][k] = std::sin (mic - kPaths[k].dir);
+            }
         }
         cUp    = tauCoef (kRunUpTau, sr);
         cDown  = tauCoef (kRunDownTau, sr);
@@ -238,14 +244,16 @@ public:
 
             float out[2];
             const float lowOut = read (wooferLine, wooferDelay);
+            const double cosA = std::cos (angle), sinA = std::sin (angle);
             for (int m = 0; m < 2; ++m)
             {
-                const double mic = m == 0 ? -kMicAngle : kMicAngle;
                 float hi = 0.0f;
                 for (int k = 0; k < kNumPaths; ++k)
                 {
                     const auto& p = kPaths[k];
-                    const double cs = std::cos (angle + mic - p.dir);
+                    // the cosine of the window's angle to this way out (angle + mic - p.dir), from the one
+                    // sine and cosine of the rotor and the way's own, which never change
+                    const double cs = cosA * pathCos[m][k] - sinA * pathSin[m][k];
                     const float facing = (float) (0.5 + 0.5 * cs);
                     const double D = kMicDist + p.extra * kSoundSpeed;  // the microphone or its image
                     const double d = std::sqrt (D * D + kRadius * kRadius - 2.0 * D * kRadius * cs);
@@ -313,6 +321,7 @@ private:
     int size = 1, pos = 0;
     float dir[2][kNumPaths] {};
     float aNear[kNumPaths] {}, aFar[kNumPaths] {};
+    double pathCos[2][kNumPaths] {}, pathSin[2][kNumPaths] {};   // each way out as each microphone hears it
     float cUp = 1.0f, cDown = 1.0f, cMix = 1.0f;
     double cDrift = 1.0, drift = 0.0, driftTarget = 0.0;
     int driftEvery = 1, driftCount = 0;

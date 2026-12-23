@@ -60,7 +60,6 @@ public:
     bool lastAlt = false;
     bool alt() const { return useAlt && ! altParamID.isEmpty() && useAlt(); }
     const yup::String& activeId() const { return alt() ? altParamID : paramID; }
-    yup::String hint;                      // help text
 
     // Touch screens (the browser version on phones and tablets): a finger acts when it lifts, or
     // when it slides on (a sweep, the Percussion's drag), not when it lands, so that a finger which
@@ -110,7 +109,6 @@ public:
     std::function<void()> onPress, onRelease;
     std::function<void()> onMenu;
     std::function<void (bool)> onHover;
-    yup::String hint;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
     bool stud = false;    // a chrome toe stud (the glide switch)
     bool large = false;   // GLIDE and HARP: larger lettering
@@ -148,7 +146,7 @@ public:
     const char* names[3] { "GAK25H", "H25-4", "D575" };   // left to right
     int count = 2;                                         // positions: 2 or 3
     float nameX[4] {};                                     // where the three names were printed
-    bool vertical = false;                                 // a small upright slide, the names stacked at its right
+    bool vertical = false;                                 // a toggle switch, the names stacked at its right
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -164,8 +162,8 @@ public:
     // Shoe: the expression shoe, a rubber tread sliding in a chrome track.
     // Lever: a T-handle slide lever in a slot cut in the metal, its name printed above and the
     // ends of its travel printed either side of the scale line (Lowrey Symphonizer panel).
-    // Mini: a short upright fader with a black cap, its name under it (the synthesizer's strip, after the
-    // fader band of the owner's Lowrey photo, 2026-12-22).
+    // Mini: an upright fader with a white vinyl cap, its name under it (the synthesizer's strip, after the
+    // owner's photos of a Buchla Music Easel, 2026-12-23).
     enum Kind { Slider, Knob, Shoe, Lever, Mini };
     Kind kind = Slider;
     std::function<float()> getValue;              // 0..1
@@ -174,12 +172,10 @@ public:
     std::function<void (bool)> onGesture;         // begin / end of a drag
     std::function<void()> onMenu, onReset;
     std::function<void (bool)> onHover;
-    yup::String hint;
     std::function<bool()> isDisabled;             // true: drawn faded and not moved by the mouse (DRIVE in LINE)
     bool lastDisabled = false;                    // as painted last
     std::function<yup::String()> title;           // Lever: the name printed above it
     std::function<yup::String (bool)> endLabel;   // Lever: the words at the low (false) and high (true) ends
-    yup::Color led { 0 };                        // Mini: the cap's LED colour (owner, 2026-12-22), by its group
     float textScale = 1.0f;                       // Lever: lettering size (the Symphonizer plate's are larger)
     bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last
@@ -279,10 +275,18 @@ private:
         std::function<void (bool)> onHover;
     };
 
+    // The help balloon: a bold title, the text, and small letters at the foot. A notice (where a preset
+    // was saved) uses it too, with a text alone.
     struct Bubble : public yup::Component
     {
-        yup::String textToShow;
+        void setTexts (const yup::String& title, const yup::String& body, const yup::String& foot);
+        yup::Size<float> neededSize() const noexcept { return needed; }   // for the texts as they wrap
         void paint (yup::Graphics& g) override;
+        bool hitTest (float, float) override { return false; }            // never in the way of the control under it
+
+    private:
+        yup::StyledText lines[3];   // title, body, foot; empty: not there
+        yup::Size<float> needed;
     };
 
     // A see-through layer that only paints (the light of the brass buttons on the plate).
@@ -379,14 +383,20 @@ private:
     void showGlobalMenu (yup::Point<float> at);
     void showLcdMessage (const yup::String& text, int forMs = 0);
     void stepPreset (int delta);
-    void hoverChanged (yup::Component* c, const yup::String& text, bool entered);
+    void hoverChanged (yup::Component* c, const char* helpId, bool entered);
+    const char* helpNow (const char* helpId);   // the text's name for the controls as they stand now
+    void showHelp (const yup::Component& control, const char* helpId, bool byTouch = false);
+    void hideBubble();
     void showNotice (const yup::String& text, int forMs);
-    void placeBubble (const yup::Component& anchor, const yup::String& text);
+    void placeBubble (const yup::Component& anchor);
     float defaultScale() const;
 
     LowreyAudioProcessor& proc;
     int baseW = 0, baseH = 0;
     int texH = 0;
+    // the console's scale from before the Symphonizer plate came or went, until the window is resized by hand
+    float plateScale = 0.0f;
+    yup::uint32 plateSince = 0;
     // In the browser the page decides the canvas size and stretches it to fill the page (owner, 2026-12-22:
     // "desativando o symphonizer, o resto estica"): a section switched there keeps the console's scale and
     // its top, and the window its size, until the page is resized
@@ -476,9 +486,15 @@ private:
     yup::String lastLcdMessage;   // the message the text above was made with
     unsigned lcdTick = 0;
 
-    yup::Component* hovered = nullptr;
-    yup::String hoveredText;
-    yup::uint32 hoverSince = 0;
+    // The help balloon comes when the pointer has rested on a control for kHelpWaitMs, or sooner on
+    // the way from one whose balloon was open. A press puts it away until the pointer leaves. A
+    // finger does not rest on a control: on a touch screen the menu of a long press offers it.
+    yup::Component* hovered = nullptr;     // under the pointer
+    yup::Component* lastTouched = nullptr; // a finger's last one (its menu offers the balloon)
+    const char* hoveredHelp = nullptr;     // its text's name in HelpTexts.h
+    yup::uint32 hoverSince = 0, hoverWait = 0, helpSeenAt = 0;
+    bool helpMuted = false, pressUnderWay = false, noticeShown = false;
+    yup::uint32 touchHelpUntil = 0;        // the balloon a finger asked for stays until then
     yup::String noticeText;
     yup::uint32 noticeUntil = 0;
 

@@ -3,43 +3,40 @@
 
 namespace lowrey
 {
-// Trapezoidal state-variable filter (Cytomic / Simper). Used for the fixed voicing filters
-// of the quality control chassis. Cut-offs never move: a tab only decides which filter a
-// collector feeds, exactly like the triode filters of the organ.
-struct SVF
+// Trapezoidal state-variable filter (Cytomic / Simper), the only one of the organ engine. In float (SVF) for the
+// fixed voicing filters of the quality control chassis: their cut-offs never move, a tab only decides which filter
+// a collector feeds, exactly like the triode filters of the organ. In double (SVFd) for the filters that move while
+// they ring (the Choir's formants, the synthesizer's).
+template <typename T>
+struct StateVariable
 {
-    void set (double fc, double q, double sr)
+    void set (double fc, double q, double sr) noexcept { setDamping (fc, 1.0 / q, sr); }
+    void setDamping (double fc, double k, double sr) noexcept   // k = 1 / Q
     {
-        const double g = std::tan (3.14159265358979 * std::fmin (fc, sr * 0.45) / sr);
-        const double k = 1.0 / q;
-        a1 = (float) (1.0 / (1.0 + g * (g + k)));
-        a2 = (float) (g * a1);
-        a3 = (float) (g * a2);
+        const double g = std::tan (3.141592653589793 * std::fmin (fc, sr * 0.45) / sr);
+        a1 = (T) (1.0 / (1.0 + g * (g + k)));
+        a2 = (T) (g * a1);
+        a3 = (T) (g * a2);
     }
-    void reset() { ic1 = ic2 = 0.0f; }
+    void reset() noexcept { ic1 = ic2 = T (0); }
 
-    inline float lp (float v0) noexcept
+    struct Out { T band, low; };
+    inline Out step (T v0) noexcept
     {
-        const float v3 = v0 - ic2;
-        const float v1 = a1 * ic1 + a2 * v3;
-        const float v2 = ic2 + a2 * ic1 + a3 * v3;
-        ic1 = 2.0f * v1 - ic1;
-        ic2 = 2.0f * v2 - ic2;
-        return v2;
+        const T v3 = v0 - ic2;
+        const T v1 = a1 * ic1 + a2 * v3;
+        const T v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = T (2) * v1 - ic1;
+        ic2 = T (2) * v2 - ic2;
+        return { v1, v2 };
     }
+    inline T lp (T x) noexcept { return step (x).low; }
+    inline T bp (T x) noexcept { return step (x).band; }
 
-    inline float bp (float v0) noexcept
-    {
-        const float v3 = v0 - ic2;
-        const float v1 = a1 * ic1 + a2 * v3;
-        const float v2 = ic2 + a2 * ic1 + a3 * v3;
-        ic1 = 2.0f * v1 - ic1;
-        ic2 = 2.0f * v2 - ic2;
-        return v1;
-    }
-
-    float a1 = 0, a2 = 0, a3 = 0, ic1 = 0, ic2 = 0;
+    T a1 = 0, a2 = 0, a3 = 0, ic1 = 0, ic2 = 0;
 };
+using SVF = StateVariable<float>;
+using SVFd = StateVariable<double>;
 
 struct OnePole
 {

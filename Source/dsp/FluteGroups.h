@@ -14,12 +14,13 @@
 //   5 1/3', 2 2/3': C2-D#3, E3-A3, A#3-D#4, E4-A4, A#4-D#5, E5-A5, A#5-D#6, E6-A6,
 //                  A#6-C7 (group 9, 2 2/3' only; on 5 1/3' those keys stay in group 8)
 //
-// Filter of each group: a 2-pole low-pass at fc, then gain. In the organ the flute groups feed
-// the same triode tone filters as the other voices (service text p.314, Dwg. 5), plain RC
-// networks with no resonance, so Q 0.5 (two real poles) like the triode filters of
-// LowreyEngine.h. Same filter, same phase: a flute and a reed on one filter add up instead of
-// cancelling (owner, 2026-12-03: Lowrey samples and manuals point to two poles). Only the
-// doubler coils (3400 / 4800) are tuned and resonant.
+// Filter of each group: the rung of the flutes' ladder at fc (kToneFilterHz in Voicing.h: 2-pole RC
+// low-passes, no resonance), reached at the group's gain. A figure that several groups use is one
+// filter, whatever the footage, as in the organ, where the flute groups feed the same triode tone
+// filters as the other voices (service text p.314, Dwg. 5). The reeds' ladder has the same filters, so
+// a flute and a reed on one figure are in phase and add up instead of cancelling (owner, 2026-12-03:
+// Lowrey samples and manuals point to two poles). Only the doubler coils (3400 / 4800) are tuned and
+// resonant.
 // The gains keep each group at the level it had with the earlier 4-pole filters (owner's
 // voicing), measured as the average power of the group's keys: only the slope changed.
 // Cut-offs come from the low-pass ladder 212, 300, 425, 600, 850, 1200, 1700, 2400, 3400,
@@ -33,7 +34,7 @@
 // Keys that the doubler coils play (4' and 2' above E7, Tone Color from A#5) go through these groups
 // too: the coil output is a tone like any other.
 //
-// This file can be regenerated from the "Flute Groups" table artifact (Copy C++ button).
+// The table can be regenerated from the "Flute Groups" table artifact (Copy C++ button), without its Q column.
 
 #include "Voicing.h"
 
@@ -43,10 +44,14 @@ inline constexpr int kMaxFluteGroups = 9;
 
 struct FluteGroup
 {
-    int firstMidi, lastMidi; // key range, inclusive
-    float fc;                // low-pass cut-off, Hz
-    float q;                 // Q of the 2-pole low-pass (0.5 = two real poles, no resonance)
-    float gain;              // linear gain after the filter
+    constexpr FluteGroup() noexcept = default;
+    constexpr FluteGroup (int first, int last, float hz, float level) noexcept
+        : firstMidi (first), lastMidi (last), fc (hz), gain (level), filter (toneFilterOf (hz)) {}
+
+    int firstMidi = 0, lastMidi = 0; // key range, inclusive
+    float fc = 0.0f;                 // cut-off, Hz: a figure of the ladder
+    float gain = 0.0f;               // linear gain into the filter
+    int filter = -1;                 // its rung (kToneFilterHz)
 };
 
 struct FluteGroupSet
@@ -57,39 +62,49 @@ struct FluteGroupSet
 
 // Indexed by Footage: F16, F8, F4, F2, F513, F223, FNazard.
 inline constexpr FluteGroupSet kFluteGroups[kNumFootages] = {
-    /* 16' */ { 5, { { 36, 64,  212, 0.50f, 0.83f }, { 65, 70,  212, 0.50f, 0.54f },
-                     { 71, 76,  300, 0.50f, 0.54f }, { 77, 82,  425, 0.50f, 0.54f },
-                     { 83, 96,  600, 0.50f, 0.48f } } },
-    /* 8'  */ { 7, { { 36, 58,  212, 0.50f, 0.78f }, { 59, 64,  300, 0.50f, 0.54f },
-                     { 65, 70,  425, 0.50f, 0.54f }, { 71, 76,  600, 0.50f, 0.54f },
-                     { 77, 82,  850, 0.50f, 0.54f }, { 83, 88, 1200, 0.50f, 0.54f },
-                     { 89, 96, 1200, 0.50f, 0.36f } } },
-    /* 4'  */ { 7, { { 36, 58,  425, 0.50f, 0.78f }, { 59, 64,  600, 0.50f, 0.54f },
-                     { 65, 70,  850, 0.50f, 0.54f }, { 71, 76, 1200, 0.50f, 0.54f },
-                     { 77, 82, 1700, 0.50f, 0.53f }, { 83, 88, 2400, 0.50f, 0.54f },
-                     { 89, 96, 2400, 0.50f, 0.45f } } },
-    /* 2'  */ { 7, { { 36, 58,  850, 0.50f, 0.78f }, { 59, 64, 1200, 0.50f, 0.54f },
-                     { 65, 70, 1700, 0.50f, 0.53f }, { 71, 76, 2400, 0.50f, 0.54f },
-                     { 77, 82, 3400, 0.50f, 0.57f }, { 83, 88, 4800, 0.50f, 0.58f },
-                     { 89, 96, 3400, 0.50f, 0.58f } } },
-    /* 5 1/3' */ { 8, { { 36, 51,  212, 0.50f, 0.70f }, { 52, 57,  300, 0.50f, 0.54f },
-                        { 58, 63,  425, 0.50f, 0.54f }, { 64, 69,  600, 0.50f, 0.54f },
-                        { 70, 75,  850, 0.50f, 0.54f }, { 76, 81, 1200, 0.50f, 0.54f },
-                        { 82, 87, 1700, 0.50f, 0.53f }, { 88, 96, 2400, 0.50f, 0.64f } } },
-    /* 2 2/3' */ { 9, { { 36, 51,  425, 0.50f, 0.88f }, { 52, 57,  600, 0.50f, 0.81f },
-                        { 58, 63,  850, 0.50f, 0.81f }, { 64, 69, 1200, 0.50f, 0.81f },
-                        { 70, 75, 1700, 0.50f, 0.82f }, { 76, 81, 2400, 0.50f, 0.82f },
-                        { 82, 87, 3400, 0.50f, 0.81f }, { 88, 93, 4800, 0.50f, 0.81f },
-                        { 94, 96, 3400, 0.50f, 0.83f } } },
+    /* 16' */ { 5, { { 36, 64,  212, 0.83f }, { 65, 70,  212, 0.54f },
+                     { 71, 76,  300, 0.54f }, { 77, 82,  425, 0.54f },
+                     { 83, 96,  600, 0.48f } } },
+    /* 8'  */ { 7, { { 36, 58,  212, 0.78f }, { 59, 64,  300, 0.54f },
+                     { 65, 70,  425, 0.54f }, { 71, 76,  600, 0.54f },
+                     { 77, 82,  850, 0.54f }, { 83, 88, 1200, 0.54f },
+                     { 89, 96, 1200, 0.36f } } },
+    /* 4'  */ { 7, { { 36, 58,  425, 0.78f }, { 59, 64,  600, 0.54f },
+                     { 65, 70,  850, 0.54f }, { 71, 76, 1200, 0.54f },
+                     { 77, 82, 1700, 0.53f }, { 83, 88, 2400, 0.54f },
+                     { 89, 96, 2400, 0.45f } } },
+    /* 2'  */ { 7, { { 36, 58,  850, 0.78f }, { 59, 64, 1200, 0.54f },
+                     { 65, 70, 1700, 0.53f }, { 71, 76, 2400, 0.54f },
+                     { 77, 82, 3400, 0.57f }, { 83, 88, 4800, 0.58f },
+                     { 89, 96, 3400, 0.58f } } },
+    /* 5 1/3' */ { 8, { { 36, 51,  212, 0.70f }, { 52, 57,  300, 0.54f },
+                        { 58, 63,  425, 0.54f }, { 64, 69,  600, 0.54f },
+                        { 70, 75,  850, 0.54f }, { 76, 81, 1200, 0.54f },
+                        { 82, 87, 1700, 0.53f }, { 88, 96, 2400, 0.64f } } },
+    /* 2 2/3' */ { 9, { { 36, 51,  425, 0.88f }, { 52, 57,  600, 0.81f },
+                        { 58, 63,  850, 0.81f }, { 64, 69, 1200, 0.81f },
+                        { 70, 75, 1700, 0.82f }, { 76, 81, 2400, 0.82f },
+                        { 82, 87, 3400, 0.81f }, { 88, 93, 4800, 0.81f },
+                        { 94, 96, 3400, 0.83f } } },
     // Nazard 2 2/3' (true pitch, 2026-12-18): the Tone Color's groups (owner). Its groups 7-9 are the
     // keys that the doubler coils play, A#5-D#6 on 3400, E6-A6 on 4800, A#6-C7 back on 3400, and their
     // low-passes sit on the same figures.
-    /* Nazard */ { 9, { { 36, 51,  425, 0.50f, 0.88f }, { 52, 57,  600, 0.50f, 0.81f },
-                        { 58, 63,  850, 0.50f, 0.81f }, { 64, 69, 1200, 0.50f, 0.81f },
-                        { 70, 75, 1700, 0.50f, 0.82f }, { 76, 81, 2400, 0.50f, 0.82f },
-                        { 82, 87, 3400, 0.50f, 0.81f }, { 88, 93, 4800, 0.50f, 0.81f },
-                        { 94, 96, 3400, 0.50f, 0.83f } } },
+    /* Nazard */ { 9, { { 36, 51,  425, 0.88f }, { 52, 57,  600, 0.81f },
+                        { 58, 63,  850, 0.81f }, { 64, 69, 1200, 0.81f },
+                        { 70, 75, 1700, 0.82f }, { 76, 81, 2400, 0.82f },
+                        { 82, 87, 3400, 0.81f }, { 88, 93, 4800, 0.81f },
+                        { 94, 96, 3400, 0.83f } } },
 };
+
+// Every group of the table feeds a filter that exists.
+constexpr bool fluteGroupsOnLadder() noexcept
+{
+    for (const FluteGroupSet& set : kFluteGroups)
+        for (int i = 0; i < set.numGroups; ++i)
+            if (set.g[i].filter < 0) return false;
+    return true;
+}
+static_assert (fluteGroupsOnLadder(), "a flute group has a cut-off that is not in kToneFilterHz");
 
 // Group of a key (0-based key index, key 0 = MIDI 36) for a footage; -1 if not covered.
 inline int fluteGroupOfKey (Footage f, int key) noexcept

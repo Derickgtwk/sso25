@@ -1,5 +1,5 @@
-**SSO-25** 0.8.4.9, a free organ plugin that recreates the Lowrey Lincolnwood, the 1960s American home organ
-with two keyboards and pedals.
+**SSO-25** 0.8.4.9, a free organ plugin: the Lowrey Lincolnwood, a 1960s American tube home organ with two keyboards
+and pedals, made stronger by the rest of the Lowrey family.
 
 ## What's new since 0.8.4
 
@@ -60,7 +60,8 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
 ## New: Symphonizer synthesizer
 
 A synthesizer on a strip of small faders at the foot of the Symphonizer plate, with no preset buttons:
-the sound is made with the faders. It is built from the parts of the Lowrey Symphonizers (the GAK25H's
+the sound is made with the faders. They and the strip's toggle switches wear white vinyl caps, as on the
+modular synthesizers of the 1970s. It is built from the parts of the Lowrey Symphonizers (the GAK25H's
 divider squares, keyer and Wow Wow; the H25-4 and D575 Orchestral Symphonizers' stairstep, percussion and
 brass keying, octave coupler, filter envelope and Repeat; the D575 Solo's pulse and delayed vibrato; the
 D575's Double Bass on the pedals):
@@ -143,8 +144,8 @@ sets its release.
 
 A **SYMPH** button on the top strip switches the whole Symphonizer section on or off. Off, its plate
 leaves the panel and the window gets shorter, and none of it plays (the organ sounds exactly as without
-it). The Golden Harp speed and chorus speed levers live on that plate too, so they leave with it and
-keep their settings.
+it). It starts off, and a preset turns it on only when it uses one of the Symphonizers. The Golden Harp
+speed and chorus speed levers live on that plate too, so they leave with it and keep their settings.
 
 ## New: Symphonic Strings (H25-4 and D575)
 
@@ -291,6 +292,10 @@ projects and MIDI Program Change still pick the same sounds):
 - The maker's name and emblem on the Great's title line.
 - **The words on a tab stand where the tab does**: at the top what it does when up, at the bottom what it
   does all the way down. Swell Cancel and the two pedal voices, which had no words, read Off / On.
+- **Every control explains itself**: rest the pointer on any tab, rocker, lever, fader or button and a balloon
+  says what it does. A plain voice gets one short line; AOC, Swell Cancel, the Glide modes, the Leslie and the
+  others that need it get a real explanation. The balloons come sooner, and leave when you click. On a
+  phone or tablet, hold a tab and choose *What it does*.
 - **Larger lettering on every tab and rocker**, easier to read when the window is small: bigger
   names, footages and effect keying, footages printed as on the console (5⅓', 2⅔'), and the rocker
   words that are not engaged less faded.
@@ -319,6 +324,8 @@ projects and MIDI Program Change still pick the same sounds):
 
 ## Fixes
 
+- **No more stray clicks from the power amplifier on a full organ.** With many tabs on and full chords, the amplifier
+  model now and then gave a few wrong samples. The Full Organ factory preset had them.
 - **Windows, Standalone app: the title bar stays on the screen.** On small screens (1366 x 768, or 1920 x 1080 at 150%)
   the window opened with its title bar above the top of the screen, where the mouse could not move or close it. It now
   fits the screen, and a window saved out of reach opens in the middle again.
@@ -339,6 +346,9 @@ projects and MIDI Program Change still pick the same sounds):
   loaded.
 - **Windows:** the log keeps whole lines when the program is in a folder named in Russian, Japanese or another
   script with letters of its own.
+- **Windows 7 (experimental):** the plugin and the Standalone no longer ask Windows for anything Windows 7 (64-bit, SP1)
+  does not have, which kept them from loading there. The window needs Microsoft's free update KB4019990. It has not been
+  confirmed on a real Windows 7 yet: reports are welcome.
 - **Linux: the plugin window opens inside the DAW's window.** On systems as installed (Debian, Fedora, Ubuntu, Linux
   Mint, openSUSE), the DAW showed an empty window and the organ opened in a second one, in VST3 and CLAP, in every
   version up to 0.8.4.9. It only worked where the developer package of libX11 was installed, or on Arch.
@@ -402,14 +412,16 @@ audio output and MIDI keyboard in Settings).
 - AOC (Automatic Orchestra Control), which fills in the harmony under the melody from the left-hand
   chord.
 - Pedals with Bourdon and String Bass.
-- A Marimba Repeat, a Percussion, a true Nazard 2 2/3', a Kinura 8' and the Golden Harp, from a later Lowrey (the GAK25H).
+- A Marimba Repeat, a Percussion, a true Nazard 2 2/3', a Kinura 8', a Multi-Channel Chorus and the Golden Harp, from a later Lowrey (the GAK25H).
+- The Ensemble chorus and the Symphonic Strings of the H25-4, the strings of the Freeman String Symphonizer, the
+  Choir of the D575 Cotillion, and a synthesizer built from the parts of the Lowrey Symphonizers.
 - A built-in Leslie (slow, stop, fast) with a choice of speakers, and a tube amplifier with Drive.
 - 108 factory presets, many from the registration books of the era, plus your own presets.
 - MIDI Learn with a right click, and a resizable panel.
 
 ## System requirements
 
-Windows 10 or 11 (64-bit); macOS 11 or later (Apple silicon or Intel); Linux 64-bit with glibc 2.35
+Windows 10 or 11 (64-bit; Windows 7 SP1 64-bit is experimental); macOS 11 or later (Apple silicon or Intel); Linux 64-bit with glibc 2.35
 or later (Ubuntu 22.04, Debian 12, Fedora 39 or newer). Graphics: Direct3D 11 on Windows, OpenGL 4.2
 on Linux, Metal on the Mac. Details, and what is recommended, in the
 [README](https://github.com/Derickgtwk/sso25#system-requirements).

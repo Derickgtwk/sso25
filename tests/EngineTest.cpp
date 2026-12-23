@@ -846,15 +846,39 @@ int main (int argc, char** argv)
         CHECK (ref > 1e-6 && db < -30.0, "Pre-amps: at full Drive one manual does not distort the other (%.1f dB)", db);
     }
 
+    // ------------------------------------------------ the tabs' paths: each connection once, at the sum of its tabs' gains
+    {
+        auto paths = std::make_unique<TabPaths>();
+        std::mt19937 rng (3);
+        std::uniform_real_distribution<float> u (-1.0f, 1.0f);
+        float worst = 0.0f;
+        for (int round = 0; round < 200; ++round)
+        {
+            float level[kNumVoices], collector[kNumCollectors];
+            for (auto& x : level) x = rng() % 2 != 0 ? 0.5f + u (rng) * 0.5f : 0.0f;
+            for (auto& x : collector) x = u (rng);
+            float tabByTab[2][kNumChassisInputs] {}, byPath[2][kNumChassisInputs] {};
+            forEachLink ([&] (int voice, int manual, int from, int to, float gain) { tabByTab[manual][to] += level[voice] * gain * collector[from]; });
+            paths->setLevels (level);
+            paths->run (collector, [&] (int manual, int input, float x) { byPath[manual][input] += x; });
+            for (int m = 0; m < 2; ++m)
+                for (int i = 0; i < kNumChassisInputs; ++i) worst = std::max (worst, std::fabs (tabByTab[m][i] - byPath[m][i]));
+        }
+        CHECK (paths->count() < TabPaths::kNumLinks && worst < 1.0e-6f,
+               "Tabs' paths: %d connections of the voice table on %d paths, the same inputs as tab by tab (max diff %.1e)",
+               TabPaths::kNumLinks, paths->count(), (double) worst);
+    }
+
     // ------------------------------------------------ the two amplifiers (2026-12-20): Main / Leslie rockers
     {
         // Swell: Flute 8' (a flute) + Trumpet 8' (a reed); Great: Melodia 8'. Leslie amplifier in L, Main in R.
-        auto run = [] (int sw, int gr, int tib, int reed, std::vector<float>& A, std::vector<float>& B, bool& mainRan, bool brass = false)
+        auto run = [] (int sw, int gr, int tib, int reed, std::vector<float>& A, std::vector<float>& B, bool& mainRan, bool brass = false, bool builtIn = false)
         {
             Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
             Settings s; s.voice[5] = 1.0f; s.voice[8] = 1.0f; s.voice[kVoiceGreatBase + 1] = 1.0f;
             s.stereo[0] = sw; s.stereo[1] = gr; s.stereo[2] = tib; s.stereo[3] = reed;
-            s.chorusStereo = true;
+            s.chorusStereo = ! builtIn;
+            if (builtIn) e.setExpression (0.35f);   // the shoe half closed: its bass boost is in
             if (brass) s.synth.volume = 0.7f;
             e.setSettings (s);
             for (int k : { 24, 28, 31 }) e.noteOn (Engine::kUpper, k);
@@ -900,6 +924,11 @@ int main (int argc, char** argv)
         run (M, M, L, L, a1, b1, ran);
         double diff = 0; for (size_t i = (size_t) (SR * 0.5); i < a1.size(); ++i) diff = std::max (diff, (double) std::fabs (a1[i] - b1[i]));
         CHECK (ran && diff < 1e-4 && rmsOf (a1) > 1e-4, "Two amplifiers: Main and Leslie rockers on the same source give it to both amplifiers alike (max diff %.1e)", diff);
+        // the same with the built-in Leslie, where the Main amplifier's filters start from rest and not as a copy: until
+        // 2026-12-23 they had no coefficients there, so the Main amplifier missed the bass boost of the expression shoe
+        run (M, M, L, L, a1, b1, ran, false, true);
+        diff = 0; for (size_t i = (size_t) SR; i < a1.size(); ++i) diff = std::max (diff, (double) std::fabs (a1[i] - b1[i]));
+        CHECK (ran && diff < 1e-4 && rmsOf (a1) > 1e-4, "Two amplifiers: alike with the built-in Leslie too, the shoe half closed (max diff %.1e)", diff);
         // GAK: Tibia on the Main takes the flutes; Reeds on the Main the reeds (the manual rockers at Both)
         run (Bo, Bo, M, L, a1, b1, ran);
         const double tibL = rmsOf (a1), tibM = rmsOf (b1);
@@ -1476,6 +1505,24 @@ int main (int argc, char** argv)
         tone (33, 0.7f, hBass); tone (1000, 0.7f, hMid); tone (6000, 0.7f, hTreble);
         CHECK (std::abs (g1k) < 0.1 && std::abs (g33) < 0.5 && std::abs (g10k) < 0.5, "small signal flat: %+.2f dB at 33 Hz, %+.2f at 1 kHz, %+.2f at 10 kHz", g33, g1k, g10k);
         CHECK (hBass > hMid + 6 && hTreble > hMid + 6, "3rd harmonic at 0.7: %.0f dB at 33 Hz, %.0f at 1 kHz, %.0f at 6 kHz", hBass, hMid, hTreble);
+        // the loop's equation, g + k * pair (g) = q, solved for any jump from one sample to the next (2026-12-23: the
+        // earlier solver gave up after 12 steps, and a hard-driven full organ had wrong samples)
+        std::mt19937 rng (7); std::uniform_real_distribution<float> uni (-1.0f, 1.0f);
+        for (int tube = 0; tube < tube::kNumPowerTubes; ++tube)
+        {
+            const auto& m = tube::PowerAmp::models()[tube];
+            tube::PowerAmp::Stage st; st.model = &m;
+            double worst = 0;
+            for (int i = 0; i < 200000; ++i)
+            {
+                const float sc = 0.96f + 0.04f * uni (rng), k = m.A * (0.5f + 0.5f * std::abs (uni (rng))), q = uni (rng) * (i % 3 == 0 ? 40.0f : i % 3 == 1 ? 8.0f : 0.1f);
+                const double p = st.solve (q, k, sc), g = (double) q - (double) k * p;             // the grid that p implies
+                const double u = std::min (std::abs (g) / sc * m.gScale, (double) m.st.size() - 1.001);
+                const size_t j = (size_t) u; const double pair = std::copysign (sc * (m.st[j] + (m.st[j + 1] - m.st[j]) * (u - (double) j)), g);
+                worst = std::max (worst, std::abs (pair - p));
+            }
+            CHECK (worst < 1.0e-4, "%s: feedback loop solved at every sample (worst error %.1e of %.2f)", m.name, worst, m.stMax);
+        }
     }
 
     // ---------------------------------------------------------------- pre-amp tubes: same headroom

@@ -192,7 +192,7 @@ public:
         double ring = 0.0;
         for (auto& s : svf) ring = std::max (ring, std::abs (s.ic1) + std::abs (s.ic2));
         live = any || anyOn || ring > 1.0e-6;
-        if (! live) { for (auto& s : svf) s.ic1 = s.ic2 = 0.0; for (auto& h : hpState) h = 0.0; }
+        if (! live) { for (auto& s : svf) s.reset(); for (auto& h : hpState) h = 0.0; }
         return (float) (x * vol * kOutputScale);
     }
 
@@ -223,29 +223,8 @@ private:
         return 0.5 * (1.0 + (r > 0.0 ? 390e3 / r : 0.0));   // 0.5 .. 1
     }
 
-    struct Svf   // a 2-pole resonant low-pass (unity at DC): the OTA pair as two integrators
-    {
-        double g = 0.0, k = 0.0, a1 = 0.0, a2 = 0.0, a3 = 0.0, ic1 = 0.0, ic2 = 0.0;
-        double lp (double v0) noexcept
-        {
-            const double v3 = v0 - ic2;
-            const double v1 = a1 * ic1 + a2 * v3;
-            const double v2 = ic2 + a2 * ic1 + a3 * v3;
-            ic1 = 2.0 * v1 - ic1;
-            ic2 = 2.0 * v2 - ic2;
-            return v2;
-        }
-    };
-    void design (int i) noexcept
-    {
-        auto& s = svf[i];
-        const double f = std::min (freq[i], 0.45 * sr);
-        s.g = std::tan (kPi * f / sr);
-        s.k = 1.0 / kQ[i];
-        s.a1 = 1.0 / (1.0 + s.g * (s.g + s.k));
-        s.a2 = s.g * s.a1;
-        s.a3 = s.g * s.a2;
-    }
+    // a formant: a 2-pole resonant low-pass (unity at DC), the OTA pair as two integrators
+    void design (int i) noexcept { svf[i].set (freq[i], kQ[i], sr); }
 
     static constexpr double kSoloLevel = 1.6;     // Q12 + Q13 in parallel (estimate)
     static constexpr double kOutputScale = 0.22;  // level: an Upper Choir chord about as loud as the H25 Viola 8
@@ -253,7 +232,7 @@ private:
     double sr = 48000.0, cAtk = 0.0, cRel = 0.0, cFade = 0.0, cGlide = 0.0, cLevel = 0.0, vol = 0.7;
     double aHp[3] {}, hpState[3] {};
     double freq[3] {}, level = 0.5;
-    Svf svf[3];
+    SVFd svf[3];
     int coefTick = 0;
     unsigned mask = 0;
     bool live = false;

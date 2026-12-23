@@ -70,12 +70,16 @@ jobs:
         with:
           path: site
 
-  # The page in the real Safari: Mac, iPhone and iPad (the last two in Apple's simulator). By hand, from
-  # Actions > Web version > Run workflow, because GitHub's Macs are few and often busy.
+  # The page in the real Safari: Mac and iPhone (in Apple's simulator). By hand, from Actions > Web version >
+  # Run workflow, because GitHub's Macs are few and often busy. Three kinds of Mac: their graphics differ.
   safari:
     if: github.event_name == 'workflow_dispatch'
     needs: build
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -91,12 +95,12 @@ jobs:
           python3 -m venv venv && venv/bin/pip install -q pillow
           sudo safaridriver --enable
           sw_vers; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
-          venv/bin/python tests/web_safari.py site pictures
+          venv/bin/python tests/web_safari.py site pictures mac iphone
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: safari-pictures
+          name: safari-pictures-${{ matrix.os }}
           path: pictures
 
   publish:

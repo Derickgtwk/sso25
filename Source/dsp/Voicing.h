@@ -46,14 +46,32 @@ inline constexpr int kFootageOffset[kNumFootages] = { -12, 0, 12, 24, 7, 7, 19 }
 // Destinations inside one quality control chassis.
 enum Dest
 {
-    Flute = 0,               // flute filters: one low-pass per key-range collector group
-    Form212, Form300, Form425, Form600, Form850, Form1200, Form1700, Form2400, // triode tone filters
+    Flute = 0,               // flute filters: each key-range collector group into its rung of the flutes' ladder
+    Form212, Form300, Form425, Form600, Form850, Form1200, Form1700, Form2400, // a rung of the reeds' ladder, in the order of kToneFilterHz
     StrAmp,                  // string doubler amplifier (broadband)
     KinuraCoil,              // Kinura 8' (GAK25H): a fixed coil band-pass, then the string amp (see Chassis)
     VoxCoupling              // Vox Humana 8': its own coupling network into the 1700 filter (Heritage Dwg. 5C)
 };
-inline constexpr int kNumFormants = 8;
-inline constexpr double kFormantHz[kNumFormants] = { 212, 300, 425, 600, 850, 1200, 1700, 2400 };
+
+// The ladder of tone filters: 2-pole low-passes, one per figure. In the organ each manual has one
+// filter of each figure from 212 to 2400 (packs P-5789-2 to -9, Dwg. 5A to 5C), shared by the flutes
+// and the reeds of that manual; 3400 and 4800 are the plugin's (the organ has only the doubler coils
+// there). Here each manual has two ladders, the flutes' and the reeds' (as on the GAK25H, Dwg. 5),
+// because the Ensemble and the stereo rockers take the two families apart (ToneFilters in
+// LowreyEngine.h). RC networks, no resonance: Q 0.5 = two real poles. docs/TECHNICAL.md reads all
+// this beside the real organs.
+inline constexpr int kNumToneFilters = 10;
+inline constexpr float kToneFilterHz[kNumToneFilters] = { 212, 300, 425, 600, 850, 1200, 1700, 2400, 3400, 4800 };
+inline constexpr double kToneFilterQ = 0.5;
+
+// The rung of a figure, or -1 if the ladder has none.
+constexpr int toneFilterOf (float hz) noexcept
+{
+    for (int i = 0; i < kNumToneFilters; ++i)
+        if (kToneFilterHz[i] == hz) return i;
+    return -1;
+}
+static_assert (Form2400 - Form212 == toneFilterOf (2400), "Form212 to Form2400 follow the ladder");
 
 // Key groups of a footage (the flute collector groups of FluteGroups.h), as a bit mask:
 // Grps (1, 3) = groups 1 to 3. kAllGroups = the whole collector.

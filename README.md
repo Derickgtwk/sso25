@@ -1,17 +1,58 @@
 # SSO-25
 
-**A 1960s American home organ, with two keyboards and pedals, inside your DAW.**
+**A 1960s tube Lowrey, made stronger by its whole family, in one free plugin.**
 
-SSO-25 is a free organ plugin, in VST3, CLAP and AU (Mac), plus a standalone app, for Windows,
-macOS and Linux. It recreates the
-Lowrey Lincolnwood, a tube electronic organ found in countless American living rooms at the time.
-The sound was built from the original service manual and checked against recordings of real
-organs.
+At the heart of SSO-25 is one organ: the Lowrey Lincolnwood, a tube home organ with two keyboards and
+pedals, recreated from its tone generators to its built-in Leslie. The rest of the family makes it stronger.
+Other Lowreys lend it their best ideas: the Golden Harp, the Percussion and the Marimba Repeat, the
+Ensemble chorus, the strings, the Choir, and a synthesizer made from the parts of their Symphonizers.
+No single Lowrey ever had all of this.
+
+It was built from the organs' own service manuals and checked against recordings of real ones. VST3, CLAP
+and AU (Mac), plus a standalone app, for Windows, macOS and Linux.
 
 [![The SSO-25 panel: click to play it in your browser](docs/sso-25-panel.png)](https://derickgtwk.github.io/sso25/)
 
 **[Download the latest version](https://github.com/Derickgtwk/sso25/releases/latest)** ·
 **[Try it in your browser](https://derickgtwk.github.io/sso25/)**
+
+## One organ, a family behind it
+
+**The Lincolnwood is the organ you play.** Both keyboards and the pedals with their tabs, the tone
+generators, the sustain and slow attack, the AOC, the glide, the tube amplifiers and the built-in Leslie
+are all its own. The others make it stronger:
+
+| From the family | What it adds to the Lincolnwood |
+|---|---|
+| **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
+| **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, softer key envelopes, and flutes and reeds placed apart in stereo |
+| **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
+| **D575 Cotillion** (integrated circuits) | The Choir, which sings a new vowel with each key you press |
+| **Freeman String Symphonizer** | A string section that moves, with its own bass, treble, sustain and reverb |
+| **The Symphonizers together** | A synthesizer on a strip of faders: oscillator, filter, two envelopes, tremolo, repeat and vibrato |
+| **Garth Hudson's Lowreys** (The Band) | The deeper glide, about a whole tone, next to the stock one |
+
+SSO-25 does not copy each of these organs tab by tab: the panel stays the Lincolnwood's, with the others'
+voices added where they fit. Leave them off and you have the Lincolnwood alone. What came from each
+manual, and what had to be estimated, is in the [technical notes](docs/TECHNICAL.md).
+
+## Playing it
+
+- **No note limit**: as in the original, every note is always sounding, and the keys and tabs only
+  choose and filter what you hear. Hold down both keyboards end to end with everything on.
+- **The Lowrey way of playing**: notes that die away after you release the key, slow attack, vibrato and
+  the Glide, the note that slides down and comes back, the trademark of these organs.
+- **AOC (Automatic Orchestra Control)**: you play the melody on top and the chord below, and the
+  organ fills in the harmony under each melody note, like a small orchestra.
+- **Golden Harp**: hold a chord on the lower keyboard, press HARP, and it sweeps up the upper one.
+- **Repeats in time with your song**: the Marimba Repeat (half of a chord on the beat, half off it) and
+  the Percussion's repeat run free or follow the DAW's tempo.
+- **From clean to roaring**: DRIVE pushes the tube amplifiers into distortion before the Leslie, with a
+  choice of tubes and speakers. The LESLIE rocker picks the organ's own rotating speaker, the output
+  without it for your own Leslie, or a clean output for each keyboard.
+- **108 factory presets**: many from the registration books of the era, plus rock classics, the new voices
+  and modern synth layers. Save your own, in folders.
+- **MIDI Learn** on any tab or control, with a right click, and a **panel you can resize** from 75% to 250%.
 
 ## Try it in your browser
 
@@ -33,42 +74,6 @@ app. It runs in recent versions of Firefox, Chrome, Edge, Safari and GNOME Web, 
 Mullvad Browser or LibreWolf, which come with WebGL2 turned off for privacy. The page is rebuilt from
 the main branch, so it can be ahead of the latest release.
 
-## What it has
-
-- **The full Lincolnwood panel**: the tabs of the upper (Swell) and lower (Great) keyboards, with
-  flutes, strings, reeds and brass, plus the special effects: Chimes, Vibra-Harp, Guitar,
-  Music Box, Accordion and Harpsichord.
-- **A real organ inside**: as in the original, every note is always sounding, and the tabs only
-  choose and filter what you hear. That is why there is no note limit: you can hold down both
-  keyboards end to end with everything on.
-- **The Lowrey way of playing**: sustain that lets notes die away after you release the key,
-  slow attack, vibrato and the Glide, the note that slides down and comes back, the trademark of
-  these organs.
-- **AOC (Automatic Orchestra Control)**: you play the melody on top and the chord below, and the
-  organ fills in the harmony under each melody note, like a small orchestra.
-- **Pedalboard** with Bourdon and String Bass, for the low end.
-- **From a later Lowrey, the GAK25H**: the **Marimba Repeat** (half of a chord strikes on the beat,
-  half off it, free or in time with the DAW), the **Percussion** (notes that are struck and die away,
-  Short or Long, with a repeat that strikes every note together), a true **Nazard 2 2/3'**, the buzzy theatre reed
-  **Kinura 8'** and the **Golden Harp** (hold a chord on the Great, press HARP, and it sweeps up the
-  Swell).
-- **The Symphonizer plate**: strings played from the organ's own tones (the Freeman String
-  Symphonizer, or the H25-4/D575 Symphonic Strings), the D575's Choir, and a **synthesizer** on a strip
-  of faders (oscillator, filter, a Wow-style filter envelope, volume envelope, tremolo, repeat, vibrato;
-  on either manual or the pedals) built from the parts of the Lowrey Symphonizers, plus the GAK25H's
-  **Multi-Channel Chorus**.
-- **Glide Depth**: Half is the stock Lowrey glide, Whole about the whole-tone bend Garth Hudson of The
-  Band had on his Lowreys.
-- **The Lincolnwood's built-in Leslie**: the LESLIE rocker chooses between the organ's own rotating
-  speaker (Internal), the output without it (External), so you can use your own Leslie, plugin or
-  real, and a clean output with each keyboard on its own DAW output (Line). LESLIE TREM has three positions: SLOW (chorus), STOP (the rotor coasts to a halt) and
-  FAST (tremolo). DRIVE pushes the amplifier into distortion, before the Leslie.
-- **108 factory presets**, many of them taken from the registration books of the era, a folder of
-  rock classics, one with a preset for each new voice (New Voices) and one of modern synth layers,
-  plus your own presets, which can be organized in folders. Presets keep the DRIVE too.
-- **MIDI Learn** on any tab or control, with a right click.
-- **Resizable panel**, from 75% to 250%.
-
 ## System requirements
 
 SSO-25 ships as **VST3**, **CLAP** and **Standalone** on all three systems, plus **AU** on macOS.
@@ -78,7 +83,7 @@ It needs a 64-bit system and a DAW that loads one of these formats (the Standalo
 
 | | Windows | macOS | Linux |
 |---|---|---|---|
-| System | Windows 10 or 11, 64-bit (Windows 7 cannot load it) | macOS 11 Big Sur or newer | glibc 2.35 or newer: Ubuntu 22.04+, Linux Mint 21+, Debian 12+, Fedora 39+, Arch, openSUSE Leap 15.6 / Tumbleweed |
+| System | Windows 10 or 11, 64-bit. Windows 7 SP1 64-bit: experimental, see below | macOS 11 Big Sur or newer | glibc 2.35 or newer: Ubuntu 22.04+, Linux Mint 21+, Debian 12+, Fedora 39+, Arch, openSUSE Leap 15.6 / Tumbleweed |
 | Processor | Any 64-bit x86 CPU (SSE2; AVX/AVX2 not needed). Windows on ARM runs the x64 build through emulation | Apple Silicon or Intel (universal binary) | Any 64-bit x86 CPU (SSE2; AVX/AVX2 not needed) |
 | Graphics | Direct3D 11. Without a Direct3D 11.1 GPU the panel falls back to software drawing (WARP), which works but is slower | Metal (every Mac that runs macOS 11) | OpenGL 4.2 |
 
@@ -86,6 +91,14 @@ Older Linux systems (Ubuntu 20.04, Debian 11, RHEL/Rocky/Alma 8 and 9, CentOS 7)
 distributions such as Alpine are not supported by the release builds; you can try building from
 source there. The Standalone plays through WASAPI, DirectSound or ASIO on Windows, Core Audio on
 macOS, and ALSA or JACK on Linux (JACK also covers PipeWire, through pipewire-jack).
+
+**Windows 7** (64-bit, Service Pack 1) is experimental: the files no longer ask for anything it does
+not have, but nobody has confirmed it on a real Windows 7 yet. It needs a free update from Microsoft,
+[KB4019990](https://support.microsoft.com/help/4019990) (the shader compiler), and
+the [platform update](https://learn.microsoft.com/en-us/windows/win32/direct3darticles/platform-update-for-windows-7)
+(KB2670838) is recommended. Without
+the first the organ still loads and plays, but its window cannot be drawn. Reports are welcome.
+Windows Vista and XP cannot load it.
 
 ### Recommended
 
@@ -161,6 +174,8 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
     setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, 12AT7, 6SN7, 300B),
     **Power tubes** (7591, 6L6GC, KT88) and the **Leslie speaker** used by Leslie Internal. Tubes
     and speaker are saved in presets.
+- **Rest the pointer on any control**: a balloon says what it does. On a phone or tablet, hold a tab and choose
+  *What it does*.
 - **Right-click a tab, a rocker, a lever, a lit button of the plate, GLIDE or HARP**: **MIDI Learn** for that control, then move a
   knob or press a key or pad. Each learned control gets a submenu: *Switch/Follow* (on while held,
   or the knob follows) or *Toggle* (every press flips it), and *Forget this control*. Rockers and
@@ -181,7 +196,8 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **Rockers** have two or three positions: click the top, middle or bottom. The three-position
   ones are Vibrato (Off / Light / Heavy), AOC (Off / Soft / Full), Swell to Great (Off / Soft /
   Full), Pedal Sustain (Off / Medium / Long), Pedal volume (Soft / Medium / Full) and LESLIE TREM.
-- **The Symphonizer plate**, under the levers at the top: click a lit button to turn a string or
+- **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; a preset opens it only
+  when it uses it): click a lit button to turn a string or
   Choir voice on. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
   them off. The synthesizer's strip at the plate's foot sounds once its VOLUME fader is up; drag a
   fader up or down, double-click it for its default. Its CANCEL switch leaves only the synthesizer on
@@ -286,5 +302,6 @@ The Windows Standalone app (SSO-25.exe) is built with Steinberg's ASIO SDK under
 so that program is distributed under the [GNU GPL version 3](packaging/licenses/GPL-3.0.txt); the
 plugins and the source code here are not affected. ASIO is a trademark of Steinberg Media Technologies GmbH.
 
-SSO-25 is an independent project, not affiliated with Lowrey. The names Lowrey and Lincolnwood
-belong to their owners and appear here only to say which organ the plugin recreates.
+SSO-25 is an independent project, not affiliated with Lowrey. The Lowrey name
+and the names of its organs belong to their owners and appear here only to say which instruments the plugin
+is modelled on. The same goes for Leslie, Freeman and the musicians mentioned.

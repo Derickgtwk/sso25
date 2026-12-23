@@ -423,11 +423,11 @@ public:
     static constexpr float  kSag       = 0.08f;
 
     // v: the static closed-loop curve (mid band, for tests and analysis); st: the open-loop
-    // push-pull pair, grid swing -> output (raw units, odd, so kept for g >= 0), with its slope.
+    // push-pull pair, grid swing -> output (raw units, odd, so kept for g >= 0).
     struct Model
     {
         const char* name; float headroom; std::vector<float> v; float range = 1.0f, scaleIn = 1.0f;
-        std::vector<float> st, dst; float gScale = 1.0f, stMax = 1.0f, A = 1.0f, outScale = 1.0f;
+        std::vector<float> st; float gScale = 1.0f, stMax = 1.0f, A = 1.0f, outScale = 1.0f;
     };
 
     // All the power tubes, index 0 = 7591 (default). Built once, on first use (about 5 ms each).
@@ -507,11 +507,9 @@ private:
         out.scaleIn = (float) (1.0 / (K * gain0));             // unity gain for small signals
         // the open-loop pair for the frequency-dependent loop (Stage): beyond kStageMax the grid
         // has clamped and the output no longer moves
-        out.st.assign (kTable, 0.0f); out.dst.assign (kTable, 0.0f);
+        out.st.assign (kTable, 0.0f);
         out.gScale = (float) ((kTable - 1) / kStageMax);
         for (int i = 0; i < kTable; ++i) out.st[(size_t) i] = (float) stage (kStageMax * i / (kTable - 1), c);
-        for (int i = 0; i + 1 < kTable; ++i) out.dst[(size_t) i] = (out.st[(size_t) i + 1] - out.st[(size_t) i]) * out.gScale;
-        out.dst[kTable - 1] = 0.0f;
         out.stMax = out.st[kTable - 1];
         out.A = (float) A;
         out.outScale = (float) K;
@@ -540,7 +538,12 @@ private:
     // a little over the static ceiling (the flat top tilts), as on the real amp. The loop is
     // solved exactly each sample (no delay in the feedback): the filters are trapezoidal one-poles,
     // whose present output is a straight line of the input, so the grid g solves
-    // g + k * pair (g) = q, found by Newton's method on the tabled pair.
+    // g + k * pair (g) = q. The pair is a table with straight lines between its points, and so is
+    // g + k * pair (g), which only rises: the segment that holds q is searched from the last sample's,
+    // and the answer read off its line. (Until Dec. 23, 2026 it was Newton's method, stopped after 12
+    // steps: at the edges of a hard-driven full organ that was too few, and some samples came out
+    // wrong, as clicks.)
+public: // for EngineTest, which checks the solver
     struct Stage
     {
         using Model = PowerAmp::Model;
@@ -548,7 +551,8 @@ private:
         const Model* model = nullptr;
         float sag = 0.0f, cSagDown = 1.0f, cSagUp = 1.0f;
         float g1 = 0.0f, g2 = 0.0f, g3 = 0.0f, r = (float) (kLagHz / kLeadHz);
-        float s1 = 0.0f, s2 = 0.0f, s3 = 0.0f, gPrev = 0.0f;
+        float s1 = 0.0f, s2 = 0.0f, s3 = 0.0f;
+        int segment = 0;   // of the pair's table, where the last sample's grid was
         static float tptG (double fc, double fs)
         {
             const double G = std::tan (3.14159265358979 * std::fmin (fc, 0.49 * fs) / fs);
@@ -559,18 +563,27 @@ private:
             cSagDown = tauCoef (0.010, fs); cSagUp = tauCoef (0.200, fs);
             g1 = tptG (kLagHz, fs); g2 = tptG (kCouplingHz, fs); g3 = tptG (kTransformerHz, fs);
         }
-        void reset() { sag = 0.0f; s1 = s2 = s3 = gPrev = 0.0f; }
+        void reset() { sag = 0.0f; s1 = s2 = s3 = 0.0f; segment = 0; }
 
-        // the pair (with the sag's scale sc) and its slope
-        inline float pair (float g, float sc, float& slope) const noexcept
+        // pair (g) for the grid g that solves g + k * pair (g) = q, with the sag's scale sc
+        inline float solve (float q, float k, float sc) noexcept
         {
-            const float u = std::abs (g) / sc;
-            const float f = u * model->gScale;
-            if (! (f < (float) (kTable - 1))) { slope = 0.0f; return f != f ? 0.0f : std::copysign (sc * model->stMax, g); } // NaN: never an index
-            const int i = (int) f;
-            const float t = f - (float) i;
-            slope = model->dst[(size_t) i];
-            return std::copysign (sc * (model->st[(size_t) i] + (model->st[(size_t) i + 1] - model->st[(size_t) i]) * t), g);
+            const float* st = model->st.data();
+            const float step = 1.0f / model->gScale, u = std::abs (q) / sc;
+            const auto at = [&] (int i) { return (float) i * step + k * st[i]; };
+            constexpr int kLast = kTable - 1;
+            if (! (u < at (kLast))) return u != u ? 0.0f : std::copysign (sc * model->stMax, q); // past the table the pair is flat; NaN: never an index
+            int lo = segment, hi = segment + 1;
+            for (int n = 1; lo > 0 && at (lo) > u; n *= 2) { hi = lo; lo = std::max (0, lo - n); }
+            for (int n = 1; hi < kLast && at (hi) <= u; n *= 2) { lo = hi; hi = std::min (kLast, hi + n); }
+            while (hi - lo > 1)
+            {
+                const int mid = (lo + hi) / 2;
+                if (at (mid) <= u) lo = mid; else hi = mid;
+            }
+            segment = lo;
+            const float h = at (lo), t = (u - h) / (at (hi) - h);
+            return std::copysign (sc * (st[lo] + (st[hi] - st[lo]) * t), q);
         }
 
         inline float operator() (float x) noexcept
@@ -584,22 +597,7 @@ private:
             const float a = c0 * h0 * m.A;
             const float k = a * o0;
             const float q = a * (xr + o0 * s3) + c0 * (h1 - s2);
-            // solve g + k pair(g) = q (increasing in g), from last sample's grid
-            const float span = k * sc * m.stMax;
-            float lo = q - span, hi = q + span, g = std::fmin (hi, std::fmax (lo, gPrev)), p = 0.0f;
-            for (int it = 0; it < 12; ++it)
-            {
-                float d;
-                p = pair (g, sc, d);
-                const float F = g + k * p - q;
-                if (std::abs (F) < 1.0e-7f * (1.0f + std::abs (q))) break;
-                if (F > 0.0f) hi = g; else lo = g;
-                float gn = g - F / (1.0f + k * d);
-                if (! (gn > lo && gn < hi)) gn = 0.5f * (lo + hi);
-                g = gn;
-            }
-            { float unused; p = pair (g, sc, unused); }
-            gPrev = g;   // next sample starts from here
+            const float p = solve (q, k, sc);
             // advance the filters with the solved signals
             const float y = o0 * (p - s3);
             const float u1 = m.A * (xr - y);
@@ -614,6 +612,8 @@ private:
             return out;
         }
     };
+
+private:
     Oversampled<Stage> tubes;
 };
 } // namespace lowrey::tube
