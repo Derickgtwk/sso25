@@ -19,6 +19,8 @@
 //   Marimba Repeat (not on the Festival; the Lowrey GAK25H's, service manual Dwg. 1): the upper
 //   manual's keys are keyed by two alternating pulse trains, every other group of three note
 //   names on each, so half the notes strike on the beat and the others off it (see tickRepeat).
+//   Percussion (the GAK25H's too, Dwg. 5): the upper manual's flutes, or its reeds and strings,
+//   struck at each key press and dying away over a soft bass that stays (see Percussion.h).
 //
 //   Pedal: monophonic, lowest note priority, drive taken from the generator and counted
 //   down by its own dividers (V81..V83), 150 cycle filter.
@@ -34,6 +36,7 @@
 #include "Symphonizers.h"
 #include "GenieD575.h"
 #include "MultiChannelChorus.h"
+#include "Percussion.h"
 #include "EnsembleBBD.h"
 #include <algorithm>
 #include <cmath>
@@ -123,6 +126,11 @@ struct Settings
     int pedLevel = 1; // 0 soft, 1 med, 2 full
     bool repeatOn = false;              // Marimba Repeat (not on the Festival: see tickRepeat)
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
+    int percussion = 0;                 // Percussion (GAK25H, see Percussion.h): 0 Off, 1 Short, 2 Long
+    bool percReeds = false;             // it takes the reeds and strings instead of the flutes
+    bool percRepeat = false;            // Percuss. Repeat
+    double percPeriod = 1.0 / 6.0;     // seconds between two of its strikes
+    bool percSynced = false;            // the DAW places its clock (syncPercussion)
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
     bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of the stock half step (both only roughly: kGlideCents)
     bool gakKeying = false;             // upper manual keyed as on the GAK25H (diode keying) instead of the Festival's
@@ -259,6 +267,7 @@ public:
         cGlideDown[0] = tauCoef (0.0035, sr); cGlideUp[0] = tauCoef (0.012, sr);
         cGlideAuto    = (float) std::exp (-1.0 / (0.345 * sr));
         cGlideSoft    = tauCoef (kGlideSoftTau, sr);
+        perc.prepare (sr);
         cRepeatRise = tauCoef (kRepeatRiseTau, sr);
         cRepeatFall = (float) std::exp (-1.0 / (kRepeatFallTau * sr));
         cPedAtk    = tauCoef (0.004, sr);
@@ -283,6 +292,7 @@ public:
         std::memset (envLower, 0, sizeof (envLower));
         std::memset (gakV, 0, sizeof (gakV));
         repeatTime = 0.0; repeatMix = 0.0f;
+        perc.reset();
         for (int c = 0; c < 2; ++c) { repeatKey[c] = 0.0f; repeatGain[c] = 1.0f; }
         for (auto& p : point) p = FiringPoint {};
         for (auto& a : pointAmp) a = 0.0f;
@@ -329,6 +339,8 @@ public:
         const bool mcs = s.genieOn && s.genieMcs;
         if (mcs != mcsActive) { mcsActive = mcs; updateLowerKeys(); }
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
+        perc.set (s.percussion, s.percReeds ? Percussion::Reeds : Percussion::Flutes, s.percRepeat,
+                  std::clamp (s.percPeriod, kRepeatMinPeriod, kRepeatMaxPeriod), s.percSynced);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;
         if (susChanged) updateSustainCoefs();
@@ -356,6 +368,8 @@ public:
 
     void noteOn (int division, int key)
     {
+        // the Percussion's pulse detector hears the upper keys and the lower ones coupled to the Swell tabs
+        if (key >= 0 && key < kNumKeys && (division == kUpper || (division == kLower && settings.s2gOn))) perc.strike();
         if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = true; firingDirty = true; }
         if (division == kLower && key >= 0 && key < kNumKeys)
         {
@@ -746,6 +760,12 @@ public:
             }
 
             float upperOut = chassis[0].process();
+            if (perc.active())
+            {
+                float reeds = upperOut - chassis[0].fluteSum;
+                perc.process (chassis[0].fluteSum, reeds);
+                upperOut = chassis[0].fluteSum + reeds;
+            }
             if (upperCancelGain != 1.0f || upperCancelTarget != 1.0f)
             {
                 upperCancelGain += (upperCancelTarget - upperCancelGain) * cSmooth;
@@ -983,6 +1003,9 @@ public:
     // Marimba Repeat speed: the GAK's range per bus (VR3), and the periods tempo sync may ask for
     static constexpr double kRepeatHzMin = 4.3, kRepeatHzMax = 10.6;     // the GAK's range, per bus (VR3)
     static constexpr double kRepeatMinPeriod = 0.02, kRepeatMaxPeriod = 4.0; // what tempo sync may ask for
+
+    // The same for the Percussion's repeat (its period is Settings::percPeriod).
+    void syncPercussion (double phase) noexcept { perc.sync (phase); }
 
     // Tempo sync: where the repeat clock is in its period (0..1), from the DAW's position. Called
     // before render while the transport plays; the clock then runs on at the period of the settings.
@@ -1848,6 +1871,7 @@ private:
     bool genieHostClock = false;
     double genieBeats = 0.0, genieHostBpm = 120.0;
     float envUpper[kNumKeys] {}, envLower[kNumKeys] {};
+    Percussion perc;                       // on the upper manual's filters' output
     double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s
     float repeatMix = 0.0f;                // the Marimba Repeat tab, steady supply (0) to pulses (1), smoothed
     float repeatKey[2] { 0.0f, 0.0f };     // Pulse #1 / #2 keying voltage, relative to +22 V
