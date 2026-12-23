@@ -211,7 +211,8 @@ stereo features". Until now everything went through one. A new **STEREO** group 
   the amp oversampling, the tubes and the Leslie speaker.
 - Every rocker at Both (the middle, the default, and every project and preset saved before) sounds
   exactly as before: both amplifiers hear the same. The method-book presets play on the Main (the
-  1950s Lowreys had no Leslie); the Band, Soft Machine and Beatles presets on the Leslie. Each amplifier has its own pre-amp and 7591 power stage, both set by the Drive.
+  1950s Lowreys had no Leslie); the Band, Soft Machine and Beatles presets on the Leslie. Each amplifier has its own pre-amps and 7591 power stage, all set by the Drive.
+- **One pre-amp per keyboard**, as in the organ, before the volume tabs: with the Drive up, chords on one keyboard no longer squash or dirty the other, and a volume tab at Soft lowers the sound without cleaning it.
 
 ## New: String Symphonizer
 

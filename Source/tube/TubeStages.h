@@ -214,8 +214,9 @@ struct CurveTable
 // from the Heritage Dwg. 7A, V53A/V59A there), right after the tone filters, 100K plate load and no
 // local feedback: of the tubes between the generator and the power amp, the only ones that can be
 // pushed into distortion (the switching pre-amp after them, V68, has 680K from plate to grid
-// against 470K in: gain ~1.4 and very linear). The organ has two, one per manual; the plugin runs
-// one on the sum of the manuals (owner, 2026-12-08: no stage per manual, keep it light). Pedal
+// against 470K in: gain ~1.4 and very linear). One per manual, before the volume
+// tabs, so a chord on one manual does not squash or dirty the other (owner, 2026-12-23; before,
+// one stage on the sum of the manuals, after the volume tabs, to keep it light). The pedal
 // does not go through them (it enters at the switching pre-amp). Drive is gain at their grid.
 //
 // The tube is a choice (owner, 2026-12-08: right-click menu; Drive keeps its travel, the tube
