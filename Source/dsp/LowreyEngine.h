@@ -129,6 +129,7 @@ struct Settings
     // Ensemble (H25-4 bucket-brigade chorus, see EnsembleBBD.h): 0 off, 1 Ensemble, 2 Celeste
     int ensembleMode = 0;
     int ensembleManual = 1;   // 0 Swell, 1 both, 2 Great: which manual feeds the Ensemble (never the pedal)
+    bool ensTibia = true, ensReed = true;   // which family feeds it: the flutes (Tibia), the rest (Reed/String/Diapason)
     // the two amplifiers (2026-12-20, see kParamStereoSwell in TabDefs.h): Main/Leslie Swell, Great,
     // Tibia, Reed/String, each kStereoMain (0), kStereoBoth (1) or kStereoLeslie (2); Both is the neutral and the default
     static constexpr int kAmpMain = 0, kAmpBoth = 1, kAmpLeslie = 2;   // = kStereoMain/Both/Leslie (TabDefs.h)
@@ -474,7 +475,9 @@ public:
         ensFluteTarget = settings.ensembleMode != 0 ? 1.0f : 0.0f;
         ensUpTarget = settings.ensembleManual != 2 ? 1.0f : 0.0f;
         ensLoTarget = settings.ensembleManual != 0 ? 1.0f : 0.0f;
-        if (! ensemble.active()) { ensFluteGain = ensFluteTarget; ensUpGain = ensUpTarget; ensLoGain = ensLoTarget; }   // silent: nothing to fade
+        ensTibTarget = settings.ensTibia ? 1.0f : 0.0f;
+        ensReedTarget = settings.ensReed ? 1.0f : 0.0f;
+        if (! ensemble.active()) { ensFluteGain = ensFluteTarget; ensUpGain = ensUpTarget; ensLoGain = ensLoTarget; ensTibGain = ensTibTarget; ensReedGain = ensReedTarget; }   // silent: nothing to fade
         ensemble.setMode (settings.ensembleMode != 0 ? settings.ensembleMode : (sym.h25StringsActive() ? 1 : 0));
         // the Ensemble's speakers this block (written only while they sound; the caller adds them)
         ensBuffers = ensOutL != nullptr && ensOutR != nullptr;
@@ -715,6 +718,7 @@ public:
                         const float x = g * s;
                         if (cp.dest == StrAmp) ch.str += x;
                         else if (cp.dest == KinuraCoil) ch.kin += x;
+                        else if (cp.dest == VoxCoupling) ch.vox += x;
                         else ch.form[cp.dest - Form212] += x;
                     }
                 }
@@ -751,6 +755,7 @@ public:
             // the Genie's accompaniment and bass: lower keyboard voices, so they go the Great's way
             if (genieRunning) lowerOut += genie.process (gen.sq);
             const float lowerFlute = chassis[1].fluteSum * (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f ? lowerCancelGain : 1.0f);
+            sym.setOrganPitch (lastPitchMul);
             const auto ex = sym.process (upperHeld, lowerHeld, gen.sq);
             // without the speaker channels (no right outputs), what goes only through the Ensemble joins the brass
             const float brassOut = ensBuffers ? ex.brass : ex.brass + ex.ensStrings;
@@ -820,7 +825,7 @@ public:
                     lineGreatR[n] = line (greatInR, lineBrillianceR, lineBassR, lineDcR);
                 }
                 else if (stereoOk) { outR[n] = out[n]; lineGreatR[n] = lineGreat[n]; }
-                if (ensWrote) ensembleSample (n, upperOut, lowerOut, stringsActive ? strLower + strUpper : 0.0f, eGain);
+                if (ensWrote) ensembleSample (n, upperOut, lowerOut, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
                 continue;
             }
 
@@ -938,7 +943,7 @@ public:
                 outR[n] = xR * masterGain;
             }
             else if (stereoOk) outR[n] = out[n];
-            if (ensWrote) ensembleSample (n, upperOut, lowerOut, stringsActive ? strLower + strUpper : 0.0f, eGain);
+            if (ensWrote) ensembleSample (n, upperOut, lowerOut, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
         }
     }
 
@@ -988,7 +993,7 @@ private:
     // strings and reeds too), and the Symphonizers' strings; its three outputs follow the shoe and the master (the
     // H25's chorus amplifiers are behind the expression regulators): output 1 on the Main (centre, here
     // both sides at -3 dB), outputs 2 and 3 on Chorus I (left) and Chorus II (right).
-    void ensembleSample (int n, float upperManual, float lowerManual, float strings, float eGain) noexcept
+    void ensembleSample (int n, float upperManual, float lowerManual, float upperFlute, float lowerFlute, float strings, float eGain) noexcept
     {
         float l = 0.0f, r = 0.0f;
         if (ensemble.active())
@@ -1001,7 +1006,16 @@ private:
             }
             if (ensUpGain != ensUpTarget) { ensUpGain += (ensUpTarget - ensUpGain) * cSlow; if (std::fabs (ensUpGain - ensUpTarget) < 1.0e-5f) ensUpGain = ensUpTarget; }
             if (ensLoGain != ensLoTarget) { ensLoGain += (ensLoTarget - ensLoGain) * cSlow; if (std::fabs (ensLoGain - ensLoTarget) < 1.0e-5f) ensLoGain = ensLoTarget; }
-            ensemble.process ((upperManual * ensUpGain * swellGain + lowerManual * ensLoGain * greatGain + strings) * ensFluteGain + ensStrings, o);
+            if (ensTibGain != ensTibTarget) { ensTibGain += (ensTibTarget - ensTibGain) * cSlow; if (std::fabs (ensTibGain - ensTibTarget) < 1.0e-5f) ensTibGain = ensTibTarget; }
+            if (ensReedGain != ensReedTarget) { ensReedGain += (ensReedTarget - ensReedGain) * cSlow; if (std::fabs (ensReedGain - ensReedTarget) < 1.0e-5f) ensReedGain = ensReedTarget; }
+            float manuals = upperManual * ensUpGain * swellGain + lowerManual * ensLoGain * greatGain;
+            if (ensTibGain != 1.0f || ensReedGain != 1.0f)
+            {
+                // by family: the flutes (each chassis' flute sum) and the rest of the manual
+                const float flutes = upperFlute * ensUpGain * swellGain + lowerFlute * ensLoGain * greatGain;
+                manuals = ensTibGain * flutes + ensReedGain * (manuals - flutes);
+            }
+            ensemble.process ((manuals + strings) * ensFluteGain + ensStrings, o);
             const float g = eGain * masterGain * kEnsembleLevel;
             l = (o[0] * 0.7071f + o[1]) * g;
             r = (o[0] * 0.7071f + o[2]) * g;
@@ -1138,6 +1152,9 @@ private:
             strLP.setLP (7000.0, sr);
             kinHP.setLP (kKinuraHpHz, sr);
             kinBP.set (kKinuraHz, kKinuraQ, sr);
+            // Vox Humana coupling relative to the English Horn's (see kVox* below): 0.5 (s + w0) / (s + wm)
+            const double w0 = 6.283185307179586 * kVoxZeroHz, wm = 6.283185307179586 * kVoxFloorHz;
+            voxNet.setAnalog (0.0, kVoxHfRatio, kVoxHfRatio * w0, 0.0, 1.0, wm, sr);
         }
         void reset()
         {
@@ -1145,13 +1162,14 @@ private:
             for (auto& f : formLP) f.reset();
             strHP.reset(); strLP.reset();
             kinHP.reset(); kinBP.reset();
+            voxNet.z1 = voxNet.z2 = 0.0;
             clearInputs();
         }
         void clearInputs()
         {
             for (auto& row : flute) for (auto& f : row) f = 0.0f;
             for (auto& f : form) f = 0.0f;
-            str = kin = 0.0f;
+            str = kin = vox = 0.0f;
         }
         float process() noexcept
         {
@@ -1170,6 +1188,10 @@ private:
                     y += a.lp (in) * kFluteGroups[f].g[i].gain;
                 }
             fluteSum = y;   // the flutes alone (the GAK's Tibia channel)
+            // Vox Humana: its coupling network, then the same 1700 filter grid as the English Horn
+            if (std::fabs (vox) >= kSilent || std::fabs (voxNet.z1) + std::fabs (voxNet.z2) >= 1.0e-9)
+                form[Form1700 - Form212] += (float) voxNet.process ((double) vox);
+            else voxNet.z1 = voxNet.z2 = 0.0;
             for (int i = 0; i < kNumFormants; ++i)
             {
                 SVF& f = formLP[i];
@@ -1194,11 +1216,23 @@ private:
         static constexpr double kKinuraQ    = 1.57;
         static constexpr double kKinuraHpHz = 709.0;
 
+        // Vox Humana 8' (Heritage DSO, Dwg. 5C): English Horn and Vox Humana both take the lower 8'
+        // collector to the 1700 filter grid, the English Horn through 100 pF, the Vox Humana through
+        // 4.7M in parallel with 50 pF. Into the filter's input the two act as currents, so the Vox is
+        // the English Horn times Y_vox / Y_eh = 50/100 + 1 / (s 4.7M 100p): half as loud in the treble,
+        // rising below 1/(2 pi 4.7M 50p) = 677 Hz, where the 4.7M passes what the capacitors block.
+        // Where that rise stops depends on the filter's input impedance, which is not printed: 150 Hz
+        // is an estimate (at most +7 dB on the lowest notes). The Festival chart lists both tabs alike.
+        static constexpr double kVoxHfRatio = 0.5;
+        static constexpr double kVoxZeroHz  = 677.0;
+        static constexpr double kVoxFloorHz = 150.0;
+
         static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
-        float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f, kin = 0.0f;
+        float flute[kNumFootages][kMaxFluteGroups] {}, form[kNumFormants] {}, str = 0.0f, kin = 0.0f, vox = 0.0f;
         float fluteSum = 0.0f;   // last process(): its flute part (the rest are reeds, strings, diapasons)
         SVF fl[kNumFootages][kMaxFluteGroups], formLP[kNumFormants], kinBP;
         OnePole strHP, strLP, kinHP;
+        Biquad voxNet;
     };
 
     static bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223 || f == FNazard; }
@@ -1769,6 +1803,7 @@ private:
     bool ensBuffers = false;
     float ensFluteGain = 0.0f, ensFluteTarget = 0.0f, ensStrings = 0.0f;
     float ensUpGain = 1.0f, ensUpTarget = 1.0f, ensLoGain = 1.0f, ensLoTarget = 1.0f;
+    float ensTibGain = 1.0f, ensTibTarget = 1.0f, ensReedGain = 1.0f, ensReedTarget = 1.0f;
     float* ensOutL = nullptr;   // where render writes the Ensemble's speakers (set per block, may be null)
     float* ensOutR = nullptr;
     bool ensWrote = false;
