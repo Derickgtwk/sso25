@@ -7,15 +7,14 @@
 namespace lowrey
 {
 
-// The Percussion takes the organ's two channels, the flutes (Tibia) and the reeds and strings, or only one
-// of them (the GAK has one modulator and a tab for which of the two goes through it; both is the plugin's
-// default, owner, 2026-12-23), out of its way to the channel's pre-amp (Q50 / Q51) and sends it through two paths that meet again there:
+// The Percussion takes the organ's two channels, the flutes (Tibia) and the reeds and strings, out of their
+// way to their pre-amps (Q50 / Q51) and sends each through two paths that meet again there. (The GAK has one
+// modulator and a tab for which channel goes through it; here both do, owner, 2026-12-23.)
 //  - Q53 PERCUSSION MODULATOR and Q54: .047 MFD into about 2.5K, so only what lies above a few hundred
 //    Hz. Q53's gain is set by the FET Q59 in its emitter: full at the strike, nothing once it has died.
 //  - Q52 BASS BYPASS: 68K into a stage with 500 pF from collector to base, a low-pass near 150 Hz that
 //    sounds as long as the key is held (without it "voices percuss completely", troubleshooting chart).
 //    One inverting stage against the modulator's two: the bass comes back with its sign turned.
-// A channel left out goes straight on.
 //
 // The strike: any key pressed pulls a pulse across the 10 ohm resistor of the keying supply; Q55/Q56
 // detect it and fire Q57/Q58, whose pulse lasts 0.69 x 100K x .12 = 8.3 ms and charges .47 MFD (Short;
@@ -35,7 +34,6 @@ class Percussion
 {
 public:
     enum Family { Flutes = 0, Reeds = 1 };
-    enum Voices { All = 0, OnlyFlutes = 1, OnlyReeds = 2 };
 
     void prepare (double sampleRate)
     {
@@ -59,11 +57,10 @@ public:
 
     // mode: 0 Off, 1 Short, 2 Long. period: seconds between two strikes of the repeat. synced: the
     // DAW places the repeat's clock (see sync), so a key strikes at once but leaves the clock alone.
-    void set (int mode, Voices voices, bool repeatOn, double period, bool synced)
+    void set (int mode, bool repeatOn, double period, bool synced)
     {
         on = mode > 0;
         if (on && isLong != (mode > 1)) setLength (mode > 1);
-        target = voices;
         repeat = on && repeatOn;
         repeatPeriod = std::max (2.0 * kPulse, period);
         locked = synced;
@@ -167,7 +164,7 @@ private:
 
     void channel (Family f, float& x, float open) noexcept
     {
-        const float want = on && (target == All || target == (f == Flutes ? OnlyFlutes : OnlyReeds)) ? 1.0f : 0.0f;
+        const float want = on ? 1.0f : 0.0f;
         if (mix[f] != want)
         {
             mix[f] += (want - mix[f]) * cMix;
@@ -205,7 +202,6 @@ private:
     float volt = 0.0f;                   // the .47 (+ 1.4) MFD capacitor
     float mix[2] { 0.0f, 0.0f };         // each channel: straight on (0) or through the percussion (1)
     int pulseLen = 1, pulseLeft = 0;
-    Voices target = All;
     bool on = false, isLong = false, repeat = false, locked = false, running = false;
     SVF bass[2];
     HighPass body[2];

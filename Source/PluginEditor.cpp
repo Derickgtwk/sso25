@@ -2540,7 +2540,7 @@ void LowreyAudioProcessorEditor::showParamMenu (const yup::String& paramID, yup:
     m.item (learning ? "Cancel MIDI Learn" : "MIDI Learn: move a control or press a key", true, learning,
             [this, idx, learning] { if (learning) proc.cancelMidiLearn(); else proc.startMidiLearn (idx); timerCallback(); });
 
-    if (paramID == kParamPercussion)   // the GAK's Short / Long and Tibia / Reed String tabs
+    if (paramID == kParamPercussion)   // the GAK's Short / Long tab
     {
         const bool isLong = proc.getPlain (kParamPercLength) > 0.5f;
         auto length = m.sub();
@@ -2548,12 +2548,6 @@ void LowreyAudioProcessorEditor::showParamMenu (const yup::String& paramID, yup:
         length.item ("Short  (0.7 s)", true, ! isLong, [this] { proc.setPlain (kParamPercLength, 0.0f); });
         length.item ("Long  (2.75 s)", true, isLong, [this] { proc.setPlain (kParamPercLength, 1.0f); });
         m.addSub (yup::String ("Length: ") + (isLong ? "Long" : "Short"), length);
-        const int now = yup::jlimit (0, 2, (int) std::lround (proc.getPlain (kParamPercVoice)));
-        auto voices = m.sub();
-        voices.note ("The others play on as usual. Saved in presets");
-        for (int i = 0; i < 3; ++i)
-            voices.item (kPercVoiceNames[i], true, now == i, [this, i] { proc.setPlain (kParamPercVoice, (float) i); });
-        m.addSub (yup::String ("Strikes: ") + kPercVoiceNames[now], voices);
     }
 
     const bool stepped = prm->isStepped();
@@ -3152,7 +3146,7 @@ void LowreyAudioProcessorEditor::buildTabs()
                           "Leslie on Fast.";
             else if (id == kParamPercussion)
                 t->hint = "Percussion (as on the Lowrey GAK25H, not on the Festival): every key struck makes the Swell ring and die away, over a soft bass "
-                          "that stays. Right-click: Short or Long, and all the voices, only the flutes, or only the reeds and strings.";
+                          "that stays. Right-click: Short or Long.";
             else if (id == kParamPlainRepeat || id == kParamMarimbaRepeat)
             {
                 const bool plain = id == kParamPlainRepeat;
@@ -3248,9 +3242,10 @@ void LowreyAudioProcessorEditor::buildTabs()
     effects.silk = "SPECIAL EFFECTS";
     effects.groups = { group ("SUSTAIN / ATTACK", kEffectTabs, 0, kNumEffectSwitches, false, true, false),
                        group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false) };
-    // Percussion and the two repeats (additions, 2026-12-17 and 23)
-    effects.groups.push_back (comboGroup ("PERCUSSION - REPEAT", { add (kPercussionTab, false, true, false), add (kPlainRepeatTab, false, true, false),
-                                                                   add (kMarimbaRepeatTab, false, true, false) }));
+    // Marimba Repeat (an addition, 2026-12-17) at the end of the effect voices
+    effects.groups.back().tabs.push_back (add (kMarimbaRepeatTab, false, true, false));
+    // Percussion and the plain Repeat (additions, 2026-12-23), a group of their own
+    effects.groups.push_back (comboGroup ("PERCUSSION", { add (kPercussionTab, false, true, false), add (kPlainRepeatTab, false, true, false) }));
     great.silk = "GREAT";
     great.groups = { group ("8'", kGreatTabs, 0, 11, false, false, true), group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true) };
     vibGlide.silk = "VIBRATO - GLIDE";
@@ -4023,10 +4018,8 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
         for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? tabName (t) + " " + t.dn : tabName (t)); }
         if (isOn (kParamPlainRepeat)) on.add (tabName (kPlainRepeatTab));
         else if (isOn (kParamMarimbaRepeat)) on.add (tabName (kMarimbaRepeatTab));
-        const int pv = (int) std::lround (proc.getPlain (kParamPercVoice));
         if (isOn (kParamPercussion))
-            on.add (yup::String (isOn (kParamPercLength) ? "Perc. Long" : "Perc. Short")
-                    + (pv == 1 ? " Flutes" : pv == 2 ? " Reeds" : ""));
+            on.add (isOn (kParamPercLength) ? "Perc. Long" : "Perc. Short");
         yup::StringArray brass;
         for (int v = 0; v < 4; ++v) if (isOn (kParamBrassVoiceIds[v])) brass.add (kBrassVoiceNames[v + 1]);
         if (! brass.isEmpty()) on.add ("Brass " + brass.joinIntoString (" + ") + (isOn (kParamBrassCancel) ? " Solo" : ""));

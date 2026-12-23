@@ -20,7 +20,7 @@
 //   manual's keys are keyed by two alternating pulse trains, every other group of three note
 //   names on each, so half the notes strike on the beat and the others off it (see tickRepeat).
 //   The plain Repeat strikes every held note together.
-//   Percussion (the GAK25H's too, Dwg. 5): the upper manual (or only its flutes, or its reeds and strings)
+//   Percussion (the GAK25H's too, Dwg. 5): the upper manual
 //   struck at each key press and dying away over a soft bass that stays (see Percussion.h).
 //
 //   Pedal: monophonic, lowest note priority, drive taken from the generator and counted
@@ -129,7 +129,6 @@ struct Settings
     bool repeatTogether = false;        // plain: every note at once; otherwise the Marimba's two groups in turn
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
     int percussion = 0;                 // Percussion (GAK25H, see Percussion.h): 0 Off, 1 Short, 2 Long
-    int percVoice = 0;                  // what it strikes: 0 all, 1 the flutes, 2 the reeds and strings
     double strikePeriod = 1.0 / 6.0;   // plain repeat: seconds between two strikes
     bool strikeSynced = false;          // the DAW places its clock: a key strikes at once but does not move it
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
@@ -340,7 +339,7 @@ public:
         const bool mcs = s.genieOn && s.genieMcs;
         if (mcs != mcsActive) { mcsActive = mcs; updateLowerKeys(); }
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
-        perc.set (s.percussion, (Percussion::Voices) std::clamp (s.percVoice, 0, 2), s.repeatOn && s.repeatTogether,
+        perc.set (s.percussion, s.repeatOn && s.repeatTogether,
                   std::clamp (s.strikePeriod, kRepeatMinPeriod, kRepeatMaxPeriod), s.strikeSynced);
         gen.setTuneCents (s.tuneCents);
         if (firingChanged) firingDirty = true;

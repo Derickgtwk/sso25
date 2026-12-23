@@ -10,7 +10,7 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
 
 ## New: Repeat and Marimba Repeat
 
-- **Two repeat tabs** after the effect voices, **REPEAT** and **MARIMBA REPEAT**; switching one on raises the other.
+- **Two repeat tabs**: **MARIMBA REPEAT**, at the end of the effect voices, and **REPEAT**, in the Percussion group; switching one on raises the other.
   They work on the upper keyboard only.
 - **Repeat** strikes every note together, with no alternating rhythm, and starts from each key you press.
 - **Marimba Repeat** is taken from the circuit of a later Lowrey (the GAK25H). Two pulse trains take turns, and
@@ -24,12 +24,10 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
 
 ## New: Percussion
 
-- **A PERCUSSION tab** next to the repeats, from the circuit of the same later Lowrey (the GAK25H).
+- **A PERCUSSION tab** next to the Repeat, from the circuit of the same later Lowrey (the GAK25H).
   Every key you press strikes the Swell, which rings and dies away, while a soft bass stays under the
   low notes for as long as you hold them, as on the organ. It lasts 0.7 seconds.
-- **Right-click it** for **Long** (2.75 seconds, inside the 2.5 to 3 the service manual asks for), or
-  to strike only the flutes, or only the reeds and strings. The others play on as usual, so a
-  percussive flute can sit on a held string.
+- **Right-click it** for **Long**: 2.75 seconds, inside the 2.5 to 3 the service manual asks for.
 - **With a repeat on**, the held notes are struck again and again.
 
 ## New: Nazard 2 2/3'

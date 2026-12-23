@@ -115,17 +115,12 @@ int main()
         CHECK (strikes (play (c, keys, 1.5, 1).level).size() == 2, "a lower key strikes when it is coupled to the Swell");
     }
 
-    // ---- Flute / Reed: the other channel goes by untouched
+    // ---- the reeds and strings are struck as the flutes are
     {
-        Settings r = shortP; r.percVoice = 2;
-        CHECK (play (r, hold (48), 1.0).out == play (organ, hold (48), 1.0).out, "Reed: the flutes are left exactly as they were");
         Settings str = organ; str.voice[kFlute8] = 0.0f; str.voice[kVoiceSwellBase + 6] = 1.0f;
-        Settings strP = str; strP.percussion = 1; strP.percVoice = 2;
+        Settings strP = str; strP.percussion = 1;
         const double d = dB (rms (play (strP, hold (48), 2.0).out, 1.5, 2.0), rms (play (str, hold (48), 2.0).out, 1.5, 2.0));
-        CHECK (d < -15.0, "Reed: a string dies away (%.1f dB)", d);
-        strP.percVoice = 0;
-        CHECK (play (strP, hold (48), 0.5).out != play (str, hold (48), 0.5).out && play (shortP, hold (48), 0.5).out != play (organ, hold (48), 0.5).out,
-               "All: strings and flutes are both struck");
+        CHECK (d < -15.0, "a string dies away too (%.1f dB)", d);
     }
 
     // ---- the repeat: its rate, from the key on, and with the DAW's clock
@@ -157,8 +152,8 @@ int main()
 
     // ---- off: exactly the organ as it was, also after it has been on; no click going off
     {
-        Settings other = organ; other.percVoice = 2; other.repeatTogether = true; other.strikePeriod = 0.1;
-        CHECK (play (other, hold (31), 0.5).out == play (organ, hold (31), 0.5).out, "tab off: output identical, whatever the other two say");
+        Settings other = organ; other.repeatTogether = true; other.strikePeriod = 0.1;
+        CHECK (play (other, hold (31), 0.5).out == play (organ, hold (31), 0.5).out, "tab off: output identical, whatever the repeat's settings say");
         Engine e; e.prepare (SR); e.setSettings (longP);
         std::vector<float> buf ((size_t) (0.5 * SR));
         e.noteOn (Engine::kUpper, 36);

@@ -279,7 +279,6 @@ void LowreyAudioProcessor::addParameters()
     // Percussion (owner, 2026-12-23), after every other parameter
     add (choice (kParamPercussion, "Percussion", { "Off", "On" }, 0), "Special Effects");
     add (choice (kParamPercLength, "Percussion Length", { "Short", "Long" }, 0), "Special Effects");
-    add (choice (kParamPercVoice, "Percussion Voices", { kPercVoiceNames[0], kPercVoiceNames[1], kPercVoiceNames[2] }, 0), "Special Effects");
     add (choice (kParamPlainRepeat, "Repeat", { "Off", "On" }, 0), "Special Effects");
 }
 
@@ -377,7 +376,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.synthMode = P (kParamSynthMode);   ap.synthManual = P (kParamSynthManual);   ap.synthCancel = P (kParamSynthCancel);
     ap.ensembleManual = P (kParamEnsembleManual);
     ap.ensTibia = P (kParamEnsTibia); ap.ensReed = P (kParamEnsReed);
-    ap.percussion = P (kParamPercussion); ap.percVoice = P (kParamPercVoice); ap.percLength = P (kParamPercLength); ap.plainRepeat = P (kParamPlainRepeat);
+    ap.percussion = P (kParamPercussion); ap.percLength = P (kParamPercLength); ap.plainRepeat = P (kParamPlainRepeat);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -476,7 +475,6 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.driveDb = val (ap.drive);
     s.repeatTogether = on (ap.plainRepeat); s.repeatOn = s.repeatTogether || on (ap.marimbaRepeat);
     s.percussion = on (ap.percussion) ? (on (ap.percLength) ? 2 : 1) : 0;
-    s.percVoice = yup::jlimit (0, 2, (int) std::lround (val (ap.percVoice)));
     s.harpSpeed = val (ap.harpSpeed);
     s.glideWhole = on (ap.glideWhole);
     s.gakKeying = keying.load() == 1;
@@ -915,7 +913,7 @@ const yup::StringArray& LowreyAudioProcessor::registrationParamIDs()
         a.add (kParamEnsemble);
         a.add (kParamEnsembleManual);
         a.add (kParamEnsTibia); a.add (kParamEnsReed);
-        a.add (kParamPercussion); a.add (kParamPercLength); a.add (kParamPercVoice); a.add (kParamPlainRepeat);
+        a.add (kParamPercussion); a.add (kParamPercLength); a.add (kParamPlainRepeat);
         for (auto* id : { kParamSymphModel, kParamOrchPreset, kParamOrchOctave, kParamOrchToLower, kParamStringsModel }) a.add (id);
         for (auto* id : kParamH25StringIds) a.add (id);
         for (auto* id : kParamChoirIds) a.add (id);

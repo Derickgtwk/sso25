@@ -79,14 +79,12 @@ inline constexpr int kNumRepeatNotes = 7;
 inline constexpr int kRepeatNoteDefault = 4;   // 1/16, as in "Baba O'Riley"
 
 // Percussion (owner, 2026-12-23): not on the Festival; the Lowrey GAK25H's (service manual Dwg. 5, see
-// dsp/Percussion.h). Three plain Off/On tabs next to the effect voices: Percussion, Repeat and Marimba
-// Repeat (owner: few tabs, and none of three levels). The repeats exclude each other on the panel; with both
-// on (automation, MIDI) the plain one plays. The Percussion's length and what it strikes (the GAK has tabs
-// for them) are in its right-click menu. Parameters after every other one.
+// dsp/Percussion.h): a group of two plain Off/On tabs, Percussion and Repeat, next to the effect voices with
+// the Marimba Repeat (owner: few tabs, none of three levels, no choice of family). The repeats exclude each
+// other on the panel; with both on (automation, MIDI) the plain one plays. The Percussion's Short / Long (a
+// tab on the GAK) is in its right-click menu. Parameters after every other one.
 inline constexpr const char* kParamPercussion  = "percussion";    // Off / On
 inline constexpr const char* kParamPercLength  = "perc_length";   // Short / Long
-inline constexpr const char* kParamPercVoice   = "perc_voice";    // All / Flutes / Reeds and strings
-inline constexpr const char* kPercVoiceNames[] = { "All", "Flutes", "Reeds and strings" };
 inline constexpr const char* kParamPlainRepeat = "plain_repeat";  // every note at once (the Marimba's: two groups in turn)
 inline constexpr TabDef kPercussionTab  = { kParamPercussion, "Percuss.", "", "", "", C::Ivory, "" };
 inline constexpr TabDef kPlainRepeatTab = { kParamPlainRepeat, "Repeat", "", "", "", C::Ivory, "" };
