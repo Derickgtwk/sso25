@@ -242,8 +242,9 @@ TabButton::Pose TabButton::poseFor (int mode) const
         case 1:  p.insetBottom = w * 0.10f; p.liftBottom = h * 0.09f; p.shadeBottom = 0.70f; p.shadeBottomFrom = 0.50f;
                  p.bandCentre = 0.14f; p.glint = 0.3f; p.shadowLift = 0.0f; p.label = 2; break;
         // upper end in: it goes in under the black rail, so its top stays at the rail (owner, 2026-12-22:
-        // the Sustain / Attack tabs stood off their rail), narrower and in shade
-        case 0:  p.insetTop = w * 0.10f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
+        // the Sustain / Attack tabs stood off their rail), in shade. A rocker's is narrower too; a stop
+        // tab's keeps its width, or the rail sticks out past the tabs (owner, 2026-12-23)
+        case 0:  p.insetTop = rocker ? w * 0.10f : 0.0f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
         case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Short: half way down
         case 4:  p = poseFor (2); p.label = 2; break;                           // Long: all the way down
