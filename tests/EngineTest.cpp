@@ -5,7 +5,6 @@
 #include "dsp/LowreyEngine.h"
 #include "leslie/LeslieEngine.h"
 #include "UiNoteQueue.h"
-#include <complex>
 #include <atomic>
 #include <random>
 #include <thread>
@@ -763,74 +762,6 @@ int main (int argc, char** argv)
         CHECK (same && rms (s1) > 1.0e-3 && finite (s1), "H25-4 Symphonic Strings: heard only through the Ensemble's speakers (the organ's own output bit-identical)");
     }
 
-    // ------------------------------------------------ the D575 Magic Genie (2026-12-22)
-    {
-        auto run = [] (const Settings& st, std::initializer_list<int> lower, std::initializer_list<int> pedal, double secs, std::vector<float>& out)
-        {
-            Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
-            e.setSettings (st);
-            for (int k : lower) e.noteOn (Engine::kLower, k);
-            for (int p : pedal) e.noteOn (Engine::kPedal, p);
-            const int n = (int) (SR * secs), blk = 256;
-            out.assign ((size_t) n, 0.0f);
-            for (int pos = 0; pos + blk <= n; pos += blk)
-            {
-                e.setGenieClock (false, 0.0, 120.0);
-                e.render (out.data() + pos, blk, t);
-            }
-        };
-        auto rms = [] (const std::vector<float>& x, size_t a, size_t b) { double s2 = 0; for (size_t i = a; i < b; ++i) s2 += (double) x[i] * x[i]; return std::sqrt (s2 / (double) (b - a)); };
-        auto finite = [] (const std::vector<float>& x) { for (float v : x) if (! std::isfinite (v)) return false; return true; };
-        std::vector<float> a0, a1;
-        // the section on but nothing lit, not started: the organ bit-identical
-        Settings base; base.voice[kVoiceGreatBase + 1] = 1.0f;   // a Great flute
-        run (base, { 12, 16, 19 }, {}, 1.0, a0);
-        Settings g = base; g.genieOn = true; g.genieRhythm = 3; g.genieVoices = 7; g.genieBass = true;
-        run (g, { 12, 16, 19 }, {}, 1.0, a1);
-        bool same = a0 == a1;
-        CHECK (same, "Magic Genie on, not started: the organ bit-identical");
-        // the Music Chord System: one key (C2) plays C major on the organ (C, E, G in the key guide's region)
-        Settings m = base; m.genieOn = true; m.genieMcs = true;
-        std::vector<float> chordMcs, chordReal;
-        run (m, { 12 }, {}, 1.0, chordMcs);
-        run (base, { 12, 16, 19 }, {}, 1.0, chordReal);   // C2 E2 G2 = keys 12, 16, 19 (the region A1..G#2 holds them)
-        same = chordMcs == chordReal;
-        CHECK (same, "Music Chord System: one key, C, plays the C major chord (C E G) on the organ");
-        // minor (root + minor third), seventh (root + the key two below), the F1 Minor key
-        {
-            bool keys[61] {};
-            keys[12] = true; keys[15] = true;
-            const auto c1 = genie::recogniseChord (keys, 61);
-            bool k2[61] {}; k2[12] = true; k2[10] = true;
-            const auto c2 = genie::recogniseChord (k2, 61);
-            bool k3[61] {}; k3[21] = true; k3[24] = true; k3[28] = true; k3[31] = true;   // A C E G: A minor, not C6
-            const auto c3 = genie::recogniseChord (k3, 61);
-            CHECK (c1.valid && c1.root == 0 && c1.type == genie::Minor && c2.root == 0 && c2.type == genie::Seventh
-                   && c3.root == 9 && c3.type == genie::Minor,
-                   "Chord recognition: C + Eb = C minor, C + the Bb below = C7, A C E G = A minor");
-        }
-        // started (own tempo): the accompaniment and bass sound, finite; with the rhythm stopped they die away
-        Settings r = m; r.genieRun = true; r.genieVoices = 1; r.genieBass = true; r.genieBpm = 120.0f;
-        run (r, { 12 }, {}, 3.0, a1);
-        std::vector<float> noGenie;
-        run (m, { 12 }, {}, 3.0, noGenie);
-        double diff = 0; for (size_t i = 0; i < a1.size(); ++i) diff += std::fabs ((double) a1[i] - noGenie[i]);
-        CHECK (finite (a1) && diff / (double) a1.size() > 1.0e-4, "Genie started: the accompaniment and bass play (finite)");
-        // every rhythm runs and stays finite
-        int bad = 0, quiet = 0;
-        for (int p = 0; p < genie::kNumRhythms; ++p)
-        {
-            Settings q = r; q.genieRhythm = p; q.genieVoices = 7;
-            run (q, { 19 }, {}, 2.0, a1);
-            std::vector<float> ref; Settings q0 = q; q0.genieRun = false; run (q0, { 19 }, {}, 2.0, ref);
-            double d = 0; for (size_t i = 0; i < a1.size(); ++i) d += std::fabs ((double) a1[i] - ref[i]);
-            if (! finite (a1)) ++bad;
-            if (d / (double) a1.size() < 1.0e-5) ++quiet;
-        }
-        CHECK (bad == 0 && quiet == 0, "Genie: all 18 rhythms play and stay finite (%d silent, %d not finite)", quiet, bad);
-        (void) rms;
-    }
-
     // ------------------------------------------------ the chorus in stereo (2026-12-20): Main left, Leslie right
     {
         // whole organ and Line; chorus plan: 0 off, 1 on, 2 on then off at 1 s; stereo asked or not
@@ -1152,9 +1083,35 @@ int main (int argc, char** argv)
         const double strSolo = rmsOf (renderTabs ({ 6, 4 }, A4, 0.5, 0.5), 0.1, 0.5);
         std::printf ("info: Solo 8' alone %.5f, String 8' %.4f, String 8' + Solo 8' %.4f (%.1f dB)\n", soloAlone, str, strSolo, 20 * std::log10 (strSolo / str));
         CHECK (soloAlone < 1.0e-4, "Solo 8' alone makes no sound");
-        CHECK (std::fabs (20 * std::log10 (strSolo / str) - 8.0) < 1.0, "Solo 8' raises String 8' by 8 dB");
+        CHECK (std::fabs (20 * std::log10 (strSolo / str) - 5.0) < 0.5, "Solo 8' raises String 8' by 5 dB");
+        const struct { int solo, voice; double db; const char* name; } solos[] = {
+            { 0, 1, 8.5, "16'" }, { 4, 5, 5.0, "8'" }, { 11, 12, 9.0, "4'" }, { 14, 15, 4.0, "2'" }, { 16, 17, 8.5, "5 1/3'-2 2/3'" } };
+        for (const auto& t : solos)
+        {
+            const double up = rmsOf (renderTabs ({ t.voice, t.solo }, A4, 0.5, 0.5), 0.1, 0.5) / rmsOf (renderTabs ({ t.voice }, A4, 0.5, 0.5), 0.1, 0.5);
+            CHECK (std::fabs (20 * std::log10 (up) - t.db) < 0.3, "Swell Solo %s: %+.2f dB (network: %+.1f)", t.name, 20 * std::log10 (up), t.db);
+        }
         const double greatSolo = rmsOf (renderTabs ({ 6, kVoiceGreatBase }, A4, 0.5, 0.5), 0.1, 0.5);
         CHECK (std::fabs (greatSolo - str) < 0.02 * str, "Great Solo 8' does not touch the Swell");
+        // Accomp 8' (2026-12-23): the level of the Great's 8' voices, no sound of its own; Solo 8' overrides it
+        {
+            auto great = [&] (std::initializer_list<int> voices, bool soft, int division)
+            {
+                Engine e; e.prepare (SR); Settings st; st.accompSoft = soft;
+                for (int v : voices) st.voice[v] = 1.0f;
+                e.setSettings (st);
+                std::vector<float> settle (4800); e.render (settle.data(), (int) settle.size());
+                std::vector<Ev> ev { { 0.0, division, 24, true } };
+                return rmsOf (renderScore (e, ev, 0.6), 0.2, 0.6);
+            };
+            const int melodia = kVoiceGreatBase + 1, flute4 = kVoiceGreatBase + 11, solo8 = kVoiceGreatBase;
+            const double step = 20 * std::log10 (great ({ melodia }, true, 1) / great ({ melodia }, false, 1));
+            CHECK (std::fabs (step + 4.0) < 0.1, "Accomp Soft: Melodia 8' %.2f dB against Med.", step);
+            CHECK (great ({}, true, 1) < 1.0e-4 && great ({}, false, 1) < 1.0e-4, "Accomp alone makes no sound");
+            CHECK (std::fabs (20 * std::log10 (great ({ melodia, solo8 }, true, 1) / great ({ melodia, solo8 }, false, 1))) < 0.05, "Solo 8' down: Accomp does nothing");
+            CHECK (great ({ flute4 }, true, 1) == great ({ flute4 }, false, 1), "Accomp leaves the Great's 4' alone");
+            CHECK (great ({ 5 }, true, 0) == great ({ 5 }, false, 0), "Accomp leaves the Swell alone");
+        }
 
         const double tcAlone = rmsOf (renderTabs ({ kVoiceToneColor }, A4, 0.5, 0.5), 0.1, 0.5);
         const double quint = rmsOf (renderTabs ({ kVoiceQuint }, A4, 0.5, 0.5), 0.1, 0.5);
@@ -1173,7 +1130,7 @@ int main (int argc, char** argv)
             CHECK (std::fabs (1200 * std::log2 (fz / want)) < 3.0, "Nazard on A4 sounds E6, an octave and a fifth up");
             CHECK (nzR > 1.0e-3, "Nazard sounds without Quint");
             const double nzSolo = rmsOf (renderTabs ({ kVoiceNazard, kFamilySolo[FamSwMut] }, A4, 0.5, 0.5), 0.1, 0.5);
-            CHECK (std::fabs (20 * std::log10 (nzSolo / rmsOf (nz, 0.1, 0.5)) - 8.0) < 1.0, "Solo 5 1/3'-2 2/3' raises the Nazard by 8 dB");
+            CHECK (std::fabs (20 * std::log10 (nzSolo / rmsOf (nz, 0.1, 0.5)) - 8.5) < 0.5, "Solo 5 1/3'-2 2/3' raises the Nazard by 8.5 dB");
             // a folded key: A#5 through the 3400 coil sounds F7, not F6
             const auto top = renderTabs ({ kVoiceNazard }, 82 - kBaseMidi, 0.6, 0.6);
             std::vector<float> t2 (top.begin() + 4800, top.end());
@@ -1194,38 +1151,6 @@ int main (int argc, char** argv)
             std::printf ("info: Tone Color on MIDI %d: Quint pitch %.5f, octave above %.5f\n", midi, a1, a2);
             if (midi == 81) CHECK (a1 > a2, "Tone Color on A5: the Quint's pitch, no coil");
             else            CHECK (a2 > 1.5 * a1, "Tone Color on MIDI %d: the coil gives the octave above the Quint (2 2/3')", midi);
-        }
-
-        // ... and below A#5 through the resonant tone filter packs, at any sample rate: the octave above the
-        // Quint (the tab's 2 2/3') comes through, about 10 dB more than the 2-pole low-pass let by.
-        {
-            using Pk = TonePack;
-            auto dB = [] (const Pk& t, double x) { const std::complex<double> s (0, x); std::complex<double> h = t.gain / (s * s + t.lpA1 * s + t.lpA0);
-                for (const auto& c : t.sec) h *= (c[0] * s * s + c[1] * s + c[2]) / (s * s + c[3] * s + c[4]); return 20 * std::log10 (std::abs (h)); };
-            for (int i = 0; i < kToneColorPacks; ++i)
-            {
-                double peak = -200, at = 0;
-                for (double x = 0.1; x < 10; x *= 1.01) if (dB (kToneColorPack[i], x) > peak) { peak = dB (kToneColorPack[i], x); at = x; }
-                CHECK (at > 0.9 && at < 1.1, "Tone Color pack %d Hz peaks on its printed figure (x%.2f)", (int) kFluteGroups[F223].g[i].fc, at);
-                for (const auto& c : kToneColorPack[i].sec) CHECK (c[3] > 0 && c[4] > 0, "Tone Color pack %d Hz is stable", (int) kFluteGroups[F223].g[i].fc);
-            }
-            for (double rate : { 44100.0, 48000.0, 96000.0 })
-            {
-                double ratio[2];
-                for (int withTab = 0; withTab < 2; ++withTab)
-                {
-                    auto e = std::make_unique<Engine>(); e->prepare (rate); Settings s;
-                    s.voice[kVoiceQuint] = 1.0f; s.voice[kVoiceToneColor] = (float) withTab; e->setSettings (s);
-                    e->noteOn (Engine::kUpper, 78 - kBaseMidi);
-                    std::vector<float> x ((size_t) rate); e->render (x.data(), (int) x.size());
-                    auto amp = [&] (double f) { const double w = 2 * 3.141592653589793 * f / rate, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
-                                                for (size_t n = x.size() / 2; n < x.size(); ++n) { const double s0 = x[n] + c * s1 - s2; s2 = s1; s1 = s0; } return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2); };
-                    const double f1 = 440.0 * std::pow (2.0, (78 + 7 - 69) / 12.0);
-                    ratio[withTab] = 20 * std::log10 (amp (2 * f1) / amp (f1));
-                }
-                std::printf ("info: Tone Color on F#5 at %.0f Hz: octave above the Quint %.1f dB, Quint alone %.1f dB\n", rate, ratio[1], ratio[0]);
-                CHECK (ratio[1] > -14.0 && ratio[1] < -8.0, "Tone Color on F#5 at %.0f Hz: the 2 2/3' comes through", rate);
-            }
         }
 
         // String 8' = 8' + 4' collectors: the second harmonic is there (a lone square has none)

@@ -16,7 +16,7 @@ class TabButton : public yup::Component
 public:
     TabButton (const lowrey::TabDef& d, bool isRocker, bool isEffect, bool isGreat);
 
-    std::function<int()> getState;         // 0 = up / off, 1 = down / on, 2 = second "on" state (Accomp Med.)
+    std::function<int()> getState;         // 0 = up / off, 1 = down / on, 2 = second "on" state (Percussion Long)
     std::function<void()> onPress;
     std::function<void (bool)> setOn;      // plain two-state tabs only: lets a sweep set them
     std::function<void (const yup::MouseEvent&)> onDrag;
@@ -63,7 +63,7 @@ public:
     yup::String hint;                      // help text
 
     // Touch screens (the browser version on phones and tablets): a finger acts when it lifts, or
-    // when it slides on (a sweep, the Accomp 8' drag), not when it lands, so that a finger which
+    // when it slides on (a sweep, the Percussion's drag), not when it lands, so that a finger which
     // lands on a tab to start a pinch or a hold for the menu leaves the tab alone. The editor
     // counts those gestures here; a finger that saw one go by since it landed does nothing.
     static inline int touchGestures = 0;
@@ -113,6 +113,7 @@ public:
     yup::String hint;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
     bool stud = false;    // a chrome toe stud (the glide switch)
+    bool large = false;   // GLIDE and HARP: larger lettering
     bool lamp = false;    // a square lit push button (Brass Symphonizer), in lampColor
     yup::Color lampColor;
     bool additive = false; // the last press came with Shift (or Cmd): add to the lit ones
@@ -416,25 +417,10 @@ private:
     Piston browseButton { yup::String::fromUTF8 ("BROWSE \xe2\x96\xbc"), Piston::Black };
     Piston saveButton   { "SAVE", Piston::Bordo };
     Piston loadButton   { "LOAD", Piston::Black };
-    Piston glideButton  { "GLIDE", Piston::Black };
+    Piston glideButton  { "GLIDE", Piston::Bordo };
     Piston harpButton   { "HARP", Piston::Bordo };
     Piston splitButton  { "SPLIT", Piston::Black };
     Piston symphButton  { "SYMPH", Piston::Black };
-    Piston genieButton  { "GENIE", Piston::Black };
-    // the Magic Genie plate (owner, 2026-12-22: the D575's Music Chord System, Genie accompaniment and bass,
-    // no drums): the 18 rhythms; Start, Follow DAW, Music Chord System, Piano, Guitar, Banjo, Genie Bass;
-    // Tempo, Genie Volume, Bass Volume
-#define SSO25_LAMP { "", Piston::Black }
-    Piston rhythmLamps[18] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP,
-                             SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
-    Piston genieLamps[7] { SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP, SSO25_LAMP };
-#undef SSO25_LAMP
-    Fader genieTempoFader, genieVolumeFader, genieBassVolumeFader;
-    Painter genieGlow;
-    yup::Rectangle<float> geniePlate, genieBand[2];
-    int shownGenie = -1;
-    bool genieShown() const;
-    void paintGeniePlate (yup::Graphics&);
     // the Golden Harp's speed and the Multi-Channel Chorus's speed, on the Choir's row of the plate
     Fader harpSpeedFader, chorusSpeedFader;
     Painter tabShadows;

@@ -32,8 +32,8 @@ open with the new one.
 - **Keys and tabs only do keying and filtering**. Nothing is allocated per note or per tab, so
   polyphony is unlimited: the 61 keys of both manuals with every tab on cost the same.
 - **Footages**: key k plays tone `k + offset` of the bank (16' = -12, 4' = +12, 2' = +24,
-  5 1/3' = +7). Tone Color (the 5 1/3'-2 2/3' tab) has the same pitch as the Quint, +7, and
-  resonant 2 2/3' filters (the P-5789 packs, see `kToneColorPack`); from A#5 up it goes through the doubler coils and sounds an octave higher. **8' never folds back** (C2..C7 fits in the bank).
+  5 1/3' = +7). Tone Color (the 5 1/3'-2 2/3' tab) has the same pitch as the Quint, +7, and the 2 2/3'
+  flute filters; from A#5 up it goes through the doubler coils and sounds an octave higher. **8' never folds back** (C2..C7 fits in the bank).
 - **No voice has a waveform of its own**: every component takes the raw tone (the divider's square
   or the V1's pulse at the top). The timbre of each tab comes only from the footages it takes and the
   filters they go through.
@@ -72,17 +72,25 @@ open with the new one.
       owner's recordings, the note dies about 0.65 s (Med.) and 2.4 s (Long) after the key is
       released.
 - **Percussion** (`Source/dsp/Percussion.h`), from the GAK25H (service manual Dwg. 5), not on the
-  Festival. It works on the Swell's filtered flutes, or on its reeds and strings, after the tabs' filters:
-  one FET modulator for all notes (a high-pass path), struck by every key press, plus a bass bypass (a
-  low-pass path) that sounds while the key is held. The length comes from .47 MFD (Short) or 1.87 MFD (Long),
-  with VR6 set for the manual's 2.5 to 3 s. Percuss. Repeat strikes again at the REPEAT SPEED lever's speed,
-  or once per note value with SYNC. The other Lowreys checked: the T2 (Dwg. 4B) has the same idea with a
-  neon lamp and photocells; the H25-4 keys separate percussion voices digitally. On the GAK the lower
-  manual's voices share the filters and are struck too; here the percussion is the Swell's alone.
+  Festival. It works on the Swell after the tabs' filters (all of it; the GAK has one modulator and a tab
+  that sends it either the flutes or the reeds and strings): an FET modulator for all notes (a high-pass path), struck by every key press,
+  plus a bass bypass (a low-pass path) that sounds while the key is held. The length comes from .47 MFD
+  (Short) or 1.87 MFD (Long), with VR6 set for the manual's 2.5 to 3 s. The other Lowreys checked: the
+  T2 (Dwg. 4B) has the same idea with a neon lamp and photocells; the H25-4 keys separate percussion
+  voices digitally. On the GAK the lower manual's voices share the filters and are struck too; here the
+  percussion is the Swell's alone.
+- **Repeat** (`Engine::tickRepeat`), two tabs, Percuss. Repeat (plain) and Marimba Repeat, one at a time, at the REPEAT SPEED lever's speed
+  or once per note value with SYNC. Marimba is the GAK25H's (Dwg. 1): two pulse trains in turn, each
+  keying every other group of three notes, free running. Plain keys every note together and starts again
+  with each key press (with the DAW's clock running, the key sounds at once and the clock stays put).
+  The later Lowreys have both behind one Repeat button, by voice: H25-4 (Schematic 11) and D575
+  (Schematics 6 and 7) repeat the Harmonic, Banjo or Guitar voices together and alternate the Marimba
+  and Mandolin. With the Percussion on, Plain is the Percussion's own repeat (the GAK's Percuss. Repeat),
+  and the Marimba's pulses strike it. Parameters: `marimba_repeat` (as in 0.8.4.9) and `plain_repeat`,
+  which wins if both are on.
 - **Flutes by key group** (`Source/dsp/FluteGroups.h`): each footage has its collector groups
   (16': 5 groups; 8'/4'/2': 7; 5 1/3' and 2 2/3': 9, the 9th only on the 2 2/3'), and each group
-  feeds a fixed 2-pole RC low-pass, with no resonance (the exception is Tone Color up to A5: a model of the
-  organ's P-5789 filter pack, a twin-T around a triode that peaks near its printed figure). In the organ the flute groups go into the same
+  feeds a fixed 2-pole RC low-pass, with no resonance. In the organ the flute groups go into the same
   triode filters as the other voices (Dwg. 5), so flute and reed stay in phase and add up. Each
   group's gain keeps the volume it had with the earlier 4-pole filters. The cutoffs come from the
   212..4800 Hz ladder: the 4' is one ladder octave above the 8', the 2' one above the 4' and the
@@ -90,10 +98,13 @@ open with the new one.
   design). The editable "Flute Groups" table generates that file.
 - **Quality control chassis** (one per manual): the flute filters above, the 8 triode filters
   (212, 300, 425, 600, 850, 1200, 1700, 2400 Hz, non-resonant RC) and the "string doubler"
-  amplifier. Only the DBLR coils and Tone Color's packs are tuned.
+  amplifier. Only the DBLR coils are tuned.
   Each tab only defines routing gains into this network (`Source/dsp/Voicing.h`).
-- **Solo tabs** have no sound of their own: each one raises the tab family of its group by 8 dB
-  (Swell 16', 8', 4', 2', mutations; Great 8', 4'). **Tone Color** only sounds with Quint 5 1/3' on.
+- **Solo tabs** have no sound of their own: each one raises the tab family of its group: Swell
+  16' +8.5 dB, 8' +5, 4' +9, 2' +4, mutations +8.5; Great 8' +4 (over Accomp Med.), 4' +8. The gains come from
+  solving the tab networks of drawings 5 to 5C with the generator's series resistors (drawing 2A), on the flutes.
+  The mutations' network gives +15 to +19, not backed by any recording, so they take the 16' value. Until
+  Dec. 23, 2026 every Solo was +8 dB, from one video. **Tone Color** only sounds with Quint 5 1/3' on.
 - **Special Effects**: each effect tab switches on its routing and also the circuit printed on the
   tab (Accordion: slow attack; Harpsichord: medium sustain; Vibra-Harp and Guitar: slow, heavy
   vibrato with long sustain; Music Box and Chimes: long sustain). Accordion and Harpsichord have the
@@ -288,7 +299,7 @@ open with the new one.
   Trombone, French Horn, Flute 4' and String 4' follow it (some tabs only switch certain key groups,
   like Trombone 8': groups 1–5 with the 8' at 850 and the 4' at 600, groups 6–7 only with the 8' at
   1200), and so do Clarinet (8' at 1200), English Horn and Vox Humana. Those two have the same row in
-  the chart (4' and 8' at 1700), so they sound the same. The Great's Accomp and all gains are still
+  the chart (4' and 8' at 1700), so they sound the same. All gains are still
   by ear. Editable table: "Lowrey Tab Voicing".
 - "Vib S-H" on the effect tabs was read as vibrato Slow + Heavy. When the panel's sustain and an
   effect's sustain are on together, the longer one wins.
@@ -300,9 +311,14 @@ open with the new one.
   Great keys C1..C4 form the chord; each held Swell key between C3 and C6 gets the chord notes that
   lie 3 to 11 semitones below it (points F2..A5), through the 8'-4'-2' system. The same note and the
   two just below the melody are left out. Soft 330 V, Full 430 V. (Manual's note names.)
-- Accomp 8' (Soft/Med.) became a three-state tab: Off, Soft, Med. Since Dec. 2026 it goes down in
-  two steps like the other tabs (half way Soft, all the way Med.); a click moves one step, dragging
-  down/up snaps to the nearest step.
+- Accomp 8' is the level of the Great's 8' voices (`gr_accomp_level`, Soft / Med., default Med.), not a voice.
+  On the Lincolnwood / Festival (Dwg. 5B) it loads each 8' group of the lower manual to ground, with 47K up
+  (SOFT) or 150K down (MED.); Solo 8' takes the load off, so with it down Accomp does nothing. It has no row in
+  the voice chart. The Heritage (Dwg. 5C), DSA (Dwg. 5) and T2 (Dwg. 4B) print SOFT / FULL; the GAK25H has two
+  tabs, Med and Full; the T1 has none. Med. is the level the voices always had here; Soft is 4 dB below:
+  with the generator's 1M per key (drawing 2A) the network gives 3.5 to 4.9 dB on the flutes. Until Dec. 23, 2026 it
+  was a voice made by ear, with Off / Soft / Med.: that parameter (`gr_accomp8`) stays, off the panel, so older
+  projects and presets sound as they did, until the tab is clicked.
 - Pedal Soft/Med./Full is a three-position selector.
 - The Festival has no registration memories: neither the manual nor the photos show any preset
   piston. The PRESETS block is an addition of the plugin and follows the model of most plugins:
@@ -414,7 +430,7 @@ open with the new one.
     harpsichord, vibraharp, guitar and "music box" voices together (Mal Evans and Neil Aspinall
     speak of a sound "like a celeste"). Owner's registration (2026-12-06): of the effects only
     Harpsichord and Music Box, plus Piccolo 2' and fast, light vibrato; on the lower manual Viola 8',
-    Trombone 8', English Horn 8' and Accomp on Med. A soft Bourdon 16' on the pedals is my choice;
+    Trombone 8', English Horn 8' and Accomp on Med. (the default). A soft Bourdon 16' on the pedals is my choice;
     the Leslie is off (External), owner's request.
   - The last 11 (submenu "Harry Stoneham", owner's request, 2026-12-10) are presets a friend of the
     owner made in SSO-25, in the style of the English organist Harry Stoneham, and saved as .fxp:

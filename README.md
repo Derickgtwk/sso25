@@ -48,7 +48,7 @@ the latest release.
 - **Pedalboard** with Bourdon and String Bass, for the low end.
 - **From a later Lowrey, the GAK25H**: the **Marimba Repeat** (half of a chord strikes on the beat,
   half off it, free or in time with the DAW), the **Percussion** (notes that are struck and die away,
-  Short or Long, with a repeat), a true **Nazard 2 2/3'**, the buzzy theatre reed
+  Short or Long, with a repeat that strikes every note together), a true **Nazard 2 2/3'**, the buzzy theatre reed
   **Kinura 8'** and the **Golden Harp** (hold a chord on the Great, press HARP, and it sweeps up the
   Swell).
 - **The Symphonizer plate**: strings played from the organ's own tones (the Freeman String
@@ -131,7 +131,7 @@ SSO-25 has three divisions, each answering its own MIDI channel:
 | 2 | Lower keyboard (**Great**) | C2 to C7 (notes 36–96) |
 | 3 | **Pedals** | from C2 (note 36) up |
 
-Notes on other channels are ignored. With **one keyboard**, press **SPLIT** (next to HARP): the
+Notes on other channels are ignored. With **one keyboard**, press **SPLIT** (left of the EXPRESSION lever): the
 display shows the KEYBOARD SPLIT page. Click the SPL line to switch the split on, and the AT line
 (or the mouse wheel over it) to choose where the Swell starts, from C3 to C6 (C4 by default).
 Below C2 plays the pedals, from C2 up to the split the Great, and from the split up the Swell, all
@@ -174,7 +174,9 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 
 ### Tabs, rockers and the plate
 
-- **Tabs** tip down when on. The Great's Accomp 8' tab drops in two steps: half way is Soft, all the way Medium.
+- **Tabs** tip down when on. The words on a tab stand where it does: at the top
+  what it does when up, at the bottom when down. The Great's Accomp 8' has no sound of its own: it sets the level of
+  the Great's 8' voices, up Soft, down Medium. The Percussion drops in two steps, Short and Long.
 - **Rockers** have two or three positions: click the top, middle or bottom. The three-position
   ones are Vibrato (Off / Light / Heavy), AOC (Off / Soft / Full), Swell to Great (Off / Soft /
   Full), Pedal Sustain (Off / Medium / Long), Pedal volume (Soft / Medium / Full) and LESLIE TREM.

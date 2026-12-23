@@ -23,13 +23,12 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
 ## New: Percussion
 
 - **A PERCUSSION group** after the effect voices, from the circuit of the same later Lowrey (the GAK25H).
-  Every key you press strikes the Swell's flutes, which ring and die away, while a soft bass stays under
-  the low notes for as long as you hold them, as on the organ. The tab has two levels: half way down
+  Every key you press strikes the Swell, which rings and dies away, while a soft bass stays under the
+  low notes for as long as you hold them, as on the organ. The tab has two levels: half way down
   **Short** (0.7 seconds), all the way **Long** (2.75 seconds, inside the 2.5 to 3 the service manual asks for).
-- **PERCUSS. VOICE** picks what is struck: the flutes, or the reeds and strings. The others play on as
-  usual, so a percussive flute can sit on a held string.
-- **PERCUSS. REPEAT** strikes the held notes again and again, starting from each key press. It follows
-  the REPEAT SPEED lever and SYNC, which it shares with the Marimba Repeat.
+- **PERCUSS. REPEAT** strikes every held note together, again and again, with no alternating rhythm,
+  starting from each key press. It works with the Percussion on or off, follows the REPEAT SPEED lever and
+  SYNC, and takes turns with the Marimba Repeat: switching one on raises the other.
 
 ## New: Nazard 2 2/3'
 
@@ -39,8 +38,7 @@ refinements taken from the organ's drawings, and fixes. Projects and presets sav
   doubler coils at the top of the keyboard as the 2' does. Solo 5 1/3'-2 2/3' raises it too.
 - **Tone Color** now uses the doubler coils at the top, as the Festival's drawing 5A wires it: from A#5
   up it sounds a true 2 2/3', an octave above the Quint, instead of doubling the Quint's own pitch.
-  Below A#5 it goes through a model of the organ's own resonant tone filters, so its 2 2/3' comes through
-  about 10 dB stronger, closer to recordings of a Lowrey Heritage. The other flutes are unchanged.
+  Below A#5 nothing changes.
 
 ## New: Kinura 8'
 
@@ -162,25 +160,6 @@ The String Symphonizer row has a **FREEMAN | SYMPHONIC** switch on the plate's t
 String Symphonizer or the Symphonic Strings of the H25-4 and D575. Presets and projects saved before keep
 the strings they had.
 
-## New: Magic Genie (after the D575, no drums)
-
-A **GENIE** button in the top bar adds a Magic Genie plate under the Symphonizers (the window grows
-with it). It brings the Lowrey D575 Cotillion's easy-play accompaniment, with no drum machine:
-
-- **18 rhythms** (Ballad to Latin Rock, plus Metronome). Each plays the accompaniment and the bass
-  exactly as printed in the D575's rhythm pattern charts: which beats carry the chord, which are
-  accented or held, and where the bass plays root or fifth.
-- **Piano**, **Guitar** and **Banjo** play the lower keyboard's chord in the rhythm; two or three on
-  take turns. **Genie Bass** plays root and fifth; a pedal played takes over.
-- **Music Chord System**: a chord from one lower key (major), with the minor third (minor), the key
-  two below (seventh), the diminished fifth (diminished) or third and raised fifth (augmented), as in
-  the D575's chord recognition chart. F1 = Minor, F#1 = No Chord.
-- **Start**, **Follow DAW** (the rhythm takes the DAW's tempo and beats and runs while it plays),
-  **Tempo** (40 to 240, when not following the DAW), **Genie Volume**, **Bass Volume**.
-
-The voices' tone and envelopes are estimates; the patterns and the chord rules are from the manual.
-With the Genie off, or on but not started, the sound is exactly as before.
-
 ## New: stereo, the organ's two amplifiers
 
 The Lincolnwood has two amplifiers, Main and Leslie, fed by two separate tone chassis "for the
@@ -246,7 +225,7 @@ stereo features". Until now everything went through one. A new **STEREO** group 
 
 ## New: keyboard split on the display
 
-- **A SPLIT button** next to HARP opens a KEYBOARD SPLIT page on the display: click the SPL line to
+- **A SPLIT button** left of the EXPRESSION lever opens a KEYBOARD SPLIT page on the display: click the SPL line to
   switch the one-channel split on or off, and the AT line (left half down, right half up, or the
   mouse wheel) to choose where the Swell starts, from C3 to C6 (C4 as before). Press SPLIT again,
   or click the title bar, to go back. The split point is saved with the keyboard layout in presets
@@ -310,6 +289,8 @@ projects and MIDI Program Change still pick the same sounds):
 - **The top rail is a metal strip with T-handle slide levers** for EXPRESSION, DRIVE, MASTER and REPEAT
   SPEED, each with its name and the ends of its travel printed on the metal.
 - The maker's name and emblem on the Great's title line.
+- **The words on a tab stand where the tab does**: at the top what it does when up, at the bottom what it
+  does all the way down. Swell Cancel and the two pedal voices, which had no words, read Off / On.
 - **Larger lettering on every tab and rocker**, easier to read when the window is small: bigger
   names, footages and effect keying, footages printed as on the console (5⅓', 2⅔'), and the rocker
   words that are not engaged less faded.
@@ -319,6 +300,13 @@ projects and MIDI Program Change still pick the same sounds):
 
 ## Sound
 
+- **Each Solo tab has its own gain**, solved from the organ's drawings (the mutations' is a choice) instead of +8 dB
+  for all: Swell 16' +8.5, 8' +5, 4' +9, 2' +4, mutations +8.5; Great 8' +4, 4' +8. Sounds that use Solo 8' or
+  Solo 2' are 3 to 4 dB softer on those tabs.
+- **Accomp 8' works as on the organ**: it is not a voice but the level of the Great's 8' voices, up **Soft**,
+  down **Med.**, and Solo 8' is the loudest, over both. It used to add a sound of its own that the organ does not
+  have. Older projects and presets sound as they did: the old voice stays in them until you click the tab. Ten
+  factory presets that used it now use the real tab.
 - **The firing system of the upper 8'-4'-2' tabs follows the organ's keying drawing more closely**:
   every key has its own 10K feed and sustain capacitor (.33 MFD, .22 on the top 8 keys), and Swell to
   Great and AOC charge the keys through their own resistors. Notes with sustain take a little longer

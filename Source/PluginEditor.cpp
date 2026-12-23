@@ -24,8 +24,7 @@ constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
 constexpr float plateH = 139; // the Symphonizer plate under it (the strings' row, the Choir's row; the synthesizer's strip below)
-constexpr float kPlateRowH = 58;   // the plate's rows, closer than the Genie's (owner, 2026-12-22: squeeze it)
-constexpr float kStringRowH = 68;
+constexpr float kPlateRowH = 58;   // the plate's rows, close together (owner, 2026-12-22: squeeze it)
 constexpr float kSynthRowH = 80;   // the synthesizer's fader strip at the plate's foot (owner, 2026-12-22)
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
@@ -201,7 +200,7 @@ bool TabButton::commitTouchPress()
 void TabButton::mouseDrag (const yup::MouseEvent& e)
 {
     if (menuClick) return;
-    // a finger that slides on is a sweep (or the Accomp 8' drag): the press comes first, as with the mouse
+    // a finger that slides on is a sweep (or the Percussion's drag): the press comes first, as with the mouse
     if (touchPending && (e.getPosition().distanceTo (touchPressAt) < 6.0f || ! commitTouchPress())) return;
     if (onDrag) onDrag (e);
 }
@@ -215,8 +214,8 @@ void TabButton::mouseUp (const yup::MouseEvent&)
 
 // Resting positions. Stop tablets: -1 level (off); 2 on: tipped down, the lower end swings in
 // while the top stays put; 0 upper end in, 1 lower end in (two-word tabs, which rock about the
-// middle). Rockers: 0 upper end in, 1 lower end in. Accomp 8' tips down from its top hinge like
-// the other stop tabs, in two steps: 3 half way (Soft), 4 all the way (Med.).
+// middle). Rockers: 0 upper end in, 1 lower end in. The Percussion tips down from its top hinge like
+// the other stop tabs, in two steps: 3 half way (Short), 4 all the way (Long).
 int TabButton::modeForState (int state) const
 {
     if (rocker && threeWay) return yup::jlimit (0, 2, state);
@@ -245,8 +244,8 @@ TabButton::Pose TabButton::poseFor (int mode) const
         // the Sustain / Attack tabs stood off their rail), narrower and in shade
         case 0:  p.insetTop = w * 0.10f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
-        case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Accomp Soft: half way down
-        case 4:  p = poseFor (2); p.label = 2; break;                           // Accomp Med.: all the way down
+        case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Short: half way down
+        case 4:  p = poseFor (2); p.label = 2; break;                           // Long: all the way down
         default: break;
     }
     return p;
@@ -612,12 +611,17 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
     paintLabel (g, full, threeWay ? (pos < 0.25f ? 1 : (pos > 0.75f ? 3 : 2)) : (u >= 0.5f ? 1 : 2));
 }
 
-// Printed lettering. For tabs that rock, state 1 = upper word engaged, 2 = lower word engaged.
+// Printed lettering. For tabs that rock, state 1 = upper word engaged, 2 = lower word engaged. One rule
+// on every tab and rocker with words (owner, 2026-12-23): each word stands where the tab does, at the top
+// what holds with it up, at the bottom what holds with it all the way down.
 void TabButton::paintLabel (yup::Graphics& g, R face, int state)
 {
     const auto look = lookFor (def, effect, great, rocker, age);
     const auto ink = look.ink;
-    const bool two = *def.up != 0;
+    const bool two = *def.up != 0 || rocker;
+    // a rocker with no words of its own (Swell Cancel, the pedal voices) is Off at the top, On at the bottom
+    const char* const upWord = *def.up != 0 ? def.up : "Off";
+    const char* const dnWord = *def.up != 0 ? def.dn : "On";
     const auto area = face.reduced (2.5f, 0.0f);
     const auto C = yup::Justification::center;
 
@@ -657,10 +661,19 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const auto wf = skin::sans (fsWord);
         const R top (area.getX(), area.getY() + face.getHeight() * 0.07f, area.getWidth(), fsWord + 3.0f);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.12f - (fsWord + 3.0f), area.getWidth(), fsWord + 3.0f);
-        g.setFillColor (ink.withAlpha (state == 1 ? 1.0f : kWordOff));
-        skin::text (g, yup::String (def.up).toUpperCase(), wf, top, C, 0.08f);
-        g.setFillColor (ink.withAlpha (state == 2 ? 1.0f : kWordOff));
-        skin::text (g, yup::String (def.dn).toUpperCase(), wf, bottom, C, 0.08f);
+        auto word = [&] (const char* text, R at, bool engaged)
+        {
+            g.setFillColor (ink.withAlpha (engaged ? 1.0f : kWordOff));
+            skin::text (g, yup::String (text).toUpperCase(), wf, at, C, 0.08f);
+        };
+        if (isLevelTab (def.id))
+        {
+            // two levels of descent: Off with the tab up, then its two words, half way and all the way down
+            word ("Off", top, state == 0);
+            word (def.up, top.withY ((top.getY() + bottom.getY()) * 0.5f + face.getHeight() * 0.06f), state == 1);
+        }
+        else word (def.up, top, state == 1);
+        word (def.dn, bottom, state == 2);
 
         const auto nf = skin::sans (fs);
         yup::StringArray lines;
@@ -683,9 +696,9 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const R top (area.getX(), area.getY() + face.getHeight() * 0.06f, area.getWidth(), fsWord + 3.0f);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.07f - (fsWord + 3.0f), area.getWidth(), fsWord + 3.0f);
         g.setFillColor (ink.withAlpha (state == 1 ? 1.0f : kWordOff));
-        skin::text (g, yup::String (def.up).toUpperCase(), wf, top, C, 0.06f);
+        skin::text (g, yup::String (upWord).toUpperCase(), wf, top, C, 0.06f);
         g.setFillColor (ink.withAlpha (state == 2 ? 1.0f : kWordOff));
-        skin::text (g, yup::String (def.dn).toUpperCase(), wf, bottom, C, 0.06f);
+        skin::text (g, yup::String (dnWord).toUpperCase(), wf, bottom, C, 0.06f);
 
         // the name between them, on as many lines as it has words that do not fit together
         const float fs = kRockName;
@@ -718,33 +731,6 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         float y = 0.5f * (top.getBottom() + bottom.getY()) - lineH * (float) lines.size() * 0.5f;
         g.setFillColor (ink);
         for (auto& l : lines)
-        {
-            skin::text (g, l, nf, { area.getX(), y, area.getWidth(), lineH }, C, 0.04f);
-            y += lineH;
-        }
-        return;
-    }
-
-    if (rocker)
-    {
-        // plain rocker (Swell Cancel, pedal tabs): name in the upper part
-        const float fs = kRockName;
-        const auto nf = skin::sans (fs);
-        yup::StringArray lines;
-        lines.addTokens (printedFeet (unhyphenated (def.name).toUpperCase()), " ", "");
-        // join short words back together when they fit on one line
-        yup::StringArray joined;
-        for (auto& l : lines)
-        {
-            if (! joined.isEmpty() && skin::textWidth (joined[joined.size() - 1] + " " + l, nf, 0.04f) <= area.getWidth())
-                joined.set (joined.size() - 1, joined[joined.size() - 1] + " " + l);
-            else joined.add (l);
-        }
-        const float lineH = fs + 1.2f;
-        const float midY = area.getY() + face.getHeight() * (0.10f + 0.29f);
-        float y = midY - lineH * (float) joined.size() * 0.5f;
-        g.setFillColor (ink);
-        for (auto& l : joined)
         {
             skin::text (g, l, nf, { area.getX(), y, area.getWidth(), lineH }, C, 0.04f);
             y += lineH;
@@ -1149,7 +1135,7 @@ void Piston::paint (yup::Graphics& g)
         if (words.containsChar (ch)) { arrow = ch; words = words.removeCharacters (yup::String::charToString (ch)).trim(); }
 
     auto area = face.withHeight (face.getHeight() - 2.0f);
-    const auto font = skin::sans (words.isEmpty() ? 11.0f : 9.5f);
+    const auto font = skin::sans (words.isEmpty() ? 11.0f : large ? 13.5f : 9.5f);
     const float tri = 7.0f, gap = words.isEmpty() ? 0.0f : 6.0f;
     const float wordsW = skin::textWidth (words, font, 0.08f);
     const float total = wordsW + (arrow != 0 ? gap + tri : 0.0f);
@@ -1868,6 +1854,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     glideButton.onRelease = [this] { proc.setPlain (kParamGlide, 0.0f); };
     glideButton.onMenu    = [this] { showParamMenu (kParamGlide, glideButton); };
     glideButton.onHover   = hoverFor (glideButton, "Glide switch (toe switch): hold to bend the pitch. Also MIDI CC 64. Right-click: MIDI Learn.");
+    glideButton.large = harpButton.large = true;
     surface.addAndMakeVisible (glideButton);
 
     harpButton.onPress   = [this] { proc.setPlain (kParamHarp, 1.0f); };
@@ -1890,70 +1877,6 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                                                    "(the window gets shorter) and none of it plays. The Golden Harp and chorus speed "
                                                    "levers live on that plate too. Right-click: MIDI Learn.");
     surface.addAndMakeVisible (symphButton);
-    // the Magic Genie section on/off (owner, 2026-12-22): its plate joins the panel under the Symphonizers'
-    genieButton.isLatched = [this] { return genieShown(); };
-    genieButton.onPress   = [this] { proc.setPlain (kParamGenieOn, genieShown() ? 0.0f : 1.0f); genieButton.repaint(); timerCallback(); };
-    genieButton.onMenu    = [this] { showParamMenu (kParamGenieOn, genieButton); };
-    genieButton.onHover   = hoverFor (genieButton, "Magic Genie on/off (after the Lowrey D575): automatic accompaniment and bass from the "
-                                                   "lower keyboard, in 18 rhythms (no drums). Off, its plate leaves the panel and none of it plays. Right-click: MIDI Learn.");
-    surface.addAndMakeVisible (genieButton);
-    {
-        auto genieRepaint = [this] { for (auto& o : rhythmLamps) o.repaint(); for (auto& o : genieLamps) o.repaint(); genieGlow.repaint(); timerCallback(); };
-        const yup::Color ivory (0xfff1efe6), amber (0xfff2c418), red (0xffb0202c), blue (0xff2f63b8), green (0xff22a35a);
-        for (int i = 0; i < 18; ++i)
-        {
-            auto& b = rhythmLamps[i];
-            b.lamp = true;
-            b.lampColor = amber;
-            surface.addChildComponent (b);
-            b.isLatched = [this, i] { return (int) std::lround (proc.getPlain (kParamGenieRhythm)) == i; };
-            b.onPress   = [this, i, genieRepaint] { proc.setPlain (kParamGenieRhythm, (float) i); genieRepaint(); };
-            b.onMenu    = [this, &b] { showParamMenu (kParamGenieRhythm, b); };
-            b.onHover   = hoverFor (b, yup::String ("Genie rhythm: ") + genie::kPatterns[i].name
-                                       + ". The accompaniment and the bass play its pattern from the D575's rhythm charts (no drums). Right-click: MIDI Learn.");
-        }
-        static const char* ids[7] = { kParamGenieStart, kParamGenieSync, kParamGenieMcs, kParamGeniePiano, kParamGenieGuitar, kParamGenieBanjo, kParamGenieBass };
-        static const char* tips[7] = {
-            "Start: the rhythm plays (with Follow DAW on, only while the DAW plays). Right-click: MIDI Learn.",
-            "Follow DAW: the rhythm takes the DAW's tempo and beats, and runs while the DAW plays. Off (or in the Standalone): its own Tempo. Right-click: MIDI Learn.",
-            "Music Chord System (D575): a chord from one lower key. One key = major; with the minor third = minor; with the key two below = seventh; "
-            "with the diminished fifth = diminished; with the third and raised fifth = augmented. F1 = Minor, F#1 = No Chord. Right-click: MIDI Learn.",
-            "Genie Piano: the lower keyboard's piano plays the chord in the rhythm. Two or three voices on take turns. Right-click: MIDI Learn.",
-            "Genie Guitar: the lower keyboard's guitar plays the chord in the rhythm. Right-click: MIDI Learn.",
-            "Genie Banjo: the lower keyboard's banjo plays the chord in the rhythm. Right-click: MIDI Learn.",
-            "Genie Bass: the bass plays root and fifth in the rhythm (without the Music Chord System, the lowest and highest lower keys). A pedal played takes over. Right-click: MIDI Learn." };
-        const yup::Color colours[7] = { green, ivory, red, ivory, amber, amber, blue };
-        for (int i = 0; i < 7; ++i)
-        {
-            auto& b = genieLamps[i];
-            b.lamp = true;
-            b.lampColor = colours[i];
-            surface.addChildComponent (b);
-            const char* id = ids[i];
-            b.isLatched = [this, id] { return proc.getPlain (id) >= 0.5f; };
-            b.onPress   = [this, id, genieRepaint] { proc.setPlain (id, proc.getPlain (id) >= 0.5f ? 0.0f : 1.0f); genieRepaint(); };
-            b.onMenu    = [this, id, &b] { showParamMenu (id, b); };
-            b.onHover   = hoverFor (b, tips[i]);
-        }
-        genieGlow.fn = [this] (yup::Graphics& g)
-        {
-            const auto off = genieGlow.getBounds().getTopLeft();
-            auto glow = [&] (Piston& b)
-            {
-                if (! b.isVisible() || ! b.isLatched || ! b.isLatched()) return;
-                const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
-                const auto c = bb.getCenter();
-                g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
-                                                            b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
-                                                            yup::ColorGradient::Radial));
-                g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
-            };
-            for (auto& b : rhythmLamps) glow (b);
-            for (auto& b : genieLamps) glow (b);
-        };
-        surface.addChildComponent (genieGlow);
-    }
-
     {
         // the stop tabs' shadows on the metal, behind every tab (they follow each tablet as it moves)
         tabShadows.fn = [this] (yup::Graphics& g) { for (auto& t : tabs) t->paintShadow (g); };
@@ -2164,12 +2087,6 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     {
         lever (choirVolumeFader, "CHOIR VOLUME", "LOW", "HIGH");
         setupFader (choirVolumeFader, kParamChoirVolume, "Choir volume (Lowrey D575 Cotillion). Right-click: MIDI Learn.");
-        lever (genieTempoFader, "TEMPO", "40", "240");
-        lever (genieVolumeFader, "GENIE VOLUME", "LOW", "HIGH");
-        lever (genieBassVolumeFader, "BASS VOLUME", "LOW", "HIGH");
-        setupFader (genieTempoFader, kParamGenieTempo, "Genie tempo, 40 to 240 beats a minute: used when Follow DAW is off, or the DAW gives none. Right-click: MIDI Learn.");
-        setupFader (genieVolumeFader, kParamGenieVolume, "Genie accompaniment volume (the D575's GENIE slider). Right-click: MIDI Learn.");
-        setupFader (genieBassVolumeFader, kParamGenieBassVolume, "Genie Bass volume. Right-click: MIDI Learn.");
         static const char* tips[3] = {
             "Upper Choir (Lowrey D575 Cotillion): the Swell (upper) keys sing through the choir's vowel filters, a new vowel (AE, AA, OH, UU, EE, AH) on each new key. Sustain Length sets its release. Right-click: MIDI Learn.",
             "Lower Choir (Lowrey D575 Cotillion): the Great (lower) keys sing through the same vowel filters, a new vowel on each new key. Right-click: MIDI Learn.",
@@ -2465,16 +2382,6 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
     if (glideButton.getBounds().contains (p)) return ptr (kParamGlide);
     if (harpButton.getBounds().contains (p)) return ptr (kParamHarp);
     if (symphButton.getBounds().contains (p)) return ptr (kParamSymphOn);
-    if (genieButton.getBounds().contains (p)) return ptr (kParamGenieOn);
-    if (genieShown())
-    {
-        static const char* gIds[7] = { kParamGenieStart, kParamGenieSync, kParamGenieMcs, kParamGeniePiano, kParamGenieGuitar, kParamGenieBanjo, kParamGenieBass };
-        for (auto& b : rhythmLamps) if (b.getBounds().contains (p)) return ptr (kParamGenieRhythm);
-        for (int i = 0; i < 7; ++i) if (genieLamps[i].getBounds().contains (p)) return ptr (gIds[i]);
-        if (genieTempoFader.getBounds().contains (p)) return ptr (kParamGenieTempo);
-        if (genieVolumeFader.getBounds().contains (p)) return ptr (kParamGenieVolume);
-        if (genieBassVolumeFader.getBounds().contains (p)) return ptr (kParamGenieBassVolume);
-    }
     for (int i = 0; i < kNumSynthFaders; ++i) if (synthFaders[i].isVisible() && synthFaders[i].getBounds().contains (p)) return ptr (kSynthFaders[i].id);
     for (auto& b : synthWaveLamps) if (b.isVisible() && b.getBounds().contains (p)) return ptr (kParamSynthWave);
     if (synthEnsLamp.isVisible() && synthEnsLamp.getBounds().contains (p)) return ptr ("synth_ensemble");
@@ -3008,8 +2915,8 @@ void LowreyAudioProcessorEditor::buildTabs()
         if (isLevelTab (d.id))
         {
             t->getState = [this, id] { return (int) std::lround (proc.getPlain (id)); };
-            // Two levels of descent (owner, 2026-12-09): half way down Soft, all the way down Med.,
-            // up Off. A click steps one level down and from Med. back up to Off; dragging the
+            // Two levels of descent (owner, 2026-12-09): half way down Short, all the way down Long,
+            // up Off. A click steps one level down and from Long back up to Off; dragging the
             // tablet down or up moves it level by level and it settles on the nearest one.
             auto from = std::make_shared<int> (-1);
             t->onPress  = [this, id, from]
@@ -3029,12 +2936,8 @@ void LowreyAudioProcessorEditor::buildTabs()
                 if ((int) std::lround (proc.getPlain (id)) != to) proc.setPlain (id, (float) to);
             };
             t->onRelease = [from] { *from = -1; };
-            if (id == kParamPercussion)
-                t->hint = "Percussion (as on the Lowrey GAK25H, not on the Festival): every key struck makes the Swell's flutes ring and die away, "
-                          "over a soft bass that stays. Two levels down: half way Short, all the way Long, up Off. Click to go one level down or drag the tab.";
-            else
-                t->hint = "Accomp 8': two levels down. Half way Soft, all the way Med., up Off. "
-                          "Click to go one level down (from Med. back to Off) or drag the tab down or up.";
+            t->hint = "Percussion (as on the Lowrey GAK25H, not on the Festival): every key struck makes the Swell ring and die away, "
+                      "over a soft bass that stays. Two levels down: half way Short, all the way Long, up Off. Click to go one level down or drag the tab.";
         }
         else if (pedalLevel >= 0)
         {
@@ -3120,9 +3023,9 @@ void LowreyAudioProcessorEditor::buildTabs()
             }
 
             if (id.startsWith ("sw_solo") || id.startsWith ("gr_solo"))
-                t->hint = "Solo: no tone of its own. Raises the other tabs of its group by 8 dB.";
+                t->hint = "Solo: no tone of its own. Raises the other tabs of its group, by 4 to 9 dB depending on the tab.";
             else if (id == "sw_tonecolor")
-                t->hint = "Tone Color 5 1/3'-2 2/3': the Quint's tones through brighter, resonant 2 2/3' filters; from A#5 up, an octave higher through the doubler coils. Sounds only while Quint 5 1/3' is on.";
+                t->hint = "Tone Color 5 1/3'-2 2/3': the Quint's pitch through the 2 2/3' filters; from A#5 up, an octave higher through the doubler coils. Sounds only while Quint 5 1/3' is on.";
             else if (id == kParamNazard)
                 t->hint = "Nazard 2 2/3' (as on the Lowrey GAK25H, not on the Festival): the true 2 2/3', an octave and a fifth "
                           "above 8'. Sounds on its own; the top keys fold back through the doubler coils like the 2'.";
@@ -3138,15 +3041,41 @@ void LowreyAudioProcessorEditor::buildTabs()
                 t->hint = "Multi-Channel Chorus (as on the Lowrey GAK25H, not on the Festival): two lamp-driven phasers on the "
                           "manuals, swinging at random against each other, as from the GAK's two speakers. Stronger with the "
                           "Leslie on Fast.";
-            else if (id == kParamPercVoice)
-                t->hint = "What the Percussion strikes: the Swell's flutes, or its reeds and strings. The others play on as usual.";
-            else if (id == kParamPercRepeat)
-                t->hint = "Percussion Repeat: with the Percussion on, the held notes are struck again and again, starting from each key press. "
-                          "Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC.";
-            else if (id == kParamMarimbaRepeat)
-                t->hint = "Marimba Repeat (as on the Lowrey GAK25H, not on the Festival): the Swell's notes repeat like mallets, "
-                          "F F# G and B C C# on the beat, G# A A# and D D# E off it. Speed: the REPEAT fader, or the DAW's tempo "
-                          "(right-click the fader). Hold a chord with Flute 8' + 4'.";
+            else if (id == kParamAccompLevel)
+            {
+                t->hint = "Accomp 8': how loud the Great's 8' voices are. Up Soft, down Med.; Solo 8' is the loudest and overrides it. "
+                          "It has no sound of its own, as on the organ.";
+                // a project or preset with the old Accomp 8' voice: the tab takes over from it when it is moved
+                t->onPress = [this, id]
+                {
+                    if (proc.getPlain (kGreatTabs[0].id) > 0.5f) proc.setPlain (kGreatTabs[0].id, 0.0f);
+                    proc.setPlain (id, proc.getPlain (id) > 0.5f ? 0.0f : 1.0f);
+                };
+                t->setOn = nullptr;   // a sweep over the Great's voices passes it by
+            }
+            else if (id == kParamPlainRepeat || id == kParamMarimbaRepeat)
+            {
+                const bool plain = id == kParamPlainRepeat;
+                t->hint = plain ? "Percussion Repeat: the Swell's held notes strike again and again, all together, starting from each key press, with the Percussion on or off. "
+                                  "Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC."
+                                : "Marimba Repeat (as on the Lowrey GAK25H, not on the Festival): the Swell's notes repeat like mallets, "
+                                  "F F# G and B C C# on the beat, G# A A# and D D# E off it. Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC.";
+                // one repeat at a time: switching one on raises the other
+                const yup::String other (plain ? kParamMarimbaRepeat : kParamPlainRepeat);
+                auto set = [this, id, other] (bool on)
+                {
+                    if (on && proc.getPlain (other) > 0.5f) proc.setPlain (other, 0.0f);
+                    if ((proc.getPlain (id) > 0.5f) != on) proc.setPlain (id, on ? 1.0f : 0.0f);
+                };
+                t->setOn = set;
+                t->onPress = [this, id, set, rocker]
+                {
+                    const bool on = proc.getPlain (id) <= 0.5f;
+                    set (on);
+                    sweep = on ? 1 : 0;
+                    sweepRockers = rocker;
+                };
+            }
             else if (*d.sub != 0)
                 t->hint = yup::String ("Switches on: ") + d.sub;
         }
@@ -3221,11 +3150,11 @@ void LowreyAudioProcessorEditor::buildTabs()
                        group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false) };
     // Marimba Repeat (an addition, 2026-12-17) at the end of the effect voices
     effects.groups.back().tabs.push_back (add (kMarimbaRepeatTab, false, true, false));
-    // Percussion (an addition, 2026-12-23), a group of its own
-    effects.groups.push_back (comboGroup ("PERCUSSION", { add (kPercussionTab, false, true, false), add (kPercVoiceTab, false, true, false),
-                                                          add (kPercRepeatTab, false, true, false) }));
+    // Percussion and its repeat (additions, 2026-12-23), a group of their own
+    effects.groups.push_back (comboGroup ("PERCUSSION", { add (kPercussionTab, false, true, false), add (kPlainRepeatTab, false, true, false) }));
     great.silk = "GREAT";
-    great.groups = { group ("8'", kGreatTabs, 0, 11, false, false, true), group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true) };
+    great.groups = { group ("8'", &kAccompTab, 0, 1, false, false, true), group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true) };
+    for (int i = 1; i < 11; ++i) great.groups[0].tabs.push_back (add (kGreatTabs[i], false, false, true));
     vibGlide.silk = "VIBRATO - GLIDE";
     // three-position rockers (owner, 2026-12-19): Vibrato Off/Light/Heavy, AOC Off/Soft/Full,
     // Swell to Great Off/Soft/Full, Pedal Sust. Off/Med./Long, Pedal volume Soft/Med./Full
@@ -3307,18 +3236,15 @@ void LowreyAudioProcessorEditor::layout()
     // the Symphonizer plate leaves the panel when the section is off (owner, 2026-12-22)
     const bool plateShown = symphShown();
     const float pH = plateShown ? plateH + kSynthRowH : 0.0f;
-    // the Magic Genie plate under it, while its section is on (title line and two rows)
-    const bool genieOn = genieShown();
-    const float gH = genieOn ? 20.0f + 2.0f * dims::kStringRowH + 4.0f : 0.0f;
-    const float upperH = stripH + pH + gH + panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
+    const float upperH = stripH + pH + panelPadTop + 3 * rowH + 2 * rowGap + panelPadBottom;
     const float lowerH = panelPadTop + lowerRowH + panelPadBottom;
 
     baseW = (int) (panelW + 2 * frameX);
     baseH = (int) (frameTop + woodH + upperH + panelGap + lowerH + frameBottom);
-    // the wood and metal are rendered once for the tallest console (both plates), and only
+    // the wood and metal are rendered once for the tallest console (the plate shown), and only
     // their top part shows: turning a section on or off then needs no new textures (a new pair each time
     // grew the memory by ~28 MB in a DAW automating those switches)
-    texH = baseH + (int) std::ceil ((plateH + kSynthRowH - pH) + (20.0f + 2.0f * dims::kStringRowH + 4.0f - gH));
+    texH = baseH + (int) std::ceil (plateH + kSynthRowH - pH);
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     // the background keeps the tallest console's size too, so YUP keeps one cached texture for it, not one
@@ -3466,41 +3392,7 @@ void LowreyAudioProcessorEditor::layout()
         applyPlateFace();
         if (! plateShown) hidePlate();
     }
-    geniePlate = { left, brassPlate.getBottom(), inner, gH };
-    shownGenie = genieOn ? 1 : 0;
-    {
-        for (auto* f : { &genieTempoFader, &genieVolumeFader, &genieBassVolumeFader }) f->textScale = 1.15f;
-        const float lw = harpSpeedFader.getWidth() > 0.0f ? harpSpeedFader.getWidth() : 110.0f;
-        const float x0 = geniePlate.getX() + 9.0f, x1 = geniePlate.getRight() - 9.0f;
-        const float r1 = geniePlate.getY() + 22.0f, bandH = 41.5f;
-        genieBand[0] = R (x0, r1, x1 - x0, bandH);
-        genieBand[1] = genieBand[0].translated (0.0f, dims::kStringRowH);
-        // row 1: the 18 rhythms across the plate
-        const float lampW = 30.0f, l0 = x0 + 22.0f, l1 = x1 - 22.0f;
-        const float step = (l1 - l0 - lampW) / 17.0f;
-        for (int i = 0; i < 18; ++i) rhythmLamps[i].setBounds ({ l0 + step * (float) i, r1 + 5.5f, lampW, lampW });
-        // row 2: Tempo; Start, Follow DAW; Music Chord System; Piano, Guitar, Banjo; Genie Bass; the volumes
-        const float r2 = genieBand[1].getY(), ly = r2 + 3.5f;
-        genieTempoFader.setBounds ({ x0 + 11.0f, ly, lw, 34.0f });
-        genieBassVolumeFader.setBounds ({ x1 - 11.0f - lw, ly, lw, 34.0f });
-        genieVolumeFader.setBounds ({ genieBassVolumeFader.getX() - 12.0f - lw, ly, lw, 34.0f });
-        const float a0 = genieTempoFader.getRight() + 34.0f, a1 = genieVolumeFader.getX() - 34.0f;
-        const float gw = 34.0f;
-        // groups: [Start, Follow] gap [MCS] gap [Piano, Guitar, Banjo] gap [Bass]
-        const float units = 7.0f * gw, gaps = 3.0f * 2.5f + 3.0f;   // three wide gaps, three narrow
-        const float g = std::max (6.0f, (a1 - a0 - units) / gaps);
-        float x = a0;
-        for (int i = 0; i < 7; ++i)
-        {
-            genieLamps[i].setBounds ({ x, r2 + 4.0f, gw, gw });
-            x += gw + ((i == 1 || i == 2 || i == 5) ? 2.5f * g : g);
-        }
-        genieGlow.setBounds (geniePlate);
-        for (auto& b : rhythmLamps) b.setVisible (genieOn);
-        for (auto& b : genieLamps) b.setVisible (genieOn);
-        for (auto* c : std::initializer_list<yup::Component*> { &genieTempoFader, &genieVolumeFader, &genieBassVolumeFader, &genieGlow }) c->setVisible (genieOn);
-    }
-    float y = geniePlate.getBottom() + panelPadTop;
+    float y = brassPlate.getBottom() + panelPadTop;
     place (swell, { left, y, inner, rowH }, false, false);
     y += rowH + rowGap;
 
@@ -3551,8 +3443,9 @@ void LowreyAudioProcessorEditor::layout()
     lcdArea = box;
     display.setBounds (lcdArea.enlarged (3.0f));
 
-    // the hardware strip: SIZE and GLIDE on the left; right-aligned the four
-    // slide levers (EXPRESSION, DRIVE, MASTER, REPEAT SPEED) and the repeat's SYNC button
+    // the hardware strip: on the left GLIDE and HARP, large and red, apart from the plain buttons since they
+    // are played (owner, 2026-12-23); right-aligned SIZE, SPLIT and SYMPH, the four slide levers (EXPRESSION,
+    // DRIVE, MASTER, REPEAT SPEED) and the repeat's SYNC button
     {
         auto bar = brandArea.withTrimmedTop (4.0f).withTrimmedBottom (2.0f);
         const float leverW = 142.0f, leverGap = 10.0f, btnY = bar.getY() + 10.0f, btnH = 20.0f;
@@ -3567,12 +3460,12 @@ void LowreyAudioProcessorEditor::layout()
             right.removeFromRight (leverGap);
         }
         right.removeFromRight (6.0f);
-        sizeButton.setBounds ({ bar.getX(), btnY, 48.0f, btnH });
-        glideButton.setBounds ({ bar.getX() + 48.0f + 8.0f, btnY, 56.0f, btnH });
-        harpButton.setBounds ({ bar.getX() + 48.0f + 8.0f + 56.0f + 8.0f, btnY, 52.0f, btnH });
-        splitButton.setBounds ({ harpButton.getRight() + 8.0f, btnY, 54.0f, btnH });
-        symphButton.setBounds ({ splitButton.getRight() + 8.0f, btnY, 62.0f, btnH });
-        genieButton.setBounds ({ symphButton.getRight() + 8.0f, btnY, 62.0f, btnH });
+        const float playW = 92.0f, playH = 32.0f, playY = bar.getY() + 1.0f;
+        glideButton.setBounds ({ bar.getX(), playY, playW, playH });
+        harpButton.setBounds ({ glideButton.getRight() + 10.0f, playY, playW, playH });
+        symphButton.setBounds ({ right.getRight() - 62.0f, btnY, 62.0f, btnH });
+        splitButton.setBounds ({ symphButton.getX() - 8.0f - 54.0f, btnY, 54.0f, btnH });
+        sizeButton.setBounds ({ splitButton.getX() - 8.0f - 48.0f, btnY, 48.0f, btnH });
     }
 }
 
@@ -3610,7 +3503,6 @@ static void paintBrushedMetal (yup::Graphics& g, R r, uint32_t seed)
 }
 
 bool LowreyAudioProcessorEditor::symStrings() const { return proc.getPlain (kParamStringsModel) >= 0.5f; }
-bool LowreyAudioProcessorEditor::genieShown() const { return proc.getPlain (kParamGenieOn) >= 0.5f; }
 bool LowreyAudioProcessorEditor::symphShown() const { return proc.getPlain (kParamSymphOn) >= 0.5f; }
 
 // the section off: every control of the plate leaves the panel (applyPlateFace has shown its face)
@@ -3749,76 +3641,6 @@ void ModelSwitch::mouseDown (const yup::MouseEvent& e)
 // The Brass Symphonizer plate, after the GAK25H panel photo (owner: "a black line on something
 // silver"): brushed aluminium edged with a fine black line, everything printed on it in black, the
 // levers' slots running in thin black bands, the lit buttons with their names and combination brackets.
-// The Magic Genie plate: the same brushed aluminium, two black fields, the rhythms' names under their
-// lamps, the accompaniment's bracket
-void LowreyAudioProcessorEditor::paintGeniePlate (yup::Graphics& g)
-{
-    const auto plate = geniePlate.reduced (0.0f, 2.0f);
-    paintBrushedMetal (g, plate, 11u);
-    g.setFillColor (yup::Colors::white.withAlpha (0.55f));
-    g.fillRect (plate.withHeight (1.0f));
-    g.setFillColor (yup::Colors::black.withAlpha (0.45f));
-    g.fillRect (R (plate.getX(), plate.getBottom() - 1.0f, plate.getWidth(), 1.0f));
-    const yup::Color ink (0xff1c1b19);
-    {
-        const auto line = plate.reduced (3.5f, 3.5f);
-        g.setFillColor (yup::Color (0xff1b1a18));
-        g.fillRect (line.withHeight (0.9f));
-        g.fillRect (R (line.getX(), line.getBottom() - 0.9f, line.getWidth(), 0.9f));
-        g.fillRect (line.withWidth (0.9f));
-        g.fillRect (R (line.getRight() - 0.9f, line.getY(), 0.9f, line.getHeight()));
-    }
-    for (const auto& w : genieBand)
-    {
-        g.setFillColor (yup::Color (0xff141312));
-        g.fillRect (w);
-        g.setFillColor (yup::Colors::white.withAlpha (0.06f));
-        g.fillRect (w.withHeight (w.getHeight() * 0.4f));
-        g.setFillColor (yup::Colors::black.withAlpha (0.5f));
-        g.fillRect (R (w.getX(), w.getBottom(), w.getWidth(), 0.8f));
-    }
-    {
-        auto saved = g.saveState();
-        const R t (genieBand[0].getX() + 4.0f, plate.getY() + 4.0f, 300.0f, 11.0f);
-        g.addTransform (yup::AffineTransform::shearing (-0.2f, 0.0f).translated (0.2f * t.getCenterY(), 0.0f));
-        g.setFillColor (ink);
-        skin::text (g, "Magic Genie", skin::serif (11.5f), t, yup::Justification::centerLeft, 0.02f, 1.0f);
-    }
-    g.setFillColor (ink);
-    skin::text (g, "AFTER THE LOWREY D575 COTILLION  -  NO DRUMS: THE RHYTHMS PLAY THE ACCOMPANIMENT AND THE BASS", skin::sans (6.8f),
-                R (plate.getX() + 200.0f, plate.getY() + 4.0f, plate.getWidth() - 220.0f, 11.0f), yup::Justification::centerRight, 0.1f, 0.8f);
-    static const char* rn[18][2] = { { "BALLAD", "" }, { "TANGO", "" }, { "ROCK", "" }, { "DIXIE", "" }, { "SAMBA", "" }, { "MARCH", "" },
-                                     { "SWING", "" }, { "BOSSA", "NOVA" }, { "SOFT", "ROCK" }, { "COUNTRY", "" }, { "RHUMBA", "" }, { "DISCO", "" },
-                                     { "SWING", "WALTZ" }, { "CHA CHA", "" }, { "POLKA", "" }, { "WALTZ", "" }, { "LATIN", "ROCK" }, { "METRO-", "NOME" } };
-    for (int i = 0; i < 18; ++i)
-    {
-        const R l1 (rhythmLamps[i].getBounds().getCenterX() - 26.0f, genieBand[0].getBottom() + 1.2f, 52.0f, 7.2f);
-        skin::text (g, rn[i][0], skin::sans (7.0f), l1, yup::Justification::center, 0.1f, 1.0f);
-        if (*rn[i][1] != 0) skin::text (g, rn[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
-    }
-    static const char* gn[7][2] = { { "START", "" }, { "FOLLOW", "DAW" }, { "MUSIC", "CHORD SYS." }, { "PIANO", "" }, { "GUITAR", "" },
-                                    { "BANJO", "" }, { "GENIE", "BASS" } };
-    for (int i = 0; i < 7; ++i)
-    {
-        const R l1 (genieLamps[i].getBounds().getCenterX() - 28.0f, genieBand[1].getBottom() + 1.2f, 56.0f, 7.2f);
-        skin::text (g, gn[i][0], skin::sans (7.0f), l1, yup::Justification::center, 0.1f, 1.0f);
-        if (*gn[i][1] != 0) skin::text (g, gn[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
-    }
-    // ACCOMPANIMENT over Piano, Guitar, Banjo (on the metal between the two fields)
-    {
-        const float x0 = genieLamps[3].getBounds().getCenterX(), x1 = genieLamps[5].getBounds().getCenterX(), y = genieBand[1].getY() - 3.0f;
-        const auto f = skin::sans (7.4f);
-        const char* name = "ACCOMPANIMENT";
-        const float tw = skin::textWidth (name, f, 0.12f) + 6.0f, mid = (x0 + x1) * 0.5f;
-        g.setFillColor (ink);
-        g.fillRect (R (x0, y, 0.9f, 3.0f));
-        g.fillRect (R (x1 - 0.9f, y, 0.9f, 3.0f));
-        g.fillRect (R (x0, y, mid - tw * 0.5f - x0, 0.9f));
-        g.fillRect (R (mid + tw * 0.5f, y, x1 - mid - tw * 0.5f, 0.9f));
-        skin::text (g, name, f, R (mid - tw * 0.5f, y - 3.6f, tw, 7.0f), yup::Justification::center, 0.12f, 1.0f);
-    }
-}
-
 void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
 {
     const auto plate = brassPlate.withHeight (dims::plateH).reduced (0.0f, 2.0f);
@@ -3994,9 +3816,9 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
     if (which == 1)
     {
         for (auto& t : kEffectTabs) { if (isOn (t.id)) on.add (*t.up != 0 ? tabName (t) + " " + t.dn : tabName (t)); }
-        if (isOn (kParamMarimbaRepeat)) on.add (tabName (kMarimbaRepeatTab));
-        if (const int pc = (int) std::lround (proc.getPlain (kParamPercussion)); pc > 0)
-            on.add (yup::String (pc == 1 ? "Perc. Short" : "Perc. Long") + (isOn (kParamPercVoice) ? " Reed" : "") + (isOn (kParamPercRepeat) ? " Repeat" : ""));
+        if (isOn (kParamPlainRepeat)) on.add (tabName (kPlainRepeatTab));
+        else if (isOn (kParamMarimbaRepeat)) on.add (tabName (kMarimbaRepeatTab));
+        if (const int pc = (int) std::lround (proc.getPlain (kParamPercussion)); pc > 0) on.add (pc == 1 ? "Perc. Short" : "Perc. Long");
         yup::StringArray brass;
         for (int v = 0; v < 4; ++v) if (isOn (kParamBrassVoiceIds[v])) brass.add (kBrassVoiceNames[v + 1]);
         if (! brass.isEmpty()) on.add ("Brass " + brass.joinIntoString (" + ") + (isOn (kParamBrassCancel) ? " Solo" : ""));
@@ -4007,15 +3829,11 @@ yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
                                      + (isOn (kParamStringChorus) ? " Ensemble" : ""));
     }
     if (which == 2)
+    {
+        if (! isOn (kParamAccompLevel)) on.add ("Accomp Soft");
         for (auto& t : kGreatTabs)
-        {
-            if (isAccompTab (t.id))
-            {
-                const int a = (int) std::lround (proc.getPlain (t.id));
-                if (a > 0) on.add (tabName (t) + " " + (a == 1 ? t.up : t.dn));
-            }
-            else if (isOn (t.id)) on.add (tabName (t));
-        }
+            if (isOn (t.id)) on.add (isOldAccomp (t.id) ? yup::String ("Accomp 8' (old voice)") : tabName (t));
+    }
     if (which == 3)
     {
         auto shortName = [] (const yup::String& n)
@@ -4208,7 +4026,7 @@ void LowreyAudioProcessorEditor::timerCallback()
     // the faders follow their parameters (host automation, MIDI): repainted only when they moved
     for (auto* f : { &expressionFader, &masterFader, &driveFader, &repeatFader, &harpSpeedFader, &chorusSpeedFader,
                      &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strBalanceFader, &strReverbFader,
-                     &choirVolumeFader, &genieTempoFader, &genieVolumeFader, &genieBassVolumeFader })
+                     &choirVolumeFader })
         if ((f->getValue && std::abs (f->getValue() - f->lastDrawn) > 1.0e-5f) || (f->isDisabled && f->isDisabled() != f->lastDisabled)
             || (f->title && f->title() != f->lastTitle))
             f->repaint();
@@ -4220,15 +4038,12 @@ void LowreyAudioProcessorEditor::timerCallback()
     if (synthEnsLamp.isVisible() && synthEnsLamp.isLatched() != synthEnsLamp.lastLatched) synthEnsLamp.repaint();
     if (syncButton.isLatched() != syncButton.lastLatched) syncButton.repaint();
     if (symphButton.isLatched() != symphButton.lastLatched) symphButton.repaint();
-    if (genieButton.isLatched() != genieButton.lastLatched) genieButton.repaint();
-    for (auto& b : rhythmLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); genieGlow.repaint(); }
-    for (auto& b : genieLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); genieGlow.repaint(); }
     if (keyboardSwitch.get && keyboardSwitch.get() != keyboardSwitch.lastDrawn) keyboardSwitch.repaint();
     for (auto& b : strLamps) if (b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); strGlow.repaint(); }
     for (auto& b : choirLamps) if (b.isVisible() && b.isLatched && b.isLatched() != b.lastLatched) { b.repaint(); choirGlow.repaint(); choirVowels.repaint(); }
     if (choirVowels.isVisible() && proc.getChoirVowel() != choirVowelShown) choirVowels.repaint();
     // the Symphonizer section on/off: the plate leaves or joins the panel and the window follows
-    const bool heightChanged = (symphShown() ? 1 : 0) != shownPlate || ((genieShown() ? 1 : 0) != shownGenie && shownGenie >= 0);
+    const bool heightChanged = (symphShown() ? 1 : 0) != shownPlate;
     if (heightChanged && shownPlate >= 0)
     {
         const float s = fitScale();
@@ -4326,7 +4141,6 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
         skin::text (g, "TEMPO", skin::sans (8.4f), syncLabel, yup::Justification::centerTop, 0.3f, 1.0f);
     }
     if (shownPlate == 1) paintBrassPlate (g);
-    if (shownGenie == 1) paintGeniePlate (g);
     skin::drawKeySlip (g, keySlipArea, "derickgtwk");
 
     for (auto* s : { &swell, &effects, &great, &vibGlide, &controls })

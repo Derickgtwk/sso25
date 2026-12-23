@@ -49,19 +49,19 @@ void LowreyAudioProcessor::loadFactoryPresets()
     make ("Flutes", "",        { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 } });
     make ("Full Solo", "",     { { "sw_flute16", 1 }, { "sw_solo16", 1 }, { "sw_trumpet8", 1 }, { "sw_string8", 1 }, { "sw_solo8", 1 },
                                  { "sw_flute4", 1 }, { "sw_solo4", 1 }, { "sw_piccolo2", 1 }, { "sw_solo2", 1 },
-                                 { "gr_accomp8", 2 }, { "gr_diapason8", 1 }, { "gr_solo8", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 },
+                                 { "gr_diapason8", 1 }, { "gr_solo8", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 },
                                  { "ped_bourdon16", 1 } });
     make ("Trumpet + AOC", "", { { "sw_trumpet8", 1 }, { "sw_solo8", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 }, { "gr_melodia8", 1 },
                                  { "gr_viola8", 1 }, { "aoc_on", 1 }, { "vib_on", 1 }, { "glide_vibrato", 1 } });
     make ("Vibra-Harp", "",    { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "fx_vibraharp", 1 }, { "fx_sust_on", 1 },
                                  { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "s2g_on", 1 }, { "s2g_full", 1 }, { "vib_on", 1 } });
     make ("Theatre", "",       { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_piccolo2", 1 },
-                                 { "sw_quint513", 1 }, { "sw_tonecolor", 1 }, { "gr_accomp8", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 },
+                                 { "sw_quint513", 1 }, { "sw_tonecolor", 1 }, { kParamAccompLevel, 0 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 },
                                  { "vib_on", 1 }, { "vib_heavy", 1 }, { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 } });
     make ("Hymn", "",          { { "sw_flute8", 1 }, { "sw_string8", 1 }, { "sw_flute4", 1 }, { "sw_string4", 1 },
                                  { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "s2g_on", 1 },
                                  { "ped_bourdon16", 1 } });
-    make ("Guitar", "",        { { "fx_guitar", 1 }, { "gr_accomp8", 1 }, { "gr_melodia8", 1 },
+    make ("Guitar", "",        { { "fx_guitar", 1 }, { kParamAccompLevel, 0 }, { "gr_melodia8", 1 },
                                  { "ped_stringbass8", 1 }, { "ped_sust_on", 1 } });
     make ("Chimes", "",        { { "fx_chimes", 1 }, { "sw_flute8", 1 }, { "gr_melodia8", 1 }, { "gr_flute4", 1 },
                                  { "ped_bourdon16", 1 } });
@@ -193,7 +193,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { "gr_melodia8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
     make ("Hawaiian Vibes", hawaii,
           { { "sw_solo4", 1 }, { "sw_flute4", 1 }, { "fx_vibraharp", 1 }, { "fx_sust_on", 1 }, { "fx_sust_long", 1 },
-            { "vib_on", 1 }, { "vib_heavy", 1 }, { "gr_accomp8", 1 }, { "gr_voxhumana8", 1 },
+            { "vib_on", 1 }, { "vib_heavy", 1 }, { kParamAccompLevel, 0 }, { "gr_voxhumana8", 1 },
             { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
     const char* styles = "Home Organ Styles";
     make ("Moonlight Reeds (AOC)", styles, // clarinet lead over saxes: AOC voices the lower chord under the melody
@@ -201,7 +201,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { "gr_melodia8", 1 }, { "gr_frenchhorn8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 } });
     make ("Musette", styles,             // fast light vibrato for the beating reeds of a musette accordion
           { { "sw_solo8", 1 }, { "fx_accordion", 1 }, { "sw_flute4", 1 }, { "fx_attack_slow", 1 }, { "vib_on", 1 }, { "vib_fast", 1 },
-            { "gr_accomp8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 } });
+            { "gr_melodia8", 1 }, { kParamAccompLevel, 0 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 } });
     make ("Flute, Delayed Vibrato", styles, // Glide Vibrato + Auto: press GLIDE with a note, it starts straight and the vibrato blooms
           { { "sw_solo8", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 },
             { "glide_vibrato", 1 }, { "glide_auto", 1 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 },
@@ -317,13 +317,13 @@ void LowreyAudioProcessor::loadFactoryPresets()
     // and Neil Aspinall heard "a celeste"). The Festival has the same four effect tabs, each with the
     // keying printed on it. Owner's registration (2026-12-06): only Harpsichord and Music Box of
     // the effect tabs, plus Piccolo 2', vibrato fast and light; lower Viola 8', Trombone 8',
-    // English Horn 8' and Accomp on Med. The pedal is my choice. The Leslie was off
+    // English Horn 8' and Accomp on Med. (the default). The pedal is my choice. The Leslie was off
     // (External) until 2026-12-11, when the owner asked for the built-in speaker (Leslie Int.)
     // with the Lucy speaker, the only preset that has it, and the rotor stopped (Leslie Trem STOP).
     make ("Lucy in the Sky", "",
           { { "fx_harpsichord", 1 }, { "fx_musicbox", 1 }, { "sw_piccolo2", 1 },
             { "vib_on", 1 }, { "vib_fast", 1 },
-            { "gr_viola8", 1 }, { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 }, { "gr_accomp8", 2 },
+            { "gr_viola8", 1 }, { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 },
             { "ped_bourdon16", 1 }, { kParamPedLevel, 0 },
             { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieStop },
             { kPresetSpeaker, (float) lowrey::leslie::Speakers::Lucy } });
@@ -423,7 +423,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
     // Leslie cabinets ("The sound on 'Chest Fever', that was a 145 Leslie cabinet", quoted at
     // theband.hiof.no, Garth's Gear) and had its glide changed to bend a whole tone.
     make ("Chest Fever", rock,
-          { { "brilliance_full", 1 }, { "glide_whole", 1 }, { "gr_accomp8", 2 }, { "gr_flute4", 1 },
+          { { "brilliance_full", 1 }, { "glide_whole", 1 }, { "gr_flute4", 1 },
             { "gr_melodia8", 1 }, { "great_vol_full", 1 }, { kParamLeslieExt, (float) kLeslieInternal },
             { "organ_vol_solo", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 2 }, { "ped_stringbass8", 1 },
             { "str_chorus", 0 }, { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_piccolo2", 1 }, { "sw_quint513", 1 },
@@ -454,7 +454,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
     // Timmy Thomas's "Why Can't We Live Together" (1972) is a Lowrey with its rhythm unit (Wikipedia,
     // Lowrey organ; model not named). The owner's file plays the JBL LE8T speaker.
     make ("Why Can't We Live Together", rock,
-          { { "brilliance_full", 1 }, { "gr_accomp8", 1 }, { "gr_flute4", 1 }, { "gr_melodia8", 1 },
+          { { "brilliance_full", 1 }, { "gr_flute4", 1 }, { "gr_melodia8", 1 },
             { "great_vol_full", 1 }, { kParamLeslieExt, (float) kLeslieInternal }, { "organ_vol_solo", 1 },
             { "ped_bourdon16", 1 }, { "ped_sust_on", 1 }, { "str_chorus", 0 }, { "sw_flute16", 1 },
             { "sw_flute8", 1 }, { "sw_piccolo2", 1 }, { "sw_solo2", 1 }, { "sw_string4", 1 }, { "swell_vol_full", 1 },
@@ -466,7 +466,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
     make ("Kinura Theatre Solo", gak,    // the buzzy Kinura over theatre flutes, heavy fast vibrato
           { { "sw_kinura8", 1 }, { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 },
             { "vib_on", 1 }, { "vib_heavy", 1 }, { "vib_fast", 1 },
-            { "gr_accomp8", 2 }, { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 1 },
+            { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 1 },
             { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
     make ("Sesquialtera (Nazard)", gak,  // the classical solo combination: 8' + 4' + 2 2/3' + 2', straight
           { { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "sw_nazard223", 1 }, { "sw_piccolo2", 1 }, { "swell_vol_full", 1 },
@@ -566,7 +566,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
     // Ratledge of Soft Machine played Lowrey organs (Wikipedia, "Lowrey organ"); nothing here says how he set
     // his organ on the record. Leslie Internal, Slow, on the Radio/PA 50s speaker; tubes 12AX7/7591 (the default).
     make ("Moon In June", rock,
-          { { "aoc_full", 1 }, { "brass_trem_depth", 0.3955811858177185f }, { "gr_accomp8", 2 },
+          { { "aoc_full", 1 }, { "brass_trem_depth", 0.3955811858177185f },
             { "gr_diapason8", 1 }, { "gr_melodia8", 1 }, { "harp_speed", 0.4055471122264862f },
             { kParamLeslieExt, (float) kLeslieInternal }, { "organ_vol_solo", 1 },
             { "repeat_speed", 7.15525484085083f }, { "str_animation", 1 }, { "str_chorus", 0 }, { "str_sustain", 0 },
