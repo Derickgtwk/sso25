@@ -55,3 +55,4 @@ back; ./tool default "BlackHole 2ch"; sleep 4; plays yes "plugged in after the a
 quit_app
 echo =======; cat "$out/results.txt"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i sso
 ! grep -q FAIL "$out/results.txt"
+# microphone text removed, 2026-12-24

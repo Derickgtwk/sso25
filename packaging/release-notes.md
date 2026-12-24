@@ -378,6 +378,8 @@ projects and MIDI Program Change still pick the same sounds):
   for a while and gives it back.
 - **Standalone app: the window keeps its size.** Below 100 % it lost a little every time the on-screen keyboard was opened
   or closed, and on slow computers also with the Symphonizer plate, until the organ was too small to read.
+- **Mac, Standalone app: no more question about the microphone.** With an audio interface that also has inputs, macOS asked
+  for the microphone, and the app showed no window until you answered. The organ never listens to anything.
 - **Mac: Ctrl with a click opens the right-click menu,** as the instructions said.
 - **Mac, Logic and GarageBand: a right click opens the tab's menu.** There it moved the tab, as a left click does.
 - **Linux Standalone: sound at the first start where JACK owns the sound card.** The app tried ALSA only and started

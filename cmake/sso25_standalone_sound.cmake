@@ -55,3 +55,13 @@ sso25_patch ("${sso25_standalone}" "SSO25_SOUND_WATCH"
     "#if ! YUP_WASM\n        soundWatch.reset();\n#endif\n\n        saveState();\n\n        content = nullptr;\n"
     "    AudioDeviceManager deviceManager;\n"
     "    AudioDeviceManager deviceManager;\n\n#if ! YUP_WASM\n    struct SoundWatch final : private Timer\n    {\n        explicit SoundWatch (AudioProcessorApplication& application)\n            : app (application)\n        {\n            startTimer (1000);\n        }\n\n        void timerCallback() override\n        {\n            [[maybe_unused]] const auto noneOpened = app.deviceManager.reopenStoppedDevice();\n#if YUP_LINUX\n            if (noneOpened)\n                app.tryOtherDrivers();\n#endif\n        }\n\n        AudioProcessorApplication& app;\n    };\n\n    std::unique_ptr<SoundWatch> soundWatch;\n#endif\n")
+
+# Mac: with a sound device that also has inputs (most audio interfaces) the app asked for the microphone, and showed no
+# window until that was answered: macOS asks for any app whose Info.plist has a text for the question, also when it only
+# plays. SSO-25 has no input, so it has no such text, macOS asks nothing and the sound plays (measured with a virtual
+# device with one input stream, 2026-12-24).
+if (APPLE AND NOT IOS)
+    sso25_patch ("${sso25_yup_src}/cmake/platforms/mac/ApplicationInfo.plist.in" "SSO25_NO_MICROPHONE"
+        "\t<key>NSMicrophoneUsageDescription</key>\n\t<string>@YUP_MICROPHONE_USAGE@</string>\n"
+        "\t<!-- SSO25_NO_MICROPHONE: the app only plays -->\n")
+endif()
