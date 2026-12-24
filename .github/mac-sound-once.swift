@@ -3,6 +3,7 @@
 //   default <name>             makes it the system's output
 //   key <code> <down|up|tap> [cmd]     click <x> <y> [ctrl]
 //   windows <pid>
+//   bright <the same>                  the same for nearly white pixels
 //   green <x> <y> <w> <h> <file.png>   how many bright green pixels that part of the screen has
 import AppKit
 import CoreAudio
@@ -48,6 +49,10 @@ case "default":
         }
     }
 case "key":
+    // the Cmd key itself, as a person holds it: a program may keep its own account of the keys that are down
+    func command(_ down: Bool) { let e = CGEvent(keyboardEventSource: nil, virtualKey: 55, keyDown: down)!; e.flags = down ? .maskCommand : []; e.post(tap: .cghidEventTap); usleep(60000) }
+    if args.count > 4 { command(true) }
+    defer { if args.count > 4 { command(false) } }
     for down in args[3] == "tap" ? [true, false] : [args[3] == "down"] {
         let e = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(Int(args[2])!), keyDown: down)!
         if args.count > 4 { e.flags = .maskCommand }
@@ -65,7 +70,7 @@ case "click":
 case "windows":   // of one process, menus too
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
     print(list.filter { ($0[kCGWindowOwnerPID as String] as? Int) == Int(args[2]) }.count)
-case "green":
+case "green", "bright":
     let shot = Process()
     shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
     shot.arguments = ["-x", "-R" + args[2...5].joined(separator: ","), args[6]]
@@ -79,7 +84,8 @@ case "green":
                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     c.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
     var n = 0
-    for i in 0..<(w * h) where px[i * 4 + 1] > 170 && px[i * 4] < 150 { n += 1 }
+    let white = args[1] == "bright"
+    for i in 0..<(w * h) where px[i * 4 + 1] > 170 && (white ? px[i * 4] > 170 : px[i * 4] < 150) { n += 1 }
     print(n)
 default:
     print("what?")

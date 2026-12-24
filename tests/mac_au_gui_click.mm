@@ -319,7 +319,7 @@ static std::string menuClick (NSWindow* window, NSPoint screen, CGRect menuRect,
     const auto c = changes (nameOf, before, read());
     std::string wrong;
     if (! c.empty()) wrong = "the click moved the tab (" + c + ")";
-    else if (open < 0.3) wrong = "no menu opened";
+    else if (open < 0.5) wrong = "no menu opened";
     const NSRect f = [window frame];
     clickCG (NSMakePoint (NSMidX (f), NSMaxY (f) - 8));
     pump (1.0);
@@ -461,8 +461,9 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     if (method == "cg")
     {
         const NSPoint tab = screenPoint (view, tabs[1]);
-        const CGPoint a = toCG (screenPoint (view, NSMakePoint (tabs[1].x + 10 * s, tabs[1].y + 45 * s)));
-        const CGPoint b = toCG (screenPoint (view, NSMakePoint (tabs[1].x + 130 * s, tabs[1].y + 105 * s)));
+        // where the menu, which is dark, covers the white tabs of the row below
+        const CGPoint a = toCG (screenPoint (view, NSMakePoint (tabs[1].x + 95 * s, tabs[1].y + 108 * s)));
+        const CGPoint b = toCG (screenPoint (view, NSMakePoint (tabs[1].x + 350 * s, tabs[1].y + 140 * s)));
         const CGRect menuRect = CGRectMake (std::min (a.x, b.x), std::min (a.y, b.y), std::abs (b.x - a.x), std::abs (b.y - a.y));
         const auto right = menuClick (window, tab, menuRect, true, read, nameOf, label + "-menu-right");
         const auto ctrl = menuClick (window, tab, menuRect, false, read, nameOf, label + "-menu-ctrl");

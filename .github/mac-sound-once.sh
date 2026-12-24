@@ -38,8 +38,9 @@ for _ in 1 2 3; do ./tool key 27 tap cmd; sleep 1; done; sizes=""; place; first=
 for i in 0 1 2 3 4 5 6; do place; sizes="$sizes ${W}x$H"; (( i < 6 )) && { ./tool click $((X + W - 145)) $((Y + 28 + 14)); sleep 2; }; done
 [[ "${W}x$H" == "$first" && $(tr ' ' '\n' <<< "$sizes" | grep . | sort -u | wc -l) == 2 ]] && r=PASS || r=FAIL; say "$r keeps its size with the on-screen keyboard opened and closed:$sizes"
 for _ in 1 2 3; do ./tool key 24 tap cmd; sleep 1; done; place
-k0=$(./tool windows $p); ./tool click $((X + W * 104 / 1280)) $((Y + H - W * 540 / 1280)) ctrl; sleep 2; k1=$(./tool windows $p); shot ctrl-click; ./tool click $((X + W / 2)) $((Y + 8)); sleep 1; k2=$(./tool windows $p)
-(( k1 > k0 && k2 == k0 )) && r=PASS || r=FAIL; say "$r Ctrl and click opens the menu: windows $k0, $k1, then $k2"
+under() { ./tool bright $((X + W * 199 / 1280)) $((Y + H - W * 432 / 1280)) $((W * 255 / 1280)) $((W * 32 / 1280)) m2.png; }   # white tabs that the dark menu covers
+k0=$(under); ./tool click $((X + W * 104 / 1280)) $((Y + H - W * 540 / 1280)) ctrl; sleep 2; k1=$(under); shot ctrl-click; ./tool click $((X + W / 2)) $((Y + 8)); sleep 1; k2=$(under)
+(( k0 > 500 && k1 < k0 / 2 && k2 > k0 * 9 / 10 )) && r=PASS || r=FAIL; say "$r Ctrl and click opens the menu, a click on the title closes it: bright pixels $k0, $k1, then $k2"
 
 # the system's output changes: the app follows it (nothing was chosen in Settings)
 ./tool default "BlackHole 16ch"; sleep 4; d=$(./tool devices); grep -q "BlackHole 16ch \* running" <<< "$d" && r=PASS || r=FAIL; say "$r follows the system to another output: $(tr '\n' ';' <<< "$d")"
