@@ -160,6 +160,7 @@ public:
     int count = 2;                                         // positions: 2 or 3
     float nameX[4] {};                                     // where the three names were printed
     bool vertical = false;                                 // a toggle switch, the names stacked at its right
+    float scale = 1.0f;                                    // its size, when vertical
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -187,6 +188,8 @@ public:
     std::function<yup::String()> title;           // Lever: the name printed above it
     std::function<yup::String (bool)> endLabel;   // Lever, Mini: the words at the low (false) and high (true) ends
     float textScale = 1.0f;                       // Lever: lettering size (the Symphonizer plate's are larger)
+    float capScale = 1.0f;                        // Mini: the cap's and the slot's size
+    yup::Color capColour { 0xfff2efe7 };          // Mini: white, or its rockers' colour
     bool titleBeside = false;                     // Lever: the name printed at its left, not above it
     bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last
@@ -478,15 +481,16 @@ private:
     Painter choirGlow, choirVowels;
     yup::Rectangle<float> choirBand;
     int choirVowelShown = -1;
-    // the Symphonizer synthesizer's strip (owner, 2026-12-22): its faders and four small switches
+    // the Symphonizer synthesizer (owner, 2026-12-22), two rows: its faders and four small switches
     Fader synthFaders[lowrey::kNumSynthFaders];
     Fader synthMixFaders[lowrey::kNumSynthMixFaders];   // the mixer of its filter and the brass networks (2026-12-24)
     ModelSwitch synthFilterSw, synthModeSw, synthManualSw, synthCancelSw;
-    // lit buttons on the strip (owner, 2026-12-22): the wave (Square, Saw, Pulse) and the Ensemble send
+    // its lit buttons (owner, 2026-12-22): the wave (Square, Saw, Pulse) and the Ensemble send
     Piston synthWaveLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Piston synthEnsLamp { "", Piston::Black };
     yup::Rectangle<float> synthBand;
-    float synthGroupX[9] {};   // where each of the eight groups starts, and the strip's end
+    static constexpr int kNumSynthGroups = 8;
+    yup::Rectangle<float> synthGroup[kNumSynthGroups];   // three above, five below
     int stringFace = -1;                        // the strings' face laid out: 0 Freeman, 1 Symphonic Strings
     ModelSwitch stringsSwitch;                  // the strings' own model (owner, 2026-12-22)
     bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman

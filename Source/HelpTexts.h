@@ -252,7 +252,7 @@ inline constexpr HelpText kHelpTexts[] = {
     { "synth_pwm", "Pulse Width Modulation", "Keeps the pulse width moving slowly, which thickens the sound. Only for the Pulse wave." },
     { "synth_cutoff", "Filter Cutoff",    "Where the filter cuts: darker at the bottom, brighter at the top (with the filter on Low)." },
     { "synth_res",    "Filter Resonance", "Stresses the tones around CUTOFF: the higher, the more it whistles." },
-    { "synth_env",    "Filter Envelope Amount", "How far each key opens the filter. High up, every note says wow: A, D, S and R beside it shape it." },
+    { "synth_env",    "Filter Envelope Amount", "How far each key opens the filter. High up, every note says wow. The FILTER ENVELOPE faders shape it." },
     { "synth_mix_filter", "Filter level", "How much of the synthesizer's own filter is in the sum. At the bottom only the brass filters beside it sound." },
     { "synth_mix_flugel", "Flugel level", "Adds the Lowrey GAK25H's Flugel Horn filter: mellow. Add faders to sum the sounds. Flugel with Cornet makes the Tuba." },
     { "synth_mix_cornet", "Cornet level", "Adds the Lowrey GAK25H's Cornet filter: clear. Cornet with Post makes the Trumpet." },

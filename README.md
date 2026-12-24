@@ -29,7 +29,7 @@ are all its own. The others make it stronger:
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
 | **D575 Cotillion** (integrated circuits) | The Choir, which sings a new vowel with each key you press |
 | **Freeman String Symphonizer** | A string section that moves, with its own bass, treble, sustain and reverb |
-| **The Symphonizers together** | A synthesizer on a strip of faders: oscillator, filter, the GAK25H's brass sounds to add together, two envelopes, tremolo, repeat and vibrato |
+| **The Symphonizers together** | A synthesizer played from faders: oscillator, filter, the GAK25H's brass sounds to add together, two envelopes, tremolo, repeat and vibrato |
 | **Garth Hudson's Lowreys** (The Band) | The deeper glide, a whole tone, next to the stock semitone |
 
 SSO-25 does not copy each of these organs tab by tab: the panel stays the Lincolnwood's, with the others'
@@ -199,7 +199,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
   until you close it, and a preset that uses it opens it for itself): click a lit button to turn a string or
   Choir voice on. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
-  them off. The synthesizer's strip at the plate's foot sounds once its VOLUME fader is up; drag a
+  them off. The synthesizer, in two rows under them, sounds once its VOLUME fader is up; drag a
   fader up or down, double-click it for its default. Its BRASS MIXER adds four brass sounds to its own filter:
   FLUGEL with CORNET makes a Tuba, CORNET with POST a Trumpet, FLUGEL with KRUMET a Saxophone. Its CANCEL
   switch leaves only the synthesizer on its manual (and the Wow Wow, on the Swell).
