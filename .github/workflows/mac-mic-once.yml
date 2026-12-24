@@ -1,0 +1,15 @@
+name: Mac microphone question, once
+# Not kept in the repository.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/mac-mic-once.yml', '.github/mac-mic-once.*']
+permissions: { contents: read }
+jobs:
+  mic:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/mac-mic-once.sh
