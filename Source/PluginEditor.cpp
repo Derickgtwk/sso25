@@ -2009,7 +2009,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     wire (splitButton, "ui_split");
     // the Symphonizer section on/off (owner, 2026-12-22): off, its plate leaves the panel and the window
     // gets shorter; on, it comes back
-    wireToggle (symphButton, kParamSymphOn, [] { return kParamSymphOn; }, [this] { timerCallback(); });
+    wireToggle (symphButton, kParamSymphOn, [] { return kParamSymphOn; }, [this] { proc.symphByHand = symphShown(); timerCallback(); });
     {
         // the stop tabs' shadows on the metal, behind every tab (they follow each tablet as it moves)
         tabShadows.fn = [this] (yup::Graphics& g) { for (auto& t : tabs) t->paintShadow (g); };

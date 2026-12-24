@@ -196,8 +196,8 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **Rockers** have two or three positions: click the top, middle or bottom. The three-position
   ones are Vibrato (Off / Light / Heavy), AOC (Off / Soft / Full), Swell to Great (Off / Soft /
   Full), Pedal Sustain (Off / Medium / Long), Pedal volume (Soft / Medium / Full) and LESLIE TREM.
-- **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; a preset opens it only
-  when it uses it): click a lit button to turn a string or
+- **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
+  until you close it, and a preset that uses it opens it for itself): click a lit button to turn a string or
   Choir voice on. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
   them off. The synthesizer's strip at the plate's foot sounds once its VOLUME fader is up; drag a
   fader up or down, double-click it for its default. Its CANCEL switch leaves only the synthesizer on

@@ -168,8 +168,8 @@ inline constexpr HelpText kHelpTexts[] = {
       "For playing with a single MIDI keyboard: opens a page on the display that splits it into pedal, Great and Swell, and sets where the "
       "Swell starts. Press again to close the page." },
     { kParamSymphOn, "SYMPH",
-      "Opens the plate with the strings, the choir and the synthesizer. While it is closed none of them plays. A preset opens it only if it "
-      "uses one of them. The speed levers of HARP and Chorus are there too." },
+      "Opens the plate with the strings, the choir and the synthesizer. While it is closed none of them plays. Opened here, it "
+      "stays open until you close it; a preset that uses one of them opens it for itself. The speed levers of HARP and Chorus are there too." },
     { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
     { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. MIDI CC 11 moves it too." },
     { kParamDrive,       "Drive",

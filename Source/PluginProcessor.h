@@ -132,6 +132,9 @@ public:
     void applyRegistration (const Registration&);
     void migrateOldTabs (const std::function<bool (const char*)>& held);
     bool usesSymphonizers() const;
+    // The Symphonizer plate opened by hand (its button, or a MIDI control that learned it) stays open from
+    // preset to preset until it is closed by hand (owner, 2026-12-24)
+    std::atomic<bool> symphByHand { false };
 
     float getUiScale() const noexcept   { return uiScale.load(); }
     void setUiScale (float s) noexcept  { uiScale = s; }

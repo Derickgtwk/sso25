@@ -148,8 +148,9 @@ sets its release.
 
 A **SYMPH** button on the top strip switches the whole Symphonizer section on or off. Off, its plate
 leaves the panel and the window gets shorter, and none of it plays (the organ sounds exactly as without
-it). It starts off, and a preset turns it on only when it uses one of the Symphonizers. The Golden Harp
-speed and chorus speed levers live on that plate too, so they leave with it and keep their settings.
+it). It starts off, and a preset turns it on only when it uses one of the Symphonizers. Turned on with the
+button, it stays on from preset to preset until you turn it off. The Golden Harp speed and chorus speed
+levers live on that plate too, so they leave with it and keep their settings.
 
 ## New: Symphonic Strings (H25-4 and D575)
 

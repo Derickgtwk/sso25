@@ -562,6 +562,7 @@ bool LowreyAudioProcessor::applyLearned (int key, int value, bool isCc, bool not
 
     if (stepped) norm = (float) yup::roundToInt (norm * (float) (steps - 1)) / (float) (steps - 1);
     p->setNormalizedValue (norm);
+    if (p == ap.symphOn) symphByHand = norm >= 0.5f;
     learnedMoved[(size_t) (map & 0xffff)].store (true, std::memory_order_relaxed);
     anyLearnedMoved.store (true, std::memory_order_release);   // the message thread tells the host
     return true;
@@ -924,10 +925,10 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     if (const auto it = values.find (kParamDrive); it != values.end()) setPlain (kParamDrive, it->second);
     auto held = [&values] (const char* id) { return values.find (id) != values.end(); };
     migrateOldTabs (held);
-    // The Symphonizers' switch (owner, 2026-12-23): on only for a preset that plays one of them, so every
-    // other one closes the plate. A preset saved with it off, a voice lit or not, stays off.
+    // The Symphonizers' switch (owner, 2026-12-23 and 24): a preset that plays one of them turns it on, unless it was
+    // saved with it off. Any other one leaves the plate as the player's hand left it: there the switch changes no sound.
     const auto sw = values.find (kParamSymphOn);
-    setPlain (kParamSymphOn, usesSymphonizers() && (sw == values.end() || sw->second >= 0.5f) ? 1.0f : 0.0f);
+    setPlain (kParamSymphOn, (usesSymphonizers() ? sw == values.end() || sw->second >= 0.5f : symphByHand.load()) ? 1.0f : 0.0f);
 }
 
 // A voice of the Symphonizer section is lit: the strings of the model that plays, the Choir, or the
@@ -1506,6 +1507,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
     migrateOldTabs (held);
     // a project from before the Symphonizers' switch always had them on: on if it plays one of them
     if (! held (kParamSymphOn)) setPlain (kParamSymphOn, usesSymphonizers() ? 1.0f : 0.0f);
+    symphByHand = getPlain (kParamSymphOn) >= 0.5f && ! usesSymphonizers();   // open with nothing lit there: no preset does that
 
     clearMidiMap(); // the learned controls belong to the project: a state without them has none
     if (auto* map = state->getChildByName ("MidiMap"))
