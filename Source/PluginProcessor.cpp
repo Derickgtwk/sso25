@@ -813,6 +813,10 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
 
     for (const auto meta : context.midi)
     {
+        // The organ knows only the channel messages, and their data bytes go up to 127: the Audio Unit wrapper
+        // passes on whatever the host sends, and a larger one would point outside the table of learned
+        // controls. A SysEx is not even made into a message, which would take memory while the organ plays.
+        if (meta.numBytes > 3 || (meta.numBytes > 1 && meta.data[1] > 127) || (meta.numBytes > 2 && meta.data[2] > 127)) continue;
         renderTo (yup::jlimit (0, numSamples, meta.samplePosition));
         handleMidi (meta.getMessage());
         applyControls();
