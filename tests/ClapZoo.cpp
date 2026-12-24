@@ -864,6 +864,66 @@ static bool hostGuiQuickTap()
     return ok;
 }
 
+// The Symphonizer plate and the presets (program changes): with the plate closed only a preset that plays one of its voices
+// opens it, and the next one closes it. Opened with the SYMPH button it stays open, whatever the preset, until the button closes it.
+static bool hostGuiSymph()
+{
+    const char* H = "gui-symph";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.params || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    clap_id symph = CLAP_INVALID_ID;
+    for (uint32_t i = 0; i < in.params->count (in.p); ++i)
+    {
+        clap_param_info info {}; if (in.params->get_info (in.p, i, &info) && std::string (info.name) == "Symphonizers") symph = info.id;
+    }
+    if (symph == CLAP_INVALID_ID) { fail (H, "no Symphonizers control"); in.close(); return false; }
+    activate (in);
+    bool ok = true;
+    {
+        Win win (w, h); auto cw = clapWin (win.w);
+        grabClicks (win.w);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        auto pump = [&] (double msTotal) { pumpClickToFocus (in, HostWin {}, msTotal); };
+        auto open = [&] { double v = 0; in.params->get_value (in.p, symph, &v); return v >= 0.5; };
+        auto preset = [&] (int program)
+        {
+            std::thread ([&] { tAudioThread = true; in.p->start_processing (in.p); Bufs bf; EvList ev;
+                               clap_event_midi m {}; m.header = { sizeof m, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0 }; m.data[0] = 0xc0; m.data[1] = (uint8_t) program; ev.add (m);
+                               process (in, bf, 256, &ev); in.p->stop_processing (in.p); }).join();
+            pump (60);
+            return open();
+        };
+        const auto [rx, ry] = screenPos (win.w);
+        const double down = 0.0888 * h / w;   // the plate makes the window taller, or on a small screen the panel narrower
+        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.4296), y = ry + (int) std::lround (nw * down);
+                            mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (500); return open(); };
+        pump (800);
+        std::vector<int> with, without;
+        for (int n = 0; n < 108; ++n) (preset (n) ? with : without).push_back (n);
+        printf ("  presets that open the plate: %d, that leave it closed: %d\n", (int) with.size(), (int) without.size());
+        auto need = [&] (bool good, const char* what) { if (! good && ok) { fail (H, what); ok = false; } };
+        need (! with.empty() && ! without.empty(), "every preset does the same with the plate");
+        if (ok)
+        {
+            preset (without[0]); need (button(), "the SYMPH button did not open the plate (has the panel's layout changed?)");
+            for (int n : { without[1], with[0], without[2], with[1], without[0] }) need (preset (n), "a preset closed the plate the player had opened");
+            Stream project; if (in.state) in.state->save (in.p, project.out());
+            need (! button(), "the SYMPH button did not close the plate");
+            need (! preset (without[1]), "a preset that does not use the plate opened it");
+            need (preset (with[0]), "a preset that uses the plate did not open it");
+            need (! preset (without[2]), "the plate a preset had opened stayed open");
+            if (in.state) { project.pos = 0; in.state->load (in.p, project.in()); pump (60); }
+            need (! in.state || (open() && preset (without[1])), "a project saved with the plate open lost it at the next preset");
+        }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 30);
+    }
+    in.p->deactivate (in.p); in.close();
+    return ok;
+}
+
 // A tab's menu opened by a right click and closed in each way there is, the last one being the plugin's window closed
 // under it. Then the window is opened again, and a click on the tab must move it.
 static bool hostGuiMenu()
@@ -1169,6 +1229,7 @@ static std::vector<HostDef> gHosts = {
     { "gui-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostGuiGtkSocket },
 #endif
     { "gui-quick-tap", "taps shorter than a window manager's click to focus: a tab moves once per tap", hostGuiQuickTap },
+    { "gui-symph", "the Symphonizer plate: opened by the player it stays open from preset to preset, opened by a preset it does not", hostGuiSymph },
     { "gui-menu", "a tab's menu closed by the panel, by the DAW and with the window: clicks still work, also after reopening", hostGuiMenu },
     { "gui-drag-outside", "a lever dragged by the click that gives the window the keyboard, out of the window and around it", hostGuiDragOutside },
 #endif
