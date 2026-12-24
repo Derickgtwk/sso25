@@ -1408,8 +1408,13 @@ bool LowreyAudioProcessor::deleteUserPreset (const yup::File& file)
 
 void LowreyAudioProcessor::setCurrentPreset (int index) noexcept
 {
-    if (index < 0 || index >= kNumFactoryPresets || index == current.factory) return;
-    if (yup::MessageManager::existsAndIsCurrentThread()) loadPreset (index);
+    if (index < 0 || index >= kNumFactoryPresets) return;
+    // VST3 and CLAP hosts repeat the program they already have, which must not undo the player's changes. An
+    // Audio Unit host only sends the one picked from its preset list: picked again, the organ goes back to it.
+    const bool here = yup::MessageManager::existsAndIsCurrentThread();
+    const bool pickedAgain = here && getWrapperType() == yup::AudioPluginWrapperType::au && isPresetModified();
+    if (index == current.factory && pendingProgram.load() < 0 && ! pickedAgain) return;
+    if (here) loadPreset (index);
     else { pendingProgram = index; triggerAsyncUpdate(); }
 }
 

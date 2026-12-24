@@ -3,14 +3,16 @@ name: macOS and iOS environment test
 # The macOS Standalone and AU on every macOS the hosted runners offer (15 Sequoia,
 # 26 Tahoe on Apple silicon; 15 on Intel; the Intel half under Rosetta), each with: a reopen that
 # must keep the window where it was, a path with accents and spaces, settings that cannot be
-# written, two copies at once, a downloaded (quarantined) copy. Also builds the Standalone for the
-# iOS simulator and opens it on an iPhone and an iPad (iOS is not a shipped format).
+# written, two copies at once, a downloaded (quarantined) copy. The VST3, CLAP and AU then go through
+# our test hosts and generated DAWs, natively and as Intel under Rosetta (tests/mac_hosts.sh), as on
+# Windows, and through the public validators. Also builds the Standalone for the iOS simulator and opens it on an iPhone and an iPad (iOS is not a shipped format).
 # Run by hand (Actions > macOS and iOS environment test > Run workflow) or by a push to a test branch.
 on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['.github/workflows/mac-env.yml', 'tests/mac_standalone_env.sh', 'tests/mac_windows.swift', 'cmake/**']
+    paths: ['.github/workflows/mac-env.yml', 'tests/mac_standalone_env.sh', 'tests/mac_windows.swift', 'tests/mac_hosts.sh',
+            'tests/AuZoo.mm', 'tests/host_window_mac.mm', 'cmake/**']
 
 jobs:
   build:
@@ -35,6 +37,9 @@ jobs:
           codesign --force --deep -s - out/*
           for f in out/*/Contents/MacOS/*; do echo "== $f"; lipo -archs "$f"; vtool -show-build "$f" | grep -E "minos|sdk"; done
           cp availability.txt out/
+          cmake --build build --parallel --target Vst3Host ClapHost Vst3Zoo ClapZoo AuZoo
+          mkdir -p out/hosts
+          for h in Vst3Host ClapHost Vst3Zoo ClapZoo AuZoo; do cp "$(pick -name $h -type f)" out/hosts/; done
           cd out && zip -r -y -q ../mac-build.zip . && cd ..
       - uses: actions/upload-artifact@v4
         with: { name: mac-build, path: mac-build.zip }
@@ -46,7 +51,7 @@ jobs:
       matrix:
         os: [macos-15, macos-26, macos-15-intel]   # macos-14 is no longer offered (Dec 2026)
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -104,7 +109,16 @@ jobs:
             tail -5 $r/auval-x86_64.txt; echo "RESULT auval-rosetta $([[ $rc == 0 ]] && echo PASS || echo FAIL)" | tee -a $r/results.txt
           fi
           ! grep -q "FAIL" $r/results.txt
-      # no test host of ours runs on the Mac, so the public validators load the VST3 and the CLAP there
+      # every mode of the hosts, projects of older releases and the generated DAWs of the three formats
+      - name: Plugin in the test hosts and generated DAWs (native, and the Intel half)
+        if: always()
+        run: |
+          set +e
+          r=results/${{ matrix.os }}
+          bash tests/mac_hosts.sh app/hosts app $r/hosts 4
+          [[ $(uname -m) == arm64 ]] && SSO25_ARCH=x86_64 bash tests/mac_hosts.sh app/hosts app $r/hosts 2
+          grep RESULT $r/hosts/results.txt >> $r/results.txt
+          ! grep -q "FAIL" $r/hosts/results.txt
       - name: VST3 and CLAP validation (native, and the Intel half)
         if: always()
         run: |

@@ -37,6 +37,21 @@ static void startApp()
     [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular];
     [NSApp finishLaunching];
     [NSApp activateIgnoringOtherApps: YES];
+    // the screen of a test machine can be too small to move a DAW's window around: the largest it can show,
+    // for as long as this program runs
+    const CGDirectDisplayID d = CGMainDisplayID();
+    if (CGDisplayPixelsWide (d) < 1600)
+        if (NSArray* modes = CFBridgingRelease (CGDisplayCopyAllDisplayModes (d, nullptr)))
+        {
+            CGDisplayModeRef best = nullptr;
+            for (id m in modes)
+            {
+                auto* mode = (__bridge CGDisplayModeRef) m;
+                if (CGDisplayModeIsUsableForDesktopGUI (mode) && CGDisplayModeGetWidth (mode) <= 2600
+                    && (best == nullptr || CGDisplayModeGetWidth (mode) > CGDisplayModeGetWidth (best))) best = mode;
+            }
+            if (best != nullptr && CGDisplayModeGetWidth (best) > CGDisplayPixelsWide (d)) CGDisplaySetDisplayMode (d, best, nullptr);
+        }
 }
 
 bool haveScreen() { return [[NSScreen screens] count] > 0; }

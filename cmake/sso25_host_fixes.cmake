@@ -171,3 +171,20 @@ sso25_patch ("${sso25_clapw}" "SSO25_CLAP_TIMER_OWNER"
 sso25_patch ("${sso25_yup_src}/modules/yup_core/xml/yup_XmlDocument.cpp" "SSO25_XML_PI_STOP"
     "                    setLastError (\"unterminated processing instruction\", false);\n                    break;\n"
     "                    setLastError (\"unterminated processing instruction\", false);\n                    outOfData = true; // SSO25_XML_PI_STOP\n                    break;\n")
+
+# The factory presets never showed up in Logic, GarageBand and the other hosts of the Audio Unit: a host
+# first asks whether there is a list (Apple's base class then calls GetPresets without a place to put it),
+# and YUP answered with an error. A host that asked for the list right away got objects that are not the
+# AUPreset records the property is made of, with names already released, and crashed reading them. The
+# list now holds AUPreset records that keep their names, and is there when asked for (AuZoo
+# au-factory-presets).
+sso25_patch ("${sso25_auw}" "SSO25_AU_PRESET_LIST"
+    "        if (processor == nullptr || outData == nullptr)\n        {\n            YUP_MODULE_DBG (PLUGIN_CLIENT_AU, \"GetPresets failed: processor=\" << describePointer (processor.get()) << \", outData=\" << describePointer (outData));\n            return kAudioUnitErr_InvalidPropertyValue;\n        }\n\n        const int numPresets = processor->getNumPresets();\n        NSMutableArray* presetsArray = [[NSMutableArray alloc] initWithCapacity:numPresets];\n"
+    "        if (processor == nullptr)\n            return kAudioUnitErr_InvalidPropertyValue;\n\n        const int numPresets = processor->getNumPresets();\n        if (outData == nullptr) // only asks whether there is a list, SSO25_AU_PRESET_LIST\n            return numPresets > 0 ? noErr : kAudioUnitErr_PropertyNotInUse;\n\n        // each record in the list is a copy of its own, with its own hold on the name\n        CFArrayCallBacks records {};\n        records.retain = [] (CFAllocatorRef, const void* value) -> const void*\n        {\n            auto* copy = new AUPreset (*static_cast<const AUPreset*> (value));\n            CFRetain (copy->presetName);\n            return copy;\n        };\n        records.release = [] (CFAllocatorRef, const void* value)\n        {\n            auto* record = static_cast<const AUPreset*> (value);\n            CFRelease (record->presetName);\n            delete record;\n        };\n        auto presetsArray = CFArrayCreateMutable (nullptr, numPresets, &records);\n"
+    "            [presetsArray addObject:[NSValue valueWithBytes:&preset objCType:@encode (AUPreset)]];\n"
+    "            CFArrayAppendValue (presetsArray, &preset);\n"
+    "        *outData = (__bridge_retained CFArrayRef) presetsArray;\n"
+    "        *outData = presetsArray;\n"
+    # the chosen one is the host's present preset, also when the organ was already on it
+    "        processor->setCurrentPreset (static_cast<int> (inNewFactoryPreset.presetNumber));\n"
+    "        processor->setCurrentPreset (static_cast<int> (inNewFactoryPreset.presetNumber));\n        updatePresentPreset();\n")

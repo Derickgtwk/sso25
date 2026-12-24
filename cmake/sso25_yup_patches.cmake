@@ -10,6 +10,7 @@ set (sso25_sdlutil "${sso25_gui}/native/yup_WindowingUtilities_sdl.cpp")        
 set (sso25_wrappers "${sso25_yup_src}/modules/yup_audio_plugin_client")
 set (sso25_clapw "${sso25_wrappers}/clap/yup_audio_plugin_client_CLAP.cpp")
 set (sso25_vst3w "${sso25_wrappers}/vst3/yup_audio_plugin_client_VST3.cpp")
+set (sso25_auw "${sso25_wrappers}/au/yup_audio_plugin_client_AU.mm")
 set (sso25_standalone "${sso25_wrappers}/standalone/yup_audio_plugin_client_Standalone.cpp")
 set (sso25_standalone_content "${sso25_wrappers}/standalone/yup_StandaloneContent.h")   # its window: top bar, Settings, keyboard
 

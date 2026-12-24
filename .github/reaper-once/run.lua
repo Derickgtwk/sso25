@@ -147,6 +147,10 @@ local co = coroutine.create (function()
         log ((missing == "" and "INFO " or "FAIL ") .. place .. ": " .. pins .. " output pins" .. (missing == "" and "" or ", controls not found:" .. missing))
         reaper.Main_SaveProjectEx (0, file, 0); wait (0.3)
       end
+      -- REAPER adds an undo point of its own some time after a script moved controls, and then asks to save:
+      -- save until it has nothing left to ask
+      for i = 1, 10 do wait (1.5); if reaper.IsProjectDirty (0) == 0 then break end; reaper.Main_SaveProjectEx (0, file, 0) end
+      log ("INFO project still changed after saving: " .. reaper.IsProjectDirty (0))
     end
   end
   log ("END"); mark ("finished"); wait (1); reaper.Main_OnCommand (40004, 0)

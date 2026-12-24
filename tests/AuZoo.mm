@@ -178,6 +178,13 @@ static bool hostPresets()
         NEED (AudioUnitGetProperty (a.u, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0, &now, &s) == noErr, "the chosen preset cannot be read back");
         NEED (now.presetNumber == (SInt32) i && text (now.presetName) == names[i], "chose \"" + names[i] + "\", reads back \"" + text (now.presetName) + "\" (" + std::to_string (now.presetNumber) + ")");
         if (now.presetName) CFRelease (now.presetName);
+        // some tabs moved, and the same preset picked again: back to it
+        std::vector<float> was; for (auto& x : all) was.push_back (a.get (x.id));
+        for (size_t k = 0; k < all.size(); k += 3) a.set (all[k].id, was[k] > (all[k].lo + all[k].hi) / 2 ? all[k].lo : all[k].hi);
+        a.render (512); AudioUnitSetProperty (a.u, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0, p, sizeof (*p)); a.render (512);
+        int left = 0; std::string which; for (size_t k = 0; k < all.size(); ++k) if (std::abs (a.get (all[k].id) - was[k]) > 0.002f * std::max (1.0f, all[k].hi - all[k].lo)) { ++left; which += " [" + all[k].title + "]"; }
+        if (i == 0) printf ("  picked again, these stay as the player left them:%s\n", which.c_str());
+        NEED (left < 25, "\"" + names[i] + "\" picked again leaves " + std::to_string (left) + " controls moved");
     }
     a.close();
     NEED (text (((const AUPreset*) CFArrayGetValueAtIndex (kept, 3))->presetName) == names[3], "the names are gone once the Audio Unit is closed");
