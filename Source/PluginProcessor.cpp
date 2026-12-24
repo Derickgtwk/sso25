@@ -385,6 +385,7 @@ LowreyAudioProcessor::~LowreyAudioProcessor()
 
 void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 {
+    const Turn turn (organBusy, 1000);   // a block takes milliseconds: after a second it is never coming back
     if (spec.sampleRate != loggedSampleRate || spec.maxBlockSize != loggedBlockSize)
     {
         loggedSampleRate = spec.sampleRate;
@@ -670,7 +671,8 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     yup::ScopedNoDenormals noDenormals;
     auto& buffer = context.audio;
     const int numSamples = buffer.getNumSamples();
-    if (mono.empty()) { buffer.clear(); return; } // not prepared yet
+    const Turn turn (organBusy, 0);
+    if (! turn.mine || mono.empty()) { buffer.clear(); return; } // being prepared, or not prepared yet
     if (resetAsked.exchange (false)) engine.allNotesOff();   // before this block's own notes
 
     Settings s; buildSettings (s);

@@ -17,8 +17,9 @@ lit() { "$input" green $((X + W * 54 / 100)) $((Y + H * 35 / 100)) $((W * 12 / 1
 plays() {   # plays <yes|no> <when>
     local before now got=no; before=$(lit); "$input" key 0 down
     for _ in 1 2 3 4 5 6 7 8; do now=$(lit); (( now > before + 60 )) && { got=yes; break; }; sleep 0.2; done
-    shot "$got"; "$input" key 0 up; sleep 2; local after; after=$(lit)
-    [[ $got == "$1" ]] && r=PASS || r=FAIL; (( after > before + 60 )) && r="FAIL (still sounding)"
+    shot "$got"; "$input" key 0 up; local after
+    for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; after=$(lit); (( after <= before + 20 )) && break; done   # the last light of the meter falls slowly
+    [[ $got == "$1" ]] && r=PASS || r=FAIL; (( after > before + 20 )) && r="FAIL (still sounding)"
     say "$r A plays: $got ($2; green $before, $now, $after); $("$input" devices | tr '\n' ';')"
 }
 hide() { sudo mkdir -p /tmp/hal; sudo mv /Library/Audio/Plug-Ins/HAL/BlackHole*.driver /tmp/hal/; sudo killall coreaudiod; sleep 8; }
@@ -33,11 +34,12 @@ bar=$((Y + H - W * 739 / 1280 + 14)); "$input" click $((X + W * 965 / 1000)) $ba
 w0=$W; "$input" key 27 tap cmd; sleep 2; place; w1=$W; "$input" key 24 tap cmd; sleep 2; place; (( w1 < w0 && W > w1 )) && r=PASS || r=FAIL; say "$r Cmd - and +: $w0, $w1, $W wide"
 for _ in 1 2 3; do "$input" key 27 tap cmd; sleep 1; done; sizes=""; place; first="${W}x$H"   # below 100 %, where the window used to lose size
 for i in 0 1 2 3 4 5 6; do place; sizes="$sizes ${W}x$H"; (( i < 6 )) && { "$input" click $((X + W - 145)) $((Y + 28 + 14)); sleep 2; }; done
-[[ "${W}x$H" == "$first" && $(tr ' ' '\n' <<< "$sizes" | grep . | sort -u | wc -l) == 2 ]] && r=PASS || r=FAIL; say "$r keeps its size with the on-screen keyboard opened and closed:$sizes"
+[[ "${W}x$H" == "$first" && $(tr ' ' '\n' <<< "$sizes" | grep . | sort -u | wc -l) -eq 2 ]] && r=PASS || r=FAIL; say "$r keeps its size with the on-screen keyboard opened and closed:$sizes"
 for _ in 1 2 3; do "$input" key 24 tap cmd; sleep 1; done; place
-under() { "$input" bright $((X + W * 199 / 1280)) $((Y + H - W * 432 / 1280)) $((W * 255 / 1280)) $((W * 32 / 1280)) "$out/part.png"; }   # white tabs that the dark menu covers
+# the menu opens under the tab, as large in a small window as in a large one: the light pixels where its words are
+under() { "$input" bright $((X + W * 163 / 2560 + 10)) $((Y + H - W * 479 / 1280 + 2)) 235 40 "$out/part.png"; }
 k0=$(under); "$input" click $((X + W * 104 / 1280)) $((Y + H - W * 540 / 1280)) ctrl; sleep 2; k1=$(under); shot ctrl-click; "$input" click $((X + W / 2)) $((Y + 8)); sleep 1; k2=$(under)
-(( k0 > 500 && k1 < k0 / 2 && k2 > k0 * 9 / 10 )) && r=PASS || r=FAIL; say "$r Ctrl and click opens the menu, a click on the title closes it: bright pixels $k0, $k1, then $k2"
+o=$((k1 - k0)); c=$((k2 - k0)); (( ${o#-} > 80 && ${c#-} < 20 )) && r=PASS || r=FAIL; say "$r Ctrl and click opens the menu, a click on the title closes it: light pixels under the tab $k0, $k1, then $k2"
 
 # the system's output changes: the app follows it (nothing was chosen in Settings)
 "$input" default "BlackHole 16ch"; sleep 4; d=$("$input" devices); grep -q "BlackHole 16ch \* running" <<< "$d" && r=PASS || r=FAIL; say "$r follows the system to another output: $(tr '\n' ';' <<< "$d")"

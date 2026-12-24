@@ -376,6 +376,9 @@ projects and MIDI Program Change still pick the same sounds):
   there is a device, and with none chosen it follows the one the system uses.
   It also plays on by itself when the system's sound service restarts, or when another program takes the sound device
   for a while and gives it back.
+- **DAWs that change the sound settings while the organ plays.** A DAW that changed the sample rate or the block size
+  before its sound had really stopped could make the plugin read memory it had just given back, and crash. The plugin
+  is now silent for that moment.
 - **Standalone app: the window keeps its size.** Below 100 % it lost a little every time the on-screen keyboard was opened
   or closed, and on slow computers also with the Symphonizer plate, until the organ was too small to read.
 - **Mac, Standalone app: no more question about the microphone.** With an audio interface that also has inputs, macOS asked

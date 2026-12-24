@@ -236,6 +236,20 @@ private:
     lowrey::Engine engine;                 // the organ
     lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive)
     lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
+    // The audio block and the preparation that replaces its memory take turns. No format lets a host prepare the plugin
+    // while a block is playing, but some do when they stop the sound card late, and the block then read memory that had
+    // just been given back. The block never waits: it is silent if the organ is being prepared.
+    struct Turn
+    {
+        Turn (std::atomic<bool>& f, int waitMs) : flag (f)
+        {
+            while (! (mine = ! flag.exchange (true, std::memory_order_acquire)) && waitMs-- > 0) yup::Thread::sleep (1);
+        }
+        ~Turn() { if (mine) flag.store (false, std::memory_order_release); }
+        std::atomic<bool>& flag;
+        bool mine = false;
+    };
+    std::atomic<bool> organBusy { false };
     std::vector<float> mono, monoR, left, right, lineGreat, lineGreatR, linePedal, linePedalR;   // ...R: the right channel
     // the Ensemble's two speaker channels (engine.setEnsembleOutputs): all of it, or in Line the Swell's, the Great's and the pedal's
     std::vector<float> ensL, ensR, ensGreatL, ensGreatR, ensPedalL, ensPedalR;

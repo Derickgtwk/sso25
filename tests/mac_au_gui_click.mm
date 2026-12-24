@@ -319,12 +319,12 @@ static std::string menuClick (NSWindow* window, NSPoint screen, CGRect menuRect,
     const auto c = changes (nameOf, before, read());
     std::string wrong;
     if (! c.empty()) wrong = "the click moved the tab (" + c + ")";
-    else if (open < 0.5) wrong = "no menu opened";
+    else if (open < 0.05) wrong = "no menu opened";
     const NSRect f = [window frame];
     clickCG (NSMakePoint (NSMidX (f), NSMaxY (f) - 8));
     pump (1.0);
     const double after = changedShare (closed, grabScreen (menuRect, shot + "-after"));
-    if (wrong.empty() && after > 0.1) wrong = "the menu stayed open";
+    if (wrong.empty() && after > 0.01) wrong = "the menu stayed open";
     say ("  %s: under the tab %.0f%% of pixels changed, %.0f%% after a click on the title%s", right ? "right click" : "Ctrl and click",
          100.0 * open, 100.0 * after, wrong.empty() ? "" : (" -> " + wrong).c_str());
     return wrong;
@@ -461,9 +461,9 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     if (method == "cg")
     {
         const NSPoint tab = screenPoint (view, tabs[1]);
-        // where the menu, which is dark, covers the white tabs of the row below
-        const CGPoint a = toCG (screenPoint (view, NSMakePoint (tabs[1].x + 95 * s, tabs[1].y + 108 * s)));
-        const CGPoint b = toCG (screenPoint (view, NSMakePoint (tabs[1].x + 350 * s, tabs[1].y + 140 * s)));
+        // the menu opens under the tab and is as large in a small window as in a large one, so its size is not scaled
+        const CGPoint a = toCG (screenPoint (view, NSMakePoint (tabs[1].x - 22 * s + 10, tabs[1].y + 61 * s + 6)));
+        const CGPoint b = toCG (screenPoint (view, NSMakePoint (tabs[1].x - 22 * s + 245, tabs[1].y + 61 * s + 50)));
         const CGRect menuRect = CGRectMake (std::min (a.x, b.x), std::min (a.y, b.y), std::abs (b.x - a.x), std::abs (b.y - a.y));
         const auto right = menuClick (window, tab, menuRect, true, read, nameOf, label + "-menu-right");
         const auto ctrl = menuClick (window, tab, menuRect, false, read, nameOf, label + "-menu-ctrl");
