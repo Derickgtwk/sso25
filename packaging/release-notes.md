@@ -388,6 +388,9 @@ projects and MIDI Program Change still pick the same sounds):
   display twice a second. It now redraws only itself: without a graphics card (virtual machines, remote desktops) the
   idle window goes from about 40% of a core to about 13%. The display's text is also compared with the
   preset 15 times a second instead of 60.
+- **Web version: the SIZE button changes the size of the organ only.** In a small browser window it made the panel soft
+  and the on-screen keyboard huge. It now offers the sizes that fit the page, drawn sharp.
+- **Web version: the on-screen keyboard is no longer cut off** when the browser window is made smaller.
 - **Web version: the first click always turns the sound on**, also when it comes while the page is still loading (seen in
   Firefox).
 - **No more memory growing without end while the plugin window is open.** Every new line the display

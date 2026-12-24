@@ -656,7 +656,7 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   (`cmake/sso25_standalone_sound.cmake`).
 - The Standalone app's window has the shape of what is in it: the panel, plus a top bar and an on-screen keyboard whose
   heights do not change with the size. `tests/standalone_window_size.sh` opens and closes them and checks that the size
-  stays.
+  stays. On the Mac `tests/mac_standalone_sound.sh` checks both of these, the keys and the sound devices.
 - Size: drag the bottom right corner, or use the SIZE button (75% to 250%, or "Fit to screen"). The
   aspect ratio is fixed and the size is saved in the project.
 - Double click on EXPRESSION goes back to maximum; on MASTER, to the default.

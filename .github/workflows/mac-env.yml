@@ -3,7 +3,8 @@ name: macOS and iOS environment test
 # The macOS Standalone and AU on every macOS the hosted runners offer (15 Sequoia,
 # 26 Tahoe on Apple silicon; 15 on Intel; the Intel half under Rosetta), each with: a reopen that
 # must keep the window where it was, a path with accents and spaces, settings that cannot be
-# written, two copies at once, a downloaded (quarantined) copy. The VST3, CLAP and AU then go through
+# written, two copies at once, a downloaded (quarantined) copy; and played on the computer keyboard while
+# sound devices come and go (tests/mac_standalone_sound.sh). The VST3, CLAP and AU then go through
 # our test hosts and generated DAWs, natively and as Intel under Rosetta (tests/mac_hosts.sh), as on
 # Windows, and through the public validators. Also builds the Standalone for the iOS simulator and opens it on an iPhone and an iPad (iOS is not a shipped format).
 # Run by hand (Actions > macOS and iOS environment test > Run workflow) or by a push to a test branch.
@@ -12,6 +13,7 @@ on:
   push:
     branches: ['claude/**']
     paths: ['.github/workflows/mac-env.yml', 'tests/mac_standalone_env.sh', 'tests/mac_windows.swift', 'tests/mac_hosts.sh',
+            'tests/mac_standalone_sound.sh', 'tests/mac_input.swift',
             'tests/AuZoo.mm', 'tests/host_window_mac.mm', 'cmake/**']
 
 jobs:
@@ -95,6 +97,18 @@ jobs:
           t quarantined dlq/SSO-25.app $r
           echo; cat $r/results.txt
           ! grep -q "FAIL" $r/results.txt
+      # two virtual sound devices, one of them with inputs too; the app starts with no settings of its own
+      - name: Standalone on the computer keyboard, and sound devices that come and go
+        if: always()
+        run: |
+          set +e
+          r=results/${{ matrix.os }}
+          brew install --cask blackhole-2ch blackhole-16ch > /dev/null 2>&1; sudo killall coreaudiod; sleep 5
+          swiftc -O tests/mac_input.swift -o macinput && ./macinput devices
+          prefs=$(find ~/Library -name standalone.xml -path '*SSO-25*' 2>/dev/null | head -1); [[ -n "$prefs" ]] && mv "$prefs" "$prefs.before"
+          bash tests/mac_standalone_sound.sh app/SSO-25.app $r "$PWD/macwin" "$PWD/macinput"; rc=$?
+          sed 's/^/RESULT standalone-sound /' $r/sound/results.txt >> $r/results.txt
+          exit $rc
       - name: AU validation (native, and the Intel half)
         if: always()
         run: |

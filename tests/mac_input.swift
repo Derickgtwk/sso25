@@ -1,10 +1,9 @@
-// mac-sound-once: small jobs for .github/mac-sound-once.sh. Not kept in the repository.
-//   devices                    every output device: name, * the default one, "running" when some program plays through it
-//   default <name>             makes it the system's output
+// The keyboard, the mouse, the sound devices and the colours of the screen, for tests/mac_standalone_sound.sh.
+//   devices                            every output device: name, * the default one, "running" when some program plays through it
+//   default <name>                     makes it the system's output
 //   key <code> <down|up|tap> [cmd]     click <x> <y> [ctrl]
-//   windows <pid>
-//   bright <the same>                  the same for nearly white pixels
 //   green <x> <y> <w> <h> <file.png>   how many bright green pixels that part of the screen has
+//   bright <the same>                  the same for nearly white pixels
 import AppKit
 import CoreAudio
 import ImageIO
@@ -67,9 +66,6 @@ case "click":
         e.post(tap: .cghidEventTap)
         usleep(120000)
     }
-case "windows":   // of one process, menus too
-    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    print(list.filter { ($0[kCGWindowOwnerPID as String] as? Int) == Int(args[2]) }.count)
 case "green", "bright":
     let shot = Process()
     shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
