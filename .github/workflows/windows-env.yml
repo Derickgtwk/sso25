@@ -89,7 +89,9 @@ jobs:
           # a user folder that cannot be written (no drive Z:)
           t unwritable-user "LOCALAPPDATA=Z:/nope/Local" "APPDATA=Z:/nope/Roaming" "USERPROFILE=Z:/nope"
           # two copies at once
-          pwsh -Command "Start-Process -FilePath '$exe'; Start-Sleep 3" ; t second-copy
+          first() { [[ $(tasklist //FI "IMAGENAME eq SSO-25.exe" | grep -c SSO-25 || true) == 1 ]] || { echo "RESULT first-copy FAIL not running $1" | tee -a "$out/results.txt"; fails=$((fails+1)); }; }
+          pwsh -Command "Start-Process -FilePath '$(cygpath -w "$exe")'; Start-Sleep 5"
+          first "before the second one"; t second-copy; first "after the second one was closed"
           taskkill //IM SSO-25.exe //F > /dev/null 2>&1
           echo "== SSO-25 log"; cat "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" | tail -40
           cp "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" "$out/SSO-25-log.txt" 2>/dev/null
