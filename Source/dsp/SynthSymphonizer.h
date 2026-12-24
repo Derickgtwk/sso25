@@ -36,7 +36,9 @@ namespace lowrey
 //               and Orchestral's: held off at the keydown)
 //   repeat    - (the Orchestral Symphonizers', 2026-12-22) the held notes struck again and again, as the
 //               D575's repeat oscillator retriggers its percussion keyers (Mandolin, Banjo, Xylophone): each
-//               tick starts the volume and filter envelopes over from a fifth of where they are
+//               tick discharges the volume and filter envelopes to a fifth of where they are, through a
+//               short RC (kSnub) as a keyer's capacitor does, and starts them over from there. A drop
+//               within one sample was a click at every tick (owner, 2026-12-24)
 //   mode      - polyphonic (8 voices, the newest key takes the quietest voice) or Solo (the highest key,
 //               as the D575 Solo Symphonizer); the lower or upper manual (the H25's Orchestral to Lower),
 //               or the pedals (the lowest pedal key, as the D575's Double Bass)
@@ -77,6 +79,7 @@ public:
     {
         sr = sampleRate;
         cSmooth = 1.0 - std::exp (-1.0 / (0.010 * sr));
+        rSnub = 1.0 - std::exp (-1.0 / (kSnub * sr));
         reset();
         set (p);
     }
@@ -131,7 +134,7 @@ public:
             {
                 repPh -= 1.0;
                 for (auto& v : voice)
-                    if (v.key >= 0 && v.gate) { v.aStage = v.fStage = 0; v.aEnv *= 0.2; v.fEnv *= 0.2; }
+                    if (v.key >= 0 && v.gate) { v.aStage = v.fStage = kSnubbed; v.aFloor = 0.2 * v.aEnv; v.fFloor = 0.2 * v.fEnv; }
             }
         }
         else repPh = 0.0;
@@ -228,7 +231,8 @@ private:
         bool gate = false;
         double ph[3] {}, t = 0.0, hz = 261.6;
         double aEnv = 0.0, fEnv = 0.0;
-        int aStage = 0, fStage = 0;        // 0 attack, 1 decay/sustain, 2 release
+        int aStage = 0, fStage = 0;        // 0 attack, 1 decay/sustain, 2 release, kSnubbed
+        double aFloor = 0.0, fFloor = 0.0; // where the Repeat's discharge ends and the attack starts over
         SVFd filter;
         double k = 1.4;   // its damping
         uint32_t age = 0;
@@ -295,9 +299,17 @@ private:
         const double t = tmin * std::pow (tmax / tmin, (double) std::clamp (f, 0.0f, 1.0f));
         return 1.0 - std::exp (-1.0 / (t * sr));
     }
-    static void env (double& e, int& stage, bool gate, double ra, double rd, double s, double rr) noexcept
+    static constexpr int kSnubbed = 3;         // an envelope stage: discharging at a tick of the Repeat
+    static constexpr double kSnub = 0.003;     // its RC, s (ESTIMATE): a fifth after 4.8 ms, the ticks being 62 ms or more apart
+    static void env (double& e, int& stage, bool gate, double ra, double rd, double s, double rr, double rs, double floor) noexcept
     {
         if (! gate) stage = 2;
+        if (stage == kSnubbed)
+        {
+            e -= e * rs;
+            if (e <= floor) stage = 0;
+            return;
+        }
         if (stage == 0)
         {
             e += (1.25 - e) * ra;                 // an RC charging towards above full, as a capacitor keyer
@@ -309,8 +321,8 @@ private:
     // false when the voice has finished
     bool advanceEnvelopes (Voice& v) noexcept
     {
-        env (v.aEnv, v.aStage, v.gate, rA, rD, (double) p.aS, rR);
-        env (v.fEnv, v.fStage, v.gate, fA, fD, (double) p.fS, fR);
+        env (v.aEnv, v.aStage, v.gate, rA, rD, (double) p.aS, rR, rSnub, v.aFloor);
+        env (v.fEnv, v.fStage, v.gate, fA, fD, (double) p.fS, fR, rSnub, v.fFloor);
         if (! v.gate && v.aEnv < 1.0e-5) { v.aEnv = 0.0; return false; }
         return true;
     }
@@ -357,7 +369,7 @@ private:
 
     Params p;
     double sr = 48000.0, cSmooth = 0.001, vol = 0.0, volTarget = 0.0, ens = 0.0, ensTarget = 0.0;
-    double trPh = 0.0, vibPh = 0.0, pwmPh = 0.0, repPh = 0.0, rA = 0.01, rD = 0.001, rR = 0.001, fA = 0.01, fD = 0.001, fR = 0.001;
+    double trPh = 0.0, vibPh = 0.0, pwmPh = 0.0, repPh = 0.0, rA = 0.01, rD = 0.001, rR = 0.001, fA = 0.01, fD = 0.001, fR = 0.001, rSnub = 0.01;
     Voice voice[kVoices];
     bool wasHeld[kNumKeys] {}, live = false;
     int soloKey = -1;

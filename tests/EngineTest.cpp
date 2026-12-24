@@ -476,6 +476,18 @@ int main (int argc, char** argv)
             std::printf ("info: Synth Repeat, level 1.5-2 s into a held percussive note: %.3g without, %.3g with\n", late (x0), late (x1));
             CHECK (late (x1) > 10.0 * late (x0) && late (x1) > 1e-3, "Synth Repeat: a held percussive note is struck again and again");
         }
+        // ... and a tick of it is no click: on a dark sustained note no sample steps further than the held note's own do
+        // (each tick used to drop the envelope to a fifth within one sample)
+        {
+            SynthSymphonizer::Params q = on; q.cutoff = 0.35f; q.envAmt = 0.0f; q.aA = 0.3f;
+            std::vector<float> x0, x1;
+            play (q, false, -1, 2.0, 0.1, &x0);
+            q.repeat = 1.0f;
+            play (q, false, -1, 2.0, 0.1, &x1);
+            auto step = [&] (const std::vector<float>& x) { float m = 0; for (size_t i = (size_t) (SR * 0.5); i < (size_t) (SR * 1.9); ++i) m = std::max (m, std::abs (x[i] - x[i - 1])); return m; };
+            std::printf ("info: Synth Repeat, largest step between two samples: %.3g held, %.3g repeating\n", step (x0), step (x1));
+            CHECK (step (x0) > 0.0f && step (x1) < 1.5f * step (x0), "Synth Repeat: the ticks do not click");
+        }
         // Pedals (the D575's Double Bass): the lowest pedal key plays it, the manuals do not; Cancel on the lower manual
         {
             auto pedalRun = [&] (int manual, bool pedalKey, bool upperKey)
