@@ -9,8 +9,8 @@ jobs:
   sound:
     strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    env: { GH_TOKEN: '${{ github.token }}', RUN: 51501187009 }
+    timeout-minutes: 120
+    env: { GH_TOKEN: '${{ github.token }}', RUN: 51526248578 }
     steps:
       - uses: actions/checkout@v4
       - name: A virtual sound cable
@@ -25,7 +25,8 @@ jobs:
       - name: The plugin built by an earlier run
         shell: bash
         run: |
-          gh run download $RUN -n SSO-25-windows -D dl; mkdir plug && cd plug && for z in ../dl/*.zip; do 7z x -y "$z" > /dev/null; done
+          for i in $(seq 160); do gh run download $RUN -n SSO-25-windows -D dl 2>/dev/null && break; sleep 30; done
+          mkdir plug && cd plug && for z in ../dl/*.zip; do 7z x -y "$z" > /dev/null; done
           pip install -q soundcard numpy pillow
       - name: The app
         shell: bash
