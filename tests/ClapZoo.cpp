@@ -17,12 +17,6 @@
  #define RTLD_NOW 0
 #else
  #include <dlfcn.h>
- #include <csignal>
- #include <sys/wait.h>
- #include <unistd.h>
- #include <X11/Xlib.h>
- #include <X11/Xutil.h>
- #include <X11/extensions/XTest.h>
 #endif
 #include <atomic>
 #include <chrono>
@@ -39,8 +33,18 @@
 #include <thread>
 #include <vector>
 #include <algorithm>
+#define SSO25_TEST_MOUSE
 #include "zoo_common.h"
-
+#if defined(_WIN32)
+static const char* const api = CLAP_WINDOW_API_WIN32;
+static clap_window clapWin (HostWin x) { clap_window cw { api, {} }; cw.win32 = x; return cw; }
+#elif defined(__APPLE__)
+static const char* const api = CLAP_WINDOW_API_COCOA;
+static clap_window clapWin (HostWin x) { clap_window cw { api, {} }; cw.cocoa = x; return cw; }
+#else
+static const char* const api = CLAP_WINDOW_API_X11;
+static clap_window clapWin (HostWin x) { clap_window cw { api, {} }; cw.x11 = x; return cw; }
+#endif
 
 // ------------------------------------------------------------------------------ the host side
 
@@ -229,21 +233,12 @@ struct Stream
 // start_processing on the audio thread
 static bool activate (Inst& in, double sr = 48000.0, uint32_t maxFrames = 1024) { return in.p->activate (in.p, sr, 1, maxFrames); }
 
-#ifndef _WIN32
 static void pumpUi (std::vector<Inst*> ins, double msTotal)
 {
     auto t0 = Clock::now();
-    do { for (auto* i : ins) i->service(); pumpTimers(); if (dpy()) while (XPending (dpy())) { XEvent e; XNextEvent (dpy(), &e); } std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
+    do { for (auto* i : ins) i->service(); pumpTimers(); pumpWindows(); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
     while (ms (t0, Clock::now()) < msTotal);
 }
-#else
-static void pumpUi (std::vector<Inst*> ins, double msTotal)
-{
-    auto t0 = Clock::now();
-    do { for (auto* i : ins) i->service(); pumpTimers(); MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); } Sleep (5); }
-    while (ms (t0, Clock::now()) < msTotal);
-}
-#endif
 
 // ------------------------------------------------------------------------------ the hosts
 
@@ -438,12 +433,7 @@ static bool hostClapEvents()
 static bool hostGui()
 {
     const char* H = "gui";
-#ifndef _WIN32
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
-    const char* api = CLAP_WINDOW_API_X11;
-#else
-    const char* api = CLAP_WINDOW_API_WIN32;
-#endif
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     Inst in; if (! in.open()) return false;
     if (! in.gui || ! in.gui->is_api_supported (in.p, api, false)) { fail (H, "no embedded GUI"); in.close(); return false; }
     activate (in);
@@ -461,9 +451,18 @@ static bool hostGui()
         if (w == 0 || h == 0) fail (H, "get_size gave 0");
         {
             Win win (w, h);
-            clap_window cw { api, {} }; cw.x11 = win.w;
+            auto cw = clapWin (win.w);
             if (! in.gui->set_parent (in.p, &cw)) fail (H, "set_parent failed");
             in.gui->show (in.p); pumpUi ({ &in }, 120);
+#ifdef __APPLE__   // is it really drawn, in every quarter of its window?
+            if (opened < 2)
+            {
+                double spread = 0; const auto d0 = Clock::now();
+                do { pumpUi ({ &in }, 200); spread = panelSpread (win.w); } while (spread >= 0 && spread < 3.0 && ms (d0, Clock::now()) < 8000.0);
+                printf ("  panel drawn: brightness spread %.1f in its emptiest quarter, %.0f ms after opening\n", spread, ms (d0, Clock::now()) + 120.0); fflush (stdout);
+                if (spread >= 0 && spread < 3.0) fail (H, "the panel is not drawn");
+            }
+#endif
             if (in.gui->can_resize (in.p)) { uint32_t nw = w * 3 / 2, nh = h * 3 / 2; in.gui->adjust_size (in.p, &nw, &nh); in.gui->set_size (in.p, nw, nh); uint32_t z = 0, zz = 0; in.gui->adjust_size (in.p, &z, &zz); }
             in.gui->hide (in.p); pumpUi ({ &in }, 30); in.gui->show (in.p); pumpUi ({ &in }, 60);
             { Stream s; in.state->save (in.p, s.out()); s.pos = 0; in.state->load (in.p, s.in()); }
@@ -480,7 +479,7 @@ static bool hostGui()
             if (in.gui->create (in.p, api, false) && q.gui->create (q.p, api, false))
             {
                 uint32_t w, h; in.gui->get_size (in.p, &w, &h);
-                Win a (w, h), c (w, h); clap_window wa { api, {} }, wc { api, {} }; wa.x11 = a.w; wc.x11 = c.w;
+                Win a (w, h), c (w, h); auto wa = clapWin (a.w), wc = clapWin (c.w);
                 in.gui->set_parent (in.p, &wa); q.gui->set_parent (q.p, &wc); in.gui->show (in.p); q.gui->show (q.p);
                 pumpUi ({ &in, &q }, 300);
                 in.gui->destroy (in.p); pumpUi ({ &in, &q }, 30); q.gui->destroy (q.p);
@@ -503,62 +502,8 @@ static bool hostGui()
 // Linux), and the plugin's resize corner dragged with the mouse (Linux, XTest). The host follows each
 // request as a DAW does (resizes its window, then set_size). After each, the plugin's window, the
 // host's window and get_size must agree, and the size must have changed.
-struct Sz { int w = 0, h = 0, x = 0, y = 0; };   // x, y: where the plugin window sits in the host's
 static std::vector<std::pair<uint32_t, uint32_t>> takeResizeRequests()
 { std::lock_guard<std::mutex> l (gResizeLock); auto r = gResizeRequests; gResizeRequests.clear(); return r; }
-#ifndef _WIN32
-using HostWin = Window;
-static HostWin makeHostWin (uint32_t w, uint32_t h) { Window x = XCreateSimpleWindow (dpy(), DefaultRootWindow (dpy()), 0, 0, std::max (1u, w), std::max (1u, h), 0, 0, 0); XMapWindow (dpy(), x); XSync (dpy(), False); return x; }
-static void destroyHostWin (HostWin x) { XDestroyWindow (dpy(), x); XSync (dpy(), False); }
-static void resizeHostWin (HostWin x, uint32_t w, uint32_t h) { XResizeWindow (dpy(), x, w, h); XSync (dpy(), False); }
-static Sz sizeOf (Window x) { XWindowAttributes at {}; XGetWindowAttributes (dpy(), x, &at); return { at.width, at.height }; }
-static Sz hostSize (HostWin x) { return sizeOf (x); }
-static Sz childSize (HostWin x)
-{
-    Window root, parent, *kids = nullptr; unsigned n = 0; Sz s;
-    XQueryTree (dpy(), x, &root, &parent, &kids, &n);
-    for (unsigned i = 0; i < n; ++i) { XWindowAttributes at {}; XGetWindowAttributes (dpy(), kids[i], &at); if (at.map_state == IsViewable) s = { at.width, at.height, at.x, at.y }; }
-    if (kids) XFree (kids);
-    return s;
-}
-static clap_window clapWin (const char* api, HostWin x) { clap_window cw { api, {} }; cw.x11 = x; return cw; }
-#else
-using HostWin = HWND;
-static HostWin makeHostWin (uint32_t w, uint32_t h)
-{
-    static bool registered = false;
-    // a DAW's plugin window may be larger than the screen (Windows otherwise caps it at the screen size)
-    WNDCLASSA wc {}; wc.hInstance = GetModuleHandleA (nullptr); wc.lpszClassName = "ClapZooResize";
-    wc.lpfnWndProc = [] (HWND w, UINT m, WPARAM wp, LPARAM lp) -> LRESULT
-    {
-        if (m == WM_GETMINMAXINFO) { auto* mm = (MINMAXINFO*) lp; mm->ptMaxTrackSize = { 30000, 30000 }; mm->ptMaxSize = { 30000, 30000 }; return 0; }
-        return DefWindowProcA (w, m, wp, lp);
-    };
-    if (! registered) { RegisterClassA (&wc); registered = true; }
-    RECT r { 0, 0, (LONG) w, (LONG) h }; AdjustWindowRect (&r, WS_OVERLAPPEDWINDOW, FALSE);
-    return CreateWindowA ("ClapZooResize", "host", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, r.right - r.left, r.bottom - r.top, nullptr, nullptr, wc.hInstance, nullptr);
-}
-static void destroyHostWin (HostWin x) { DestroyWindow (x); }
-static void resizeHostWin (HostWin x, uint32_t w, uint32_t h)
-{ RECT r { 0, 0, (LONG) w, (LONG) h }; AdjustWindowRect (&r, WS_OVERLAPPEDWINDOW, FALSE); SetWindowPos (x, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER); }
-static Sz hostSize (HostWin x) { RECT r {}; GetClientRect (x, &r); return { (int) (r.right - r.left), (int) (r.bottom - r.top) }; }
-static Sz childSize (HostWin x)
-{
-    Sz s;
-    for (HWND c = GetWindow (x, GW_CHILD); c; c = GetWindow (c, GW_HWNDNEXT))
-        if (IsWindowVisible (c))
-        {
-            RECT r {}; GetClientRect (c, &r);
-            RECT wr {}; GetWindowRect (c, &wr); POINT at { wr.left, wr.top }; ScreenToClient (x, &at);
-            s = { (int) (r.right - r.left), (int) (r.bottom - r.top), (int) at.x, (int) at.y };
-        }
-    return s;
-}
-static clap_window clapWin (const char* api, HostWin x) { clap_window cw { api, {} }; cw.win32 = x; return cw; }
-#endif
-
-static bool closeTo (int a, int b) { return std::abs (a - b) <= 2; }
-
 // What a DAW does with the plugin's requests: its window takes the latest size asked for, then set_size
 static int followRequests (Inst& in, HostWin x)
 {
@@ -576,12 +521,7 @@ static bool gSyncResize = false;
 static bool hostGuiResize()
 {
     const char* H = "gui-resize";
-#ifndef _WIN32
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
-    const char* api = CLAP_WINDOW_API_X11;
-#else
-    const char* api = CLAP_WINDOW_API_WIN32;
-#endif
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     bool ok = true;
     double openScale = 0.0;   // the panel's size when it opens, relative to its base size
     auto check = [&] (const char* what, Inst& in, HostWin x, Sz before, bool mustChange) {
@@ -613,7 +553,7 @@ static bool hostGuiResize()
                 (int) hints.can_resize_horizontally, (int) hints.can_resize_vertically, (int) hints.preserve_aspect_ratio, hints.aspect_ratio_width, hints.aspect_ratio_height);
         if (! in.gui->can_resize (in.p)) { fail (H, "can_resize is false"); ok = false; }
         if (hasHints && hints.aspect_ratio_width > 0) openScale = w0 / gGuiScale / hints.aspect_ratio_width;
-        HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (api, x);
+        HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (x);
         if (gSyncResize) gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pump (in, x, 300);
         Sz s = check ("opened", in, x, {}, false);
@@ -649,7 +589,7 @@ static bool hostGuiResize()
         Inst in; if (! in.open()) return false;
         in.gui->create (in.p, api, false); in.gui->set_scale (in.p, gGuiScale);
         uint32_t w0 = 0, h0 = 0; in.gui->get_size (in.p, &w0, &h0);
-        HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (api, x);
+        HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (x);
         if (gSyncResize) gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
         takeResizeRequests();
@@ -663,24 +603,24 @@ static bool hostGuiResize()
     }
     // 3. the plugin's resize corner dragged with the mouse
     {
-        int ev, er, maj, mnr;
-        if (! XTestQueryExtension (dpy(), &ev, &er, &maj, &mnr)) printf ("  no XTest: corner drag skipped\n");
+        if (! mouseCan()) printf ("  the mouse cannot be moved from here: corner drag skipped\n");
         else
         {
             Inst in; if (! in.open()) return false;
             in.gui->create (in.p, api, false); in.gui->set_scale (in.p, gGuiScale);
             uint32_t w0 = 0, h0 = 0; in.gui->get_size (in.p, &w0, &h0);
-            HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (api, x);
+            HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (x);
             if (gSyncResize) gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pump (in, x, 1000);
             takeResizeRequests();
             // where the host window is on the screen (a window manager places it, and frames it)
-            int rx = 0, ry = 0; { Window c; XTranslateCoordinates (dpy(), x, DefaultRootWindow (dpy()), 0, 0, &rx, &ry, &c); }
+            const auto [rx, ry] = screenPos (x);
+            if (const Sz s = screenSize(); rx + (int) w0 + 240 > s.w || ry + (int) h0 + 160 > s.h) printf ("  (the corner is dragged as far as the %dx%d screen goes)\n", s.w, s.h);
             int px = rx + (int) w0 - 4, py = ry + (int) h0 - 4, requests = 0;
-            for (int i = 0; i <= 10; ++i) { XTestFakeMotionEvent (dpy(), -1, px - 100 + i * 10, py - 100 + i * 10, 0); XSync (dpy(), False); pump (in, x, 30); }   // the pointer comes in
-            XTestFakeButtonEvent (dpy(), 1, True, 0); XSync (dpy(), False); pump (in, x, 100);
-            for (int i = 1; i <= 20; ++i) { XTestFakeMotionEvent (dpy(), -1, px + i * 12, py + i * 8, 0); XSync (dpy(), False); requests += followRequests (in, x); pumpUi ({ &in }, 25); }
-            XTestFakeButtonEvent (dpy(), 1, False, 0); XSync (dpy(), False);
+            for (int i = 0; i <= 10; ++i) { mouseTo (px - 100 + i * 10, py - 100 + i * 10, false); pump (in, x, 30); }   // the pointer comes in
+            mouseButton (px, py, true); pump (in, x, 100);
+            for (int i = 1; i <= 20; ++i) { mouseTo (px + i * 12, py + i * 8, true); requests += followRequests (in, x); pumpUi ({ &in }, 25); }
+            mouseButton (px + 240, py + 160, false);
             auto t0 = Clock::now(); while (ms (t0, Clock::now()) < 600) { requests += followRequests (in, x); pumpUi ({ &in }, 10); }
             printf ("  corner drag: %d resize requests\n", requests);
             if (requests == 0) { fail (H, "corner drag: the plugin never asked the host to resize (gui.request_resize)"); ok = false; }
@@ -703,8 +643,7 @@ static bool hostGuiResize()
 static bool hostGuiDawWindow()
 {
     const char* H = "gui-daw-window";
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
-    const char* api = CLAP_WINDOW_API_X11;
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     bool ok = true;
     Inst in; if (! in.open()) return false;
     if (! in.gui || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
@@ -712,43 +651,40 @@ static bool hostGuiDawWindow()
     uint32_t w0 = 0, h0 = 0; in.gui->get_size (in.p, &w0, &h0);
     const int toolbar = 40;
     // the moves below and the corner drags must stay on the screen (xvfb-run's default screen is too small)
-    const int sw = DisplayWidth (dpy(), DefaultScreen (dpy())), sh = DisplayHeight (dpy(), DefaultScreen (dpy()));
+    const int sw = screenSize().w, sh = screenSize().h;
+#ifdef __APPLE__   // the test machines' screens cannot be changed: a smaller panel instead
+    if (sw < (int) w0 + 700 || sh < (int) h0 + 600) { w0 = (uint32_t) std::max (400, sw - 700); h0 = (uint32_t) std::max (200, sh - 600); in.gui->adjust_size (in.p, &w0, &h0); in.gui->set_size (in.p, w0, h0); in.gui->get_size (in.p, &w0, &h0); }
+#endif
     if (sw < (int) w0 + 700 || sh < (int) h0 + 600)
     {
         printf ("  screen %dx%d too small for a %ux%u window moved around: skipped (xvfb-run -s \"-screen 0 2560x1600x24\")\n", sw, sh, w0, h0);
         in.gui->destroy (in.p); in.close(); return true;
     }
-    auto topLevel = [&] (int x, int y) {
-        Window t = XCreateSimpleWindow (dpy(), DefaultRootWindow (dpy()), x, y, w0 + 20, h0 + toolbar + 100, 0, 0, 0x404040);
-        XSizeHints hints {}; hints.flags = USPosition | PPosition; hints.x = x; hints.y = y; XSetWMNormalHints (dpy(), t, &hints);
-        XStoreName (dpy(), t, "DAW"); XMapWindow (dpy(), t); XSync (dpy(), False); return t; };
-    Window top = topLevel (100, 60);
-    Window area = XCreateSimpleWindow (dpy(), top, 10, toolbar, w0, h0, 0, 0, 0xd3d3d3);
-    XMapWindow (dpy(), area); XSync (dpy(), False);
+    auto topLevel = [&] (int x, int y) { return dawTop (x, y, (int) w0 + 20, (int) h0 + toolbar + 100); };
+    HostWin top = topLevel (100, 60);
+    HostWin area = dawArea (top, 10, toolbar, (int) w0, (int) h0);
     auto pump = [&] (double msTotal) { auto t0 = Clock::now(); do { followRequests (in, area); pumpUi ({ &in }, 10); } while (ms (t0, Clock::now()) < msTotal); };
-    auto rootPos = [&] (Window w) { int rx = 0, ry = 0; Window c; XTranslateCoordinates (dpy(), w, DefaultRootWindow (dpy()), 0, 0, &rx, &ry, &c); return std::pair<int, int> { rx, ry }; };
     auto check = [&] (const std::string& what) {
         const Sz a = hostSize (area), plug = childSize (area);
-        const auto [rx, ry] = rootPos (area);
+        const auto [rx, ry] = screenPos (area);
         printf ("  %-40s area %dx%d at %d,%d on screen, plugin window %dx%d at %d,%d\n", what.c_str(), a.w, a.h, rx, ry, plug.w, plug.h, plug.x, plug.y); fflush (stdout);
         if (plug.x != 0 || plug.y != 0) { fail (H, what + ": the plugin window is not at the top left corner of its area"); ok = false; }
         if (! closeTo (plug.w, a.w) || ! closeTo (plug.h, a.h)) { fail (H, what + ": the plugin window does not fill its area"); ok = false; }
     };
     // the resize corner dragged 240 x 160 pixels: the plugin must ask for a bigger size, by about that much
     auto cornerDrag = [&] (const std::string& what) {
-        int ev, er, maj, mnr;
-        if (! XTestQueryExtension (dpy(), &ev, &er, &maj, &mnr)) { printf ("  no XTest: corner drag skipped\n"); return; }
+        if (! mouseCan()) { printf ("  the mouse cannot be moved from here: corner drag skipped\n"); return; }
         const Sz before = childSize (area);
-        const auto [rx, ry] = rootPos (area);
+        const auto [rx, ry] = screenPos (area);
         const int px = rx + before.w - 4, py = ry + before.h - 4;
         takeResizeRequests();
         int requests = 0;
-        for (int i = 0; i <= 10; ++i) { XTestFakeMotionEvent (dpy(), -1, px - 100 + i * 10, py - 100 + i * 10, 0); XSync (dpy(), False); pump (30); }
-        XTestFakeButtonEvent (dpy(), 1, True, 0); XSync (dpy(), False); pump (100);
-        for (int i = 1; i <= 20; ++i) { XTestFakeMotionEvent (dpy(), -1, px + i * 12, py + i * 8, 0); XSync (dpy(), False); requests += followRequests (in, area); pumpUi ({ &in }, 25); }
-        XTestFakeButtonEvent (dpy(), 1, False, 0); XSync (dpy(), False);
+        for (int i = 0; i <= 10; ++i) { mouseTo (px - 100 + i * 10, py - 100 + i * 10, false); pump (30); }
+        mouseButton (px, py, true); pump (100);
+        for (int i = 1; i <= 20; ++i) { mouseTo (px + i * 12, py + i * 8, true); requests += followRequests (in, area); pumpUi ({ &in }, 25); }
+        mouseButton (px + 240, py + 160, false);
         auto t0 = Clock::now(); while (ms (t0, Clock::now()) < 600) { requests += followRequests (in, area); pumpUi ({ &in }, 10); }
-        XTestFakeMotionEvent (dpy(), -1, 5, 5, 0); XSync (dpy(), False); pump (50);
+        mouseTo (5, 5, false); pump (50);
         const Sz after = childSize (area);
         const int dw = after.w - before.w, dh = after.h - before.h;
         printf ("  %-40s %d resize requests, %dx%d -> %dx%d\n", (what + ": corner drag").c_str(), requests, before.w, before.h, after.w, after.h); fflush (stdout);
@@ -756,24 +692,24 @@ static bool hostGuiDawWindow()
         const bool followed = (dw > 180 && dw < 300) || (dh > 120 && dh < 200);
         if (requests == 0 || ! followed) { fail (H, what + ": corner drag of 240 x 160 resized the plugin by " + std::to_string (dw) + " x " + std::to_string (dh)); ok = false; }
         // back to the first size, as the host would after its own frame was dragged
-        XResizeWindow (dpy(), area, w0, h0); XSync (dpy(), False); in.gui->set_size (in.p, w0, h0); pump (300);
+        resizeHostWin (area, w0, h0); in.gui->set_size (in.p, w0, h0); pump (300);
     };
 
-    clap_window cw = clapWin (api, area);
+    clap_window cw = clapWin (area);
     in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pump (500);
     check ("opened in a DAW window at 100,60");
     cornerDrag ("opened");
 
-    XMoveWindow (dpy(), top, 400, 200); XSync (dpy(), False); pump (300);
+    dawMoveTop (top, 400, 200); pump (300);
     check ("DAW window moved to 400,200");
     cornerDrag ("after the DAW window moved");
 
-    XMoveWindow (dpy(), area, 10, toolbar + 60); XSync (dpy(), False); pump (300);
+    dawMoveArea (area, 10, toolbar + 60); pump (300);
     check ("area moved down inside the DAW window");
     cornerDrag ("after the area moved");
 
-    Window top2 = topLevel (250, 120);
-    XReparentWindow (dpy(), area, top2, 10, toolbar); XSync (dpy(), False); pump (300);
+    HostWin top2 = topLevel (250, 120);
+    dawAreaInto (area, top2, 10, toolbar); pump (300);
     check ("area moved to another window (floated)");
     cornerDrag ("after the area was floated");
 
@@ -782,7 +718,7 @@ static bool hostGuiDawWindow()
     check ("hidden and shown again");
 
     in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 20);
-    XDestroyWindow (dpy(), area); XDestroyWindow (dpy(), top); XDestroyWindow (dpy(), top2); XSync (dpy(), False);
+    destroyHostWin (area); destroyHostWin (top); destroyHostWin (top2);
     pumpUi ({ &in }, 20); in.close();
     return ok;
 }
@@ -795,8 +731,7 @@ static bool hostGuiDawWindow()
 static bool hostGuiParentGone()
 {
     const char* H = "gui-parent-gone";
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
-    const char* api = CLAP_WINDOW_API_X11;
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     Inst in; if (! in.open()) return false;
     for (int hideFirst = 0; hideFirst < 2; ++hideFirst)
     {
@@ -804,7 +739,7 @@ static bool hostGuiParentGone()
         if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); break; }
         uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
         {
-            Win win (w, h); clap_window cw { api, {} }; cw.x11 = win.w;
+            Win win (w, h); auto cw = clapWin (win.w);
             in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pumpUi ({ &in }, 150);
         }
         pumpUi ({ &in }, 100);
@@ -817,18 +752,17 @@ static bool hostGuiParentGone()
 }
 #endif
 
-#ifndef _WIN32
+#ifdef __linux__   // about X11
 static bool hostGuiGtkSocket()
 {
     const char* H = "gui-gtk-socket";
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
-    const char* api = CLAP_WINDOW_API_X11;
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     Inst in; if (! in.open()) return false;
     for (int opening = 0; opening < 2; ++opening)
     {
         if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); break; }
         uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
-        SocketWin win (w, h); win.redirect(); clap_window cw { api, {} }; cw.x11 = win.w;
+        SocketWin win (w, h); win.redirect(); auto cw = clapWin (win.w);
         fflush (stdout);
         {
             HangGuard guard (30);
@@ -848,8 +782,20 @@ static bool hostGuiGtkSocket()
 #ifndef _WIN32
 // Runs the host as a click-to-focus window manager over it does: at each press it holds the pointer for
 // a moment, gives a window the keyboard if there is one to give it to, then lets the click through.
-static void pumpClickToFocus (Inst& in, Window focusTo, double msTotal)
+// (The Mac has no such window manager: there the click goes straight on.)
+static void grabClicks (HostWin w)
 {
+#ifdef __linux__
+    XGrabButton (dpy(), 1, AnyModifier, w, False, ButtonPressMask, GrabModeSync, GrabModeAsync, None, None);
+#else
+    (void) w;
+#endif
+}
+static void pumpClickToFocus (Inst& in, HostWin focusTo, double msTotal)
+{
+#ifndef __linux__
+    (void) focusTo; pumpUi ({ &in }, msTotal);
+#else
     auto t0 = Clock::now();
     do
     {
@@ -864,6 +810,7 @@ static void pumpClickToFocus (Inst& in, Window focusTo, double msTotal)
         }
         std::this_thread::sleep_for (std::chrono::milliseconds (2));
     } while (ms (t0, Clock::now()) < msTotal);
+#endif
 }
 
 static std::vector<double> paramValues (Inst& in)
@@ -884,29 +831,27 @@ static std::vector<double> paramValues (Inst& in)
 static bool hostGuiQuickTap()
 {
     const char* H = "gui-quick-tap";
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
-    int ev, er, maj, mnr;
-    if (! XTestQueryExtension (dpy(), &ev, &er, &maj, &mnr)) { printf ("  no XTest: skipped\n"); return true; }
-    const char* api = CLAP_WINDOW_API_X11;
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
     Inst in; if (! in.open()) return false;
     if (! in.gui || ! in.params || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
     uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
     bool ok = true;
     {
-        Win win (w, h); clap_window cw { api, {} }; cw.x11 = win.w;
-        XGrabButton (dpy(), 1, AnyModifier, win.w, False, ButtonPressMask, GrabModeSync, GrabModeAsync, None, None);
+        Win win (w, h); auto cw = clapWin (win.w);
+        grabClicks (win.w);
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
-        auto pump = [&] (double msTotal) { pumpClickToFocus (in, None, msTotal); };
+        auto pump = [&] (double msTotal) { pumpClickToFocus (in, HostWin {}, msTotal); };
         pump (800);
-        int rx = 0, ry = 0; { Window c; XTranslateCoordinates (dpy(), win.w, DefaultRootWindow (dpy()), 0, 0, &rx, &ry, &c); }
+        const auto [rx, ry] = screenPos (win.w);
         const int x = rx + (int) std::lround (w * 0.244), y = ry + (int) std::lround (h * 0.424);   // Swell, Flute 8'
-        XTestFakeMotionEvent (dpy(), -1, x, y, 0); XSync (dpy(), False); pump (200);
+        mouseTo (x, y, false); pump (200);
         for (int held : { 100, 0, 0, 0, 0, 10, 10 })
         {
             const auto before = paramValues (in);
-            XTestFakeButtonEvent (dpy(), 1, True, 0); XSync (dpy(), False);
+            mouseButton (x, y, true);
             if (held > 0) pump (held);
-            XTestFakeButtonEvent (dpy(), 1, False, 0); XSync (dpy(), False);
+            mouseButton (x, y, false);
             pump (400);
             const auto after = paramValues (in);
             int moved = 0; for (size_t i = 0; i < before.size() && i < after.size(); ++i) moved += before[i] != after[i];
@@ -924,41 +869,42 @@ static bool hostGuiQuickTap()
 static bool hostGuiDragOutside()
 {
     const char* H = "gui-drag-outside";
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
-    int ev, er, maj, mnr;
-    if (! XTestQueryExtension (dpy(), &ev, &er, &maj, &mnr)) { printf ("  no XTest: skipped\n"); return true; }
-    const char* api = CLAP_WINDOW_API_X11;
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
     Inst in; if (! in.open()) return false;
     if (! in.gui || ! in.params || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
     uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
     bool ok = true;
     {
-        Win win (w, h); clap_window cw { api, {} }; cw.x11 = win.w;
-        XGrabButton (dpy(), 1, AnyModifier, win.w, False, ButtonPressMask, GrabModeSync, GrabModeAsync, None, None);
+        Win win (w, h); auto cw = clapWin (win.w);
+        grabClicks (win.w);
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
-        Window plugin = None;   // hosts pass the keyboard on to the plugin's own window
+        HostWin plugin {};   // hosts pass the keyboard on to the plugin's own window
         auto pump = [&] (double msTotal) { pumpClickToFocus (in, plugin, msTotal); };
         pump (800);
-        { Window root, parent, *kids = nullptr; unsigned n = 0; if (XQueryTree (dpy(), win.w, &root, &parent, &kids, &n) && n > 0) plugin = kids[n - 1]; if (kids) XFree (kids); }
-        int rx = 0, ry = 0; { Window c; XTranslateCoordinates (dpy(), win.w, DefaultRootWindow (dpy()), 0, 0, &rx, &ry, &c); }
+#ifdef __linux__
+        plugin = pluginWindow (win.w);
+#endif
+        const auto [rx, ry] = screenPos (win.w);
         const int below = ry + (int) h + 25;
-        if (below >= DisplayHeight (dpy(), DefaultScreen (dpy()))) printf ("  no room below the window on this screen: skipped\n");
+        if (below >= screenSize().h) printf ("  no room below the window on this screen: skipped\n");
         else for (int turn = 0; turn < 2; ++turn)
         {
             // the plugin has the keyboard, then the host takes it back
-            if (plugin != None) { XSetInputFocus (dpy(), plugin, RevertToPointerRoot, CurrentTime); XSync (dpy(), False); pump (150); }
-            XSetInputFocus (dpy(), win.w, RevertToPointerRoot, CurrentTime); XSync (dpy(), False); pump (300);
+            focusPlugin (win.w); pump (150);
+            focusHost (win.w); pump (300);
             int px = rx + (int) std::lround (w * 0.773), py = ry + (int) std::lround (h * 0.070);   // Master
+            bool held = false;
             auto moveTo = [&] (int tx, int ty) {
-                for (int i = 1; i <= 12; ++i) { XTestFakeMotionEvent (dpy(), -1, px + (tx - px) * i / 12, py + (ty - py) * i / 12, 0); XSync (dpy(), False); pump (15); }
+                for (int i = 1; i <= 12; ++i) { mouseTo (px + (tx - px) * i / 12, py + (ty - py) * i / 12, held); pump (15); }
                 px = tx; py = ty;
             };
-            XTestFakeMotionEvent (dpy(), -1, px, py, 0); XSync (dpy(), False); pump (200);
+            mouseTo (px, py, false); pump (200);
             const auto before = paramValues (in);
-            XTestFakeButtonEvent (dpy(), 1, True, 0); XSync (dpy(), False); pump (100);
+            mouseButton (px, py, held = true); pump (100);
             moveTo (px, below);                                  // out of the window
             moveTo (px - (int) (w * 0.1), below);                // and on along it: the lever goes all the way down
-            XTestFakeButtonEvent (dpy(), 1, False, 0); XSync (dpy(), False); pump (150);
+            mouseButton (px, py, held = false); pump (150);
             const auto dragged = paramValues (in);
             moveTo (px + (int) (w * 0.1), ry + (int) std::lround (h * 0.070)); pump (150);   // back over the lever, button up
             const auto after = paramValues (in);
@@ -981,12 +927,7 @@ static bool hostGuiDragOutside()
 static bool hostCarelessTeardown()
 {
     const char* H = "careless-teardown (invalid)";
-#ifndef _WIN32
-    const bool gui = dpy() != nullptr;
-    const char* api = CLAP_WINDOW_API_X11;
-#else
-    const bool gui = true; const char* api = CLAP_WINDOW_API_WIN32;
-#endif
+    const bool gui = haveScreen();
     for (int c = 0; c < 3; ++c)
     {
         printf ("  case: %s\n", c == 0 ? "destroy with the window open" : c == 1 ? "destroy while active" : "destroy while processing"); fflush (stdout);
@@ -1002,14 +943,14 @@ static bool hostCarelessTeardown()
         if (c == 0 && gui && in.gui->create (in.p, api, false))
         {
             uint32_t w, h; in.gui->get_size (in.p, &w, &h); win = std::make_unique<Win> (w, h);
-            clap_window cw { api, {} }; cw.x11 = win->w; in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pumpUi ({ &in }, 100);
+            auto cw = clapWin (win->w); in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pumpUi ({ &in }, 100);
         }
 #endif
         if (c == 0) in.p->deactivate (in.p);
         in.close();
         pumpUi ({}, 30);
     }
-    (void) H; (void) gui; (void) api;
+    (void) H; (void) gui;
     return true;
 }
 
@@ -1036,7 +977,7 @@ static bool hostUnsortedEvents()
     return ! bad;
 }
 
-#ifndef _WIN32
+#ifdef __linux__
 // Two instances on a Linux host, the first one deleted (as a user removing a track): the plugin
 // window and every message-thread job (program changes, MIDI learn, presets) of the instance left
 // only run from a host timer, so it must still have one. Then MIDI program change on the survivor,
@@ -1081,21 +1022,17 @@ static std::string gModulePath;
 static bool hostTwoCopies()
 {
     const char* H = "two-copies";
-#ifndef _WIN32
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
-    const char* api = CLAP_WINDOW_API_X11;
-#else
-    const char* api = CLAP_WINDOW_API_WIN32;
-#endif
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     std::string second = getenv ("ZOO_SECOND") ? getenv ("ZOO_SECOND") : "";
     std::error_code ec; std::filesystem::path made;
     if (second.empty())
     {
         made = std::filesystem::temp_directory_path (ec) / ("sso25-second-" + std::to_string (Clock::now().time_since_epoch().count()) + ".clap");
-        if (! std::filesystem::copy_file (gModulePath, made, ec)) { fail (H, "could not copy the plugin: " + ec.message()); return false; }
+        std::filesystem::copy (gModulePath, made, std::filesystem::copy_options::recursive, ec);   // (a folder on the Mac)
+        if (ec) { fail (H, "could not copy the plugin: " + ec.message()); return false; }
         second = made.string();
     }
-    void* lib2 = dlopen (second.c_str(), RTLD_NOW);
+    void* lib2 = dlopen (moduleFile (second).c_str(), RTLD_NOW);
     auto* entry2 = lib2 ? (const clap_plugin_entry*) dlsym (lib2, "clap_entry") : nullptr;
     if (! entry2 || ! entry2->init (second.c_str())) { fail (H, "the second copy did not load"); return false; }
     auto* factory1 = gFactory; auto* factory2 = (const clap_plugin_factory*) entry2->get_factory (CLAP_PLUGIN_FACTORY_ID);
@@ -1119,7 +1056,7 @@ static bool hostTwoCopies()
             uint32_t w = 0, h = 0; HostWin win {};
             if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); ok = false; return win; }
             in.gui->set_scale (in.p, 1.0); in.gui->get_size (in.p, &w, &h);
-            win = makeHostWin (w, h); auto cw = clapWin (api, win);
+            win = makeHostWin (w, h); auto cw = clapWin (win);
             if (! in.gui->set_parent (in.p, &cw)) { fail (H, "set_parent failed"); ok = false; }
             in.gui->show (in.p);
             return win;
@@ -1150,7 +1087,7 @@ static bool hostTwoCopies()
         a.gui->hide (a.p); a.gui->destroy (a.p); destroyHostWin (wa); pumpUi ({ &a }, 20);
         a.close();
     }
-    if (! made.empty()) std::filesystem::remove (made, ec);   // (Windows keeps a loaded file: left in the temporary folder)
+    if (! made.empty()) std::filesystem::remove_all (made, ec);   // (Windows keeps a loaded file: left in the temporary folder)
     return ok;
 }
 
@@ -1165,15 +1102,15 @@ static std::vector<HostDef> gHosts = {
     { "gui", "window created/shown/hidden/resized/scaled/destroyed while playing, two windows", hostGui },
     { "gui-resize", "window resized by the host's frame, the plugin's Size choice and its resize corner", hostGuiResize },
     { "gui-resize-sync", "gui-resize with a host that resizes and calls set_size inside request_resize (Bitwig-like)", [] { gSyncResize = true; return hostGuiResize(); } },
-#ifndef _WIN32
+#ifdef __linux__   // the Mac and Windows run the plugin's message thread on the DAW's own loop
     { "first-instance-deleted", "two instances, the first deleted: the second must keep its host timer (Linux)", hostFirstInstanceDeleted },
 #endif
 #ifndef _WIN32
-#ifndef _WIN32
     { "gui-daw-window", "window in a DAW-like layout (toolbar, WM placement), the DAW window moved, area moved and floated", hostGuiDawWindow },
-#endif
     { "gui-parent-gone", "the host destroys its window before gui.destroy", hostGuiParentGone },
+#ifdef __linux__
     { "gui-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostGuiGtkSocket },
+#endif
     { "gui-quick-tap", "taps shorter than a window manager's click to focus: a tab moves once per tap", hostGuiQuickTap },
     { "gui-drag-outside", "a lever dragged by the click that gives the window the keyboard, out of the window and around it", hostGuiDragOutside },
 #endif
@@ -1202,7 +1139,7 @@ int main (int argc, char** argv)
     if (mode == "all")
         return runAll (gHosts, argv[0], argv[1]);
     gModulePath = argv[1];
-    void* lib = dlopen (argv[1], RTLD_NOW);
+    void* lib = dlopen (moduleFile (argv[1]).c_str(), RTLD_NOW);
     if (! lib) { printf ("cannot load %s\n", argv[1]); return 2; }
     auto* entry = (const clap_plugin_entry*) dlsym (lib, "clap_entry");
     if (! entry || ! entry->init (argv[1])) { printf ("no clap_entry\n"); return 2; }

@@ -21,12 +21,6 @@
 #include <random>
 #include <array>
 #include <memory>
-#ifndef _WIN32
- #include <csignal>
- #include <sys/wait.h>
- #include <unistd.h>
- #include <X11/Xlib.h>
-#endif
 
 namespace Steinberg { DEF_CLASS_IID (IPlugViewContentScaleSupport) }
 
@@ -409,9 +403,14 @@ static bool hostSuspendResume()
 }
 
 #ifndef _WIN32
-// The editor on Linux, as Bitwig/Reaper/Ardour embed it: an X11 window, the host's run loop
-// handed over through IPlugFrame, the window opened and closed again and again while playing,
+// The editor on Linux and the Mac, as Bitwig/Reaper/Ardour embed it: an X11 window (and the host's run loop
+// handed over through IPlugFrame) or a Cocoa view, the window opened and closed again and again while playing,
 // two instances' windows at once, scale factors and sizes from odd hosts.
+#ifdef __APPLE__
+static const FIDString kHostView = kPlatformTypeNSView;
+#else
+static const FIDString kHostView = kPlatformTypeX11EmbedWindowID;
+#endif
 struct Frame : IPlugFrame
 {
     int resizes = 0;
@@ -419,7 +418,9 @@ struct Frame : IPlugFrame
     tresult PLUGIN_API queryInterface (const TUID iid, void** o) override
     {
         if (FUnknownPrivate::iidEqual (iid, IPlugFrame::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *o = this; return kResultOk; }
+#ifdef __linux__
         if (FUnknownPrivate::iidEqual (iid, Linux::IRunLoop::iid)) { *o = &runLoop; return kResultOk; }
+#endif
         *o = nullptr; return kNoInterface;
     }
     NOREF
@@ -428,14 +429,14 @@ struct Frame : IPlugFrame
 static void pumpUi (double msTotal)
 {
     auto t0 = Clock::now();
-    do { pumpMessages(); while (XPending (dpy())) { XEvent e; XNextEvent (dpy(), &e); } std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
+    do { pumpMessages(); pumpWindows(); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
     while (ms (t0, Clock::now()) < msTotal);
 }
 
-static bool hostEditorX11()
+static bool hostEditorOpened()
 {
-    const char* H = "editor-x11";
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    const char* H = "editor";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     Plug p; if (! p.open (gPath)) return false;
     prepare (p);
     std::atomic<bool> stop { false }, bad { false };
@@ -446,14 +447,23 @@ static bool hostEditorX11()
     {
         IPlugView* v = p.ctrl->createView (ViewType::kEditor);
         if (! v) { fail (H, "no editor"); break; }
-        if (v->isPlatformTypeSupported (kPlatformTypeX11EmbedWindowID) != kResultTrue) { fail (H, "X11 not supported"); v->release(); break; }
+        if (v->isPlatformTypeSupported (kHostView) != kResultTrue) { fail (H, "this system's windows not supported"); v->release(); break; }
         ViewRect r {}; v->getSize (&r);
         Win w (r.getWidth(), r.getHeight());
         v->setFrame (&frame);
         IPlugViewContentScaleSupport* sc = nullptr; v->queryInterface (IPlugViewContentScaleSupport::iid, (void**) &sc);
         if (sc && opened % 3 == 1) sc->setContentScaleFactor (opened % 2 ? 2.0f : 1.25f);
-        if (v->attached ((void*) w.w, kPlatformTypeX11EmbedWindowID) != kResultOk) { fail (H, "attached failed"); v->release(); break; }
+        if (v->attached ((void*) w.w, kHostView) != kResultOk) { fail (H, "attached failed"); v->release(); break; }
         pumpUi (150);
+#ifdef __APPLE__   // is it really drawn, in every quarter of its window?
+        if (opened < 2)
+        {
+            double spread = 0; const auto d0 = Clock::now();
+            do { pumpUi (200); spread = panelSpread (w.w); } while (spread >= 0 && spread < 3.0 && ms (d0, Clock::now()) < 8000.0);
+            printf ("  panel drawn: brightness spread %.1f in its emptiest quarter, %.0f ms after opening\n", spread, ms (d0, Clock::now()) + 150.0); fflush (stdout);
+            if (spread >= 0 && spread < 3.0) fail (H, "the panel is not drawn");
+        }
+#endif
         if (opened % 2 == 0) { ViewRect nr { 0, 0, r.getWidth() * 3 / 2, r.getHeight() * 3 / 2 }; v->checkSizeConstraint (&nr); v->onSize (&nr); pumpUi (50); }
         if (opened % 4 == 3) { ViewRect z { 0, 0, 0, 0 }; v->checkSizeConstraint (&z); ViewRect h { 0, 0, 30000, 30000 }; v->checkSizeConstraint (&h); }
         // a preset loaded and controls moved while the window is open
@@ -474,7 +484,7 @@ static bool hostEditorX11()
         {
             ViewRect r {}; a->getSize (&r); Win wa (r.getWidth(), r.getHeight()), wc (r.getWidth(), r.getHeight());
             a->setFrame (&frame); c->setFrame (&frame);
-            a->attached ((void*) wa.w, kPlatformTypeX11EmbedWindowID); c->attached ((void*) wc.w, kPlatformTypeX11EmbedWindowID);
+            a->attached ((void*) wa.w, kHostView); c->attached ((void*) wc.w, kHostView);
             pumpUi (300);
             a->removed(); a->release(); pumpUi (50);
             c->removed(); c->release(); pumpUi (50);
@@ -484,10 +494,13 @@ static bool hostEditorX11()
     stop = true; audio.join();
     pumpUi (50);
     p.close();
-    printf ("  editor opened %d times, resizeView %d, run loop calls off the UI thread %d\n", opened, frame.resizes, runLoop.offThread);
+    printf ("  editor opened %d times, resizeView %d\n", opened, frame.resizes);
+#ifdef __linux__
+    printf ("  run loop calls off the UI thread %d\n", runLoop.offThread);
     if (runLoop.offThread) fail (H, "the plugin used the host run loop off the UI thread");
+#endif
     if (bad) fail (H, "non-finite output");
-    return ! bad && runLoop.offThread == 0;
+    return ! bad;
 }
 
 // The editor open while the organ plays loud (the VU meters move, the display blinks), as a DAW
@@ -499,7 +512,7 @@ static bool hostEditorX11()
 static bool hostEditorPlaying()
 {
     const char* H = "editor-playing";
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     Plug p; if (! p.open (gPath)) return false;
     prepare (p);
     std::atomic<bool> stop { false }, bad { false };
@@ -536,7 +549,7 @@ static bool hostEditorPlaying()
     ViewRect r {}; v->getSize (&r);
     Win w (r.getWidth(), r.getHeight());
     Frame frame; v->setFrame (&frame);
-    if (v->attached ((void*) w.w, kPlatformTypeX11EmbedWindowID) != kResultOk) { v->release(); stop = true; audio.join(); p.close(); fail (H, "attached failed"); return false; }
+    if (v->attached ((void*) w.w, kHostView) != kResultOk) { v->release(); stop = true; audio.join(); p.close(); fail (H, "attached failed"); return false; }
     std::vector<double> turns;
     pumpUi (3000);   // the first frames and the textures arriving (a whole redraw) are not what is measured
     double rss0 = -1.0;   // taken 2 s in, so the cache is past its first lines
@@ -547,7 +560,7 @@ static bool hostEditorPlaying()
         const auto a = Clock::now();
         pumpMessages();
         turns.push_back (ms (a, Clock::now()));
-        while (XPending (dpy())) { XEvent e; XNextEvent (dpy(), &e); }
+        pumpWindows();
         std::this_thread::sleep_for (std::chrono::milliseconds (4));
     }
     const double rss1 = rssMB();
@@ -579,29 +592,25 @@ static bool hostEditorPlaying()
 // The editor resized as a musician does it (user report on 0.8.2, CLAP: "shows but can't be
 // resized"; the window code is shared with VST3): the host's frame dragged (checkSizeConstraint +
 // onSize), and the plugin's own Size choice (resizeView; the host's window follows, then onSize).
-// The plugin's X window must stay at the host window's top left corner and match its size.
+// The plugin's window must stay at the host window's top left corner and match its size.
 struct ResizeFrame : Frame
 {
-    Window host = 0;
+    HostWin host {};
     tresult PLUGIN_API resizeView (IPlugView* v, ViewRect* r) override
-    { ++resizes; XResizeWindow (dpy(), host, (unsigned) std::max (1, r->getWidth()), (unsigned) std::max (1, r->getHeight())); XSync (dpy(), False); return v->onSize (r); }
+    { ++resizes; resizeHostWin (host, (uint32_t) std::max (1, r->getWidth()), (uint32_t) std::max (1, r->getHeight())); return v->onSize (r); }
 };
 
 static bool hostEditorResize()
 {
     const char* H = "editor-resize";
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     bool ok = true;
-    auto check = [&] (const char* what, IPlugView* v, Window host, int beforeW, bool mustChange) {
-        XWindowAttributes hw {}; XGetWindowAttributes (dpy(), host, &hw);
-        Window root, parent, *kids = nullptr; unsigned n = 0; int cw = 0, chh = 0, cx = -1, cy = -1;
-        XQueryTree (dpy(), host, &root, &parent, &kids, &n);
-        for (unsigned i = 0; i < n; ++i) { XWindowAttributes at {}; XGetWindowAttributes (dpy(), kids[i], &at); if (at.map_state == IsViewable) { cw = at.width; chh = at.height; cx = at.x; cy = at.y; } }
-        if (kids) XFree (kids);
+    auto check = [&] (const char* what, IPlugView* v, HostWin host, int beforeW, bool mustChange) {
+        const Sz hw = hostSize (host), c = childSize (host); const int cw = c.w, chh = c.h, cx = c.x, cy = c.y;
         ViewRect r {}; v->getSize (&r);
-        printf ("  %-26s host window %dx%d, plugin window %dx%d at %d,%d, getSize %dx%d\n", what, hw.width, hw.height, cw, chh, cx, cy, r.getWidth(), r.getHeight()); fflush (stdout);
+        printf ("  %-26s host window %dx%d, plugin window %dx%d at %d,%d, getSize %dx%d\n", what, hw.w, hw.h, cw, chh, cx, cy, r.getWidth(), r.getHeight()); fflush (stdout);
         if (cx != 0 || cy != 0) { fail (H, std::string (what) + ": the plugin window is not at the host window's top left corner"); ok = false; }
-        if (std::abs (cw - hw.width) > 2 || std::abs (chh - hw.height) > 2 || std::abs (r.getWidth() - cw) > 2 || std::abs (r.getHeight() - chh) > 2)
+        if (std::abs (cw - hw.w) > 2 || std::abs (chh - hw.h) > 2 || std::abs (r.getWidth() - cw) > 2 || std::abs (r.getHeight() - chh) > 2)
         { fail (H, std::string (what) + ": the host window, the plugin window and getSize disagree"); ok = false; }
         if (mustChange && std::abs (cw - beforeW) <= 2) { fail (H, std::string (what) + ": the plugin window did not change size"); ok = false; }
         return cw;
@@ -617,7 +626,7 @@ static bool hostEditorResize()
         ViewRect r {}; v->getSize (&r);
         Win w (r.getWidth(), r.getHeight());
         ResizeFrame frame; frame.host = w.w; v->setFrame (&frame);
-        v->attached ((void*) w.w, kPlatformTypeX11EmbedWindowID);
+        v->attached ((void*) w.w, kHostView);
         if (pass == 0)
         {
             opensAt125 = std::abs (r.getWidth() - 1600) < 10;   // the panel is 1280 wide at 100%
@@ -630,7 +639,7 @@ static bool hostEditorResize()
                 {
                     const double f = 1.0 + (target - 1.0) * step / 10.0;
                     ViewRect nr { 0, 0, (int32) (r.getWidth() * f), (int32) (r.getHeight() * f) + step * 3 };
-                    v->checkSizeConstraint (&nr); XResizeWindow (dpy(), w.w, (unsigned) nr.getWidth(), (unsigned) nr.getHeight()); XSync (dpy(), False); v->onSize (&nr);
+                    v->checkSizeConstraint (&nr); resizeHostWin (w.w, (uint32_t) nr.getWidth(), (uint32_t) nr.getHeight()); v->onSize (&nr);
                     pumpUi (20);
                 }
                 pumpUi (600);
@@ -656,7 +665,7 @@ static bool hostEditorResize()
 static bool hostEditorParentGone()
 {
     const char* H = "editor-parent-gone";
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     Plug p; if (! p.open (gPath)) return false;
     Frame frame;
     IPlugView* v = p.ctrl->createView (ViewType::kEditor);
@@ -664,7 +673,7 @@ static bool hostEditorParentGone()
     ViewRect r {}; v->getSize (&r);
     auto w = std::make_unique<Win> (r.getWidth(), r.getHeight());
     v->setFrame (&frame);
-    v->attached ((void*) w->w, kPlatformTypeX11EmbedWindowID);
+    v->attached ((void*) w->w, kHostView);
     pumpUi (200);
     w.reset();          // the host's window is destroyed first
     pumpUi (100);
@@ -675,10 +684,11 @@ static bool hostEditorParentGone()
     return true;
 }
 
+#ifdef __linux__   // what follows is about X11 and the Linux run loop
 static bool hostEditorGtkSocket()
 {
     const char* H = "editor-gtk-socket";
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     Plug p; if (! p.open (gPath)) return false;
     Frame frame;
     for (int opening = 0; opening < 2; ++opening)   // the second time as well: Ardour's user closes and opens it
@@ -691,7 +701,7 @@ static bool hostEditorGtkSocket()
         fflush (stdout);
         {
             HangGuard guard (30);
-            v->attached ((void*) w.w, kPlatformTypeX11EmbedWindowID);
+            v->attached ((void*) w.w, kHostView);
             auto t0 = Clock::now();
             while (ms (t0, Clock::now()) < 600.0) { pumpMessages(); w.answer(); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
         }
@@ -722,12 +732,14 @@ static bool hostFirstInstanceDeleted()
     return true;
 }
 
+#endif
+
 // (invalid) A careless host: the editor view outlives its controller (released after
 // terminate), and removed() comes twice. VST3 forbids both; some old hosts do it.
 static bool hostEditorCareless()
 {
     const char* H = "editor-careless (invalid)";
-    if (! dpy()) { printf ("  no X display: skipped\n"); return true; }
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     Plug p; if (! p.open (gPath)) return false;
     Frame frame;
     IPlugView* v = p.ctrl->createView (ViewType::kEditor);
@@ -735,7 +747,7 @@ static bool hostEditorCareless()
     ViewRect r {}; v->getSize (&r);
     Win w (r.getWidth(), r.getHeight());
     v->setFrame (&frame);
-    v->attached ((void*) w.w, kPlatformTypeX11EmbedWindowID);
+    v->attached ((void*) w.w, kHostView);
     pumpUi (200);
     v->removed();
     v->removed();
@@ -756,7 +768,7 @@ static bool hostEditorCareless()
 static bool hostTeardownOrders()
 {
     const char* H = "teardown-orders";
-    const bool editor = dpy() != nullptr;
+    const bool editor = haveScreen();
     // steps: 0 comp terminate, 1 comp release, 2 ctrl terminate, 3 ctrl release
     std::vector<std::array<int, 4>> orders;
     std::array<int, 4> o { 0, 1, 2, 3 };
@@ -780,7 +792,7 @@ static bool hostTeardownOrders()
             if (editor && (v = p.ctrl->createView (ViewType::kEditor)) != nullptr)
             {
                 ViewRect vr {}; v->getSize (&vr); w = std::make_unique<Win> (vr.getWidth(), vr.getHeight());
-                v->setFrame (&frame); v->attached ((void*) w->w, kPlatformTypeX11EmbedWindowID); pumpUi (60);
+                v->setFrame (&frame); v->attached ((void*) w->w, kHostView); pumpUi (60);
             }
             auto closeView = [&] { if (v) { v->removed(); v->release(); v = nullptr; pumpUi (20); } };
             for (int k = 0; k < 40; ++k) playBlock (p, b, r, 256);
@@ -805,7 +817,12 @@ static bool hostTeardownOrders()
             p.f->release(); p.f = nullptr;
             {
                 std::lock_guard<std::mutex> l (Plug::moduleLock());
-                if (--Plug::moduleUsers() == 0) if (auto ex = (bool (*)()) dlsym (p.lib, "ModuleExit")) ex();
+                if (--Plug::moduleUsers() == 0) {
+                    if (auto ex = (bool (*)()) dlsym (p.lib, "ModuleExit")) ex();
+#ifdef __APPLE__
+                    enterBundle ("", p.lib, false);
+#endif
+                }
             }
             dlclose (p.lib); p.lib = nullptr;
         }
@@ -911,13 +928,15 @@ static void addHosts()
         { "ableton-like", "aux outputs switched on while playing, re-setup per transport start, host bypass", hostAbletonLike },
         { "fl-like", "a different block size every call, one sample over the max, state read constantly", hostFlLike },
 #ifndef _WIN32
-        { "editor-x11", "editor opened/closed/resized/scaled while playing, two editors at once", hostEditorX11 },
+        { "editor", "editor opened/closed/resized/scaled while playing, two editors at once", hostEditorOpened },
         { "editor-playing", "editor open while the organ plays and its tabs change: the DAW's UI thread held, memory growth", hostEditorPlaying },
         { "editor-resize", "editor resized by the host's frame and by the plugin's Size choice", hostEditorResize },
         { "teardown-orders", "every order VST3 allows for closing the plugin with its editor open, then invalid ones", hostTeardownOrders },
+#ifdef __linux__
         { "first-instance-deleted", "two instances, the first deleted: the second keeps its run loop timer (Linux)", hostFirstInstanceDeleted },
-        { "editor-parent-gone", "(invalid) the host destroys its window before removed()", hostEditorParentGone },
         { "editor-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostEditorGtkSocket },
+#endif
+        { "editor-parent-gone", "(invalid) the host destroys its window before removed()", hostEditorParentGone },
         { "editor-careless", "(invalid) view released after its controller, removed() twice", hostEditorCareless },
 #endif
         { "activation-race", "(invalid) setActive/setupProcessing from the UI thread during process()", hostActivationRace },

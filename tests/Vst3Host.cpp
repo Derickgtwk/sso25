@@ -42,14 +42,17 @@ DEF_CLASS_IID (IComponent) DEF_CLASS_IID (IAudioProcessor) DEF_CLASS_IID (IEditC
 DEF_CLASS_IID (IEventList) DEF_CLASS_IID (IParameterChanges) DEF_CLASS_IID (IParamValueQueue) DEF_CLASS_IID (IComponentHandler)
 DEF_CLASS_IID (IConnectionPoint) DEF_CLASS_IID (IMessage) DEF_CLASS_IID (IAttributeList) DEF_CLASS_IID (IMidiMapping)
 }
-#ifndef _WIN32
+#ifdef __linux__
 namespace Linux { DEF_CLASS_IID (IRunLoop) }
 #endif
 DEF_CLASS_IID (IPlugView) DEF_CLASS_IID (IPlugFrame) DEF_CLASS_IID (IPluginBase) DEF_CLASS_IID (IPluginFactory) DEF_CLASS_IID (IBStream) DEF_CLASS_IID (FUnknown)
 }
 
 #include "host_clock.h"
-#ifdef _WIN32
+#ifdef __APPLE__
+ #include "host_window.h"
+static double rssMB() { return memoryMB(); }
+#elif defined(_WIN32)
 static double rssMB() { PROCESS_MEMORY_COUNTERS c {}; GetProcessMemoryInfo (GetCurrentProcess(), &c, sizeof c); return c.WorkingSetSize / 1048576.0; }
 #else
 static double rssMB() { long pages = 0, rss = 0; FILE* f = fopen ("/proc/self/statm", "r"); if (f) { fscanf (f, "%ld %ld", &pages, &rss); fclose (f); } return rss * (double) sysconf (_SC_PAGESIZE) / 1048576.0; }
@@ -92,7 +95,7 @@ struct Msg : IMessage
     int refs = 1;
     uint32 PLUGIN_API addRef() override { return ++refs; } uint32 PLUGIN_API release() override { if (--refs == 0) { delete this; return 0; } return refs; }
 };
-#ifndef _WIN32
+#ifdef __linux__
 // The host's run loop (Linux): plugins service their message thread from its timers.
 struct RunLoop : Linux::IRunLoop
 {
@@ -118,6 +121,8 @@ static void pumpMessages()
 {
 #ifdef _WIN32
     MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); }
+#elif defined(__APPLE__)
+    pumpWindows();
 #else
     for (auto* t : std::vector<Linux::ITimerHandler*> (runLoop.timers)) t->onTimer();
 #endif
@@ -135,7 +140,7 @@ struct Host : IHostApplication
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
     {
         if (FUnknownPrivate::iidEqual (iid, IHostApplication::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
-#ifndef _WIN32
+#ifdef __linux__
         if (FUnknownPrivate::iidEqual (iid, Linux::IRunLoop::iid)) { *obj = &runLoop; return kResultOk; }
 #endif
         *obj = nullptr; return kNoInterface;
@@ -255,6 +260,9 @@ struct Plug
             {
                 if (auto entry = (bool (*)(void*)) dlsym (lib, "ModuleEntry")) { if (! entry (lib)) printf ("ModuleEntry returned false\n"); }
                 if (auto init = (bool (*)()) dlsym (lib, "InitDll")) { if (! init()) printf ("InitDll returned false\n"); }
+#ifdef __APPLE__
+                if (! enterBundle (path, lib, true)) printf ("bundleEntry failed\n");
+#endif
             }
         }
         auto gf = (IPluginFactory* (*)()) dlsym (lib, "GetPluginFactory");
@@ -315,6 +323,9 @@ struct Plug
             {
                 if (auto exit = (bool (*)()) dlsym (lib, "ModuleExit")) exit();
                 if (auto exit = (bool (*)()) dlsym (lib, "ExitDll")) exit();
+#ifdef __APPLE__
+                enterBundle ("", lib, false);
+#endif
             }
         }
         dlclose (lib);

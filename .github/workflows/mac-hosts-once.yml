@@ -1,0 +1,19 @@
+name: Mac hosts, once
+# A quick loop while the test hosts are brought to the Mac: the plugin of an earlier run, the hosts compiled here. Not kept.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/mac-hosts-once.yml', '.github/mac-hosts-once.sh']
+permissions: { contents: read, actions: read }
+jobs:
+  hosts:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env: { GH_TOKEN: '${{ github.token }}', RUN: 51501187009 }
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/mac-hosts-once.sh
