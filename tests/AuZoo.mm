@@ -208,6 +208,7 @@ static bool hostParameters()
     for (auto& p : all)
     {
         ++titles[p.title];
+        NEED (p.flags & kAudioUnitParameterFlag_CFNameRelease, p.title + ": its name is not given to the host to release");
         NEED (! p.title.empty(), "parameter " + std::to_string (p.id) + " has no name");
         NEED (p.hi > p.lo && p.def >= p.lo && p.def <= p.hi, p.title + ": range " + std::to_string (p.lo) + " to " + std::to_string (p.hi) + ", default " + std::to_string (p.def));
         for (float at : { p.hi, p.lo, p.lo + (p.hi - p.lo) * 0.5f, p.def })
@@ -436,6 +437,21 @@ static bool hostMidi()
     for (int i = 0; i < 900; ++i) a.render (512);
     NEED (a.loud (20) < 0.01f, "notes stay on after every key was let go");
     printf ("  %ld messages\n", sent);
+    return true;
+}
+
+// REAPER's "flush FX on stop", Logic's panic: a reset with the keys still down, and no note off after it
+static bool hostReset()
+{
+    static const char* H = "au-reset";
+    Unit a (48000, 512); if (! opened (H, a)) return false;
+    for (int i = 0; i < 5; ++i)
+    {
+        a.chord (true); NEED (a.loud (60) > 0.0005f, "silent");
+        NEED (AudioUnitReset (a.u, kAudioUnitScope_Global, 0) == noErr, "the reset is refused");
+        a.loud (400); const float left = a.loud (20);
+        NEED (left < 0.0001f, "the keys stay down after a reset, peak " + std::to_string (left));
+    }
     return true;
 }
 
@@ -668,6 +684,7 @@ static const std::vector<HostDef> kHosts {
     { "au-parallel-tracks", "ten tracks on a pool of threads", hostParallel },
     { "au-instance-churn", "projects opened and closed, memory", hostChurn },
     { "au-midi-flood", "every MIDI message there is, and broken ones", hostMidi },
+    { "au-reset", "the host's reset with keys held", hostReset },
     { "au-transport", "song positions and tempos, sane or not", hostTransport },
     { "au-bounce", "offline bounce, scheduled automation, bypass", hostBounce },
     { "au-channels", "mono and odd channel counts", hostChannels },

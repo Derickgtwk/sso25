@@ -35,6 +35,7 @@ public:
 
     void prepareToPlay (const yup::AudioSpec& spec) override;
     void releaseResources() override {}
+    void flush() override { resetAsked = true; }   // the DAW's reset, from any thread: the next block lets go of every key
     void processBlock (yup::AudioProcessContext<float>& context) override;
     void processBlockBypassed (yup::AudioProcessContext<float>& context) override;
 
@@ -295,6 +296,7 @@ private:
     // one's gesture stays open (ms; 0 = none): one place per parameter, made in the constructor.
     std::vector<std::atomic<bool>> learnedMoved;
     std::atomic<bool> anyLearnedMoved { false };
+    std::atomic<bool> resetAsked { false };
     std::vector<double> learnGestureUntil;
 
     // notes from the editor: a lock-free single-producer queue, read on the audio thread

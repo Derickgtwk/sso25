@@ -382,6 +382,13 @@ int main (int argc, char** argv)
         check (byp != CLAP_INVALID_ID && bp == 0.0f, "bypassed: silence", bp);
         check (pk < 1e-3f, "notes released while bypassed do not stick", pk);
     }
+    // the DAW's reset lets go of every key, with no note off after it
+    {
+        q.block (&on); const double held = q.rms (100);
+        q.p->reset (q.p); q.rms (1500); const double left = q.rms (20);
+        q.block (&on); const double again = q.rms (40); q.block (&off); q.rms (400);
+        check (held > 1e-3 && left < 1e-4 && again > 1e-3, "the host's reset lets go of the keys, and the next chord plays", held, left, again);
+    }
     // a control the DAW moves while nothing plays comes through params.flush: active but not processing, then not
     // even active (REAPER with its sound device closed); the value reads back and stays
     {

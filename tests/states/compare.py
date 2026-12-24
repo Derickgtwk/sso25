@@ -4,7 +4,9 @@
 # "host-id value title" per parameter (Vst3Host loadstate, with that build). The current build must
 # read the same value for every one of those host IDs; parameters added since get their defaults.
 # In sso25-0.8.4.9.expected the brass, Wow Wow and first strings are written by hand: the current build
-# plays them on the synthesizer and the Freeman strings, so they read off and those read on.
+# plays them on the synthesizer and the Freeman strings, so they read off and those read on. The .auproject and
+# .auexpected files are the same for the Audio Unit (AuZoo savestate with the released versions); in 0.8.4.9's the
+# brass, string and Wow Wow tabs that were on are written off.
 import sys
 
 def read(path):

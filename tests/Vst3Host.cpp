@@ -1100,6 +1100,15 @@ int main (int argc, char** argv)
         check (soft < loud * 0.3, "CC 11 = 0 turns the organ down (rms before, after)", loud, soft);
         sendCc (0, 11, 127);
 
+        // processing stopped and started by the DAW with the keys still down: no note off will come for them
+        {
+            const double held = rmsOver (40);
+            p.proc->setProcessing (false); p.proc->setProcessing (true);
+            rmsOver (1500); const double left = rmsOver (20);
+            p.block (&on); const double again = rmsOver (40);
+            check (held > 1e-3 && left < 1e-4 && again > 1e-3, "keys held when the DAW stops the plugin are let go", held, left);
+        }
+
         // learned controllers on channel 1: CC 20 switches Swell Trombone 16', CC 21 moves the synthesizer's
         // CUTOFF, one of the last controls in the list (the DAW was never told about those after the 128th)
         {

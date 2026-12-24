@@ -188,3 +188,13 @@ sso25_patch ("${sso25_auw}" "SSO25_AU_PRESET_LIST"
     # the chosen one is the host's present preset, also when the organ was already on it
     "        processor->setCurrentPreset (static_cast<int> (inNewFactoryPreset.presetNumber));\n"
     "        processor->setCurrentPreset (static_cast<int> (inNewFactoryPreset.presetNumber));\n        updatePresentPreset();\n")
+
+# The names of the Audio Unit's controls were handed over as new strings without saying so: the host has to
+# be told that they are its own to release, or every reading of the list left 187 of them in memory.
+# And the host's reset (REAPER's "flush FX on stop", for one) did nothing in the Audio Unit: it now reaches
+# the organ, which lets go of every key, as in VST3 and CLAP (AuZoo au-reset).
+sso25_patch ("${sso25_auw}" "SSO25_AU_RESET"
+    "                               | kAudioUnitParameterFlag_HasCFNameString\n"
+    "                               | kAudioUnitParameterFlag_HasCFNameString\n                               | kAudioUnitParameterFlag_CFNameRelease\n"
+    "        AudioPluginAUBase::Cleanup();\n    }\n"
+    "        AudioPluginAUBase::Cleanup();\n    }\n\n    OSStatus Reset (AudioUnitScope inScope, AudioUnitElement inElement) override // SSO25_AU_RESET\n    {\n        if (processor != nullptr)\n            processor->flush();\n\n        return AudioPluginAUBase::Reset (inScope, inElement);\n    }\n")

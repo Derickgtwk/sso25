@@ -671,6 +671,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     auto& buffer = context.audio;
     const int numSamples = buffer.getNumSamples();
     if (mono.empty()) { buffer.clear(); return; } // not prepared yet
+    if (resetAsked.exchange (false)) engine.allNotesOff();   // before this block's own notes
 
     Settings s; buildSettings (s);
     // The repeat in time with the DAW: the period from its tempo, the phase from its

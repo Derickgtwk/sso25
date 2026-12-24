@@ -340,6 +340,9 @@ projects and MIDI Program Change still pick the same sounds):
 - **Web version: opens in GNOME Web** and other Linux browsers built on WebKit, where it stopped with "Runtime error".
 - **Web version: a browser that can't run the organ says why.** Tor, Mullvad Browser and LibreWolf come with WebGL2 turned
   off, and the page now says so and names browsers that work, instead of a technical message.
+- **Web version: asks for MIDI once.** With MIDI refused, the page asked the browser again twice a second for as long as
+  it was open. If you allow MIDI later in the browser's settings for the page, your keyboard appears without a reload.
+- **Web version: the links open in a tab of their own,** so a stray tap below the keyboard no longer closes the organ.
 - **Web version: the whole organ on a laptop.** In a browser window shorter than the organ, the on-screen keyboard was
   cut off at the bottom. The organ now takes the full window there.
 - **A project opens with the synthesizer and the strings it was saved with.** When a project also held one of the old brass,
@@ -377,6 +380,8 @@ projects and MIDI Program Change still pick the same sounds):
   memory, and a long line once more for every letter cut off (several MB each time): with tabs automated,
   the DAW grew by up to 25 MB a second until it slowed down, froze or closed. Already so in 0.8.4. The
   plugin now keeps a bounded set of lines, and its memory stays flat.
+- **The DAW's reset lets go of every key.** A DAW can stop a plugin without a note off for the keys still down (REAPER's
+  "flush FX on stop", for one), and those notes went on when it started again. In VST3, CLAP and AU.
 - **Mac, AU: the 108 factory presets are in the DAW's own preset list.** Logic, GarageBand and the other
   hosts of the Audio Unit asked for the list and got an error, so it never showed up. Picking a preset
   there again undoes the changes you made to it.
