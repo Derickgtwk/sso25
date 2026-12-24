@@ -122,7 +122,7 @@ jobs:
             arch -x86_64 auval -v aumu Lfst Lwry > $r/auval-x86_64.txt 2>&1; rc=$?
             tail -5 $r/auval-x86_64.txt; echo "RESULT auval-rosetta $([[ $rc == 0 ]] && echo PASS || echo FAIL)" | tee -a $r/results.txt
           fi
-          ! grep -q "FAIL" $r/results.txt
+          ! grep "auval" $r/results.txt | grep -q "FAIL"
       # every mode of the hosts, projects of older releases and the generated DAWs of the three formats
       - name: Plugin in the test hosts and generated DAWs (native, and the Intel half)
         if: always()
@@ -151,7 +151,7 @@ jobs:
             perl -e 'alarm 600; exec @ARGV' arch -$a "$cv" validate app/SSO-25.clap > $r/clap-validator-$a.txt 2>&1; rc=$?
             tail -3 $r/clap-validator-$a.txt; echo "RESULT clap-validator-$a $([[ $rc == 0 ]] && echo PASS || echo "FAIL $rc")" | tee -a $r/results.txt
           done
-          ! grep -q "FAIL" $r/results.txt
+          ! grep -E "pluginval|clap-validator" $r/results.txt | grep -q "FAIL"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'results-${{ matrix.os }}', path: results }

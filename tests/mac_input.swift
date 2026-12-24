@@ -33,6 +33,15 @@ func outputs() -> [(AudioObjectID, String)] {
     return found
 }
 
+// Cmd or Ctrl itself, as a person holds it. A program may keep its own account of the keys that are down, and an event that
+// only says "with Ctrl" leaves the system believing that the key is still down: every later click is then a right click.
+func hold(_ key: CGKeyCode, _ flag: CGEventFlags, _ down: Bool) {
+    let e = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)!
+    e.flags = down ? flag : []
+    e.post(tap: .cghidEventTap)
+    usleep(60000)
+}
+
 let args = CommandLine.arguments
 switch args.count > 1 ? args[1] : "" {
 case "devices":
@@ -48,21 +57,23 @@ case "default":
         }
     }
 case "key":
-    // the Cmd key itself, as a person holds it: a program may keep its own account of the keys that are down
-    func command(_ down: Bool) { let e = CGEvent(keyboardEventSource: nil, virtualKey: 55, keyDown: down)!; e.flags = down ? .maskCommand : []; e.post(tap: .cghidEventTap); usleep(60000) }
-    if args.count > 4 { command(true) }
-    defer { if args.count > 4 { command(false) } }
+    let cmd = args.count > 4
+    if cmd { hold(55, .maskCommand, true) }
+    defer { if cmd { hold(55, .maskCommand, false) } }
     for down in args[3] == "tap" ? [true, false] : [args[3] == "down"] {
         let e = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(Int(args[2])!), keyDown: down)!
-        if args.count > 4 { e.flags = .maskCommand }
+        if cmd { e.flags = .maskCommand }
         e.post(tap: .cghidEventTap)
         usleep(60000)
     }
 case "click":
     let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!)
+    let ctrl = args.count > 4
+    if ctrl { hold(59, .maskControl, true) }
+    defer { if ctrl { hold(59, .maskControl, false) } }
     for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
         let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)!
-        if args.count > 4 && t != .mouseMoved { e.flags = .maskControl }
+        e.flags = ctrl ? .maskControl : []
         e.post(tap: .cghidEventTap)
         usleep(120000)
     }
