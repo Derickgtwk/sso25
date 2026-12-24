@@ -1,7 +1,8 @@
 """SSO-25's Windows app and a real sound device (a virtual cable): what comes out is recorded at the cable's other end.
    python win-sound-once.py <SSO-25.exe> <folder for the results>"""
 import ctypes, os, re, subprocess, sys, time, glob
-import numpy as np, sounddevice as sd
+import threading, warnings
+import numpy as np, soundcard as sc
 from PIL import ImageGrab
 exe, out = sys.argv[1], sys.argv[2]
 u = ctypes.windll.user32
@@ -26,14 +27,21 @@ def front (pid):
 def key (c, down):
     v = ord (c.upper()); u.keybd_event (v, u.MapVirtualKeyW (v, 0), 0 if down else 2, 0)
 
-class Rec:   # the cable's far end, through WASAPI
+class Rec:   # what the sound device is given, as Windows mixes it (WASAPI loopback)
     def __init__ (s):
-        api = next (i for i, a in enumerate (sd.query_hostapis()) if "WASAPI" in a["name"])
-        d = next (i for i, x in enumerate (sd.query_devices()) if x["hostapi"] == api and x["max_input_channels"] > 0 and "CABLE Output" in x["name"])
-        s.sr = int (sd.query_devices (d)["default_samplerate"]); s.b = []; s.lost = 0
-        def cb (x, n, t, f): s.b.append (x[:, :2].copy()); s.lost += bool (f)
-        s.st = sd.InputStream (device=d, channels=2, samplerate=s.sr, callback=cb, blocksize=0, latency="high"); s.st.start()
-    def end (s): s.st.stop(); s.st.close(); return np.concatenate (s.b) if s.b else np.zeros ((1, 2), "f4")
+        s.sr = 48000; s.b = []; s.lost = 0; s.go = True; s.err = None; s.t = threading.Thread (target=s.run); s.t.start()
+    def run (s):
+        try:
+            with warnings.catch_warnings (record=True) as w:
+                warnings.simplefilter ("always")
+                with sc.get_microphone (str (sc.default_speaker().id), include_loopback=True).recorder (s.sr, channels=2, blocksize=4800) as r:
+                    while s.go: s.b.append (r.record (4800))
+                s.lost = len (w)
+        except Exception as e: s.err = e
+    def end (s): 
+        s.go = False; s.t.join()
+        if s.err: print ("    recorder:", repr (s.err))
+        return np.concatenate (s.b).astype ("f4") if s.b else np.zeros ((48000, 2), "f4")
 def rms (x, sr, ms=10):
     w = sr * ms // 1000; n = len (x) // w; return 20 * np.log10 (np.sqrt ((x[:n * w].reshape (n, -1) ** 2).mean (1)) + 1e-9)
 
@@ -57,7 +65,7 @@ def plays (what, seconds=2.0, keys="adg"):
     say (bool (ok and gaps == 0 and lv[-20:].max() < -60), "%s: loudest %.1f dB, %d of %d parts of 10 ms fell silent while held, %.1f dB after the keys, recorder overruns %d" % (what, lv.max(), gaps, len (hold), lv[-20:].max(), r.lost))
     return x, r.sr
 
-print (ps ("Get-CimInstance Win32_SoundDevice | Format-List Name,Status")); print (sd.query_devices())
+print (ps ("Get-CimInstance Win32_SoundDevice | Format-List Name,Status")); print (sc.all_speakers(), sc.default_speaker())
 p = start(); shot ("started"); x, sr = plays ("first start, default driver")
 np.save (os.path.join (out, "first.npy"), x[: sr * 5].astype ("f4"))
 plays ("a chord held for a minute", 60)
@@ -66,7 +74,7 @@ print (re.findall (r"<DEVICESETUP[^>]*>", saved) or saved[:600])
 
 # every driver the Settings offer, chosen in the saved settings
 for t in ("Windows Audio", "Windows Audio (Low Latency Mode)", "Windows Audio (Exclusive Mode)", "DirectSound"):
-    name = "Primary Sound Driver" if t == "DirectSound" else "CABLE Input (VB-Audio Virtual Cable)"
+    name = "Primary Sound Driver" if t == "DirectSound" else sc.default_speaker().name
     for rate in ("48000.0", "44100.0"):
         s = re.sub (r"<DEVICESETUP[^>]*/>", '<DEVICESETUP deviceType="%s" audioOutputDeviceName="%s" audioInputDeviceName="" audioDeviceRate="%s"/>' % (t, name, rate), saved)
         if s == saved and "DEVICESETUP" not in saved: say (None, "no sound settings were saved: " + saved[:200]); break
@@ -81,16 +89,16 @@ for i in range (3):
     time.sleep (1); ps ("Disable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (4)
     for k in "adg": key (k, False)
     say (p.poll() is None, "device pulled out while playing (%d): still running" % (i + 1)); shot ("pulled-%d" % i)
-    ps ("Enable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (6); sd._terminate(); sd._initialize(); front (p.pid)
+    ps ("Enable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (6); front (p.pid)
     try: plays ("device back (%d), nothing touched" % (i + 1))
     except Exception as e: say (None, "recorder after the device came back: %r" % (e,))
 shot ("back"); quit (p, "after the device came and went")
 
 # started with no device at all, which then appears
 ps ("Disable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (3); p = start(); shot ("no-device"); say (p.poll() is None, "started with no sound device")
-ps ("Enable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (6); sd._terminate(); sd._initialize(); front (p.pid); plays ("device plugged in after the start"); shot ("plugged-later"); quit (p, "started without a device")
+ps ("Enable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (6); front (p.pid); plays ("device plugged in after the start"); shot ("plugged-later"); quit (p, "started without a device")
 
 # the sound service restarted under it, and two copies at once
-p = start(); ps ("Restart-Service audiosrv -Force"); time.sleep (8); sd._terminate(); sd._initialize(); front (p.pid); plays ("the sound service was restarted")
+p = start(); ps ("Restart-Service audiosrv -Force"); time.sleep (8); front (p.pid); plays ("the sound service was restarted")
 q = start(); front (q.pid); plays ("a second copy open"); front (p.pid); plays ("the first copy again"); quit (q, "second copy"); quit (p, "first copy")
 print ("END, %d failed" % bad); sys.exit (0)
