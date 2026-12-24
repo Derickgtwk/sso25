@@ -9,10 +9,10 @@ jobs:
   reaper:
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         include:
-          - { os: windows-latest, name: windows, run: 51501187009 }
+          - { os: macos-15-intel, name: macos, run: 51513829075, art: mac-build }
+          - { os: macos-26, name: macos, run: 51513829075, art: mac-build }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env: { GH_TOKEN: '${{ github.token }}' }
@@ -21,7 +21,7 @@ jobs:
       - name: The plugin built by an earlier run
         shell: bash
         run: |
-          gh run download ${{ matrix.run }} -n SSO-25-${{ matrix.name }} -D dl
+          gh run download ${{ matrix.run }} -n ${{ matrix.art }} -D dl
           mkdir plug && cd plug && for z in ../dl/*.zip; do 7z x -y "$z" > /dev/null || unzip -q "$z"; done; ls
       - name: Linux desktop
         if: matrix.name == 'linux'
@@ -35,5 +35,5 @@ jobs:
         shell: bash
         run: |
           cd out && 7z a -r ../reaper-${{ matrix.name }}.zip . > /dev/null; cd ..
-          gh release delete reaper-test-${{ matrix.name }} --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
-          gh release create reaper-test-${{ matrix.name }} reaper-${{ matrix.name }}.zip --repo "$GITHUB_REPOSITORY" --draft --title "REAPER test (draft, not a release)" --notes "Run $GITHUB_RUN_ID."
+          gh release delete reaper-test-${{ matrix.os }} --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
+          gh release create reaper-test-${{ matrix.os }} reaper-${{ matrix.name }}.zip --repo "$GITHUB_REPOSITORY" --draft --title "REAPER test (draft, not a release)" --notes "Run $GITHUB_RUN_ID."
