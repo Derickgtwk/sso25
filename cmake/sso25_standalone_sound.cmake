@@ -24,12 +24,12 @@ set (sso25_audio_io "${sso25_yup_src}/modules/yup_audio_devices/audio_io")
 
 sso25_patch ("${sso25_audio_io}/yup_AudioDeviceManager.h" "SSO25_SOUND_DEVICE"
     "    void updateXml();\n"
-    "    // SSO25_SOUND_DEVICE: the device part is written only when the user chose the device (or none: switchedOff)\n    void updateXml (bool deviceChosen = false, bool switchedOff = false);\n    bool isDeviceChosen() const;\n")
+    "    // SSO25_SOUND_DEVICE: the device part is written only when the user chose the device (or none: switchedOff)\n    void updateXml (bool deviceChosen = false, bool switchedOff = false);\n    bool isDeviceChosen() const;\n    bool openingAgain = false;\n")
 sso25_patch ("${sso25_audio_io}/yup_AudioDeviceManager.cpp" "SSO25_SOUND_DEVICE"
     "        if (lastExplicitSettings == nullptr && preferredDeviceName.isEmpty())\n"
     "        if (! isDeviceChosen() && preferredDeviceName.isEmpty())\n"
     "        updateCurrentSetup();\n    }\n\n    sendChangeMessage();\n}\n\nvoid AudioDeviceManager::midiDeviceListChanged()\n"
-    "        updateCurrentSetup();\n    }\n    else if (lastExplicitSettings == nullptr || ! lastExplicitSettings->hasAttribute (\"audioDeviceOff\"))\n    {\n        // SSO25_SOUND_DEVICE: nothing is open, and not because the user wants no sound: the device came back, or the\n        // first one was plugged in. (Each type tells of its own list only, the others may still have their old one.)\n        for (auto* type : availableDeviceTypes)\n            type->scanForDevices();\n\n        const auto saved = createStateXml();\n        initialise (numInputChansNeeded, numOutputChansNeeded, saved.get(), true, preferredDeviceName);\n    }\n\n    sendChangeMessage();\n}\n\nvoid AudioDeviceManager::midiDeviceListChanged()\n"
+    "        updateCurrentSetup();\n    }\n#if ! YUP_MOBILE\n    else if (! openingAgain && (lastExplicitSettings == nullptr || ! lastExplicitSettings->hasAttribute (\"audioDeviceOff\")))\n    {\n        // SSO25_SOUND_DEVICE: nothing is open, and not because the user wants no sound: the device came back, or the\n        // first one was plugged in. (Each type tells of its own list only, the others may still have their old one.)\n        const ScopedValueSetter<bool> once (openingAgain, true);\n\n        for (auto* type : availableDeviceTypes)\n            type->scanForDevices();\n\n        const auto saved = createStateXml();\n        initialise (numInputChansNeeded, numOutputChansNeeded, saved.get(), true, preferredDeviceName);\n    }\n#endif\n\n    sendChangeMessage();\n}\n\nvoid AudioDeviceManager::midiDeviceListChanged()\n"
     "    error = setAudioDeviceSetup (setup, true);\n\n    if (error.isNotEmpty() && selectDefaultDeviceOnFailure)\n"
     "    // SSO25_SOUND_DEVICE: a setup saved while there was no device is not a choice of no sound\n    const auto noneSaved = setup.inputDeviceName.isEmpty() && setup.outputDeviceName.isEmpty();\n\n    if (! noneSaved || xml.hasAttribute (\"audioDeviceOff\"))\n        error = setAudioDeviceSetup (setup, true);\n\n    if ((error.isNotEmpty() || (noneSaved && ! xml.hasAttribute (\"audioDeviceOff\"))) && selectDefaultDeviceOnFailure)\n"
     "        deleteCurrentDevice();\n\n        if (treatAsChosenDevice)\n            updateXml();\n\n        return {};\n"
@@ -62,7 +62,8 @@ sso25_patch ("${sso25_yup_src}/modules/yup_audio_devices/native/yup_WASAPI_windo
     "            if (! inputDeviceActive && ! outputDeviceActive)\n                continue;\n"
     "            if (! inputDeviceActive && ! outputDeviceActive)\n            {\n                Thread::sleep (1); // a stopped device is no reason to keep a processor core busy\n                continue;\n            }\n")
 
-# (Not in a browser nor on a phone: the system stops the sound there whenever it likes, and gives it back.)
+# (Not in a browser nor on a phone: the system stops the sound there whenever it likes, and gives it back. An iPhone also
+# tells of a new list of devices from inside the opening of its only one, so opening it again from there never ended.)
 sso25_patch ("${sso25_standalone}" "SSO25_SOUND_WATCH"
     "        deviceManager.addAudioCallback (&player);\n"
     "        deviceManager.addAudioCallback (&player);\n#if ! (YUP_WASM || YUP_MOBILE)\n        soundWatch = std::make_unique<SoundWatch> (*this); // SSO25_SOUND_WATCH\n#endif\n"
