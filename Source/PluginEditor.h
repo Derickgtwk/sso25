@@ -190,6 +190,7 @@ public:
     float textScale = 1.0f;                       // Lever: lettering size (the Symphonizer plate's are larger)
     float capScale = 1.0f;                        // Mini: the cap's and the slot's size
     yup::Color capColour { 0xfff2efe7 };          // Mini: white, or its rockers' colour
+    bool scaleNumbers = false;                    // Mini: 0, 5 and 10 at the scale's left
     bool titleBeside = false;                     // Lever: the name printed at its left, not above it
     bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last
@@ -464,7 +465,7 @@ private:
     Fader harpSpeedFader, chorusSpeedFader;
     // the Wow Wow's own faders, after its rockers (back on 2026-12-24)
     Fader wowAttackFader, wowDecayFader, wowVolumeFader;
-    Painter tabShadows;
+    Painter tabShadows, plateNames;
     // the String Symphonizer, the plate's left window (after the Lowrey "Brass and String
     // Symphonizer"), with the Freeman's own controls (2026-12-22): Cancel (the organ on the strings'
     // manual), Low, High, Ensemble, Touch Vibrato, Cancel Preset; the keyboard switch on the title line
@@ -489,8 +490,9 @@ private:
     Piston synthWaveLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Piston synthEnsLamp { "", Piston::Black };
     yup::Rectangle<float> synthBand;
-    static constexpr int kNumSynthGroups = 8;
-    yup::Rectangle<float> synthGroup[kNumSynthGroups];   // three above, five below
+    static constexpr int kNumSynthModules = 8;
+    yup::Rectangle<float> synthModule[kNumSynthModules];   // three above, five below
+    float synthNameY = 0.0f;                               // the upper row's line of names
     int stringFace = -1;                        // the strings' face laid out: 0 Freeman, 1 Symphonic Strings
     ModelSwitch stringsSwitch;                  // the strings' own model (owner, 2026-12-22)
     bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman
@@ -510,6 +512,7 @@ private:
     // the display's KEYBOARD SPLIT page (owner, 2026-12-19), opened and closed by the SPLIT piston
     bool splitPage = false;
     int lcdPageRow (yup::Point<float> at) const;
+    void paintPlateNames (yup::Graphics&);
     void paintBrassPlate (yup::Graphics&);   // the display row under a point of the display (0 = title bar)
 
     void splitPageClick (yup::Point<float> at);
