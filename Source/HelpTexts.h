@@ -224,6 +224,15 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamChoirIds[2], "Solo Voice",  "One singer, on the highest key you hold on the Swell. From the Lowrey D575." },
     { kParamChoirVolume, "Choir Volume", "How loud the choir and the solo voice are." },
 
+    // ---------------------------------------------------------------- Wow Wow
+    { "wow_on", "Wow Wow: Mute / On / Full",
+      "A voice of the Swell with a filter that opens and closes once per phrase: play all the notes of a chord and let go to hear it again. "
+      "Full opens it further. The WOW levers, shown with SYMPH, set its speed and volume. From the Lowrey GAK25H." },
+    { kParamWowHigh,   "Wow Wow Range: Low / High", "How high the Wow Wow's filter sweeps: Low is round, High brighter and thinner." },
+    { kParamWowAttack, "Wow Wow Attack", "How slowly the Wow Wow's filter opens after the first key." },
+    { kParamWowDecay,  "Wow Wow Decay",  "How slowly the Wow Wow's filter closes again." },
+    { kParamBrassVolume, "Wow Wow Volume", "How loud the Wow Wow is against the other tabs." },
+
     // ---------------------------------------------------------------- synthesizer
     { "ui_wave_square", "Square wave", "Hollow and full. It comes from the organ's own tone generator, as on the GAK25H." },
     { "ui_wave_saw",    "Saw wave",    "Bright, for brass and strings. It comes from the organ's own tone generator, as on the H25-4 and D575." },
@@ -243,7 +252,12 @@ inline constexpr HelpText kHelpTexts[] = {
     { "synth_pwm", "Pulse Width Modulation", "Keeps the pulse width moving slowly, which thickens the sound. Only for the Pulse wave." },
     { "synth_cutoff", "Filter Cutoff",    "Where the filter cuts: darker at the bottom, brighter at the top (with the filter on Low)." },
     { "synth_res",    "Filter Resonance", "Stresses the tones around CUTOFF: the higher, the more it whistles." },
-    { "synth_env",    "Filter Envelope Amount", "How far each key opens the filter. High up, it makes the Wow Wow: A, D, S and R beside it shape the wow." },
+    { "synth_env",    "Filter Envelope Amount", "How far each key opens the filter. High up, every note says wow: A, D, S and R beside it shape it." },
+    { "synth_mix_filter", "Filter level", "How much of the synthesizer's own filter is in the sum. At the bottom only the brass filters beside it sound." },
+    { "synth_mix_flugel", "Flugel level", "Adds the Lowrey GAK25H's Flugel Horn filter: mellow. Add faders to sum the sounds. Flugel with Cornet makes the Tuba." },
+    { "synth_mix_cornet", "Cornet level", "Adds the Lowrey GAK25H's Cornet filter: clear. Cornet with Post makes the Trumpet." },
+    { "synth_mix_krumet", "Krumet level", "Adds the Lowrey GAK25H's Krumet Horn: the bare tone, reedy. With the Flugel it makes the Saxophone." },
+    { "synth_mix_post",   "Post level",   "Adds the Lowrey GAK25H's Post Horn filter: bright and thin." },
     { "synth_kbd",    "Keyboard Tracking", "Makes the higher keys brighter, so the sound does not get dull going up." },
     { "synth_fa", "Filter Attack",  "How long the filter takes to open after you press a key." },
     { "synth_fd", "Filter Decay",   "How long it takes to close again, down to the S level." },
@@ -299,10 +313,11 @@ static_assert (allHaveHelp (kEffectTabs), "every Special Effects tab needs a hel
 static_assert (allHaveHelp (kGreatTabs, 1), "every Great tab needs a help text (the first one is not on the panel)");
 static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text");
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
-static_assert (haveHelp (kNazardTab, kKinuraTab, kMarimbaRepeatTab, kPercussionTab, kPlainRepeatTab, kAccompTab, kGlideDepthTab,
+static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
+static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kMarimbaRepeatTab, kPercussionTab, kPlainRepeatTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");
 static_assert (combosHaveHelp (kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedSust, kComboPedLevel, kComboStereoSwell,
-                               kComboStereoGreat, kComboStereoTibia, kComboStereoReed), "every three-position rocker needs a help text");
+                               kComboStereoGreat, kComboStereoTibia, kComboStereoReed, kComboWow), "every three-position rocker needs a help text");
 } // namespace lowrey

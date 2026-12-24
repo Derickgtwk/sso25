@@ -2057,6 +2057,14 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             f.title = [&d] { return yup::String (d.label); };
             wireFader (f, d.id, [&d] { return d.id; });
         }
+        for (int i = 0; i < kNumSynthMixFaders; ++i)
+        {
+            auto& f = synthMixFaders[i];
+            const auto& d = kSynthMixFaders[i];
+            f.kind = Fader::Mini;
+            f.title = [&d] { return yup::String (d.label); };
+            wireFader (f, d.id, [&d] { return d.id; });
+        }
         // the wave and the Ensemble send on lit buttons, as the Symphonizers' own (owner, 2026-12-22)
         {
             static const yup::Color waveCol[3] = { yup::Color (0xfff1efe6), yup::Color (0xff1fa08a), yup::Color (0xff9a1c2c) };
@@ -2103,6 +2111,12 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     lever (harpSpeedFader, "GOLDEN HARP SPEED", "SLOW", "FAST");
     setupFader (harpSpeedFader, kParamHarpSpeed);
     lever (chorusSpeedFader, "CHORUS SPEED", "SLOW", "FAST");
+    lever (wowAttackFader, "WOW ATTACK", "FAST", "SLOW");
+    lever (wowDecayFader, "WOW DECAY", "FAST", "SLOW");
+    lever (wowVolumeFader, "WOW VOLUME", "LOW", "HIGH");
+    setupFader (wowAttackFader, kParamWowAttack);
+    setupFader (wowDecayFader, kParamWowDecay);
+    setupFader (wowVolumeFader, kParamBrassVolume);
     // the String Symphonizer row's levers (the Freeman's own controls)
     lever (strBassFader, "BASS", "MIN", "MAX");
     lever (strTrebleFader, "TREBLE", "MIN", "MAX");
@@ -3124,6 +3138,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     controls.groups = { group ("LESLIE", kLeslieTabs, 0, kNumLeslieTabs, true, false, false),
                         comboGroup ("STEREO", { addCombo (kComboStereoSwell), addCombo (kComboStereoGreat),
                                                                 addCombo (kComboStereoTibia), addCombo (kComboStereoReed) }),
+                        // the GAK25H's Wow Wow, a voice of the Swell (back on 2026-12-24)
+                        comboGroup ("WOW WOW", { addCombo (kComboWow), add (kWowRangeTab, true, false, false) }),
                         comboGroup ("SWELL TO GREAT - TREM - CANCEL", { addCombo (kComboS2g), add (kRockerTabs[9], true, false, false),
                                                                          add (kRockerTabs[10], true, false, false) }),
                         group ("VOLUME - TONE", kRockerTabs, 11, kFirstPedalRocker, true, false, false),
@@ -3247,7 +3263,7 @@ void LowreyAudioProcessorEditor::layout()
         const float lampsW = 6.0f * 34.0f + 5.0f * 12.0f;
         const float leverW = (brassPlate.getWidth() - 40.0f - 2.0f * gap - 18.0f - lampsW - 18.0f - 12.0f - 3.0f * 10.0f) / 7.0f;
         // the plate's lettering larger than the top strip's (owner, 2026-12-21: easier to read)
-        for (auto* f : { &harpSpeedFader, &chorusSpeedFader, &choirVolumeFader, &strBassFader, &strTrebleFader, &strSustainFader,
+        for (auto* f : { &harpSpeedFader, &chorusSpeedFader, &wowAttackFader, &wowDecayFader, &wowVolumeFader, &choirVolumeFader, &strBassFader, &strTrebleFader, &strSustainFader,
                          &strVolumeFader, &strAnimFader, &strBalanceFader, &strReverbFader })
             f->textScale = 1.15f;
         R leftCol[3];
@@ -3292,23 +3308,36 @@ void LowreyAudioProcessorEditor::layout()
         choirGlow.setBounds (R (choirLamps[0].getX() - 14.0f, choirBand.getY(), choirLamps[2].getRight() - choirLamps[0].getX() + 28.0f, choirBand.getHeight()));
         harpSpeedFader.setBounds (rightCol[2]);
         chorusSpeedFader.setBounds (rightCol[3]);
+        {
+            // the Wow Wow's three, from the last button's place on
+            const float wx = lamp[5].getX() + 6.0f, ww = (rightCol[1].getRight() - wx - 2.0f * 10.0f) / 3.0f;
+            float vx = wx;
+            for (auto* f : { &wowAttackFader, &wowDecayFader, &wowVolumeFader }) { f->setBounds ({ vx, ly, ww, 34.0f }); vx += ww + 10.0f; }
+        }
 
-        // the synthesizer's strip at the plate's foot: seven groups of faders, three columns of small switches
+        // the synthesizer's strip at the plate's foot: eight groups of faders, three columns of small switches
         {
             // owner (2026-12-22): on the organ's own dark metal, as a continuation of the panel, no frame of its own
             const float top = brassPlate.getY() + plateH;
             synthBand = R (brassPlate.getX(), top + 2.0f, brassPlate.getWidth(), kSynthRowH - 2.0f);
             const float pad = 14.0f, G = 16.0f, sw = 57.0f;
-            static constexpr int groupFaders[7] = { 5, 4, 4, 4, 3, 2, 2 };   // the last is the Ensemble's lamp, not a fader
-            static constexpr bool groupSwitch[7] = { true, true, false, false, false, false, true };
+            static constexpr int mixer = 3;   // the group of the mixer, whose faders are an array of their own
+            static constexpr int groupFaders[8] = { 5, 4, 4, kNumSynthMixFaders, 4, 3, 2, 2 };   // the last is the Ensemble's lamp, not a fader
+            static constexpr bool groupSwitch[8] = { true, true, false, false, false, false, false, true };
             const float lampsW = 3.0f * 30.0f;
-            const float fw = std::floor ((synthBand.getWidth() - 2.0f * pad - 3.0f * sw - lampsW - 6.0f * G - 96.0f) / (float) kNumSynthFaders);
+            // the envelopes' one-letter names leave room for the mixer's long ones
+            static constexpr float groupWider[8] = { 0.0f, 0.0f, -3.0f, 4.8f, -3.0f, 0.0f, 0.0f, 0.0f };
+            const float fw0 = std::floor ((synthBand.getWidth() - 2.0f * pad - 3.0f * sw - lampsW - 7.0f * G)
+                                         / (float) (kNumSynthFaders + kNumSynthMixFaders));
             const float fy = synthBand.getY() + 12.0f, fh = synthBand.getBottom() - fy;
             x = synthBand.getX() + pad;
             int fi = 0;
-            for (int gi = 0; gi < 7; ++gi)
+            for (int gi = 0; gi < 8; ++gi)
             {
                 synthGroupX[gi] = x;
+                const float fw = fw0 + groupWider[gi];
+                if (gi == mixer) for (auto& f : synthMixFaders) { f.setBounds ({ x, fy, fw, fh }); x += fw; }
+                else
                 for (int k = 0; k < groupFaders[gi]; ++k, ++fi)
                 {
                     if (fi == kNumSynthFaders - 1)
@@ -3342,7 +3371,7 @@ void LowreyAudioProcessorEditor::layout()
                 }
                 x += G;
             }
-            synthGroupX[7] = x - G;
+            synthGroupX[8] = x - G;
         }
         applyPlateFace();
         if (! plateShown) hidePlate();
@@ -3466,10 +3495,11 @@ void LowreyAudioProcessorEditor::hidePlate()
     for (auto& b : strLamps) b.setVisible (false);
     for (auto& b : choirLamps) b.setVisible (false);
     for (auto* c : std::initializer_list<yup::Component*> { &strGlow, &harpSpeedFader, &chorusSpeedFader, &strSustainFader, &strVolumeFader,
-                                                            &strBalanceFader, &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader,
+                                                            &wowAttackFader, &wowDecayFader, &wowVolumeFader, &strBalanceFader, &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader,
                                                             &keyboardSwitch, &stringsSwitch, &choirVolumeFader, &choirGlow, &choirVowels })
         c->setVisible (false);
     for (auto& f : synthFaders) f.setVisible (false);
+    for (auto& f : synthMixFaders) f.setVisible (false);
     for (auto& b : synthWaveLamps) b.setVisible (false);
     synthEnsLamp.setVisible (false);
     for (auto* c : { &synthFilterSw, &synthModeSw, &synthManualSw, &synthCancelSw }) c->setVisible (false);
@@ -3491,6 +3521,7 @@ void LowreyAudioProcessorEditor::applyPlateFace()
     const bool ss = symStrings();
     stringFace = ss ? 1 : 0;
     for (auto& f : synthFaders) f.setVisible (true);
+    for (auto& f : synthMixFaders) f.setVisible (true);
     synthFaders[kNumSynthFaders - 1].setVisible (false);   // the Ensemble send is its lamp
     for (auto& b : synthWaveLamps) b.setVisible (true);
     synthEnsLamp.setVisible (true);
@@ -3499,7 +3530,7 @@ void LowreyAudioProcessorEditor::applyPlateFace()
     for (auto& b : strLamps) b.setVisible (true);
     for (auto& b : choirLamps) b.setVisible (true);
     for (auto* c : std::initializer_list<yup::Component*> { &choirVolumeFader, &choirGlow, &choirVowels, &strGlow, &stringsSwitch, &harpSpeedFader,
-                                                            &chorusSpeedFader, &strSustainFader, &strVolumeFader, &strBalanceFader })
+                                                            &wowAttackFader, &wowDecayFader, &wowVolumeFader, &chorusSpeedFader, &strSustainFader, &strVolumeFader, &strBalanceFader })
         c->setVisible (true);
     for (auto* f : std::initializer_list<yup::Component*> { &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader, &keyboardSwitch })
         f->setVisible (! ss);
@@ -3628,11 +3659,11 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
     if (! synthBand.isEmpty())
     {
         const auto w = synthBand;
-        static const char* gn[7] = { "OSCILLATOR", "FILTER", "FILTER ENVELOPE  (WOW)", "VOLUME ENVELOPE", "TREMOLO  /  REPEAT", "VIBRATO", "OUTPUT" };
+        static const char* gn[8] = { "OSCILLATOR", "FILTER", "FILTER ENVELOPE", "BRASS MIXER", "VOLUME ENVELOPE", "TREMOLO  /  REPEAT", "VIBRATO", "OUTPUT" };
         const yup::Color inkS = sc::silk;
-        for (int i = 0; i < 7; ++i)
+        for (int i = 0; i < 8; ++i)
         {
-            const float x0 = synthGroupX[i], x1 = i < 6 ? synthGroupX[i + 1] - 16.0f : synthGroupX[7];
+            const float x0 = synthGroupX[i], x1 = i < 7 ? synthGroupX[i + 1] - 16.0f : synthGroupX[8];
             const auto f = skin::sans (7.2f);
             const float tw = skin::textWidth (gn[i], f, 0.14f) + 8.0f, mid = (x0 + x1) * 0.5f, ty = w.getY() + 7.5f;
             g.setFillColor (inkS);
@@ -3658,14 +3689,6 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
             }
             const auto eb = synthEnsLamp.getBounds();
             skin::text (g, "ENS.", f, R (eb.getCenterX() - 18.0f, eb.getBottom() + 2.0f, 36.0f, 8.0f), yup::Justification::center, 0.06f, 1.0f);
-        }
-        // the strip's name at its right end
-        g.setFillColor (inkS);
-        const R t (synthGroupX[7] + 8.0f, w.getY() + 4.0f, w.getRight() - synthGroupX[7] - 14.0f, w.getHeight() - 8.0f);
-        if (t.getWidth() > 30.0f)
-        {
-            skin::text (g, "SYNTHESIZER", skin::serif (12.0f), t.withHeight (t.getHeight() * 0.55f), yup::Justification::centerBottom, 0.3f, 1.0f);
-            skin::text (g, "SYMPHONIZER", skin::sans (6.6f), t.withTrimmedTop (t.getHeight() * 0.6f), yup::Justification::centerTop, 0.2f, 0.8f);
         }
     }
 
@@ -3702,9 +3725,9 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
             skin::text (g, cn[i][1], skin::sans (7.0f), l1.translated (0.0f, 6.6f), yup::Justification::center, 0.1f, 1.0f);
         }
         g.setFillColor (yup::Color (0xffe9e4d6));
-        const R t (choirLamps[2].getRight() + 30.0f, choirBand.getY(), harpSpeedFader.getX() - 20.0f - choirLamps[2].getRight() - 30.0f, choirBand.getHeight());
+        const R t (choirLamps[2].getRight() + 10.0f, choirBand.getY(), wowAttackFader.getX() - 10.0f - choirLamps[2].getRight() - 10.0f, choirBand.getHeight());
         skin::text (g, "CHOIR", skin::serif (15.0f), t.withHeight (t.getHeight() * 0.62f), yup::Justification::centerBottom, 0.35f, 1.0f);
-        skin::text (g, "SIX VOWELS, A NEW ONE ON EACH KEY  -  AFTER THE LOWREY D575 COTILLION", skin::sans (7.0f),
+        skin::text (g, "SIX VOWELS", skin::sans (7.0f),
                     t.withTrimmedTop (t.getHeight() * 0.66f), yup::Justification::centerTop, 0.15f, 0.8f);
     }
     if (symStrings())

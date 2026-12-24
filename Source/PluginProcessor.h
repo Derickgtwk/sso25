@@ -279,7 +279,8 @@ private:
                             *strManual {}, *strReverb {}, *stringsModel {}, *h25Strings[5] {},
                             *synthF[lowrey::kNumSynthFaders] {}, *synthWave {}, *synthFilter {}, *synthMode {},
                             *synthManual {}, *synthCancel {}, *ensembleManual {}, *ensTibia {}, *ensReed {},
-                            *percussion {}, *plainRepeat {}, *accompLevel {};
+                            *percussion {}, *plainRepeat {}, *accompLevel {}, *synthMix[lowrey::kNumSynthMixFaders] {},
+                            *wowOn {}, *wowFull {}, *wowHigh {}, *wowAttack {}, *wowDecay {}, *wowVolume {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }

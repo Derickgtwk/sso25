@@ -30,6 +30,8 @@ namespace lowrey
 //   filter    - a state-variable filter, low / band / high pass (the GAK voicing nets are low-pass, peak and
 //               high-pass shapes), with resonance (the D575 VCF) and key tracking
 //   filter env- attack, decay, sustain, release: the Wow Wow (GAK) and the D575 VCF envelope are this
+//   mixer     - (owner, 2026-12-24: the Brass Symphonizer's sum of sounds, lost with its buttons) the GAK's four
+//               brass voicing networks side by side with the filter above, each with a level: see BrassNetworks
 //   amp env   - attack, decay, sustain, release: the GAK keyer (attack, hold, release) and the H25/D575
 //               percussion (sustain 0, short decay)
 //   modulation- tremolo (the GAK and H25 brass tremolo: amplitude), and a delayed vibrato (the D575 Solo's
@@ -50,6 +52,70 @@ namespace lowrey
 // volume envelope, the D575 VCF and its envelope are the filter, Orchestral to Lower is the manual switch.
 // Its output goes where the brass went (before the expression shoe), with a share to the Ensemble.
 // Volume at zero and no voice sounding: it does not run, so the organ is bit-identical without it.
+
+// The voicing networks of the GAK25H's Brass Symphonizer (service manual Schematic 11, p. 27). One keyer per key
+// feeds one collector, and from there the sound goes through four networks at once into one output bus (Q156);
+// each preset button only opens its network's way, so two buttons add two sounds: Tuba = Flugel Horn + Cornet,
+// Trumpet = Cornet + Post Horn, Saxophone = Flugel Horn + Krumet Horn. Its Wow Wow is a fifth, swept way beside
+// them, with keyers of its own: WowWow.h. Worked out by nodal analysis (coil resistance not printed: 100 ohm per
+// henry, ESTIMATE):
+//   Flugel Horn: 3 H to .027 then 5.6K, and .47 + 1 H to .1 then 5.6K, both into .033, then 4.7K: a peak near
+//                530 Hz, about 10 dB over the bass, steep above
+//   Cornet:      .022 + 2 H to .0047, then 27K: from 237 Hz, a broad peak near 1.6 kHz
+//   Krumet Horn: 15K: flat
+//   Post Horn:   10K to .0068, then 22K: one pole at 3.4 kHz
+// kTrim: each alone about as loud as the upper Trumpet 8' at Volume 0.7 (the factory's tailoring is not printed).
+class BrassNetworks
+{
+public:
+    enum { Flugel = 0, Cornet, Krumet, Post, kNum };
+
+    void prepare (double sr) noexcept
+    {
+        auto mag2 = [] (double re, double im) { return re * re + im * im; };
+        // poles -20284.6, -423.3 +- 3352.2j, -2260.1 +- 2495.2j, -218.1; zeros -1935.3 +- 2862.5j, -175.8
+        flugel[0].setAnalog (1.0, 2.0 * 1935.258, mag2 (1935.258, 2862.542), 1.0, 2.0 * 423.256, mag2 (423.256, 3352.218), sr);
+        flugel[1].setAnalog (0.0, 1.0, 175.814, 1.0, 2.0 * 2260.137, mag2 (2260.137, 2495.157), sr);
+        flugel[2].setAnalog (0.0, 0.0, 1.0, 0.0, 1.0, 20284.55, sr);
+        flugel[3].setAnalog (0.0, 0.0, 1.0, 0.0, 1.0, 218.098, sr);
+        // zero at 0; poles -3245.3 +- 10473.7j, -1489.6
+        cornet[0].setAnalog (0.0, 1.0, 0.0, 0.0, 1.0, 1489.614, sr);
+        cornet[1].setAnalog (0.0, 0.0, 1.0, 1.0, 2.0 * 3245.303, mag2 (3245.303, 10473.671), sr);
+        // 18048 / (s + 21390)
+        post.setAnalog (0.0, 0.0, 1.0, 0.0, 1.0, 21390.374331550804, sr);
+        reset();
+    }
+    void reset() noexcept
+    {
+        for (auto& f : flugel) f.reset();
+        for (auto& f : cornet) f.reset();
+        post.reset();
+    }
+    // the collector's sound x through the networks whose levels are up, summed
+    double process (double x, const double* level) noexcept
+    {
+        double y = kTrim[Krumet] * level[Krumet] * x;
+        if (level[Flugel] > 0.0)
+        {
+            double f = x * 694636332934.2053;
+            for (auto& s : flugel) f = s.process (f);
+            y += kTrim[Flugel] * level[Flugel] * f;
+        }
+        if (level[Cornet] > 0.0)
+        {
+            double f = x * 106382978.72340426;
+            for (auto& s : cornet) f = s.process (f);
+            y += kTrim[Cornet] * level[Cornet] * f;
+        }
+        if (level[Post] > 0.0) y += kTrim[Post] * level[Post] * post.process (x * 18048.128342245986);
+        return y;
+    }
+
+private:
+    static constexpr double kTrim[kNum] { 0.327, 0.682, 0.548, 0.729 };
+    Biquad flugel[4], cornet[2], post;
+};
+
 class SynthSymphonizer
 {
 public:
@@ -69,6 +135,7 @@ public:
         float aA = 0.05f, aD = 0.4f, aS = 0.8f, aR = 0.3f;
         float tremSpeed = 0.5f, tremDepth = 0.0f, vibDelay = 0.4f, vibDepth = 0.0f;
         float volume = 0.0f, ensemble = 0.0f;
+        float mixFilter = 1.0f, mixBrass[BrassNetworks::kNum] {};   // the mixer: the filter above, and the GAK's networks
         float repeat = 0.0f;              // 0 off, else the repeat speed
         bool solo = false;
         int manual = 1;                   // 0 lower, 1 upper, 2 pedals
@@ -80,13 +147,16 @@ public:
         sr = sampleRate;
         cSmooth = 1.0 - std::exp (-1.0 / (0.010 * sr));
         rSnub = 1.0 - std::exp (-1.0 / (kSnub * sr));
-        reset();
+        brass.prepare (sr);
         set (p);
+        reset();
     }
     void reset() noexcept
     {
         for (auto& v : voice) v = Voice {};
         std::memset (wasHeld, 0, sizeof (wasHeld));
+        brass.reset();
+        for (int i = 0; i < kMix; ++i) mix[i] = mixTarget[i];
         trPh = vibPh = pwmPh = repPh = 0.0; vol = 0.0; ens = 0.0; counter = 0; live = false; soloKey = -1;
     }
 
@@ -96,6 +166,11 @@ public:
         volTarget = (double) std::clamp (p.volume, 0.0f, 1.0f);
         volTarget = volTarget * volTarget;               // an audio taper
         ensTarget = (double) std::clamp (p.ensemble, 0.0f, 1.0f);
+        for (int i = 0; i < kMix; ++i)
+        {
+            const double x = (double) std::clamp (i == 0 ? p.mixFilter : p.mixBrass[i - 1], 0.0f, 1.0f);
+            mixTarget[i] = x * x;                        // an audio taper, as the Volume
+        }
         rA = rate (p.aA, 0.001, 3.0); rD = rate (p.aD, 0.005, 5.0); rR = rate (p.aR, 0.005, 5.0);
         fA = rate (p.fA, 0.001, 3.0); fD = rate (p.fD, 0.005, 5.0); fR = rate (p.fR, 0.005, 5.0);
     }
@@ -124,6 +199,13 @@ public:
         main = toEnsemble = 0.0f;
         vol += (volTarget - vol) * cSmooth;
         ens += (ensTarget - ens) * cSmooth;
+        for (int i = 0; i < kMix; ++i)
+            if (mix[i] != mixTarget[i])
+            {
+                mix[i] += (mixTarget[i] - mix[i]) * cSmooth;
+                if (std::fabs (mix[i] - mixTarget[i]) < 1.0e-6) mix[i] = mixTarget[i];
+            }
+        const bool networks = mix[1] > 0.0 || mix[2] > 0.0 || mix[3] > 0.0 || mix[4] > 0.0;
         if (p.manual == 2) mono (pedal < kNumKeys ? pedal : kNumKeys - 1);
         else keys (p.manual == 1 ? upperHeld : lowerHeld);
         // Repeat: the held notes struck again at each tick (3 .. 16 Hz)
@@ -149,7 +231,7 @@ public:
         const double pwmSin = std::sin (2.0 * kPi * pwmPh);
 
         const bool update = (counter++ & 15) == 0;
-        double sum = 0.0;
+        double sum = 0.0, collector = 0.0;
         bool any = false;
         for (auto& v : voice)
         {
@@ -199,9 +281,14 @@ public:
             }
             const double y = svf (v, x);
             sum += y * v.aEnv;
+            collector += x * v.aEnv;
         }
         live = any;
-        if (! any && volTarget == 0.0) { vol = 0.0; return; }
+        if (! any && volTarget == 0.0) { vol = 0.0; brass.reset(); return; }
+        sum *= mix[0];
+        if (networks) sum += brass.process (collector, mix + 1);
+        else if (networksRan) brass.reset();
+        networksRan = networks;
         const double out = sum * trem * vol * kLevel;
         main = (float) (out * (1.0 - 0.5 * ens));
         toEnsemble = (float) (out * ens);
@@ -370,6 +457,10 @@ private:
     Params p;
     double sr = 48000.0, cSmooth = 0.001, vol = 0.0, volTarget = 0.0, ens = 0.0, ensTarget = 0.0;
     double trPh = 0.0, vibPh = 0.0, pwmPh = 0.0, repPh = 0.0, rA = 0.01, rD = 0.001, rR = 0.001, fA = 0.01, fD = 0.001, fR = 0.001, rSnub = 0.01;
+    static constexpr int kMix = 1 + BrassNetworks::kNum;
+    double mix[kMix] { 1.0 }, mixTarget[kMix] { 1.0 };   // the filter, then the networks
+    BrassNetworks brass;
+    bool networksRan = false;
     Voice voice[kVoices];
     bool wasHeld[kNumKeys] {}, live = false;
     int soloKey = -1;

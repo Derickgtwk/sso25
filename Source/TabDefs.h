@@ -127,7 +127,9 @@ inline constexpr const char* kParamBrassSpeed  = "brass_trem_speed";
 inline constexpr const char* kParamBrassDepth  = "brass_trem_depth";
 inline constexpr const char* kParamBrassVolume = "brass_volume";
 // Wow Wow (owner, 2026-12-19), same GAK board: tabs Mute / Full (one three-position rocker Mute / On /
-// Full here) and Range Low / High in the Controls, Attack and Decay levers on the brass plate.
+// Full here) and Range Low / High in the Controls, Attack, Decay and Volume levers on the plate. Away from
+// 2026-12-22 to 24, when the synthesizer took the Brass Symphonizer's place; back as a voice of its own. Its
+// volume is the brass's old one, which the GAK's Wow Wow shared.
 inline constexpr const char* kParamWowOn     = "wow_on";
 inline constexpr const char* kParamWowFull   = "wow_full";
 inline constexpr const char* kParamWowHigh   = "wow_high";
@@ -319,6 +321,17 @@ inline constexpr SynthFaderDef kSynthFaders[] = {
     { "synth_ensemble", "Synth Ensemble", "ENS.", 0.0f },
 };
 inline constexpr int kNumSynthFaders = (int) (sizeof (kSynthFaders) / sizeof (kSynthFaders[0]));
+// The strip's mixer (owner, 2026-12-24: the Brass Symphonizer's sum of sounds): the synthesizer's own filter and
+// the GAK25H's four brass networks side by side after it, each with its level. In BrassNetworks' order; the
+// defaults leave the synthesizer as it was. Appended after every other parameter.
+inline constexpr SynthFaderDef kSynthMixFaders[] = {
+    { "synth_mix_filter", "Synth Mixer Filter", "FILTER", 1.0f },
+    { "synth_mix_flugel", "Synth Mixer Flugel", "FLUGEL", 0.0f },
+    { "synth_mix_cornet", "Synth Mixer Cornet", "CORNET", 0.0f },
+    { "synth_mix_krumet", "Synth Mixer Krumet", "KRUMET", 0.0f },
+    { "synth_mix_post",   "Synth Mixer Post",   "POST",   0.0f },
+};
+inline constexpr int kNumSynthMixFaders = (int) (sizeof (kSynthMixFaders) / sizeof (kSynthMixFaders[0]));
 inline constexpr const char* kParamSynthWave = "synth_wave";
 inline constexpr const char* kParamSynthFilter = "synth_ftype";
 inline constexpr const char* kParamSynthMode = "synth_mode";

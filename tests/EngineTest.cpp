@@ -488,6 +488,67 @@ int main (int argc, char** argv)
             std::printf ("info: Synth Repeat, largest step between two samples: %.3g held, %.3g repeating\n", step (x0), step (x1));
             CHECK (step (x0) > 0.0f && step (x1) < 1.5f * step (x0), "Synth Repeat: the ticks do not click");
         }
+        // the mixer (owner, 2026-12-24): the GAK25H's four brass networks beside the synthesizer's own filter, one sum
+        {
+            auto mix = [&] (float own, float flugel, float cornet, float krumet, float post)
+            {
+                SynthSymphonizer::Params q = on; q.wave = SynthSymphonizer::Square; q.aA = 0.0f; q.aS = 1.0f;
+                q.mixFilter = own; q.mixBrass[0] = flugel; q.mixBrass[1] = cornet; q.mixBrass[2] = krumet; q.mixBrass[3] = post;
+                std::vector<float> x; play (q, false, -1, 0.5, 0.1, &x); return x;
+            };
+            auto differ = [&] (const std::vector<float>& a, const std::vector<float>& b, const std::vector<float>* c = nullptr)
+            { std::vector<float> d (a.size()); for (size_t i = 0; i < a.size(); ++i) d[i] = a[i] - b[i] - (c != nullptr ? (*c)[i] : 0.0f); return rms (d, (size_t) (SR * 0.1)); };
+            auto from = (size_t) (SR * 0.1);
+            const auto own = mix (1, 0, 0, 0, 0);
+            const std::vector<float> net[4] = { mix (0, 1, 0, 0, 0), mix (0, 0, 1, 0, 0), mix (0, 0, 0, 1, 0), mix (0, 0, 0, 0, 1) };
+            bool sound = true, apart = true;
+            for (int i = 0; i < 4; ++i)
+            {
+                sound = sound && rms (net[i], from) > 1e-3;
+                for (int j = 0; j < i; ++j) apart = apart && differ (net[i], net[j]) > 0.1 * rms (net[i], from);
+            }
+            CHECK (sound && apart, "Synth mixer: Flugel, Cornet, Krumet and Post each sound, each with its own tone");
+            const auto tuba = mix (0, 1, 1, 0, 0), layered = mix (1, 0, 1, 0, 0);
+            // the pre-amp after them bends the sum by a hair
+            CHECK (differ (tuba, net[0], &net[1]) < 0.02 * rms (tuba, from), "Synth mixer: Flugel with Cornet is their sum (the GAK's Tuba)");
+            CHECK (differ (layered, own, &net[1]) < 0.02 * rms (layered, from), "Synth mixer: a brass network adds to the synthesizer's own filter");
+            CHECK (rms (mix (0, 0, 0, 0, 0), from) < 1e-6, "Synth mixer: every fader at the bottom, silent");
+        }
+        // the Wow Wow (back on 2026-12-24): a voice of the Swell with a filter that opens once per phrase
+        {
+            struct Heard { std::vector<float> x; double early, late; };
+            auto wow = [&] (int mode, bool symph, bool legato, int upperKey = 24, bool lowerKey = false)
+            {
+                Engine e; e.prepare (SR); Settings s; s.wowMode = mode; s.wowAttack = 1.0f; s.wowDecay = 0.0f; s.symphOn = symph;
+                e.setSettings (s);
+                Heard h; h.x.resize ((size_t) (SR * 2.0));
+                if (upperKey >= 0) e.noteOn (Engine::kUpper, upperKey);
+                if (lowerKey) e.noteOn (Engine::kLower, 24);
+                const int one = (int) (SR * 1.0);
+                e.render (h.x.data(), one);
+                if (upperKey >= 0 && ! legato) { e.noteOff (Engine::kUpper, upperKey); std::vector<float> gap ((size_t) (SR * 0.6)); e.render (gap.data(), (int) gap.size()); }
+                if (upperKey >= 0) e.noteOn (Engine::kUpper, upperKey + 7);
+                if (upperKey >= 0 && legato) e.noteOff (Engine::kUpper, upperKey);
+                e.render (h.x.data() + one, one);
+                // how bright it is (its share above 1 kHz) just after the second note, and once it has been held
+                auto bright = [&] (double t0, double t1)
+                {
+                    const double c = std::exp (-2.0 * 3.14159265358979 * 1000.0 / SR);
+                    double hp = 0, prev = 0, eh = 0, ea = 0;
+                    for (size_t i = (size_t) (SR * t0); i < (size_t) (SR * t1); ++i)
+                    { hp = c * (hp + h.x[i] - prev); prev = h.x[i]; eh += hp * hp; ea += (double) h.x[i] * h.x[i]; }
+                    return std::sqrt (eh / std::max (ea, 1e-30));
+                };
+                h.early = bright (1.05, 1.08); h.late = bright (1.7, 1.95);
+                return h;
+            };
+            const auto mute = wow (0, true, false), w1 = wow (1, true, false), full = wow (2, true, false), held = wow (1, true, true), hidden = wow (1, false, false);
+            CHECK (rms (mute.x, 0) < 1e-6 && rms (w1.x, 0) > 1e-3 && rms (full.x, 0) > 1e-3 && w1.x != full.x, "Wow Wow: silent on Mute, On and Full sound, each its own way");
+            std::printf ("info: Wow Wow, brightness just after a new note against held: %.2f after a gap, %.2f legato\n", w1.early / w1.late, held.early / held.late);
+            CHECK (w1.early < 0.7 * w1.late && held.early > 0.8 * held.late, "Wow Wow: the filter opens at each phrase, not at each note of one");
+            CHECK (hidden.x == w1.x, "Wow Wow: it needs no Symphonizer switch");
+            CHECK (rms (wow (1, true, false, -1, true).x, 0) < 1e-6, "Wow Wow: the lower manual does not play it");
+        }
         // Pedals (the D575's Double Bass): the lowest pedal key plays it, the manuals do not; Cancel on the lower manual
         {
             auto pedalRun = [&] (int manual, bool pedalKey, bool upperKey)
@@ -1037,6 +1098,7 @@ int main (int argc, char** argv)
             { "Choir, upper",                Engine::kUpper, false, [] (Settings& s) { s.choirMask = 7; } },
             { "Choir, lower",                Engine::kLower, false, [] (Settings& s) { s.choirMask = 7; } },
             { "synthesizer + Ensemble send", Engine::kUpper, false, [] (Settings& s) { s.synth.volume = 0.7f; s.synth.ensemble = 0.6f; s.synth.manual = 1; } },
+            { "Wow Wow on Full",             Engine::kUpper, false, [] (Settings& s) { s.wowMode = 2; } },
             { "synthesizer on the Great",    Engine::kLower, false, [] (Settings& s) { s.synth.volume = 0.7f; s.synth.ensemble = 0.6f; s.synth.manual = 0; } },
         };
         for (const Case& c : cases)
@@ -1162,6 +1224,7 @@ int main (int argc, char** argv)
             { "Choir, upper", Engine::kUpper, [] (Settings& s) { s.choirMask = 7; } },
             { "Choir, lower", Engine::kLower, [] (Settings& s) { s.choirMask = 7; } },
             { "synthesizer + its Ensemble, upper", Engine::kUpper, [] (Settings& s) { s.synth.volume = 0.8f; s.synth.ensemble = 0.5f; s.synth.manual = 1; } },
+            { "Wow Wow on Full", Engine::kUpper, [] (Settings& s) { s.wowMode = 2; } },
             { "synthesizer + its Ensemble, lower", Engine::kLower, [] (Settings& s) { s.synth.volume = 0.8f; s.synth.ensemble = 0.5f; s.synth.manual = 0; } },
             { "synthesizer + its Ensemble, pedal", Engine::kPedal, [] (Settings& s) { s.synth.volume = 0.8f; s.synth.ensemble = 0.5f; s.synth.manual = 2; } },
         };

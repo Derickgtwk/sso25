@@ -2,6 +2,12 @@
 
 ## What's new since 0.8.5
 
+### New
+
+- **Brass sounds to add together, in the synthesizer.** The new BRASS MIXER faders bring back what the Lowrey GAK25H's Brass Symphonizer did with its buttons: FLUGEL, CORNET, KRUMET and POST add to each other and to the synthesizer's own filter, each at the level you want. FLUGEL with CORNET makes the Tuba, CORNET with POST the Trumpet, FLUGEL with KRUMET the Saxophone. With the four down, the synthesizer sounds as in 0.8.5.
+- **The Wow Wow is back**, on its green rockers (Mute / On / Full, Range Low / High): a voice of the Swell with the GAK25H's own filter, which opens once per phrase. Its attack, decay and volume levers are on the SYMPH plate.
+- Presets and projects made with the Brass Symphonizer or the Wow Wow up to 0.8.4.9 now open with those circuits again. In 0.8.5 they opened with the synthesizer's nearest settings.
+
 ### Fixes
 
 - **The synthesizer's Repeat no longer clicks.** At every strike the held notes dropped to a fifth of their level all at once, which made a crackle that ran along with the Repeat, loudest on dark, sustained sounds. They now fall in about 5 milliseconds, and the strikes keep their strength and their speed.
@@ -23,7 +29,7 @@ Each zip has one folder per format, a README.txt saying where to copy each one, 
 - Sustain, slow attack, vibrato and the Glide, the note that slides down and comes back.
 - AOC (Automatic Orchestra Control), which fills in the harmony under the melody from the left-hand chord.
 - Pedals with Bourdon and String Bass.
-- A Marimba Repeat, a Percussion, a true Nazard 2 2/3', a Kinura 8', a Multi-Channel Chorus and the Golden Harp, from a later Lowrey (the GAK25H).
+- A Marimba Repeat, a Percussion, a true Nazard 2 2/3', a Kinura 8', a Wow Wow, a Multi-Channel Chorus and the Golden Harp, from a later Lowrey (the GAK25H).
 - The Ensemble chorus and the Symphonic Strings of the H25-4, the strings of the Freeman String Symphonizer, the Choir of the D575 Cotillion, and a synthesizer built from the parts of the Lowrey Symphonizers.
 - A built-in Leslie (slow, stop, fast) with a choice of speakers, and a tube amplifier with Drive.
 - 108 factory presets, many from the registration books of the era, plus your own presets.

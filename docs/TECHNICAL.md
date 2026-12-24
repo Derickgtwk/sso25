@@ -140,8 +140,8 @@ open with the new one.
   -3 dB each; if it doesn't connect the second, the Great is added to the main one. In Internal and
   External only the main output plays: pedal and manuals go together through the amplifier and the
   Leslie. Rule (owner, 2026-12-23): in LINE everything a keyboard plays leaves by that keyboard's
-  output: the organ, its chorus and Ensemble, the strings, the Choir, and the synthesizer wherever it
-  is played. (Until then the Ensemble of both manuals, the lower Symphonic Strings and Choir and the
+  output: the organ, its chorus and Ensemble, the strings, the Choir, the Wow Wow, and the synthesizer
+  wherever it is played. (Until then the Ensemble of both manuals, the lower Symphonic Strings and Choir and the
   synthesizer all came out of the Swell's.) What the three outputs add up to is the same as one
   output with all of it. EngineTest plays each keyboard alone with each of them and checks the other outputs.
 - Pan (EXTERNAL). Rule (owner, 2026-12-24): Left, Centre and Right mean the same for every sound. The
@@ -258,6 +258,17 @@ It is the same sound, with one place to change and none to forget. Since Dec. 23
 - **The Leslie's ways out.** The five paths to the two microphones differ by fixed angles, so they are
   worked out from one sine and one cosine of the rotor, not ten cosines.
 - **One 2-pole filter** (`StateVariable` in `Filters.h`) for the ladder, the Choir and the synthesizer.
+- **The synthesizer's mixer** (`BrassNetworks` in `SynthSymphonizer.h`, Dec. 24, 2026). The GAK25H's Brass Symphonizer
+  had one keyer per key, all into one line, and four fixed networks side by side on it: Flugel, Cornet, Krumet and
+  Post. Its buttons only chose which of them were added (Tuba = Flugel + Cornet, Trumpet = Cornet + Post, Saxophone =
+  Flugel + Krumet). So a sum of sounds needs no second synthesizer: the voices are added once after their volume
+  envelopes and go through the four networks, each with a fader, beside the synthesizer's own filters. The networks
+  measure within 0.01 dB of the old Brass Symphonizer's. With their faders down the synthesizer is bit for bit
+  what it was. What layers cannot do here: they share one wave and one volume envelope.
+- **The Wow Wow** (`WowWow.h`) was the fifth of those networks, with a light-driven filter that opens once per
+  phrase. It left with the Brass Symphonizer on Dec. 22, 2026 and came back two days later as a voice of the Swell, with its
+  own keyers, rockers and levers, the same circuit as before (difference: -105 dB). On Range High a held low chord is almost
+  silent once the filter has opened, since the filter then stands at 6 to 7 kHz.
 
 What stays in copies, because the sum would not be the same:
 

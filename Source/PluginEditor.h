@@ -455,6 +455,8 @@ private:
     Piston symphButton  { "SYMPH", Piston::Black };
     // the Golden Harp's speed and the Multi-Channel Chorus's speed, on the Choir's row of the plate
     Fader harpSpeedFader, chorusSpeedFader;
+    // the Wow Wow's own levers, before them on the same row (back with its rockers, 2026-12-24)
+    Fader wowAttackFader, wowDecayFader, wowVolumeFader;
     Painter tabShadows;
     // String Symphonizer row of the plate (above the brass row, as on the Lowrey "Brass and String
     // Symphonizer"), with the Freeman's own controls (2026-12-22): Cancel (the organ on the strings'
@@ -474,12 +476,13 @@ private:
     int choirVowelShown = -1;
     // the Symphonizer synthesizer's strip (owner, 2026-12-22): its faders and four small switches
     Fader synthFaders[lowrey::kNumSynthFaders];
+    Fader synthMixFaders[lowrey::kNumSynthMixFaders];   // the mixer of its filter and the brass networks (2026-12-24)
     ModelSwitch synthFilterSw, synthModeSw, synthManualSw, synthCancelSw;
     // lit buttons on the strip (owner, 2026-12-22): the wave (Square, Saw, Pulse) and the Ensemble send
     Piston synthWaveLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Piston synthEnsLamp { "", Piston::Black };
     yup::Rectangle<float> synthBand;
-    float synthGroupX[8] {};   // where each of the seven groups starts, and the strip's end
+    float synthGroupX[9] {};   // where each of the eight groups starts, and the strip's end
     int stringFace = -1;                        // the strings' face laid out: 0 Freeman, 1 Symphonic Strings
     ModelSwitch stringsSwitch;                  // the strings' own model (owner, 2026-12-22)
     bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman
