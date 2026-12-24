@@ -63,7 +63,8 @@ local co = coroutine.create (function()
       local n = reaper.TrackFX_GetNumParams (tr, fx); local seed = 7
       for i = 0, n - 4 do   -- the last three are REAPER's own (bypass, wet, delta)
         seed = (seed * 1103515245 + 12345) % 2147483648
-        if seed % 4 == 0 then reaper.TrackFX_SetParamNormalized (tr, fx, i, (seed // 65536 % 1000) / 999) end
+        local _, nm = reaper.TrackFX_GetParamName (tr, fx, i)
+        if seed % 4 == 0 and nm ~= "Bypass" then reaper.TrackFX_SetParamNormalized (tr, fx, i, (seed // 65536 % 1000) / 999) end
       end
       wait (1.5)
       local set = readAll (tr, fx)
@@ -116,7 +117,7 @@ local co = coroutine.create (function()
       -- the three places of the Leslie rocker, rendered to six channels: the upper keyboard, the lower and the pedal
       -- one after the other, with the Ensemble, the Symphonic Strings and the Choir on (checked by run.sh)
       for _, place in ipairs ({ "line", "external", "internal" }) do
-        reaper.Main_OnCommand (40023, 0); wait (0.5)
+        while reaper.CountTracks (0) > 0 do reaper.DeleteTrack (reaper.GetTrack (0, 0)) end; wait (0.5)
         reaper.InsertTrackAtIndex (0, true); tr = reaper.GetTrack (0, 0)
         reaper.SetMediaTrackInfo_Value (tr, "I_NCHAN", 6); reaper.SetMediaTrackInfo_Value (reaper.GetMasterTrack (0), "I_NCHAN", 6)
         local f = reaper.TrackFX_AddByName (tr, fmt .. ":SSO-25", false, -1); wait (1)
@@ -144,7 +145,7 @@ local co = coroutine.create (function()
         reaper.GetSetProjectInfo (0, "RENDER_CHANNELS", 6, true); reaper.GetSetProjectInfo_String (0, "RENDER_FORMAT", "evaw", true)
         reaper.Main_OnCommand (42230, 0); wait (0.5)
         log ((missing == "" and "INFO " or "FAIL ") .. place .. ": " .. pins .. " output pins" .. (missing == "" and "" or ", controls not found:" .. missing))
-        reaper.Main_SaveProjectEx (0, out .. "/places.rpp", 0); wait (0.3)
+        reaper.Main_SaveProjectEx (0, file, 0); wait (0.3)
       end
     end
   end
