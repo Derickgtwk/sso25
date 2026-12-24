@@ -117,7 +117,8 @@ Festival's). Saved in presets and projects; anything saved before it plays Linco
   The outputs are mixed in pairs as on the organ and heard on its three speakers: the Main in the
   centre, Chorus I on the left and Chorus II on the right, beside the Leslie. With the built-in Leslie
   they go through the console's stationary speakers, a set at each side, as nothing leaves the organ but by a
-  speaker. At External they come out as they are. On Line each keyboard's goes to its own output.
+  speaker. At External they come out as they are, and a source panned Left or Right keeps that side of
+  them. On Line each keyboard's goes to its own output.
 - It takes **every tab** of both keyboards (flutes, strings, reeds) and the **String Symphonizer**, beside
   the dry organ on the Leslie. (The H25-4 fed it only its flutes, through its Flute Chorus tab.) **Celeste** stops the fast wave, as the H25's Chorus Celeste tab does,
   for a slow, wide swing. The delays' stage count and the swing's depth are not printed in the manual
@@ -177,7 +178,7 @@ stereo features". Until now everything went through one. A new **STEREO** group 
   diapasons, of both manuals through the Main, the Leslie or both. A rocker in the middle (Both,
   Centre) leaves the choice to the others, so one rocker moved alone moves only what it names; a
   manual rocker and a family rocker that disagree send their notes to both.
-- With the Main amplifier in use, the Symphonizers and the synthesizer play through it (on the GAK25H
+- With the built-in Leslie and the Main amplifier in use, the Symphonizers and the synthesizer play through it (on the GAK25H
   the brass goes to the Main pre-amps), and the String Symphonizer's Ensemble splits: its Channel 1
   through the Main, Channel 2 through the Leslie (an addition: the Freeman unit sums them).
 - **Where they sound**: with the built-in Leslie, the Leslie amplifier plays the Leslie and the Main
@@ -186,7 +187,9 @@ stereo features". Until now everything went through one. A new **STEREO** group 
   included, and they are lined up in time with the Leslie: with the rotor stopped the two add up
   without the comb (hollow, phasey notches) they had before. At External the same four rockers
   become pans, Left / Centre / Right (like the GAK25H's stereo headphone jack), per manual or per
-  family. Each mode keeps its own setting: switching the Leslie rocker swaps them in place, and
+  family. They mean the same for every sound: Left or Right keeps that side of a stereo effect (the
+  Multi-Channel Chorus, the Ensemble), the strings, Choir and synthesizer go with the keyboard that
+  plays them (and with the reeds), and the pedal always stays in the centre. Each mode keeps its own setting: switching the Leslie rocker swaps them in place, and
   switching back finds the other set as you left it. Line has no amplifiers: the rockers do nothing
   there.
 - **On LINE** (no amplifiers, no Leslie) the controls that do nothing there are drawn faded, as the

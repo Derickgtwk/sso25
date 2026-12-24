@@ -220,7 +220,8 @@ The **STEREO** rockers next to it are the organ's two amplifiers, Main and Lesli
 **Reeds** (from the Lowrey GAK25H) do the same for the flutes and for the reeds, strings and
 diapasons. On INTERNAL the Leslie amplifier plays the rotor and the Main the stationary speakers; on
 EXTERNAL the same rockers pan: Left, Centre or Right (LINE has no amplifiers, so they do nothing
-there). Each mode keeps its own setting, swapped in place when you change the Leslie rocker. All in
+there). Left or Right keeps that side of the Multi-Channel Chorus and the Ensemble, the strings,
+Choir and synthesizer follow the keyboard that plays them, and the pedal stays in the centre. Each mode keeps its own setting, swapped in place when you change the Leslie rocker. All in
 the middle (Both / Centre, the default): the two amplifiers hear the same, as before. A rocker in the
 middle leaves its notes to the other rockers, so moving one alone (say Swell to Left) moves only
 what it names; a manual rocker and a family rocker that disagree send their notes to both.

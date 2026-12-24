@@ -47,7 +47,8 @@ class EnsembleBBD
 public:
     static constexpr int kPhases = 3;
     // Up to three sounds go through it apart (Line: the Swell, the Great and the pedal keep their own outputs, owner,
-    // 2026-12-23): one modulation network, the same three delays for all, so apart they add up to what one alone gives.
+    // 2026-12-23; External with something panned: what goes to the left and what goes to the right): one modulation
+    // network, the same three delays for all, so apart they add up to what one alone gives.
     static constexpr int kChannels = 3;
 
     void prepare (double sampleRate)
@@ -107,11 +108,17 @@ public:
     }
     bool active() const noexcept { return mode != 0 || mix > 0.0f; }
 
-    // how many sounds go through it apart (per block); one that comes in starts from silence
-    void setChannels (int n) noexcept
+    // how many sounds go through it apart (per block); one that comes in starts from silence, or (alike) as a copy
+    // of the first: what it would hold had it been fed the same until now
+    void setChannels (int n, bool alike = false) noexcept
     {
         n = std::clamp (n, 1, kChannels);
-        for (int c = channels; c < n; ++c) clearChannel (c);
+        for (int c = channels; c < n; ++c)
+        {
+            if (! alike) { clearChannel (c); continue; }
+            std::copy (buf[0].begin(), buf[0].end(), buf[c].begin());
+            for (int p = 0; p < kPhases; ++p) { lpA[c][p] = lpA[0][p]; lpB[c][p] = lpB[0][p]; }
+        }
         channels = n;
     }
 

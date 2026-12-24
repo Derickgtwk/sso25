@@ -120,7 +120,8 @@ public:
     }
 
     // One sample: the choir, for the Ensemble (the D575 sends it to its three-channel chorus). One filter board, as on
-    // the organ; only when the lower manual must leave apart (Line, each manual its own output) it has one of its own.
+    // the organ; only when the lower manual must leave apart (Line, each manual its own output; External, each at its own
+    // place) it has one of its own, and what that one holds goes back to the common one when they join again.
     float process (const bool* upperHeld, const bool* lowerHeld, const float* sq, float* lowerApart = nullptr) noexcept
     {
         // the FET switchers (a short fade)
@@ -146,6 +147,8 @@ public:
         }
         if (advance) vowel = (vowel + 1) % kNumVowels;
 
+        if (lowerApart == nullptr && wasApart) { chain.add (lowerChain); lowerChain.reset(); }
+        wasApart = lowerApart != nullptr;
         double src = 0.0, srcApart = 0.0;
         bool any = false;
         auto saw = [this, sq] (int k, int from)
@@ -222,6 +225,8 @@ private:
         SVFd svf[3];
         double hp[3] {};
         void reset() noexcept { for (auto& s : svf) s.reset(); for (auto& h : hp) h = 0.0; }
+        // linear, and both designed alike: the two sounds together are the two states added
+        void add (const Chain& o) noexcept { for (int i = 0; i < 3; ++i) { svf[i].ic1 += o.svf[i].ic1; svf[i].ic2 += o.svf[i].ic2; hp[i] += o.hp[i]; } }
         double ring() const noexcept
         {
             double r = 0.0;
@@ -253,7 +258,7 @@ private:
     Chain chain, lowerChain;   // lowerChain: only when the lower manual leaves apart
     int coefTick = 0;
     unsigned mask = 0;
-    bool live = false;
+    bool live = false, wasApart = false;
     int vowel = 0, soloKey = -1;
     double env[2][kNumKeys] {}, gain[3] {}, soloEnv = 0.0;
     uint8_t wasHeld[kNumKeys] {};

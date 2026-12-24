@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -938,11 +939,16 @@ int main (int argc, char** argv)
                      20 * std::log10 (tibL), 20 * std::log10 (tibM), 20 * std::log10 (reedL), 20 * std::log10 (reedM));
         CHECK (tibM > 1e-4 && reedM > 1e-4 && std::abs (tibM - reedM) > 0.1 * std::max (tibM, reedM),
                "Two amplifiers: GAK Tibia and Reeds rockers split the flutes from the reeds");
-        // brass to the Main when the Main amplifier is in use
-        std::vector<float> aB, bB;
-        run (L, M, Bo, Bo, aB, bB, ran, true);
-        const double brassM = rmsOf (bB) - gMainM, brassL = rmsOf (aB) - gMainL;
+        // the synthesizer: with the built-in Leslie, to the Main when the Main amplifier is in use; outside it, with
+        // the keyboard that plays it (here the Swell, on the Leslie side)
+        std::vector<float> aB, bB, aN, bN;
+        run (L, M, Bo, Bo, aN, bN, ran, false, true);
+        run (L, M, Bo, Bo, aB, bB, ran, true, true);
+        const double brassM = rmsOf (bB) - rmsOf (bN), brassL = rmsOf (aB) - rmsOf (aN);
         CHECK (brassM > 1e-4 && std::abs (brassL) < 0.05 * brassM, "Two amplifiers: the brass plays through the Main amplifier (GAK25H)");
+        run (L, M, Bo, Bo, aB, bB, ran, true);
+        const double outM = rmsOf (bB) - gMainM, outL = rmsOf (aB) - gMainL;
+        CHECK (outL > 1e-4 && std::abs (outM) < 0.05 * outL, "External: the synthesizer goes with the keyboard that plays it");
         // owner, 2026-12-21 ("the L/R on External does nothing, everything is in the centre"): one rocker
         // moved alone, the others at Both (Centre): that manual alone leaves the middle. Swell Main (Left):
         // the Leslie (right) side has only the Great; Swell Leslie (Right): the Main (left) side has only
@@ -965,6 +971,111 @@ int main (int argc, char** argv)
         // every output finite
         bool fin = true; for (auto* v : { &aS, &bS, &aG, &bG, &a1, &b1, &aB, &bB }) for (float x : *v) fin = fin && std::isfinite (x);
         CHECK (fin, "Two amplifiers: every output finite");
+    }
+    // External, owner, 2026-12-24: Left, Centre and Right mean the same for everything. A panned sound keeps its own side
+    // as it is at the centre (one side of a stereo effect) and leaves the other; the pedal stays at the centre.
+    {
+        const int Le = Settings::kAmpMain, Ce = Settings::kAmpBoth, Ri = Settings::kAmpLeslie;
+        const int blk = 256, n = (int) (SR * 1.5) / blk * blk;
+        using Set = std::function<void (Settings&)>;
+        // places: the Swell, Great, flutes and reeds rockers; 'then' (if any) from half way on, 'back' again after 0.25 s more
+        struct Places { int p[4]; };
+        auto run = [&] (const Set& set, int manual, Places a, std::vector<float>& L, std::vector<float>& R, const Places* then = nullptr, int length = 0)
+        {
+            Engine e; e.prepare (SR); tube::TubeAmp t; t.prepare (SR);
+            Settings s; s.chorusStereo = true; set (s);
+            for (int i = 0; i < 4; ++i) s.stereo[i] = a.p[i];
+            e.setSettings (s);
+            if (manual == Engine::kPedal) e.noteOn (manual, 5);
+            else for (int k : { 24, 28, 31 }) e.noteOn (manual, k);
+            if (length == 0) length = n;
+            L.assign ((size_t) length, 0.0f); R.assign ((size_t) length, 0.0f);
+            std::vector<float> m (blk), mR (blk), cl (blk), cr (blk);
+            for (int pos = 0; pos < length; pos += blk)
+            {
+                if (then != nullptr && (pos == n / 2 / blk * blk || pos == (n / 2 + (int) SR / 4) / blk * blk))
+                {
+                    for (int i = 0; i < 4; ++i) s.stereo[i] = pos == n / 2 / blk * blk ? then->p[i] : a.p[i];
+                    e.setSettings (s);
+                }
+                e.setEnsembleOutputs (cl.data(), cr.data());
+                e.render (m.data(), blk, t, nullptr, nullptr, mR.data());
+                const bool w = e.ensembleWrote(), two = e.mainAmpRunning();
+                for (int i = 0; i < blk; ++i)
+                {
+                    L[(size_t) (pos + i)] = (two ? mR[(size_t) i] : m[(size_t) i]) + (w ? cl[(size_t) i] : 0.0f);
+                    R[(size_t) (pos + i)] = m[(size_t) i] + (w ? cr[(size_t) i] : 0.0f);
+                }
+            }
+        };
+        auto level = [] (const std::vector<float>& x) { double a = 0; for (size_t i = x.size() / 2; i < x.size(); ++i) a = std::max (a, (double) std::fabs (x[i])); return a; };
+        auto apart = [] (const std::vector<float>& x, const std::vector<float>& y, size_t from) { double d = 0; for (size_t i = from; i < x.size(); ++i) d = std::max (d, (double) std::fabs (x[i] - y[i])); return d; };
+        const size_t half = (size_t) n / 2;
+        struct Case { const char* name; int manual; bool flute; Set set; };
+        const Case cases[] = {
+            { "flute",                       Engine::kUpper, true,  [] (Settings& s) { s.voice[5] = 1; } },
+            { "flute + chorus",              Engine::kUpper, true,  [] (Settings& s) { s.voice[5] = 1; s.chorusOn = true; } },
+            { "flute + Ensemble",            Engine::kUpper, true,  [] (Settings& s) { s.voice[5] = 1; s.ensembleMode = 1; } },
+            { "reed + Ensemble",             Engine::kUpper, false, [] (Settings& s) { s.voice[8] = 1; s.ensembleMode = 1; } },
+            { "Great flute + Ensemble",      Engine::kLower, true,  [] (Settings& s) { s.voice[kVoiceGreatBase + 1] = 1; s.ensembleMode = 1; } },
+            { "Freeman strings, upper",      Engine::kUpper, false, [] (Settings& s) { s.stringVoices = 3; s.stringManual = 1; s.stringChorus = true; } },
+            { "Freeman strings, lower",      Engine::kLower, false, [] (Settings& s) { s.stringVoices = 3; s.stringManual = 0; s.stringChorus = true; } },
+            { "Symphonic Strings, upper",    Engine::kUpper, false, [] (Settings& s) { s.stringsModel = 1; s.h25Strings = 31; } },
+            { "Symphonic Strings, lower",    Engine::kLower, false, [] (Settings& s) { s.stringsModel = 1; s.h25Strings = 31; } },
+            { "Choir, upper",                Engine::kUpper, false, [] (Settings& s) { s.choirMask = 7; } },
+            { "Choir, lower",                Engine::kLower, false, [] (Settings& s) { s.choirMask = 7; } },
+            { "synthesizer + Ensemble send", Engine::kUpper, false, [] (Settings& s) { s.synth.volume = 0.7f; s.synth.ensemble = 0.6f; s.synth.manual = 1; } },
+            { "synthesizer on the Great",    Engine::kLower, false, [] (Settings& s) { s.synth.volume = 0.7f; s.synth.ensemble = 0.6f; s.synth.manual = 0; } },
+        };
+        for (const Case& c : cases)
+        {
+            std::vector<float> cl, cr, l, r;
+            run (c.set, c.manual, { { Ce, Ce, Ce, Ce } }, cl, cr);
+            const double whole = std::min (level (cl), level (cr));
+            double side = 0, other = 0;
+            const bool up = c.manual == Engine::kUpper;
+            // by its keyboard's rocker, and by its family's
+            const Places left[2] = { { { up ? Le : Ri, up ? Ri : Le, Ce, Ce } }, { { Ce, Ce, c.flute ? Le : Ri, c.flute ? Ri : Le } } };
+            const Places right[2] = { { { up ? Ri : Le, up ? Le : Ri, Ce, Ce } }, { { Ce, Ce, c.flute ? Ri : Le, c.flute ? Le : Ri } } };
+            for (int w = 0; w < 2; ++w)
+            {
+                run (c.set, c.manual, left[w], l, r);
+                side = std::max (side, apart (l, cl, half)); other = std::max (other, level (r));
+                run (c.set, c.manual, right[w], l, r);
+                side = std::max (side, apart (r, cr, half)); other = std::max (other, level (l));
+            }
+            CHECK (whole > 1.0e-3 && side < 2.0e-4 && other < 2.0e-5, "External pan, %s: Left and Right keep that side of it and leave the other (level %.3f, its side %.1e, the other %.1e)",
+                   c.name, whole, side, other);
+        }
+        // the pedal (and the synthesizer it plays) stays at the centre, whatever the rockers say
+        for (bool synth : { false, true })
+        {
+            std::vector<float> cl, cr, l, r;
+            const Set set = [synth] (Settings& s) { if (synth) { s.synth.volume = 0.7f; s.synth.ensemble = 0.6f; s.synth.manual = 2; } else s.pedBourdon = true; };
+            run (set, Engine::kPedal, { { Ce, Ce, Ce, Ce } }, cl, cr);
+            double worst = 0;
+            for (Places p : { Places { { Le, Le, Le, Le } }, Places { { Ri, Ri, Ri, Ri } }, Places { { Le, Ri, Ce, Ce } } })
+            {
+                run (set, Engine::kPedal, p, l, r);
+                worst = std::max ({ worst, apart (l, cl, half), apart (r, cr, half) });
+            }
+            CHECK (level (cl) > 1.0e-3 && worst < 2.0e-4, "External pan, %s: always at the centre (max diff %.1e)", synth ? "synthesizer on the pedals" : "pedal", worst);
+        }
+        // a rocker moved while it all sounds: no click, and back at the centre everything is as if it had not moved
+        {
+            const Set all = [] (Settings& s) { s.voice[5] = s.voice[8] = 1; s.ensembleMode = 1; s.stringsModel = 1; s.h25Strings = 31; s.choirMask = 7; };
+            std::vector<float> cl, cr, l, r;
+            const Places centre { { Ce, Ce, Ce, Ce } }, moved { { Le, Ri, Ce, Ce } };
+            const int length = (int) (SR * 4) / blk * blk;
+            run (all, Engine::kUpper, centre, cl, cr, nullptr, length);
+            run (all, Engine::kUpper, centre, l, r, &moved, length);
+            auto step = [] (const std::vector<float>& x, size_t a, size_t b) { double d = 0; for (size_t i = a + 2; i < b; ++i) d = std::max (d, (double) std::fabs (x[i] - 2.0f * x[i - 1] + x[i - 2])); return d; };
+            const size_t a = half - 2048, b = half + (size_t) SR;
+            const double steady = std::max (step (cl, a, b), step (cr, a, b)), moving = std::max (step (l, a, b), step (r, a, b));
+            const double after = std::max (apart (l, cl, (size_t) (SR * 3.5)), apart (r, cr, (size_t) (SR * 3.5)));
+            std::printf ("info: External pan moved while it sounds: sharpest corner %.4f (steady %.4f), back at the centre max diff %.1e\n", moving, steady, after);
+            CHECK (moving < 1.1 * steady && after < 2.0e-4 && level (cl) > 0.01, "External pan: a rocker moved while it sounds does not click, and back at the centre nothing of it is left");
+        }
     }
     // the built-in Leslie with the Main amplifier: its stationary speakers
     {
