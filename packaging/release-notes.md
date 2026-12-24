@@ -78,7 +78,8 @@ D575's Double Bass on the pedals):
   Symphonizers' Mandolin and Banjo) and **Vibrato** (delay, depth).
 - **Output**: Volume, a share through the Ensemble's three speakers, Poly (eight keys) or Solo (the
   highest key), where it plays (the lower or upper manual, or the pedals: the lowest pedal key), and
-  **Cancel**, which silences the organ's own voices on its manual while it sounds.
+  **Cancel**, which silences the organ's own voices on its manual while it sounds. On Line it comes out
+  with the keyboard that plays it.
 
 It comes in where the pedal does, before the expression shoe. Every fader is saved in presets and takes
 MIDI Learn (right-click). With its Volume at the bottom (the default) the organ sounds exactly as without
@@ -114,7 +115,9 @@ Festival's). Saved in presets and projects; anything saved before it plays Linco
   each clocked by its own voltage-controlled oscillator around 45 kHz (about 5.6 ms), swung by a slow
   0.73 Hz wave with a faster 6.3 Hz one riding on it, the three 120 degrees apart so they never line up.
   The outputs are mixed in pairs as on the organ and heard on its three speakers: the Main in the
-  centre, Chorus I on the left and Chorus II on the right, beside the Leslie.
+  centre, Chorus I on the left and Chorus II on the right, beside the Leslie. With the built-in Leslie
+  they go through the console's stationary speakers, a set at each side, as nothing leaves the organ but by a
+  speaker. At External they come out as they are. On Line each keyboard's goes to its own output.
 - It takes **every tab** of both keyboards (flutes, strings, reeds) and the **String Symphonizer**, beside
   the dry organ on the Leslie. (The H25-4 fed it only its flutes, through its Flute Chorus tab.) **Celeste** stops the fast wave, as the H25's Chorus Celeste tab does,
   for a slow, wide swing. The delays' stage count and the swing's depth are not printed in the manual

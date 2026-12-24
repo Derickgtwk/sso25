@@ -455,8 +455,11 @@ public:
         if (! ensemble.active()) { ensFluteGain = ensFluteTarget; ensUpGain = ensUpTarget; ensLoGain = ensLoTarget; ensTibGain = ensTibTarget; ensReedGain = ensReedTarget; }   // silent: nothing to fade
         ensemble.setMode (settings.ensembleMode != 0 ? settings.ensembleMode : (sym.h25StringsActive() ? 1 : 0));
         // the Ensemble's speakers this block (written only while they sound; the caller adds them)
-        ensBuffers = ensOutL != nullptr && ensOutR != nullptr;
+        ensBuffers = ensOut[0][0] != nullptr && ensOut[0][1] != nullptr;
         ensWrote = ensBuffers && ensemble.active();
+        // Line: each keyboard's Ensemble on its own output
+        ensApart = ensWrote && lineGreat != nullptr && ensOut[1][0] != nullptr && ensOut[2][0] != nullptr;
+        ensemble.setChannels (ensApart ? 3 : 1);
         if (stereoTail > 0 || mainRun) tubeR.followSettings (tube);
         // the two amplifiers (whole organ only): where each source goes, and whether the Main
         // amplifier's chain runs this block (see ampBlock)
@@ -669,11 +672,10 @@ public:
             }
             const float lowerFlute = chassis[1].fluteSum * (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f ? lowerCancelGain : 1.0f);
             sym.setOrganPitch (lastPitchMul);
-            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq);
+            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq, ensApart);
             // without the speaker channels (no right outputs), what goes only through the Ensemble joins the brass
             const float brassOut = ensBuffers ? ex.brass : ex.brass + ex.ensStrings;
             const float strLower = ex.strLower, strUpper = ex.strUpper;
-            ensStrings = ex.ensStrings;
             const float strMain = ex.strMainLower + ex.strMainUpper;   // the Ensemble's Channel 1 share
 
             // ---------------- pedal
@@ -690,17 +692,20 @@ public:
             // master (the shoe's gain of the sample before); only read here, the sound is untouched
             {
                 const float m = lastExpressionGain * masterGain;
-                meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain + brassOut + strUpper) * m);
-                meterLower = std::max (meterLower, std::fabs (lowerOut * greatGain + strLower) * m);
+                meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain + brassOut * sym.synthShare (1) + strUpper) * m);
+                meterLower = std::max (meterLower, std::fabs (lowerOut * greatGain + brassOut * sym.synthShare (0) + strLower) * m);
             }
             if (lineGreat != nullptr)
             {
-                const float ped = linePedal != nullptr ? 0.0f : pedalOut * kLinePedal;
+                // the synthesizer goes with the keyboard that plays it (owner, 2026-12-23: each keyboard on its own
+                // output), beside the organ's own sound of that keyboard; on the pedals, wherever the pedal goes
+                const float synthPed = brassActive ? brassOut * sym.synthShare (2) : 0.0f;
+                const float synthSwell = brassOut * sym.synthShare (1) * kLinePedal, synthGreat = brassOut * sym.synthShare (0) * kLinePedal;
+                const float ped = linePedal != nullptr ? 0.0f : (pedalOut + synthPed) * kLinePedal;
                 brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
                 expression += (expressionTarget - expression) * cSlow;
                 const float eGain = expressionGain();
                 auto line = [&] (float v, Output o) { return outputs[o].process (v, brillianceA, brillianceMix, expression, eGain) * masterGain; };
-                // the brass joins the pedal at the mixing pre-amps: in Line, it goes with the Swell
                 // the chorus works on each manual's line (the flute and reed/string channels only)
                 float swellLine, greatLine, swellLineR = 0.0f, greatLineR = 0.0f;
                 if (st)
@@ -714,23 +719,23 @@ public:
                     greatLine = chorusActive ? chorus.process (lowerOut * greatGain, 1) : lowerOut * greatGain;
                 }
                 // the strings go with their keyboard's line, at the level the pedal has there
-                float swellIn = brassActive ? swellLine + ped + brassOut * kLinePedal : swellLine + ped;
-                float greatIn = greatLine + ped;
+                float swellIn = brassActive ? swellLine + ped + synthSwell : swellLine + ped;
+                float greatIn = brassActive ? greatLine + ped + synthGreat : greatLine + ped;
                 if (stringsActive) { swellIn += strUpper * kLinePedal; greatIn += strLower * kLinePedal; }
                 out[n] = line (swellIn, OutMain);
                 lineGreat[n] = line (greatIn, OutGreat);
                 if (linePedal != nullptr)
-                    linePedal[n] = line (pedalOut, OutPedal);
+                    linePedal[n] = line (pedalOut + synthPed, OutPedal);
                 if (st)
                 {
-                    float swellInR = brassActive ? swellLineR + ped + brassOut * kLinePedal : swellLineR + ped;
-                    float greatInR = greatLineR + ped;
+                    float swellInR = brassActive ? swellLineR + ped + synthSwell : swellLineR + ped;
+                    float greatInR = brassActive ? greatLineR + ped + synthGreat : greatLineR + ped;
                     if (stringsActive) { swellInR += strUpper * kLinePedal; greatInR += strLower * kLinePedal; }
                     outR[n] = line (swellInR, OutMainR);
                     lineGreatR[n] = line (greatInR, OutGreatR);
                 }
                 else if (stereoOk) { outR[n] = out[n]; lineGreatR[n] = lineGreat[n]; }
-                if (ensWrote) ensembleSample (n, upperOut, lowerOut, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
+                if (ensWrote) ensembleSample (n, upperOut, lowerOut, upperFlute, lowerFlute, ex, stringsActive, linePedal == nullptr, eGain);
                 continue;
             }
 
@@ -837,14 +842,22 @@ public:
                 outR[n] = tubeR.power (xR) * masterGain;
             }
             else if (stereoOk) outR[n] = out[n];
-            if (ensWrote) ensembleSample (n, upperOut, lowerOut, upperFlute, lowerFlute, stringsActive ? strLower + strUpper : 0.0f, eGain);
+            if (ensWrote) ensembleSample (n, upperOut, lowerOut, upperFlute, lowerFlute, ex, stringsActive, false, eGain);
         }
     }
 
     // The Ensemble (H25-4, see EnsembleBBD.h): render writes its two speaker channels into these, from
-    // sample 0 of the block, while it sounds; ensembleWrote() then says so and the caller adds them to its
-    // left and right outputs (after the Leslie: the H25's chorus speakers have amplifiers of their own).
-    void setEnsembleOutputs (float* l, float* r) noexcept { ensOutL = l; ensOutR = r; }
+    // sample 0 of the block, while it sounds; ensembleWrote() then says so and the caller plays them
+    // beside the Leslie (the H25's chorus speakers have amplifiers of their own). In Line, given the
+    // Great's and the pedal's too, each keyboard's goes to its own (owner, 2026-12-23: Line keeps every
+    // keyboard on its own output); otherwise all of it is in the first two.
+    void setEnsembleOutputs (float* l, float* r, float* greatL = nullptr, float* greatR = nullptr,
+                             float* pedalL = nullptr, float* pedalR = nullptr) noexcept
+    {
+        ensOut[0][0] = l; ensOut[0][1] = r;
+        ensOut[1][0] = greatL; ensOut[1][1] = greatR;
+        ensOut[2][0] = pedalL; ensOut[2][1] = pedalR;
+    }
     bool ensembleWrote() const noexcept { return ensWrote; }
     int choirVowel() const noexcept { return sym.choirVowel(); }   // the D575 Choir's vowel (0 AE .. 5 AH)
 
@@ -927,12 +940,15 @@ private:
     // strings and reeds too), and the Symphonizers' strings; its three outputs follow the shoe and the master (the
     // H25's chorus amplifiers are behind the expression regulators): output 1 on the Main (centre, here
     // both sides at -3 dB), outputs 2 and 3 on Chorus I (left) and Chorus II (right).
-    void ensembleSample (int n, float upperManual, float lowerManual, float upperFlute, float lowerFlute, float strings, float eGain) noexcept
+    // With each keyboard's apart (Line), the same per keyboard: 0 the upper manual, 1 the lower, 2 the pedal
+    // (only the synthesizer when the pedals play it); pedalOnBoth: there is no pedal output, so it goes with both manuals.
+    void ensembleSample (int n, float upperManual, float lowerManual, float upperFlute, float lowerFlute,
+                         const Symphonizers::Out& ex, bool stringsActive, bool pedalOnBoth, float eGain) noexcept
     {
-        float l = 0.0f, r = 0.0f;
+        const int channels = ensApart ? 3 : 1;
+        float o[EnsembleBBD::kChannels][EnsembleBBD::kPhases] {};
         if (ensemble.active())
         {
-            float o[EnsembleBBD::kPhases];
             if (ensFluteGain != ensFluteTarget)
             {
                 ensFluteGain += (ensFluteTarget - ensFluteGain) * cSlow;
@@ -942,20 +958,32 @@ private:
             if (ensLoGain != ensLoTarget) { ensLoGain += (ensLoTarget - ensLoGain) * cSlow; if (std::fabs (ensLoGain - ensLoTarget) < 1.0e-5f) ensLoGain = ensLoTarget; }
             if (ensTibGain != ensTibTarget) { ensTibGain += (ensTibTarget - ensTibGain) * cSlow; if (std::fabs (ensTibGain - ensTibTarget) < 1.0e-5f) ensTibGain = ensTibTarget; }
             if (ensReedGain != ensReedTarget) { ensReedGain += (ensReedTarget - ensReedGain) * cSlow; if (std::fabs (ensReedGain - ensReedTarget) < 1.0e-5f) ensReedGain = ensReedTarget; }
-            float manuals = upperManual * ensUpGain * swellGain + lowerManual * ensLoGain * greatGain;
+            float upper = upperManual * ensUpGain * swellGain, lower = lowerManual * ensLoGain * greatGain;
             if (ensTibGain != 1.0f || ensReedGain != 1.0f)
             {
                 // by family: the flutes (each chassis' flute sum) and the rest of the manual
-                const float flutes = upperFlute * ensUpGain * swellGain + lowerFlute * ensLoGain * greatGain;
-                manuals = ensTibGain * flutes + ensReedGain * (manuals - flutes);
+                const float upperFl = upperFlute * ensUpGain * swellGain, lowerFl = lowerFlute * ensLoGain * greatGain;
+                upper = ensTibGain * upperFl + ensReedGain * (upper - upperFl);
+                lower = ensTibGain * lowerFl + ensReedGain * (lower - lowerFl);
             }
-            ensemble.process ((manuals + strings) * ensFluteGain + ensStrings, o);
-            const float g = eGain * masterGain * kEnsembleLevel;
-            l = (o[0] * 0.7071f + o[1]) * g;
-            r = (o[0] * 0.7071f + o[2]) * g;
+            const float strLower = stringsActive ? ex.strLower : 0.0f, strUpper = stringsActive ? ex.strUpper : 0.0f;
+            float in[EnsembleBBD::kChannels] {};
+            if (! ensApart) in[0] = (upper + lower + (strLower + strUpper)) * ensFluteGain + ex.ensStrings;
+            else
+            {
+                const float ped = pedalOnBoth ? ex.ensPedal * kLinePedal : 0.0f;
+                in[0] = (upper + strUpper) * ensFluteGain + ex.ensStrings + ped;
+                in[1] = (lower + strLower) * ensFluteGain + ex.ensLower + ped;
+                in[2] = pedalOnBoth ? 0.0f : ex.ensPedal;
+            }
+            ensemble.process (in, o);
         }
-        ensOutL[n] = l;
-        ensOutR[n] = r;
+        const float g = eGain * masterGain * kEnsembleLevel;
+        for (int c = 0; c < channels; ++c)
+        {
+            ensOut[c][0][n] = (o[c][0] * 0.7071f + o[c][1]) * g;
+            ensOut[c][1][n] = (o[c][0] * 0.7071f + o[c][2]) * g;
+        }
     }
 
     // Once per block (whole organ): each source's targets for the two amplifiers, from the rockers,
@@ -1796,12 +1824,11 @@ private:
     MultiChannelChorus chorus;
     EnsembleBBD ensemble;
     bool ensBuffers = false;
-    float ensFluteGain = 0.0f, ensFluteTarget = 0.0f, ensStrings = 0.0f;
+    float ensFluteGain = 0.0f, ensFluteTarget = 0.0f;
     float ensUpGain = 1.0f, ensUpTarget = 1.0f, ensLoGain = 1.0f, ensLoTarget = 1.0f;
     float ensTibGain = 1.0f, ensTibTarget = 1.0f, ensReedGain = 1.0f, ensReedTarget = 1.0f;
-    float* ensOutL = nullptr;   // where render writes the Ensemble's speakers (set per block, may be null)
-    float* ensOutR = nullptr;
-    bool ensWrote = false;
+    float* ensOut[EnsembleBBD::kChannels][2] {};   // where render writes the Ensemble's speakers (may be null): all or the Swell's, the Great's, the pedal's
+    bool ensWrote = false, ensApart = false;
     float lowerCancelGain = 1.0f; // Cancel Lower (String Symphonizer), smoothed
     float upperCancelGain = 1.0f; // Cancel Upper Manual (Brass Symphonizer), smoothed
     double harpTime = 0.0;       // since it was pressed

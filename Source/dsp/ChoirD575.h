@@ -86,8 +86,7 @@ public:
     {
         std::memset (env, 0, sizeof (env));
         for (auto& g : gain) g = 0.0;
-        for (auto& s : svf) { s.ic1 = s.ic2 = 0.0; }
-        for (auto& h : hpState) h = 0.0;
+        chain.reset(); lowerChain.reset();
         soloEnv = 0.0; soloKey = -1;
         vowel = kNumVowels - 1;   // the first key down sounds Sound 1 (AE)
         for (int i = 0; i < 3; ++i) freq[i] = target (vowel, i);
@@ -120,8 +119,9 @@ public:
         }
     }
 
-    // One sample: the choir, for the Ensemble (the D575 sends it to its three-channel chorus)
-    float process (const bool* upperHeld, const bool* lowerHeld, const float* sq) noexcept
+    // One sample: the choir, for the Ensemble (the D575 sends it to its three-channel chorus). One filter board, as on
+    // the organ; only when the lower manual must leave apart (Line, each manual its own output) it has one of its own.
+    float process (const bool* upperHeld, const bool* lowerHeld, const float* sq, float* lowerApart = nullptr) noexcept
     {
         // the FET switchers (a short fade)
         bool anyOn = false;
@@ -146,7 +146,7 @@ public:
         }
         if (advance) vowel = (vowel + 1) % kNumVowels;
 
-        double src = 0.0;
+        double src = 0.0, srcApart = 0.0;
         bool any = false;
         auto saw = [this, sq] (int k, int from)
         {
@@ -165,7 +165,7 @@ public:
                 else { e -= e * cRel; if (e < 1.0e-5) e = 0.0; }
                 if (e == 0.0) continue;
                 any = true;
-                src += e * g * saw (k, m == 0 ? 1 : 0);
+                (m == 0 && lowerApart != nullptr ? srcApart : src) += e * g * saw (k, m == 0 ? 1 : 0);
             }
         }
         // the Solo Voice: one oscillator, the highest upper key (16'), louder (Q12 with Q13)
@@ -181,18 +181,10 @@ public:
         level += (levelOf (vowel) - level) * cLevel;
         if (++coefTick >= 16) { coefTick = 0; for (int i = 0; i < 3; ++i) design (i); }
 
-        // the chain: amplitude regulator, (high-pass, filter) x 3 in the board's order: one, two, three
-        double x = src * level;
-        for (int i = 0; i < 3; ++i)
-        {
-            hpState[i] += (x - hpState[i]) * aHp[i];
-            x -= hpState[i];
-            x = svf[kOrder[i]].lp (x);
-        }
-        double ring = 0.0;
-        for (auto& s : svf) ring = std::max (ring, std::abs (s.ic1) + std::abs (s.ic2));
-        live = any || anyOn || ring > 1.0e-6;
-        if (! live) { for (auto& s : svf) s.reset(); for (auto& h : hpState) h = 0.0; }
+        const double x = through (chain, src * level);
+        if (lowerApart != nullptr) *lowerApart = (float) (through (lowerChain, srcApart * level) * vol * kOutputScale);
+        live = any || anyOn || std::max (chain.ring(), lowerApart != nullptr ? lowerChain.ring() : 0.0) > 1.0e-6;
+        if (! live) { chain.reset(); lowerChain.reset(); }
         return (float) (x * vol * kOutputScale);
     }
 
@@ -224,15 +216,41 @@ private:
     }
 
     // a formant: a 2-pole resonant low-pass (unity at DC), the OTA pair as two integrators
-    void design (int i) noexcept { svf[i].set (freq[i], kQ[i], sr); }
+    // the filter board's three high-passes and three filters
+    struct Chain
+    {
+        SVFd svf[3];
+        double hp[3] {};
+        void reset() noexcept { for (auto& s : svf) s.reset(); for (auto& h : hp) h = 0.0; }
+        double ring() const noexcept
+        {
+            double r = 0.0;
+            for (auto& s : svf) r = std::max (r, std::abs (s.ic1) + std::abs (s.ic2));
+            return r;
+        }
+    };
+
+    void design (int i) noexcept { chain.svf[i].set (freq[i], kQ[i], sr); lowerChain.svf[i].set (freq[i], kQ[i], sr); }
+
+    // (high-pass, filter) x 3 in the board's order: one, two, three; x comes from the amplitude regulator
+    double through (Chain& c, double x) const noexcept
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            c.hp[i] += (x - c.hp[i]) * aHp[i];
+            x -= c.hp[i];
+            x = c.svf[kOrder[i]].lp (x);
+        }
+        return x;
+    }
 
     static constexpr double kSoloLevel = 1.6;     // Q12 + Q13 in parallel (estimate)
     static constexpr double kOutputScale = 0.22;  // level: an Upper Choir chord about as loud as the H25 Viola 8
 
     double sr = 48000.0, cAtk = 0.0, cRel = 0.0, cFade = 0.0, cGlide = 0.0, cLevel = 0.0, vol = 0.7;
-    double aHp[3] {}, hpState[3] {};
+    double aHp[3] {};
     double freq[3] {}, level = 0.5;
-    SVFd svf[3];
+    Chain chain, lowerChain;   // lowerChain: only when the lower manual leaves apart
     int coefTick = 0;
     unsigned mask = 0;
     bool live = false;

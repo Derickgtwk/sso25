@@ -281,6 +281,8 @@ public:
         if (x == 0.0f) { if (quiet > kRingOut) return 0.0f; ++quiet; } else quiet = 0;
         return ir.irLength() > 0 ? ir.process (x) * kTrim : 0.0f;
     }
+    // not played for now: forgets what was still ringing, so it does not come back when it plays again
+    inline void rest() noexcept { if (quiet <= kRingOut) reset(); }
 private:
     static constexpr int kRingOut = 48000;   // samples of silence before it rests (about 1 s; the response is under 0.1 s)
     Convolver ir;

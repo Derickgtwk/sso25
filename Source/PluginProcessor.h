@@ -235,8 +235,9 @@ private:
     lowrey::Engine engine;                 // the organ
     lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive)
     lowrey::leslie::LeslieEngine leslie;   // the Leslie engine, after the organ
-    std::vector<float> mono, monoR, left, right, lineGreat, lineGreatR, linePedal;
-    std::vector<float> ensL, ensR;   // the Ensemble's two speaker channels (engine.setEnsembleOutputs)   // monoR, lineGreatR: the stereo chorus's right channels
+    std::vector<float> mono, monoR, left, right, lineGreat, lineGreatR, linePedal, linePedalR;   // ...R: the right channel
+    // the Ensemble's two speaker channels (engine.setEnsembleOutputs): all of it, or in Line the Swell's, the Great's and the pedal's
+    std::vector<float> ensL, ensR, ensGreatL, ensGreatR, ensPedalL, ensPedalR;
     float loggedSampleRate = -1.0f; int loggedBlockSize = -1;   // last values written to the Windows log
     // sample rates the organ runs at (outside them it stays silent), and the work buffers' length
     static constexpr double kMinSampleRate = 8000.0, kMaxSampleRate = 1536000.0;

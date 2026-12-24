@@ -681,8 +681,8 @@ int main (int argc, char** argv)
         auto swing = [] (int mode, double& lo, double& hi, double& wobble)
         {
             EnsembleBBD ens; ens.setMode (mode); ens.prepare (SR);
-            float o[3]; std::vector<double> d;
-            for (int i = 0; i < (int) (SR * 4); ++i) { ens.process (0.0f, o); if (i % 240 == 0) d.push_back (ens.delayMs()); }
+            const float none = 0.0f; float o[1][3]; std::vector<double> d;
+            for (int i = 0; i < (int) (SR * 4); ++i) { ens.process (&none, o); if (i % 240 == 0) d.push_back (ens.delayMs()); }
             lo = 1e9; hi = 0; wobble = 0;
             for (size_t i = 1; i + 1 < d.size(); ++i) { lo = std::min (lo, d[i]); hi = std::max (hi, d[i]); wobble += std::fabs (d[i - 1] - 2 * d[i] + d[i + 1]); }
             wobble /= (double) d.size();
@@ -987,6 +987,116 @@ int main (int argc, char** argv)
         play (true, l1, r1);
         std::printf ("info: Internal, Main amplifier alone (440 Hz): none %.2g, stationary %.1f dB\n", l0, 20 * std::log10 (l1));
         CHECK (l0 == 0.0 && l1 > 0.05 && std::abs (l1 - r1) < 1e-6 * l1, "Built-in Leslie: the Main amplifier plays the stationary speakers, in the middle");
+    }
+    // owner, 2026-12-23: with the built-in Leslie nothing leaves the console but by a speaker, the Ensemble's
+    // copies included: each side by stationary speakers of its own (the same as the Main amplifier's).
+    // On External they are added as they are.
+    {
+        const int n = (int) SR / 2;
+        std::vector<float> zero ((size_t) n, 0.0f), in ((size_t) n), soft ((size_t) n);
+        uint32_t seed = 1; for (size_t i = 0; i < in.size(); ++i) { seed = seed * 1664525u + 1013904223u; in[i] = 0.2f * ((float) (seed >> 8) / 8388608.0f - 1.0f); soft[i] = 0.5f * in[in.size() - 1 - i]; }
+        auto run = [&] (bool internal, const std::vector<float>& organ, const float* mainAmp, const float* cl, const float* cr, std::vector<float>& L, std::vector<float>& R)
+        {
+            leslie::LeslieEngine les; les.setInternal (internal); les.prepare (SR);
+            L.assign ((size_t) n, 0.0f); R.assign ((size_t) n, 0.0f);
+            les.process (organ.data(), mainAmp, L.data(), R.data(), n, cl, cr);
+        };
+        std::vector<float> l, r, ml, mr, ol, orr;
+        run (true, zero, nullptr, in.data(), nullptr, l, r);
+        run (true, zero, in.data(), nullptr, nullptr, ml, mr);
+        CHECK (l == ml && std::all_of (r.begin(), r.end(), [] (float x) { return x == 0.0f; }), "Built-in Leslie: a chorus channel plays stationary speakers, on its own side only");
+        run (true, soft, nullptr, in.data(), in.data(), l, r);
+        run (true, soft, nullptr, nullptr, nullptr, ol, orr);
+        double worst = 0; for (size_t i = 0; i < l.size(); ++i) worst = std::max (worst, (double) std::fabs (l[i] - (ol[i] + ml[i])));
+        CHECK (worst < 1e-6, "Built-in Leslie: the chorus channels are added beside the rotor, which plays the same (%.2g)", worst);
+        run (false, soft, nullptr, in.data(), nullptr, l, r);
+        bool same = true; for (size_t i = 0; i < l.size(); ++i) same = same && l[i] == soft[i] + in[i] && r[i] == soft[i];
+        CHECK (same, "External: the chorus channels are added as they are");
+        // Internal, External, Internal again in silence: nothing of the earlier sound comes back
+        leslie::LeslieEngine les; les.setInternal (true); les.prepare (SR); double back = 0;
+        for (int part = 0; part < 3; ++part)
+        {
+            les.setInternal (part != 1);
+            const auto& x = part < 2 ? in : zero;
+            les.process (zero.data(), x.data(), l.data(), r.data(), n, x.data(), x.data());
+        }
+        for (float x : l) back = std::max (back, (double) std::fabs (x));
+        CHECK (back == 0.0, "Back to the built-in Leslie: no leftover of the earlier sound in the stationary speakers (%.2g)", back);
+    }
+    // owner, 2026-12-23: in Line each keyboard leaves by its own output, with everything it plays: the
+    // organ, its Ensemble, the strings, the Choir and the synthesizer. One keyboard is played at a time,
+    // and the outputs of the other two stay silent.
+    {
+        struct Case { const char* name; int division; void (*set) (Settings&); };
+        static const Case cases[] = {
+            { "organ + chorus + Ensemble, upper", Engine::kUpper, [] (Settings& s) { s.voice[5] = s.voice[6] = 1; s.chorusOn = s.chorusStereo = true; s.ensembleMode = 1; } },
+            { "organ + chorus + Ensemble, lower", Engine::kLower, [] (Settings& s) { s.voice[kVoiceGreatBase] = s.voice[kVoiceGreatBase + 2] = 1; s.chorusOn = s.chorusStereo = true; s.ensembleMode = 1; } },
+            { "organ + Ensemble, pedal", Engine::kPedal, [] (Settings& s) { s.pedBourdon = true; s.ensembleMode = 1; } },
+            { "Freeman + Ensemble, upper", Engine::kUpper, [] (Settings& s) { s.stringVoices = 3; s.stringManual = 1; s.ensembleMode = 1; } },
+            { "Freeman + Ensemble, lower", Engine::kLower, [] (Settings& s) { s.stringVoices = 3; s.stringManual = 0; s.ensembleMode = 1; } },
+            { "Symphonic Strings, upper", Engine::kUpper, [] (Settings& s) { s.stringsModel = 1; s.h25Strings = 31; } },
+            { "Symphonic Strings, lower", Engine::kLower, [] (Settings& s) { s.stringsModel = 1; s.h25Strings = 31; } },
+            { "Choir, upper", Engine::kUpper, [] (Settings& s) { s.choirMask = 7; } },
+            { "Choir, lower", Engine::kLower, [] (Settings& s) { s.choirMask = 7; } },
+            { "synthesizer + its Ensemble, upper", Engine::kUpper, [] (Settings& s) { s.synth.volume = 0.8f; s.synth.ensemble = 0.5f; s.synth.manual = 1; } },
+            { "synthesizer + its Ensemble, lower", Engine::kLower, [] (Settings& s) { s.synth.volume = 0.8f; s.synth.ensemble = 0.5f; s.synth.manual = 0; } },
+            { "synthesizer + its Ensemble, pedal", Engine::kPedal, [] (Settings& s) { s.synth.volume = 0.8f; s.synth.ensemble = 0.5f; s.synth.manual = 2; } },
+        };
+        const int blk = 128, blocks = 200;
+        for (const auto& c : cases)
+            for (bool pedalOutput : { true, false })
+            {
+                Engine e, whole; tube::TubeAmp t, t2; t.prepare (SR); t2.prepare (SR); e.prepare (SR); whole.prepare (SR);
+                Settings s; c.set (s); e.setSettings (s); whole.setSettings (s);
+                std::vector<float> buf[14]; for (auto& b : buf) b.assign ((size_t) blk, 0.0f);
+                auto at = [&buf] (int i) { return buf[i].data(); };
+                e.setEnsembleOutputs (at (0), at (1), at (2), at (3), at (4), at (5));
+                whole.setEnsembleOutputs (at (6), at (7));
+                double peak[3] {}, worst = 0;   // Swell (upper), Great (lower), Pedal
+                for (int k = 0; k < blocks; ++k)
+                {
+                    if (k == 4) { e.noteOn (c.division, c.division == Engine::kPedal ? 5 : 28); whole.noteOn (c.division, c.division == Engine::kPedal ? 5 : 28); }
+                    e.render (at (8), blk, t, at (9), pedalOutput ? at (10) : nullptr, at (11), at (12));
+                    whole.render (at (13), blk, t2);
+                    const bool w = e.ensembleWrote();
+                    for (size_t i = 0; i < (size_t) blk; ++i)
+                    {
+                        const float ens[3] = { w ? buf[0][i] : 0.0f, w ? buf[2][i] : 0.0f, w ? buf[4][i] : 0.0f };
+                        const float ensR[3] = { w ? buf[1][i] : 0.0f, w ? buf[3][i] : 0.0f, w ? buf[5][i] : 0.0f };
+                        const float dry[3] = { buf[8][i], buf[9][i], pedalOutput ? buf[10][i] : 0.0f }, dryR[3] = { buf[11][i], buf[12][i], dry[2] };
+                        for (int o = 0; o < 3; ++o) peak[o] = std::max ({ peak[o], (double) std::fabs (dry[o]), (double) std::fabs (dryR[o]), (double) std::fabs (ens[o]), (double) std::fabs (ensR[o]) });
+                        if (w && pedalOutput) worst = std::max (worst, (double) std::fabs (ens[0] + ens[1] + ens[2] - buf[6][i]));
+                    }
+                }
+                const int own = c.division == Engine::kUpper ? 0 : c.division == Engine::kLower ? 1 : 2;
+                if (pedalOutput)
+                {
+                    bool alone = peak[own] > 1.0e-3;
+                    for (int o = 0; o < 3; ++o) alone = alone && (o == own || peak[o] < 1.0e-6);
+                    CHECK (alone, "Line, %s: only on its own output (Swell %.2g, Great %.2g, Pedal %.2g)", c.name, peak[0], peak[1], peak[2]);
+                    CHECK (worst < 1.0e-5, "Line, %s: the Ensembles of the three outputs add up to the whole one (%.2g)", c.name, worst);
+                }
+                else if (own == 2)
+                    CHECK (peak[0] > 1.0e-3 && std::fabs (peak[0] - peak[1]) < 1.0e-6, "Line without the pedal output, %s: on both manuals' outputs alike (%.3g, %.3g)", c.name, peak[0], peak[1]);
+            }
+        // the synthesizer moved from one manual to the other while a chord is held: no step in either output
+        {
+            Engine e; tube::TubeAmp t; t.prepare (SR); e.prepare (SR);
+            Settings s; s.synth.volume = 0.8f; s.synth.manual = 1; s.synth.aR = 1.0f; e.setSettings (s);
+            std::vector<float> a ((size_t) blk), g ((size_t) blk), p ((size_t) blk); double before = 0, step = 0; float last[2] {};
+            e.noteOn (Engine::kUpper, 12);
+            for (int k = 0; k < 400; ++k)
+            {
+                if (k == 200) { s.synth.manual = 0; e.setSettings (s); }
+                e.render (a.data(), blk, t, g.data(), p.data());
+                for (size_t i = 0; i < (size_t) blk; ++i)
+                {
+                    const double d = std::max (std::fabs (a[i] - last[0]), std::fabs (g[i] - last[1]));
+                    (k < 200 ? before : step) = std::max (k < 200 ? before : step, d); last[0] = a[i]; last[1] = g[i];
+                }
+            }
+            CHECK (step <= before * 1.05, "Line: moving the synthesizer to the other manual while it sounds makes no step (%.3g, playing %.3g)", step, before);
+        }
     }
     // owner, 2026-12-21: the stationary speakers in phase with the stopped Leslie (no comb). Impulse into
     // each amplifier alone, the rotor at rest facing the grille: the peak of the two responses'
