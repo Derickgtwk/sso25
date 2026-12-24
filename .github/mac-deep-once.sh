@@ -29,6 +29,23 @@ P
     exit 0
 fi
 
+if [[ $kind == carla ]]; then   # a second real DAW-like host, whose VST3, CLAP and AU code is its own
+    cmake -B b -G Ninja -DCMAKE_BUILD_TYPE=Release > conf.txt 2>&1 || { tail -30 conf.txt; exit 1; }
+    cmake --build b --parallel --target sso25_vst3_plugin sso25_clap_plugin sso25_au_plugin > build.txt 2>&1 || { tail -30 build.txt; exit 1; }
+    pick() { find b -path b/_deps -prune -o "$@" -print | grep -v -E '/_deps/|\.(vst3|clap|component|app)/' | head -1; }
+    P=~/Library/Audio/Plug-Ins; mkdir -p $P/VST3 $P/CLAP $P/Components
+    cp -R "$(pick -name SSO-25.vst3 -type d)" $P/VST3/; cp -R "$(pick -name SSO-25.clap -type d)" $P/CLAP/; cp -R "$(pick -name SSO-25.component -type d)" $P/Components/; killall -9 AudioComponentRegistrar 2>/dev/null; auval -a 2>/dev/null | grep -i lwry
+    for v in 2.5.10 2.5.9 2.5.8 2.5.7; do for n in macOS-universal macos-universal macOS; do curl -sSLf -o c.dmg "https://github.com/falkTX/Carla/releases/download/v$v/Carla-$v-$n.dmg" 2>/dev/null && { echo "Carla $v $n"; break 2; }; done; done
+    [[ -f c.dmg ]] || { echo "no Carla to download"; exit 1; }
+    hdiutil attach c.dmg -nobrowse -mountpoint /tmp/cm > /dev/null; ls /tmp/cm; mkdir -p carla; cp -R /tmp/cm/*.app carla/; hdiutil detach /tmp/cm > /dev/null; xattr -dr com.apple.quarantine carla; find carla -name "libcarla_*" | head
+    clang++ -O1 -std=c++17 -fobjc-arc -Itests .github/mac-deep-carla.mm tests/host_window_mac.mm -framework Cocoa -o carlatest || exit 1
+    for k in vst3:$P/VST3/SSO-25.vst3 clap:$P/CLAP/SSO-25.clap au:$P/Components/SSO-25.component; do
+        echo "== ${k%%:*}"; perl -e 'alarm 200; exec @ARGV' ./carlatest "$PWD/carla/Carla.app" ${k%%:*} "${k#*:}" "$out" 2>&1 | tail -40; say "RESULT carla-${k%%:*} exit ${PIPESTATUS[0]}"
+        sleep 3; for f in $(find ~/Library/Logs/DiagnosticReports -name 'carlatest*.ips' 2>/dev/null); do python3 tests/mac_crash.py "$f"; rm -f "$f"; done
+    done
+    exit 0
+fi
+
 # ---- long: a normal build, used for a long time, with a real sound device, screens that change, and Apple's own leak finder
 cmake -B b -G Ninja -DCMAKE_BUILD_TYPE=Release > conf.txt 2>&1 || { tail -30 conf.txt; exit 1; }
 sed -i '' -E 's# -Wl,-s ##g; s#-Wl,-x ##g; s#&& [^ ]*/strip [^&]*#\&\& true #g' b/build.ninja

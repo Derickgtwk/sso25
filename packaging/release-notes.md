@@ -377,6 +377,11 @@ projects and MIDI Program Change still pick the same sounds):
   memory, and a long line once more for every letter cut off (several MB each time): with tabs automated,
   the DAW grew by up to 25 MB a second until it slowed down, froze or closed. Already so in 0.8.4. The
   plugin now keeps a bounded set of lines, and its memory stays flat.
+- **Mac, AU: the 108 factory presets are in the DAW's own preset list.** Logic, GarageBand and the other
+  hosts of the Audio Unit asked for the list and got an error, so it never showed up. Picking a preset
+  there again undoes the changes you made to it.
+- **Mac, AU: a broken MIDI message no longer closes the DAW.** A note or controller number above 127, which
+  MIDI does not have, could crash the plugin.
 - **Mac, Logic and GarageBand: the panel changes on screen when you click it.** In Logic the tabs
   changed the sound but the panel kept its old picture (reported with 0.8.4). The panel is now drawn
   into the view Logic shows from Apple's hosting service.

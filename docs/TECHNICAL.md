@@ -293,7 +293,8 @@ The controls, the presets, the panel and what talks to the computer follow it to
   `cmake/sso25_file_chooser_dir.inl` picks, on Windows and the Mac.
 - **The plugin's window:** the X11 error handling and the "cannot draw its window" message are plain C++ in
   `cmake/sso25_window_helpers.inl`.
-- **The host tests** `Vst3Zoo` and `ClapZoo` share `tests/zoo_common.h`.
+- **The host tests** `Vst3Zoo` and `ClapZoo` share `tests/zoo_common.h`, and every test host's window, mouse
+  and pictures come from `tests/host_window.h`, on the three systems (Cocoa in `tests/host_window_mac.mm`).
 
 What stays apart: opening a file window (Windows, macOS and Linux each have their own way), the graphics
 of each system, and the VST3, CLAP and AU wrappers, which speak different languages to the DAW.
@@ -702,9 +703,13 @@ CMake changes the downloaded YUP code in a few places, all from `cmake/sso25_yup
 Tests:
 - `EngineTest` (offline, no framework): tuning, octave locking, foldback and cost at full polyphony,
   and it renders demo WAVs: `cmake --build build --target EngineTest && ./build/EngineTest .`
-- `Vst3Host` (Windows and Linux): loads the packaged VST3 like a DAW and runs the `params`, `load`,
-  `play`, `state` and `stress` modes; on Windows it also opens and closes the window 12 times with
-  held notes (`editor`), measures the shaders and tests the Size menu (`resize`).
+- `Vst3Host` and `ClapHost`: load the packaged plugin like a DAW and run one mode at a time (`params`,
+  `load`, `play`, `state`, `stress`, `hostfuzz` and others); on Windows `Vst3Host` also opens and closes the
+  window 12 times with held notes (`editor`), measures the shaders and tests the Size menu (`resize`).
+- `Vst3Zoo`, `ClapZoo` and, on the Mac, `AuZoo`: generated DAWs that overlap their calls, threads and windows
+  as real ones do, some of them wrongly on purpose; each prints PASS or FAIL.
+- `tests/mac_hosts.sh` runs them all on the Mac, with the projects of older releases: in every pull request
+  on Intel, and in the Mac environment test (`mac-env.yml`) on every macOS, natively and under Rosetta.
 
 ## Files
 
