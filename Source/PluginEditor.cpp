@@ -1506,10 +1506,10 @@ void Fader::paint (yup::Graphics& g)
     }
 }
 
-// The vinyl sleeve on the synthesizer's fader levers and toggle switches (owner's photos of a Buchla Music
+// The vinyl sleeve on the synthesizer's toggle switches (owner's photos of a Buchla Music
 // Easel, 2026-12-23), white as the tabs. It stands out of the panel towards the player, so what shows
 // is its round end, at `tip`, over the body going back to where it leaves the metal, at `root`.
-static void paintVinylCap (yup::Graphics& g, yup::Point<float> root, yup::Point<float> tip, float rRoot, float rTip, yup::Color colour = sc::ivoryNew)
+static void paintVinylCap (yup::Graphics& g, yup::Point<float> root, yup::Point<float> tip, float rRoot, float rTip)
 {
     const float pi = yup::MathConstants<float>::pi;
     const float dir = tip.getY() >= root.getY() ? 1.0f : -1.0f;   // hangs below its root, or points up
@@ -1532,17 +1532,17 @@ static void paintVinylCap (yup::Graphics& g, yup::Point<float> root, yup::Point<
     const float x0 = tip.getX() - rTip, x1 = tip.getX() + rTip;
     // the body: round across, lit from the upper left, in shade where it goes down into the panel
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (skin::darker (colour, 0.22f), x0, 0.0f, 0.0f),
-        yup::ColorGradient::ColorStop (colour, x0 + (x1 - x0) * 0.35f, 0.0f, 0.35f),
-        yup::ColorGradient::ColorStop (skin::darker (colour, 0.42f), x1, 0.0f, 1.0f) }));
+        yup::ColorGradient::ColorStop (skin::darker (sc::ivoryNew, 0.22f), x0, 0.0f, 0.0f),
+        yup::ColorGradient::ColorStop (sc::ivoryNew, x0 + (x1 - x0) * 0.35f, 0.0f, 0.35f),
+        yup::ColorGradient::ColorStop (skin::darker (sc::ivoryNew, 0.42f), x1, 0.0f, 1.0f) }));
     g.fillPath (body);
     g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.38f), root.getY() - dir * rRoot,
                                          yup::Colors::black.withAlpha (0.0f), tip.getY()));
     g.fillPath (body);
     // the round end, nearest the player
     const R dome (tip.getX() - rTip, tip.getY() - rTip, 2.0f * rTip, 2.0f * rTip);
-    g.setFillColorGradient (yup::ColorGradient (skin::mix (colour, yup::Colors::white, 0.75f), tip.getX() - rTip * 0.3f, tip.getY() - rTip * 0.35f,
-                                                skin::darker (colour, 0.20f), tip.getX() + rTip * 0.95f, tip.getY() + rTip * 0.4f,
+    g.setFillColorGradient (yup::ColorGradient (skin::mix (sc::ivoryNew, yup::Colors::white, 0.75f), tip.getX() - rTip * 0.3f, tip.getY() - rTip * 0.35f,
+                                                skin::darker (sc::ivoryNew, 0.20f), tip.getX() + rTip * 0.95f, tip.getY() + rTip * 0.4f,
                                                 yup::ColorGradient::Radial));
     g.fillEllipse (dome.reduced (0.25f));
     g.setStrokeColor (yup::Colors::black.withAlpha (0.45f));
@@ -1590,34 +1590,40 @@ static void paintToggle (yup::Graphics& g, yup::Point<float> c, int thrown, floa
     paintVinylCap (g, c, { c.getX(), y }, 2.7f, 3.5f);
 }
 
-// The synthesizer's faders (owner's photos of a Buchla Music Easel, 2026-12-23; before, a Lowrey's black caps):
-// a long slot cut in the metal, the scale's lines printed at both sides of it, a white vinyl cap; the
-// name printed under it. Its travel: from miniTop to the height less miniFoot.
+// The synthesizer's faders: a long slot cut in the metal, the scale's lines printed at both sides of it, a wide
+// white cap; the name printed under it. Its travel: from miniTop to the height less miniFoot.
 static constexpr float miniTop (float caps) { return 6.5f * caps; }
 static constexpr float miniFoot (float caps, float text) { return 7.0f * caps + 11.0f * text; }
 
-// The part that slides, seen straight on: the cream carriage across the slot, a black index line at each side
-// pointing at the scale, and the lever's vinyl sleeve on it.
+// The part that slides, seen straight on: a wide flat cap in the tabs' ivory with a black line across it, which
+// reads against the scale (owner, 2026-12-24, who turned down the Buchla's sleeve on a carriage).
 static void paintSliderCap (yup::Graphics& g, float cx, float y, float k, yup::Color colour)
 {
-    const R plate (cx - 8.5f * k, y - 3.4f * k, 17.0f * k, 6.8f * k);
+    using skin::mix, skin::darker;
+    const float w = 17.0f * k, h = 8.6f * k, slope = h * 0.27f;
+    const R cap (cx - w * 0.5f, y - h * 0.5f, w, h);
+    const R crown (cap.getX(), cap.getY() + slope, w, h - 2.0f * slope), under (cap.getX(), cap.getBottom() - slope, w, slope);
     yup::Path body;
-    body.addRoundedRectangle (plate, 1.3f * k);
-    skin::softShadow (g, body, 1.0f, 1.8f, 1.6f, 0.75f);
-    const yup::Color cream (0xffd9d0b4);
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (skin::mix (cream, yup::Colors::white, 0.45f), 0.0f, plate.getY(), 0.0f),
-        yup::ColorGradient::ColorStop (cream, 0.0f, plate.getY() + plate.getHeight() * 0.3f, 0.3f),
-        yup::ColorGradient::ColorStop (skin::darker (cream, 0.35f), 0.0f, plate.getBottom(), 1.0f) }));
+    body.addRoundedRectangle (cap, 1.1f * k);
+    skin::softShadow (g, body, 0.8f * k, 1.9f * k, 1.8f * k, 0.85f);
+    // lit from above: the upper slope, the crown, and the lower slope in shade
+    g.setFillColorGradient (skin::vgrad (mix (colour, yup::Colors::white, 0.6f), cap.getY(), mix (colour, yup::Colors::white, 0.15f), crown.getY()));
     g.fillPath (body);
-    g.setFillColor (yup::Color (0xff1a1816));
-    const float lh = std::max (0.8f, 0.75f * k);
-    g.fillRect (R (plate.getX(), y - lh * 0.5f, 3.2f * k, lh));
-    g.fillRect (R (plate.getRight() - 3.2f * k, y - lh * 0.5f, 3.2f * k, lh));
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.55f));
-    g.setStrokeWidth (0.5f);
+    {
+        auto saved = g.saveState();
+        g.setClipPath (body);
+        g.setFillColorGradient (skin::vgrad (mix (colour, yup::Colors::white, 0.25f), crown.getY(), darker (colour, 0.06f), crown.getBottom()));
+        g.fillRect (crown);
+        g.setFillColorGradient (skin::vgrad (darker (colour, 0.32f), under.getY(), darker (colour, 0.5f), under.getBottom()));
+        g.fillRect (under);
+        g.setFillColor (yup::Colors::white.withAlpha (0.7f));
+        g.fillRect (R (cap.getX(), crown.getY(), w, 0.5f));
+    }
+    g.setFillColor (yup::Color (0xff161513));
+    g.fillRect (R (cap.getX() + 0.4f, y - 0.6f * k, w - 0.8f, 1.2f * k));
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.7f));
+    g.setStrokeWidth (0.6f);
     g.strokePath (body);
-    paintVinylCap (g, { cx, y - 2.6f * k }, { cx, y + 2.4f * k }, 3.5f * k, 4.4f * k, colour);
 }
 
 float Fader::valueAtY (float y) const
