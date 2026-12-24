@@ -1,6 +1,6 @@
 // A minimal VST3 host for tests: load, play, change registration, recall state, close.
 //   Vst3Host <module binary> <mode> ...   (the binary inside the .vst3 bundle)
-//   modes: params | buses | render N F [Title=v ...] | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize | midi | hostbuses | hostfuzz
+//   modes: params | buses | render N F [Title=v ...] | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize | midi | quiet | hostbuses | hostfuzz
 #include "pluginterfaces/base/ipluginbase.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
@@ -155,7 +155,8 @@ struct Handler : IComponentHandler
     std::mutex m;
     tresult PLUGIN_API performEdit (ParamID id, ParamValue) override { std::lock_guard<std::mutex> l (m); edits.push_back (id); return kResultOk; }
     tresult PLUGIN_API endEdit (ParamID) override { return kResultOk; }
-    tresult PLUGIN_API restartComponent (int32) override { return kResultOk; }
+    std::vector<int32> restarts;
+    tresult PLUGIN_API restartComponent (int32 flags) override { std::lock_guard<std::mutex> l (m); restarts.push_back (flags); return kResultOk; }
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
     {
         if (FUnknownPrivate::iidEqual (iid, IComponentHandler::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
@@ -1157,6 +1158,35 @@ int main (int argc, char** argv)
         p.close();
         printf ("midi_failures %d\n", fails);
         return fails == 0 ? 0 : 2;
+    }
+    if (mode == "quiet")
+    {
+        // The plugin tells the DAW of a change (performEdit) only when somebody other than the DAW made it. A DAW
+        // that hears its own change, or a loaded project, back marks the project as changed and asks to save it.
+        int bad = 0;
+        auto named = [&] (ParamID id) { for (auto& [i, title] : p.params()) if (i == id) return title; return std::to_string (id); };
+        auto listen = [&] (const char* what, const Events* on = nullptr)
+        {
+            for (int i = 0; i < 100; ++i) { pumpMessages(); p.block (i == 0 ? const_cast<Events*> (on) : nullptr); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+            std::lock_guard<std::mutex> l (handler.m);
+            printf ("%s: %zu changes reported", handler.edits.empty() ? "ok:  " : "FAIL:", handler.edits.size());
+            for (size_t i = 0; i < std::min<size_t> (4, handler.edits.size()); ++i) printf (" [%s]", named (handler.edits[i]).c_str());
+            printf (", %zu restarts asked", handler.restarts.size());
+            for (size_t i = 0; i < std::min<size_t> (4, handler.restarts.size()); ++i) printf (" %d", (int) handler.restarts[i]);
+            printf ("; %s\n", what);
+            bad += ! handler.edits.empty(); handler.edits.clear(); handler.restarts.clear();
+        };
+        Events on; chord (on, true);
+        listen ("just opened"); listen ("playing", &on);
+        Stream kept; p.comp->getState (&kept);
+        auto full = fullRegistration (p, 1.0), some = fullRegistration (p, 0.4);
+        p.block (nullptr, &full); listen ("the DAW's automation moved the tabs");
+        if (p.ctrl) for (auto& [id, title] : p.params()) if (title.find ("MIDI CC") == std::string::npos && title != "Program") p.ctrl->setParamNormalized (id, 0.6);   // a chosen program does move the others
+        p.block (nullptr, &some); listen ("the DAW set every control, as from its own list of them");
+        kept.pos = 0; p.comp->setState (&kept); if (p.ctrl) { kept.pos = 0; p.ctrl->setComponentState (&kept); }
+        listen ("a project was opened");
+        p.close();
+        return bad ? 2 : 0;
     }
     if (mode == "stress")
     {
