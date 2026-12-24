@@ -1,0 +1,41 @@
+name: REAPER, once
+# A one-off check in the real REAPER (its free evaluation, one computer at a time); not kept in the repository.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/reaper-once.yml', '.github/reaper-once/**']
+permissions: { contents: write, actions: read }
+jobs:
+  reaper:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: linux, run: 51501187009 }
+          - { os: windows-latest, name: windows, run: 51501187009 }
+          - { os: macos-15-intel, name: macos, run: 51501187009 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: The plugin built by an earlier run
+        shell: bash
+        run: |
+          gh run download ${{ matrix.run }} -n SSO-25-${{ matrix.name }} -D dl
+          mkdir plug && cd plug && for z in ../dl/*.zip; do 7z x -y "$z" > /dev/null || unzip -q "$z"; done; ls
+      - name: Linux desktop
+        if: matrix.name == 'linux'
+        run: sudo apt-get update > /dev/null; sudo apt-get install -y xvfb openbox xdotool imagemagick libgtk-3-0t64 libgl1-mesa-dri > /dev/null
+      - name: REAPER
+        shell: bash
+        run: |
+          if [[ "${{ matrix.name }}" == linux ]]; then xvfb-run -a -s "-screen 0 2560x1600x24 -noreset" bash -c 'openbox & sleep 1; bash .github/reaper-once/run.sh linux'; else bash .github/reaper-once/run.sh ${{ matrix.name }}; fi
+      - name: Draft release with the pictures
+        if: always()
+        shell: bash
+        run: |
+          cd out && 7z a -r ../reaper-${{ matrix.name }}.zip . > /dev/null; cd ..
+          gh release delete reaper-test-${{ matrix.name }} --repo "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
+          gh release create reaper-test-${{ matrix.name }} reaper-${{ matrix.name }}.zip --repo "$GITHUB_REPOSITORY" --draft --title "REAPER test (draft, not a release)" --notes "Run $GITHUB_RUN_ID."
