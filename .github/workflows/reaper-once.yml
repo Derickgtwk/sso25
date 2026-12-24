@@ -12,7 +12,6 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { os: ubuntu-24.04, name: linux, run: 51501187009 }
           - { os: windows-latest, name: windows, run: 51501187009 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25

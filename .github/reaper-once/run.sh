@@ -36,9 +36,10 @@ f:write (os.getenv ("PM") .. " " .. tostring (m) .. " running " .. reaper.Audio_
 L
   for m in 0 1 2 3 5 6 7; do
     sed -i "s/^mode=.*/mode=$m/" "$ini"; PM=$m "$bin" -new -nosplash "$(cygpath -w "$PWD/probe.lua")" > /dev/null 2>&1 & p=$!
-    for i in $(seq 9); do sleep 1; grep -q "^$m " "$out/probe.txt" 2>/dev/null && break; done; sleep 1; taskkill //F //IM reaper.exe > /dev/null 2>&1; sleep 1
+    for i in $(seq 14); do sleep 1; grep -q "^$m " "$out/probe.txt" 2>/dev/null && break   # "select a sound device now?" holds the script: no
+      (( i % 3 == 0 )) && powershell -NoProfile -Command "\$s=New-Object -ComObject WScript.Shell; [void]\$s.AppActivate('REAPER'); \$s.SendKeys('{ESC}')"; done; sleep 1; taskkill //F //IM reaper.exe > /dev/null 2>&1; sleep 1
     grep -qi "^$m .*running 1" "$out/probe.txt" 2>/dev/null && break
-  done; cat "$out/probe.txt"; grep -n "mode" "$ini"
+  done; cat "$out/probe.txt" 2>/dev/null || echo "no sound device was found"; grep -n "mode" "$ini"
 fi
 "$bin" -new -nosplash "$lua" > "$out/stdout.txt" 2>&1 & pid=$!
 start=$SECONDS; limit=${LIMIT:-720}; first=0
