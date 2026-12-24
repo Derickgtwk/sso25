@@ -223,20 +223,18 @@ struct CurveTable
 // decides how it sounds; level compensated, so only the character changes).
 //  - 12AX7, the organ's: tanh with a small offset (the grid-current side harder than the cut-off
 //    side: some 2nd harmonic), as before the choice existed (bit for bit).
-//  - the others: a common-cathode stage solved from the data sheet: plate current
+//  - the 300B: a common-cathode stage solved from the data sheet: plate current
 //    K (Vp + mu Vg)^1.5, K from the data sheet's operating point, on its load line (B+ through
 //    the plate load), grid current rounding the grid off past 0 V. Output scaled back to unity
 //    gain.
-//  - same headroom as the 12AX7 (owner, 2026-12-08: with the grid driven by the same volts, the
-//    tubes with a larger bias stayed clean over most of Drive's travel, up to 23 dB later than the
-//    12AX7, so their distortion could not be explored). Each tube's grid is scaled so that a sine
+//    It is a power triode (Western Electric data sheet: mu 3.85, 300 V, -61 V, 60 mA).
+//  - same headroom as the 12AX7 (owner, 2026-12-08: with the grid driven by the same volts, a
+//    tube with a larger bias stays clean over most of Drive's travel, the 300B 23 dB later than the
+//    12AX7, so its distortion could not be explored). The grid is scaled so that a sine
 //    reaches 10% THD (-20 dB, where the crunch is plainly heard) at the same level as through the
-//    12AX7, worked out from its own curve when the tables are built. The curve itself is the
-//    tube's: the 12AX7 bends early and gently, the others stay cleaner below that point and bend
-//    harder past it, each with its own share of 2nd and 3rd harmonics.
-//  - 300B: a power triode (Western Electric data sheet: mu 3.85, 300 V, -61 V, 60 mA); matched
-//    like the others. (Until 2026-12-08 every grid got the 12AX7's volts and the 300B 6 dB more:
-//    it only reached a light crunch at full Drive.)
+//    12AX7, worked out from the tube's own curve when the table is built. The curve itself is the
+//    tube's: the 12AX7 bends early and gently, the 300B stays cleaner below that point and bends
+//    harder past it, with more 2nd harmonic.
 // Then the coupling capacitor (the asymmetry's DC: 8 Hz). Unity gain for small signals.
 struct TriodeModel
 {
@@ -255,21 +253,19 @@ inline float tanhTriode (float u, const TriodeModel& m) noexcept
 
 struct TriodeSpec { const char* name; double mu, vpDs, vgDs, ipDs, bPlus, rLoad, bias; };
 
-// Data-sheet points (plate V, grid V, plate mA) and the stage they sit in. Small triodes: the
-// organ's 100K plate load from about 250 V, at their own usual bias. Sources: 6SN7GT Tung-Sol
-// (owner's upload), 300B Western Electric (owner's upload); 12AT7 from the RCA/GE data sheets as
-// commonly published. Owner (2026-12-09): only these four (with the 12AX7); the 5751, 12AY7 and
-// 12AU7 were taken out, as they sounded too close to the 300B, 6SN7 and 12AT7 (see
-// kRemovedTriodes for where saved ones go).
+// Data-sheet point (plate V, grid V, plate mA) and the stage it sits in. Only the 300B is left
+// beside the 12AX7 (owner, 2026-12-24): it is the one whose breakup is its own. Below the point
+// where both distort 10% it is far cleaner (2% against 6.5%, 3 dB below), above it it breaks at
+// once, with a 2nd harmonic 12 dB stronger. The 12AT7 and 6SN7 went the way of the 5751, 12AY7
+// and 12AU7 (2026-12-09), and a sound saved with any of them opens with the 300B: like it they
+// stay clean and then break, and their tone is nearer to it than to the 12AX7.
 inline constexpr TriodeSpec kTriodeSpecs[] = {
-    { "12AT7", 60.0, 250.0,  -2.0, 0.0100, 250.0, 100e3,  -1.5 },
-    { "6SN7",  20.0, 250.0,  -8.0, 0.0090, 250.0, 100e3,  -6.0 },
     { "300B",   3.85, 300.0, -61.0, 0.0600, 400.0,  5e3,  -61.0 },
 };
 inline constexpr int kNumTriodes = 1 + (int) (sizeof (kTriodeSpecs) / sizeof (TriodeSpec));
-// Tubes taken out (2026-12-09) -> the closest one left, for presets and projects that saved them.
 struct TriodeAlias { const char* removed; const char* now; };
-inline constexpr TriodeAlias kRemovedTriodes[] = { { "5751", "300B" }, { "12AY7", "6SN7" }, { "12AU7", "12AT7" } };
+inline constexpr TriodeAlias kRemovedTriodes[] = { { "5751", "300B" }, { "12AY7", "300B" }, { "12AU7", "300B" },
+                                                   { "12AT7", "300B" }, { "6SN7", "300B" } };
 inline constexpr double kHeadroomThd = 0.1;   // the level where the tubes are matched: 10% THD
 
 // Total harmonic distortion of a sine of amplitude a through a static curve f (DC left out).
@@ -381,38 +377,11 @@ private:
     Oversampled<Stage> tube_;
 };
 
-// --------------------------------------------------------------------------- the power tubes
-// The push-pull pair, its feedback and supply as described at the top. The tubes are a choice
-// (owner, 2026-12-08), in the same circuit; level compensated (unity small-signal gain). What
-// changes with the tube:
-//  - where it sits between cut-off and its bias (class AB closer to A or to B: the crossover),
-//    from its data sheet's class A point (cut-off = Vg - 1.5 Ia / gm with the 3/2 law, scaled to
-//    the push-pull screen voltage) and its push-pull AB1 bias;
-//  - its headroom: the ceiling scales with the square root of its data sheet push-pull power
-//    against the 7591's own data sheet 45 W (450/400 V, -21 V, 6.6k; owner, 2026-12-09: sheet
-//    against sheet; the 36 W of the Festival manual is the 7591 in the organ's lower B+), so a
-//    6L6GC clips about 0.9 dB and a KT88 about 3.5 dB later (the clean part stays at the same
-//    level, the peaks are allowed higher).
-// Only the tubes with more headroom than the 7591 are kept (owner, 2026-12-09): EL34, 6V6GT and
-// KT66 sounded nearly the same as the 7591 or clipped at or before it, so they were taken out.
-struct PowerTubeSpec { const char* name; double cutoff; float headroom; };
-inline constexpr PowerTubeSpec kPowerTubeSpecs[] = {
-    // 7591: -19 V bias, cut-off ~-24 V (see the top). 36 W in the organ, 45 W on its data sheet.
-    { "7591",  0.26, 1.0f },
-    // 6L6GC: class A 250 V, -14 V, 72 mA, 6 mA/V -> cut-off -32 V at 250 V of screen, -51 V at 400 V;
-    // push-pull AB1 450/400 V, -37 V, 55 W.
-    { "6L6GC", 0.38, 1.11f },   // sqrt (55 / 45)
-    // KT88 (GEC/M-O Valve brief data): 250 V, -15 V, 140 mA, 11.5 mA/V, mu g1g2 8 -> cut-off
-    // -33 V at 250 V, -39.5 V at 300 V of screen; push-pull AB1 tetrode fixed bias 560/300 V,
-    // -34 V, 100 W.
-    { "KT88",  0.16, 1.49f },   // sqrt (100 / 45)
-};
-inline constexpr int kNumPowerTubes = (int) (sizeof (kPowerTubeSpecs) / sizeof (PowerTubeSpec));
-// Tubes taken out (2026-12-09) -> the organ's own 7591, for presets and projects that saved them:
-// none had more headroom than the 7591, and the 7591 is also the closest one left to each.
-struct PowerTubeAlias { const char* removed; const char* now; };
-inline constexpr PowerTubeAlias kRemovedPowerTubes[] = { { "EL34", "7591" }, { "6V6GT", "7591" }, { "KT66", "7591" } };
-
+// --------------------------------------------------------------------------- the power amplifier
+// The push-pull pair of 7591s, its feedback and supply as described at the top. There was a choice
+// of power tubes from 2026-12-08 to 2026-12-24; the owner took it out, as another pair sounded
+// nearly like a little less Drive (6L6GC about 2 dB, KT88 about 5). A sound saved with one opens
+// with the 7591s.
 class PowerAmp
 {
 public:
@@ -421,38 +390,34 @@ public:
     static constexpr double kFeedback  = 10.0;  // loop gain A*beta*f'(0): ~21 dB of feedback (DSO Dwg. 7A)
     static constexpr float  kCeiling   = 1.0f / 1.3f;
     static constexpr float  kSag       = 0.08f;
+    static constexpr double kCutoff    = 0.26;  // cut-off below the bias (1 = the bias): -19 V and about -24 V (see the top)
 
     // v: the static closed-loop curve (mid band, for tests and analysis); st: the open-loop
     // push-pull pair, grid swing -> output (raw units, odd, so kept for g >= 0).
     struct Model
     {
-        const char* name; float headroom; std::vector<float> v; float range = 1.0f, scaleIn = 1.0f;
+        std::vector<float> v; float range = 1.0f, scaleIn = 1.0f;
         std::vector<float> st; float gScale = 1.0f, stMax = 1.0f, A = 1.0f, outScale = 1.0f;
     };
 
-    // All the power tubes, index 0 = 7591 (default). Built once, on first use (about 5 ms each).
-    static const Model* models()
+    // built once, on first use (about 5 ms)
+    static const Model& model()
     {
-        static const std::vector<Model> m = []
-        {
-            std::vector<Model> out;
-            for (auto& t : kPowerTubeSpecs) out.push_back (build (t));
-            return out;
-        }();
-        return m.data();
+        static const Model m = build();
+        return m;
     }
 
-    void prepare (double sr, int factorAt48k = kDefaultAmpOversampling, int tube = 0) { tubes.prepare (sr, factorAt48k, models() + tube); }
+    void prepare (double sr, int factorAt48k = kDefaultAmpOversampling) { tubes.prepare (sr, factorAt48k, &model()); }
     void reset() { tubes.reset(); }
     void setOversampling (int factorAt48k) noexcept { tubes.setFactor (factorAt48k); }
-    void setTube (int index) noexcept { tubes.setModel (models() + index); }
 
     // one sample through the amp, oversampled (input and output in the plugin's own scale)
     inline float process (float x) noexcept { return tubes.process (x); }
 
-    // the static curve (no sag) of a tube, 7591 by default, for tests
-    static float curve (float x, const Model& t0 = models()[0]) noexcept
+    // the static curve (no sag), for tests
+    static float curve (float x) noexcept
     {
+        const auto& t0 = model();
         const auto& table = t0.v;
         const float p = x * t0.scaleIn;
         const float a = std::abs (p);
@@ -477,10 +442,10 @@ private:
     static double tube (double g, double c) { const double v = grid (g) + c; return v > 0.0 ? v * std::sqrt (v) : 0.0; }
     static double stage (double g, double c) { return tube (g, c) - tube (-g, c); }
 
-    static Model build (const PowerTubeSpec& spec)
+    static Model build()
     {
-        Model out { spec.name, spec.headroom, {} };
-        const double c = spec.cutoff;
+        Model out;
+        const double c = kCutoff;
         auto& table = out.v;
         float& range = out.range;
         const double slope = 3.0 * std::sqrt (c);              // stage'(0)
@@ -589,7 +554,7 @@ public: // for EngineTest, which checks the solver
         inline float operator() (float x) noexcept
         {
             const Model& m = *model;
-            const float sc = (1.0f - kSag * sag) * m.headroom;
+            const float sc = 1.0f - kSag * sag;
             const float xr = x * m.scaleIn;
             // the parts of each filter's output fixed by its past
             const float h0 = r + (1.0f - r) * g1, h1 = (1.0f - r) * (1.0f - g1) * s1;
@@ -607,7 +572,7 @@ public: // for EngineTest, which checks the solver
             { const float v = (p - s3) * g3; const float lp = v + s3; s3 = lp + v; }
 
             const float out = y * m.outScale;
-            const float e = std::abs (out) * (1.0f / (kCeiling * m.headroom));
+            const float e = std::abs (out) * (1.0f / kCeiling);
             sag += (e - sag) * (e > sag ? cSagDown : cSagUp);
             return out;
         }

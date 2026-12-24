@@ -337,6 +337,25 @@ int main (int argc, char** argv)
     { EvList c; c.midi (0xB0, 11, 127); q.block (&c); }
     { EvList c; c.midi (0xB0, 123, 0); q.block (&c); q.rms (190); float pk = 0; for (int b = 0; b < 20; ++b) pk = std::max (pk, q.block()); check (pk < 1e-3f, "CC 123 all notes off", pk); }
 
+    // the tubes of an older project: a pre-amp tube no longer offered opens as the 300B, and the power
+    // tubes, a choice until 2026-12-24, are left out of what is saved again
+    for (auto [was, now] : { std::pair { "12AT7", "300B" }, { "6SN7", "300B" }, { "12AU7", "300B" }, { "300B", "300B" }, { "12AX7", "12AX7" }, { "?", "12AX7" } })
+    {
+        const std::string xml = std::string ("<LowreyState preampTube=\"") + was + "\" powerTube=\"KT88\"><CurrentPreset name=\"x\" factory=\"-1\">"
+                                "<PARAM id=\"powerTube\" value=\"2\" name=\"KT88\"/><PARAM id=\"preampTube\" value=\"1\" name=\"" + was + "\"/></CurrentPreset></LowreyState>";
+        struct In { const std::string* s; size_t pos = 0; } in { &xml };
+        clap_istream is { &in, [] (const clap_istream* st, void* buf, uint64_t n) -> int64_t
+            { auto* i = (In*) st->ctx; n = std::min<uint64_t> (n, i->s->size() - i->pos); memcpy (buf, i->s->data() + i->pos, n); i->pos += n; return (int64_t) n; } };
+        std::string saved;
+        clap_ostream os { &saved, [] (const clap_ostream* st, const void* b, uint64_t n) -> int64_t { ((std::string*) st->ctx)->append ((const char*) b, n); return (int64_t) n; } };
+        q.p->stop_processing (q.p); const bool loaded = q.state->load (q.p, &is); q.state->save (q.p, &os); q.p->start_processing (q.p);
+        size_t held = 0;   // the project's own tube and the one its preset holds, by name
+        for (const auto& t : { std::string ("preampTube=\"") + now + "\"", std::string ("id=\"preampTube\" value=\"") + (now[0] == '3' ? "1.0" : "0.0") + "\" name=\"" + now + "\"" })
+            held += saved.find (t) != std::string::npos;
+        const std::string what = std::string ("a project saved with a ") + was + " and KT88s opens with the " + now + " and the organ's 7591s";
+        check (loaded && held == 2 && saved.find ("powerTube") == std::string::npos && saved.find ("KT88") == std::string::npos, what.c_str(), (double) held);
+    }
+
     // a learned CC (state with a MidiMap)
     {
         const clap_id trom = q.idOf ("Swell Trombone 16'");

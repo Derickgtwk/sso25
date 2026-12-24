@@ -48,7 +48,7 @@ manual, and what had to be estimated, is in the [technical notes](docs/TECHNICAL
 - **Repeats in time with your song**: the Marimba Repeat (half of a chord on the beat, half off it) and
   the Percussion's repeat run free or follow the DAW's tempo.
 - **From clean to roaring**: DRIVE pushes the tube amplifiers into distortion before the Leslie, with a
-  choice of tubes and speakers. The LESLIE rocker picks the organ's own rotating speaker, the output
+  choice of pre-amp tube and speaker. The LESLIE rocker picks the organ's own rotating speaker, the output
   without it for your own Leslie, or a clean output for each keyboard.
 - **108 factory presets**: many from the registration books of the era, plus rock classics, the new voices
   and modern synth layers. Save your own, in folders.
@@ -171,9 +171,9 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
   - *MIDI*: **Keyboard layout** (three channels or one split keyboard), the list of **learned
     controls** (click one to forget it) and **Forget all learned controls**.
   - *Sound*: **Amp oversampling** (Off to 16x: smoother highs when Drive distorts, more CPU; a
-    setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, 12AT7, 6SN7, 300B),
-    **Power tubes** (7591, 6L6GC, KT88) and the **Leslie speaker** used by Leslie Internal. Tubes
-    and speaker are saved in presets.
+    setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, the organ's,
+    which dirties early and bit by bit; or 300B, clean for longer, then breaks up all at once) and the
+    **Leslie speaker** used by Leslie Internal. Tube and speaker are saved in presets.
 - **Rest the pointer on any control**: a balloon says what it does. On a phone or tablet, hold a tab and choose
   *What it does*.
 - **Right-click a tab, a rocker, a lever, a lit button of the plate, GLIDE or HARP**: **MIDI Learn** for that control, then move a
@@ -182,7 +182,7 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
   faders also have **Reset to default**, and in a DAW **DAW menu for this parameter...** opens the
   host's own menu (automation and so on).
 
-![The panel's right-click menu](docs/menu-panel-right-click.png)
+![The panel's right-click menu](docs/menu-right-click.png)
 
 Other shortcuts: the **left/right arrow keys** step through presets, **Ctrl/Cmd +** and **-**
 change the size (or use SIZE), and **double-click a fader** to put it back. In the Standalone app,

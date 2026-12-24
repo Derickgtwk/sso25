@@ -6,7 +6,7 @@ and pedals, made stronger by the rest of the Lowrey family.
 Three new stops, a Percussion and the Golden Harp from a later Lowrey, two Symphonizers, the H25-4's Ensemble chorus, stereo from the organ's two
 amplifiers, a new look, sound
 refinements taken from the organ's drawings, and fixes. Projects and presets saved with earlier versions open with the settings they were saved with
-(the new stops off).
+(the new stops off; only a tube that is no longer offered changes, see Sound).
 
 ## New: Marimba Repeat
 
@@ -195,7 +195,7 @@ stereo features". Until now everything went through one. A new **STEREO** group 
   there.
 - **On LINE** (no amplifiers, no Leslie) the controls that do nothing there are drawn faded, as the
   Drive fader already was: the four STEREO rockers, and in the right-click menu
-  the amp oversampling, the tubes and the Leslie speaker.
+  the amp oversampling, the pre-amp tube and the Leslie speaker.
 - Every rocker at Both (the middle, the default, and every project and preset saved before) sounds
   exactly as before: both amplifiers hear the same. The method-book presets play on the Main (the
   1950s Lowreys had no Leslie); the Band, Soft Machine and Beatles presets on the Leslie. Each amplifier has its own pre-amps and 7591 power stage, all set by the Drive.
@@ -319,6 +319,11 @@ projects and MIDI Program Change still pick the same sounds):
   down **Med.**, and Solo 8' is the loudest, over both. It used to add a sound of its own that the organ does not
   have. Older projects and presets sound as they did: the old voice stays in them until you click the tab. Ten
   factory presets that used it now use the real tab.
+- **Fewer tubes to choose from**: the right-click menu keeps the two pre-amp tubes that behave differently, the
+  organ's 12AX7 (dirties early and bit by bit) and the 300B (clean for longer, then breaks up all at once, warmer).
+  The 12AT7 and 6SN7 are gone, and so is the power tube menu: the organ's own pair of 7591s is always in. Projects
+  and presets saved with a 12AT7 or 6SN7 open with the 300B, and those with 6L6GCs or KT88s open with the 7591s, so
+  they can sound a little different with the Drive up. No factory preset used any of them.
 - **The firing system of the upper 8'-4'-2' tabs follows the organ's keying drawing more closely**:
   every key has its own 10K feed and sustain capacitor (.33 MFD, .22 on the top 8 keys), and Swell to
   Great and AOC charge the keys through their own resistors. Notes with sustain take a little longer

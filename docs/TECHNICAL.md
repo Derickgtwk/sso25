@@ -309,36 +309,29 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   at the end, the organ calls the TubeAmp at three points per sample: `manuals()`, `pedal()` and
   `power()`. Order and sound are the same as before the split (36 hashed renders, bit for bit
   identical). The pre-amp receives a `TriodeModel`.
-- Tube choice (owner, 2026-12-08), in the panel's right-click menu (Sound), saved in the project by
-  name (preampTube, powerTube; an old project opens with the organ's own), and also in presets
-  (since 0.8.1). Drive keeps its travel; the tube only changes the character (level compensated).
-  Switching with audio running crossfades in 10 ms. Pre-amp: 12AX7 (default, the earlier tanh
-  model, bit for bit), 12AT7, 6SN7 (owner's Tung-Sol datasheet) and 300B (owner's Western Electric
-  datasheet). Only these four (owner, 2026-12-09): 5751, 12AY7 and 12AU7 were removed for sounding
-  too close to 300B, 6SN7 and 12AT7; a preset or project that saved one of them opens with that
-  closest neighbour (5751→300B, 12AY7→6SN7, 12AU7→12AT7). Model: common-cathode stage solved by the
-  3/2 law with the datasheet's µ and operating point, 100K load (300B: 5K, 400 V). Same headroom as
-  the 12AX7 (owner's request, 2026-12-08): each tube's grid is scaled so that a sine reaches 10% THD
-  (-20 dB) at the same level as through the 12AX7 (1.554), computed from the tube's own curve when
-  the tables are built. Before, the grid got the same volts as the 12AX7 (1.2 V per unit) and the
-  300B +6 dB, and the ones with larger bias saturated up to 23 dB later (12AU7/6SN7 ~+14 dB, 300B
-  ~+23 dB), outside the Drive's travel. The curve is still each tube's own: below that point the
-  others are cleaner than the 12AX7 (which bends early and softly) and above it they bend harder,
-  each with its own ratio of 2nd and 3rd harmonics. Drive split (owner's decision, 2026-12-08): the
-  pre-amp gets the whole Drive and its output already drops half of the Drive (in dB), so the power
-  tubes get only half; before, they got all of it and clipped first, and the pre-amp tube hardly
-  mattered. Limit: full chords of Init already touch the power ceiling at Drive 0, so on chords the
-  pre-amp tube changes the colour more than the amount; at Drive +24 the power tubes rise 12 dB and
-  saturate with any pre-amp. Check: the model's 300B gives H2 -25/H3 -32 dB at 300 V/-61 V/2400 Ω,
-  the datasheet -26/-37. Power: 7591 (default, bit for bit), 6L6GC, KT88 (GEC/M-O Valve sheets), in
-  the same push-pull with the same feedback; what changes is the cutoff relative to the bias
-  (crossover) and the headroom (square root of the sheet's push-pull power against the 45 W of the
-  7591 sheet, owner 2026-12-09; the manual's 36 W is the 7591 at the organ's B+: 6L6GC ~0.9 dB
-  later, KT88 ~3.5 dB later). Only those with more headroom than the 7591 were kept (owner,
-  2026-12-09): EL34, 6V6GT and KT66 sounded almost the same as the 7591 or saturated together with
-  or before it (10% distortion: 6V6GT -2.3 dB, KT66 +1.3, 7591 and EL34 +2.0, 6L6GC +3.8, KT88
-  +6.3) and were removed; presets and projects that saved them open with the 7591. CPU: same as
-  before (tables built once at load).
+- Pre-amp tube choice (owner, 2026-12-08; two tubes since 2026-12-24), in the panel's right-click menu
+  (Sound), saved by name in the project (preampTube; an old project opens with the organ's own) and in
+  presets (since 0.8.1): 12AX7 (default, a tanh with a small offset) and 300B (Western Electric data
+  sheet). Drive keeps its travel; the tube only changes the character (level compensated). Switching
+  with audio running crossfades in 10 ms. The 300B is a common-cathode stage solved by the 3/2 law with
+  the data sheet's µ and operating point, 5K load, 400 V. Same headroom as the 12AX7 (owner's request,
+  2026-12-08): its grid is scaled so that a sine reaches 10% THD (-20 dB) at the same level as through
+  the 12AX7 (1.554), computed from the tube's own curve when the table is built; driven by the same
+  volts it saturated about 23 dB later, outside the Drive's travel. Check: the model gives H2 -25/H3 -32
+  dB at 300 V/-61 V/2400 Ω, the data sheet -26/-37.
+- What the two tubes do, measured with a sine around that common 10% point, through the whole amplifier
+  at Drive 12 (2026-12-24): 3 dB below it the 12AX7 has 6.5% distortion and the 300B 2%; 3 dB above it,
+  16% and 20%, the 300B with 12 dB more second harmonic. The 12AX7 dirties early and bit by bit, the 300B
+  stays clean and then breaks at once. Drive split (owner, 2026-12-08): the pre-amp gets the whole Drive
+  and its output already drops half of it (in dB), so the power tubes get only half. At Drive 0 the
+  7591s break first and hide the pre-amp tube; from Drive 12 up the difference is the pre-amp's own.
+- Tubes tried and removed. Pre-amp: 5751, 12AY7, 12AU7 (owner, 2026-12-09), 12AT7 and 6SN7 (owner,
+  2026-12-24): they too stay clean and then break, nearer to the 300B than to the 12AX7, so projects and
+  presets that name one of them open with the 300B. Power: EL34, 6V6GT, KT66 (2026-12-09), 6L6GC and
+  KT88 (2026-12-24): over whole registrations they came to little more than a small move of the Drive
+  (6L6GC about -2 dB, KT88 about -5 dB). The power amplifier is the organ's own pair of 7591s, and a
+  saved power tube is ignored. The 12AX7 and the 300B, with the 7591s, were compared before and after
+  the removal: 24 of 24 renders bit for bit identical.
 - Built-in Leslie (Leslie Trem and Leslie Int./Ext.). It is an engine separate from the organ, in
   the `Source/leslie/` folder (owner's request): `LeslieEngine.h` (rotor, console, microphones),
   `LeslieSpeakers.h` (C8R, stationary 10", crossover) and `LeslieFilters.h` (its own filters). It
