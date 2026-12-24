@@ -580,14 +580,25 @@ static bool hostEditor()
     Unit a (48000, 512, false); if (! opened (H, a)) return false;   // Logic may ask for the view first
     Win win (900, 600); if (! showIn (H, a, win)) return false;
     a.init (48000, 512); a.chord (true); double before = 0; int n = 0; auto t0 = Clock::now();
-    while (ms (t0, Clock::now()) < gSecs * 3000 || n < 12)
+    const auto again = [&]
     {
         @autoreleasepool { clearWin (win); a.loud (5); if (! showIn (H, a, win, n % 6 == 0)) return false; a.loud (5); }   // as an application's own loop frees the views
         pumpWindows(); if (++n == 6) before = memoryMB();
         if (n % 6 == 0) printf ("  %d openings: %.1f MB\n", n, memoryMB());
+        return true;
+    };
+    while (ms (t0, Clock::now()) < gSecs * 3000 || n < 12) if (! again()) return false;
+    double grew = memoryMB() - before; printf ("  opened %d times, memory %+.1f MB after the 6th\n", n, grew);
+    if (grew >= 60)
+    {
+        // the graphics driver fills caches of its own on some Macs: does it go on, and what is it?
+        const auto kinds = [] { fflush (stdout); (void) system (("footprint " + std::to_string (getpid()) + " 2>/dev/null | sed -n '/Dirty/,/TOTAL/p' | awk 'NF > 5' | head -12").c_str()); };
+        kinds(); for (int i = 0; i < 12; ++i) if (! again()) return false;
+        before = memoryMB(); for (int i = 0; i < 18; ++i) if (! again()) return false;
+        grew = memoryMB() - before; kinds(); printf ("  18 openings later: %+.1f MB\n", grew);
+        NEED (grew < 27, "memory grows each time the window opens");
     }
-    const double grew = memoryMB() - before; printf ("  opened %d times, memory %+.1f MB after the 6th\n", n, grew);
-    NEED (grew < 60, "memory grows each time the window opens"); clearWin (win); a.render (512);
+    clearWin (win); a.render (512);
     return true;
 }
 
