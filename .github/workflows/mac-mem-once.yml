@@ -1,0 +1,17 @@
+name: Mac window memory, once
+# What grows, about 4 MB each time, when the AU's window is opened again and again on Apple silicon? Not kept in the repository.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/mac-mem-once.yml', '.github/mem-once/**']
+permissions: { contents: read, actions: read }
+jobs:
+  memory:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4   # the plugin of 78cff04, the same code
+        with: { name: mac-build, path: dl, run-id: '51547465580', github-token: '${{ github.token }}' }
+      - run: bash .github/mem-once/run.sh
