@@ -174,7 +174,7 @@ public:
     // Shoe: the expression shoe, a rubber tread sliding in a chrome track.
     // Lever: a T-handle slide lever in a slot cut in the metal, its name printed above and the
     // ends of its travel printed either side of the scale line (Lowrey Symphonizer panel).
-    // Mini: an upright fader with a wide white cap, its name under it (the synthesizer, the strings, the Choir, the Wow Wow).
+    // Mini: an upright fader with a white cap, its name under it (the synthesizer, the strings, the Choir, the Wow Wow).
     enum Kind { Slider, Knob, Shoe, Lever, Mini };
     Kind kind = Slider;
     std::function<float()> getValue;              // 0..1

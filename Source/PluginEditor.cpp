@@ -1590,40 +1590,53 @@ static void paintToggle (yup::Graphics& g, yup::Point<float> c, int thrown, floa
     paintVinylCap (g, c, { c.getX(), y }, 2.7f, 3.5f);
 }
 
-// The synthesizer's faders: a long slot cut in the metal, the scale's lines printed at both sides of it, a wide
-// white cap; the name printed under it. Its travel: from miniTop to the height less miniFoot.
+// The synthesizer's faders: a long slot cut in the metal, the scale's lines printed at both sides of it, a white
+// cap; the name printed under it. Its travel: from miniTop to the height less miniFoot.
 static constexpr float miniTop (float caps) { return 6.5f * caps; }
 static constexpr float miniFoot (float caps, float text) { return 7.0f * caps + 11.0f * text; }
 
-// The part that slides, seen straight on: a wide flat cap in the tabs' ivory with a black line across it, which
-// reads against the scale (owner, 2026-12-24, who turned down the Buchla's sleeve on a carriage).
+// The part that slides, after the owner's photos of a Buchla Music Easel: the cream carriage across the slot, a black
+// index line at each side pointing at the scale, and the lever's vinyl sleeve. Seen exactly end on, the sleeve is
+// round and stands in the middle of the carriage (owner, 2026-12-24: never leaning, as if looked at from above).
 static void paintSliderCap (yup::Graphics& g, float cx, float y, float k, yup::Color colour)
 {
     using skin::mix, skin::darker;
-    const float w = 17.0f * k, h = 8.6f * k, slope = h * 0.27f;
-    const R cap (cx - w * 0.5f, y - h * 0.5f, w, h);
-    const R crown (cap.getX(), cap.getY() + slope, w, h - 2.0f * slope), under (cap.getX(), cap.getBottom() - slope, w, slope);
-    yup::Path body;
-    body.addRoundedRectangle (cap, 1.1f * k);
-    skin::softShadow (g, body, 0.8f * k, 1.9f * k, 1.8f * k, 0.85f);
-    // lit from above: the upper slope, the crown, and the lower slope in shade
-    g.setFillColorGradient (skin::vgrad (mix (colour, yup::Colors::white, 0.6f), cap.getY(), mix (colour, yup::Colors::white, 0.15f), crown.getY()));
-    g.fillPath (body);
+    auto circle = [cx, y] (float r) { return R (cx - r, y - r, 2.0f * r, 2.0f * r); };
+    const float r = 4.7f * k;
     {
-        auto saved = g.saveState();
-        g.setClipPath (body);
-        g.setFillColorGradient (skin::vgrad (mix (colour, yup::Colors::white, 0.25f), crown.getY(), darker (colour, 0.06f), crown.getBottom()));
-        g.fillRect (crown);
-        g.setFillColorGradient (skin::vgrad (darker (colour, 0.32f), under.getY(), darker (colour, 0.5f), under.getBottom()));
-        g.fillRect (under);
-        g.setFillColor (yup::Colors::white.withAlpha (0.7f));
-        g.fillRect (R (cap.getX(), crown.getY(), w, 0.5f));
+        const R plate (cx - 8.8f * k, y - 3.0f * k, 17.6f * k, 6.0f * k);
+        yup::Path body;
+        body.addRoundedRectangle (plate, 1.2f * k);
+        skin::softShadow (g, body, 0.0f, 1.4f * k, 1.6f * k, 0.8f);
+        const yup::Color cream (0xffd9d0b4);
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (mix (cream, yup::Colors::white, 0.5f), 0.0f, plate.getY(), 0.0f),
+            yup::ColorGradient::ColorStop (cream, 0.0f, y, 0.5f),
+            yup::ColorGradient::ColorStop (darker (cream, 0.3f), 0.0f, plate.getBottom(), 1.0f) }));
+        g.fillPath (body);
+        g.setFillColor (yup::Color (0xff1a1816));
+        const float lh = std::max (0.8f, 0.8f * k);
+        g.fillRect (R (plate.getX() + 0.3f, y - lh * 0.5f, 3.6f * k, lh));
+        g.fillRect (R (plate.getRight() - 0.3f - 3.6f * k, y - lh * 0.5f, 3.6f * k, lh));
+        g.setStrokeColor (yup::Colors::black.withAlpha (0.6f));
+        g.setStrokeWidth (0.5f);
+        g.strokePath (body);
     }
-    g.setFillColor (yup::Color (0xff161513));
-    g.fillRect (R (cap.getX() + 0.4f, y - 0.6f * k, w - 0.8f, 1.2f * k));
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.7f));
+    // the sleeve, seen end on: its round tip in the middle, the side going down to the panel as a rim all round it
+    yup::Path rim;
+    rim.addEllipse (circle (r));
+    skin::softShadow (g, rim, 0.0f, 1.3f * k, 1.7f * k, 0.85f);
+    g.setFillColorGradient (skin::vgrad (darker (colour, 0.10f), y - r, darker (colour, 0.48f), y + r));
+    g.fillPath (rim);
+    const float tip = r * 0.84f;
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Radial, {
+        yup::ColorGradient::ColorStop (mix (colour, yup::Colors::white, 0.85f), cx, y - tip * 0.30f, 0.0f),
+        yup::ColorGradient::ColorStop (mix (colour, yup::Colors::white, 0.2f), cx, y + tip * 0.35f, 0.5f),
+        yup::ColorGradient::ColorStop (darker (colour, 0.22f), cx, y + tip * 1.05f, 1.0f) }));
+    g.fillEllipse (circle (tip));
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.65f));
     g.setStrokeWidth (0.6f);
-    g.strokePath (body);
+    g.strokeEllipse (circle (r));
 }
 
 float Fader::valueAtY (float y) const
