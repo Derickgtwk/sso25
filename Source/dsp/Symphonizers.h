@@ -7,6 +7,7 @@
 #include "StringSymphonizer.h"
 #include "SymphonizersH25.h"
 #include "ChoirD575.h"
+#include <cmath>
 #include <cstdint>
 
 namespace lowrey
@@ -32,8 +33,9 @@ public:
     {
         float brass = 0.0f, strLower = 0.0f, strUpper = 0.0f;
         float strMainLower = 0.0f, strMainUpper = 0.0f;   // of strLower / strUpper, the Ensemble's Channel 1 share (stereo)
-        // what goes only through the Ensemble: the Symphonic Strings, the Choir, the synthesizer's send
-        float ensStrings = 0.0f;
+        // what goes only through the Ensemble: the Symphonic Strings, the Choir, the synthesizer's send. All of it in
+        // ensStrings, or, when each keyboard has its own output (Line), what the lower manual and the pedal play apart
+        float ensStrings = 0.0f, ensLower = 0.0f, ensPedal = 0.0f;
     };
 
     void prepare (double sr) noexcept
@@ -42,6 +44,7 @@ public:
         strings.prepare (sr);
         h25Strings.prepare (sr);
         choir.prepare (sr);
+        cShare = (float) (1.0 - std::exp (-1.0 / (0.004 * sr)));
     }
 
     void reset() noexcept
@@ -59,6 +62,7 @@ public:
         const bool symStr = on && s.stringsModel == 1, freeman = on && ! symStr;
         auto sp = s.synth;
         sp.tuneCents = s.tuneCents;
+        synthManual = sp.manual;
         if (! on) sp.volume = 0.0f;
         synth.set (sp);
         strings.set (freeman ? s.stringVoices : 0u, s.stringManual, s.stringChorus, s.stringTouchVibrato, s.stringSustain,
@@ -75,6 +79,7 @@ public:
     // Once per block, before the generator: adds the tones their live keys read to need (2 x 64 bits).
     void prepareBlock (const bool* upperHeld, const bool* lowerHeld, uint64_t* need) noexcept
     {
+        if (! synthOn) for (int i = 0; i < 3; ++i) share[i] = shareTarget (i);
         synthOn = synth.active();
         stringsOn = strings.active();
         auto mark = [need] (int t) { need[t >> 6] |= (uint64_t) 1 << (t & 63); };
@@ -93,20 +98,32 @@ public:
     float upperCancelTarget() const noexcept { return cancelUpper ? 0.0f : 1.0f; }
     float lowerCancelTarget() const noexcept { return cancelLower ? 0.0f : 1.0f; }
 
-    Out process (const bool* upperHeld, const bool* lowerHeld, const float* sq) noexcept
+    // apart: each keyboard's share of what goes to the Ensemble by itself (Line)
+    Out process (const bool* upperHeld, const bool* lowerHeld, const float* sq, bool apart = false) noexcept
     {
         Out o;
         if (synthOn)
         {
             float toEns = 0.0f;
             synth.process (upperHeld, lowerHeld, pedal, sq, o.brass, toEns);
-            o.ensStrings += toEns;
+            // where it is played moves smoothly (4 ms), so changing it while it sounds does not click
+            for (int i = 0; i < 3; ++i)
+                if (share[i] != shareTarget (i))
+                {
+                    share[i] += (shareTarget (i) - share[i]) * cShare;
+                    if (std::fabs (share[i] - shareTarget (i)) < 1.0e-5f) share[i] = shareTarget (i);
+                }
+            if (! apart) o.ensStrings += toEns;
+            else { o.ensStrings += toEns * share[1]; o.ensLower += toEns * share[0]; o.ensPedal += toEns * share[2]; }
         }
         if (stringsOn) strings.process (upperHeld, lowerHeld, sq, o.strLower, o.strUpper, &o.strMainLower, &o.strMainUpper);
-        if (h25On) o.ensStrings += h25Strings.process (upperHeld, lowerHeld, sq);
-        if (choirOn) o.ensStrings += choir.process (upperHeld, lowerHeld, sq);
+        float low = 0.0f;
+        if (h25On)   { o.ensStrings += h25Strings.process (upperHeld, lowerHeld, sq, apart ? &low : nullptr); o.ensLower += low; low = 0.0f; }
+        if (choirOn) { o.ensStrings += choir.process (upperHeld, lowerHeld, sq, apart ? &low : nullptr); o.ensLower += low; }
         return o;
     }
+    // the part of the synthesizer's sound that each keyboard plays: 0 lower, 1 upper, 2 pedals
+    float synthShare (int keyboard) const noexcept { return share[keyboard]; }
 
     // this block: the synthesizer's main output to be mixed
     bool brassRunning() const noexcept { return synthOn; }
@@ -119,7 +136,11 @@ public:
     void setOrganPitch (double ratio) noexcept { synth.organPitch = ratio; }   // the organ's vibrato/glide, for the synth's Pulse
 
 private:
+    float shareTarget (int keyboard) const noexcept { return keyboard == synthManual ? 1.0f : 0.0f; }
+
     SynthSymphonizer synth;
+    int synthManual = 1;
+    float share[3] { 0.0f, 1.0f, 0.0f }, cShare = 1.0f;
     StringSymphonizer strings;
     SymphonicStringsH25 h25Strings;
     ChoirD575 choir;

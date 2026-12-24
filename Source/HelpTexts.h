@@ -90,6 +90,7 @@ inline constexpr HelpText kHelpTexts[] = {
       "Fast. Its CHORUS SPEED lever is on the SYMPH plate. From the Lowrey GAK25H." },
     { kParamEnsemble, "Ensemble: Off / Ensemble / Celeste",
       "Makes the organ wide and thick: three moving copies of the sound, at the left, centre and right, beside the dry organ. "
+      "With the built-in Leslie they play speakers that stand still. "
       "Celeste keeps only the slow movement. The two rockers on its right choose which tabs go through it. From the Lowrey H25-4." },
     { kParamEnsTibia, "Ensemble on the flutes", "Sends the flutes of both manuals through the Ensemble. Does nothing while the Ensemble rocker is Off." },
     { kParamEnsReed,  "Ensemble on the reeds and strings",
@@ -114,8 +115,8 @@ inline constexpr HelpText kHelpTexts[] = {
       "The motor of the built-in rotating speaker. Slow: a gentle chorus. Stop: the rotor coasts to a halt. Fast: tremolo." },
     { kParamLeslieExt, "Leslie: Internal / External / Line",
       "Where the sound comes out. Internal: the organ's own rotating speaker. External: no rotating speaker, for a Leslie of your own. "
-      "Line: no Leslie and no Drive, and in the DAW the Swell, the Great and the pedal each have their own output. If the DAW leaves "
-      "the third output off, the pedal plays on the other two." },
+      "Line: no Leslie and no Drive, and in the DAW each keyboard (Swell, Great, pedal) has its own output, with all "
+      "it plays. If the DAW leaves the third output off, the pedal plays on the other two." },
     { kParamStereoSwell, "Swell: Main / Both / Leslie",
       "Which speakers play the Swell. Main: the ones that stand still. Leslie: the rotating one. Both: all of them." },
     { kParamStereoGreat, "Great: Main / Both / Leslie",

@@ -213,7 +213,7 @@ The **LESLIE** rocker (bottom left) decides where the sound goes:
 - **INTERNAL**: the organ's own rotating speaker, in stereo, after the tube amplifier.
 - **EXTERNAL** (default): the tube amplifier without the rotor, for your own Leslie (plugin or real).
 - **LINE**: the clean signal, with no amplifier, no Drive and no Leslie, and **each division on its
-  own output**.
+  own output**, with its Ensemble, strings, Choir and synthesizer.
 
 The **STEREO** rockers next to it are the organ's two amplifiers, Main and Leslie. **Swell** and
 **Great** (the Lincolnwood's) send each manual to the Main, the Leslie or Both; **Tibia** and

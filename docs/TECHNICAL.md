@@ -139,7 +139,11 @@ open with the new one.
   like the others. If the DAW doesn't connect the third, the pedal goes back to the first two at
   -3 dB each; if it doesn't connect the second, the Great is added to the main one. In Internal and
   External only the main output plays: pedal and manuals go together through the amplifier and the
-  Leslie.
+  Leslie. Rule (owner, 2026-12-23): in LINE everything a keyboard plays leaves by that keyboard's
+  output: the organ, its chorus and Ensemble, the strings, the Choir, and the synthesizer wherever it
+  is played. (Until then the Ensemble of both manuals, the lower Symphonic Strings and Choir and the
+  synthesizer all came out of the Swell's.) What the three outputs add up to is the same as one
+  output with all of it. EngineTest plays each keyboard alone with each of them and checks the other outputs.
 - Amplifier input (DSO Dwg. 7A, Festival p. 319): the manuals enter the switching pre-amp through
   .01 µF + 470K + 22K, with 680K + .02 in its feedback: a bass shelf (-0.8 dB at 65 Hz, -2.4 dB at
   33 Hz; the pedals enter directly through their 470K). Brilliance Normal is 270K in series with the
@@ -229,7 +233,9 @@ It is the same sound, with one place to change and none to forget. Since Dec. 23
   connection are added, and the audio loop goes through each connection once. The gains are worked
   out only while a tab, a Solo or Accomp moves.
 - **Symphonic Strings.** One set of 13 group networks for both manuals, which leave by the same wire
-  to the Ensemble. Each manual keeps its keyers and its side of the balance.
+  to the Ensemble. Each manual keeps its keyers and its side of the balance. LINE is the exception:
+  there the lower manual leaves by its own output, so it goes through a second set, as the Choir's lower
+  half goes through a second filter board. Neither runs outside LINE.
 - **Freeman strings.** One chain (filters, spring, delay) for both manuals, as in the instrument,
   which has one keyboard. In LINE its output follows the manual that plays it.
 - **The way out** (`OutputChain` in `LowreyEngine.h`). Coupling, Brilliance, expression shoe and DC
@@ -246,7 +252,8 @@ What stays in copies, because the sum would not be the same:
   before them would make one manual or family distort the other;
 - the synthesizer's filters, one per voice: each follows its own envelope;
 - the Ensemble's three delay lines and the two phasers of the Multi-Channel Chorus: each moves
-  differently;
+  differently (in LINE the three keyboards share the Ensemble's modulation and delay times, and each
+  keeps its own samples);
 - the organ, the tube amplifier and the Leslie (`dsp/`, `tube/`, `leslie/`) as code: they share
   nothing on purpose, not even the small filters, so that any of them can be used alone.
 
@@ -377,6 +384,14 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   the low C of the pedals, 32.7 Hz, comes out about 19 dB lower, and the pedal bass is heard through
   its harmonics) and the cone's limit at 4 kHz. These are my curves from that data, not measurements
   of a Festival.
+- The Ensemble's speakers (Internal only; owner, 2026-12-23: with the built-in Leslie a sound can only
+  leave by the Leslie or by the stationary speakers). The H25-4 plays its three outputs through the Main
+  amplifier's speakers and two 6x9" ones of the chorus amplifiers. No response of the 6x9" is
+  published, so here each side has the Main's stationary speakers (`CtsStationaryIR.h`), at the same
+  level and delay as the Main amplifier's. Before, the copies were added after the Leslie as they
+  were, brighter than the organ: with a String 8' the part above 4 kHz rose 8 dB with the Ensemble
+  on, against 4 dB now. The stationary speakers also forget what was ringing in them when the rocker
+  leaves Internal: a trace of it used to come back on returning.
 - Power amplifier and external output: per the service manual (pp. 321-322, items II.A and III.B),
   the Leslie signal goes through the Leslie amplifier (12AX7 + a push-pull pair of 7591s) and only
   then, already at the transformer output, reaches Sw. 6, which chooses between the built-in speaker

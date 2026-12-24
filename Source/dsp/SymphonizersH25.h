@@ -159,7 +159,10 @@ public:
             { 500e-12, 500e-12, 33e3, 82e3, 800e-12 },   // b 11
         };
         for (int g = 0; g < kNumGroups; ++g)
+        {
             net[g].design (kNet[g][0], kNet[g][1], kNet[g][2], kNet[g][3], kNet[g][4], sr);
+            lowerNet[g] = net[g];
+        }
         for (int k = 0; k < kNumKeys; ++k)
         {
             const int j = k / 6 - (k / 12);   // half-octave of the keyboard: C-F, F#-B
@@ -182,6 +185,7 @@ public:
     {
         std::memset (env, 0, sizeof (env));
         for (auto& n : net) n.reset();
+        for (auto& n : lowerNet) n.reset();
         for (auto& g : footGain) g = 0.0;
         live = false;
     }
@@ -219,7 +223,8 @@ public:
 
     // One sample: the strings of both manuals (for the Ensemble). They play through one set of group networks: the
     // networks are linear and the two manuals leave by the same wire, so each keeps only its keyers and its balance.
-    float process (const bool* upperHeld, const bool* lowerHeld, const float* sq) noexcept
+    // Only when the lower manual must leave apart (Line, each manual its own output) it has a set of its own, into 'lowerApart'.
+    float process (const bool* upperHeld, const bool* lowerHeld, const float* sq, float* lowerApart = nullptr) noexcept
     {
         // the FET switchers (a short fade)
         bool anyFoot = false;
@@ -230,10 +235,11 @@ public:
             if (t == 0.0 && footGain[f] < 1.0e-6) footGain[f] = 0.0;
             anyFoot = anyFoot || footGain[f] != 0.0;
         }
-        double bus[kNumGroups] {};
+        double both[kNumGroups] {}, apart[kNumGroups] {};
         bool any = false;
         for (int m = 0; m < 2; ++m)
         {
+            double* bus = m == 0 && lowerApart != nullptr ? apart : both;
             const bool* held = m == 0 ? lowerHeld : upperHeld;
             const double bal = m == 0 ? balLower : balUpper;
             const double g0 = m == 0 ? 0.0 : footGain[Cello16] * kCelloLevel * bal;
@@ -251,14 +257,20 @@ public:
                 if (g2 != 0.0) bus[group[2][k]] += e * g2 * (double) sq[tone[2][k]];
             }
         }
-        double out = 0.0;
         bool ring = false;
-        for (int g = 0; g < kNumGroups; ++g)
+        auto through = [&ring] (h25::Net3* nets, const double* bus)
         {
-            if (bus[g] == 0.0 && net[g].silent()) continue;
-            out += net[g].process (bus[g]);
-            ring = true;
-        }
+            double out = 0.0;
+            for (int g = 0; g < kNumGroups; ++g)
+            {
+                if (bus[g] == 0.0 && nets[g].silent()) continue;
+                out += nets[g].process (bus[g]);
+                ring = true;
+            }
+            return out;
+        };
+        const double out = through (net, both);
+        if (lowerApart != nullptr) *lowerApart = (float) (through (lowerNet, apart) * vol * kOutputScale);
         live = any || ring || anyFoot;
         return (float) (out * vol * kOutputScale);
     }
@@ -273,7 +285,7 @@ private:
     double footGain[5] {};
     int tone[3][kNumKeys] {}, group[3][kNumKeys] {};
     int lo[2] { 0, 0 }, hi[2] { kNumKeys, kNumKeys };
-    h25::Net3 net[kNumGroups];
+    h25::Net3 net[kNumGroups], lowerNet[kNumGroups];   // lowerNet: only when the lower manual leaves apart
 };
 
 // (The H25-4's Orchestral Symphonizer, Schematics 22-26, was here until 2026-12-22: owner, "o orchestral

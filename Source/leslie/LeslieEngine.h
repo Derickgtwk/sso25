@@ -124,6 +124,7 @@ public:
         statLine.assign ((size_t) size, 0.0f);
         speakers.prepare (sr);
         stationary.prepare (sr);
+        for (int c = 0; c < 2; ++c) { chorusLine[c].assign ((size_t) size, 0.0f); chorus[c].prepare (sr); }
         for (int k = 0; k < kNumPaths; ++k)
         {
             aNear[k] = OnePole::coef (std::fmin (kNearHz, kPaths[k].wallHz), sr);
@@ -151,6 +152,7 @@ public:
         statDelay = statAlignSamples();
         speakers.reset();
         stationary.reset();
+        for (int c = 0; c < 2; ++c) { std::fill (chorusLine[c].begin(), chorusLine[c].end(), 0.0f); chorus[c].reset(); }
         for (auto& m : dir) for (auto& z : m) z = 0.0f;
         pos = 0;
         angle = 0.0;
@@ -175,7 +177,12 @@ public:
     // the Leslie amplifier plays the built-in Leslie and the Main amplifier the stationary speakers
     // (centred). External: Main left, Leslie right
     // (as the GAK's stereo headphone jack); without mainAmp both sides are the Leslie amplifier.
-    void process (const float* leslieAmp, const float* mainAmp, float* left, float* right, int n) noexcept
+    // 'chorusL' and 'chorusR', when given, are the organ's chorus channels (the Ensemble's). Internal: they play
+    // stationary speakers too, a pair at each side, as the H25-4's chorus amplifiers had speakers of
+    // their own beside the Leslie (nothing leaves the console but by a speaker; owner, 2026-12-23).
+    // The H25-4's 6x9 speakers have no published response: these are the Main amplifier's. External: added as they are.
+    void process (const float* leslieAmp, const float* mainAmp, float* left, float* right, int n,
+                  const float* chorusL = nullptr, const float* chorusR = nullptr) noexcept
     {
         const float target = internal ? 1.0f : 0.0f;
         // near field (as setBfree's whirl and Smith et al. DAFx-02 lay it out): the real distance from
@@ -195,7 +202,10 @@ public:
         {
             const float xa = leslieAmp[i];
             const float xb = mainAmp != nullptr ? mainAmp[i] : 0.0f;
-            const float dryL = mainAmp != nullptr ? xb : xa, dryR = xa;
+            float dryL = mainAmp != nullptr ? xb : xa, dryR = xa;
+            const float side[2] = { chorusL != nullptr ? chorusL[i] : 0.0f, chorusR != nullptr ? chorusR[i] : 0.0f };
+            if (chorusL != nullptr) dryL += side[0];
+            if (chorusR != nullptr) dryR += side[1];
             // the Leslie amplifier plays the rotor, the Main amplifier the stationary speakers
             const float x = xa, statIn = xb;
             if (--driftCount <= 0) { driftCount = driftEvery; driftTarget = kDrift * (2.0 * random() - 1.0); }
@@ -236,7 +246,9 @@ public:
             if (mix == 0.0f && target == 0.0f)
             {
                 // External: the rotor keeps turning and the lines stay filled, but nothing is heard of them
-                statLine[(size_t) pos] = 0.0f;   // (the stationary pair is not played: no stale samples later)
+                // (the stationary speakers are not played: nothing stale in them later)
+                statLine[(size_t) pos] = chorusLine[0][(size_t) pos] = chorusLine[1][(size_t) pos] = 0.0f;
+                stationary.rest(); chorus[0].rest(); chorus[1].rest();
                 pos = (pos + 1) & (size - 1);
                 left[i] = dryL; right[i] = dryR;
                 continue;
@@ -271,6 +283,12 @@ public:
             statDelay += (statTarget - statDelay) * cMix;
             const float stat = read (statLine, statDelay);
             if (stat != 0.0f) { out[0] += stat; out[1] += stat; }
+            for (int c = 0; c < 2; ++c)
+            {
+                chorusLine[c][(size_t) pos] = chorus[c].process (side[c]);
+                const float s = read (chorusLine[c], statDelay);
+                if (s != 0.0f) out[c] += s;
+            }
             pos = (pos + 1) & (size - 1);
 
             mix += (target - mix) * cMix;
@@ -315,8 +333,8 @@ private:
 
     double sr = 48000.0;
     Speakers speakers;
-    StationarySpeakers stationary;   // the Main amplifier's (Internal)
-    std::vector<float> rotorLine, wooferLine, statLine;   // statLine: the stationary speakers (kStatAlign)
+    StationarySpeakers stationary, chorus[2];   // the Main amplifier's and the chorus channels', left and right (Internal)
+    std::vector<float> rotorLine, wooferLine, statLine, chorusLine[2];   // statLine, chorusLine: the stationary speakers (kStatAlign)
     double statDelay = 0.0;
     int size = 1, pos = 0;
     float dir[2][kNumPaths] {};
