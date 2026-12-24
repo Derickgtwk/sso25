@@ -241,7 +241,7 @@ if (APPLE)
     add_executable (AuZoo EXCLUDE_FROM_ALL tests/AuZoo.mm)   # generated hosts of the Audio Unit
     target_compile_features (AuZoo PRIVATE cxx_std_17)
     target_compile_options (AuZoo PRIVATE -fobjc-arc)
-    target_link_libraries (AuZoo PRIVATE HostWindowMac "-framework AudioToolbox" "-framework CoreAudio")
+    target_link_libraries (AuZoo PRIVATE HostWindowMac "-framework AudioToolbox" "-framework CoreAudio" "-framework Metal" "-framework QuartzCore")
 endif()
 if (sso25_vst3sdk_dir)
     add_executable (Vst3Host tests/Vst3Host.cpp ${sso25_vst3sdk_dir}/pluginterfaces/base/funknown.cpp)

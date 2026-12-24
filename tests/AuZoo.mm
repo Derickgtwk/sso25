@@ -9,6 +9,8 @@
 // The component is registered from the path given (nothing has to be installed), except by
 // "out-of-process", which needs it in ~/Library/Audio/Plug-Ins/Components and Apple silicon.
 #import <Cocoa/Cocoa.h>
+#import <Metal/Metal.h>
+#import <QuartzCore/QuartzCore.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
 #include <mach/mach_time.h>
@@ -574,6 +576,37 @@ static bool showIn (const char* H, Unit& a, Win& win, bool checkDrawn = true)
 }
 static void clearWin (Win& win) { @autoreleasepool { for (NSView* v in [[(__bridge NSView*) win.w subviews] copy]) [v removeFromSuperview]; } pumpWindows(); }
 
+// What a window drawn with Metal costs each time it is opened and closed with no plugin in it: on Apple silicon (the hosted
+// runners at least) the system keeps one picture of every closed one, 3.5 MB at the panel's size.
+static double plainWindowMB (Win& host, NSSize size)
+{
+    id<MTLDevice> gpu = MTLCreateSystemDefaultDevice(); if (gpu == nil) return 0;
+    id<MTLCommandQueue> queue = [gpu newCommandQueue]; NSWindow* parent = [(__bridge NSView*) host.w window]; double before = 0;
+    for (int n = 0; n < 12; ++n)
+    {
+        if (n == 4) before = memoryMB();
+        @autoreleasepool
+        {
+            NSWindow* w = [[NSWindow alloc] initWithContentRect: NSMakeRect (parent.frame.origin.x, parent.frame.origin.y, size.width, size.height) styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO];
+            CAMetalLayer* layer = [CAMetalLayer layer]; layer.device = gpu; layer.pixelFormat = MTLPixelFormatBGRA8Unorm; { const double s = parent.backingScaleFactor; layer.drawableSize = CGSizeMake (size.width * s, size.height * s); }
+            w.releasedWhenClosed = NO; w.contentView.wantsLayer = YES; w.contentView.layer = layer; [parent addChildWindow: w ordered: NSWindowAbove];
+            for (int f = 0; f < 10; ++f) @autoreleasepool
+            {
+                if (id<CAMetalDrawable> d = [layer nextDrawable])
+                {
+                    MTLRenderPassDescriptor* pass = [MTLRenderPassDescriptor renderPassDescriptor]; pass.colorAttachments[0].texture = d.texture;
+                    pass.colorAttachments[0].loadAction = MTLLoadActionClear; pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+                    id<MTLCommandBuffer> b = [queue commandBuffer]; [[b renderCommandEncoderWithDescriptor: pass] endEncoding]; [b presentDrawable: d]; [b commit];
+                }
+                wait (0.03);
+            }
+            [parent removeChildWindow: w]; [w close];
+        }
+        wait (0.05);
+    }
+    return (memoryMB() - before) / 8;
+}
+
 static bool hostEditor()
 {
     static const char* H = "au-editor";
@@ -588,17 +621,11 @@ static bool hostEditor()
         return true;
     };
     while (ms (t0, Clock::now()) < gSecs * 3000 || n < 12) if (! again()) return false;
-    double grew = memoryMB() - before; printf ("  opened %d times, memory %+.1f MB after the 6th\n", n, grew);
-    if (grew >= 60)
-    {
-        // the graphics driver fills caches of its own on some Macs: does it go on, and what is it?
-        const auto kinds = [] { fflush (stdout); (void) system (("footprint " + std::to_string (getpid()) + " 2>/dev/null | sed -n '/Dirty/,/TOTAL/p' | awk 'NF > 5' | head -12").c_str()); };
-        kinds(); for (int i = 0; i < 12; ++i) if (! again()) return false;
-        before = memoryMB(); for (int i = 0; i < 18; ++i) if (! again()) return false;
-        grew = memoryMB() - before; kinds(); printf ("  18 openings later: %+.1f MB\n", grew);
-        NEED (grew < 27, "memory grows each time the window opens");
-    }
-    clearWin (win); a.render (512);
+    const double grew = memoryMB() - before; const NSSize size = [(__bridge NSView*) win.w frame].size; clearWin (win);
+    const double plain = plainWindowMB (win, size), own = grew - plain * (n - 6);
+    printf ("  opened %d times, memory %+.1f MB after the 6th; %.1f MB each time, a window without the plugin %.1f MB\n", n, grew, grew / (n - 6), plain);
+    NEED (own < 24 + (n - 6) * 0.5, "memory grows each time the window opens");
+    a.render (512);
     return true;
 }
 
