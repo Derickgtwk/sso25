@@ -28,13 +28,14 @@ def key (c, down):
     v = ord (c.upper()); u.keybd_event (v, u.MapVirtualKeyW (v, 0), 0 if down else 2, 0)
 
 class Rec:   # what the sound device is given, as Windows mixes it (WASAPI loopback)
-    def __init__ (s):
-        s.sr = 48000; s.b = []; s.lost = 0; s.go = True; s.err = None; s.t = threading.Thread (target=s.run); s.t.start()
+    def __init__ (s, exclusive=False):   # with the device taken whole there is no mix: the cable's other end
+        s.far = exclusive; s.sr = 48000; s.b = []; s.lost = 0; s.go = True; s.err = None; s.t = threading.Thread (target=s.run); s.t.start()
     def run (s):
         try:
             with warnings.catch_warnings (record=True) as w:
                 warnings.simplefilter ("always")
-                with sc.get_microphone (str (sc.default_speaker().id), include_loopback=True).recorder (s.sr, channels=2, blocksize=4800) as r:
+                mic = [m for m in sc.all_microphones() if "VB-Audio" in m.name][0] if s.far else sc.get_microphone (str (sc.default_speaker().id), include_loopback=True)
+                with mic.recorder (s.sr, channels=2, blocksize=4800) as r:
                     while s.go: s.b.append (r.record (4800))
                 s.lost = len (w)
         except Exception as e: s.err = e
@@ -58,7 +59,7 @@ def quit (p, what):
     try: say (p.wait (15) == 0, "%s: closed by its window, exit code %s" % (what, p.returncode))
     except subprocess.TimeoutExpired: say (False, what + ": did not quit"); p.kill()
 def plays (what, seconds=2.0, keys="adg"):
-    r = Rec(); time.sleep (0.7)
+    r = Rec ("Exclusive" in what); time.sleep (0.7)
     for k in keys: key (k, True)
     time.sleep (seconds)
     for k in keys: key (k, False)
@@ -69,7 +70,7 @@ def plays (what, seconds=2.0, keys="adg"):
     say (bool (ok and gaps == 0 and lv[-20:].max() < -60), "%s: loudest %.1f dB, %d of %d parts of 10 ms fell silent while held, %.1f dB after the keys, recorder overruns %d" % (what, lv.max(), gaps, len (hold), lv[-20:].max(), r.lost))
     return x, r.sr
 
-print (ps ("Get-CimInstance Win32_SoundDevice | Format-List Name,Status")); print (sc.all_speakers(), sc.default_speaker())
+print (ps ("Get-CimInstance Win32_SoundDevice | Format-List Name,Status")); print (sc.all_speakers(), sc.default_speaker(), sc.all_microphones())
 p = start(); shot ("started"); x, sr = plays ("first start, default driver")
 np.save (os.path.join (out, "first.npy"), x[: sr * 5].astype ("f4"))
 plays ("a chord held for a minute", 60)
@@ -104,7 +105,11 @@ ps ("Disable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (3);
 ps ("Enable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (6); front (p.pid); plays ("device plugged in after the start"); shot ("plugged-later"); quit (p, "started without a device")
 
 # the sound service restarted under it, and two copies at once
-p = start(); ps ("Restart-Service audiosrv -Force"); time.sleep (8); front (p.pid); plays ("the sound service was restarted")
+p = start()
+def busy(): return ps ("$a=(Get-Process -Id %d).CPU; Start-Sleep 3; [math]::Round(((Get-Process -Id %d).CPU-$a)/3*100)" % (p.pid, p.pid))
+print ("    CPU before, % of a core:", busy())
+for i in range (3):
+    ps ("Restart-Service audiosrv -Force"); print ("    CPU just after:", busy()); time.sleep (5); front (p.pid); plays ("the sound service was restarted (%d)" % (i + 1)); print ("    CPU:", busy())
 ps ("Disable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (4); ps ("Enable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (6); front (p.pid); plays ("then the device pulled out and put back")
 ps ("Stop-Service audiosrv -Force"); time.sleep (12); ps ("Start-Service audiosrv"); time.sleep (8); front (p.pid); plays ("the sound service stopped for 12 seconds and started again")
 q = start(); front (q.pid); plays ("a second copy open"); front (p.pid); plays ("the first copy again"); quit (q, "second copy"); quit (p, "first copy")

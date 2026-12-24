@@ -2259,7 +2259,31 @@ void LowreyAudioProcessorEditor::setScale (float s)
 {
     s = yup::jlimit (kMinScale, kMaxScale, s);
     plateScale = 0.0f;
+#if YUP_EMSCRIPTEN
+    // The page decides the size of the window, and stretched a smaller one back: the panel looked soft beside a huge
+    // keyboard. So the window stays, and the console takes the size in it, up to the one that fits.
+    heldScale = 0.0f;
+    viewZoom = 1.0f;
+    if (s < fitScale())
+    {
+        heldScale = s;
+        heldSize = getSize();
+        heldTop = (getHeight() - (float) baseH * s) * 0.5f;
+    }
+    resized();
+    repaint();
+#else
     setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
+#endif
+}
+
+float LowreyAudioProcessorEditor::getScale() const
+{
+#if YUP_EMSCRIPTEN
+    return fitScale();
+#else
+    return baseW > 0 ? getWidth() / (float) baseW : 1.0f;
+#endif
 }
 
 void LowreyAudioProcessorEditor::resized()
@@ -2400,12 +2424,18 @@ void LowreyAudioProcessorEditor::showSizeMenu()
     const float cur = getScale();
     // sizes bigger than the screen would leave part of the console outside it
     float fits = kMaxScale;
+#if YUP_EMSCRIPTEN
+    fits = baseW > 0 ? yup::jmin (getWidth() / (float) baseW, getHeight() / (float) baseH) : 1.0f;
+    const float always = 0.0f, whole = fits;
+#else
+    const float always = 1.0f, whole = defaultScale();
     if (auto screen = yup::Desktop::getInstance()->getPrimaryScreen())
         fits = yup::jmin ((float) screen->workArea.getWidth() / (float) baseW, (float) screen->workArea.getHeight() / (float) baseH);
+#endif
     for (float s : { 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f })
-        m.item (yup::String (yup::roundToInt (s * 100.0f)) + "%", s <= fits + 0.01f || s <= 1.0f, std::abs (cur - s) < 0.02f, [this, s] { setScale (s); });
+        m.item (yup::String (yup::roundToInt (s * 100.0f)) + "%", s <= fits + 0.01f || s <= always, std::abs (cur - s) < 0.02f, [this, s] { setScale (s); });
     m.separator();
-    m.item ("Fit to screen", true, false, [this] { setScale (defaultScale()); });
+    m.item ("Fit to screen", true, false, [this, whole] { setScale (whole); });
     showMenu (m);
 }
 

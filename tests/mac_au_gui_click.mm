@@ -184,6 +184,8 @@ static void clickNS (NSPoint screen)
     const NSInteger number = [NSWindow windowNumberAtPoint:screen belowWindowWithWindowNumber:0];
     NSWindow* target = [NSApp windowWithWindowNumber:number];
     if (target == nil) { say ("  ns: no window of ours under the point (window %ld)", (long) number); return; }
+    CGWarpMouseCursorPosition (toCG (screen));   // SDL takes the place of the real pointer: wherever it was left, that is what was clicked
+    pump (0.1);
     const NSPoint inWindow = [target convertPointFromScreen:screen];
     static NSInteger eventNumber = 1000;
     for (NSEventType t : { NSEventTypeMouseMoved, NSEventTypeLeftMouseDown, NSEventTypeLeftMouseUp })
@@ -313,6 +315,7 @@ static std::string menuClick (NSWindow* window, NSPoint screen, CGRect menuRect,
     if (! right) ctrlKey (false);
     pump (1.0);
     const double open = changedShare (closed, grabScreen (menuRect, shot));
+    snapshot (window, shot + "-window");
     const auto c = changes (nameOf, before, read());
     std::string wrong;
     if (! c.empty()) wrong = "the click moved the tab (" + c + ")";

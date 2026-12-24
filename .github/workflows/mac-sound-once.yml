@@ -19,3 +19,4 @@ jobs:
         run: |
           cd out && zip -qr ../sound.zip . && cd ..
           gh release create mac-sound-test-${{ matrix.os }}-$GITHUB_RUN_ID sound.zip --repo "$GITHUB_REPOSITORY" --draft --title "Mac sound test (draft, not a release)" --notes "Run $GITHUB_RUN_ID."
+# window size and sound watch, 2026-12-24

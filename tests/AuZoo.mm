@@ -581,6 +581,7 @@ static bool hostEditor()
     {
         @autoreleasepool { clearWin (win); a.loud (5); if (! showIn (H, a, win, n % 6 == 0)) return false; a.loud (5); }   // as an application's own loop frees the views
         pumpWindows(); if (++n == 6) before = memoryMB();
+        if (n % 6 == 0) printf ("  %d openings: %.1f MB\n", n, memoryMB());
     }
     const double grew = memoryMB() - before; printf ("  opened %d times, memory %+.1f MB after the 6th\n", n, grew);
     NEED (grew < 60, "memory grows each time the window opens"); clearWin (win); a.render (512);

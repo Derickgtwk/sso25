@@ -42,6 +42,10 @@ jobs:
           clap=$(find build -name SSO-25.clap -type d -not -path '*/_deps/*' | head -1); codesign --force --deep -s - "$clap"
           SSO25_OUT_OF_PROCESS_REPEATS=3 perl -e 'alarm 1200; exec @ARGV' ./auclick $r "$PWD/$clap" 2>&1 | tee $r/log.txt
           echo; cat $r/results.txt
+          # two pictures of what failed, small, readable from the log
+          for l in $(grep "au-menu-.* FAIL " $r/results.txt | sed -E 's/.*au-menu-([^ ]*) .*/\1/' | head -2); do
+            sips -Z 700 -s format jpeg -s formatOptions 40 "$r/$l-menu-right-window.png" --out p.jpg > /dev/null 2>&1 && echo "PICTURE $l $(base64 -i p.jpg | tr -d '\n')"
+          done
           ! grep -q " FAIL " $r/results.txt
       - name: Panel drawing log (SSO25_MAC_RENDER_DIAG)
         if: always()

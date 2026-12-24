@@ -10,7 +10,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
-    env: { GH_TOKEN: '${{ github.token }}', RUN: 51532409913 }
+    env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@v4
       - name: A virtual sound cable
@@ -25,29 +25,14 @@ jobs:
       - name: The plugin built by an earlier run
         shell: bash
         run: |
-          for i in $(seq 160); do gh run download $RUN -n SSO-25-windows -D dl 2>/dev/null && break; sleep 30; done
-          mkdir plug && cd plug && for z in ../dl/*.zip; do 7z x -y "$z" > /dev/null; done
+          for i in $(seq 160); do
+            RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/windows-env.yml/runs?head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].id')
+            gh run download $RUN -n win-build -D plug 2>/dev/null && break; sleep 30
+          done; find plug -name SSO-25.exe
           pip install -q soundcard numpy pillow
       - name: The app
         shell: bash
         run: mkdir -p out && python -u .github/win-sound-once.py "$(cygpath -w "$(find plug -name SSO-25.exe | head -1)")" out 2>&1 | tee out/app.txt
-      - name: REAPER, live
-        if: always()
-        shell: bash
-        run: |
-          sed -E '/^if .*which number is REAPER/,/^fi$/d' .github/reaper-once/run.sh > .github/reaper-once/run-sound.sh
-          # REAPER's own question at its first start: a sound device, yes, and the one it proposes
-          python - <<'P'
-          p='.github/reaper-once/run-sound.sh'; s=open(p).read()
-          k='"$bin" -new -nosplash "$lua"'
-          s=s.replace(k, """printf '[REAPER]\\nerrnowarn=2047\\nnewprojdo=0\\nrenderclosewhendone=1\\nsplash=0\\naudiocloseinactive=0\\n[verchk]\\nverchk=0\\nautoupdate=0\\n' > "$ini"
-          enter() { powershell -NoProfile -Command "\\$s=New-Object -ComObject WScript.Shell; [void]\\$s.AppActivate('$1'); Start-Sleep 1; \\$s.SendKeys('{ENTER}')"; }
-          "$bin" -new -nosplash > /dev/null 2>&1 & sleep 25; shot "$out/a1.png"; enter REAPER; sleep 4; shot "$out/a2.png"; enter 'REAPER Preferences'; sleep 4; shot "$out/a3.png"; taskkill //IM reaper.exe; sleep 4; taskkill //F //IM reaper.exe 2>/dev/null; cat "$ini"
-          """.replace("\\\\","\\")+k,1)
-          open(p,'w').write(s)
-          P
-          bash -n .github/reaper-once/run-sound.sh; grep -n "a1.png\|^enter\|^printf" .github/reaper-once/run-sound.sh
-          mkdir app && mv out/* app/ && LIMIT=420 bash .github/reaper-once/run-sound.sh windows; mkdir -p out/app && mv app/* out/app/
       - name: Draft release with the pictures
         if: always()
         shell: bash

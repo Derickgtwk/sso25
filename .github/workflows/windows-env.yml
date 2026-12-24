@@ -97,20 +97,24 @@ jobs:
           echo "== SSO-25 log"; cat "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" | tail -40
           cp "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" "$out/SSO-25-log.txt" 2>/dev/null
           echo "standalone failures: $fails"
-          echo "$fails" > "$out/failures.txt"
+          echo "$fails" > "$out/failures.txt"; [[ $fails == 0 ]]
       - name: Plugin windows
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set +e
           mod="$PWD/app/SSO-25.vst3/Contents/x86_64-win/SSO-25.vst3"
-          echo "== VST3 editor"; ./app/Vst3Host.exe "$mod" editor 4; echo "exit $?"
-          echo "== VST3 editor on WARP"; SSO25_D3D=warp ./app/Vst3Host.exe "$mod" editor 2; echo "exit $?"
-          echo "== VST3 size menu at 150%"; SSO25_TEST_SCALE=1.5 ./app/Vst3Host.exe "$mod" resize; echo "exit $?"
-          echo "== CLAP window"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" gui; echo "exit $?"
-          echo "== CLAP hostfuzz"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" hostfuzz | tail -3
+          bad=0; ended() { rc=$?; echo "exit $rc"; [[ $rc == 0 ]] || bad=$((bad+1)); }
+          echo "== VST3 editor"; ./app/Vst3Host.exe "$mod" editor 4; ended
+          echo "== VST3 editor on WARP"; SSO25_D3D=warp ./app/Vst3Host.exe "$mod" editor 2; ended
+          echo "== VST3 size menu at 150%"; SSO25_TEST_SCALE=1.5 ./app/Vst3Host.exe "$mod" resize; ended
+          echo "== CLAP window"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" gui; ended
+          echo "== CLAP hostfuzz"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" hostfuzz > fuzz.txt; ended; tail -3 fuzz.txt
+          [[ $bad == 0 ]]
       # the generated DAWs of tests/Vst3Zoo.cpp and ClapZoo.cpp for longer than in the build's CI, old
       # projects, odd hosts and every parameter moving, on each of these Windows
       - name: Plugin in generated DAWs
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set +e

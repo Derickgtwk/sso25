@@ -65,6 +65,18 @@ for i in 1 2; do
 done
 kill "$pid"; wait "$pid" 2>/dev/null
 
+# Windows and the Mac change the window at once, before the call returns; SDL can be told to do so here too
+export SDL_VIDEO_SYNC_WINDOW_OPERATIONS=1
+open_app
+same "$w" "$h" "changed at once: opened"
+for i in 1 2 3; do
+    xdotool mousemove --window "$win" $((w - 145)) 14 click 1; sleep 1.5
+    same "$w" $((h + 80)) "changed at once: keyboard opened, $i"
+    xdotool mousemove --window "$win" $((w - 145)) 14 click 1; sleep 1.5
+    same "$w" "$h" "changed at once: keyboard closed, $i"
+done
+kill "$pid"; wait "$pid" 2>/dev/null
+
 rm -rf "$HOME"
 (( fail )) && { echo "FAILED"; exit 1; }
 echo "PASS"

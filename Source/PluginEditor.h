@@ -244,7 +244,7 @@ public:
     void releaseKeyboardNotes();
 
     void setScale (float scale);
-    float getScale() const noexcept { return baseW > 0 ? getWidth() / (float) baseW : 1.0f; }
+    float getScale() const;
 
     static constexpr float kMinScale = 0.6f, kMaxScale = 2.5f;
 

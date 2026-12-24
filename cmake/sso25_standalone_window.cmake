@@ -32,6 +32,8 @@ sso25_patch ("${sso25_standalone}" "SSO25_TITLE_BAR_REACHABLE"
 # that the window has at 100 %, top bar and keyboard included, but those two keep their heights at every size: below
 # 100 % a window of the right size was always "too tall", and lost what was over. The proportions are now those
 # of the size asked for, and the room for the panel is counted with the bars at their real heights.
+# On Windows and the Mac the new proportions also changed the window at once, before its new size was asked for, and the
+# panel had already shrunk with it when it was (found by the Windows test, 2026-12-24): the size now goes first.
 # (tests/standalone_window_size.sh)
 sso25_patch ("${sso25_standalone_content}" "SSO25_WINDOW_RATIO"
     "        const auto editorSize = editor->getPreferredAspectRatioSize();\n        const auto height = editorSize.getHeight() + (toolbarVisible ? toolbarHeight : 0) + (isKeyboardVisible() ? keyboardHeight : 0);\n\n        if (editorSize.getWidth() <= 0 || height <= 0)\n            return std::nullopt;\n\n        return static_cast<float> (editorSize.getWidth()) / static_cast<float> (height);\n    }\n"
@@ -40,7 +42,9 @@ sso25_patch ("${sso25_standalone_content}" "SSO25_WINDOW_RATIO"
     "        const auto fitted = getFittedSize (bounds.getSize()); // SSO25_WINDOW_RATIO\n\n        if (fitted == bounds.getSize())\n            return bounds;\n\n        return bounds.withSizeKeepingCenter (fitted.getWidth(), fitted.getHeight()).roundToInt().to<float>();\n")
 sso25_patch ("${sso25_standalone}" "SSO25_WINDOW_RATIO"
     "            window->setSize (state.windowBounds->getSize().to<float>());\n"
-    "            const auto size = content->getFittedSize (state.windowBounds->getSize().to<float>()).roundToInt().to<float>(); // SSO25_WINDOW_RATIO\n            if (content->getPreferredAspectRatio().has_value())\n                window->setWindowAspectRatio (size.getWidth() / jmax (1.0f, size.getHeight()));\n            window->setSize (size);\n")
+    "            const auto size = content->getFittedSize (state.windowBounds->getSize().to<float>()).roundToInt().to<float>(); // SSO25_WINDOW_RATIO\n            if (content->getPreferredAspectRatio().has_value())\n                window->setWindowAspectRatio (size.getWidth() / jmax (1.0f, size.getHeight()));\n            window->setSize (size);\n"
+    "        setWindowAspectRatio (content->getPreferredAspectRatio());\n        setSize (content->getPreferredSize().to<float>());\n"
+    "        // SSO25_WINDOW_RATIO: new proportions alone already change the window's size, at once on Windows and the Mac, and\n        // the panel's with it: the size it asked for comes first\n        const auto size = content->getPreferredSize().to<float>();\n        const bool keepsRatio = content->getPreferredAspectRatio().has_value();\n        setWindowAspectRatio (std::nullopt);\n        setSize (size);\n        if (keepsRatio)\n            setWindowAspectRatio (size.getWidth() / jmax (1.0f, size.getHeight()));\n")
 
 # The computer keyboard plays the organ in the app (A W S E D F T G Y H U J K, and the arrows step through the
 # presets), but only the panel answers it, and it had it only after a click on the panel, until the next click on the
