@@ -107,12 +107,12 @@ local co = coroutine.create (function()
       reaper.Main_OnCommand (42230, 0); wait (1)
       log ((exists ("render_" .. fmt .. ".wav") and "PASS" or "FAIL") .. " rendered to a file")
       local file = out .. "/" .. fmt .. ".rpp"
-      reaper.Main_SaveProjectEx (0, file, 0); wait (0.5)
+      reaper.Main_SaveProjectEx (0, file, 8); wait (0.5)
       log ((exists (fmt .. ".rpp") and "PASS" or "FAIL") .. " project saved")
       reaper.Main_openProject ("noprompt:" .. file); wait (3)
       tr = reaper.GetTrack (0, 0)
       if tr and reaper.TrackFX_GetCount (tr) > 0 then compare ("project opened again", tr, 0, set) else log ("FAIL project opened again: no plugin on the track") end
-      reaper.Main_SaveProjectEx (0, file, 0); wait (0.3)
+      reaper.Main_SaveProjectEx (0, file, 8); wait (0.3)
 
       -- the three places of the Leslie rocker, rendered to six channels: the upper keyboard, the lower and the pedal
       -- one after the other, with the Ensemble, the Symphonic Strings and the Choir on (checked by run.sh)
@@ -145,12 +145,19 @@ local co = coroutine.create (function()
         reaper.GetSetProjectInfo (0, "RENDER_CHANNELS", 6, true); reaper.GetSetProjectInfo_String (0, "RENDER_FORMAT", "evaw", true)
         reaper.Main_OnCommand (42230, 0); wait (0.5)
         log ((missing == "" and "INFO " or "FAIL ") .. place .. ": " .. pins .. " output pins" .. (missing == "" and "" or ", controls not found:" .. missing))
-        reaper.Main_SaveProjectEx (0, file, 0); wait (0.3)
+        reaper.Main_SaveProjectEx (0, file, 8); wait (0.3)
       end
       -- REAPER adds an undo point of its own some time after a script moved controls, and then asks to save:
       -- save until it has nothing left to ask
-      for i = 1, 10 do wait (1.5); if reaper.IsProjectDirty (0) == 0 then break end; reaper.Main_SaveProjectEx (0, file, 0) end
-      log ("INFO project still changed after saving: " .. reaper.IsProjectDirty (0))
+      -- (and who keeps it changed: with the plugin on the track, with the track gone)
+      wait (2); local txt = ""
+      for i = 1, 3 do reaper.Main_SaveProjectEx (0, file, 8); txt = txt .. " saved " .. reaper.IsProjectDirty (0); wait (0.5); txt = txt .. ", 0.5 s " .. reaper.IsProjectDirty (0); wait (3); txt = txt .. ", 3.5 s " .. reaper.IsProjectDirty (0) .. ";" end
+      log ("INFO project changed after saving, plugin untouched:" .. txt)
+      reaper.TrackFX_SetParamNormalized (reaper.GetTrack (0, 0), 0, 3, 1); wait (1); log ("INFO after one control moved: " .. reaper.IsProjectDirty (0))
+      reaper.Main_SaveProjectEx (0, file, 8); wait (2); txt = "" .. reaper.IsProjectDirty (0)
+      while reaper.CountTracks (0) > 0 do reaper.DeleteTrack (reaper.GetTrack (0, 0)) end; wait (1)
+      reaper.Main_SaveProjectEx (0, file, 8); wait (2); log ("INFO saved again: " .. txt .. ", saved with no track: " .. reaper.IsProjectDirty (0))
+      if reaper.IsProjectDirty (0) ~= 0 then reaper.Main_OnCommand (40859, 0); wait (1) end   -- a tab of its own for the next format, no question
     end
   end
   log ("END"); mark ("finished"); wait (1); reaper.Main_OnCommand (40004, 0)

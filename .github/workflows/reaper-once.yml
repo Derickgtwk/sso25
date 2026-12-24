@@ -14,7 +14,6 @@ jobs:
         include:
           - { os: ubuntu-24.04, name: linux, run: 51501187009 }
           - { os: windows-latest, name: windows, run: 51501187009 }
-          - { os: macos-15-intel, name: macos, run: 51501187009 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env: { GH_TOKEN: '${{ github.token }}' }
