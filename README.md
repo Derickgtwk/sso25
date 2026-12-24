@@ -11,7 +11,7 @@ No single Lowrey ever had all of this.
 It was built from the organs' own service manuals and checked against recordings of real ones. VST3, CLAP
 and AU (Mac), plus a standalone app, for Windows, macOS and Linux.
 
-[![The SSO-25 panel: click to play it in your browser](docs/sso-25-panel.png)](https://derickgtwk.github.io/sso25/)
+[![The SSO-25 panel: click to play it in your browser](docs/sso-25-panel-0.8.5.png)](https://derickgtwk.github.io/sso25/)
 
 **[Download the latest version](https://github.com/Derickgtwk/sso25/releases/latest)** ·
 **[Try it in your browser](https://derickgtwk.github.io/sso25/)**
