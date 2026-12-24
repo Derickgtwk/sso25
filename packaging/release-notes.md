@@ -340,6 +340,9 @@ projects and MIDI Program Change still pick the same sounds):
 - **Web version: opens in GNOME Web** and other Linux browsers built on WebKit, where it stopped with "Runtime error".
 - **Web version: a browser that can't run the organ says why.** Tor, Mullvad Browser and LibreWolf come with WebGL2 turned
   off, and the page now says so and names browsers that work, instead of a technical message.
+- **Web version: asks for MIDI once.** With MIDI refused, the page asked the browser again twice a second for as long as
+  it was open. If you allow MIDI later in the browser's settings for the page, your keyboard appears without a reload.
+- **Web version: the links open in a tab of their own,** so a stray tap below the keyboard no longer closes the organ.
 - **Web version: the whole organ on a laptop.** In a browser window shorter than the organ, the on-screen keyboard was
   cut off at the bottom. The organ now takes the full window there.
 - **A project opens with the synthesizer and the strings it was saved with.** When a project also held one of the old brass,
@@ -364,12 +367,33 @@ projects and MIDI Program Change still pick the same sounds):
   Ardour was waiting for the plugin. Other DAWs that hold plugins in a GTK window could freeze the same way.
 - **Linux: a quick tap on a touchpad counts once.** A tap shorter than the window manager's own click handling reached the
   plugin twice: a tab went down and up again, or a menu opened and closed.
+- **Standalone app: the computer keys play again.** A W S E D F T G Y H U J K made no sound and Ctrl with + or - did not
+  change the size, on every system. They now work from the moment the app opens; before, even the arrow keys had to wait
+  for a click on the panel.
+- **Standalone app: sound devices that come and go.** With the only sound device unplugged and put back, or plugged in
+  after the app was opened, the app stayed silent until it was opened again. Opened once with a MIDI keyboard and no
+  sound device, it was silent every time after that, until a device was chosen in Settings. It now plays as soon as
+  there is a device, and with none chosen it follows the one the system uses.
+  It also plays on by itself when the system's sound service restarts, or when another program takes the sound device
+  for a while and gives it back.
+- **DAWs that change the sound settings while the organ plays.** A DAW that changed the sample rate or the block size
+  before its sound had really stopped could make the plugin read memory it had just given back, and crash. The plugin
+  is now silent for that moment.
+- **Standalone app: the window keeps its size.** Below 100 % it lost a little every time the on-screen keyboard was opened
+  or closed, and on slow computers also with the Symphonizer plate, until the organ was too small to read.
+- **Mac, Standalone app: no more question about the microphone.** With an audio interface that also has inputs, macOS asked
+  for the microphone, and the app showed no window until you answered. The organ never listens to anything.
+- **Mac: Ctrl with a click opens the right-click menu,** as the instructions said.
+- **Mac, Logic and GarageBand: a right click opens the tab's menu.** There it moved the tab, as a left click does.
 - **Linux Standalone: sound at the first start where JACK owns the sound card.** The app tried ALSA only and started
   silent. While no driver has been chosen in Settings, it now uses JACK when ALSA cannot open.
 - **Less work for the computer while the window is open and nothing plays.** The blinking cursor redrew the whole green
   display twice a second. It now redraws only itself: without a graphics card (virtual machines, remote desktops) the
   idle window goes from about 40% of a core to about 13%. The display's text is also compared with the
   preset 15 times a second instead of 60.
+- **Web version: the SIZE button changes the size of the organ only.** In a small browser window it made the panel soft
+  and the on-screen keyboard huge. It now offers the sizes that fit the page, drawn sharp.
+- **Web version: the on-screen keyboard is no longer cut off** when the browser window is made smaller.
 - **Web version: the first click always turns the sound on**, also when it comes while the page is still loading (seen in
   Firefox).
 - **No more memory growing without end while the plugin window is open.** Every new line the display
@@ -377,6 +401,14 @@ projects and MIDI Program Change still pick the same sounds):
   memory, and a long line once more for every letter cut off (several MB each time): with tabs automated,
   the DAW grew by up to 25 MB a second until it slowed down, froze or closed. Already so in 0.8.4. The
   plugin now keeps a bounded set of lines, and its memory stays flat.
+- **The DAW's reset lets go of every key.** A DAW can stop a plugin without a note off for the keys still down (REAPER's
+  "flush FX on stop", for one), and those notes went on when it started again. In VST3, CLAP and AU.
+- **Mac, AU: the 108 factory presets are in the DAW's own preset list.** Logic, GarageBand and the other
+  hosts of the Audio Unit asked for the list and got an error, so it never showed up. Picking a preset
+  there again undoes the changes you made to it.
+- **Mac, AU: a broken MIDI message no longer closes the DAW.** A note or controller number above 127, which
+  MIDI does not have, could crash the plugin.
+- **Mac, AU: a damaged project opens.** A project file cut short made the plugin read memory that is not its own.
 - **Mac, Logic and GarageBand: the panel changes on screen when you click it.** In Logic the tabs
   changed the sound but the panel kept its old picture (reported with 0.8.4). The panel is now drawn
   into the view Logic shows from Apple's hosting service.

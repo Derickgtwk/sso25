@@ -17,3 +17,13 @@ if (APPLE)
         "        originalSendEvent (self, selector, event);\n    };"
         "        originalSendEvent (self, selector, sso25_remote_mouse::withPointerPosition ((NSWindow*) self, event));\n    };")
 endif()
+
+# Ctrl and click opened no menu on the Mac, though it is the right click there and the README says so: YUP gave the
+# panel a plain left click (and the panel's own check compared the system with "any macOS", which is never its
+# version). SDL makes it a right click from the event itself, so it also works in a DAW that keeps the keyboard.
+# (tests/mac_au_gui_click.mm)
+if (APPLE)
+    sso25_patch ("${sso25_sdlw}" "SSO25_CTRL_CLICK"
+        "    SDL_SetHint (SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, \"1\");\n"
+        "    SDL_SetHint (SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, \"1\");\n    SDL_SetHint (SDL_HINT_MAC_CTRL_CLICK_EMULATE_RIGHT_CLICK, \"1\"); // SSO25_CTRL_CLICK\n")
+endif()

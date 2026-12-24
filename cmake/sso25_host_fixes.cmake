@@ -95,6 +95,18 @@ sso25_patch ("${sso25_sdlw}" "SSO25_X11_EMBEDDED_POS"
 # SDL is only fetched when the plugin targets are made (yup_audio_plugin), after this file:
 # CMakeLists.txt calls sso25_patch_sdl() then.
 function (sso25_patch_sdl)
+    # Mac: in Logic and GarageBand (Apple's hosting service shows the panel remotely) a right click, or Ctrl and a click,
+    # moved the tab instead of opening its menu. Such an event comes with the right type but with button number 0, the
+    # left one's, which is all SDL looks at, and without the Ctrl key (tests/mac_au_gui_click.mm, au-menu-out-of-process).
+    if (APPLE)
+        sso25_patch ("${CMAKE_BINARY_DIR}/externals/SDL3/src/video/cocoa/SDL_cocoawindow.m" "SSO25_REMOTE_BUTTON"
+            "static void Cocoa_SendMouseButtonClicks(SDL_Mouse *mouse, NSEvent *theEvent, SDL_Window *window, Uint8 button, bool down)\n{"
+            "// SSO25_REMOTE_BUTTON: an event shown remotely may have the button number of another button than its type's\nstatic NSInteger SSO25_ButtonNumber(NSEvent *theEvent)\n{\n    switch ([theEvent type]) {\n    case NSEventTypeLeftMouseDown:\n    case NSEventTypeLeftMouseUp:\n        return 0;\n    case NSEventTypeRightMouseDown:\n    case NSEventTypeRightMouseUp:\n        return 1;\n    default:\n        return [theEvent buttonNumber];\n    }\n}\n\nstatic void Cocoa_SendMouseButtonClicks(SDL_Mouse *mouse, NSEvent *theEvent, SDL_Window *window, Uint8 button, bool down)\n{"
+            "    switch ([theEvent buttonNumber]) {\n"
+            "    switch (SSO25_ButtonNumber(theEvent)) {\n"
+            "        if (([theEvent modifierFlags] & NSEventModifierFlagControl) &&\n"
+            "        if ((([theEvent modifierFlags] | [NSEvent modifierFlags]) & NSEventModifierFlagControl) && // SSO25_REMOTE_BUTTON\n")
+    endif()
     if (NOT UNIX OR APPLE)
         return()
     endif()
@@ -171,3 +183,44 @@ sso25_patch ("${sso25_clapw}" "SSO25_CLAP_TIMER_OWNER"
 sso25_patch ("${sso25_yup_src}/modules/yup_core/xml/yup_XmlDocument.cpp" "SSO25_XML_PI_STOP"
     "                    setLastError (\"unterminated processing instruction\", false);\n                    break;\n"
     "                    setLastError (\"unterminated processing instruction\", false);\n                    outOfData = true; // SSO25_XML_PI_STOP\n                    break;\n")
+
+# The factory presets never showed up in Logic, GarageBand and the other hosts of the Audio Unit: a host
+# first asks whether there is a list (Apple's base class then calls GetPresets without a place to put it),
+# and YUP answered with an error. A host that asked for the list right away got objects that are not the
+# AUPreset records the property is made of, with names already released, and crashed reading them. The
+# list now holds AUPreset records that keep their names, and is there when asked for (AuZoo
+# au-factory-presets).
+sso25_patch ("${sso25_auw}" "SSO25_AU_PRESET_LIST"
+    "        if (processor == nullptr || outData == nullptr)\n        {\n            YUP_MODULE_DBG (PLUGIN_CLIENT_AU, \"GetPresets failed: processor=\" << describePointer (processor.get()) << \", outData=\" << describePointer (outData));\n            return kAudioUnitErr_InvalidPropertyValue;\n        }\n\n        const int numPresets = processor->getNumPresets();\n        NSMutableArray* presetsArray = [[NSMutableArray alloc] initWithCapacity:numPresets];\n"
+    "        if (processor == nullptr)\n            return kAudioUnitErr_InvalidPropertyValue;\n\n        const int numPresets = processor->getNumPresets();\n        if (outData == nullptr) // only asks whether there is a list, SSO25_AU_PRESET_LIST\n            return numPresets > 0 ? noErr : kAudioUnitErr_PropertyNotInUse;\n\n        // each record in the list is a copy of its own, with its own hold on the name\n        CFArrayCallBacks records {};\n        records.retain = [] (CFAllocatorRef, const void* value) -> const void*\n        {\n            auto* copy = new AUPreset (*static_cast<const AUPreset*> (value));\n            CFRetain (copy->presetName);\n            return copy;\n        };\n        records.release = [] (CFAllocatorRef, const void* value)\n        {\n            auto* record = static_cast<const AUPreset*> (value);\n            CFRelease (record->presetName);\n            delete record;\n        };\n        auto presetsArray = CFArrayCreateMutable (nullptr, numPresets, &records);\n"
+    "            [presetsArray addObject:[NSValue valueWithBytes:&preset objCType:@encode (AUPreset)]];\n"
+    "            CFArrayAppendValue (presetsArray, &preset);\n"
+    "        *outData = (__bridge_retained CFArrayRef) presetsArray;\n"
+    "        *outData = presetsArray;\n"
+    # the chosen one is the host's present preset, also when the organ was already on it
+    "        processor->setCurrentPreset (static_cast<int> (inNewFactoryPreset.presetNumber));\n"
+    "        processor->setCurrentPreset (static_cast<int> (inNewFactoryPreset.presetNumber));\n        updatePresentPreset();\n")
+
+# The names of the Audio Unit's controls were handed over as new strings without saying so: the host has to
+# be told that they are its own to release, or every reading of the list left 187 of them in memory.
+# And the host's reset (REAPER's "flush FX on stop", for one) did nothing in the Audio Unit: it now reaches
+# the organ, which lets go of every key, as in VST3 and CLAP (AuZoo au-reset).
+sso25_patch ("${sso25_auw}" "SSO25_AU_RESET"
+    "                               | kAudioUnitParameterFlag_HasCFNameString\n"
+    "                               | kAudioUnitParameterFlag_HasCFNameString\n                               | kAudioUnitParameterFlag_CFNameRelease\n"
+    "        AudioPluginAUBase::Cleanup();\n    }\n"
+    "        AudioPluginAUBase::Cleanup();\n    }\n\n    OSStatus Reset (AudioUnitScope inScope, AudioUnitElement inElement) override // SSO25_AU_RESET\n    {\n        if (processor != nullptr)\n            processor->flush();\n\n        return AudioPluginAUBase::Reset (inScope, inElement);\n    }\n")
+
+# A damaged project (a file cut short, a disk error): Apple's code reads the list of values in it without looking at
+# where it ends, so it read, and played with, whatever came after it in the DAW's memory, or crashed the DAW (thread
+# checker on the Mac, 2026-12-24). A list that is not whole is now left out: the organ's own state has the same values.
+sso25_patch ("${sso25_auw}" "SSO25_AU_STATE_CHECK"
+    "    OSStatus RestoreState (CFPropertyListRef inData) override\n    {\n"
+    "    // SSO25_AU_STATE_CHECK: Apple's list of parameter values (\"data\": scope, element, how many, then 8 bytes for each)\n    // is whole, or not there\n    static bool parameterListIsWhole (CFDictionaryRef state)\n    {\n        const auto list = CFDictionaryGetValue (state, CFSTR (\"data\"));\n        if (list == nullptr || CFGetTypeID (list) != CFDataGetTypeID())\n            return true;\n\n        const auto* bytes = CFDataGetBytePtr (static_cast<CFDataRef> (list));\n        auto left = static_cast<uint64> (CFDataGetLength (static_cast<CFDataRef> (list)));\n\n        while (left > 0)\n        {\n            if (left < 12)\n                return false;\n\n            const auto size = 12 + 8 * static_cast<uint64> (ByteOrder::bigEndianInt (bytes + 8));\n            if (size > left)\n                return false;\n\n            bytes += size;\n            left -= size;\n        }\n\n        return true;\n    }\n\n    OSStatus RestoreState (CFPropertyListRef inData) override\n    {\n"
+    "            baseResult = AudioPluginAUBase::RestoreState (inData);\n"
+    "            if (parameterListIsWhole (static_cast<CFDictionaryRef> (inData)))\n            {\n                baseResult = AudioPluginAUBase::RestoreState (inData);\n            }\n            else // the organ's own state, below, has every value too\n            {\n                auto withoutList = CFDictionaryCreateMutableCopy (nullptr, 0, static_cast<CFDictionaryRef> (inData));\n                CFDictionaryRemoveValue (withoutList, CFSTR (\"data\"));\n                baseResult = AudioPluginAUBase::RestoreState (withoutList);\n                CFRelease (withoutList);\n            }\n")
+
+# The same checker, on a host with a song position far outside what a whole number holds.
+sso25_patch ("${sso25_auw}" "SSO25_AU_SONG_POSITION"
+    "            result.setTimeInSamples (static_cast<int64_t> (currentSampleInTimeline));\n"
+    "            // SSO25_AU_SONG_POSITION: a position no song has, or \"not a number\", is not turned into a whole number\n            if (std::abs (currentSampleInTimeline) < 9.0e18)\n                result.setTimeInSamples (static_cast<int64_t> (currentSampleInTimeline));\n")

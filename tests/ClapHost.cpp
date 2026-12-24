@@ -13,7 +13,6 @@
  #define RTLD_NOW 0
 #else
  #include <dlfcn.h>
- #include <X11/Xlib.h>
 #endif
 #include <cmath>
 #include <cstdio>
@@ -23,6 +22,7 @@
 #include <algorithm>
 #include <chrono>
 #include <thread>
+#include "host_window.h"
 
 static const double SR = 48000.0; static const int BS = 256;
 static uint32_t rescanFlags = 0; // what the plugin asked the host to read again
@@ -85,8 +85,10 @@ struct Plug
 static int guiTest (const clap_plugin* p)
 {
     auto* gui = (const clap_plugin_gui*) p->get_extension (p, CLAP_EXT_GUI);
-#ifdef _WIN32
+#if defined(_WIN32)
     const char* api = CLAP_WINDOW_API_WIN32;
+#elif defined(__APPLE__)
+    const char* api = CLAP_WINDOW_API_COCOA;
 #else
     const char* api = CLAP_WINDOW_API_X11;
 #endif
@@ -96,52 +98,32 @@ static int guiTest (const clap_plugin* p)
     uint32_t w = 0, h = 0;
     gui->get_size (p, &w, &h);
     printf ("get_size %ux%u, can_resize %d\n", w, h, (int) gui->can_resize (p));
-    int cw = -1, ch = -1, children = 0;
-#ifdef _WIN32
-    WNDCLASSA wc {}; wc.lpfnWndProc = DefWindowProcA; wc.hInstance = GetModuleHandleA (nullptr); wc.lpszClassName = "ClapHostWnd";
-    RegisterClassA (&wc);
-    RECT r { 0, 0, (LONG) w, (LONG) h }; AdjustWindowRect (&r, WS_OVERLAPPEDWINDOW, FALSE);
-    HWND wnd = CreateWindowA ("ClapHostWnd", "host", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, r.right - r.left, r.bottom - r.top, nullptr, nullptr, wc.hInstance, nullptr);
-    clap_window win { api, {} }; win.win32 = wnd;
-    if (! gui->set_parent (p, &win)) { printf ("FAIL: set_parent\n"); return 2; }
-    gui->show (p);
-    for (int i = 0; i < 50; ++i) { MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); } p->on_main_thread (p); Sleep (10); }
-    for (HWND c = GetWindow (wnd, GW_CHILD); c; c = GetWindow (c, GW_HWNDNEXT))
-    {
-        RECT cr {}; GetClientRect (c, &cr); ++children;
-        printf ("plugin window %dx%d visible %d\n", (int) (cr.right - cr.left), (int) (cr.bottom - cr.top), (int) IsWindowVisible (c));
-        if (IsWindowVisible (c)) { cw = cr.right - cr.left; ch = cr.bottom - cr.top; }
-    }
+    if (! haveScreen()) { printf ("info: no display, GUI test skipped\n"); gui->destroy (p); return 0; }
+    Win wnd ((int) w, (int) h);
+    clap_window win { api, {} };
+#if defined(_WIN32)
+    win.win32 = wnd.w;
+#elif defined(__APPLE__)
+    win.cocoa = wnd.w;
 #else
-    Display* dpy = XOpenDisplay (nullptr);
-    if (! dpy) { printf ("info: no X display, GUI test skipped\n"); gui->destroy (p); return 0; }
-    Window wnd = XCreateSimpleWindow (dpy, DefaultRootWindow (dpy), 0, 0, w ? w : 1, h ? h : 1, 0, 0, 0);
-    XMapWindow (dpy, wnd); XSync (dpy, False);
-    clap_window win { api, {} }; win.x11 = wnd;
+    win.x11 = wnd.w;
+#endif
     if (! gui->set_parent (p, &win)) { printf ("FAIL: set_parent\n"); return 2; }
     gui->show (p);
-    for (int i = 0; i < 50; ++i) { p->on_main_thread (p); XSync (dpy, False); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
-    Window root, parent, *kids = nullptr; unsigned n = 0;
-    XQueryTree (dpy, wnd, &root, &parent, &kids, &n);
-    for (unsigned i = 0; i < n; ++i)
-    {
-        XWindowAttributes at {}; XGetWindowAttributes (dpy, kids[i], &at); ++children;
-        printf ("plugin window %dx%d mapped %d\n", at.width, at.height, (int) (at.map_state == IsViewable));
-        if (at.map_state == IsViewable) { cw = at.width; ch = at.height; }
-    }
-    if (kids) XFree (kids);
-#endif
+    for (int i = 0; i < 50; ++i) { pumpWindows(); p->on_main_thread (p); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+    const Sz in = childSize (wnd.w);   // the plugin's window, if it is shown
+    const int cw = in.w, ch = in.h;
     gui->hide (p);
     gui->destroy (p);
     const bool ok = w > 100 && h > 100 && std::abs (cw - (int) w) <= 2 && std::abs (ch - (int) h) <= 2;
-    printf ("%s the plugin window fills the size it asked for (%u x %u, window %d x %d, %d child windows)\n", ok ? "ok:  " : "FAIL:", w, h, cw, ch, children);
+    printf ("%s the plugin window fills the size it asked for (%u x %u, window %d x %d)\n", ok ? "ok:  " : "FAIL:", w, h, cw, ch);
     return ok ? 0 : 2;
 }
 
 int main (int argc, char** argv)
 {
     if (argc < 2) return 1;
-    void* lib = dlopen (argv[1], RTLD_NOW); if (! lib) { printf ("%s\n", dlerror()); return 1; }
+    void* lib = dlopen (moduleFile (argv[1]).c_str(), RTLD_NOW); if (! lib) { printf ("%s\n", dlerror()); return 1; }
     auto* entry = (const clap_plugin_entry*) dlsym (lib, "clap_entry");
     entry->init (argv[1]);
     auto* fac = (const clap_plugin_factory*) entry->get_factory (CLAP_PLUGIN_FACTORY_ID);
@@ -372,13 +354,13 @@ int main (int argc, char** argv)
         check (before < 0.5 && q.value (trom) > 0.5, "MIDI-learned CC switches its tab", before, q.value (trom));
         // the host must hear of it (its display, automation recording): the plugin reports it from
         // the main thread, and the change goes out with the next block
-        // (Windows: the plugin's message thread runs on the host's message loop. On Linux YUP services
+        // (Windows and the Mac: the plugin's message thread runs on the host's message loop. On Linux YUP services
         // it from the GUI's timer only, so with no window open there is nothing to check here.)
-#ifdef _WIN32
+#ifndef __linux__
         paramsOut.clear();
         for (int i = 0; i < 40; ++i)
         {
-            MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); }
+            pumpWindows();
             q.p->on_main_thread (q.p); q.block(); std::this_thread::sleep_for (std::chrono::milliseconds (10));
         }
         check (std::count (paramsOut.begin(), paramsOut.end(), trom) > 0, "the host is told about a MIDI-learned change", (double) paramsOut.size());
@@ -399,6 +381,13 @@ int main (int argc, char** argv)
         float pk = 0; for (int b = 0; b < 200; ++b) pk = std::max (pk, q.block());
         check (byp != CLAP_INVALID_ID && bp == 0.0f, "bypassed: silence", bp);
         check (pk < 1e-3f, "notes released while bypassed do not stick", pk);
+    }
+    // the DAW's reset lets go of every key, with no note off after it
+    {
+        q.block (&on); const double held = q.rms (100);
+        q.p->reset (q.p); q.rms (1500); const double left = q.rms (20);
+        q.block (&on); const double again = q.rms (40); q.block (&off); q.rms (400);
+        check (held > 1e-3 && left < 1e-4 && again > 1e-3, "the host's reset lets go of the keys, and the next chord plays", held, left, again);
     }
     // a control the DAW moves while nothing plays comes through params.flush: active but not processing, then not
     // even active (REAPER with its sound device closed); the value reads back and stays

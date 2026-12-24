@@ -1,6 +1,6 @@
 // A minimal VST3 host for tests: load, play, change registration, recall state, close.
 //   Vst3Host <module binary> <mode> ...   (the binary inside the .vst3 bundle)
-//   modes: params | buses | render N F [Title=v ...] | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize | midi | hostbuses | hostfuzz
+//   modes: params | buses | render N F [Title=v ...] | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize | midi | quiet | hostbuses | hostfuzz
 #include "pluginterfaces/base/ipluginbase.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
@@ -42,14 +42,17 @@ DEF_CLASS_IID (IComponent) DEF_CLASS_IID (IAudioProcessor) DEF_CLASS_IID (IEditC
 DEF_CLASS_IID (IEventList) DEF_CLASS_IID (IParameterChanges) DEF_CLASS_IID (IParamValueQueue) DEF_CLASS_IID (IComponentHandler)
 DEF_CLASS_IID (IConnectionPoint) DEF_CLASS_IID (IMessage) DEF_CLASS_IID (IAttributeList) DEF_CLASS_IID (IMidiMapping)
 }
-#ifndef _WIN32
+#ifdef __linux__
 namespace Linux { DEF_CLASS_IID (IRunLoop) }
 #endif
 DEF_CLASS_IID (IPlugView) DEF_CLASS_IID (IPlugFrame) DEF_CLASS_IID (IPluginBase) DEF_CLASS_IID (IPluginFactory) DEF_CLASS_IID (IBStream) DEF_CLASS_IID (FUnknown)
 }
 
 #include "host_clock.h"
-#ifdef _WIN32
+#ifdef __APPLE__
+ #include "host_window.h"
+static double rssMB() { return memoryMB(); }
+#elif defined(_WIN32)
 static double rssMB() { PROCESS_MEMORY_COUNTERS c {}; GetProcessMemoryInfo (GetCurrentProcess(), &c, sizeof c); return c.WorkingSetSize / 1048576.0; }
 #else
 static double rssMB() { long pages = 0, rss = 0; FILE* f = fopen ("/proc/self/statm", "r"); if (f) { fscanf (f, "%ld %ld", &pages, &rss); fclose (f); } return rss * (double) sysconf (_SC_PAGESIZE) / 1048576.0; }
@@ -92,7 +95,7 @@ struct Msg : IMessage
     int refs = 1;
     uint32 PLUGIN_API addRef() override { return ++refs; } uint32 PLUGIN_API release() override { if (--refs == 0) { delete this; return 0; } return refs; }
 };
-#ifndef _WIN32
+#ifdef __linux__
 // The host's run loop (Linux): plugins service their message thread from its timers.
 struct RunLoop : Linux::IRunLoop
 {
@@ -118,6 +121,8 @@ static void pumpMessages()
 {
 #ifdef _WIN32
     MSG m; while (PeekMessageA (&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage (&m); DispatchMessageA (&m); }
+#elif defined(__APPLE__)
+    pumpWindows();
 #else
     for (auto* t : std::vector<Linux::ITimerHandler*> (runLoop.timers)) t->onTimer();
 #endif
@@ -135,7 +140,7 @@ struct Host : IHostApplication
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
     {
         if (FUnknownPrivate::iidEqual (iid, IHostApplication::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
-#ifndef _WIN32
+#ifdef __linux__
         if (FUnknownPrivate::iidEqual (iid, Linux::IRunLoop::iid)) { *obj = &runLoop; return kResultOk; }
 #endif
         *obj = nullptr; return kNoInterface;
@@ -150,7 +155,8 @@ struct Handler : IComponentHandler
     std::mutex m;
     tresult PLUGIN_API performEdit (ParamID id, ParamValue) override { std::lock_guard<std::mutex> l (m); edits.push_back (id); return kResultOk; }
     tresult PLUGIN_API endEdit (ParamID) override { return kResultOk; }
-    tresult PLUGIN_API restartComponent (int32) override { return kResultOk; }
+    std::vector<int32> restarts;
+    tresult PLUGIN_API restartComponent (int32 flags) override { std::lock_guard<std::mutex> l (m); restarts.push_back (flags); return kResultOk; }
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
     {
         if (FUnknownPrivate::iidEqual (iid, IComponentHandler::iid) || FUnknownPrivate::iidEqual (iid, FUnknown::iid)) { *obj = this; return kResultOk; }
@@ -255,6 +261,9 @@ struct Plug
             {
                 if (auto entry = (bool (*)(void*)) dlsym (lib, "ModuleEntry")) { if (! entry (lib)) printf ("ModuleEntry returned false\n"); }
                 if (auto init = (bool (*)()) dlsym (lib, "InitDll")) { if (! init()) printf ("InitDll returned false\n"); }
+#ifdef __APPLE__
+                if (! enterBundle (path, lib, true)) printf ("bundleEntry failed\n");
+#endif
             }
         }
         auto gf = (IPluginFactory* (*)()) dlsym (lib, "GetPluginFactory");
@@ -315,6 +324,9 @@ struct Plug
             {
                 if (auto exit = (bool (*)()) dlsym (lib, "ModuleExit")) exit();
                 if (auto exit = (bool (*)()) dlsym (lib, "ExitDll")) exit();
+#ifdef __APPLE__
+                enterBundle ("", lib, false);
+#endif
             }
         }
         dlclose (lib);
@@ -1088,6 +1100,15 @@ int main (int argc, char** argv)
         check (soft < loud * 0.3, "CC 11 = 0 turns the organ down (rms before, after)", loud, soft);
         sendCc (0, 11, 127);
 
+        // processing stopped and started by the DAW with the keys still down: no note off will come for them
+        {
+            const double held = rmsOver (40);
+            p.proc->setProcessing (false); p.proc->setProcessing (true);
+            rmsOver (1500); const double left = rmsOver (20);
+            p.block (&on); const double again = rmsOver (40);
+            check (held > 1e-3 && left < 1e-4 && again > 1e-3, "keys held when the DAW stops the plugin are let go", held, left);
+        }
+
         // learned controllers on channel 1: CC 20 switches Swell Trombone 16', CC 21 moves the synthesizer's
         // CUTOFF, one of the last controls in the list (the DAW was never told about those after the 128th)
         {
@@ -1146,6 +1167,35 @@ int main (int argc, char** argv)
         p.close();
         printf ("midi_failures %d\n", fails);
         return fails == 0 ? 0 : 2;
+    }
+    if (mode == "quiet")
+    {
+        // The plugin tells the DAW of a change (performEdit) only when somebody other than the DAW made it. A DAW
+        // that hears its own change, or a loaded project, back marks the project as changed and asks to save it.
+        int bad = 0;
+        auto named = [&] (ParamID id) { for (auto& [i, title] : p.params()) if (i == id) return title; return std::to_string (id); };
+        auto listen = [&] (const char* what, const Events* on = nullptr)
+        {
+            for (int i = 0; i < 100; ++i) { pumpMessages(); p.block (i == 0 ? const_cast<Events*> (on) : nullptr); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+            std::lock_guard<std::mutex> l (handler.m);
+            printf ("%s: %zu changes reported", handler.edits.empty() ? "ok:  " : "FAIL:", handler.edits.size());
+            for (size_t i = 0; i < std::min<size_t> (4, handler.edits.size()); ++i) printf (" [%s]", named (handler.edits[i]).c_str());
+            printf (", %zu restarts asked", handler.restarts.size());
+            for (size_t i = 0; i < std::min<size_t> (4, handler.restarts.size()); ++i) printf (" %d", (int) handler.restarts[i]);
+            printf ("; %s\n", what);
+            bad += ! handler.edits.empty(); handler.edits.clear(); handler.restarts.clear();
+        };
+        Events on; chord (on, true);
+        listen ("just opened"); listen ("playing", &on);
+        Stream kept; p.comp->getState (&kept);
+        auto full = fullRegistration (p, 1.0), some = fullRegistration (p, 0.4);
+        p.block (nullptr, &full); listen ("the DAW's automation moved the tabs");
+        if (p.ctrl) for (auto& [id, title] : p.params()) if (title.find ("MIDI CC") == std::string::npos && title != "Program") p.ctrl->setParamNormalized (id, 0.6);   // a chosen program does move the others
+        p.block (nullptr, &some); listen ("the DAW set every control, as from its own list of them");
+        kept.pos = 0; p.comp->setState (&kept); if (p.ctrl) { kept.pos = 0; p.ctrl->setComponentState (&kept); }
+        listen ("a project was opened");
+        p.close();
+        return bad ? 2 : 0;
     }
     if (mode == "stress")
     {

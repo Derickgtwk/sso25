@@ -24,6 +24,7 @@
 // ("RESULT au-draw-..."): after 0.8.4 a Logic user heard the tabs change while the panel stayed
 // the same. The screen around the tab is captured before and after each click and compared, and
 // so is each window of Apple's hosting service on its own (what the plugin itself drew).
+// And that a right click, and Ctrl with a click, open the tab's menu ("RESULT au-menu-..."): up to 0.8.4 Ctrl did nothing.
 #import <Cocoa/Cocoa.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
@@ -153,16 +154,28 @@ static CGPoint toCG (NSPoint p)
     return CGPointMake (p.x, primaryHeight - p.y);
 }
 
-static void clickCG (NSPoint screen)
+// The Ctrl key itself, so that the whole system knows it is down, as when a user presses it. (An event that only says
+// "with Ctrl" left the runner's system believing the key was still down, and every later click was a right click.)
+static void ctrlKey (bool down)
+{
+    CGEventRef e = CGEventCreateKeyboardEvent (nullptr, 0x3B, down);   // kVK_Control
+    CGEventSetFlags (e, down ? kCGEventFlagMaskControl : (CGEventFlags) 0);
+    CGEventPost (kCGHIDEventTap, e); CFRelease (e); pump (0.15);
+}
+
+static void clickCG (NSPoint screen, bool right = false, CGEventFlags flags = 0)
 {
     const CGPoint p = toCG (screen);
+    const CGMouseButton button = right ? kCGMouseButtonRight : kCGMouseButtonLeft;
     CGEventRef move = CGEventCreateMouseEvent (nullptr, kCGEventMouseMoved, CGPointMake (p.x - 20, p.y - 20), kCGMouseButtonLeft);
     CGEventPost (kCGHIDEventTap, move); CFRelease (move); pump (0.1);
     move = CGEventCreateMouseEvent (nullptr, kCGEventMouseMoved, p, kCGMouseButtonLeft);
     CGEventPost (kCGHIDEventTap, move); CFRelease (move); pump (0.15);
-    CGEventRef down = CGEventCreateMouseEvent (nullptr, kCGEventLeftMouseDown, p, kCGMouseButtonLeft);
+    CGEventRef down = CGEventCreateMouseEvent (nullptr, right ? kCGEventRightMouseDown : kCGEventLeftMouseDown, p, button);
+    CGEventSetFlags (down, flags);
     CGEventPost (kCGHIDEventTap, down); CFRelease (down); pump (0.1);
-    CGEventRef up = CGEventCreateMouseEvent (nullptr, kCGEventLeftMouseUp, p, kCGMouseButtonLeft);
+    CGEventRef up = CGEventCreateMouseEvent (nullptr, right ? kCGEventRightMouseUp : kCGEventLeftMouseUp, p, button);
+    CGEventSetFlags (up, flags);
     CGEventPost (kCGHIDEventTap, up); CFRelease (up);
 }
 
@@ -171,6 +184,8 @@ static void clickNS (NSPoint screen)
     const NSInteger number = [NSWindow windowNumberAtPoint:screen belowWindowWithWindowNumber:0];
     NSWindow* target = [NSApp windowWithWindowNumber:number];
     if (target == nil) { say ("  ns: no window of ours under the point (window %ld)", (long) number); return; }
+    CGWarpMouseCursorPosition (toCG (screen));   // SDL takes the place of the real pointer: wherever it was left, that is what was clicked
+    pump (0.1);
     const NSPoint inWindow = [target convertPointFromScreen:screen];
     static NSInteger eventNumber = 1000;
     for (NSEventType t : { NSEventTypeMouseMoved, NSEventTypeLeftMouseDown, NSEventTypeLeftMouseUp })
@@ -287,6 +302,32 @@ static NSView* makePluginView (AudioUnit au)
     if (factoryClass == nil) return nil;
     id<AUCocoaUIBase> factory = [[factoryClass alloc] init];
     return [factory uiViewForAudioUnit:au withSize:NSZeroSize];
+}
+
+// A right click, or Ctrl and a click, on a tab: its menu opens under it, drawn in the panel (menuRect: where, on the
+// screen), and the tab stays as it is. A click on the window's title closes it. Returns what went wrong, or nothing.
+static std::string menuClick (NSWindow* window, NSPoint screen, CGRect menuRect, bool right, const std::function<Params()>& read, const NameOf& nameOf, const std::string& shot)
+{
+    const PanelShot closed = grabScreen (menuRect, shot + "-before");
+    const auto before = read();
+    if (! right) ctrlKey (true);
+    clickCG (screen, right, right ? 0 : kCGEventFlagMaskControl);
+    if (! right) ctrlKey (false);
+    pump (1.0);
+    const double open = changedShare (closed, grabScreen (menuRect, shot));
+    snapshot (window, shot + "-window");
+    const auto c = changes (nameOf, before, read());
+    std::string wrong;
+    if (! c.empty()) wrong = "the click moved the tab (" + c + ")";
+    else if (open < 0.05) wrong = "no menu opened";
+    const NSRect f = [window frame];
+    clickCG (NSMakePoint (NSMidX (f), NSMaxY (f) - 8));
+    pump (1.0);
+    const double after = changedShare (closed, grabScreen (menuRect, shot + "-after"));
+    if (wrong.empty() && after > 0.01) wrong = "the menu stayed open";
+    say ("  %s: under the tab %.0f%% of pixels changed, %.0f%% after a click on the title%s", right ? "right click" : "Ctrl and click",
+         100.0 * open, 100.0 * after, wrong.empty() ? "" : (" -> " + wrong).c_str());
+    return wrong;
 }
 
 // One host window, one way of clicking: the plugin view comes from makeView, the parameters from read
@@ -416,6 +457,17 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
             drawDetail += (drawDetail.empty() ? "" : "; ") + std::string (buf);
         }
         if (i == 1) dumpWindows ("after first click");
+    }
+    if (method == "cg")
+    {
+        const NSPoint tab = screenPoint (view, tabs[1]);
+        // the menu opens under the tab and is as large in a small window as in a large one, so its size is not scaled
+        const CGPoint a = toCG (screenPoint (view, NSMakePoint (tabs[1].x - 22 * s + 10, tabs[1].y + 61 * s + 6)));
+        const CGPoint b = toCG (screenPoint (view, NSMakePoint (tabs[1].x - 22 * s + 245, tabs[1].y + 61 * s + 50)));
+        const CGRect menuRect = CGRectMake (std::min (a.x, b.x), std::min (a.y, b.y), std::abs (b.x - a.x), std::abs (b.y - a.y));
+        const auto right = menuClick (window, tab, menuRect, true, read, nameOf, label + "-menu-right");
+        const auto ctrl = menuClick (window, tab, menuRect, false, read, nameOf, label + "-menu-ctrl");
+        result (label, right.empty() && ctrl.empty(), "right click: " + (right.empty() ? "menu" : right) + "; Ctrl and click: " + (ctrl.empty() ? "menu" : ctrl), "au-menu-");
     }
     snapshot (window, label);
     result (label, hits == 3, std::to_string (hits) + "/3 clicks reached the plugin (" + detail + ")");

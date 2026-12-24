@@ -10,6 +10,7 @@ set (sso25_sdlutil "${sso25_gui}/native/yup_WindowingUtilities_sdl.cpp")        
 set (sso25_wrappers "${sso25_yup_src}/modules/yup_audio_plugin_client")
 set (sso25_clapw "${sso25_wrappers}/clap/yup_audio_plugin_client_CLAP.cpp")
 set (sso25_vst3w "${sso25_wrappers}/vst3/yup_audio_plugin_client_VST3.cpp")
+set (sso25_auw "${sso25_wrappers}/au/yup_audio_plugin_client_AU.mm")
 set (sso25_standalone "${sso25_wrappers}/standalone/yup_audio_plugin_client_Standalone.cpp")
 set (sso25_standalone_content "${sso25_wrappers}/standalone/yup_StandaloneContent.h")   # its window: top bar, Settings, keyboard
 
@@ -90,6 +91,7 @@ include (${CMAKE_CURRENT_LIST_DIR}/sso25_remote_mouse.cmake)  # Mac: clicks when
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_remote_layer.cmake)  # Mac: the panel redraws when Logic shows the AU remotely
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_window.cmake)  # Standalone window kept its size between starts
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_routing.cmake)  # Standalone: each organ output to the sound card outputs picked
+include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_sound.cmake)  # Standalone: a sound device unplugged, plugged in later, or not chosen
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_midi.cmake)  # Standalone: MIDI button on the top bar, every controller at first, choice kept
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_linux_graphics.cmake)  # old/missing OpenGL, broken drivers, no display: say so, don't crash
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_mac_render_diag.cmake)  # Mac: panel drawing diagnostics (off unless asked for)

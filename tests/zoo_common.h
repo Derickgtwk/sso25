@@ -1,5 +1,5 @@
 // What the two zoos of generated hosts (Vst3Zoo, ClapZoo) share: how a host is listed, timed, told to fail
-// and run in a process of its own, and the Linux windows they put the plugin's window in.
+// and run in a process of its own (their windows: host_window.h).
 #pragma once
 #include <algorithm>
 #include <atomic>
@@ -9,18 +9,13 @@
 #include <string>
 #include <thread>
 #include <vector>
-#ifdef _WIN32
- #ifndef NOMINMAX
-  #define NOMINMAX
- #endif
- #include <windows.h>
-#else
+#ifndef _WIN32
  #include <csignal>
  #include <sys/wait.h>
  #include <unistd.h>
- #include <X11/Xlib.h>
 #endif
 #include "host_clock.h"
+#include "host_window.h"
 
 struct HostDef { const char* name; const char* what; std::function<bool()> fn; };
 
@@ -56,17 +51,8 @@ inline int runAll (const std::vector<HostDef>& hosts, const char* self0, const c
     return failed == 0 ? 0 : 2;
 }
 
-#ifndef _WIN32
+#ifdef __linux__
 // ---------------------------------------------------------------------------------- Linux windows
-
-inline Display* dpy() { static Display* d = XOpenDisplay (nullptr); return d; }
-
-struct Win
-{
-    Window w = 0;
-    Win (int wd, int ht) { w = XCreateSimpleWindow (dpy(), DefaultRootWindow (dpy()), 0, 0, (unsigned) std::max (1, wd), (unsigned) std::max (1, ht), 0, 0, 0); XMapWindow (dpy(), w); XSync (dpy(), False); }
-    ~Win() { XDestroyWindow (dpy(), w); XSync (dpy(), False); }
-};
 
 // A host window that takes over the showing of the windows inside it, as GTK's socket does (Ardour):
 // X asks the host to show the plugin's window, and the host answers only when it is back in its own

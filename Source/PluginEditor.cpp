@@ -152,9 +152,14 @@ yup::String unhyphenated (const yup::String& name)
     return out;
 }
 
-bool isMenuClick (const yup::MouseEvent& e)
+// Ctrl, or Cmd on the Mac (YUP's isCommandDown() is the Windows key on the other systems)
+bool isCtrlOrCmd (const yup::KeyModifiers& m)
 {
-    return e.isRightButtonDown() || (e.isLeftButtonDown() && e.getModifiers().isControlDown() && yup::SystemStats::getOperatingSystemType() == yup::SystemStats::MacOSX);
+#if YUP_MAC
+    return m.isCommandDown();
+#else
+    return m.isControlDown();
+#endif
 }
 
 yup::uint32 nowMs() { return yup::Time::getMillisecondCounter(); }
@@ -174,7 +179,7 @@ TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGrea
 void TabButton::mouseDown (const yup::MouseEvent& e)
 {
     if (isDisabled && isDisabled()) { menuClick = true; return; }   // (menuClick: the release does nothing either)
-    menuClick = isMenuClick (e);
+    menuClick = e.isRightButtonDown();
     lastPressY = getHeight() > 0.0f ? yup::jlimit (0.0f, 1.0f, e.getPosition().getY() / getHeight()) : 0.5f;
     lastPressPixelY = e.getPosition().getY();
     touchPending = false;
@@ -785,9 +790,9 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
 
 void Piston::mouseDown (const yup::MouseEvent& e)
 {
-    menuClick = isMenuClick (e);
+    menuClick = e.isRightButtonDown();
     if (menuClick) { if (onMenu) onMenu(); return; } // a right-click never presses a button
-    additive = e.getModifiers().isShiftDown() || e.getModifiers().isCommandDown();
+    additive = e.getModifiers().isShiftDown() || isCtrlOrCmd (e.getModifiers());
     down = true;
     if (onPress) onPress();
     repaint();
@@ -1189,7 +1194,7 @@ float Fader::valueAt (float x) const
 
 void Fader::mouseDown (const yup::MouseEvent& e)
 {
-    if (isMenuClick (e)) { if (onMenu) onMenu(); return; }
+    if (e.isRightButtonDown()) { if (onMenu) onMenu(); return; }
     if (isDisabled && isDisabled()) return;
     dragging = true;
     if (onGesture) onGesture (true);
@@ -2254,14 +2259,40 @@ void LowreyAudioProcessorEditor::setScale (float s)
 {
     s = yup::jlimit (kMinScale, kMaxScale, s);
     plateScale = 0.0f;
+#if YUP_EMSCRIPTEN
+    // The page decides the size of the window, and stretched a smaller one back: the panel looked soft beside a huge
+    // keyboard. So the window stays, and the console takes the size in it, up to the one that fits.
+    heldScale = 0.0f;
+    viewZoom = 1.0f;
+    if (s < fitScale())
+    {
+        heldScale = s;
+        heldSize = getSize();
+        heldTop = (getHeight() - (float) baseH * s) * 0.5f;
+    }
+    resized();
+    repaint();
+#else
     setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
+#endif
+}
+
+float LowreyAudioProcessorEditor::getScale() const
+{
+#if YUP_EMSCRIPTEN
+    return fitScale();
+#else
+    return baseW > 0 ? getWidth() / (float) baseW : 1.0f;
+#endif
 }
 
 void LowreyAudioProcessorEditor::resized()
 {
     if (baseW <= 0) return;
     if (heldScale > 0.0f && getSize() != heldSize) heldScale = 0.0f;   // the page was resized: fit it again
-    if (plateScale > 0.0f && nowMs() - plateSince > 700) plateScale = 0.0f;   // resized by hand: that is the scale now
+    // resized by hand: that is the scale now. Counted in frames too: on a slow computer the answer to the plate's own
+    // change of size came later than that, and was taken for the user's
+    if (plateScale > 0.0f && plateFrames > 40 && nowMs() - plateSince > 700) plateScale = 0.0f;
     // the console scales as a whole; if a host forces another aspect ratio it is centred
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
@@ -2393,12 +2424,18 @@ void LowreyAudioProcessorEditor::showSizeMenu()
     const float cur = getScale();
     // sizes bigger than the screen would leave part of the console outside it
     float fits = kMaxScale;
+#if YUP_EMSCRIPTEN
+    fits = baseW > 0 ? yup::jmin (getWidth() / (float) baseW, getHeight() / (float) baseH) : 1.0f;
+    const float always = 0.0f, whole = fits;
+#else
+    const float always = 1.0f, whole = defaultScale();
     if (auto screen = yup::Desktop::getInstance()->getPrimaryScreen())
         fits = yup::jmin ((float) screen->workArea.getWidth() / (float) baseW, (float) screen->workArea.getHeight() / (float) baseH);
+#endif
     for (float s : { 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f })
-        m.item (yup::String (yup::roundToInt (s * 100.0f)) + "%", s <= fits + 0.01f || s <= 1.0f, std::abs (cur - s) < 0.02f, [this, s] { setScale (s); });
+        m.item (yup::String (yup::roundToInt (s * 100.0f)) + "%", s <= fits + 0.01f || s <= always, std::abs (cur - s) < 0.02f, [this, s] { setScale (s); });
     m.separator();
-    m.item ("Fit to screen", true, false, [this] { setScale (defaultScale()); });
+    m.item ("Fit to screen", true, false, [this, whole] { setScale (whole); });
     showMenu (m);
 }
 
@@ -2564,7 +2601,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
 void LowreyAudioProcessorEditor::Background::mouseDown (const yup::MouseEvent& e)
 {
     lastTouch = owner.getLocalPoint (this, e.getPosition());
-    if (isMenuClick (e)) owner.showGlobalMenu (owner.toEditor (e.getPosition()));
+    if (e.isRightButtonDown()) owner.showGlobalMenu (owner.toEditor (e.getPosition()));
 }
 
 void LowreyAudioProcessorEditor::Background::mouseDrag (const yup::MouseEvent& e)
@@ -2579,7 +2616,7 @@ void LowreyAudioProcessorEditor::Background::mouseDrag (const yup::MouseEvent& e
 
 void LowreyAudioProcessorEditor::Display::mouseDown (const yup::MouseEvent& e)
 {
-    if (isMenuClick (e)) owner.showGlobalMenu (owner.toEditor (e.getPosition() + getPosition()));
+    if (e.isRightButtonDown()) owner.showGlobalMenu (owner.toEditor (e.getPosition() + getPosition()));
     else if (owner.splitPage) owner.splitPageClick (e.getPosition());
     else owner.showPresetMenu (false);
 }
@@ -2625,24 +2662,24 @@ void LowreyAudioProcessorEditor::showLcdMessage (const yup::String& text, int fo
 
 bool LowreyAudioProcessorEditor::keyDown (const yup::KeyPress& key, const yup::Point<float>&)
 {
-    const auto c = key.getTextCharacter();
-    if (key.getModifiers().isCommandDown())
+    using Key = yup::KeyPress;
+    const int k = key.getKey();   // letters come as capitals; YUP's getTextCharacter() is the key's place, not its letter
+    const auto mods = key.getModifiers();
+    if (isCtrlOrCmd (mods))
     {
-        if (c == '+' || c == '=') { setScale (getScale() + 0.25f); return true; }
-        if (c == '-')             { setScale (getScale() - 0.25f); return true; }
+        if (k == Key::equalKey || k == Key::kpAddKey)      { setScale (getScale() + 0.25f); return true; }
+        if (k == Key::minusKey || k == Key::kpSubtractKey) { setScale (getScale() - 0.25f); return true; }
         return false;
     }
-    if (key.getKey() == yup::KeyPress::leftKey)  { stepPreset (-1); return true; }
-    if (key.getKey() == yup::KeyPress::rightKey) { stepPreset (1);  return true; }
+    if (k == Key::leftKey)  { stepPreset (-1); return true; }
+    if (k == Key::rightKey) { stepPreset (1);  return true; }
 
     // In the standalone app, the computer keyboard plays the Swell from C4 (A W S E D F T G Y H U J K)
-    if (yup::AudioProcessor::getWrapperType() == yup::AudioPluginWrapperType::standalone)
+    if (yup::AudioProcessor::getWrapperType() == yup::AudioPluginWrapperType::standalone && ! mods.isAltDown() && ! mods.isControlDown() && ! mods.isCommandDown())
     {
-        static const char* row = "awsedftgyhujk";
-        const char lower = (char) std::tolower ((int) c);
-        if (const char* at = lower != 0 ? std::strchr (row, lower) : nullptr)
+        static const char* row = "AWSEDFTGYHUJK";
+        if (const char* at = k >= 'A' && k <= 'Z' ? std::strchr (row, k) : nullptr)
         {
-            const int k = key.getKey();
             if (heldNotes.count (k) == 0)
             {
                 const int note = 24 + (int) (at - row); // engine key index: C4 is 24 keys above C2
@@ -3552,7 +3589,7 @@ void ModelSwitch::paint (yup::Graphics& g)
 
 void ModelSwitch::mouseDown (const yup::MouseEvent& e)
 {
-    if (isMenuClick (e)) { if (onMenu) onMenu(); return; }
+    if (e.isRightButtonDown()) { if (onMenu) onMenu(); return; }
     if (! set) return;
     const float x = e.getPosition().getX(), w = (float) getWidth();
     const int now = get ? get() : 0;
@@ -4057,6 +4094,7 @@ void LowreyAudioProcessorEditor::timerCallback()
         }
     if (choirVowels.isVisible() && proc.getChoirVowel() != choirVowelShown) choirVowels.repaint();
     // the Symphonizer section on/off: the plate leaves or joins the panel and the window follows
+    ++plateFrames;
     const bool heightChanged = (symphShown() ? 1 : 0) != shownPlate;
     if (heightChanged && shownPlate >= 0)
     {
@@ -4072,6 +4110,7 @@ void LowreyAudioProcessorEditor::timerCallback()
 #else
         plateScale = s;
         plateSince = nowMs();
+        plateFrames = 0;
         setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
 #endif
         resized();

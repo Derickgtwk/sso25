@@ -293,7 +293,8 @@ The controls, the presets, the panel and what talks to the computer follow it to
   `cmake/sso25_file_chooser_dir.inl` picks, on Windows and the Mac.
 - **The plugin's window:** the X11 error handling and the "cannot draw its window" message are plain C++ in
   `cmake/sso25_window_helpers.inl`.
-- **The host tests** `Vst3Zoo` and `ClapZoo` share `tests/zoo_common.h`.
+- **The host tests** `Vst3Zoo` and `ClapZoo` share `tests/zoo_common.h`, and every test host's window, mouse
+  and pictures come from `tests/host_window.h`, on the three systems (Cocoa in `tests/host_window_mac.mm`).
 
 What stays apart: opening a file window (Windows, macOS and Linux each have their own way), the graphics
 of each system, and the VST3, CLAP and AU wrappers, which speak different languages to the DAW.
@@ -647,6 +648,15 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   the same position as the first (switches several on or off at once).
 - Keyboard, with the plugin window focused: the left and right arrows change preset, Ctrl/Cmd + and
   - change the size. Some DAWs keep the keyboard for themselves.
+  In the Standalone app the panel has the keyboard from the start, and the letters A W S E D... play the
+  Swell; `tests/standalone_keys_sound.sh` checks both.
+- The Standalone app's sound device: none is saved until one is chosen in Settings, and until then the app follows
+  the system's. Without a device it waits for one, and a device that stops by itself (the system's sound service
+  restarted, the device taken by another program) is opened again within a few seconds
+  (`cmake/sso25_standalone_sound.cmake`).
+- The Standalone app's window has the shape of what is in it: the panel, plus a top bar and an on-screen keyboard whose
+  heights do not change with the size. `tests/standalone_window_size.sh` opens and closes them and checks that the size
+  stays. On the Mac `tests/mac_standalone_sound.sh` checks both of these, the keys and the sound devices.
 - Size: drag the bottom right corner, or use the SIZE button (75% to 250%, or "Fit to screen"). The
   aspect ratio is fixed and the size is saved in the project.
 - Double click on EXPRESSION goes back to maximum; on MASTER, to the default.
@@ -702,9 +712,13 @@ CMake changes the downloaded YUP code in a few places, all from `cmake/sso25_yup
 Tests:
 - `EngineTest` (offline, no framework): tuning, octave locking, foldback and cost at full polyphony,
   and it renders demo WAVs: `cmake --build build --target EngineTest && ./build/EngineTest .`
-- `Vst3Host` (Windows and Linux): loads the packaged VST3 like a DAW and runs the `params`, `load`,
-  `play`, `state` and `stress` modes; on Windows it also opens and closes the window 12 times with
-  held notes (`editor`), measures the shaders and tests the Size menu (`resize`).
+- `Vst3Host` and `ClapHost`: load the packaged plugin like a DAW and run one mode at a time (`params`,
+  `load`, `play`, `state`, `stress`, `hostfuzz` and others); on Windows `Vst3Host` also opens and closes the
+  window 12 times with held notes (`editor`), measures the shaders and tests the Size menu (`resize`).
+- `Vst3Zoo`, `ClapZoo` and, on the Mac, `AuZoo`: generated DAWs that overlap their calls, threads and windows
+  as real ones do, some of them wrongly on purpose; each prints PASS or FAIL.
+- `tests/mac_hosts.sh` runs them all on the Mac, with the projects of older releases: in every pull request
+  on Intel, and in the Mac environment test (`mac-env.yml`) on every macOS, natively and under Rosetta.
 
 ## Files
 

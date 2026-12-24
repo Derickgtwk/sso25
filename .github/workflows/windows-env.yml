@@ -70,6 +70,7 @@ jobs:
           t default
           # opened again three times: the same size each time (it shrank by its borders before)
           for i in 1 2 3; do t reopen$i; done
+          t keyboard-button SSO25_KEYBOARD_BUTTON=1; t reopen-after-keyboard
           sizes=$(grep -h "^RESULT reopen" "$out"/*.txt 2>/dev/null; true)
           echo "== saved window place"; cat "$APPDATA/derickgtwk/SSO-25/standalone.xml" 2>/dev/null | head -c 400; echo
           # a place saved with the title bar above the screen (up to Dec 2026) must not be used again
@@ -89,25 +90,31 @@ jobs:
           # a user folder that cannot be written (no drive Z:)
           t unwritable-user "LOCALAPPDATA=Z:/nope/Local" "APPDATA=Z:/nope/Roaming" "USERPROFILE=Z:/nope"
           # two copies at once
-          pwsh -Command "Start-Process -FilePath '$exe'; Start-Sleep 3" ; t second-copy
+          first() { [[ $(tasklist //FI "IMAGENAME eq SSO-25.exe" | grep -c SSO-25 || true) == 1 ]] || { echo "RESULT first-copy FAIL not running $1" | tee -a "$out/results.txt"; fails=$((fails+1)); }; }
+          pwsh -Command "Start-Process -FilePath '$(cygpath -w "$exe")'; Start-Sleep 5"
+          first "before the second one"; t second-copy; first "after the second one was closed"
           taskkill //IM SSO-25.exe //F > /dev/null 2>&1
           echo "== SSO-25 log"; cat "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" | tail -40
           cp "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" "$out/SSO-25-log.txt" 2>/dev/null
           echo "standalone failures: $fails"
-          echo "$fails" > "$out/failures.txt"
+          echo "$fails" > "$out/failures.txt"; [[ $fails == 0 ]]
       - name: Plugin windows
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set +e
           mod="$PWD/app/SSO-25.vst3/Contents/x86_64-win/SSO-25.vst3"
-          echo "== VST3 editor"; ./app/Vst3Host.exe "$mod" editor 4; echo "exit $?"
-          echo "== VST3 editor on WARP"; SSO25_D3D=warp ./app/Vst3Host.exe "$mod" editor 2; echo "exit $?"
-          echo "== VST3 size menu at 150%"; SSO25_TEST_SCALE=1.5 ./app/Vst3Host.exe "$mod" resize; echo "exit $?"
-          echo "== CLAP window"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" gui; echo "exit $?"
-          echo "== CLAP hostfuzz"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" hostfuzz | tail -3
+          bad=0; ended() { rc=$?; echo "exit $rc"; [[ $rc == 0 ]] || bad=$((bad+1)); }
+          echo "== VST3 editor"; ./app/Vst3Host.exe "$mod" editor 4; ended
+          echo "== VST3 editor on WARP"; SSO25_D3D=warp ./app/Vst3Host.exe "$mod" editor 2; ended
+          echo "== VST3 size menu at 150%"; SSO25_TEST_SCALE=1.5 ./app/Vst3Host.exe "$mod" resize; ended
+          echo "== CLAP window"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" gui; ended
+          echo "== CLAP hostfuzz"; ./app/ClapHost.exe "$PWD/app/SSO-25.clap" hostfuzz > fuzz.txt; ended; tail -3 fuzz.txt
+          [[ $bad == 0 ]]
       # the generated DAWs of tests/Vst3Zoo.cpp and ClapZoo.cpp for longer than in the build's CI, old
       # projects, odd hosts and every parameter moving, on each of these Windows
       - name: Plugin in generated DAWs
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set +e

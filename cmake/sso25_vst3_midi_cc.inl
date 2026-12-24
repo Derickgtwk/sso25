@@ -50,12 +50,13 @@ inline void addToMidi (Steinberg::Vst::IParamValueQueue& queue, Steinberg::Vst::
         if (queue.getPoint (p, offset, value) != Steinberg::kResultOk)
             continue;
         offset = jlimit (0, lastSampleOffset, (int) offset);
+        value = value > 0.0 ? jmin (value, 1.0) : 0.0;   // "not a number" too
         if (controller == Steinberg::Vst::kAfterTouch)
-            midi.addEvent (MidiMessage::channelPressureChange (channel, jlimit (0, 127, (int) (value * 128.0))), (int) offset);
+            midi.addEvent (MidiMessage::channelPressureChange (channel, jmin (127, (int) (value * 128.0))), (int) offset);
         else if (controller == Steinberg::Vst::kPitchBend)
-            midi.addEvent (MidiMessage::pitchWheel (channel, jlimit (0, 0x3fff, (int) (value * 0x4000))), (int) offset);
+            midi.addEvent (MidiMessage::pitchWheel (channel, jmin (0x3fff, (int) (value * 0x4000))), (int) offset);
         else
-            midi.addEvent (MidiMessage::controllerEvent (channel, controller, jlimit (0, 127, (int) (value * 128.0))), (int) offset);
+            midi.addEvent (MidiMessage::controllerEvent (channel, controller, jmin (127, (int) (value * 128.0))), (int) offset);
     }
 }
 } // namespace sso25_midi_cc

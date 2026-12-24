@@ -385,6 +385,7 @@ LowreyAudioProcessor::~LowreyAudioProcessor()
 
 void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 {
+    const Turn turn (organBusy, 1000);   // a block takes milliseconds: after a second it is never coming back
     if (spec.sampleRate != loggedSampleRate || spec.maxBlockSize != loggedBlockSize)
     {
         loggedSampleRate = spec.sampleRate;
@@ -670,7 +671,9 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     yup::ScopedNoDenormals noDenormals;
     auto& buffer = context.audio;
     const int numSamples = buffer.getNumSamples();
-    if (mono.empty()) { buffer.clear(); return; } // not prepared yet
+    const Turn turn (organBusy, 0);
+    if (! turn.mine || mono.empty()) { buffer.clear(); return; } // being prepared, or not prepared yet
+    if (resetAsked.exchange (false)) engine.allNotesOff();   // before this block's own notes
 
     Settings s; buildSettings (s);
     // The repeat in time with the DAW: the period from its tempo, the phase from its
@@ -813,6 +816,10 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
 
     for (const auto meta : context.midi)
     {
+        // The organ knows only the channel messages, and their data bytes go up to 127: the Audio Unit wrapper
+        // passes on whatever the host sends, and a larger one would point outside the table of learned
+        // controls. A SysEx is not even made into a message, which would take memory while the organ plays.
+        if (meta.numBytes > 3 || (meta.numBytes > 1 && meta.data[1] > 127) || (meta.numBytes > 2 && meta.data[2] > 127)) continue;
         renderTo (yup::jlimit (0, numSamples, meta.samplePosition));
         handleMidi (meta.getMessage());
         applyControls();
@@ -1408,8 +1415,13 @@ bool LowreyAudioProcessor::deleteUserPreset (const yup::File& file)
 
 void LowreyAudioProcessor::setCurrentPreset (int index) noexcept
 {
-    if (index < 0 || index >= kNumFactoryPresets || index == current.factory) return;
-    if (yup::MessageManager::existsAndIsCurrentThread()) loadPreset (index);
+    if (index < 0 || index >= kNumFactoryPresets) return;
+    // VST3 and CLAP hosts repeat the program they already have, which must not undo the player's changes. An
+    // Audio Unit host only sends the one picked from its preset list: picked again, the organ goes back to it.
+    const bool here = yup::MessageManager::existsAndIsCurrentThread();
+    const bool pickedAgain = here && getWrapperType() == yup::AudioPluginWrapperType::au && isPresetModified();
+    if (index == current.factory && pendingProgram.load() < 0 && ! pickedAgain) return;
+    if (here) loadPreset (index);
     else { pendingProgram = index; triggerAsyncUpdate(); }
 }
 

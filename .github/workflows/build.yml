@@ -59,7 +59,8 @@ jobs:
         shell: bash
         run: |
           targets=(sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin EngineTest EnvelopeTest GlideTest RepeatTest PercussionTest)
-          if [[ "${{ matrix.name }}" == macos ]]; then targets+=(sso25_au_plugin); else targets+=(Vst3Host ClapHost Vst3Zoo ClapZoo); fi
+          targets+=(Vst3Host ClapHost Vst3Zoo ClapZoo)
+          if [[ "${{ matrix.name }}" == macos ]]; then targets+=(sso25_au_plugin AuZoo); fi
           cmake --build build --config Release --parallel --target "${targets[@]}"
 
       # The Windows Standalone has the ASIO driver (CMakeLists.txt downloads the ASIO SDK; without it
@@ -218,6 +219,17 @@ jobs:
           auval -a | grep -i lwry || true
           auval -v aumu Lfst Lwry
 
+      # The three formats loaded, played, saved and shown as DAWs do, on the Mac (the longer round, on
+      # every macOS and under Rosetta, is mac-env.yml)
+      - name: Plugin in the test hosts and generated DAWs (Mac)
+        if: matrix.name == 'macos'
+        shell: bash
+        run: |
+          mkdir -p hosts plug
+          for h in Vst3Host ClapHost Vst3Zoo ClapZoo AuZoo; do cp "$(find build -path build/_deps -prune -o -name $h -type f -print | head -1)" hosts/; done
+          cp -R "$SSO25_DEST/VST3/SSO-25.vst3" "$SSO25_DEST/CLAP/SSO-25.clap" "$SSO25_DEST/AU/SSO-25.component" plug/
+          bash tests/mac_hosts.sh hosts plug mac-hosts-results 1
+
       - name: Standalone libraries
         if: matrix.name == 'linux'
         run: |
@@ -248,7 +260,7 @@ jobs:
           cat gl42.txt; echo "OpenGL 4.2: exit code $rc (124 = still running after 10 s)"
           [[ $rc == 124 ]] && grep -q "OpenGL 4.2" gl42.txt
 
-      # Load the packaged VST3 the way a DAW does, and play it (Windows and Linux)
+      # Load the packaged VST3 the way a DAW does, and play it (Windows and Linux; the Mac above)
       - name: Plugin load test
         if: matrix.name != 'macos'
         shell: bash
@@ -335,6 +347,11 @@ jobs:
             echo "== Standalone MIDI controllers: every one at first, the choice kept, plugged in and out"
             gcc -O1 -shared -fPIC -o fake_alsa_seq.so tests/fake_alsa_seq.c -lpthread
             xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" tests/standalone_midi.sh "$SSO25_DEST/Standalone/SSO-25" "$PWD/fake_alsa_seq.so" ./sendclose
+            echo "== Standalone on the computer keyboard, with and without a sound device"
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y imagemagick jackd2 > /dev/null
+            xvfb-run -a -s "-screen 0 1600x1100x24 -noreset" tests/standalone_keys_sound.sh "$SSO25_DEST/Standalone/SSO-25" "$PWD/fake_alsa_seq.so" ./sendclose
+            echo "== Standalone window: the same size after the on-screen keyboard and the Symphonizer plate"
+            xvfb-run -a -s "-screen 0 1366x768x24 -noreset" tests/standalone_window_size.sh "$SSO25_DEST/Standalone/SSO-25" ./sendclose
           fi
           if [[ "${{ matrix.name }}" == windows ]]; then
             echo "== editor"; "$host" "$mod" editor 12
