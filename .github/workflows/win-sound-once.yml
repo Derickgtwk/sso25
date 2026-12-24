@@ -1,0 +1,44 @@
+name: Windows sound, once
+# A one-off check with a virtual sound cable on Windows; not kept in the repository.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/win-sound-once.yml', '.github/win-sound-once.py']
+permissions: { contents: write, actions: read }
+jobs:
+  sound:
+    strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env: { GH_TOKEN: '${{ github.token }}', RUN: 51501187009 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: A virtual sound cable
+        shell: pwsh
+        run: |
+          Set-Service audiosrv -StartupType Automatic; Start-Service audiosrv; Get-Service audiosrv, AudioEndpointBuilder | Format-Table -AutoSize
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile v.zip; Expand-Archive v.zip cable
+          Get-ChildItem cable/*.cat | ForEach-Object { $c = (Get-AuthenticodeSignature $_).SignerCertificate; if ($c) { Export-Certificate -Cert $c -FilePath c.cer | Out-Null; Import-Certificate c.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null } }
+          Start-Process cable/VBCABLE_Setup_x64.exe -ArgumentList '-i','-h' -Wait; Start-Sleep 8
+          Get-PnpDevice -Class MEDIA, AudioEndpoint | Format-Table -AutoSize
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+      - name: The plugin built by an earlier run
+        shell: bash
+        run: |
+          gh run download $RUN -n SSO-25-windows -D dl; mkdir plug && cd plug && for z in ../dl/*.zip; do 7z x -y "$z" > /dev/null; done
+          pip install -q sounddevice numpy pillow
+      - name: The app
+        shell: bash
+        run: mkdir -p out && python -u .github/win-sound-once.py "$(cygpath -w "$(find plug -name SSO-25.exe | head -1)")" out 2>&1 | tee out/app.txt
+      - name: REAPER, live
+        if: always()
+        shell: bash
+        run: |
+          sed -E 's/\\nmode=4\\n/\\nmode=0\\n/; s/for m in 0 1 2 3 5 6 7; do/for m in 0 1; do/' .github/reaper-once/run.sh > .github/reaper-once/run-sound.sh
+          mkdir app && mv out/* app/ && LIMIT=420 bash .github/reaper-once/run-sound.sh windows; mkdir -p out/app && mv app/* out/app/
+      - name: Draft release with the pictures
+        if: always()
+        shell: bash
+        run: |
+          cp "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" out/log.txt 2>/dev/null; cd out && 7z a -r ../sound.zip . > /dev/null; cd ..
+          gh release create win-sound-test-${{ matrix.os }}-$GITHUB_RUN_ID sound.zip --repo "$GITHUB_REPOSITORY" --draft --title "Windows sound test (draft, not a release)" --notes "Run $GITHUB_RUN_ID."
