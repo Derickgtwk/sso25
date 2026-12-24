@@ -62,14 +62,14 @@ sso25_patch ("${sso25_yup_src}/modules/yup_audio_devices/native/yup_WASAPI_windo
     "            if (! inputDeviceActive && ! outputDeviceActive)\n                continue;\n"
     "            if (! inputDeviceActive && ! outputDeviceActive)\n            {\n                Thread::sleep (1); // a stopped device is no reason to keep a processor core busy\n                continue;\n            }\n")
 
-# (Not in a browser, which stops the sound itself whenever it likes, and starts it again.)
+# (Not in a browser nor on a phone: the system stops the sound there whenever it likes, and gives it back.)
 sso25_patch ("${sso25_standalone}" "SSO25_SOUND_WATCH"
     "        deviceManager.addAudioCallback (&player);\n"
-    "        deviceManager.addAudioCallback (&player);\n#if ! YUP_WASM\n        soundWatch = std::make_unique<SoundWatch> (*this); // SSO25_SOUND_WATCH\n#endif\n"
+    "        deviceManager.addAudioCallback (&player);\n#if ! (YUP_WASM || YUP_MOBILE)\n        soundWatch = std::make_unique<SoundWatch> (*this); // SSO25_SOUND_WATCH\n#endif\n"
     "        saveState();\n\n        content = nullptr;\n"
-    "#if ! YUP_WASM\n        soundWatch.reset();\n#endif\n\n        saveState();\n\n        content = nullptr;\n"
+    "#if ! (YUP_WASM || YUP_MOBILE)\n        soundWatch.reset();\n#endif\n\n        saveState();\n\n        content = nullptr;\n"
     "    AudioDeviceManager deviceManager;\n"
-    "    AudioDeviceManager deviceManager;\n\n#if ! YUP_WASM\n    struct SoundWatch final : private Timer\n    {\n        explicit SoundWatch (AudioProcessorApplication& application)\n            : app (application)\n        {\n            startTimer (1000);\n        }\n\n        void timerCallback() override\n        {\n            [[maybe_unused]] const auto noneOpened = app.deviceManager.reopenStoppedDevice();\n#if YUP_LINUX\n            if (noneOpened)\n                app.tryOtherDrivers();\n#endif\n        }\n\n        AudioProcessorApplication& app;\n    };\n\n    std::unique_ptr<SoundWatch> soundWatch;\n#endif\n")
+    "    AudioDeviceManager deviceManager;\n\n#if ! (YUP_WASM || YUP_MOBILE)\n    struct SoundWatch final : private Timer\n    {\n        explicit SoundWatch (AudioProcessorApplication& application)\n            : app (application)\n        {\n            startTimer (1000);\n        }\n\n        void timerCallback() override\n        {\n            [[maybe_unused]] const auto noneOpened = app.deviceManager.reopenStoppedDevice();\n#if YUP_LINUX\n            if (noneOpened)\n                app.tryOtherDrivers();\n#endif\n        }\n\n        AudioProcessorApplication& app;\n    };\n\n    std::unique_ptr<SoundWatch> soundWatch;\n#endif\n")
 
 # Mac: with a sound device that also has inputs (most audio interfaces) the app asked for the microphone, and showed no
 # window until that was answered: macOS asks for any app whose Info.plist has a text for the question, also when it only

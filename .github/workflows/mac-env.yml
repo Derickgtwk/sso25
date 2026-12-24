@@ -195,6 +195,10 @@ jobs:
             find ~/Library/Logs/DiagnosticReports -name 'SSO-25*' -newer $r/devices.txt -exec cp {} $r/ \; 2>/dev/null
             ok=PASS; [[ $alive -ge 1 && $spread -ge 5 ]] || ok=FAIL
             echo "RESULT ios-$kind $ok running=$alive spread=$spread" | tee -a $r/results.txt
+            if [[ $ok == FAIL ]]; then   # the crash, or the app's last words
+              for f in $r/SSO-25*.ips; do [[ -f $f ]] && python3 tests/mac_crash.py $f; done
+              tail -5 $r/$kind-stderr.txt; tail -40 $r/$kind-log.txt | cut -c1-300
+            fi
             xcrun simctl shutdown $dev
           done
           cat $r/results.txt
