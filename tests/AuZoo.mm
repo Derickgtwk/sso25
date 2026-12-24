@@ -294,19 +294,22 @@ static bool hostBrokenState()
                 NSMutableDictionary* x = [good mutableCopy]; x[key] = m; odd.push_back (x);
             }
     }
-    // the list of values cut short, or saying that it is longer than it is: nothing may be read after its end
-    if (NSData* list = good[@"data"]; list.length > 20)
+    // Apple's list of values, which is empty in our own projects (they have the organ's state), filled as other plugins'
+    // have it, then cut short, or saying that it is longer than it is: nothing may be read after its end
+    NSMutableData* list = [NSMutableData data];
+    const auto put = [&] (uint32_t v) { v = CFSwapInt32HostToBig (v); [list appendBytes: &v length: 4]; };
+    const auto params = a.params(); const uint32_t many = 8; NEED (params.size() >= many, "too few parameters");
+    put (kAudioUnitScope_Global); put (0); put (many);
+    for (uint32_t i = 0; i < many; ++i) { uint32_t bits; const float v = params[i].lo; memcpy (&bits, &v, 4); put (params[i].id); put (bits); }
+    { NSMutableDictionary* d = [good mutableCopy]; d[@"data"] = list; NEED (a.state ((__bridge CFPropertyListRef) d) == noErr, "a project with a list of values is refused"); }
+    for (NSUInteger cut : { (NSUInteger) 3, (NSUInteger) 4, (NSUInteger) 7, (NSUInteger) 11, (NSUInteger) 12, (NSUInteger) 19, list.length - 1, list.length - 8 })
+    { NSMutableDictionary* d = [good mutableCopy]; d[@"data"] = [list subdataWithRange: NSMakeRange (0, cut)]; odd.push_back (d); }
+    for (int element : { 0, 9 })
     {
-        for (NSUInteger cut : { (NSUInteger) 3, (NSUInteger) 4, (NSUInteger) 7, (NSUInteger) 11, (NSUInteger) 12, (NSUInteger) 19, list.length - 1, list.length - 8 })
-        { NSMutableDictionary* d = [good mutableCopy]; d[@"data"] = [list subdataWithRange: NSMakeRange (0, cut)]; odd.push_back (d); }
-        for (int element : { 0, 9 })
-        {
-            NSMutableData* m = [list mutableCopy]; auto* b = (uint8_t*) m.mutableBytes;
-            b[7] = (uint8_t) element; b[8] = 0x7f; b[9] = b[10] = b[11] = 0xff;
-            NSMutableDictionary* d = [good mutableCopy]; d[@"data"] = m; odd.push_back (d);
-        }
+        NSMutableData* m = [list mutableCopy]; auto* b = (uint8_t*) m.mutableBytes;
+        b[7] = (uint8_t) element; b[8] = 0x7f; b[9] = b[10] = b[11] = 0xff;
+        NSMutableDictionary* d = [good mutableCopy]; d[@"data"] = m; odd.push_back (d);
     }
-    else NEED (false, "the project has no list of values any more: this test needs another look");
     int refused = 0;
     for (id x : odd) { refused += a.state ((__bridge CFPropertyListRef) x) != noErr; a.chord (true); a.loud (2); a.chord (false); }
     NEED (! a.bad, "a damaged project makes a broken sound");

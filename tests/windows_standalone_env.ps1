@@ -16,6 +16,8 @@ public static class W {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
@@ -37,7 +39,13 @@ if ($h -eq [IntPtr]::Zero) { $fail += "no window" }
 Start-Sleep -Seconds 6
 $std = -1; $size = "?"
 if (-not $p.HasExited -and $h -ne [IntPtr]::Zero) {
-    [W]::SetForegroundWindow($h) | Out-Null
+    # the Windows 11 on ARM runner may greet with its Start menu open, over the app
+    for ($i = 0; $i -lt 3 -and [W]::GetForegroundWindow() -ne $h; $i++) {
+        [W]::keybd_event(0x1B, 0, 0, [UIntPtr]::Zero); [W]::keybd_event(0x1B, 0, 2, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 700
+        [W]::SetForegroundWindow($h) | Out-Null
+        Start-Sleep -Milliseconds 300
+    }
     Start-Sleep -Milliseconds 500
     $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null
     $size = "$($r.R - $r.L)x$($r.B - $r.T) at $($r.L),$($r.T)"
