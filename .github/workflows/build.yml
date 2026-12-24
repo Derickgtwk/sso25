@@ -380,7 +380,8 @@ jobs:
 
   # A release goes out with the three zips of the build job (one per system, each with the source
   # code inside; there is no zip with every system) and the text of packaging/release-notes.md
-  # (update that file first, and write it in English: everything public on GitHub is in English)
+  # (update that file first, and write it in English: everything public on GitHub is in English; one
+  # line per paragraph, as a release's text shows every line break)
   # in either of two ways:
   # - Actions > Build plugin > Run workflow, with the version filled in (creates the tag v<version>
   #   on the commit that was built);
