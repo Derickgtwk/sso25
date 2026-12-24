@@ -13,9 +13,7 @@ jobs:
         include:
           - { os: macos-26, kind: asan }
           - { os: macos-26, kind: tsan }
-          - { os: macos-15-intel, kind: long }
           - { os: macos-26, kind: long }
-          - { os: macos-15-intel, kind: carla }
           - { os: macos-26, kind: carla }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
