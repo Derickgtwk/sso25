@@ -71,10 +71,10 @@ public:
     void setPlain (const yup::String& id, float plain);          // message thread: as one gesture, the host is told
 
     // ---------------------------------------------------------------- presets
-    // A preset's registration: parameter ID -> plain value, and two entries that are not
-    // parameters, the tubes (kPresetPreampTube, kPresetPowerTube: index into the TubeAmp's lists).
-    // A preset without the tubes (every factory preset, every preset saved before 2026-12-08) has
-    // the organ's own, 12AX7 and 7591, as it sounded when it was made. The MIDI keyboard layout
+    // A preset's registration: parameter ID -> plain value, and a few entries that are not
+    // parameters: the choices() below, among them the pre-amps' tube (kPresetPreampTube: index into
+    // the TubeAmp's list). A preset without the tube (every factory preset, every preset saved before
+    // 2026-12-08) has the organ's own, 12AX7, as it sounded when it was made. The MIDI keyboard layout
     // (kParamMidiLayout) is held by the presets saved since then, but a preset without it leaves
     // the layout as it is: it is how the user's keyboards are wired, not part of the sound. The
     // Drive (kParamDrive) is held by the presets saved since 2026-12-19, every factory preset and
@@ -88,7 +88,6 @@ public:
     }
     int splitNote() const;   // the lowest Swell note of the one-channel layout (MIDI)
     static constexpr const char* kPresetPreampTube = "preampTube";
-    static constexpr const char* kPresetPowerTube  = "powerTube";
     // The Leslie Internal speaker voicing, saved by name. A preset or project without it gets Jensen
     // legacy (kSpeakerWhenMissing); new instances, Init and the factory presets Jensen ideal.
     static constexpr const char* kPresetSpeaker    = "leslieSpeaker";
@@ -145,12 +144,10 @@ public:
     int getAmpOversampling() const            { return lowrey::UserSettings::getAmpOversampling(); }
     void setAmpOversampling (int f)           { lowrey::UserSettings::setAmpOversampling (f); }
 
-    // The tubes (owner, 2026-12-08): index into the TubeAmp's lists, 0 = the organ's own (12AX7
-    // pre-amp, 7591 pair). Not parameters; saved with the project and in presets, by name.
+    // The pre-amps' tube (owner, 2026-12-08): index into the TubeAmp's list, 0 = the organ's own
+    // 12AX7, 1 = the 300B. Not a parameter; saved with the project and in presets, by name.
     int getPreampTube() const noexcept { return preampTube.load(); }
-    int getPowerTube() const noexcept  { return powerTube.load(); }
     void setPreampTube (int i) noexcept { preampTube = yup::jlimit (0, lowrey::tube::TubeAmp::numPreampTubes() - 1, i); }
-    void setPowerTube (int i) noexcept  { powerTube = yup::jlimit (0, lowrey::tube::TubeAmp::numPowerTubes() - 1, i); }
 
     // The speaker response of Leslie Internal (owner, 2026-12-11: a choice in the right-click
     // menu): lowrey::leslie::Speakers::Festival, shown as "Jensen legacy" (default: the curves
@@ -217,7 +214,7 @@ private:
         void (LowreyAudioProcessor::*set) (int) noexcept;
         int whenMissing;
     };
-    static const std::array<Choice, 4>& choices();
+    static const std::array<Choice, 3>& choices();
     static const Choice* choice (const yup::String& key);   // nullptr: not one of them
     void saveChoices (yup::XmlElement& to) const;
     void migrateLegacyStrings();
@@ -298,7 +295,7 @@ private:
     Current current;
     std::atomic<int> pendingProgram { -1 };
     std::atomic<float> uiScale { 0.0f };
-    std::atomic<int> preampTube { 0 }, powerTube { 0 };
+    std::atomic<int> preampTube { 0 };
     std::atomic<int> leslieSpeaker { kDefaultSpeaker };
     std::atomic<int> keying { 0 };
     std::atomic<int> choirVowelNow { 5 };

@@ -407,9 +407,9 @@ public:
     }
 
     // The engine's own tube stages (tube/TubeAmp.h), used by render (out, n): Drive comes from the
-    // Settings, the oversampling and the tubes from here. The plugin passes its own TubeAmp instead.
+    // Settings, the oversampling and the pre-amps' tube from here. The plugin passes its own TubeAmp instead.
     void setAmpOversampling (int factor) noexcept { ownTube.setOversampling (factor); }
-    void setTubes (int preamp, int power) noexcept { ownTube.setPreampTube (preamp); ownTube.setPowerTube (power); }
+    void setPreampTube (int index) noexcept { ownTube.setPreampTube (index); }
 
     void setExpression (float e) { expressionTarget = std::clamp (e, 0.0f, 1.0f); }
 

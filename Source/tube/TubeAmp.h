@@ -37,7 +37,7 @@ public:
     {
         cSlow = tauCoef (0.030, sampleRate);
         for (auto& p : preamp) p.prepare (sampleRate, oversampling, preTube);
-        amp.prepare (sampleRate, oversampling, powerTube);
+        amp.prepare (sampleRate, oversampling);
         reset();
     }
 
@@ -64,46 +64,31 @@ public:
         amp.setOversampling (factorAt48k);
     }
 
-    // The tubes (owner, 2026-12-08): index into preampTubeName() / powerTubeName(); 0 = the organ's
-    // own (12AX7, 7591). Audio thread or before prepare; a change crossfades in 10 ms.
+    // The pre-amps' tube (owner, 2026-12-08): index into preampTubeName(); 0 = the organ's own, the
+    // 12AX7. Audio thread or before prepare; a change crossfades in 10 ms.
     void setPreampTube (int index) noexcept
     {
         preTube = index < 0 || index >= kNumTriodes ? 0 : index;
         for (auto& p : preamp) p.setTube (preTube);
     }
-    void setPowerTube (int index) noexcept
-    {
-        powerTube = index < 0 || index >= kNumPowerTubes ? 0 : index;
-        amp.setTube (powerTube);
-    }
+    int preampTube() const noexcept { return preTube; }
     static int numPreampTubes() noexcept { return kNumTriodes; }
-    static int numPowerTubes() noexcept  { return kNumPowerTubes; }
     static const char* preampTubeName (int i) noexcept { return i <= 0 || i >= kNumTriodes ? "12AX7" : kTriodeSpecs[i - 1].name; }
-    // A saved pre-amp tube name -> its index; a removed tube gives the closest one left, an
-    // unknown name -1.
+    // A saved tube name -> its index; a removed tube gives the closest one left, an unknown name -1.
     static int preampTubeIndex (const char* name) noexcept
     {
         for (auto& r : kRemovedTriodes) if (std::strcmp (name, r.removed) == 0) name = r.now;
         for (int i = 0; i < kNumTriodes; ++i) if (std::strcmp (name, preampTubeName (i)) == 0) return i;
         return -1;
     }
-    static const char* powerTubeName (int i) noexcept  { return i <= 0 || i >= kNumPowerTubes ? "7591" : kPowerTubeSpecs[i].name; }
-    // The same for the power tubes (the removed ones give the 7591).
-    static int powerTubeIndex (const char* name) noexcept
-    {
-        for (auto& r : kRemovedPowerTubes) if (std::strcmp (name, r.removed) == 0) name = r.now;
-        for (int i = 0; i < kNumPowerTubes; ++i) if (std::strcmp (name, powerTubeName (i)) == 0) return i;
-        return -1;
-    }
 
-    // The settings of another amp (Drive target, oversampling, tubes), not its state: the second
+    // The settings of another amp (Drive target, oversampling, tube), not its state: the second
     // amp of the stereo chorus follows the first with this (nothing is allocated).
     void followSettings (const TubeAmp& o) noexcept
     {
         driveTarget = o.driveTarget;
         if (oversampling != o.oversampling) setOversampling (o.oversampling);
         if (preTube != o.preTube) setPreampTube (o.preTube);
-        if (powerTube != o.powerTube) setPowerTube (o.powerTube);
     }
 
     // upper and lower manual, each through its own pre-amp, in place
@@ -126,7 +111,7 @@ public:
 private:
     ManualPreamp preamp[2];   // upper, lower
     PowerAmp amp;
-    int oversampling = kDefaultAmpOversampling, preTube = 0, powerTube = 0;
+    int oversampling = kDefaultAmpOversampling, preTube = 0;
     float cSlow = 1.0f, drive = 1.0f, driveTarget = 1.0f, dIn = 1.0f, dOut = 1.0f;
 };
 } // namespace lowrey::tube

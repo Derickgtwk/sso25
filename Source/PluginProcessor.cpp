@@ -405,7 +405,6 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     engine.prepare (spec.sampleRate);
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
-    tube.setPowerTube (powerTube.load());
     tube.prepare (spec.sampleRate);   // Drive starts where it was, then glide to the parameters
     // The work buffers hold at most kMaxChunk samples: longer blocks are rendered in pieces, so
     // a host that announces an enormous (or garbage) block size costs no memory and cannot make
@@ -707,7 +706,6 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     tube.setDriveDb (s.driveDb);
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
-    tube.setPowerTube (powerTube.load());
     const int mode = leslieMode();
     const bool line = mode == kLeslieLine;
     leslie.setInternal (mode == kLeslieInternal);
@@ -866,15 +864,13 @@ LowreyAudioProcessor::InPreset LowreyAudioProcessor::inPreset (const yup::String
 
 // The organ's choices that are not parameters. Presets and projects hold them by name, as their numbers
 // change when a tube or speaker is added or taken out; one saved without a choice gets whenMissing.
-const std::array<LowreyAudioProcessor::Choice, 4>& LowreyAudioProcessor::choices()
+const std::array<LowreyAudioProcessor::Choice, 3>& LowreyAudioProcessor::choices()
 {
     using lowrey::tube::TubeAmp;
     using Me = LowreyAudioProcessor;
-    static const std::array<Choice, 4> all { {
+    static const std::array<Choice, 3> all { {
         { kPresetPreampTube, &TubeAmp::preampTubeName, [] (const yup::String& n) { return TubeAmp::preampTubeIndex (n.toRawUTF8()); },   // removed: the closest
           &Me::getPreampTube, &Me::setPreampTube, 0 },
-        { kPresetPowerTube, &TubeAmp::powerTubeName, [] (const yup::String& n) { return TubeAmp::powerTubeIndex (n.toRawUTF8()); },   // removed: the 7591
-          &Me::getPowerTube, &Me::setPowerTube, 0 },
         { kPresetSpeaker, &Me::speakerName, [] (const yup::String& n) { return speakerIndex (n); },
           &Me::getLeslieSpeaker, &Me::setLeslieSpeaker, kSpeakerWhenMissing },   // saved before 0.8.4: Jensen legacy
         { kPresetKeying, &Me::keyingName, [] (const yup::String& n) { return n == keyingName (0) ? 0 : n == keyingName (1) ? 1 : -1; },
@@ -1336,10 +1332,11 @@ void LowreyAudioProcessor::saveChoices (yup::XmlElement& to) const
 }
 
 // The chunk of our .fxp files is XML with one PARAM per tab, the same as the JUCE version writes:
-//   <LowreyPreset name="..." preampTube="12AX7" powerTube="7591"><PARAM id="sw_flute8" value="1"/> ... </LowreyPreset>
+//   <LowreyPreset name="..." preampTube="12AX7"><PARAM id="sw_flute8" value="1"/> ... </LowreyPreset>
 // so presets saved by either version load in the other (the JUCE version skips what it does not
-// know: the tubes, by name, and the keyboard layout, a PARAM). A float program ('FxCk') is read
-// too; it has neither the tubes nor (as it holds every parameter) a layout to take.
+// know: the tube, by name, and the keyboard layout, a PARAM). A float program ('FxCk') is read
+// too; it has neither the tube nor (as it holds every parameter) a layout to take. A powerTube, held by
+// the presets and projects saved while there was a choice of power tubes (2026-12-08 to 24), is skipped.
 bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Registration& out, yup::String& error) const
 {
     if (prog.fxId != kFxId) { error = "this preset belongs to another plugin"; return false; }
@@ -1541,15 +1538,14 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
         {
             const auto id = e->getStringAttribute ("id");
             const double value = e->getDoubleAttribute ("value");
+            if (id == "powerTube") continue;   // no longer a choice (2026-12-24)
             current.values[id] = (float) value;
             if (auto* c = choice (id))   // the preset's own (for its "modified" mark), by name
             {
-                // a project saved before the names holds the tubes' places in the lists as they were until 2026-12-09
+                // a project saved before the names holds the tube's place in the list as it was until 2026-12-09
                 static constexpr const char* oldPre[] = { "12AX7", "5751", "12AT7", "12AY7", "12AU7", "6SN7", "300B" };
-                static constexpr const char* oldPow[] = { "7591", "6L6GC", "EL34", "6V6GT", "KT66", "KT88" };
                 yup::String name = e->getStringAttribute ("name");
                 if (name.isEmpty() && id == kPresetPreampTube) name = oldPre[yup::jlimit (0, 6, (int) std::lround (value))];
-                if (name.isEmpty() && id == kPresetPowerTube)  name = oldPow[yup::jlimit (0, 5, (int) std::lround (value))];
                 if (name.isEmpty() && id == kPresetKeying)     name = keyingName ((int) std::lround (value));   // before 2026-12-23
                 const int i = c->indexOf (name);
                 current.values[id] = (float) (i >= 0 ? i : c->whenMissing);

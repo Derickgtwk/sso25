@@ -1729,9 +1729,8 @@ int main (int argc, char** argv)
         // the loop's equation, g + k * pair (g) = q, solved for any jump from one sample to the next (2026-12-23: the
         // earlier solver gave up after 12 steps, and a hard-driven full organ had wrong samples)
         std::mt19937 rng (7); std::uniform_real_distribution<float> uni (-1.0f, 1.0f);
-        for (int tube = 0; tube < tube::kNumPowerTubes; ++tube)
         {
-            const auto& m = tube::PowerAmp::models()[tube];
+            const auto& m = tube::PowerAmp::model();
             tube::PowerAmp::Stage st; st.model = &m;
             double worst = 0;
             for (int i = 0; i < 200000; ++i)
@@ -1742,7 +1741,7 @@ int main (int argc, char** argv)
                 const size_t j = (size_t) u; const double pair = std::copysign (sc * (m.st[j] + (m.st[j + 1] - m.st[j]) * (u - (double) j)), g);
                 worst = std::max (worst, std::abs (pair - p));
             }
-            CHECK (worst < 1.0e-4, "%s: feedback loop solved at every sample (worst error %.1e of %.2f)", m.name, worst, m.stMax);
+            CHECK (worst < 1.0e-4, "feedback loop solved at every sample (worst error %.1e of %.2f)", worst, m.stMax);
         }
     }
 
@@ -1766,11 +1765,11 @@ int main (int argc, char** argv)
             const double dB = std::abs (20.0 * std::log10 (tube::headroomOf (through (m[i])) / ref));
             if (dB > worst) { worst = dB; worstName = m[i].name; }
         }
-        CHECK (worst < 0.1, "every pre-amp tube reaches 10%% THD at the 12AX7's level (worst %s, %.3f dB off)", worstName, worst);
+        CHECK (worst < 0.1, "the other pre-amp tube reaches 10%% THD at the 12AX7's level (worst %s, %.3f dB off)", worstName, worst);
         // each keeps its own curve: cleaner than the 12AX7 well below that level
         bool cleaner = true;
         for (int i = 1; i < tube::kNumTriodes; ++i) cleaner = cleaner && tube::sineThd (through (m[i]), 0.5) < 0.5 * tube::sineThd (through (m[0]), 0.5);
-        CHECK (cleaner, "below it the others stay cleaner than the 12AX7 (their own curves)");
+        CHECK (cleaner, "below it the 300B stays cleaner than the 12AX7 (its own curve)");
     }
 
     // ---------------------------------------------------------------- power amp drive
@@ -1795,14 +1794,14 @@ int main (int argc, char** argv)
         };
         const auto d0 = render (0), d18 = render (18);
         CHECK (crest (d18) < crest (d0) - 1.0, "Drive +18 dB flattens the peaks: crest %.1f dB -> %.1f dB", crest (d0), crest (d18));
-        // power tubes left (owner, 2026-12-09): only those with more headroom than the 7591; the
-        // removed ones, saved in old presets or projects, open as the 7591
+        // pre-amp tubes left (owner, 2026-12-24): the 12AX7 and the 300B; the removed ones, saved in
+        // old presets or projects, open as the 300B
         {
             using tube::TubeAmp;
-            CHECK (TubeAmp::numPowerTubes() == 3 && TubeAmp::powerTubeIndex ("7591") == 0 && TubeAmp::powerTubeIndex ("6L6GC") == 1
-                   && TubeAmp::powerTubeIndex ("KT88") == 2, "power tubes: 7591, 6L6GC, KT88");
-            CHECK (TubeAmp::powerTubeIndex ("EL34") == 0 && TubeAmp::powerTubeIndex ("6V6GT") == 0 && TubeAmp::powerTubeIndex ("KT66") == 0
-                   && TubeAmp::powerTubeIndex ("nope") == -1, "removed power tubes (EL34, 6V6GT, KT66) load as the 7591");
+            CHECK (TubeAmp::numPreampTubes() == 2 && TubeAmp::preampTubeIndex ("12AX7") == 0 && TubeAmp::preampTubeIndex ("300B") == 1, "pre-amp tubes: 12AX7, 300B");
+            bool closest = true;
+            for (auto* n : { "12AT7", "6SN7", "5751", "12AY7", "12AU7" }) closest = closest && TubeAmp::preampTubeIndex (n) == 1;
+            CHECK (closest && TubeAmp::preampTubeIndex ("nope") == -1, "removed pre-amp tubes (12AT7, 6SN7, 5751, 12AY7, 12AU7) load as the 300B");
         }
         // changing the oversampling while it plays crossfades: no click. Off (1x) has sharper
         // steps of its own, so the yardstick is the largest step of any setting playing steadily.
@@ -1839,15 +1838,25 @@ int main (int argc, char** argv)
                 for (float v : y) { switching = std::max (switching, std::abs (v - prev)); prev = v; }
             }
             CHECK (switching <= steady * 1.02f, "oversampling switch without a click: largest step %.4f (steady, any setting %.4f)", switching, steady);
-            // changing the tubes while it plays crossfades the same way
-            float tubeSwitch = 0;
-            for (int t = 0; t < 8; ++t)
+            // changing the pre-amps' tube crossfades the same way. A steady low tone has only small steps, so a
+            // switch at its crest, where the two tubes are furthest apart (0.24), would stand out
+            auto largest = [] (int from, bool switching)
             {
-                e.setTubes ((t * 3) % tube::TubeAmp::numPreampTubes(), t % tube::TubeAmp::numPowerTubes());
-                e.render (y.data(), (int) y.size());
-                for (float v : y) { tubeSwitch = std::max (tubeSwitch, std::abs (v - prev)); prev = v; }
-            }
-            CHECK (tubeSwitch <= steady * 1.02f, "tube switch without a click: largest step %.4f", tubeSwitch);
+                tube::TubeAmp t; t.setOversampling (4); t.setDriveDb (12.0f); t.setPreampTube (from); t.prepare (SR);
+                float prev = 0, most = 0;
+                for (int i = 0; i < 48000; ++i)
+                {
+                    if (switching && i % 4800 == 60) t.setPreampTube (1 - t.preampTube());
+                    float u = 0.5f * (float) std::sin (2 * 3.14159265358979 * 200.0 * i / SR), l = 0;
+                    t.manuals (u, l);
+                    const float v = t.power (u);
+                    if (i > 480) most = std::max (most, std::abs (v - prev));
+                    prev = v;
+                }
+                return most;
+            };
+            const float still = std::max (largest (0, false), largest (1, false)), changing = largest (0, true);
+            CHECK (changing <= still * 1.5f, "tube switch without a click: largest step %.4f (steady, either tube %.4f)", changing, still);
         }
     }
 

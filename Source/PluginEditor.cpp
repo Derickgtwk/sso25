@@ -2529,42 +2529,24 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     for (auto c : { Choice { 1, "Off (default, ~0.2% CPU, rough highs)" }, Choice { 2, "2x (~0.7% CPU)" }, Choice { 4, "4x (~1.3% CPU)" },
                     Choice { 8, "8x (~2.2% CPU)" }, Choice { 16, "16x (~4.5% CPU)" } })
         osMenu.item (c.label, true, os == c.f, [this, f = c.f] { proc.setAmpOversampling (f); });
-    // a line output has no amplifier (owner, 2026-12-09), so with the Leslie rocker on LINE the tubes,
+    // a line output has no amplifier (owner, 2026-12-09), so with the Leslie rocker on LINE the tube,
     // their oversampling and the Leslie's speaker do nothing: their entries are greyed
     const bool onLine = (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine;
     const yup::String offLine = onLine ? "  (off on LINE)" : "";
     m.addSub ("Amp oversampling: " + (os == 1 ? yup::String ("Off") : yup::String (os) + "x") + offLine, osMenu, ! onLine);
 
-    // the tubes (owner, 2026-12-08): Drive keeps its travel, the tube decides how it sounds; the
-    // level is matched, and the pre-amp tubes all saturate at the 12AX7's point, so only the
-    // character changes
+    // the pre-amps' tube (owner, 2026-12-08): Drive keeps its travel, the tube decides how it breaks
+    // up; the level is matched, and both reach the same distortion at the same Drive. Only the
+    // organ's own and the 300B, and no choice of power tubes (owner, 2026-12-24)
     using lowrey::tube::TubeAmp;
-    struct TubeNote { const char* name; const char* note; };
-    static constexpr TubeNote preNotes[] = {
-        { "12AX7", "the organ's, default" }, { "12AT7", "harder attack" }, { "6SN7", "round, little 2nd" },
-        { "300B", "warm, the most 2nd harmonic" } };
-    static constexpr TubeNote powNotes[] = {
-        { "7591", "the organ's, default" }, { "6L6GC", "about 1 dB more headroom" },
-        { "KT88", "big: about 3.5 dB more headroom" } };
-    const int pre = proc.getPreampTube(), pow = proc.getPowerTube();
+    static constexpr const char* tubeNotes[] = { "the organ's, dirties early and bit by bit", "clean for longer, then breaks up all at once, warmer" };
+    static_assert (std::size (tubeNotes) == (size_t) lowrey::tube::kNumTriodes);
+    const int pre = proc.getPreampTube();
     auto preMenu = m.sub();
-    preMenu.note ("Saved in presets");
+    preMenu.note ("Heard with some Drive. Saved in presets");
     for (int i = 0; i < TubeAmp::numPreampTubes(); ++i)
-    {
-        yup::String label (TubeAmp::preampTubeName (i));
-        for (auto& n : preNotes) if (label == n.name) label = label + "  (" + n.note + ")";
-        preMenu.item (label, true, pre == i, [this, i] { proc.setPreampTube (i); });
-    }
+        preMenu.item (yup::String (TubeAmp::preampTubeName (i)) + "  (" + tubeNotes[i] + ")", true, pre == i, [this, i] { proc.setPreampTube (i); });
     m.addSub (yup::String ("Pre-amp tube: ") + TubeAmp::preampTubeName (pre) + offLine, preMenu, ! onLine);
-    auto powMenu = m.sub();
-    powMenu.note ("Saved in presets");
-    for (int i = 0; i < TubeAmp::numPowerTubes(); ++i)
-    {
-        yup::String label (TubeAmp::powerTubeName (i));
-        for (auto& n : powNotes) if (label == n.name) label = label + "  (" + n.note + ")";
-        powMenu.item (label, true, pow == i, [this, i] { proc.setPowerTube (i); });
-    }
-    m.addSub (yup::String ("Power tubes: ") + TubeAmp::powerTubeName (pow) + offLine, powMenu, ! onLine);
 
     // the keying of the upper manual (owner, 2026-12-22): the Festival's neons or the GAK25H's diodes
     {
