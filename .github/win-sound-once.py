@@ -45,6 +45,10 @@ class Rec:   # what the sound device is given, as Windows mixes it (WASAPI loopb
 def rms (x, sr, ms=10):
     w = sr * ms // 1000; n = len (x) // w; return 20 * np.log10 (np.sqrt ((x[:n * w].reshape (n, -1) ** 2).mean (1)) + 1e-9)
 
+def put (saved, setup):   # the saved settings with this device in them
+    if "<DEVICESETUP" in saved: return re.sub (r"<DEVICESETUP[^>]*/>", lambda m: setup, saved)
+    if re.search (r"<STANDALONE_STATE[^>]*/>", saved): return re.sub (r"(<STANDALONE_STATE[^>]*?)/>", lambda m: m.group (1) + ">" + setup + "</STANDALONE_STATE>", saved, count=1)
+    return re.sub (r"(<STANDALONE_STATE[^>]*>)", lambda m: m.group (1) + setup, saved, count=1)
 def start(): 
     p = subprocess.Popen ([exe]); t = time.time()
     while not window (p.pid) and time.time() - t < 25: time.sleep (0.1)
@@ -77,7 +81,7 @@ for t in ("Windows Audio", "Windows Audio (Low Latency Mode)", "Windows Audio (E
     name = "Primary Sound Driver" if t == "DirectSound" else sc.default_speaker().name
     for rate in ("48000.0", "44100.0"):
         setup = '<DEVICESETUP deviceType="%s" audioOutputDeviceName="%s" audioInputDeviceName="" audioDeviceRate="%s"/>' % (t, name, rate)
-        s = re.sub (r"<DEVICESETUP[^>]*/>", setup, saved) if "<DEVICESETUP" in saved else re.sub (r"(<STANDALONE_STATE[^>]*[^/]>)", lambda m: m.group (1) + setup, saved, count=1)
+        s = put (saved, setup)
         if s == saved: say (None, "no sound settings were saved: " + saved[:200]); break
         open (prefs, "w", encoding="utf-8").write (s); p = start(); plays ("%s at %s" % (t, rate)); shot ("driver-" + re.sub (r"\W+", "-", t)); quit (p, t)
         after = open (prefs, encoding="utf-8").read(); print ("   ", re.findall (r"<DEVICESETUP[^>]*>", after))
@@ -101,12 +105,14 @@ ps ("Enable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (6); 
 
 # the sound service restarted under it, and two copies at once
 p = start(); ps ("Restart-Service audiosrv -Force"); time.sleep (8); front (p.pid); plays ("the sound service was restarted")
+ps ("Disable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (4); ps ("Enable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (6); front (p.pid); plays ("then the device pulled out and put back")
+ps ("Stop-Service audiosrv -Force"); time.sleep (12); ps ("Start-Service audiosrv"); time.sleep (8); front (p.pid); plays ("the sound service stopped for 12 seconds and started again")
 q = start(); front (q.pid); plays ("a second copy open"); front (p.pid); plays ("the first copy again"); quit (q, "second copy"); quit (p, "first copy")
 
 # the choice of no sound is kept
 if saved:
     setup = '<DEVICESETUP deviceType="Windows Audio" audioOutputDeviceName="" audioInputDeviceName="" audioDeviceOff="1"/>'
-    s = re.sub (r"<DEVICESETUP[^>]*/>", setup, saved) if "<DEVICESETUP" in saved else re.sub (r"(<STANDALONE_STATE[^>]*[^/]>)", lambda m: m.group (1) + setup, saved, count=1)
+    s = put (saved, setup)
     open (prefs, "w", encoding="utf-8").write (s); p = start(); r = Rec(); time.sleep (0.5); key ("a", True); time.sleep (1); key ("a", False); lv = rms (r.end(), r.sr)
     quit (p, "no sound chosen"); after = open (prefs, encoding="utf-8").read(); say (lv.max() < -60 and 'audioDeviceOff="1"' in after, "no sound chosen: %.1f dB, kept: %s" % (lv.max(), re.findall (r"<DEVICESETUP[^>]*>", after)))
 print ("END, %d failed" % bad); sys.exit (0)

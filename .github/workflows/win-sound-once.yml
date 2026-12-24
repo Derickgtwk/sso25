@@ -10,7 +10,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
-    env: { GH_TOKEN: '${{ github.token }}', RUN: 51526248578 }
+    env: { GH_TOKEN: '${{ github.token }}', RUN: 51532409913 }
     steps:
       - uses: actions/checkout@v4
       - name: A virtual sound cable
