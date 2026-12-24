@@ -29,10 +29,15 @@ back() { sudo mv /tmp/hal/*.driver /Library/Audio/Plug-Ins/HAL/; sudo killall co
 
 ./tool default "BlackHole 2ch"; sleep 1
 open_app; shot open
+[[ -n $W ]] && r=PASS || r=FAIL; say "$r opens without asking for the microphone"
 plays yes "as soon as the app opens"
 ./tool click $((X + W / 2)) $((Y + H - 8)); plays yes "after a click on the wood"
 bar=$((Y + H - W * 739 / 1280 + 14)); ./tool click $((X + W * 965 / 1000)) $bar; sleep 2; shot settings; ./tool key 53 tap; sleep 1; plays yes "after the Settings"
 w0=$W; ./tool key 27 tap cmd; sleep 2; place; w1=$W; ./tool key 24 tap cmd; sleep 2; place; (( w1 < w0 && W > w1 )) && r=PASS || r=FAIL; say "$r Cmd - and +: $w0, $w1, $W wide"
+for _ in 1 2 3; do ./tool key 27 tap cmd; sleep 1; done; sizes=""; place; first="${W}x$H"   # below 100 %, where the window used to lose size
+for i in 0 1 2 3 4 5 6; do place; sizes="$sizes ${W}x$H"; (( i < 6 )) && { ./tool click $((X + W - 145)) $((Y + 28 + 14)); sleep 2; }; done
+[[ "${W}x$H" == "$first" && $(tr ' ' '\n' <<< "$sizes" | grep . | sort -u | wc -l) == 2 ]] && r=PASS || r=FAIL; say "$r keeps its size with the on-screen keyboard opened and closed:$sizes"
+for _ in 1 2 3; do ./tool key 24 tap cmd; sleep 1; done; place
 k0=$(./tool windows $p); ./tool click $((X + W * 104 / 1280)) $((Y + H - W * 540 / 1280)) ctrl; sleep 2; k1=$(./tool windows $p); shot ctrl-click; ./tool click $((X + W / 2)) $((Y + 8)); sleep 1; k2=$(./tool windows $p)
 (( k1 > k0 && k2 == k0 )) && r=PASS || r=FAIL; say "$r Ctrl and click opens the menu: windows $k0, $k1, then $k2"
 

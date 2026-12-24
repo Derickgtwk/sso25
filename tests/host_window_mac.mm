@@ -185,14 +185,18 @@ void focusHost (HostWin x) { NSWindow* w = [view (x) window]; [w makeKeyWindow];
 void focusPlugin (HostWin x) { NSView* v = view (x); if ([[v subviews] count] > 0) [[v window] makeFirstResponder: [[v subviews] lastObject]]; pumpWindows(); }
 
 bool mouseCan() { return CGPreflightPostEventAccess(); }
-static void post (CGEventType type, int x, int y)
+static void post (CGEventType type, int x, int y, CGMouseButton button = kCGMouseButtonLeft)
 {
-    CGEventRef e = CGEventCreateMouseEvent (nullptr, type, CGPointMake (x, y), kCGMouseButtonLeft);
+    CGEventRef e = CGEventCreateMouseEvent (nullptr, type, CGPointMake (x, y), button);
     if (type != kCGEventMouseMoved) CGEventSetIntegerValueField (e, kCGMouseEventClickState, 1);
     CGEventPost (kCGHIDEventTap, e); CFRelease (e);
 }
 void mouseTo (int x, int y, bool dragging) { post (dragging ? kCGEventLeftMouseDragged : kCGEventMouseMoved, x, y); }
-void mouseButton (int x, int y, bool down) { post (down ? kCGEventLeftMouseDown : kCGEventLeftMouseUp, x, y); }
+void mouseButton (int x, int y, bool down, int button)
+{
+    if (button == 3) post (down ? kCGEventRightMouseDown : kCGEventRightMouseUp, x, y, kCGMouseButtonRight);
+    else post (down ? kCGEventLeftMouseDown : kCGEventLeftMouseUp, x, y);
+}
 
 double panelSpread (HostWin x, const char* picture)
 {

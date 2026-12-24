@@ -416,6 +416,7 @@ private:
     // the console's scale from before the Symphonizer plate came or went, until the window is resized by hand
     float plateScale = 0.0f;
     yup::uint32 plateSince = 0;
+    int plateFrames = 0;
     // In the browser the page decides the canvas size and stretches it to fill the page (owner, 2026-12-22:
     // "desativando o symphonizer, o resto estica"): a section switched there keeps the console's scale and
     // its top, and the window its size, until the page is resized

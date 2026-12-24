@@ -4,7 +4,8 @@
 #      after the Settings close; it stops when the key is let go
 #   2. the arrows step through the presets, Ctrl and + or - change the size of the window
 #   3. opened once with no sound device and a MIDI controller plugged in, it still plays the next time, with one
-#   4. "no sound" chosen in Settings (audioDeviceOff in standalone.xml) is kept
+#   4. the sound server restarted under it: it plays again by itself
+#   5. "no sound" chosen in Settings (audioDeviceOff in standalone.xml) is kept
 #   tests/standalone_keys_sound.sh <path of the SSO-25 app> <fake_alsa_seq.so> <sendclose tool>
 # The sound device is a JACK server without a sound card. Playing is seen on the panel's UPPER level meter.
 # Needs DISPLAY (xvfb-run -s "-screen 0 1600x1100x24 -noreset"), xdotool, imagemagick and jackd2.
@@ -54,7 +55,7 @@ click() { xdotool mousemove $((X + WIDTH * $1 / 1000)) $((Y + $2)) click 1; slee
 panel=0   # the height of the panel and the top bar, without the on-screen keyboard
 lit() {   # how much of the UPPER meter is lit (bright green pixels)
     import -window root -crop $((WIDTH * 12 / 100))x$((panel * 5 / 100))+$((X + WIDTH * 55 / 100))+$((Y + panel * 37 / 100)) +repage "$home/m.png"
-    convert "$home/m.png" -channel G -separate -threshold 70% -format '%[fx:int(mean*w*h+0.5)]' info:
+    convert "$home/m.png" -channel G -separate +channel -threshold 70% -format '%[fx:int(mean*w*h+0.5)]' info:
 }
 plays() {   # plays <yes|no> <when>: A held lights the meter, and it goes dark after
     local n got=no
@@ -93,6 +94,8 @@ before=$WIDTH; xdotool key ctrl+minus; sleep 1; size; small=$WIDTH
 if (( small < before )); then ok "Ctrl and -: $before to $small"; else bad "Ctrl and -: still $small wide"; fi
 xdotool key ctrl+equal; sleep 1; size
 if (( WIDTH > small )); then ok "Ctrl and +: $small to $WIDTH"; else bad "Ctrl and +: still $WIDTH wide"; fi
+sound_off; sleep 5; sound_on; sleep 5
+plays yes "after the sound server was stopped for a while and started again"
 close_app
 sound_off
 

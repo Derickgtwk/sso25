@@ -350,6 +350,8 @@ jobs:
             echo "== Standalone on the computer keyboard, with and without a sound device"
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y imagemagick jackd2 > /dev/null
             xvfb-run -a -s "-screen 0 1600x1100x24 -noreset" tests/standalone_keys_sound.sh "$SSO25_DEST/Standalone/SSO-25" "$PWD/fake_alsa_seq.so" ./sendclose
+            echo "== Standalone window: the same size after the on-screen keyboard and the Symphonizer plate"
+            xvfb-run -a -s "-screen 0 1366x768x24 -noreset" tests/standalone_window_size.sh "$SSO25_DEST/Standalone/SSO-25" ./sendclose
           fi
           if [[ "${{ matrix.name }}" == windows ]]; then
             echo "== editor"; "$host" "$mod" editor 12

@@ -651,7 +651,12 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   In the Standalone app the panel has the keyboard from the start, and the letters A W S E D... play the
   Swell; `tests/standalone_keys_sound.sh` checks both.
 - The Standalone app's sound device: none is saved until one is chosen in Settings, and until then the app follows
-  the system's. Without a device it waits for one (`cmake/sso25_standalone_sound.cmake`).
+  the system's. Without a device it waits for one, and a device that stops by itself (the system's sound service
+  restarted, the device taken by another program) is opened again within a few seconds
+  (`cmake/sso25_standalone_sound.cmake`).
+- The Standalone app's window has the shape of what is in it: the panel, plus a top bar and an on-screen keyboard whose
+  heights do not change with the size. `tests/standalone_window_size.sh` opens and closes them and checks that the size
+  stays.
 - Size: drag the bottom right corner, or use the SIZE button (75% to 250%, or "Fit to screen"). The
   aspect ratio is fixed and the size is saved in the project.
 - Double click on EXPRESSION goes back to maximum; on MASTER, to the default.

@@ -2,6 +2,8 @@
 # environment variables): it must open its window on the screen, draw it (not a blank or one-colour
 # window), keep running, and quit by itself with exit code 0 when its window is closed.
 #   pwsh tests/windows_standalone_env.ps1 <SSO-25.exe> <label> <folder for the screenshot>
+# With SSO25_KEYBOARD_BUTTON=1 it also opens and closes the on-screen keyboard three times: the window must be as
+# wide with it as without, and end as it was.
 # Prints one line: RESULT <label> PASS|FAIL <details>. Exit code 1 on FAIL.
 param([string]$Exe, [string]$Label, [string]$OutDir)
 
@@ -14,6 +16,11 @@ public static class W {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
 }
 "@
 
@@ -53,6 +60,22 @@ if (-not $p.HasExited -and $h -ne [IntPtr]::Zero) {
     }
     if ($std -ge 0 -and $std -lt 5) { $fail += "window not drawn (brightness spread $std)" }
     $g.Dispose(); $bmp.Dispose()
+    if ($env:SSO25_KEYBOARD_BUTTON -eq "1") {
+        $sizes = @()
+        for ($i = 0; $i -le 6; $i++) {
+            $c = New-Object W+RECT; [W]::GetClientRect($h, [ref]$c) | Out-Null
+            $sizes += "$($c.R)x$($c.B)"
+            if ($i -eq 6) { break }
+            $at = New-Object W+POINT; $at.X = $c.R - 145; $at.Y = 14; [W]::ClientToScreen($h, [ref]$at) | Out-Null
+            [W]::SetCursorPos($at.X, $at.Y) | Out-Null; Start-Sleep -Milliseconds 300
+            [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 1500
+        }
+        $size += ", with the keyboard opened and closed: $($sizes -join ' ')"
+        $widths = @($sizes | ForEach-Object { $_.Split('x')[0] } | Sort-Object -Unique)
+        if ($sizes[1] -eq $sizes[0]) { $fail += "the on-screen keyboard did not open" }
+        if ($widths.Count -ne 1 -or $sizes[6] -ne $sizes[0]) { $fail += "the window did not keep its size" }
+    }
 }
 if ($p.HasExited) { $fail += "quit by itself (exit code $($p.ExitCode))" }
 else {

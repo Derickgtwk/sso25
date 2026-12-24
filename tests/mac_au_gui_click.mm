@@ -154,6 +154,15 @@ static CGPoint toCG (NSPoint p)
     return CGPointMake (p.x, primaryHeight - p.y);
 }
 
+// The Ctrl key itself, so that the whole system knows it is down, as when a user presses it. (An event that only says
+// "with Ctrl" left the runner's system believing the key was still down, and every later click was a right click.)
+static void ctrlKey (bool down)
+{
+    CGEventRef e = CGEventCreateKeyboardEvent (nullptr, 0x3B, down);   // kVK_Control
+    CGEventSetFlags (e, down ? kCGEventFlagMaskControl : (CGEventFlags) 0);
+    CGEventPost (kCGHIDEventTap, e); CFRelease (e); pump (0.15);
+}
+
 static void clickCG (NSPoint screen, bool right = false, CGEventFlags flags = 0)
 {
     const CGPoint p = toCG (screen);
@@ -163,10 +172,10 @@ static void clickCG (NSPoint screen, bool right = false, CGEventFlags flags = 0)
     move = CGEventCreateMouseEvent (nullptr, kCGEventMouseMoved, p, kCGMouseButtonLeft);
     CGEventPost (kCGHIDEventTap, move); CFRelease (move); pump (0.15);
     CGEventRef down = CGEventCreateMouseEvent (nullptr, right ? kCGEventRightMouseDown : kCGEventLeftMouseDown, p, button);
-    if (flags != 0) CGEventSetFlags (down, flags);
+    CGEventSetFlags (down, flags);
     CGEventPost (kCGHIDEventTap, down); CFRelease (down); pump (0.1);
     CGEventRef up = CGEventCreateMouseEvent (nullptr, right ? kCGEventRightMouseUp : kCGEventLeftMouseUp, p, button);
-    if (flags != 0) CGEventSetFlags (up, flags);
+    CGEventSetFlags (up, flags);
     CGEventPost (kCGHIDEventTap, up); CFRelease (up);
 }
 
@@ -293,37 +302,32 @@ static NSView* makePluginView (AudioUnit au)
     return [factory uiViewForAudioUnit:au withSize:NSZeroSize];
 }
 
-// One host window, one way of clicking: the plugin view comes from makeView, the parameters from read
-// How many windows are on the screen, of every process (the menus of an out-of-process plugin are the hosting service's)
-static int windowsOnScreen()
+// A right click, or Ctrl and a click, on a tab: its menu opens under it, drawn in the panel (menuRect: where, on the
+// screen), and the tab stays as it is. A click on the window's title closes it. Returns what went wrong, or nothing.
+static std::string menuClick (NSWindow* window, NSPoint screen, CGRect menuRect, bool right, const std::function<Params()>& read, const NameOf& nameOf, const std::string& shot)
 {
-    NSArray* list = (__bridge_transfer NSArray*) CGWindowListCopyWindowInfo (kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
-    return (int) [list count];
-}
-
-// A right click, or Ctrl and a click, on a tab: a menu opens (one more window on the screen) and the tab stays as it is.
-// A click on the window's title closes it. Returns what went wrong, or nothing.
-static std::string menuClick (NSWindow* window, NSPoint screen, bool right, const std::function<Params()>& read, const NameOf& nameOf, const std::string& shot)
-{
-    const int windows = windowsOnScreen();
+    const PanelShot closed = grabScreen (menuRect, shot + "-before");
     const auto before = read();
+    if (! right) ctrlKey (true);
     clickCG (screen, right, right ? 0 : kCGEventFlagMaskControl);
+    if (! right) ctrlKey (false);
     pump (1.0);
-    const int open = windowsOnScreen();
+    const double open = changedShare (closed, grabScreen (menuRect, shot));
     const auto c = changes (nameOf, before, read());
-    system ([[NSString stringWithFormat:@"screencapture -x '%s/%s.png'", outDir.c_str(), shot.c_str()] UTF8String]);
     std::string wrong;
     if (! c.empty()) wrong = "the click moved the tab (" + c + ")";
-    else if (open <= windows) wrong = "no menu opened";
+    else if (open < 0.3) wrong = "no menu opened";
     const NSRect f = [window frame];
     clickCG (NSMakePoint (NSMidX (f), NSMaxY (f) - 8));
     pump (1.0);
-    if (wrong.empty() && windowsOnScreen() > windows) wrong = "the menu stayed open";
-    say ("  %s: windows on screen %d, %d after it, %d after a click outside%s", right ? "right click" : "Ctrl and click",
-         windows, open, windowsOnScreen(), wrong.empty() ? "" : (" -> " + wrong).c_str());
+    const double after = changedShare (closed, grabScreen (menuRect, shot + "-after"));
+    if (wrong.empty() && after > 0.1) wrong = "the menu stayed open";
+    say ("  %s: under the tab %.0f%% of pixels changed, %.0f%% after a click on the title%s", right ? "right click" : "Ctrl and click",
+         100.0 * open, 100.0 * after, wrong.empty() ? "" : (" -> " + wrong).c_str());
     return wrong;
 }
 
+// One host window, one way of clicking: the plugin view comes from makeView, the parameters from read
 static void runVariant (const std::function<NSView*()>& makeView, const std::function<Params()>& read, const NameOf& nameOf,
                         const std::string& variant, const std::string& method, const std::string& prefix = "")
 {
@@ -454,8 +458,11 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     if (method == "cg")
     {
         const NSPoint tab = screenPoint (view, tabs[1]);
-        const auto right = menuClick (window, tab, true, read, nameOf, label + "-menu-right");
-        const auto ctrl = menuClick (window, tab, false, read, nameOf, label + "-menu-ctrl");
+        const CGPoint a = toCG (screenPoint (view, NSMakePoint (tabs[1].x + 10 * s, tabs[1].y + 45 * s)));
+        const CGPoint b = toCG (screenPoint (view, NSMakePoint (tabs[1].x + 130 * s, tabs[1].y + 105 * s)));
+        const CGRect menuRect = CGRectMake (std::min (a.x, b.x), std::min (a.y, b.y), std::abs (b.x - a.x), std::abs (b.y - a.y));
+        const auto right = menuClick (window, tab, menuRect, true, read, nameOf, label + "-menu-right");
+        const auto ctrl = menuClick (window, tab, menuRect, false, read, nameOf, label + "-menu-ctrl");
         result (label, right.empty() && ctrl.empty(), "right click: " + (right.empty() ? "menu" : right) + "; Ctrl and click: " + (ctrl.empty() ? "menu" : ctrl), "au-menu-");
     }
     snapshot (window, label);

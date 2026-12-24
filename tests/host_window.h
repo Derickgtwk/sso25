@@ -37,7 +37,7 @@ std::pair<int, int> screenPos (HostWin);                 // where its top left c
 Sz screenSize();
 void focusHost (HostWin); void focusPlugin (HostWin);    // which of the two has the keyboard
 bool mouseCan();                                         // may this program move the mouse?
-void mouseTo (int x, int y, bool dragging); void mouseButton (int x, int y, bool down);
+void mouseTo (int x, int y, bool dragging); void mouseButton (int x, int y, bool down, int button = 1);   // 1 left, 3 right
 // a window as a DAW lays it out: at a place on the screen, the plugin's area under a toolbar, moved or taken to another window
 HostWin dawTop (int x, int y, int w, int h);
 HostWin dawArea (HostWin top, int x, int y, int w, int h);
@@ -116,7 +116,7 @@ inline void dawAreaInto (HostWin area, HostWin top, int x, int y) { XReparentWin
   #include <X11/extensions/XTest.h>
 inline bool mouseCan() { int ev, er, maj, mnr; return XTestQueryExtension (dpy(), &ev, &er, &maj, &mnr); }
 inline void mouseTo (int x, int y, bool) { XTestFakeMotionEvent (dpy(), -1, x, y, 0); XSync (dpy(), False); }
-inline void mouseButton (int, int, bool down) { XTestFakeButtonEvent (dpy(), 1, down ? True : False, 0); XSync (dpy(), False); }
+inline void mouseButton (int, int, bool down, int button = 1) { XTestFakeButtonEvent (dpy(), (unsigned) button, down ? True : False, 0); XSync (dpy(), False); }
  #endif
 #endif
 

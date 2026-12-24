@@ -864,6 +864,63 @@ static bool hostGuiQuickTap()
     return ok;
 }
 
+// A tab's menu opened by a right click and closed in each way there is, the last one being the plugin's window closed
+// under it. Then the window is opened again, and a click on the tab must move it.
+static bool hostGuiMenu()
+{
+    const char* H = "gui-menu";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.params) { fail (H, "no gui or no parameters"); in.close(); return false; }
+    bool ok = true;
+    enum How { onPanel, onDaw, windowClosed };
+    const char* names[] = { "a click on the panel", "a click on the DAW's window", "the plugin's window closed" };
+    for (int how : { onPanel, onDaw, windowClosed })
+        for (bool again : { false, true })   // the window as it was, and opened again
+        {
+            if (! ok || (how == windowClosed && ! again)) continue;
+            const std::string when = std::string (names[how]) + (again ? ", the window opened again" : "");
+            for (int visit = 0; visit < (again ? 2 : 1) && ok; ++visit)
+            {
+                if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); ok = false; break; }
+                uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+                Win win ((int) w, (int) h + 60); auto cw = clapWin (win.w);
+                in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+                pumpUi ({ &in }, 800);
+                const auto [rx, ry] = screenPos (win.w);
+                // Swell, Flute 8': clicks on it say how many controls they moved
+                const int x = rx + (int) std::lround (w * 0.244), y = ry + (int) std::lround (h * 0.424);
+                auto click = [&, rx = rx, ry = ry] (int cx, int cy, int button) {
+                    const auto before = paramValues (in);
+                    mouseTo (cx, cy, false); pumpUi ({ &in }, 150);
+                    mouseButton (cx, cy, true, button); pumpUi ({ &in }, 80);
+                    mouseButton (cx, cy, false, button); pumpUi ({ &in }, 500);
+                    const auto after = paramValues (in);
+                    int moved = 0; for (size_t i = 0; i < before.size() && i < after.size(); ++i) moved += before[i] != after[i];
+                    return moved;
+                };
+                auto expect = [&] (int moved, int wanted, const char* what) {
+                    if (moved == wanted) return;
+                    printf ("  %s: %d control(s) moved, expected %d\n", what, moved, wanted);
+                    fail (H, when.c_str()); ok = false;
+                };
+                if (visit == 0)
+                {
+                    expect (click (x, y, 1), 1, "a click before any menu");
+                    expect (click (x, y, 3), 0, "the right click");
+                    if (how == onPanel) expect (click (x, y, 1), 0, "the click that closes the menu");
+                    if (how == onDaw) click (rx + (int) w / 2, ry + (int) h + 30, 1);
+                }
+                if (visit == (again ? 1 : 0)) expect (click (x, y, 1), 1, "a click after the menu");
+                in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 60);
+            }
+            if (ok) { printf ("  %s: the tab moves\n", when.c_str()); fflush (stdout); }
+        }
+    in.close();
+    return ok;
+}
+
 // A lever dragged by a click that also gives the window the keyboard, on past the window's edge and
 // around it: the lever must follow the pointer out there too, and be let go of there.
 static bool hostGuiDragOutside()
@@ -1112,6 +1169,7 @@ static std::vector<HostDef> gHosts = {
     { "gui-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostGuiGtkSocket },
 #endif
     { "gui-quick-tap", "taps shorter than a window manager's click to focus: a tab moves once per tap", hostGuiQuickTap },
+    { "gui-menu", "a tab's menu closed by the panel, by the DAW and with the window: clicks still work, also after reopening", hostGuiMenu },
     { "gui-drag-outside", "a lever dragged by the click that gives the window the keyboard, out of the window and around it", hostGuiDragOutside },
 #endif
     { "two-copies", "two copies of the plugin's file loaded together (VST3 and CLAP, or two versions), both windows open", hostTwoCopies },

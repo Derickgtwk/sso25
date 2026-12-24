@@ -70,6 +70,7 @@ jobs:
           t default
           # opened again three times: the same size each time (it shrank by its borders before)
           for i in 1 2 3; do t reopen$i; done
+          t keyboard-button SSO25_KEYBOARD_BUTTON=1; t reopen-after-keyboard
           sizes=$(grep -h "^RESULT reopen" "$out"/*.txt 2>/dev/null; true)
           echo "== saved window place"; cat "$APPDATA/derickgtwk/SSO-25/standalone.xml" 2>/dev/null | head -c 400; echo
           # a place saved with the title bar above the screen (up to Dec 2026) must not be used again

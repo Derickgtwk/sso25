@@ -8,8 +8,13 @@
 # 3. The same saving wrote down the device in use as if the user had chosen it, so with a MIDI keyboard plugged in the
 #    app did not follow the system to another sound device, and forgot a chosen one that was unplugged for a while.
 #
+# 4. The sound device stopped while the list of devices stayed the same (Windows' sound service restarted, another
+#    program took the device for itself, the JACK server or PipeWire restarted on Linux): silent until opened again.
+#
 # The device part of the saved setup now changes only when a device is chosen. "No sound" is a choice only when there
-# was a device to choose, and is saved as audioDeviceOff.
+# was a device to choose, and is saved as audioDeviceOff. A device that stopped is opened again (SSO25_SOUND_WATCH): the
+# app looks once a second, and after two looks with no sound asked for and the device itself saying that it stopped, it
+# opens what it would open at its start, and goes on trying every two seconds until one opens.
 set (sso25_audio_io "${sso25_yup_src}/modules/yup_audio_devices/audio_io")
 
 sso25_patch ("${sso25_audio_io}/yup_AudioDeviceManager.h" "SSO25_SOUND_DEVICE"
@@ -30,3 +35,23 @@ sso25_patch ("${sso25_audio_io}/yup_AudioDeviceManager.cpp" "SSO25_SOUND_DEVICE"
     "                *(lastDeviceTypeConfigs.getUnchecked (i)) = currentSetup;\n\n        if (treatAsChosenDevice)\n            updateXml (true);\n"
     "void AudioDeviceManager::updateXml()\n{\n    lastExplicitSettings.reset (new XmlElement (\"DEVICESETUP\"));\n\n    lastExplicitSettings->setAttribute (\"deviceType\", currentDeviceType);\n    lastExplicitSettings->setAttribute (\"audioOutputDeviceName\", currentSetup.outputDeviceName);\n    lastExplicitSettings->setAttribute (\"audioInputDeviceName\", currentSetup.inputDeviceName);\n\n    if (currentAudioDevice != nullptr)\n    {\n"
     "bool AudioDeviceManager::isDeviceChosen() const\n{\n    return lastExplicitSettings != nullptr\n        && (lastExplicitSettings->hasAttribute (\"audioDeviceOff\")\n            || lastExplicitSettings->getStringAttribute (\"audioDeviceName\").isNotEmpty()\n            || lastExplicitSettings->getStringAttribute (\"audioOutputDeviceName\").isNotEmpty()\n            || lastExplicitSettings->getStringAttribute (\"audioInputDeviceName\").isNotEmpty());\n}\n\nvoid AudioDeviceManager::updateXml (bool deviceChosen, bool switchedOff)\n{\n    const auto previous = std::move (lastExplicitSettings);\n    lastExplicitSettings.reset (new XmlElement (\"DEVICESETUP\"));\n\n    if (deviceChosen)\n    {\n        lastExplicitSettings->setAttribute (\"deviceType\", currentDeviceType);\n        lastExplicitSettings->setAttribute (\"audioOutputDeviceName\", currentSetup.outputDeviceName);\n        lastExplicitSettings->setAttribute (\"audioInputDeviceName\", currentSetup.inputDeviceName);\n\n        if (switchedOff)\n            lastExplicitSettings->setAttribute (\"audioDeviceOff\", 1);\n    }\n    else if (previous != nullptr)\n    {\n        for (auto* name : { \"deviceType\", \"audioDeviceName\", \"audioOutputDeviceName\", \"audioInputDeviceName\", \"audioDeviceRate\", \"audioDeviceBufferSize\", \"audioDeviceInChans\", \"audioDeviceOutChans\", \"audioDeviceOff\" })\n            if (previous->hasAttribute (name))\n                lastExplicitSettings->setAttribute (name, previous->getStringAttribute (name));\n    }\n\n    if (deviceChosen && currentAudioDevice != nullptr)\n    {\n")
+
+sso25_patch ("${sso25_audio_io}/yup_AudioDeviceManager.h" "SSO25_SOUND_WATCH"
+    "    void closeAudioDevice();\n\n"
+    "    void closeAudioDevice();\n\n    /** SSO25_SOUND_WATCH: called once a second. Opens a sound device again if the one in use stopped by itself.\n        Returns true when it tried and none opened. */\n    bool reopenStoppedDevice();\n\n"
+    "    int testSoundPosition = 0;\n"
+    "    int testSoundPosition = 0;\n\n    std::atomic<uint32> callbackCount { 0 }; // SSO25_SOUND_WATCH\n    uint32 lastCallbackCount = 0;\n    int secondsStopped = 0;\n    bool reopening = false;\n")
+sso25_patch ("${sso25_audio_io}/yup_AudioDeviceManager.cpp" "SSO25_SOUND_WATCH"
+    "    const AudioLockType::ScopedLockType sl (audioCallbackLock);\n\n    inputLevelGetter->updateLevel ("
+    "    callbackCount.fetch_add (1, std::memory_order_relaxed); // SSO25_SOUND_WATCH\n\n    const AudioLockType::ScopedLockType sl (audioCallbackLock);\n\n    inputLevelGetter->updateLevel ("
+    "void AudioDeviceManager::restartLastAudioDevice()\n{\n"
+    "bool AudioDeviceManager::reopenStoppedDevice() // SSO25_SOUND_WATCH\n{\n    const auto count = callbackCount.load (std::memory_order_relaxed);\n    const auto isAsking = std::exchange (lastCallbackCount, count) != count;\n\n    if (currentAudioDevice != nullptr && (isAsking || (currentAudioDevice->isOpen() && currentAudioDevice->isPlaying())))\n    {\n        secondsStopped = 0;\n        reopening = false;\n        return false;\n    }\n\n    // with no device open, the list of devices tells of a new one, unless one was in use and stopped\n    if (currentAudioDevice == nullptr && ! reopening)\n        return false;\n\n    if (++secondsStopped % 2 != 0)\n        return false;\n\n    if (lastExplicitSettings != nullptr && lastExplicitSettings->hasAttribute (\"audioDeviceOff\"))\n    {\n        reopening = false;\n        return false;\n    }\n\n    reopening = true;\n    closeAudioDevice();\n\n    for (auto* type : availableDeviceTypes)\n        type->scanForDevices();\n\n    const auto saved = createStateXml();\n    initialise (numInputChansNeeded, numOutputChansNeeded, saved.get(), true, preferredDeviceName);\n    sendChangeMessage();\n    return currentAudioDevice == nullptr;\n}\n\nvoid AudioDeviceManager::restartLastAudioDevice()\n{\n")
+
+# (Not in a browser, which stops the sound itself whenever it likes, and starts it again.)
+sso25_patch ("${sso25_standalone}" "SSO25_SOUND_WATCH"
+    "        deviceManager.addAudioCallback (&player);\n"
+    "        deviceManager.addAudioCallback (&player);\n#if ! YUP_WASM\n        soundWatch = std::make_unique<SoundWatch> (*this); // SSO25_SOUND_WATCH\n#endif\n"
+    "        saveState();\n\n        content = nullptr;\n"
+    "#if ! YUP_WASM\n        soundWatch.reset();\n#endif\n\n        saveState();\n\n        content = nullptr;\n"
+    "    AudioDeviceManager deviceManager;\n"
+    "    AudioDeviceManager deviceManager;\n\n#if ! YUP_WASM\n    struct SoundWatch final : private Timer\n    {\n        explicit SoundWatch (AudioProcessorApplication& application)\n            : app (application)\n        {\n            startTimer (1000);\n        }\n\n        void timerCallback() override\n        {\n            [[maybe_unused]] const auto noneOpened = app.deviceManager.reopenStoppedDevice();\n#if YUP_LINUX\n            if (noneOpened)\n                app.tryOtherDrivers();\n#endif\n        }\n\n        AudioProcessorApplication& app;\n    };\n\n    std::unique_ptr<SoundWatch> soundWatch;\n#endif\n")

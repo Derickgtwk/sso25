@@ -2266,7 +2266,9 @@ void LowreyAudioProcessorEditor::resized()
 {
     if (baseW <= 0) return;
     if (heldScale > 0.0f && getSize() != heldSize) heldScale = 0.0f;   // the page was resized: fit it again
-    if (plateScale > 0.0f && nowMs() - plateSince > 700) plateScale = 0.0f;   // resized by hand: that is the scale now
+    // resized by hand: that is the scale now. Counted in frames too: on a slow computer the answer to the plate's own
+    // change of size came later than that, and was taken for the user's
+    if (plateScale > 0.0f && plateFrames > 40 && nowMs() - plateSince > 700) plateScale = 0.0f;
     // the console scales as a whole; if a host forces another aspect ratio it is centred
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
@@ -4062,6 +4064,7 @@ void LowreyAudioProcessorEditor::timerCallback()
         }
     if (choirVowels.isVisible() && proc.getChoirVowel() != choirVowelShown) choirVowels.repaint();
     // the Symphonizer section on/off: the plate leaves or joins the panel and the window follows
+    ++plateFrames;
     const bool heightChanged = (symphShown() ? 1 : 0) != shownPlate;
     if (heightChanged && shownPlate >= 0)
     {
@@ -4077,6 +4080,7 @@ void LowreyAudioProcessorEditor::timerCallback()
 #else
         plateScale = s;
         plateSince = nowMs();
+        plateFrames = 0;
         setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
 #endif
         resized();

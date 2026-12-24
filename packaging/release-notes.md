@@ -374,7 +374,12 @@ projects and MIDI Program Change still pick the same sounds):
   after the app was opened, the app stayed silent until it was opened again. Opened once with a MIDI keyboard and no
   sound device, it was silent every time after that, until a device was chosen in Settings. It now plays as soon as
   there is a device, and with none chosen it follows the one the system uses.
+  It also plays on by itself when the system's sound service restarts, or when another program takes the sound device
+  for a while and gives it back.
+- **Standalone app: the window keeps its size.** Below 100 % it lost a little every time the on-screen keyboard was opened
+  or closed, and on slow computers also with the Symphonizer plate, until the organ was too small to read.
 - **Mac: Ctrl with a click opens the right-click menu,** as the instructions said.
+- **Mac, Logic and GarageBand: a right click opens the tab's menu.** There it moved the tab, as a left click does.
 - **Linux Standalone: sound at the first start where JACK owns the sound card.** The app tried ALSA only and started
   silent. While no driver has been chosen in Settings, it now uses JACK when ALSA cannot open.
 - **Less work for the computer while the window is open and nothing plays.** The blinking cursor redrew the whole green
@@ -395,6 +400,7 @@ projects and MIDI Program Change still pick the same sounds):
   there again undoes the changes you made to it.
 - **Mac, AU: a broken MIDI message no longer closes the DAW.** A note or controller number above 127, which
   MIDI does not have, could crash the plugin.
+- **Mac, AU: a damaged project opens.** A project file cut short made the plugin read memory that is not its own.
 - **Mac, Logic and GarageBand: the panel changes on screen when you click it.** In Logic the tabs
   changed the sound but the panel kept its old picture (reported with 0.8.4). The panel is now drawn
   into the view Logic shows from Apple's hosting service.

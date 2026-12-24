@@ -26,11 +26,27 @@ sso25_patch ("${sso25_standalone}" "SSO25_TITLE_BAR_REACHABLE"
     "            if (screen != nullptr && screen->workArea.intersects (*bounds))\n                return true;\n"
     "            // SSO25_TITLE_BAR_REACHABLE: seen, and on Windows with its title bar on this screen\n#if YUP_WINDOWS\n            if (screen != nullptr && bounds->getY() < screen->workArea.getY() + 20)\n                continue;\n#endif\n            if (screen != nullptr && screen->workArea.intersects (*bounds))\n                return true;\n")
 
+# The window got smaller at every opening and closing of the on-screen keyboard (from 960 to 731 points wide after ten),
+# and, on a slow computer, of the Symphonizer plate, which presets move too: after 15 minutes of changing presets on
+# a Mac it was 288 points wide (found by the long Mac test, 2026-12-24). The system was told to keep the proportions
+# that the window has at 100 %, top bar and keyboard included, but those two keep their heights at every size: below
+# 100 % a window of the right size was always "too tall", and lost what was over. The proportions are now those
+# of the size asked for, and the room for the panel is counted with the bars at their real heights.
+# (tests/standalone_window_size.sh)
+sso25_patch ("${sso25_standalone_content}" "SSO25_WINDOW_RATIO"
+    "        const auto editorSize = editor->getPreferredAspectRatioSize();\n        const auto height = editorSize.getHeight() + (toolbarVisible ? toolbarHeight : 0) + (isKeyboardVisible() ? keyboardHeight : 0);\n\n        if (editorSize.getWidth() <= 0 || height <= 0)\n            return std::nullopt;\n\n        return static_cast<float> (editorSize.getWidth()) / static_cast<float> (height);\n    }\n"
+    "        const auto size = getPreferredSize(); // SSO25_WINDOW_RATIO\n\n        if (size.getWidth() <= 0 || size.getHeight() <= 0)\n            return std::nullopt;\n\n        return static_cast<float> (size.getWidth()) / static_cast<float> (size.getHeight());\n    }\n\n    /** The largest size inside another one in which the editor keeps its aspect ratio: the toolbar and the\n        keyboard keep their heights at every scale. */\n    Size<float> getFittedSize (Size<float> available) const // SSO25_WINDOW_RATIO\n    {\n        if (editor == nullptr || ! editor->shouldPreserveAspectRatio())\n            return available;\n\n        const auto editorSize = editor->getPreferredAspectRatioSize().to<float>();\n        const auto bars = static_cast<float> ((toolbarVisible ? toolbarHeight : 0) + (isKeyboardVisible() ? keyboardHeight : 0));\n\n        if (editorSize.getWidth() <= 0.0f || editorSize.getHeight() <= 0.0f || available.getHeight() <= bars)\n            return available;\n\n        const auto scale = jmin (available.getWidth() / editorSize.getWidth(), (available.getHeight() - bars) / editorSize.getHeight());\n        const Size<float> fitted (editorSize.getWidth() * scale, editorSize.getHeight() * scale + bars);\n\n        // A window kept at the ratio is still rounded to whole units, so it is left as is.\n        if (available.getWidth() - fitted.getWidth() < 1.0f && available.getHeight() - fitted.getHeight() < 1.0f)\n            return available;\n\n        return fitted;\n    }\n"
+    "        const auto ratio = getPreferredAspectRatio();\n\n        if (! ratio.has_value() || bounds.isEmpty())\n            return bounds;\n\n        const auto width = jmin (bounds.getWidth(), bounds.getHeight() * *ratio);\n        const auto height = jmin (bounds.getHeight(), bounds.getWidth() / *ratio);\n\n        // A window kept at the ratio is still rounded to whole units, so it is left as is.\n        if (bounds.getWidth() - width < 1.0f && bounds.getHeight() - height < 1.0f)\n            return bounds;\n\n        return bounds.withSizeKeepingCenter (width, height).roundToInt().to<float>();\n"
+    "        const auto fitted = getFittedSize (bounds.getSize()); // SSO25_WINDOW_RATIO\n\n        if (fitted == bounds.getSize())\n            return bounds;\n\n        return bounds.withSizeKeepingCenter (fitted.getWidth(), fitted.getHeight()).roundToInt().to<float>();\n")
+sso25_patch ("${sso25_standalone}" "SSO25_WINDOW_RATIO"
+    "            window->setSize (state.windowBounds->getSize().to<float>());\n"
+    "            const auto size = content->getFittedSize (state.windowBounds->getSize().to<float>()).roundToInt().to<float>(); // SSO25_WINDOW_RATIO\n            if (content->getPreferredAspectRatio().has_value())\n                window->setWindowAspectRatio (size.getWidth() / jmax (1.0f, size.getHeight()));\n            window->setSize (size);\n")
+
 # The computer keyboard plays the organ in the app (A W S E D F T G Y H U J K, and the arrows step through the
 # presets), but only the panel answers it, and it had it only after a click on the panel, until the next click on the
 # top bar or the on-screen keyboard. The panel now has it from the start and keeps it; only the Settings take
 # it while they are open. (The on-screen keyboard has letters of its own, an octave away: one set is enough.)
-# (tests/standalone_keys.sh)
+# (tests/standalone_keys_sound.sh)
 sso25_patch ("${sso25_standalone_content}" "SSO25_COMPUTER_KEYS"
     "        addChildComponent (keyboard);\n"
     "        addChildComponent (keyboard);\n\n        // SSO25_COMPUTER_KEYS: the panel keeps the computer keyboard\n        settingsButton.setWantsKeyboardFocus (false);\n        keyboardButton.setWantsKeyboardFocus (false);\n        keyboard.setWantsKeyboardFocus (false);\n"
