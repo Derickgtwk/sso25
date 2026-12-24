@@ -87,7 +87,7 @@ inline constexpr HelpText kHelpTexts[] = {
     { "vib_on",   "Vibrato: Off / Light / Heavy", "The pitch wavers, like a singer's. The rocker on its left sets the speed." },
     { kParamChorus, "Multi-Channel Chorus",
       "Two phasers swing at random against each other on both manuals, as if from two speakers. It is stronger with Leslie Trem on "
-      "Fast. Its CHORUS SPEED lever is on the SYMPH plate. From the Lowrey GAK25H." },
+      "Fast. The CHORUS SPEED lever is right under it. From the Lowrey GAK25H." },
     { kParamEnsemble, "Ensemble: Off / Ensemble / Celeste",
       "Makes the organ wide and thick: three moving copies of the sound, at the left, centre and right, beside the dry organ. "
       "With the built-in Leslie they play speakers that stand still. "
@@ -163,7 +163,7 @@ inline constexpr HelpText kHelpTexts[] = {
       "rockers choose how it bends." },
     { kParamHarp, "HARP (Golden Harp)",
       "Hold a chord on the Great, then hold this button: the chord sweeps up the Swell like a harp, once for each press. Needs an 8', "
-      "4' or 2' tab on the Swell. Its GOLDEN HARP SPEED lever is on the SYMPH plate. From the Lowrey GAK25H." },
+      "4' or 2' tab on the Swell. The GOLDEN HARP SPEED lever is beside it. From the Lowrey GAK25H." },
     { "ui_split", "SPLIT",
       "For playing with a single MIDI keyboard: opens a page on the display that splits it into pedal, Great and Swell, and sets where the "
       "Swell starts. Press again to close the page." },
@@ -211,14 +211,14 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamStringVolume,  "String Volume",   "How loud the strings are." },
     { kParamStringAnim,    "Animation",       "How far the pitch of the strings moves. With Ensemble lit it makes them wider, without it it is a vibrato." },
     { kParamStringReverb,  "Reverberation",   "The Freeman's own spring reverb, on the strings only." },
-    { kParamStringBalance, "Keyboard Balance", "The low half of the keyboard against the high half. In the middle both are at full level." },
-    { "ui_str_balance_symphonic", "Strings Balance", "The lower manual's strings against the upper manual's. In the middle both are at full level." },
+    { kParamStringBalance, "Keyboard Balance", "Up favours the high half of the keyboard, down the low half. In the middle both are at full level." },
+    { "ui_str_balance_symphonic", "Strings Balance", "Up favours the upper manual's strings, down the lower manual's. In the middle both are at full level." },
     { kParamHarpSpeed,     "Golden Harp Speed", "How fast the HARP button sweeps the chord up the Swell." },
     { kParamChorusSpeed,   "Chorus Speed",      "The speed of the Chorus rocker's movement. The middle is the GAK25H's own." },
 
     // ---------------------------------------------------------------- choir
     { kParamChoirIds[0], "Upper Choir",
-      "The Swell's keys sing. Each new key brings the next vowel, and the lit name shows which. The strings' sustain lever sets how long they ring. "
+      "The Swell's keys sing. Each new key brings the next vowel, and the lit name shows which. The strings' SUSTAIN fader sets how long they ring. "
       "From the Lowrey D575." },
     { kParamChoirIds[1], "Lower Choir", "The Great's keys sing, with a new vowel on each new key. From the Lowrey D575." },
     { kParamChoirIds[2], "Solo Voice",  "One singer, on the highest key you hold on the Swell. From the Lowrey D575." },
@@ -227,7 +227,7 @@ inline constexpr HelpText kHelpTexts[] = {
     // ---------------------------------------------------------------- Wow Wow
     { "wow_on", "Wow Wow: Mute / On / Full",
       "A voice of the Swell with a filter that opens and closes once per phrase: play all the notes of a chord and let go to hear it again. "
-      "Full opens it further. The WOW levers, shown with SYMPH, set its speed and volume. From the Lowrey GAK25H." },
+      "Full opens it further. The three faders beside it set its speed and volume. From the Lowrey GAK25H." },
     { kParamWowHigh,   "Wow Wow Range: Low / High", "How high the Wow Wow's filter sweeps: Low is round, High brighter and thinner." },
     { kParamWowAttack, "Wow Wow Attack", "How slowly the Wow Wow's filter opens after the first key." },
     { kParamWowDecay,  "Wow Wow Decay",  "How slowly the Wow Wow's filter closes again." },

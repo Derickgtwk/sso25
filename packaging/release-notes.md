@@ -5,7 +5,8 @@
 ### New
 
 - **Brass sounds to add together, in the synthesizer.** The new BRASS MIXER faders bring back what the Lowrey GAK25H's Brass Symphonizer did with its buttons: FLUGEL, CORNET, KRUMET and POST add to each other and to the synthesizer's own filter, each at the level you want. FLUGEL with CORNET makes the Tuba, CORNET with POST the Trumpet, FLUGEL with KRUMET the Saxophone. With the four down, the synthesizer sounds as in 0.8.5.
-- **The Wow Wow is back**, on its green rockers (Mute / On / Full, Range Low / High): a voice of the Swell with the GAK25H's own filter, which opens once per phrase. Its attack, decay and volume levers are on the SYMPH plate.
+- **The Wow Wow is back**, on its green rockers (Mute / On / Full, Range Low / High): a voice of the Swell with the GAK25H's own filter, which opens once per phrase. Its attack, decay and volume faders stand right beside them.
+- **A smaller Symphonizer plate, with every control beside what it sets.** The strings and the Choir now share one row of small faders, so the panel with SYMPH open is shorter. GOLDEN HARP SPEED moved next to the HARP button and CHORUS SPEED under the CHORUS rocker, both always in view.
 - Presets and projects made with the Brass Symphonizer or the Wow Wow up to 0.8.4.9 now open with those circuits again. In 0.8.5 they opened with the synthesizer's nearest settings.
 
 ### Fixes

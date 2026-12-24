@@ -204,9 +204,9 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   FLUGEL with CORNET makes a Tuba, CORNET with POST a Trumpet, FLUGEL with KRUMET a Saxophone. Its CANCEL
   switch leaves only the synthesizer on its manual (and the Wow Wow, on the Swell).
 - **WOW WOW**, the green rockers, is a voice of the Swell with a filter that opens once per phrase. It needs no
-  SYMPH; its attack, decay and volume levers are on that plate.
-- **The levers** (EXPRESSION, DRIVE, MASTER, REPEAT SPEED and the plate's) move with a drag or the
-  mouse wheel.
+  SYMPH; its attack, decay and volume faders stand beside the rockers.
+- **The levers** (EXPRESSION, DRIVE, MASTER, REPEAT SPEED, GOLDEN HARP SPEED beside HARP and CHORUS SPEED under
+  its rocker) and every small fader move with a drag or the mouse wheel.
 - **REPEAT SPEED** with **SYNC** on picks a note value (1/4 to 1/32) and follows the DAW's tempo.
 
 ### Outputs

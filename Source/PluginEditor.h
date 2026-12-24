@@ -185,8 +185,9 @@ public:
     std::function<bool()> isDisabled;             // true: drawn faded and not moved by the mouse (DRIVE in LINE)
     bool lastDisabled = false;                    // as painted last
     std::function<yup::String()> title;           // Lever: the name printed above it
-    std::function<yup::String (bool)> endLabel;   // Lever: the words at the low (false) and high (true) ends
+    std::function<yup::String (bool)> endLabel;   // Lever, Mini: the words at the low (false) and high (true) ends
     float textScale = 1.0f;                       // Lever: lettering size (the Symphonizer plate's are larger)
+    bool titleBeside = false;                     // Lever: the name printed at its left, not above it
     bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last
     std::function<int()> steps;                   // > 0: the value moves in that many steps (a wheel notch = one)
@@ -210,6 +211,7 @@ private:
     void paintKnob (yup::Graphics&);
     void paintShoe (yup::Graphics&);
     void paintLever (yup::Graphics&);
+    float besideTitleW() const;
     yup::Range<float> leverTravel() const;        // the slot's x span: between the printed end words
     bool dragging = false;
     float dragStartValue = 0.0f, dragStartX = 0.0f, dragStartY = 0.0f;
@@ -249,7 +251,8 @@ public:
     static constexpr float kMinScale = 0.6f, kMaxScale = 2.5f;
 
 private:
-    struct Group   { yup::String label; std::vector<TabButton*> tabs; yup::Rectangle<float> rail; };
+    struct Group   { yup::String label; std::vector<TabButton*> tabs; yup::Rectangle<float> rail;
+                     std::vector<Fader*> faders; };   // small faders after the tabs (the Wow Wow's)
     struct Section { yup::String silk; std::vector<Group> groups; yup::Rectangle<float> area; };
 
     // Everything that does not change (wood, panels, lettering, rails, the preset box): drawn
@@ -453,12 +456,13 @@ private:
     Piston harpButton   { "HARP", Piston::Bordo };
     Piston splitButton  { "SPLIT", Piston::Black };
     Piston symphButton  { "SYMPH", Piston::Black };
-    // the Golden Harp's speed and the Multi-Channel Chorus's speed, on the Choir's row of the plate
+    // each beside what it sets (owner, 2026-12-24): the Golden Harp's speed after HARP, on the top strip; the
+    // Multi-Channel Chorus's under its rocker
     Fader harpSpeedFader, chorusSpeedFader;
-    // the Wow Wow's own levers, before them on the same row (back with its rockers, 2026-12-24)
+    // the Wow Wow's own faders, after its rockers (back on 2026-12-24)
     Fader wowAttackFader, wowDecayFader, wowVolumeFader;
     Painter tabShadows;
-    // String Symphonizer row of the plate (above the brass row, as on the Lowrey "Brass and String
+    // the String Symphonizer, the plate's left window (after the Lowrey "Brass and String
     // Symphonizer"), with the Freeman's own controls (2026-12-22): Cancel (the organ on the strings'
     // manual), Low, High, Ensemble, Touch Vibrato, Cancel Preset; the keyboard switch on the title line
     Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
@@ -467,7 +471,7 @@ private:
     ModelSwitch keyboardSwitch;   // the strings play the LOWER or the UPPER manual
     yup::Rectangle<float> stringBand;
     Painter strGlow;
-    // the D575 Choir's row (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the
+    // the D575 Choir, the plate's right window (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the
     // vowel of the moment
     Piston choirLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Fader choirVolumeFader;
