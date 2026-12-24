@@ -76,8 +76,9 @@ print (re.findall (r"<DEVICESETUP[^>]*>", saved) or saved[:600])
 for t in ("Windows Audio", "Windows Audio (Low Latency Mode)", "Windows Audio (Exclusive Mode)", "DirectSound"):
     name = "Primary Sound Driver" if t == "DirectSound" else sc.default_speaker().name
     for rate in ("48000.0", "44100.0"):
-        s = re.sub (r"<DEVICESETUP[^>]*/>", '<DEVICESETUP deviceType="%s" audioOutputDeviceName="%s" audioInputDeviceName="" audioDeviceRate="%s"/>' % (t, name, rate), saved)
-        if s == saved and "DEVICESETUP" not in saved: say (None, "no sound settings were saved: " + saved[:200]); break
+        setup = '<DEVICESETUP deviceType="%s" audioOutputDeviceName="%s" audioInputDeviceName="" audioDeviceRate="%s"/>' % (t, name, rate)
+        s = re.sub (r"<DEVICESETUP[^>]*/>", setup, saved) if "<DEVICESETUP" in saved else re.sub (r"(<STANDALONE_STATE[^>]*[^/]>)", lambda m: m.group (1) + setup, saved, count=1)
+        if s == saved: say (None, "no sound settings were saved: " + saved[:200]); break
         open (prefs, "w", encoding="utf-8").write (s); p = start(); plays ("%s at %s" % (t, rate)); shot ("driver-" + re.sub (r"\W+", "-", t)); quit (p, t)
         after = open (prefs, encoding="utf-8").read(); print ("   ", re.findall (r"<DEVICESETUP[^>]*>", after))
 if saved: open (prefs, "w", encoding="utf-8").write (saved)
@@ -101,4 +102,11 @@ ps ("Enable-PnpDevice -InstanceId '%s' -Confirm:$false" % dev); time.sleep (6); 
 # the sound service restarted under it, and two copies at once
 p = start(); ps ("Restart-Service audiosrv -Force"); time.sleep (8); front (p.pid); plays ("the sound service was restarted")
 q = start(); front (q.pid); plays ("a second copy open"); front (p.pid); plays ("the first copy again"); quit (q, "second copy"); quit (p, "first copy")
+
+# the choice of no sound is kept
+if saved:
+    setup = '<DEVICESETUP deviceType="Windows Audio" audioOutputDeviceName="" audioInputDeviceName="" audioDeviceOff="1"/>'
+    s = re.sub (r"<DEVICESETUP[^>]*/>", setup, saved) if "<DEVICESETUP" in saved else re.sub (r"(<STANDALONE_STATE[^>]*[^/]>)", lambda m: m.group (1) + setup, saved, count=1)
+    open (prefs, "w", encoding="utf-8").write (s); p = start(); r = Rec(); time.sleep (0.5); key ("a", True); time.sleep (1); key ("a", False); lv = rms (r.end(), r.sr)
+    quit (p, "no sound chosen"); after = open (prefs, encoding="utf-8").read(); say (lv.max() < -60 and 'audioDeviceOff="1"' in after, "no sound chosen: %.1f dB, kept: %s" % (lv.max(), re.findall (r"<DEVICESETUP[^>]*>", after)))
 print ("END, %d failed" % bad); sys.exit (0)

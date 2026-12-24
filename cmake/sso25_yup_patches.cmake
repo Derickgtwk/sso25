@@ -91,6 +91,7 @@ include (${CMAKE_CURRENT_LIST_DIR}/sso25_remote_mouse.cmake)  # Mac: clicks when
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_remote_layer.cmake)  # Mac: the panel redraws when Logic shows the AU remotely
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_window.cmake)  # Standalone window kept its size between starts
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_routing.cmake)  # Standalone: each organ output to the sound card outputs picked
+include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_sound.cmake)  # Standalone: a sound device unplugged, plugged in later, or not chosen
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_midi.cmake)  # Standalone: MIDI button on the top bar, every controller at first, choice kept
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_linux_graphics.cmake)  # old/missing OpenGL, broken drivers, no display: say so, don't crash
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_mac_render_diag.cmake)  # Mac: panel drawing diagnostics (off unless asked for)

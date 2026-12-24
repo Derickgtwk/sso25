@@ -648,6 +648,10 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   the same position as the first (switches several on or off at once).
 - Keyboard, with the plugin window focused: the left and right arrows change preset, Ctrl/Cmd + and
   - change the size. Some DAWs keep the keyboard for themselves.
+  In the Standalone app the panel has the keyboard from the start, and the letters A W S E D... play the
+  Swell; `tests/standalone_keys_sound.sh` checks both.
+- The Standalone app's sound device: none is saved until one is chosen in Settings, and until then the app follows
+  the system's. Without a device it waits for one (`cmake/sso25_standalone_sound.cmake`).
 - Size: drag the bottom right corner, or use the SIZE button (75% to 250%, or "Fit to screen"). The
   aspect ratio is fixed and the size is saved in the project.
 - Double click on EXPRESSION goes back to maximum; on MASTER, to the default.

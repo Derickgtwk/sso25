@@ -25,3 +25,21 @@ sso25_patch ("${sso25_gui}/windowing/yup_DocumentWindow.cpp" "SSO25_FIT_SCREEN"
 sso25_patch ("${sso25_standalone}" "SSO25_TITLE_BAR_REACHABLE"
     "            if (screen != nullptr && screen->workArea.intersects (*bounds))\n                return true;\n"
     "            // SSO25_TITLE_BAR_REACHABLE: seen, and on Windows with its title bar on this screen\n#if YUP_WINDOWS\n            if (screen != nullptr && bounds->getY() < screen->workArea.getY() + 20)\n                continue;\n#endif\n            if (screen != nullptr && screen->workArea.intersects (*bounds))\n                return true;\n")
+
+# The computer keyboard plays the organ in the app (A W S E D F T G Y H U J K, and the arrows step through the
+# presets), but only the panel answers it, and it had it only after a click on the panel, until the next click on the
+# top bar or the on-screen keyboard. The panel now has it from the start and keeps it; only the Settings take
+# it while they are open. (The on-screen keyboard has letters of its own, an octave away: one set is enough.)
+# (tests/standalone_keys.sh)
+sso25_patch ("${sso25_standalone_content}" "SSO25_COMPUTER_KEYS"
+    "        addChildComponent (keyboard);\n"
+    "        addChildComponent (keyboard);\n\n        // SSO25_COMPUTER_KEYS: the panel keeps the computer keyboard\n        settingsButton.setWantsKeyboardFocus (false);\n        keyboardButton.setWantsKeyboardFocus (false);\n        keyboard.setWantsKeyboardFocus (false);\n"
+    "        overlay.reset();\n\n        if (onSettingsClosed)\n"
+    "        overlay.reset();\n\n        if (editor != nullptr)\n            editor->takeKeyboardFocus(); // SSO25_COMPUTER_KEYS\n\n        if (onSettingsClosed)\n")
+sso25_patch ("${sso25_standalone}" "SSO25_COMPUTER_KEYS"
+    "            mainWindow->toFront (true);\n"
+    "            mainWindow->toFront (true);\n\n            if (content != nullptr && content->getEditor() != nullptr)\n                content->getEditor()->takeKeyboardFocus(); // SSO25_COMPUTER_KEYS\n")
+# The + of a keyboard that has it on a key of its own (a German one) was no key at all to YUP: Ctrl and + did nothing.
+sso25_patch ("${sso25_sdlutil}" "SSO25_PLUS_KEY"
+    "    case SDLK_EQUALS:           return { KeyPress::equalKey, modifiers, sc };\n"
+    "    case SDLK_EQUALS:           return { KeyPress::equalKey, modifiers, sc };\n    case SDLK_PLUS:             return { KeyPress::equalKey, modifiers, sc }; // SSO25_PLUS_KEY\n")

@@ -152,9 +152,14 @@ yup::String unhyphenated (const yup::String& name)
     return out;
 }
 
-bool isMenuClick (const yup::MouseEvent& e)
+// Ctrl, or Cmd on the Mac (YUP's isCommandDown() is the Windows key on the other systems)
+bool isCtrlOrCmd (const yup::KeyModifiers& m)
 {
-    return e.isRightButtonDown() || (e.isLeftButtonDown() && e.getModifiers().isControlDown() && yup::SystemStats::getOperatingSystemType() == yup::SystemStats::MacOSX);
+#if YUP_MAC
+    return m.isCommandDown();
+#else
+    return m.isControlDown();
+#endif
 }
 
 yup::uint32 nowMs() { return yup::Time::getMillisecondCounter(); }
@@ -174,7 +179,7 @@ TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGrea
 void TabButton::mouseDown (const yup::MouseEvent& e)
 {
     if (isDisabled && isDisabled()) { menuClick = true; return; }   // (menuClick: the release does nothing either)
-    menuClick = isMenuClick (e);
+    menuClick = e.isRightButtonDown();
     lastPressY = getHeight() > 0.0f ? yup::jlimit (0.0f, 1.0f, e.getPosition().getY() / getHeight()) : 0.5f;
     lastPressPixelY = e.getPosition().getY();
     touchPending = false;
@@ -785,9 +790,9 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
 
 void Piston::mouseDown (const yup::MouseEvent& e)
 {
-    menuClick = isMenuClick (e);
+    menuClick = e.isRightButtonDown();
     if (menuClick) { if (onMenu) onMenu(); return; } // a right-click never presses a button
-    additive = e.getModifiers().isShiftDown() || e.getModifiers().isCommandDown();
+    additive = e.getModifiers().isShiftDown() || isCtrlOrCmd (e.getModifiers());
     down = true;
     if (onPress) onPress();
     repaint();
@@ -1189,7 +1194,7 @@ float Fader::valueAt (float x) const
 
 void Fader::mouseDown (const yup::MouseEvent& e)
 {
-    if (isMenuClick (e)) { if (onMenu) onMenu(); return; }
+    if (e.isRightButtonDown()) { if (onMenu) onMenu(); return; }
     if (isDisabled && isDisabled()) return;
     dragging = true;
     if (onGesture) onGesture (true);
@@ -2564,7 +2569,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
 void LowreyAudioProcessorEditor::Background::mouseDown (const yup::MouseEvent& e)
 {
     lastTouch = owner.getLocalPoint (this, e.getPosition());
-    if (isMenuClick (e)) owner.showGlobalMenu (owner.toEditor (e.getPosition()));
+    if (e.isRightButtonDown()) owner.showGlobalMenu (owner.toEditor (e.getPosition()));
 }
 
 void LowreyAudioProcessorEditor::Background::mouseDrag (const yup::MouseEvent& e)
@@ -2579,7 +2584,7 @@ void LowreyAudioProcessorEditor::Background::mouseDrag (const yup::MouseEvent& e
 
 void LowreyAudioProcessorEditor::Display::mouseDown (const yup::MouseEvent& e)
 {
-    if (isMenuClick (e)) owner.showGlobalMenu (owner.toEditor (e.getPosition() + getPosition()));
+    if (e.isRightButtonDown()) owner.showGlobalMenu (owner.toEditor (e.getPosition() + getPosition()));
     else if (owner.splitPage) owner.splitPageClick (e.getPosition());
     else owner.showPresetMenu (false);
 }
@@ -2625,24 +2630,24 @@ void LowreyAudioProcessorEditor::showLcdMessage (const yup::String& text, int fo
 
 bool LowreyAudioProcessorEditor::keyDown (const yup::KeyPress& key, const yup::Point<float>&)
 {
-    const auto c = key.getTextCharacter();
-    if (key.getModifiers().isCommandDown())
+    using Key = yup::KeyPress;
+    const int k = key.getKey();   // letters come as capitals; YUP's getTextCharacter() is the key's place, not its letter
+    const auto mods = key.getModifiers();
+    if (isCtrlOrCmd (mods))
     {
-        if (c == '+' || c == '=') { setScale (getScale() + 0.25f); return true; }
-        if (c == '-')             { setScale (getScale() - 0.25f); return true; }
+        if (k == Key::equalKey || k == Key::kpAddKey)      { setScale (getScale() + 0.25f); return true; }
+        if (k == Key::minusKey || k == Key::kpSubtractKey) { setScale (getScale() - 0.25f); return true; }
         return false;
     }
-    if (key.getKey() == yup::KeyPress::leftKey)  { stepPreset (-1); return true; }
-    if (key.getKey() == yup::KeyPress::rightKey) { stepPreset (1);  return true; }
+    if (k == Key::leftKey)  { stepPreset (-1); return true; }
+    if (k == Key::rightKey) { stepPreset (1);  return true; }
 
     // In the standalone app, the computer keyboard plays the Swell from C4 (A W S E D F T G Y H U J K)
-    if (yup::AudioProcessor::getWrapperType() == yup::AudioPluginWrapperType::standalone)
+    if (yup::AudioProcessor::getWrapperType() == yup::AudioPluginWrapperType::standalone && ! mods.isAltDown() && ! mods.isControlDown() && ! mods.isCommandDown())
     {
-        static const char* row = "awsedftgyhujk";
-        const char lower = (char) std::tolower ((int) c);
-        if (const char* at = lower != 0 ? std::strchr (row, lower) : nullptr)
+        static const char* row = "AWSEDFTGYHUJK";
+        if (const char* at = k >= 'A' && k <= 'Z' ? std::strchr (row, k) : nullptr)
         {
-            const int k = key.getKey();
             if (heldNotes.count (k) == 0)
             {
                 const int note = 24 + (int) (at - row); // engine key index: C4 is 24 keys above C2
@@ -3552,7 +3557,7 @@ void ModelSwitch::paint (yup::Graphics& g)
 
 void ModelSwitch::mouseDown (const yup::MouseEvent& e)
 {
-    if (isMenuClick (e)) { if (onMenu) onMenu(); return; }
+    if (e.isRightButtonDown()) { if (onMenu) onMenu(); return; }
     if (! set) return;
     const float x = e.getPosition().getX(), w = (float) getWidth();
     const int now = get ? get() : 0;

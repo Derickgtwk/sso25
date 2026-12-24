@@ -1,0 +1,86 @@
+// mac-sound-once: small jobs for .github/mac-sound-once.sh. Not kept in the repository.
+//   devices                    every output device: name, * the default one, "running" when some program plays through it
+//   default <name>             makes it the system's output
+//   key <code> <down|up|tap> [cmd]     click <x> <y> [ctrl]
+//   windows <pid>
+//   green <x> <y> <w> <h> <file.png>   how many bright green pixels that part of the screen has
+import AppKit
+import CoreAudio
+import ImageIO
+
+func address(_ s: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
+    return AudioObjectPropertyAddress(mSelector: s, mScope: scope, mElement: 0)
+}
+func number(_ id: AudioObjectID, _ s: AudioObjectPropertySelector) -> UInt32 {
+    var a = address(s), v: UInt32 = 0, size = UInt32(4)
+    AudioObjectGetPropertyData(id, &a, 0, nil, &size, &v)
+    return v
+}
+let system = AudioObjectID(kAudioObjectSystemObject)
+func outputs() -> [(AudioObjectID, String)] {
+    var a = address(kAudioHardwarePropertyDevices), size = UInt32(0)
+    guard AudioObjectGetPropertyDataSize(system, &a, 0, nil, &size) == noErr, size > 0 else { return [] }
+    var ids = [AudioObjectID](repeating: 0, count: Int(size) / 4)
+    AudioObjectGetPropertyData(system, &a, 0, nil, &size, &ids)
+    var found: [(AudioObjectID, String)] = []
+    for id in ids {
+        var streams = address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput), n = UInt32(0)
+        guard AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &n) == noErr, n > 0 else { continue }
+        var name = address(kAudioObjectPropertyName), text: Unmanaged<CFString>?, t = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        AudioObjectGetPropertyData(id, &name, 0, nil, &t, &text)
+        found.append((id, (text?.takeRetainedValue() as String?) ?? "?"))
+    }
+    return found
+}
+
+let args = CommandLine.arguments
+switch args.count > 1 ? args[1] : "" {
+case "devices":
+    let chosen = number(system, kAudioHardwarePropertyDefaultOutputDevice)
+    for (id, name) in outputs() {
+        print(name + (id == chosen ? " *" : "") + (number(id, kAudioDevicePropertyDeviceIsRunningSomewhere) != 0 ? " running" : ""))
+    }
+case "default":
+    for (id, name) in outputs() where name == args[2] {
+        for which in [kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDefaultSystemOutputDevice] {
+            var a = address(which), v = id
+            AudioObjectSetPropertyData(system, &a, 0, nil, 4, &v)
+        }
+    }
+case "key":
+    for down in args[3] == "tap" ? [true, false] : [args[3] == "down"] {
+        let e = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(Int(args[2])!), keyDown: down)!
+        if args.count > 4 { e.flags = .maskCommand }
+        e.post(tap: .cghidEventTap)
+        usleep(60000)
+    }
+case "click":
+    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!)
+    for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+        let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)!
+        if args.count > 4 && t != .mouseMoved { e.flags = .maskControl }
+        e.post(tap: .cghidEventTap)
+        usleep(120000)
+    }
+case "windows":   // of one process, menus too
+    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    print(list.filter { ($0[kCGWindowOwnerPID as String] as? Int) == Int(args[2]) }.count)
+case "green":
+    let shot = Process()
+    shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+    shot.arguments = ["-x", "-R" + args[2...5].joined(separator: ","), args[6]]
+    try shot.run()
+    shot.waitUntilExit()
+    guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: args[6]) as CFURL, nil),
+          let picture = CGImageSourceCreateImageAtIndex(source, 0, nil) else { print(-1); break }
+    let w = picture.width, h = picture.height
+    var px = [UInt8](repeating: 0, count: w * h * 4)
+    let c = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    c.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+    var n = 0
+    for i in 0..<(w * h) where px[i * 4 + 1] > 170 && px[i * 4] < 150 { n += 1 }
+    print(n)
+default:
+    print("what?")
+}

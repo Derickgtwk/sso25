@@ -367,6 +367,14 @@ projects and MIDI Program Change still pick the same sounds):
   Ardour was waiting for the plugin. Other DAWs that hold plugins in a GTK window could freeze the same way.
 - **Linux: a quick tap on a touchpad counts once.** A tap shorter than the window manager's own click handling reached the
   plugin twice: a tab went down and up again, or a menu opened and closed.
+- **Standalone app: the computer keys play again.** A W S E D F T G Y H U J K made no sound and Ctrl with + or - did not
+  change the size, on every system. They now work from the moment the app opens; before, even the arrow keys had to wait
+  for a click on the panel.
+- **Standalone app: sound devices that come and go.** With the only sound device unplugged and put back, or plugged in
+  after the app was opened, the app stayed silent until it was opened again. Opened once with a MIDI keyboard and no
+  sound device, it was silent every time after that, until a device was chosen in Settings. It now plays as soon as
+  there is a device, and with none chosen it follows the one the system uses.
+- **Mac: Ctrl with a click opens the right-click menu,** as the instructions said.
 - **Linux Standalone: sound at the first start where JACK owns the sound card.** The app tried ALSA only and started
   silent. While no driver has been chosen in Settings, it now uses JACK when ALSA cannot open.
 - **Less work for the computer while the window is open and nothing plays.** The blinking cursor redrew the whole green
