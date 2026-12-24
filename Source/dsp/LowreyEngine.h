@@ -145,6 +145,8 @@ struct Settings
     // the chorus in stereo (owner, 2026-12-20): Main phaser left, Leslie phaser right, as the GAK's
     // two amplifiers have them; asked for outside the built-in Leslie (External, Line), whose rotor
     // keeps the mono sum. Only acts while the chorus sounds and render() is given right channels.
+    // The same switch tells that the 'stereo' rockers below pan (Main left, Leslie right) instead of
+    // choosing an amplifier: then the strings, the synthesizer and the Ensemble follow them too.
     bool chorusStereo = false;
     // Ensemble (H25-4 bucket-brigade chorus, see EnsembleBBD.h): 0 off, 1 Ensemble, 2 Celeste
     int ensembleMode = 0;
@@ -262,6 +264,7 @@ public:
         ensemble.prepare (sr);
         cWidth = (float) timeCoef (0.020, sr);
         stereoTailLen = (int) (2.0 * sr);
+        ensPanTailLen = (int) (0.1 * sr);
         updateSustainCoefs();
         reset();
     }
@@ -293,7 +296,7 @@ public:
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
         sym.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
-        width = 0.0f; stereoTail = 0;
+        width = 0.0f; stereoTail = 0; ensPanTail = 0;
         mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f; mirrorMix = mirrorTarget = 1.0f;
         for (int i = 0; i < 4; ++i) { gainL[i] = targetL[i] = 1.0f; gainM[i] = targetM[i] = 0.0f; }
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
@@ -459,12 +462,19 @@ public:
         ensWrote = ensBuffers && ensemble.active();
         // Line: each keyboard's Ensemble on its own output
         ensApart = ensWrote && lineGreat != nullptr && ensOut[1][0] != nullptr && ensOut[2][0] != nullptr;
-        ensemble.setChannels (ensApart ? 3 : 1);
         if (stereoTail > 0 || mainRun) tubeR.followSettings (tube);
         // the two amplifiers (whole organ only): where each source goes, and whether the Main
         // amplifier's chain runs this block (see ampBlock)
         if (lineGreat == nullptr) ampBlock (stereoOk, tube, numSamples);
         else mainRun = false;
+        // External: a panned source keeps only its side of the Ensemble, so what goes left and what goes right pass
+        // through it apart; with everything at the centre the two are the same, and one is enough (after a short tail:
+        // the two must hold the same again)
+        if (! ensWrote || lineGreat != nullptr || ! stereoOk || ! settings.chorusStereo) ensPanTail = 0;
+        else if (! (gainsAtDefault() && mirrorMix == 1.0f && mirrorTarget == 1.0f)) ensPanTail = ensPanTailLen;
+        else ensPanTail = std::max (0, ensPanTail - numSamples);
+        ensPanned = ensPanTail > 0;
+        ensemble.setChannels (ensApart ? 3 : ensPanned ? 2 : 1, ensPanned);
 
         const double vibRate = settings.vibFast ? 7.0 : 5.6;
         const float vibDepthCents = settings.vibHeavy ? 20.0f : 9.0f;
@@ -672,7 +682,7 @@ public:
             }
             const float lowerFlute = chassis[1].fluteSum * (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f ? lowerCancelGain : 1.0f);
             sym.setOrganPitch (lastPitchMul);
-            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq, ensApart);
+            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq, ensApart || ensPanned);
             // without the speaker channels (no right outputs), what goes only through the Ensemble joins the brass
             const float brassOut = ensBuffers ? ex.brass : ex.brass + ex.ensStrings;
             const float strLower = ex.strLower, strUpper = ex.strUpper;
@@ -810,13 +820,27 @@ public:
                     else a = chorus.process (a, 0);
                 }
                 x = a; xR = b;
-                // the pedal to both amplifiers (Lincolnwood p. 319); the brass to the Main (GAK25H:
-                // its output goes to the Main pre-amps Q62, Q63); the strings' Ensemble apart, its
-                // Channel 1 on the Main. With the Main amplifier idle, all of them on the Leslie.
-                float brass = brassActive ? brassOut : 0.0f;
-                float strAll = stringsActive ? strLower + strUpper : 0.0f, strM = stringsActive ? strMain : 0.0f;
-                extra += brass * (1.0f - d) + (strAll - strM * d);
-                extraR = d * (pedalOut + brass + strM) + mirror * extra;
+                const float brass = brassActive ? brassOut : 0.0f;
+                if (settings.chorusStereo)
+                {
+                    // External (owner, 2026-12-24: Left, Centre and Right mean the same for everything): the strings
+                    // and the synthesizer sit where the rockers put the reeds and strings of the keyboard that plays
+                    // them; the pedal, which has no rocker, always at the centre, and the synthesizer on the pedals with it
+                    const float strL = stringsActive ? strLower : 0.0f, strU = stringsActive ? strUpper : 0.0f;
+                    const float sU = sym.synthShare (1), sL = sym.synthShare (0), sP = sym.synthShare (2);
+                    const float lU = leftShare (1), lL = leftShare (3);
+                    extra = pedalOut + (brass * (sU * gainL[1] + sL * gainL[3] + sP) + (strL * gainL[3] + strU * gainL[1]));
+                    extraR = pedalOut + (brass * (sU * lU + sL * lL + sP) + (strL * lL + strU * lU));
+                }
+                else
+                {
+                    // the pedal to both amplifiers (Lincolnwood p. 319); the brass to the Main (GAK25H:
+                    // its output goes to the Main pre-amps Q62, Q63); the strings' Ensemble apart, its
+                    // Channel 1 on the Main. With the Main amplifier idle, all of them on the Leslie.
+                    const float strAll = stringsActive ? strLower + strUpper : 0.0f, strM = stringsActive ? strMain : 0.0f;
+                    extra += brass * (1.0f - d) + (strAll - strM * d);
+                    extraR = d * (pedalOut + brass + strM);
+                }
             }
             x = outputs[OutMain].couple (x) + tube.pedal (extra);
 
@@ -942,6 +966,8 @@ private:
     // both sides at -3 dB), outputs 2 and 3 on Chorus I (left) and Chorus II (right).
     // With each keyboard's apart (Line), the same per keyboard: 0 the upper manual, 1 the lower, 2 the pedal
     // (only the synthesizer when the pedals play it); pedalOnBoth: there is no pedal output, so it goes with both manuals.
+    // Panned (External): 0 what goes to the left, 1 what goes to the right, and each side takes only its own, so Left
+    // or Right keeps one side of the effect, as with the Multi-Channel Chorus.
     void ensembleSample (int n, float upperManual, float lowerManual, float upperFlute, float lowerFlute,
                          const Symphonizers::Out& ex, bool stringsActive, bool pedalOnBoth, float eGain) noexcept
     {
@@ -968,7 +994,15 @@ private:
             }
             const float strLower = stringsActive ? ex.strLower : 0.0f, strUpper = stringsActive ? ex.strUpper : 0.0f;
             float in[EnsembleBBD::kChannels] {};
-            if (! ensApart) in[0] = (upper + lower + (strLower + strUpper)) * ensFluteGain + ex.ensStrings;
+            if (ensPanned)
+            {
+                const float upperFl = ensTibGain * upperFlute * ensUpGain * swellGain, lowerFl = ensTibGain * lowerFlute * ensLoGain * greatGain;
+                const float source[4] = { upperFl * ensFluteGain, (upper - upperFl + strUpper) * ensFluteGain + ex.ensStrings,
+                                          lowerFl * ensFluteGain, (lower - lowerFl + strLower) * ensFluteGain + ex.ensLower };
+                in[0] = in[1] = ex.ensPedal;
+                for (int i = 0; i < 4; ++i) { in[0] += leftShare (i) * source[i]; in[1] += gainL[i] * source[i]; }
+            }
+            else if (! ensApart) in[0] = (upper + lower + (strLower + strUpper)) * ensFluteGain + ex.ensStrings;
             else
             {
                 const float ped = pedalOnBoth ? ex.ensPedal * kLinePedal : 0.0f;
@@ -979,6 +1013,12 @@ private:
             ensemble.process (in, o);
         }
         const float g = eGain * masterGain * kEnsembleLevel;
+        if (ensPanned)
+        {
+            ensOut[0][0][n] = (o[0][0] * 0.7071f + o[0][1]) * g;
+            ensOut[0][1][n] = (o[1][0] * 0.7071f + o[1][2]) * g;
+            return;
+        }
         for (int c = 0; c < channels; ++c)
         {
             ensOut[c][0][n] = (o[c][0] * 0.7071f + o[c][1]) * g;
@@ -1055,6 +1095,9 @@ private:
         }
         if (! gainsAtDefault() || mainMix != 0.0f || mainRun) ampDefault = false;
     }
+
+    // External: how much of a source goes to the left (gainL: to the right)
+    float leftShare (int source) const noexcept { return gainM[source] + mirrorMix * gainL[source]; }
 
     bool gainsAtDefault() const noexcept
     {
@@ -1828,7 +1871,8 @@ private:
     float ensUpGain = 1.0f, ensUpTarget = 1.0f, ensLoGain = 1.0f, ensLoTarget = 1.0f;
     float ensTibGain = 1.0f, ensTibTarget = 1.0f, ensReedGain = 1.0f, ensReedTarget = 1.0f;
     float* ensOut[EnsembleBBD::kChannels][2] {};   // where render writes the Ensemble's speakers (may be null): all or the Swell's, the Great's, the pedal's
-    bool ensWrote = false, ensApart = false;
+    bool ensWrote = false, ensApart = false, ensPanned = false;   // apart by keyboard (Line), by side (External)
+    int ensPanTail = 0, ensPanTailLen = 4800;
     float lowerCancelGain = 1.0f; // Cancel Lower (String Symphonizer), smoothed
     float upperCancelGain = 1.0f; // Cancel Upper Manual (Brass Symphonizer), smoothed
     double harpTime = 0.0;       // since it was pressed

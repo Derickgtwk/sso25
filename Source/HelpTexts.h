@@ -128,15 +128,17 @@ inline constexpr HelpText kHelpTexts[] = {
       "Which speakers play the reeds, strings and diapasons of both manuals. Main: the ones that stand still. Leslie: the rotating one. "
       "On Both, the Swell and Great rockers decide. From the Lowrey GAK25H." },
     { kParamPanSwell, "Swell: Left / Centre / Right",
-      "Where the Swell sits between your speakers. With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
+      "Where the Swell and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Chorus and "
+      "the Ensemble. With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
     { kParamPanGreat, "Great: Left / Centre / Right",
-      "Where the Great sits between your speakers. With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
+      "Where the Great and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Chorus and "
+      "the Ensemble. With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
     { kParamPanTibia, "Flutes: Left / Centre / Right",
       "Where the flutes of both manuals sit between your speakers. At Centre, the Swell and Great rockers decide. With the Leslie rocker "
       "on Internal, this one chooses Main or Leslie instead." },
     { kParamPanReed, "Reeds and strings: Left / Centre / Right",
-      "Where the reeds, strings and diapasons of both manuals sit between your speakers. At Centre, the Swell and Great rockers decide. "
-      "With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
+      "Where all that is not a flute sits between your speakers, the Choir and synthesizer included. At Centre, the "
+      "Swell and Great rockers decide. With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
     { "ui_stereo_line", "Stereo", "Does nothing while the Leslie rocker is on Line, where each manual has an output of its own." },
 
     // ---------------------------------------------------------------- Swell to Great, trem, cancel, volumes, pedal

@@ -106,6 +106,8 @@ struct Net3
     }
     bool silent() const noexcept { return std::fabs (x[0]) + std::fabs (x[1]) + std::fabs (x[2]) + std::fabs (uPrev) < 1.0e-9; }
     void reset() noexcept { x[0] = x[1] = x[2] = uPrev = 0.0; }
+    // linear, and both designed alike: the two sounds together are the two states added
+    void add (const Net3& o) noexcept { for (int i = 0; i < 3; ++i) x[i] += o.x[i]; uPrev += o.uPrev; }
 
     static void invert3 (const double (&m)[3][3], double (&r)[3][3]) noexcept
     {
@@ -223,7 +225,8 @@ public:
 
     // One sample: the strings of both manuals (for the Ensemble). They play through one set of group networks: the
     // networks are linear and the two manuals leave by the same wire, so each keeps only its keyers and its balance.
-    // Only when the lower manual must leave apart (Line, each manual its own output) it has a set of its own, into 'lowerApart'.
+    // Only when the lower manual must leave apart (Line, each manual its own output; External, each at its own place) it
+    // has a set of its own, into 'lowerApart'; what that set holds goes back to the common one when they join again.
     float process (const bool* upperHeld, const bool* lowerHeld, const float* sq, float* lowerApart = nullptr) noexcept
     {
         // the FET switchers (a short fade)
@@ -235,6 +238,8 @@ public:
             if (t == 0.0 && footGain[f] < 1.0e-6) footGain[f] = 0.0;
             anyFoot = anyFoot || footGain[f] != 0.0;
         }
+        if (lowerApart == nullptr && wasApart) for (int g = 0; g < kNumGroups; ++g) { net[g].add (lowerNet[g]); lowerNet[g].reset(); }
+        wasApart = lowerApart != nullptr;
         double both[kNumGroups] {}, apart[kNumGroups] {};
         bool any = false;
         for (int m = 0; m < 2; ++m)
@@ -280,7 +285,7 @@ private:
     static constexpr double kOutputScale = 0.2;    // level: set against the Freeman strings (see tests)
     double sr = 48000.0, cAtk = 0.0, cRel = 0.0, cFade = 0.0, vol = 0.7, balLower = 1.0, balUpper = 1.0;
     unsigned mask = 0;
-    bool live = false;
+    bool live = false, wasApart = false;
     double env[2][kNumKeys] {};   // 0 lower, 1 upper
     double footGain[5] {};
     int tone[3][kNumKeys] {}, group[3][kNumKeys] {};

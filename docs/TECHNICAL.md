@@ -144,6 +144,17 @@ open with the new one.
   is played. (Until then the Ensemble of both manuals, the lower Symphonic Strings and Choir and the
   synthesizer all came out of the Swell's.) What the three outputs add up to is the same as one
   output with all of it. EngineTest plays each keyboard alone with each of them and checks the other outputs.
+- Pan (EXTERNAL). Rule (owner, 2026-12-24): Left, Centre and Right mean the same for every sound. The
+  organ is mono and goes to the side the rocker names; a stereo effect keeps that side of it. The
+  Multi-Channel Chorus did this already (its two phasers are the two sides). The Ensemble now does
+  too: what goes left and what goes right pass through it apart, with one modulation, and each side
+  takes its own; with everything at the centre the two are the same and only one runs. The Freeman's
+  strings (mono, as in the instrument), the Symphonic Strings, the Choir and the synthesizer go where
+  the rockers put the reeds of the keyboard that plays them. The pedal has no rocker and stays at the
+  centre. (Until then the Ensemble, the Symphonic Strings and the Choir ignored the rockers; the Freeman's strings
+  and the pedal went to the right with everything at Right but stayed on both sides with everything
+  at Left.) The routes of INTERNAL are the organ's and did not change: there the rockers choose between
+  the Main and the Leslie amplifier.
 - Amplifier input (DSO Dwg. 7A, Festival p. 319): the manuals enter the switching pre-amp through
   .01 µF + 470K + 22K, with 680K + .02 in its feedback: a bass shelf (-0.8 dB at 65 Hz, -2.4 dB at
   33 Hz; the pedals enter directly through their 470K). Brilliance Normal is 270K in series with the
@@ -235,7 +246,9 @@ It is the same sound, with one place to change and none to forget. Since Dec. 23
 - **Symphonic Strings.** One set of 13 group networks for both manuals, which leave by the same wire
   to the Ensemble. Each manual keeps its keyers and its side of the balance. LINE is the exception:
   there the lower manual leaves by its own output, so it goes through a second set, as the Choir's lower
-  half goes through a second filter board. Neither runs outside LINE.
+  half goes through a second filter board. The same goes for EXTERNAL while a rocker is off the centre,
+  so that each manual can have its own place. When the manuals join again, what the second set holds is
+  added to the first (they are linear and alike), so nothing is cut off.
 - **Freeman strings.** One chain (filters, spring, delay) for both manuals, as in the instrument,
   which has one keyboard. In LINE its output follows the manual that plays it.
 - **The way out** (`OutputChain` in `LowreyEngine.h`). Coupling, Brilliance, expression shoe and DC
@@ -252,8 +265,8 @@ What stays in copies, because the sum would not be the same:
   before them would make one manual or family distort the other;
 - the synthesizer's filters, one per voice: each follows its own envelope;
 - the Ensemble's three delay lines and the two phasers of the Multi-Channel Chorus: each moves
-  differently (in LINE the three keyboards share the Ensemble's modulation and delay times, and each
-  keeps its own samples);
+  differently (in LINE the three keyboards, and in EXTERNAL the two sides while something is panned,
+  share the Ensemble's modulation and delay times, and each keeps its own samples);
 - the organ, the tube amplifier and the Leslie (`dsp/`, `tube/`, `leslie/`) as code: they share
   nothing on purpose, not even the small filters, so that any of them can be used alone.
 
