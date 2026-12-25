@@ -72,17 +72,18 @@ if (EMSCRIPTEN)
     set (sso25_web_args CUSTOM_SHELL "${sso25_web_shell}")
 endif()
 
-# The panel lettering (Liberation, SIL Open Font License: Resources/fonts/OFL.txt)
+# The panel lettering: Liberation without the alphabets the panel never uses (Resources/fonts/subset.py; SIL Open
+# Font License: Resources/fonts/OFL.txt)
 yup_add_embedded_binary_resources (sso25_assets
     OUT_DIR assets
     HEADER BinaryData.h
     NAMESPACE BinaryData
-    RESOURCE_NAMES LiberationSansBold LiberationSansRegular LiberationMonoRegular LiberationSerifRegular
+    RESOURCE_NAMES SansBold SansRegular MonoRegular SerifRegular
     RESOURCES
-        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationSans-Bold.ttf
-        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationSans-Regular.ttf
-        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationMono-Regular.ttf
-        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/LiberationSerif-Regular.ttf)
+        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/SSO25Sans-Bold.ttf
+        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/SSO25Sans-Regular.ttf
+        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/SSO25Mono-Regular.ttf
+        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/SSO25Serif-Regular.ttf)
 
 yup_audio_plugin (
     TARGET_NAME ${target_name}

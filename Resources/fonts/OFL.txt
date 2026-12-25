@@ -1,3 +1,6 @@
+The SSO25 fonts here are modified versions of Liberation Sans, Mono and Serif 2.1.5: the same letters, with fewer
+alphabets (see subset.py). The notice of the originals:
+
 Liberation Sans (Regular and Bold), Liberation Mono (Regular) and Liberation Serif (Regular), used for the panel lettering, the display and the key slip.
 Digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine.
 Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.

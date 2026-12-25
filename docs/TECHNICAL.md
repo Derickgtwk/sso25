@@ -672,7 +672,7 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   light and two windows, the edges and the bevel around the panels also catch shine and the pores
   stay matte. The black metal panels have a satin finish: the window becomes a wide, even
   blue-grey sheen, dark at the left end and fainter on the right, showing the paint's fine texture;
-  and screws. Plastic tabs that tilt when on, lettering in Liberation Sans (OFL licence,
+  and screws. Plastic tabs that tilt when on, lettering in Liberation Sans, cut to the alphabets it uses (OFL licence,
   `Resources/fonts/OFL.txt`). The rocker tabs (Vibrato - Glide and Controls, with LESLIE on the
   left, like the console's STEREO row) are the same thin, glossy tablet as the tabs, only shorter
   and hinged in the middle: one end is always pressed in, narrower and in shadow, and the other sticks
