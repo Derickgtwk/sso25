@@ -54,7 +54,7 @@ click() { xdotool mousemove $((X + WIDTH * $1 / 1000)) $((Y + $2)) click 1; slee
 
 panel=0   # the height of the panel and the top bar, without the on-screen keyboard
 lit() {   # how much of the UPPER meter is lit (bright green pixels)
-    import -window root -crop $((WIDTH * 12 / 100))x$((panel * 5 / 100))+$((X + WIDTH * 55 / 100))+$((Y + panel * 37 / 100)) +repage "$home/m.png"
+    import -window root -crop $((WIDTH * 12 / 100))x$((panel * 5 / 100))+$((X + WIDTH * 55 / 1000))+$((Y + panel * 37 / 100)) +repage "$home/m.png"
     convert "$home/m.png" -channel G -separate +channel -threshold 70% -format '%[fx:int(mean*w*h+0.5)]' info:
 }
 plays() {   # plays <yes|no> <when>: A held lights the meter, and it goes dark after
@@ -66,10 +66,10 @@ plays() {   # plays <yes|no> <when>: A held lights the meter, and it goes dark a
     for _ in $(seq 40); do n=$(lit); (( n <= 60 )) && return; sleep 0.1; done
     bad "still sounding after the key was let go ($2)"
 }
-changes() {   # changes <key> <what>: the key changes the picture of the preset's name
-    import -window root -crop $((WIDTH * 20 / 100))x$((panel * 8 / 100))+$((X + WIDTH * 70 / 100))+$((Y + panel * 36 / 100)) +repage "$home/before.png"
+changes() {   # changes <key> <what>: the key changes the picture of the preset's name and Swell tabs on the display
+    import -window root -crop $((WIDTH * 25 / 100))x$((panel * 16 / 100))+$((X + WIDTH * 20 / 100))+$((Y + panel * 36 / 100)) +repage "$home/before.png"
     xdotool key "$1"; sleep 1.5
-    import -window root -crop $((WIDTH * 20 / 100))x$((panel * 8 / 100))+$((X + WIDTH * 70 / 100))+$((Y + panel * 36 / 100)) +repage "$home/after.png"
+    import -window root -crop $((WIDTH * 25 / 100))x$((panel * 16 / 100))+$((X + WIDTH * 20 / 100))+$((Y + panel * 36 / 100)) +repage "$home/after.png"
     local d; d=$(compare -metric AE -fuzz 20% "$home/before.png" "$home/after.png" null: 2>&1)
     if (( ${d%%[. ]*} > 100 )); then ok "$2"; else bad "$2: nothing changed"; fi
 }
@@ -92,7 +92,7 @@ click 890 14; sleep 0.5; size
 changes Right "the right arrow: the next preset"
 before=$WIDTH; xdotool key ctrl+minus; sleep 1; size; small=$WIDTH
 if (( small < before )); then ok "Ctrl and -: $before to $small"; else bad "Ctrl and -: still $small wide"; fi
-xdotool key ctrl+equal; sleep 1; size
+xdotool key ctrl+equal; sleep 1; size; panel=$HEIGHT   # on a small screen not the size it had
 if (( WIDTH > small )); then ok "Ctrl and +: $small to $WIDTH"; else bad "Ctrl and +: still $WIDTH wide"; fi
 sound_off; sleep 5; sound_on; sleep 5
 plays yes "after the sound server was stopped for a while and started again"

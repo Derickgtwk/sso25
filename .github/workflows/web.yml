@@ -65,6 +65,14 @@ jobs:
           [ "$ok" = 1 ]
           ls -la site
 
+      # An emulated phone on the page: the keyboard split comes on only when it is asked for
+      - name: Test the split on a phone
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null && npm install --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+          NODE_PATH="$PWD/node_modules" timeout 300 node "$GITHUB_WORKSPACE/tests/web_split.js" "$GITHUB_WORKSPACE/site"
+
       - name: Upload the page
         uses: actions/upload-pages-artifact@v3
         with:

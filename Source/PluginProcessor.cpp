@@ -1568,6 +1568,13 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
                 current.values[id] = (float) pr->getDoubleAttribute (id);
     }
     else setCurrent ("Init", -1, {}, false);
+#if YUP_EMSCRIPTEN
+    // The browser keeps the organ from one visit to the next. The split is for one MIDI keyboard, so each
+    // visit starts without it: left on once, it divided the keyboard on every visit after (owner, 2026-12-25).
+    setPlain (kParamMidiLayout, 0.0f);
+    current.values.erase (kParamMidiLayout);
+    current.values.erase (kParamSplitNote);
+#endif
     // the host shows (and in CLAP keeps its own copy of) every value: it must read them all again
     updateHostDisplay (ChangeDetails().withParameterValuesChanged (true));
     return yup::Result::ok();

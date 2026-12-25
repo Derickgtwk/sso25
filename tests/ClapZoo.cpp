@@ -844,7 +844,7 @@ static bool hostGuiQuickTap()
         auto pump = [&] (double msTotal) { pumpClickToFocus (in, HostWin {}, msTotal); };
         pump (800);
         const auto [rx, ry] = screenPos (win.w);
-        const int x = rx + (int) std::lround (w * 0.271), y = ry + (int) std::lround (h * 0.424);   // Swell, Flute 8'
+        const int x = rx + (int) std::lround (w * 0.240), y = ry + (int) std::lround (h * 0.23);   // Swell, Flute 8'
         mouseTo (x, y, false); pump (200);
         for (int held : { 100, 0, 0, 0, 0, 10, 10 })
         {
@@ -898,7 +898,7 @@ static bool hostGuiSymph()
         };
         const auto [rx, ry] = screenPos (win.w);
         const double down = 0.0888 * h / w;   // the plate makes the window taller, or on a small screen the panel narrower
-        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.4296), y = ry + (int) std::lround (nw * down);
+        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.4508), y = ry + (int) std::lround (nw * down);
                             mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (500); return open(); };
         pump (800);
         std::vector<int> with, without;
@@ -950,7 +950,7 @@ static bool hostGuiMenu()
                 pumpUi ({ &in }, 800);
                 const auto [rx, ry] = screenPos (win.w);
                 // Swell, Flute 8': clicks on it say how many controls they moved
-                const int x = rx + (int) std::lround (w * 0.271), y = ry + (int) std::lround (h * 0.424);
+                const int x = rx + (int) std::lround (w * 0.240), y = ry + (int) std::lround (h * 0.23);
                 auto click = [&, rx = rx, ry = ry] (int cx, int cy, int button) {
                     const auto before = paramValues (in);
                     mouseTo (cx, cy, false); pumpUi ({ &in }, 150);

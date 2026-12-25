@@ -125,11 +125,13 @@ public:
     bool round = false;   // a small round preset button, as on 70s/80s home organs
     bool stud = false;    // a chrome toe stud (the glide switch)
     bool large = false;   // GLIDE and HARP: larger lettering
-    bool lamp = false;    // a square lit push button (Brass Symphonizer), in lampColor
+    bool lamp = false;    // a lit key with its name on it (the Symphonizer plate), in lampColor
     yup::Color lampColor;
     bool additive = false; // the last press came with Shift (or Cmd): add to the lit ones
     std::function<bool()> isLatched;   // a latching button (SYNC): drawn pushed in and lit while true
     bool lastLatched = false;          // as painted last
+    bool isHeld() const { return down; }
+    void setText (const yup::String& t) { if (t != text) { text = t; repaint(); } }
     bool isStale() const override { return isLatched && isLatched() != lastLatched; }
 
     void paint (yup::Graphics&) override;
@@ -145,25 +147,6 @@ private:
     yup::String text;
     Style style;
     bool menuClick = false, down = false, hover = false;
-};
-
-// A small two-way slide switch printed on the Symphonizer plate's title line (owner, 2026-12-22): the
-// Symphonizer model, GAK25H (the GAK25H Brass and the Freeman strings), H25-4 or D575 (three positions)
-class ModelSwitch : public Control
-{
-public:
-    std::function<int()> get;
-    std::function<void (int)> set;
-    int lastDrawn = -1;
-    bool isStale() const override { return get && get() != lastDrawn; }
-    const char* names[3] { "GAK25H", "H25-4", "D575" };   // left to right
-    int count = 2;                                         // positions: 2 or 3
-    float nameX[4] {};                                     // where the three names were printed
-    bool vertical = false;                                 // a toggle switch, the names stacked at its right
-    float scale = 1.0f;                                    // its size, when vertical
-
-    void paint (yup::Graphics&) override;
-    void mouseDown (const yup::MouseEvent& e) override;
 };
 
 // A fader cut into the wood: dark groove, brass fill, ivory cap. Double-click: default.
@@ -275,8 +258,11 @@ private:
         explicit Display (LowreyAudioProcessorEditor& e) : owner (e) {}
         void paint (yup::Graphics& g) override { owner.paintDisplay (g); }
         void mouseDown (const yup::MouseEvent& e) override;
+        void mouseUp (const yup::MouseEvent&) override;
         bool mouseWheel (const yup::MouseEvent& e, const yup::MouseWheelData& wheel) override;
         LowreyAudioProcessorEditor& owner;
+        bool touchPending = false;   // a finger landed and has not acted yet (see TabButton::touchGestures)
+        int touchGesturesAtPress = 0;
     };
 
     // A LED VU meter of one manual (0 Swell / upper, 1 Great / lower), lit like a 1980s display.
@@ -390,8 +376,7 @@ private:
     void wire (Control& c, const char* helpId, ParamOf id = {});             // help, menu, the list of controls
     void wireFader (Fader& f, const char* helpId, ParamOf id);
     void wireToggle (Piston& b, const char* helpId, ParamOf id, std::function<void()> also = {});   // press: on, press: off
-    void wireSwitch (ModelSwitch& w, const char* id, std::initializer_list<const char*> names, std::function<void()> also = {});
-    void paintLampLight (yup::Graphics& g, const Painter& layer, Piston* lamps, int count);
+    void wireChoice (Piston& b, const char* helpId, const char* id, int value, yup::Color colour, const char* name);
     void layout();
     float groupWidth (const Group& g) const;
     float groupAdvance (const Group& g) const;
@@ -465,35 +450,33 @@ private:
     // the Wow Wow's own faders, after its rockers (back on 2026-12-24)
     Fader wowAttackFader, wowDecayFader, wowVolumeFader;
     Painter tabShadows, plateNames;
-    // the String Symphonizer, the plate's left window (after the Lowrey "Brass and String
-    // Symphonizer"), with the Freeman's own controls (2026-12-22): Cancel (the organ on the strings'
-    // manual), Low, High, Ensemble, Touch Vibrato, Cancel Preset; the keyboard switch on the title line
+    // the String Symphonizer (after the Lowrey "Brass and String Symphonizer"), with the Freeman's own controls
+    // (2026-12-22): Cancel (the organ on the strings' manual), Low, High, Ensemble, Touch Vibrato, Cancel Preset
     Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
                          { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader, strReverbFader;
-    ModelSwitch keyboardSwitch;   // the strings play the LOWER or the UPPER manual
-    yup::Rectangle<float> stringBand;
-    Painter strGlow;
-    // the D575 Choir, the plate's right window (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the
-    // vowel of the moment
+    Piston strModelKeys[2] { { "", Piston::Black }, { "", Piston::Black } };    // the Freeman or the Symphonic Strings
+    Piston strManualKeys[2] { { "", Piston::Black }, { "", Piston::Black } };   // the strings play the LOWER or the UPPER manual
+    // the D575 Choir (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the vowel of the moment
     Piston choirLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Fader choirVolumeFader;
-    Painter choirGlow, choirVowels;
-    yup::Rectangle<float> choirBand;
+    Painter choirVowels;
     int choirVowelShown = -1;
-    // the Symphonizer synthesizer (owner, 2026-12-22), two rows: its faders and four small switches
+    // the Symphonizer synthesizer (owner, 2026-12-22): its faders and its lit keys
     Fader synthFaders[lowrey::kNumSynthFaders];
     Fader synthMixFaders[lowrey::kNumSynthMixFaders];   // the mixer of its filter and the brass networks (2026-12-24)
-    ModelSwitch synthFilterSw, synthModeSw, synthManualSw, synthCancelSw;
-    // its lit buttons (owner, 2026-12-22): the wave (Square, Saw, Pulse) and the Ensemble send
-    Piston synthWaveLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
-    Piston synthEnsLamp { "", Piston::Black };
-    yup::Rectangle<float> synthBand;
-    static constexpr int kNumSynthModules = 8;
-    yup::Rectangle<float> synthModule[kNumSynthModules];   // three above, five below
-    float synthNameY = 0.0f;                               // the upper row's line of names
+    Piston synthWaveKeys[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Piston synthTypeKeys[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Piston synthManualKeys[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Piston synthEnsKey { "", Piston::Black }, synthSoloKey { "", Piston::Black }, synthCancelKey { "", Piston::Black };
+    static constexpr int kNumSynthModules = 11;
+    yup::Rectangle<float> synthModule[kNumSynthModules];   // four above, seven below
+    std::vector<Piston*> plateKeys;                        // its lit keys, and the light they throw round them
+    Painter keyGlow;
+    yup::uint32 shownGlow = 0;
+    void paintKeyGlow (yup::Graphics&);
+    std::vector<yup::Component*> plateControls();         // everything that comes and goes with the plate
     int stringFace = -1;                        // the strings' face laid out: 0 Freeman, 1 Symphonic Strings
-    ModelSwitch stringsSwitch;                  // the strings' own model (owner, 2026-12-22)
     bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman
     bool symphShown() const;
     void hidePlate();
@@ -515,6 +498,7 @@ private:
     void paintBrassPlate (yup::Graphics&);   // the display row under a point of the display (0 = title bar)
 
     void splitPageClick (yup::Point<float> at);
+    void showSplitMenu();
     void splitPageStep (int row, int delta);
     yup::StringArray lastLcd;
     yup::String lastLcdMessage;   // the message the text above was made with

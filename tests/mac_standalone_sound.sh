@@ -13,7 +13,8 @@ shot() { n=$((n + 1)); screencapture -x "$out/$(printf %02d $n)-$1.png"; }
 place() { read -r id X Y W H <<< "$("$windows" $p | sort -k4 -n -r | head -1)"; }
 open_app() { open -n "$app"; sleep 9; p=$(pgrep -n -x SSO-25); place; echo "app $p window $W x $H at $X,$Y"; }
 quit_app() { osascript -e 'tell application "SSO-25" to quit' > /dev/null 2>&1; for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 $p 2>/dev/null || return; sleep 1; done; say "FAIL did not quit"; kill -9 $p; }
-lit() { "$input" green $((X + W * 54 / 100)) $((Y + H * 35 / 100)) $((W * 12 / 100)) $((H * 11 / 100)) "$out/part.png"; }
+# the green lights of the UPPER meter, left of the preset display, measured from the panel's foot
+lit() { "$input" green $((X + W * 55 / 1000)) $((Y + H - W * 348 / 1000)) $((W * 12 / 100)) $((W * 28 / 1000)) "$out/part.png"; }
 plays() {   # plays <yes|no> <when>
     local before now got=no; before=$(lit); "$input" key 0 down
     for _ in 1 2 3 4 5 6 7 8; do now=$(lit); (( now > before + 60 )) && { got=yes; break; }; sleep 0.2; done
