@@ -3501,30 +3501,62 @@ void LowreyAudioProcessorEditor::applyPlateFace()
     for (auto* f : { &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader }) f->repaint();
 }
 
-// The Symphonizer plate's modules: wells in the panel metal, each under a strip for its name. The strings' and the
-// Choir's have a strip of warm brass, so that the three instruments are told apart at a glance.
+// The Symphonizer's face, after the two organs (owner, 2026-12-25): the GAK25H's black sheet framed in brushed
+// aluminium, a rail of it between the two rows and another between the synthesizer and the strings, and inside the
+// Lincolnwood's black sprayed metal. The groups are parted by what is printed (paintPlateNames).
 void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
 {
-    for (int i = 0; i < kNumSynthModules; ++i)
+    const auto& first = synthModule[0];
+    const auto& last = synthModule[kNumSynthModules - 1];
+    const R plate = skin::edges (first.getX() - 1.5f, first.getY(), last.getRight() + 1.5f, last.getBottom() + 1.5f);
+    constexpr float frame = 2.6f;
+
+    // the sheet: the panel's own sprayed grain, blacker, the room's light falling on it from the upper left
+    g.setFillColor (yup::Color (0xff050505));
+    g.fillRoundedRect (plate.enlarged (0.8f), 2.4f);
+    if (texturesShown && metalImage.isValid())
     {
-        const auto& m = synthModule[i];
-        // the lower edge catching the light, the upper one in shade
-        g.setFillColor (yup::Colors::white.withAlpha (0.13f));
-        g.fillRoundedRect (skin::moved (m, 0.0f, 0.9f), 3.5f);
-        g.setFillColor (yup::Color (0xff050505));
-        g.fillRoundedRect (m, 3.5f);
-        const auto in = m.reduced (0.9f);
-        g.setFillColorGradient (skin::vgrad (yup::Color (0xff17181a), in.getY(), yup::Color (0xff232528), in.getBottom()));
-        g.fillRoundedRect (in, 2.8f);
-        const auto head = in.withHeight (dims::kSynthHeadH - 0.9f);
-        const bool warm = isStringModule (i) || isChoirModule (i);
-        g.setFillColorGradient (warm ? skin::vgrad (yup::Color (0xff7a6236), head.getY(), yup::Color (0xff54421f), head.getBottom())
-                                     : skin::vgrad (yup::Color (0xff4a4d52), head.getY(), yup::Color (0xff34373b), head.getBottom()));
-        g.fillRoundedRect (head, 2.8f);
-        g.fillRect (head.withTrimmedTop (4.0f));
-        g.setFillColor (yup::Colors::black.withAlpha (0.7f));
-        g.fillRect (R (head.getX(), head.getBottom(), head.getWidth(), 0.9f));
+        auto saved = g.saveState();
+        yup::Path clip;
+        clip.addRectangle (plate);
+        g.setClipPath (clip);
+        g.drawImage (metalImage, R (0.0f, 0.0f, (float) baseW, (float) std::max (texH, baseH)));
+        g.setFillColor (yup::Color (0xff08080a).withAlpha (0.62f));
+        g.fillRect (plate);
     }
+    else
+    {
+        g.setFillColor (yup::Color (0xff121214));
+        g.fillRect (plate);
+    }
+    g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.055f), plate.getX() + plate.getWidth() * 0.22f, plate.getY(),
+                                                yup::Colors::white.withAlpha (0.0f), plate.getX() + plate.getWidth() * 0.62f, plate.getY(), yup::ColorGradient::Radial));
+    g.fillRect (plate);
+
+    // a bar of brushed aluminium, warm as in the photos: its sheen runs along it, one long edge lit, the other dark
+    auto bar = [&g, &plate] (R r)
+    {
+        const bool across = r.getWidth() > r.getHeight();
+        g.setFillColor (yup::Colors::black.withAlpha (0.55f));
+        g.fillRect (skin::moved (r, 0.0f, 0.9f).enlarged (across ? 0.0f : 0.6f, 0.0f));
+        const float x0 = across ? plate.getX() : r.getX(), y0 = across ? r.getY() : plate.getY();
+        auto stop = [&] (yup::uint32 colour, float t) { return yup::ColorGradient::ColorStop (yup::Color (colour), across ? x0 + plate.getWidth() * t : x0, across ? y0 : y0 + plate.getHeight() * t, t); };
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, { stop (0xff9a958a, 0.0f), stop (0xffd6d1c4, 0.18f), stop (0xffaaa598, 0.42f),
+                                                                                  stop (0xffc9c4b7, 0.66f), stop (0xff8f8a7f, 1.0f) }));
+        g.fillRect (r);
+        g.setFillColor (yup::Colors::white.withAlpha (0.45f));
+        g.fillRect (across ? r.withHeight (0.6f) : r.withWidth (0.6f));
+        g.setFillColor (yup::Colors::black.withAlpha (0.35f));
+        g.fillRect (across ? r.withTrimmedTop (r.getHeight() - 0.6f) : r.withTrimmedLeft (r.getWidth() - 0.6f));
+    };
+    const float midY = 0.5f * (first.getBottom() + last.getY());
+    const float midX = 0.5f * (synthModule[2].getRight() + synthModule[3].getX());
+    bar (skin::edges (midX - 1.3f, plate.getY(), midX + 1.3f, plate.getBottom()));
+    bar (skin::edges (plate.getX(), midY - 1.5f, plate.getRight(), midY + 1.5f));
+    bar (skin::edges (plate.getX(), plate.getY(), plate.getX() + frame, plate.getBottom()));
+    bar (skin::edges (plate.getRight() - frame, plate.getY(), plate.getRight(), plate.getBottom()));
+    bar (skin::edges (plate.getX(), plate.getY(), plate.getRight(), plate.getY() + frame));
+    bar (skin::edges (plate.getX(), plate.getBottom() - frame, plate.getRight(), plate.getBottom()));
 }
 
 // The plate's lettering, in a layer of its own over the console's cached painting: that one is made once at the
@@ -3535,9 +3567,23 @@ void LowreyAudioProcessorEditor::paintPlateNames (yup::Graphics& g)
     skin::transformInside (g, yup::AffineTransform::translation (-plateNames.getX(), -plateNames.getY()));
     static const char* names[kNumSynthModules] = { "OSCILLATOR", "FILTER", "BRASS MIXER", "STRINGS", "FILTER ENVELOPE", "VOLUME ENVELOPE", "TREMOLO / REPEAT", "VIBRATO", "OUTPUT",
                                                    "STRINGS - TONE", "CHOIR" };
-    g.setFillColor (sc::silk);
     for (int i = 0; i < kNumSynthModules; ++i)
-        skin::text (g, names[i], skin::sans (8.8f), synthModule[i].withHeight (dims::kSynthHeadH), yup::Justification::center, 0.2f, 1.0f);
+    {
+        // the name between two rules, as the Lincolnwood prints STEREO, their ends turned down over the group they
+        // hold, as on the GAK25H's KEYBOARD and TRUMPET; the strings' and the Choir's in brass
+        const auto head = synthModule[i].withHeight (dims::kSynthHeadH).withTrimmedTop (2.4f);
+        const auto font = skin::sans (8.8f);
+        const auto ink = isStringModule (i) || isChoirModule (i) ? yup::Color (0xffe2bd74) : sc::silk;
+        const float half = skin::textWidth (names[i], font, 0.2f) * 0.5f + 6.0f;
+        const float x0 = head.getX() + 6.0f, x1 = head.getRight() - 6.0f, y = head.getCenterY(), drop = 4.0f;
+        g.setFillColor (ink.withAlpha (0.62f));
+        g.fillRect ({ x0, y, head.getCenterX() - half - x0, 0.8f });
+        g.fillRect ({ head.getCenterX() + half, y, x1 - head.getCenterX() - half, 0.8f });
+        g.fillRect ({ x0, y, 0.8f, drop });
+        g.fillRect ({ x1 - 0.8f, y, 0.8f, drop });
+        g.setFillColor (ink);
+        skin::text (g, names[i], font, head, yup::Justification::center, 0.2f, 1.0f);
+    }
 }
 
 yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
