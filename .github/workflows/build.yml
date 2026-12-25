@@ -176,7 +176,7 @@ jobs:
             | sed "s/@VERSION@/$ver/" > "$dest/README.txt"
           if [[ "${{ matrix.name }}" == windows ]]; then sed -i 's/$/\r/' "$dest/README.txt"; fi
           mkdir -p "$dest/Source-code"
-          git archive --format=zip --prefix="SSO-25-$ver-source/" -o "$dest/Source-code/SSO-25-$ver-source.zip" HEAD
+          git archive --format=zip --prefix="SSO-25-$ver-source/" -o "$dest/Source-code/SSO-25-$ver-source.zip" HEAD -- . ':(exclude)docs/sso-25-panel-*.png'   # (the README's big picture)
           if [[ "${{ matrix.name }}" == macos ]]; then
             # ad-hoc signature for each bundle (Apple silicon will not load unsigned code)
             codesign --force --deep -s - "$dest/VST3/SSO-25.vst3" "$dest/CLAP/SSO-25.clap" \

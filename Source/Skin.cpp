@@ -17,10 +17,10 @@ yup::Font loadFont (const uint8_t* data, std::size_t size)
 
 struct Typefaces
 {
-    yup::Font bold    = loadFont (BinaryData::LiberationSansBold_data, BinaryData::LiberationSansBold_size);
-    yup::Font regular = loadFont (BinaryData::LiberationSansRegular_data, BinaryData::LiberationSansRegular_size);
-    yup::Font mono    = loadFont (BinaryData::LiberationMonoRegular_data, BinaryData::LiberationMonoRegular_size);
-    yup::Font serif   = loadFont (BinaryData::LiberationSerifRegular_data, BinaryData::LiberationSerifRegular_size);
+    yup::Font bold    = loadFont (BinaryData::SansBold_data, BinaryData::SansBold_size);
+    yup::Font regular = loadFont (BinaryData::SansRegular_data, BinaryData::SansRegular_size);
+    yup::Font mono    = loadFont (BinaryData::MonoRegular_data, BinaryData::MonoRegular_size);
+    yup::Font serif   = loadFont (BinaryData::SerifRegular_data, BinaryData::SerifRegular_size);
 };
 
 Typefaces& typefaces()

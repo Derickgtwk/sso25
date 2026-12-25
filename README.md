@@ -302,7 +302,7 @@ By derickgtwk. The code in this repository is in the public domain ([Unlicense](
 
 The built plugins also include [YUP](https://github.com/kunitoki/yup) (ISC license), with the
 [Rive](https://rive.app) renderer (MIT) and SDL (zlib), Steinberg's VST3 SDK, the CLAP SDK
-(MIT) and the Liberation fonts (OFL license).
+(MIT) and the letters of the Liberation fonts (OFL license), in `Resources/fonts`.
 
 The Windows Standalone app (SSO-25.exe) is built with Steinberg's ASIO SDK under its GPLv3 license,
 so that program is distributed under the [GNU GPL version 3](packaging/licenses/GPL-3.0.txt); the
