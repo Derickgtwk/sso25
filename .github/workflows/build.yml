@@ -216,7 +216,7 @@ jobs:
         if: matrix.name == 'macos'
         shell: bash
         run: |
-          grep -E "is only available on macOS|unguarded-availability" build.log | sort -u | head -60 | tee availability.txt
+          grep -E "is only available on macOS|unguarded-availability" build.log | sort -u | head -60 | tee availability.txt || true   # (nothing found is what we want)
           [[ ! -s availability.txt ]]
 
       # No runner has a macOS older than 15, so this draws the panel as on macOS 10.14 and 10.15 (shaders
