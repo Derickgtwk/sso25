@@ -1595,44 +1595,25 @@ static void paintToggle (yup::Graphics& g, yup::Point<float> c, int thrown, floa
 static constexpr float miniTop (float caps) { return 6.5f * caps; }
 static constexpr float miniFoot (float caps, float text) { return 7.0f * caps + 11.0f * text; }
 
-// The part that slides, seen straight on: a round cap in the tabs' ivory with a turned aluminium disc let into its
-// top, as on the organs of the seventies (owner, 2026-12-24: the round cap alone, nothing leaning or behind it).
+// The part that slides: a plain round cap in the tabs' ivory, seen straight on, in the middle of the slot (owner,
+// 2026-12-24: nothing leaning, behind it or let into it).
 static void paintSliderCap (yup::Graphics& g, float cx, float y, float k, yup::Color colour)
 {
     using skin::mix, skin::darker;
-    const float pi = yup::MathConstants<float>::pi, r = 5.9f * k;
     auto circle = [cx, y] (float radius) { return R (cx - radius, y - radius, 2.0f * radius, 2.0f * radius); };
-    // the moulded cap: its outer edge falls away from the light, the dished top catches it at the bottom
+    const float r = 5.3f * k, tip = r * 0.84f;
     yup::Path rim;
     rim.addEllipse (circle (r));
-    skin::softShadow (g, rim, 0.0f, 1.5f * k, 1.9f * k, 0.9f);
-    g.setFillColorGradient (skin::vgrad (mix (colour, yup::Colors::white, 0.7f), y - r, darker (colour, 0.42f), y + r));
+    skin::softShadow (g, rim, 0.0f, 1.3f * k, 1.7f * k, 0.85f);
+    g.setFillColorGradient (skin::vgrad (darker (colour, 0.10f), y - r, darker (colour, 0.48f), y + r));
     g.fillPath (rim);
-    g.setFillColorGradient (skin::vgrad (darker (colour, 0.12f), y - r * 0.86f, mix (colour, yup::Colors::white, 0.35f), y + r * 0.86f));
-    g.fillEllipse (circle (r * 0.86f));
-    // the disc, in its recess: turned metal shines as a bow tie, bright one way across and dark the other
-    g.setFillColor (yup::Color (0xff1f1d1b));
-    g.fillEllipse (circle (r * 0.66f));
-    const float disc = r * 0.60f;
-    auto at = [cx, y, disc] (float a) { return yup::Point<float> (cx + std::sin (a) * disc, y - std::cos (a) * disc); };
-    constexpr int n = 32;
-    for (int i = 0; i < n; ++i)
-    {
-        const float a0 = 2.0f * pi * (float) i / n, a1 = 2.0f * pi * (float) (i + 1) / n;
-        const float shine = 0.5f + 0.5f * std::cos (2.0f * ((a0 + a1) * 0.5f + 0.25f * pi));
-        const float v = 0.46f + 0.54f * std::pow (shine, 1.8f);
-        yup::Path wedge;
-        wedge.moveTo (cx, y);
-        wedge.lineTo (at (a0 - 0.02f));
-        wedge.lineTo (at (a1 + 0.02f));
-        wedge.close();
-        g.setFillColor (yup::Color::fromRGB ((yup::uint8) (v * 246.0f), (yup::uint8) (v * 244.0f), (yup::uint8) (v * 238.0f)));
-        g.fillPath (wedge);
-    }
-    g.setStrokeColor (yup::Colors::white.withAlpha (0.5f));
-    g.setStrokeWidth (0.35f * k);
-    g.strokeEllipse (circle (r * 0.56f));
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.7f));
+    // the round end, lit from above
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Radial, {
+        yup::ColorGradient::ColorStop (mix (colour, yup::Colors::white, 0.85f), cx, y - tip * 0.30f, 0.0f),
+        yup::ColorGradient::ColorStop (mix (colour, yup::Colors::white, 0.2f), cx, y + tip * 0.35f, 0.5f),
+        yup::ColorGradient::ColorStop (darker (colour, 0.22f), cx, y + tip * 1.05f, 1.0f) }));
+    g.fillEllipse (circle (tip));
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.65f));
     g.setStrokeWidth (0.6f);
     g.strokeEllipse (circle (r));
 }
