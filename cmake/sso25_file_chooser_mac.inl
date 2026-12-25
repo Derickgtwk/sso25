@@ -27,3 +27,26 @@ static void sso25_bringToFront (NSSavePanel* panel)
 {
     [panel makeKeyAndOrderFront:nil];
 }
+
+// only files of these types; macOS 10 knows them by their extension
+static void sso25_allowOnly (NSSavePanel* panel, const String& filters)
+{
+    if (@available (macOS 11.0, *))
+    {
+        NSArray<UTType*>* types = createAllowedContentTypes (filters);
+        if (types == nil)
+            return;
+        [panel setAllowedContentTypes:types];
+    }
+    else
+    {
+        NSMutableArray<NSString*>* extensions = [NSMutableArray array];
+        for (const auto& extension : parseFileExtensions (filters))
+            if (extension != "*")
+                [extensions addObject:[NSString stringWithUTF8String:extension.toUTF8()]];
+        if (extensions.count == 0)
+            return;
+        [panel setAllowedFileTypes:extensions];
+    }
+    [panel setAllowsOtherFileTypes:NO];
+}

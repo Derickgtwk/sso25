@@ -25,6 +25,27 @@ void FileChooser::showPlatformDialog(]=]
 
 //==============================================================================
 void FileChooser::showPlatformDialog("
+"static NSArray<UTType*>* createAllowedContentTypes("
+"API_AVAILABLE (macos (11.0)) static NSArray<UTType*>* createAllowedContentTypes("
+[=[        NSArray<UTType*>* allowedTypes = createAllowedContentTypes(filters);
+        if (allowedTypes != nil)
+        {
+            [panel setAllowedContentTypes:allowedTypes];
+            [panel setAllowsOtherFileTypes:NO];
+        }
+]=]
+[=[        sso25_allowOnly (panel, filters);
+]=]
+[=[        NSArray<UTType*>* allowedTypes = createAllowedContentTypes(filters);
+        if (allowedTypes != nil && canChooseFiles)
+        {
+            [panel setAllowedContentTypes:allowedTypes];
+            [panel setAllowsOtherFileTypes:NO];
+        }
+]=]
+[=[        if (canChooseFiles)
+            sso25_allowOnly (panel, filters);
+]=]
 [=[        if (startingFile.exists())
         {
             if (startingFile.isDirectory())

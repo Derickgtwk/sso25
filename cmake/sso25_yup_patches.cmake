@@ -40,7 +40,7 @@ endfunction()
 if (WIN32)
     sso25_patch ("${sso25_yup_src}/thirdparty/rive/source/renderer/d3d/pipeline_manager.cpp" "SSO25_SHADER_CACHE"
         "#include <sstream>"
-        "#include <sstream>\n#include <chrono>\n#include <cstdlib>\n#include <cstring>\n#include <filesystem>\n#include <fstream>\n#include <functional>\n#include <mutex>\n#include <unordered_map> // SSO25_SHADER_CACHE"
+        "#include <sstream>\n#include <atomic>\n#include <chrono>\n#include <cstdlib>\n#include <cstring>\n#include <filesystem>\n#include <fstream>\n#include <functional>\n#include <mutex>\n#include <unordered_map>\n#include <vector> // SSO25_SHADER_CACHE"
         "ComPtr<ID3DBlob> compile_shader_to_blob("
         "ComPtr<ID3DBlob> compile_shader_to_blob_uncached("
         "reinterpret_cast<char*>(errors->GetBufferPointer()));\n    abort();"
@@ -95,6 +95,9 @@ include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_sound.cmake)  # Standalone: 
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_midi.cmake)  # Standalone: MIDI button on the top bar, every controller at first, choice kept
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_linux_graphics.cmake)  # old/missing OpenGL, broken drivers, no display: say so, don't crash
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_mac_render_diag.cmake)  # Mac: panel drawing diagnostics (off unless asked for)
+if (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    include (${CMAKE_CURRENT_LIST_DIR}/sso25_old_macs.cmake)  # Intel Macs with macOS 10.14 and 10.15
+endif()
 if (WIN32)
     include (${CMAKE_CURRENT_LIST_DIR}/sso25_windows_graphics.cmake)  # Direct3D device fallback + log (Ableton, Windows 10)
 endif()

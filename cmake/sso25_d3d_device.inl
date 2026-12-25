@@ -15,10 +15,12 @@
 // draws the plugin window that way, as on a card without 11.1), SSO25_D3D=warp7 also makes the swap
 // chain as on a Windows 7 without its updates (cmake/sso25_d3d_swapchain.inl).
 //
-// Before all that, the shader compiler, D3DCOMPILER_47.dll. Windows 8.1 and later have it; Windows 7
-// gets it with the update KB4019990. It is loaded late (/DELAYLOAD, CMakeLists.txt), so without it the
-// plugin still loads and plays, and the window says what is missing instead of the DAW not finding
-// the plugin. SSO25_D3D=nocompiler acts as if it were missing, for the tests.
+// The shader compiler, D3DCOMPILER_47.dll, is a separate matter. Windows 8.1 and later have it; Windows 7
+// gets it with the update KB4019990. Without it rive draws only with its complete shaders and as on a
+// plain Direct3D 11.0 card, and those shaders are in the plugin, compiled when it was built
+// (cmake/sso25_shader_pack.cpp). SSO25_D3D=nocompiler acts as on such a Windows 7, for the tests.
+
+extern "C" const unsigned char* sso25_shader_pack; // cmake/rive_d3d_shader_cache.inl
 
 static const char* sso25_feature_level_name(D3D_FEATURE_LEVEL level)
 {
@@ -33,14 +35,19 @@ static const char* sso25_feature_level_name(D3D_FEATURE_LEVEL level)
 std::unique_ptr<GpuDevice> yup_constructDirect3DGpuDevice (GpuDevice::Options fiddleOptions)
 {
   const auto test = sso25_d3d_test::get();
-  static const HMODULE compiler = LoadLibraryW(L"D3DCOMPILER_47.dll"); // stays loaded, the late loading finds it
-  if (compiler == nullptr || test.noCompiler)
+  const bool packedShaders = ! sso25_has_shader_compiler();
+  if (packedShaders && sso25_shader_pack == nullptr)
   {
-    sso25_diag_log("D3D: no D3DCOMPILER_47.dll (on Windows 7 it comes with the update KB4019990): the plugin window stays empty");
+    sso25_diag_log("D3D: no D3DCOMPILER_47.dll and no shaders in the plugin: the plugin window stays empty");
     return nullptr;
   }
 
   rive::gpu::D3DContextOptions contextOptions;
+  if (packedShaders)
+  {
+    contextOptions.shaderCompilationMode = rive::gpu::ShaderCompilationMode::onlyUbershaders;
+    contextOptions.sso25PlainDirect3D11 = true;
+  }
   if (fiddleOptions.disableRasterOrdering)
   {
     contextOptions.disableRasterizerOrderedViews = true;
@@ -111,6 +118,8 @@ std::unique_ptr<GpuDevice> yup_constructDirect3DGpuDevice (GpuDevice::Options fi
                 && options2.ROVsSupported;
   sso25_diag_log("D3D: device ready on %s, Direct3D %s, raster ordered views %s", how,
                  sso25_feature_level_name(got), rov ? "yes" : "no");
+  if (packedShaders)
+    sso25_diag_log("D3D: no D3DCOMPILER_47.dll (on Windows 7 it comes with the update KB4019990), using the shaders in the plugin");
 
   return std::make_unique<GpuDeviceD3D> (std::move (gpu), std::move (gpuContext), contextOptions, fiddleOptions);
 }

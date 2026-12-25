@@ -48,7 +48,7 @@ inline std::wstring sso25_local_folder()
 
 // SSO25_D3D, for the tests: draws as on a computer that lacks something. "warp": no graphics card;
 // "warp11_0": also only Direct3D 11.0; "warp7": also the older swap chain, as Windows 7 without its
-// updates; "nocompiler": no shader compiler.
+// updates; "nocompiler": that, and without the shader compiler either.
 struct sso25_d3d_test
 {
   bool warp = false, only11_0 = false, windows7 = false, noCompiler = false;
@@ -59,13 +59,22 @@ struct sso25_d3d_test
     sso25_d3d_test t;
     if (v == nullptr)
       return t;
-    t.warp = std::strncmp(v, "warp", 4) == 0;
-    t.windows7 = std::strcmp(v, "warp7") == 0;
-    t.only11_0 = t.windows7 || std::strcmp(v, "warp11_0") == 0;
     t.noCompiler = std::strcmp(v, "nocompiler") == 0;
+    t.windows7 = t.noCompiler || std::strcmp(v, "warp7") == 0;
+    t.only11_0 = t.windows7 || std::strcmp(v, "warp11_0") == 0;
+    t.warp = t.noCompiler || std::strncmp(v, "warp", 4) == 0;
     return t;
   }
 };
+
+// Microsoft's shader compiler. Windows 8.1 and later have it, Windows 7 only with the update KB4019990;
+// without it the panel is drawn with the shaders compiled at build time (cmake/sso25_shader_pack.cpp).
+// It stays loaded, so that the late loading (/DELAYLOAD, CMakeLists.txt) finds it.
+inline bool sso25_has_shader_compiler()
+{
+  static const bool has = !sso25_d3d_test::get().noCompiler && LoadLibraryW(L"D3DCOMPILER_47.dll") != nullptr;
+  return has;
+}
 
 inline void sso25_diag_vlog(const char* fmt, va_list args)
 {

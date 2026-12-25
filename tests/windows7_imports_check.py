@@ -26,7 +26,7 @@ advapi32 avrt bcrypt comctl32 comdlg32 crypt32 d3d11 dsound dwmapi dxgi gdi32 hi
 kernel32 mmdevapi msimg32 msvcrt netapi32 ntdll ole32 oleaut32 opengl32 powrprof propsys psapi
 rpcrt4 setupapi shell32 shlwapi user32 userenv uxtheme version winhttp wininet winmm wintrust ws2_32
 """.split()}
-DELAYED = {"d3dcompiler_47.dll"}  # Windows 7 gets it with the update KB4019990
+DELAYED = {"d3dcompiler_47.dll"}  # Windows 7 gets it with the update KB4019990; the plugin draws without it
 
 HEADERS = """windows.h winternl.h mmsystem.h imm.h shellapi.h shlobj.h shlwapi.h setupapi.h objbase.h
 ole2.h propidl.h bcrypt.h d3d11.h dxgi.h d3dcompiler.h dwmapi.h avrt.h uxtheme.h psapi.h""".split()

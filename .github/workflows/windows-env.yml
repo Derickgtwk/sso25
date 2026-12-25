@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['.github/workflows/windows-env.yml', 'tests/windows_standalone_env.ps1']
+    paths: ['.github/workflows/windows-env.yml', 'tests/windows_standalone_env.ps1', 'tests/same_picture.py', 'cmake/sso25_shader_pack.cpp']
 
 jobs:
   build:
@@ -79,8 +79,17 @@ jobs:
           t warp SSO25_D3D=warp
           t d3d11_0 SSO25_D3D=warp11_0
           t as-windows7 SSO25_D3D=warp7
-          # without the shader compiler (Windows 7 without KB4019990): a message, then it quits
+          # also without the shader compiler (Windows 7 without KB4019990): the same picture, from the shaders in the plugin
           t no-shader-compiler SSO25_D3D=nocompiler
+          python tests/same_picture.py "$out/as-windows7-window.png" "$out/no-shader-compiler-window.png" | tee -a "$out/results.txt"; [[ ${PIPESTATUS[0]} == 0 ]] || fails=$((fails+1))
+          # and with Microsoft's file really gone from this Windows (put back afterwards)
+          sys="C:/Windows/System32/D3DCOMPILER_47.dll"
+          takeown //F "$(cygpath -w $sys)" > /dev/null; icacls "$(cygpath -w $sys)" //grant "*S-1-5-32-544:F" > /dev/null
+          packed() { grep -c "using the shaders in the plugin" "$LOCALAPPDATA/SSO-25/SSO-25-log.txt"; }; before=$(packed)
+          if mv "$sys" "$sys.away"; then t compiler-removed SSO25_D3D=warp7; mv "$sys.away" "$sys"
+            python tests/same_picture.py "$out/as-windows7-window.png" "$out/compiler-removed-window.png" | tee -a "$out/results.txt"; [[ ${PIPESTATUS[0]} == 0 ]] || fails=$((fails+1))
+            [[ $(packed) -gt $before ]] || { echo "RESULT compiler-removed-shaders FAIL the shaders in the plugin were not used" | tee -a "$out/results.txt"; fails=$((fails+1)); }
+          else echo "RESULT compiler-removed FAIL could not move the file"; fails=$((fails+1)); fi
           # a user called João Ñuñez, a folder with spaces and accents (shader cache, log, presets)
           acc="C:/Users/João Ñuñez Ção"; mkdir -p "$acc/AppData/Local" "$acc/AppData/Roaming" "$acc/Documents"
           t accented-user "LOCALAPPDATA=$acc/AppData/Local" "APPDATA=$acc/AppData/Roaming" "USERPROFILE=$acc"

@@ -56,6 +56,10 @@ if (-not $p.HasExited -and $h -ne [IntPtr]::Zero) {
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
     $bmp.Save((Join-Path $OutDir "$Label.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    # and the app's window alone, without its borders: what is behind it may change between two pictures
+    $part = New-Object System.Drawing.Rectangle ([Math]::Max($r.L + 10, 0)), ([Math]::Max($r.T + 4, 0)), ($r.R - $r.L - 20), ($r.B - $r.T - 14)
+    $part.Intersect((New-Object System.Drawing.Rectangle 0, 0, 1920, 1200))
+    $own = $bmp.Clone($part, $bmp.PixelFormat); $own.Save((Join-Path $OutDir "$Label-window.png"), [System.Drawing.Imaging.ImageFormat]::Png); $own.Dispose()
     # spread of brightness over the window's part of the screen: a drawn console is ~30, a blank window ~0
     $vals = @()
     $x0 = [Math]::Max($r.L, 0); $y0 = [Math]::Max($r.T, 0)
