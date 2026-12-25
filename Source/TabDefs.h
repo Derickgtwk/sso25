@@ -302,7 +302,7 @@ inline constexpr SynthFaderDef kSynthFaders[] = {
     { "synth_pwm", "Synth PWM", "PWM", 0.0f },
     { "synth_cutoff", "Synth Cutoff", "CUTOFF", 0.6f },
     { "synth_res", "Synth Resonance", "RESONANCE", 0.2f },
-    { "synth_env", "Synth Filter Envelope", "ENVELOPE", 0.3f },
+    { "synth_env", "Synth Filter Envelope", "ENV.", 0.3f },
     { "synth_kbd", "Synth Keyboard Track", "KEYBOARD", 0.5f },
     { "synth_fa", "Synth Filter Attack", "ATTACK", 0.1f },
     { "synth_fd", "Synth Filter Decay", "DECAY", 0.4f },

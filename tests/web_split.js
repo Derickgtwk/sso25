@@ -61,14 +61,14 @@ function splitIn(stored) {
     if (is !== wanted) { ++failed; await page.screenshot({ path: `web-split-${failed}.png` }); }
   };
 
-  const splitButton = [383, 48], splRow = [561, 125], menuOn = [600, 143];
+  const splitButton = [434, 48], splRow = [367, 125], menuOn = [412, 143];
   await visit();
   await expect('first visit', false);
   await tap(...splitButton);
   await touch('touchStart', [splRow]); await wait(40);
-  await touch('touchStart', [splRow, [620, 140]]);
-  for (let i = 1; i < 8; ++i) { await touch('touchMove', [[561 - 4 * i, 125], [620 + 4 * i, 140]]); await wait(20); }
-  for (let i = 7; i >= 0; --i) { await touch('touchMove', [[561 - 4 * i, 125], [620 + 4 * i, 140]]); await wait(20); }
+  await touch('touchStart', [splRow, [426, 140]]);
+  for (let i = 1; i < 8; ++i) { await touch('touchMove', [[367 - 4 * i, 125], [426 + 4 * i, 140]]); await wait(20); }
+  for (let i = 7; i >= 0; --i) { await touch('touchMove', [[367 - 4 * i, 125], [426 + 4 * i, 140]]); await wait(20); }
   await touch('touchEnd', []); await wait(600);
   await expect('a pinch that starts on the display', false);
 

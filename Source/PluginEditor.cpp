@@ -25,15 +25,12 @@ constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, c
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
-constexpr float plateH = 86; // the Symphonizer plate under it (the strings and the Choir side by side; the synthesizer below)
-constexpr float kPlateBandH = 62;   // its two black windows
-constexpr float kStringsNameW = 72, kChoirNameW = 50;   // their names, at their left ends
 constexpr float kGroupFaderW = 36, kGroupFaderGap = 5;   // the small faders beside a group's rockers (the Wow Wow's)
-// the synthesizer at the plate's foot, the Swell's title right under it (owner, 2026-12-23): two rows of modules on
-// one grid (owner, 2026-12-24: easy to see and to use, evenly laid out), its lettering as large as the tabs'
-constexpr float kSynthRowH = 98, kSynthH = 2 * kSynthRowH;
+// the Symphonizer plate under the strip (owner, 2026-12-25: the strings and the Choir built into the synthesizer's
+// panel, compact and nothing small): two rows of modules on one grid, every fader with the same large cap
+constexpr float kSynthRowH = 98, kSynthTop = 3, kSynthH = kSynthTop + 2 * kSynthRowH;
 constexpr float kSynthHeadH = 13, kSynthGap = 5;   // a module's title strip, the metal between modules
-constexpr int kSynthColumns = 18;
+constexpr int kSynthColumns = 24;
 constexpr float kSynthCaps = 1.4f, kSynthText = 1.27f;   // its faders' caps and names against the plate's
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
@@ -910,112 +907,56 @@ void Piston::paintRound (yup::Graphics& g)
 
 // The glide switch as a chrome toe stud set in the wood (on the organ it is a switch the foot
 // presses): a polished, slightly domed stud in a dark collar, lower and dimmer while held.
-// A square lit push button of the Brass Symphonizer (after the GAK25H panel photo): a thick bright
-// metal bezel with a chamfer, a translucent coloured cap that keeps its colour unlit and, lit, glows
-// from a lamp behind it (brighter centre, light spilling round the bezel).
+// A lit key of the Symphonizer plate: a coloured translucent cap in a thin metal rim, its name printed on it, with a
+// lamp behind. (Until 2026-12-25 a small square one, as on the GAK25H, its name under it: the key takes the same
+// room, is twice as large to hit and reads at a glance.)
 void Piston::paintLamp (yup::Graphics& g)
 {
-    // a square lit push button of the GAK's brass plate: a bright chamfered metal bezel round a
-    // translucent coloured cap with a lamp behind it (the glow spilling onto the plate is painted by
-    // the plate, which sits behind this button)
     lastLatched = isLatched && isLatched();
     const bool lit = lastLatched || (down && ! isLatched);
-    const auto bez = getLocalBounds().reduced (1.5f);
     auto tint = [this] (float toWhite, float toBlack)
     {
         return skin::mix (skin::mix (lampColor, yup::Colors::white, toWhite), yup::Colors::black, toBlack);
     };
-
-    // seat and bezel: a satin metal collar with a chamfer, bright on top, darker below
-    g.setFillColor (yup::Color (0xff050505));
-    g.fillRoundedRect (bez.enlarged (1.0f), 2.2f);
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xfffbfaf7), 0.0f, bez.getY(), 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffc4c1bb), 0.0f, bez.getY() + bez.getHeight() * 0.35f, 0.35f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffe1dfda), 0.0f, bez.getY() + bez.getHeight() * 0.55f, 0.55f),
-        yup::ColorGradient::ColorStop (yup::Color (0xff6c6964), 0.0f, bez.getBottom(), 1.0f) }));
-    g.fillRoundedRect (bez, 1.8f);
-    g.setStrokeColor (yup::Colors::white.withAlpha (0.7f));
-    g.setStrokeWidth (0.6f);
-    g.strokeLine (bez.getX() + 1.5f, bez.getY() + 0.4f, bez.getRight() - 1.5f, bez.getY() + 0.4f);
-    if (lit)   // the bezel catches the lamp's colour
-    {
-        g.setFillColor (lampColor.withAlpha (0.22f));
-        g.fillRoundedRect (bez, 1.8f);
-    }
-    const auto well = bez.reduced (1.9f);   // a thin metal rim (owner, 2026-12-21)
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff4a4844), well.getY() - 0.8f, yup::Color (0xfff1efea), well.getBottom() + 0.8f));
-    g.fillRoundedRect (well.enlarged (0.8f), 1.2f);   // the inner chamfer, shadowed at the top
-    g.setFillColor (lit ? tint (0.1f, 0.15f) : yup::Color (0xff080807));   // the gap round the cap: lamp light leaks out of it
-    g.fillRect (well);
-    if (lit)
-    {
-        // the light spilling over the rim from the gap round the cap
-        g.setStrokeColor (tint (0.35f, 0.0f).withAlpha (0.55f));
-        g.setStrokeWidth (1.2f);
-        g.strokeRoundedRect (well.enlarged (0.7f), 1.2f);
-    }
-
-    // the cap: square, a hair smaller than its well, sinks a little when pressed; translucent
-    // moulded plastic with a slightly domed face, a bulb behind it
-    const auto cap = (down ? skin::moved (well, 0.0f, 0.6f) : well).reduced (0.6f);
+    // the rim, lit from above; the lamp's colour in it and in the gap round the cap
+    const auto rim = getLocalBounds().reduced (1.2f);
+    g.setFillColor (yup::Color (0xff040404));
+    g.fillRoundedRect (rim.enlarged (1.0f), 3.2f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xffd6d3cc), rim.getY(), yup::Color (0xff5b5853), rim.getBottom()));
+    g.fillRoundedRect (rim, 2.6f);
+    if (lit) { g.setFillColor (lampColor.withAlpha (0.35f)); g.fillRoundedRect (rim, 2.6f); }
+    const auto well = rim.reduced (1.3f);
+    g.setFillColor (lit ? tint (0.0f, 0.35f) : yup::Color (0xff080807));
+    g.fillRoundedRect (well, 1.8f);
+    const auto cap = (down ? skin::moved (well, 0.0f, 0.6f) : well).reduced (0.7f);
     const auto c = cap.getCenter();
-    const float rad = cap.getWidth() * 0.75f;
     if (lit)
     {
-        // lit through: the whole cap glows in its colour, deeper towards the corners, and the bulb
-        // shows as a hot, nearly white patch a little below the middle that blooms out
-        g.setFillColor (tint (0.30f, 0.0f));
-        g.fillRect (cap);
-        g.setFillColorGradient (yup::ColorGradient (tint (0.92f, 0.0f), c.getX(), c.getY() + 1.5f,
-                                                    tint (0.40f, 0.0f).withAlpha (0.0f), c.getX() + rad * 1.0f, c.getY() + 1.5f,
-                                                    yup::ColorGradient::Radial));
-        g.fillRect (cap);
-        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.85f), c.getX(), c.getY() + 1.5f,
-                                                    yup::Colors::white.withAlpha (0.0f), c.getX() + rad * 0.42f, c.getY() + 1.5f,
-                                                    yup::ColorGradient::Radial));
-        g.fillRect (cap);
-        // the corners, where the plastic is thickest and furthest from the bulb, stay saturated
-        g.setStrokeColor (tint (0.0f, 0.10f).withAlpha (0.55f));
-        g.setStrokeWidth (1.4f);
-        g.strokeRect (cap.reduced (0.7f));
+        g.setFillColorGradient (skin::vgrad (tint (0.40f, 0.0f), cap.getY(), tint (0.12f, 0.06f), cap.getBottom()));
+        g.fillRoundedRect (cap, 1.4f);
+        // the bulb behind the middle
+        g.setFillColorGradient (yup::ColorGradient (tint (0.80f, 0.0f).withAlpha (0.85f), c.getX(), c.getY(),
+                                                    tint (0.40f, 0.0f).withAlpha (0.0f), c.getX() + cap.getWidth() * 0.55f, c.getY(), yup::ColorGradient::Radial));
+        g.fillRoundedRect (cap, 1.4f);
     }
     else
     {
-        // dark: deep coloured glass, a dim glow of its colour where the room's light gets in
-        g.setFillColor (tint (0.0f, 0.72f));
-        g.fillRect (cap);
-        g.setFillColorGradient (skin::vgrad (tint (0.04f, 0.38f), cap.getY(), tint (0.0f, 0.72f).withAlpha (0.0f), cap.getY() + cap.getHeight() * 0.7f));
-        g.fillRect (cap);
-        g.setStrokeColor (yup::Colors::black.withAlpha (0.4f));
-        g.setStrokeWidth (1.2f);
-        g.strokeRect (cap.reduced (0.6f));
+        // dark: deep coloured plastic, its upper edge catching the room's light
+        g.setFillColorGradient (skin::vgrad (tint (0.0f, 0.66f), cap.getY(), tint (0.0f, 0.80f), cap.getBottom()));
+        g.fillRoundedRect (cap, 1.4f);
     }
-    // the moulding: fine upright ribs that break up the light (seen on the GAK's lit buttons)
-    for (float xx = cap.getX() + 1.2f; xx < cap.getRight() - 1.0f; xx += 1.6f)
+    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (lit ? 0.35f : 0.16f), cap.getY(), yup::Colors::white.withAlpha (0.0f), cap.getY() + cap.getHeight() * 0.45f));
+    g.fillRoundedRect (cap, 1.4f);
+    // the name: dark on the lit cap, light on a dark one
+    const auto lines = yup::StringArray::fromLines (text);
+    const float lineH = 9.6f;
+    auto row = R (cap.getX() + 1.0f, c.getY() - lineH * 0.5f * (float) lines.size(), cap.getWidth() - 2.0f, lineH);
+    g.setFillColor (lit ? yup::Color (0xff14100a) : yup::Color (0xffe9e4d6));
+    for (const auto& line : lines)
     {
-        g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.07f : 0.04f));
-        g.fillRect (R (xx, cap.getY() + 1.0f, 0.5f, cap.getHeight() - 2.0f));
-        g.setFillColor (yup::Colors::black.withAlpha (lit ? 0.05f : 0.08f));
-        g.fillRect (R (xx + 0.7f, cap.getY() + 1.0f, 0.4f, cap.getHeight() - 2.0f));
+        skin::text (g, line, skin::sans (8.3f), row, yup::Justification::center, 0.02f, 0.8f);
+        row = row.translated (0.0f, lineH);
     }
-    // the domed face: the room's window mirrored up and to the left, a shine along the top edge,
-    // a dark lower rim where the face turns away
-    {
-        const float hx = cap.getX() + cap.getWidth() * 0.34f, hy = cap.getY() + cap.getHeight() * 0.26f;
-        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (lit ? 0.30f : 0.12f), hx, hy,
-                                                    yup::Colors::white.withAlpha (0.0f), hx + cap.getWidth() * 0.42f, hy,
-                                                    yup::ColorGradient::Radial));
-        g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, cap.getHeight() * 0.6f));
-    }
-    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (lit ? 0.32f : 0.24f), cap.getY(),
-                                         yup::Colors::white.withAlpha (0.0f), cap.getY() + cap.getHeight() * 0.4f));
-    g.fillRect (R (cap.getX() + 1.0f, cap.getY() + 0.8f, cap.getWidth() - 2.0f, cap.getHeight() * 0.4f));
-    g.setFillColor (yup::Colors::white.withAlpha (lit ? 0.75f : 0.5f));
-    g.fillRect (R (cap.getX() + 1.5f, cap.getY() + 0.6f, cap.getWidth() - 3.0f, 0.7f));
-    g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.0f), cap.getBottom() - cap.getHeight() * 0.25f,
-                                         yup::Colors::black.withAlpha (lit ? 0.22f : 0.4f), cap.getBottom()));
-    g.fillRect (R (cap.getX(), cap.getBottom() - cap.getHeight() * 0.25f, cap.getWidth(), cap.getHeight() * 0.25f));
 }
 
 void Piston::paintStud (yup::Graphics& g)
@@ -1507,90 +1448,6 @@ void Fader::paint (yup::Graphics& g)
     }
 }
 
-// The vinyl sleeve on the synthesizer's toggle switches (owner's photos of a Buchla Music
-// Easel, 2026-12-23), white as the tabs. It stands out of the panel towards the player, so what shows
-// is its round end, at `tip`, over the body going back to where it leaves the metal, at `root`.
-static void paintVinylCap (yup::Graphics& g, yup::Point<float> root, yup::Point<float> tip, float rRoot, float rTip)
-{
-    const float pi = yup::MathConstants<float>::pi;
-    const float dir = tip.getY() >= root.getY() ? 1.0f : -1.0f;   // hangs below its root, or points up
-    yup::Path body;
-    constexpr int n = 14;
-    for (int i = 0; i <= n; ++i)
-    {
-        const float a = pi * (float) i / (float) n;
-        const auto p = yup::Point<float> (tip.getX() - rTip * std::cos (a), tip.getY() + dir * rTip * std::sin (a));
-        if (i == 0) body.moveTo (p); else body.lineTo (p);
-    }
-    for (int i = 0; i <= n; ++i)
-    {
-        const float a = pi * (float) i / (float) n;
-        body.lineTo ({ root.getX() + rRoot * std::cos (a), root.getY() - dir * rRoot * std::sin (a) });
-    }
-    body.close();
-    skin::softShadow (g, body, 1.4f, 2.2f, 1.8f, 0.7f);
-
-    const float x0 = tip.getX() - rTip, x1 = tip.getX() + rTip;
-    // the body: round across, lit from the upper left, in shade where it goes down into the panel
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (skin::darker (sc::ivoryNew, 0.22f), x0, 0.0f, 0.0f),
-        yup::ColorGradient::ColorStop (sc::ivoryNew, x0 + (x1 - x0) * 0.35f, 0.0f, 0.35f),
-        yup::ColorGradient::ColorStop (skin::darker (sc::ivoryNew, 0.42f), x1, 0.0f, 1.0f) }));
-    g.fillPath (body);
-    g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.38f), root.getY() - dir * rRoot,
-                                         yup::Colors::black.withAlpha (0.0f), tip.getY()));
-    g.fillPath (body);
-    // the round end, nearest the player
-    const R dome (tip.getX() - rTip, tip.getY() - rTip, 2.0f * rTip, 2.0f * rTip);
-    g.setFillColorGradient (yup::ColorGradient (skin::mix (sc::ivoryNew, yup::Colors::white, 0.75f), tip.getX() - rTip * 0.3f, tip.getY() - rTip * 0.35f,
-                                                skin::darker (sc::ivoryNew, 0.20f), tip.getX() + rTip * 0.95f, tip.getY() + rTip * 0.4f,
-                                                yup::ColorGradient::Radial));
-    g.fillEllipse (dome.reduced (0.25f));
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.45f));
-    g.setStrokeWidth (0.5f);
-    g.strokePath (body);
-}
-
-static constexpr float kToggleRoom = 3.0f;   // the switch's bounds beyond its names, for the lever's shadow
-
-// A toggle switch seen from the front: its hexagonal nut, the threaded collar, and the sleeved lever thrown
-// up (-1), standing towards the player (0) or down (+1).
-static void paintToggle (yup::Graphics& g, yup::Point<float> c, int thrown, float reach)
-{
-    const float pi = yup::MathConstants<float>::pi;
-    auto circle = [c] (float r) { return R (c.getX() - r, c.getY() - r, 2.0f * r, 2.0f * r); };
-    constexpr float nutR = 6.9f;
-    yup::Path nut;
-    for (int i = 0; i < 6; ++i)
-    {
-        const float a = pi * ((float) i / 3.0f + 0.08f);
-        const auto p = yup::Point<float> (c.getX() + nutR * std::cos (a), c.getY() + nutR * std::sin (a));
-        if (i == 0) nut.moveTo (p); else nut.lineTo (p);
-    }
-    nut.close();
-    skin::softShadow (g, nut, 0.8f, 1.4f, 1.4f, 0.7f);
-    g.setFillColorGradient (yup::ColorGradient (yup::Color (0xfff0eee9), c.getX() - nutR, c.getY() - nutR,
-                                                yup::Color (0xff77736c), c.getX() + nutR, c.getY() + nutR,
-                                                yup::ColorGradient::Linear));
-    g.fillPath (nut);
-    g.setStrokeColor (yup::Color (0xff24221f));
-    g.setStrokeWidth (0.5f);
-    g.strokePath (nut);
-    // the collar's thread inside the nut, then the hole the lever comes out of
-    g.setFillColorGradient (yup::ColorGradient (yup::Color (0xff8d8a84), c.getX() - 4.0f, c.getY() - 4.0f,
-                                                yup::Color (0xffeceae5), c.getX() + 4.0f, c.getY() + 4.0f,
-                                                yup::ColorGradient::Linear));
-    g.fillEllipse (circle (5.0f));
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.55f));
-    g.setStrokeWidth (0.5f);
-    g.strokeEllipse (circle (5.0f));
-    g.setFillColor (yup::Color (0xff0d0c0b));
-    g.fillEllipse (circle (3.7f));
-    // seen a little from above, a lever thrown to the middle still hangs a touch low
-    const float y = thrown < 0 ? c.getY() - reach : thrown > 0 ? c.getY() + reach : c.getY() + 1.8f;
-    paintVinylCap (g, c, { c.getX(), y }, 2.7f, 3.5f);
-}
-
 // The synthesizer's faders: a long slot cut in the metal, the scale's lines printed at both sides of it, a white
 // cap; the name printed under it. Its travel: from miniTop to the height less miniFoot.
 static constexpr float miniTop (float caps) { return 6.5f * caps; }
@@ -1656,6 +1513,9 @@ void Fader::paintMini (yup::Graphics& g)
     const auto b = getLocalBounds().to<float>();
     lastDrawn = getValue ? getValue() : 0.0f;
     lastTitle = title ? title() : yup::String();
+    lastDisabled = isDisabled && isDisabled();
+    auto fade = g.saveState();
+    if (lastDisabled) g.setOpacity (0.3f);
     const float cx = std::floor (b.getCenterX()) + 0.5f;
     const float k = capScale, y0 = miniTop (k), y1 = b.getHeight() - miniFoot (k, textScale);
     const yup::Color ink = sc::silk;   // printed on the organ's dark panel metal (owner, 2026-12-22)
@@ -1667,7 +1527,8 @@ void Fader::paintMini (yup::Graphics& g)
         const bool major = i % 5 == 0;
         g.setFillColor (ink.withAlpha (major ? 0.9f : 0.45f));
         const float h = major ? 1.0f : 0.7f, x0 = 6.0f * k, w = std::min (reach, (major ? 15.0f : 11.5f) * k) - x0;
-        g.fillRect (R (cx - x0 - w, ty - h * 0.5f, w, h));
+        const float wl = scaleNumbers ? std::min (w, 11.5f * k - x0) : w;   // the numbers' place
+        g.fillRect (R (cx - x0 - wl, ty - h * 0.5f, wl, h));
         if (endLabel && (i < 2 || i > 8)) continue;   // the end words' place
         g.fillRect (R (cx + x0, ty - h * 0.5f, w, h));
     }
@@ -1675,7 +1536,7 @@ void Fader::paintMini (yup::Graphics& g)
         for (const int n : { 0, 5, 10 })
         {
             g.setFillColor (ink.withAlpha (0.8f));
-            skin::text (g, yup::String (n), skin::sans (5.6f * textScale), R (b.getX(), y1 - (y1 - y0) * (float) n / 10.0f - 5.0f, cx - 16.5f * k - b.getX(), 10.0f),
+            skin::text (g, yup::String (n), skin::sans (5.6f * textScale), R (b.getX(), y1 - (y1 - y0) * (float) n / 10.0f - 5.0f, cx - 12.2f * k - b.getX(), 10.0f),
                         yup::Justification::centerRight, 0.0f, 1.0f);
         }
     if (endLabel)
@@ -1699,7 +1560,7 @@ void Fader::paintMini (yup::Graphics& g)
     // the name
     g.setFillColor (ink);
     skin::text (g, lastTitle, skin::sans (6.8f * textScale), R (b.getX() - 6.0f, b.getBottom() - 11.0f * textScale, b.getWidth() + 12.0f, 10.0f * textScale),
-                yup::Justification::center, 0.06f, 1.0f);
+                yup::Justification::center, 0.03f, 1.0f);
 }
 
 // A slide lever as on the Lowrey Symphonizer panel (owner's photo, 2026-12-17): a slot cut in the
@@ -2022,30 +1883,15 @@ void LowreyAudioProcessorEditor::wireToggle (Piston& b, const char* helpId, Para
     wire (b, helpId, std::move (id));
 }
 
-void LowreyAudioProcessorEditor::wireSwitch (ModelSwitch& w, const char* id, std::initializer_list<const char*> names, std::function<void()> also)
+// one of the lit keys that share a stepped parameter: a press picks its value and puts the others out
+void LowreyAudioProcessorEditor::wireChoice (Piston& b, const char* helpId, const char* id, int value, yup::Color colour, const char* name)
 {
-    w.count = (int) names.size();
-    std::copy (names.begin(), names.end(), w.names);
-    w.get = [this, id, n = w.count] { return yup::jlimit (0, n - 1, (int) std::lround (proc.getPlain (id))); };
-    w.set = [this, id, also] (int m) { proc.setPlain (id, (float) m); if (also) also(); };
-    wire (w, id, [id] { return id; });
-}
-
-// the light of lit buttons on the plate round them
-void LowreyAudioProcessorEditor::paintLampLight (yup::Graphics& g, const Painter& layer, Piston* lamps, int count)
-{
-    const auto off = layer.getBounds().getTopLeft();
-    for (int i = 0; i < count; ++i)
-    {
-        auto& b = lamps[i];
-        if (! b.isVisible() || ! b.isLatched || ! b.isLatched()) continue;
-        const auto bb = b.getBounds().translated (-off.getX(), -off.getY());
-        const auto c = bb.getCenter();
-        g.setFillColorGradient (yup::ColorGradient (skin::mix (b.lampColor, yup::Colors::white, 0.25f).withAlpha (1.0f), c.getX(), c.getY(),
-                                                    b.lampColor.withAlpha (0.0f), c.getX() + bb.getWidth() * 1.2f, c.getY(),
-                                                    yup::ColorGradient::Radial));
-        g.fillRect (bb.enlarged (bb.getWidth() * 0.6f, 3.0f));
-    }
+    b.lamp = true;
+    b.lampColor = colour;
+    b.setText (name);
+    b.isLatched = [this, id, value] { return (int) std::lround (proc.getPlain (id)) == value; };
+    b.onPress = [this, id, value] { proc.setPlain (id, (float) value); timerCallback(); };
+    wire (b, helpId, [id] { return id; });
 }
 
 LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
@@ -2107,8 +1953,6 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         surface.addAndMakeVisible (plateNames);
         plateNames.toBack();
         background.toBack();   // the console's cached painting stays at the very back
-        strGlow.fn = [this] (yup::Graphics& g) { paintLampLight (g, strGlow, strLamps, 6); };
-        surface.addAndMakeVisible (strGlow);
     }
     // the String Symphonizer (the Lowrey "Brass and String Symphonizer" panel, owner's photo): each
     // button latches on its own; Cancel Preset puts out the three strings. With the H25-4 model the same
@@ -2125,8 +1969,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             b.lampColor = stringLampColour (false, i);
             // the Symphonic set's help: see helpNow
             wireToggle (b, ids[i] != nullptr ? ids[i] : "ui_str_off", [this, i] { return symStrings() ? h25Ids[i] : ids[i]; },
-                        [this] { for (auto& o : strLamps) o.repaint(); strGlow.repaint(); timerCallback(); });
-            b.onStale = [this] { strGlow.repaint(); };
+                        [this] { timerCallback(); });
         }
         // the Freeman's sixth is no switch: Cancel Preset, which puts the voices out
         strLamps[5].onPress = [this, flip = strLamps[5].onPress]
@@ -2137,9 +1980,11 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     }
     {
         // the strings' own model (owner, 2026-12-22): the Freeman, or the H25-4's and D575's Symphonic Strings
-        wireSwitch (stringsSwitch, kParamStringsModel, { "FREEMAN", "SYMPHONIC" }, [this] { timerCallback(); });
+        const yup::Color plain (0xfff1efe6), amber (0xfff2a531);
+        wireChoice (strModelKeys[0], kParamStringsModel, kParamStringsModel, 0, amber, "FREEMAN");
+        wireChoice (strModelKeys[1], kParamStringsModel, kParamStringsModel, 1, amber, "SYMPHONIC");
 
-        // the Symphonizer synthesizer (owner, 2026-12-22): its faders, then its four small switches
+        // the Symphonizer synthesizer (owner, 2026-12-22): its faders, then its lit keys
         for (int i = 0; i < kNumSynthFaders; ++i)
         {
             auto& f = synthFaders[i];
@@ -2158,29 +2003,27 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             f.capScale = dims::kSynthCaps; f.textScale = dims::kSynthText;
             wireFader (f, d.id, [&d] { return d.id; });
         }
-        // the wave and the Ensemble send on lit buttons, as the Symphonizers' own (owner, 2026-12-22)
+        // the wave, the filter's type and the manual, one key lit in each; the sends and switches, each on its own
+        wireChoice (synthWaveKeys[0], "ui_wave_square", kParamSynthWave, 0, plain, "SQUARE");
+        wireChoice (synthWaveKeys[1], "ui_wave_saw", kParamSynthWave, 1, yup::Color (0xff1fa08a), "SAW");
+        wireChoice (synthWaveKeys[2], "ui_wave_pulse", kParamSynthWave, 2, yup::Color (0xff9a1c2c), "PULSE");
+        static const char* types[3] = { "LOW", "BAND", "HIGH" };
+        static const char* manuals[3] = { "LOWER", "UPPER", "PEDALS" };
+        for (int i = 0; i < 3; ++i)
         {
-            static const yup::Color waveCol[3] = { yup::Color (0xfff1efe6), yup::Color (0xff1fa08a), yup::Color (0xff9a1c2c) };
-            static const char* waveHelp[3] = { "ui_wave_square", "ui_wave_saw", "ui_wave_pulse" };
-            for (int i = 0; i < 3; ++i)
-            {
-                auto& b = synthWaveLamps[i];
-                b.lamp = true;
-                b.lampColor = waveCol[i];
-                b.isLatched = [this, i] { return (int) std::lround (proc.getPlain (kParamSynthWave)) == i; };
-                b.onPress = [this, i] { proc.setPlain (kParamSynthWave, (float) i); for (auto& o : synthWaveLamps) o.repaint(); };
-                wire (b, waveHelp[i], [] { return kParamSynthWave; });
-            }
-            synthEnsLamp.lamp = true;
-            synthEnsLamp.lampColor = yup::Color (0xff2f63b8);
-            wireToggle (synthEnsLamp, "ui_synth_ens", [] { return "synth_ensemble"; });
+            wireChoice (synthTypeKeys[i], kParamSynthFilter, kParamSynthFilter, i, plain, types[i]);
+            wireChoice (synthManualKeys[i], kParamSynthManual, kParamSynthManual, i, plain, manuals[i]);
         }
-        for (auto* w : { &synthFilterSw, &synthModeSw, &synthManualSw, &synthCancelSw }) w->vertical = true;
-        auto refresh = [this] { timerCallback(); };
-        wireSwitch (synthFilterSw, kParamSynthFilter, { "LOW", "BAND", "HIGH" }, refresh);
-        wireSwitch (synthModeSw, kParamSynthMode, { "POLY", "SOLO" }, refresh);
-        wireSwitch (synthManualSw, kParamSynthManual, { "LOWER", "UPPER", "PEDALS" }, refresh);
-        wireSwitch (synthCancelSw, kParamSynthCancel, { "ON", "CANCEL" }, refresh);
+        auto lampKey = [this] (Piston& b, const char* helpId, const char* id, yup::Color colour, const char* name)
+        {
+            b.lamp = true;
+            b.lampColor = colour;
+            b.setText (name);
+            wireToggle (b, helpId, [id] { return id; });
+        };
+        lampKey (synthEnsKey, "ui_synth_ens", "synth_ensemble", yup::Color (0xff4a86e0), "ENSEMBLE");
+        lampKey (synthSoloKey, kParamSynthMode, kParamSynthMode, plain, "SOLO");
+        lampKey (synthCancelKey, kParamSynthCancel, kParamSynthCancel, yup::Color (0xffc23a44), "CANCEL\nORGAN");
     }
 
     sizeButton.onPress = [this] { showSizeMenu(); };
@@ -2228,9 +2071,12 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     mini (strAnimFader, "ANIM.");
     mini (strReverbFader, "REVERB");
     mini (strBalanceFader, "BALANCE");
+    mini (choirVolumeFader, "VOLUME");
     // the Freeman's Keyboard Balance sets the keyboard's low half against its high half; the H25-4's
     // balance lever the lower strings against the upper ones
-    strBalanceFader.endLabel = [this] (bool high) { return yup::String (symStrings() ? (high ? "UPPER" : "LOWER") : (high ? "TREBLE" : "BASS")); };
+    strBalanceFader.endLabel = [this] (bool high) { return yup::String (symStrings() ? (high ? "UPPER" : "LOWER") : (high ? "HIGH" : "LOW")); };
+    for (auto* f : { &strBassFader, &strTrebleFader, &strSustainFader, &strVolumeFader, &strAnimFader, &strReverbFader, &strBalanceFader, &choirVolumeFader })
+        { f->capScale = dims::kSynthCaps; f->textScale = dims::kSynthText; }   // as the synthesizer's
     setupFader (strBassFader, kParamStringBass);
     setupFader (strTrebleFader, kParamStringTreble);
     setupFader (strSustainFader, kParamStringSustain);
@@ -2238,23 +2084,25 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setupFader (strAnimFader, kParamStringAnim);
     setupFader (strBalanceFader, kParamStringBalance);
     setupFader (strReverbFader, kParamStringReverb);
-    wireSwitch (keyboardSwitch, kParamStringManual, { "LOWER", "UPPER" }, [this] { keyboardSwitch.repaint(); for (auto& o : strLamps) o.repaint(); });
+    wireChoice (strManualKeys[0], kParamStringManual, kParamStringManual, 0, yup::Color (0xfff1efe6), "LOWER");
+    wireChoice (strManualKeys[1], kParamStringManual, kParamStringManual, 1, yup::Color (0xfff1efe6), "UPPER");
+    // the Symphonic strings have no such controls: they rest, faded
+    for (auto* f : { &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader }) f->isDisabled = [this] { return symStrings(); };
     // the D575 Choir: Upper Choir, Lower Choir, Solo Voice (each on its own), the volume, the vowel
     {
-        mini (choirVolumeFader, "VOLUME");
         setupFader (choirVolumeFader, kParamChoirVolume);
         static const yup::Color colours[3] = { yup::Color (0xfff1efe6), yup::Color (0xfff2c418), yup::Color (0xff9a1c2c) };
+        static const char* names[3] = { "UPPER", "LOWER", "SOLO\nVOICE" };
         for (int i = 0; i < 3; ++i)
         {
             auto& b = choirLamps[i];
             b.lamp = true;
             b.lampColor = colours[i];
             wireToggle (b, kParamChoirIds[i], [i] { return kParamChoirIds[i]; },
-                        [this] { for (auto& o : choirLamps) o.repaint(); choirGlow.repaint(); timerCallback(); });
-            b.onStale = [this] { choirGlow.repaint(); choirVowels.repaint(); };
+                        [this] { timerCallback(); });
+            b.setText (names[i]);
+            b.onStale = [this] { choirVowels.repaint(); };
         }
-        choirGlow.fn = [this] (yup::Graphics& g) { paintLampLight (g, choirGlow, choirLamps, 3); };
-        surface.addAndMakeVisible (choirGlow);
         // the vowel of the moment: six names on the black field, the sounding one lit
         choirVowels.fn = [this] (yup::Graphics& g)
         {
@@ -2264,16 +2112,16 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                          || proc.getPlain (kParamChoirIds[2]) >= 0.5f;
             const auto b = choirVowels.getLocalBounds().to<float>();
             g.setFillColor (sc::silk);
-            skin::text (g, "VOWEL", skin::sans (8.0f), b.withHeight (10.0f), yup::Justification::center, 0.3f, 0.85f);
-            const float w = b.getWidth() / 6.0f, y = b.getY() + 14.0f, h = b.getHeight() - 16.0f;
+            skin::text (g, "VOWEL", skin::sans (8.6f), b.withHeight (10.0f), yup::Justification::center, 0.3f, 0.85f);
+            const float w = b.getWidth() / 2.0f, y = b.getY() + 12.0f, h = (b.getHeight() - 12.0f) / 3.0f;
             for (int i = 0; i < 6; ++i)
             {
-                const R c (b.getX() + w * (float) i + 1.0f, y, w - 2.0f, h);
+                const R c (b.getX() + w * (float) (i % 2) + 1.0f, y + h * (float) (i / 2) + 1.0f, w - 2.0f, h - 2.0f);
                 const bool lit = on && i == v;
                 g.setFillColor (lit ? yup::Color (0xff3a2a08) : yup::Color (0xff201f1d));
                 g.fillRoundedRect (c, 2.0f);
                 g.setFillColor (lit ? yup::Color (0xffffc24a) : yup::Color (0xff6f6a60));
-                skin::text (g, lowrey::ChoirD575::kVowelNames[i], skin::sans (8.4f), c, yup::Justification::center, 0.1f, 1.0f);
+                skin::text (g, lowrey::ChoirD575::kVowelNames[i], skin::sans (10.0f), c, yup::Justification::center, 0.1f, 1.0f);
             }
         };
         surface.addAndMakeVisible (choirVowels);
@@ -2489,6 +2337,10 @@ void LowreyAudioProcessorEditor::gestureTap (const yup::GestureEvent& e)
 void LowreyAudioProcessorEditor::gestureLongPress (const yup::GestureEvent& e)
 {
     if (e.getPhase() != yup::GestureEvent::Phase::began || isMenuShowing()) return;
+    // the finger went down on a button: SYMPH moves the panel under it, and on a slow phone the finger could seem to rest
+    // on the wood by now
+    for (auto* control : panelControls)
+        if (auto* p = dynamic_cast<Piston*> (control); p != nullptr && p->isHeld()) return;
     for (auto* c = findComponentAt (e.getPosition()); c != nullptr && c != this; c = c->getParentComponent())
     {
         if (auto* t = dynamic_cast<TabButton*> (c))
@@ -3266,20 +3118,21 @@ void LowreyAudioProcessorEditor::buildTabs()
                         comboGroup ("GLIDE - AOC", { add (kRockerTabs[3], true, false, false), add (kRockerTabs[4], true, false, false),
                                                      add (kGlideDepthTab, true, false, false), addCombo (kComboAoc) }) };
     controls.silk = "CONTROLS";
+    // what is reached for while playing first, from the left hand's side, what is set once last (owner, 2026-12-25)
     // the two amplifiers (stereo, 2026-12-20): Lincolnwood Main/Leslie Swell and Great, GAK Tibia and
     // Reed/String (Both = Add Main to Leslie)
     controls.groups = { group ("LESLIE", kLeslieTabs, 0, kNumLeslieTabs, true, false, false),
-                        comboGroup ("STEREO", { addCombo (kComboStereoSwell), addCombo (kComboStereoGreat),
-                                                                addCombo (kComboStereoTibia), addCombo (kComboStereoReed) }),
                         // the GAK25H's Wow Wow, a voice of the Swell (back on 2026-12-24)
                         comboGroup ("WOW WOW", { addCombo (kComboWow), add (kWowRangeTab, true, false, false) }),
                         comboGroup ("SWELL TO GREAT - TREM - CANCEL", { addCombo (kComboS2g), add (kRockerTabs[9], true, false, false),
                                                                          add (kRockerTabs[10], true, false, false) }),
                         group ("VOLUME - TONE", kRockerTabs, 11, kFirstPedalRocker, true, false, false),
                         group ("PEDAL", kRockerTabs, kFirstPedalRocker, kFirstPedalRocker + 2, true, false, false),
-                        comboGroup ("PEDAL SUST. - VOL.", { addCombo (kComboPedSust), addCombo (kComboPedLevel) }) };
+                        comboGroup ("PEDAL SUST. - VOL.", { addCombo (kComboPedSust), addCombo (kComboPedLevel) }),
+                        comboGroup ("STEREO", { addCombo (kComboStereoSwell), addCombo (kComboStereoGreat),
+                                                addCombo (kComboStereoTibia), addCombo (kComboStereoReed) }) };
 
-    controls.groups[2].faders = { &wowAttackFader, &wowDecayFader, &wowVolumeFader };
+    controls.groups[1].faders = { &wowAttackFader, &wowDecayFader, &wowVolumeFader };
 
     // A line output has no amplifier and no Leslie (owner, 2026-12-09), so with the Leslie rocker on
     // LINE the two amplifiers' controls do nothing: they are drawn faded, like the DRIVE fader
@@ -3340,7 +3193,7 @@ void LowreyAudioProcessorEditor::layout()
     const float panelW = inner + 2 * panelPadX;
     // the Symphonizer plate leaves the panel when the section is off (owner, 2026-12-22)
     const bool plateShown = symphShown();
-    const float pH = plateShown ? plateH + kSynthH : 0.0f;
+    const float pH = plateShown ? kSynthH : 0.0f;
     // the Swell row's distance from what is above it: the fader strip brings its own
     const float padTop = plateShown ? 0.0f : panelPadTop;
     const float upperH = stripH + pH + padTop + 3 * rowH + 2 * rowGap + panelPadBottom;
@@ -3351,7 +3204,7 @@ void LowreyAudioProcessorEditor::layout()
     // the wood and metal are rendered once for the tallest console (the plate shown), and only
     // their top part shows: turning a section on or off then needs no new textures (a new pair each time
     // grew the memory by ~28 MB in a DAW automating those switches)
-    texH = baseH + (int) std::ceil (plateH + kSynthH - pH - padTop);
+    texH = baseH + (int) std::ceil (kSynthH - pH - padTop);
     surface.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     tabShadows.setBounds (0.0f, 0.0f, (float) baseW, (float) baseH);
     // the background keeps the tallest console's size too, so YUP keeps one cached texture for it, not one
@@ -3397,91 +3250,66 @@ void LowreyAudioProcessorEditor::layout()
     plateNames.setVisible (plateShown);
     plateNames.repaint();
     {
-        // the plate (owner's photos of the GAK and Freeman panels): an aluminium frame with its name top left and
-        // the strings' two switches after it; under them two black windows side by side, the strings' and the
-        // Choir's (owner, 2026-12-24: only their own controls here), each with its lit buttons and small faders
-        const float pad = 11.0f, lampW = 30.0f, lampPitch = 48.0f, fw = 39.0f, balanceW = 70.0f, vowelsW = 168.0f, split = 8.0f;
-        const R bands (brassPlate.getX() + 9.0f, brassPlate.getY() + 16.5f, brassPlate.getWidth() - 18.0f, kPlateBandH);
-        const float stringsW = 2.0f * pad + kStringsNameW + 6.0f * lampPitch + 6.0f * fw + balanceW;
-        const float choirW = 2.0f * pad + kChoirNameW + 3.0f * lampPitch + fw + vowelsW;
-        // what is left over goes between the blocks: two gaps in the strings' window, three in the Choir's
-        const float gap = std::floor ((bands.getWidth() - split - stringsW - choirW) / 5.0f);
-        stringBand = bands.withWidth (stringsW + 2.0f * gap);
-        choirBand = skin::edges (stringBand.getRight() + split, bands.getY(), bands.getRight(), bands.getBottom());
-        const float lampY = bands.getY() + 11.0f;
-        auto glowOver = [&] (const Piston& a, const Piston& b, R window)
+        // the plate, on the organ's own dark metal: the synthesizer's modules on its left two thirds, what makes the
+        // tone above and what moves it and where it goes below; the strings and the Choir on the right third
+        const float cellW = inner / (float) kSynthColumns, top = brassPlate.getY() + kSynthTop;
+        const float fy = kSynthHeadH + 1.0f, fh = kSynthRowH - kSynthGap - fy - 1.0f;
+        // the modules: row, first column, the one after the last
+        static constexpr int modules[kNumSynthModules][3] = { { 0, 0, 6 }, { 0, 6, 11 }, { 0, 11, 16 }, { 0, 16, 24 },
+                                                              { 1, 0, 4 }, { 1, 4, 8 }, { 1, 8, 11 }, { 1, 11, 13 }, { 1, 13, 16 }, { 1, 16, 20 }, { 1, 20, 24 } };
+        // cells of the grid: a row, and where they begin and end in columns, a little in from their module's edges
+        // (more on the left, where its first fader's numbers are)
+        auto cells = [&] (int row, float from, float to)
         {
-            return skin::edges (a.getX() - 11.0f, window.getY(), b.getRight() + 11.0f, window.getBottom());
+            float x0 = left, x1 = left;
+            for (const auto& m : modules)
+                if (m[0] == row && from >= (float) m[1] && from < (float) m[2])
+                {
+                    const float mx = left + cellW * (float) m[1] + 6.0f, w = cellW * (float) (m[2] - m[1]) - 10.0f, columns = (float) (m[2] - m[1]);
+                    x0 = mx + w * (from - (float) m[1]) / columns;
+                    x1 = mx + w * (to - (float) m[1]) / columns;
+                }
+            const float cy = top + kSynthRowH * (float) row;
+            return skin::edges (x0, cy, x1, cy + kSynthRowH - kSynthGap);
         };
-
-        float x = stringBand.getX() + pad + kStringsNameW + gap;
-        for (auto& l : strLamps) { l.setBounds ({ x + (lampPitch - lampW) * 0.5f, lampY, lampW, lampW }); x += lampPitch; }
-        strGlow.setBounds (glowOver (strLamps[0], strLamps[5], stringBand));
-        x += gap;
-        // those of both sets first, then the Freeman's own
-        for (auto* f : { &strSustainFader, &strVolumeFader, &strBalanceFader, &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader })
+        auto fader = [&] (Fader& f, int row, float from, float width = 1.0f) { const auto r = cells (row, from, from + width); f.setBounds ({ r.getX(), r.getY() + fy, r.getWidth(), fh }); };
+        // lit keys filling some cells, `across` to a line
+        auto keys = [&] (std::initializer_list<Piston*> list, int row, float from, float to, int across)
         {
-            const float w = f == &strBalanceFader ? balanceW : fw;
-            f->setBounds ({ x, bands.getY(), w, kPlateBandH });
-            x += w;
-        }
-        // the strings' keyboard switch on the title line, at their window's end; their model switch before it
-        keyboardSwitch.setBounds ({ stringBand.getRight() - 112.0f, brassPlate.getY() + 4.0f, 112.0f, 13.0f });
-        stringsSwitch.setBounds ({ keyboardSwitch.getX() - 78.0f - 176.0f, brassPlate.getY() + 4.0f, 176.0f, 13.0f });
+            const auto r = cells (row, from, to).withTrimmedTop (fy).reduced (1.5f, 1.0f);
+            const int lines = ((int) list.size() + across - 1) / across;
+            const float w = r.getWidth() / (float) across, hh = r.getHeight() / (float) lines;
+            int n = 0;
+            for (auto* k : list) { k->setBounds (R (r.getX() + w * (float) (n % across), r.getY() + hh * (float) (n / across), w, hh).reduced (0.6f, 0.8f)); ++n; }
+        };
+        for (int i = 0; i < 3; ++i) fader (synthFaders[i], 0, (float) i);
+        keys ({ &synthWaveKeys[0], &synthWaveKeys[1], &synthWaveKeys[2] }, 0, 3.0f, 4.0f, 1);
+        for (int i = 0; i < 2; ++i) fader (synthFaders[3 + i], 0, (float) (4 + i));   // the pulse's own two
+        for (int i = 0; i < 4; ++i) fader (synthFaders[5 + i], 0, (float) (6 + i));
+        fader (synthFaders[6], 0, 6.92f, 1.16f);   // RESONANCE, the longest name, between two short ones
+        keys ({ &synthTypeKeys[0], &synthTypeKeys[1], &synthTypeKeys[2] }, 0, 10.0f, 11.0f, 1);
+        for (int i = 0; i < kNumSynthMixFaders; ++i) fader (synthMixFaders[i], 0, (float) (11 + i));
+        for (int i = 0; i < 14; ++i) fader (synthFaders[9 + i], 1, (float) i);   // the envelopes, the tremolo, the vibrato, the volume
+        synthFaders[kNumSynthFaders - 1].setBounds ({});                         // the Ensemble send is its key
+        keys ({ &synthEnsKey, &synthSoloKey, &synthCancelKey }, 1, 14.0f, 15.0f, 1);
+        keys ({ &synthManualKeys[0], &synthManualKeys[1], &synthManualKeys[2] }, 1, 15.0f, 16.0f, 1);
 
-        // the D575 Choir's window: the three buttons, the volume, the vowel
-        x = choirBand.getX() + pad + kChoirNameW + gap;
-        for (auto& l : choirLamps) { l.setBounds ({ x + (lampPitch - lampW) * 0.5f, lampY, lampW, lampW }); x += lampPitch; }
-        choirGlow.setBounds (glowOver (choirLamps[0], choirLamps[2], choirBand));
-        x += gap;
-        choirVolumeFader.setBounds ({ x, bands.getY(), fw, kPlateBandH });
-        x += fw + gap;
-        choirVowels.setBounds ({ x, bands.getY() + 12.0f, choirBand.getRight() - pad - x, 34.0f });
+        keys ({ &strLamps[0], &strLamps[1], &strLamps[2], &strLamps[3], &strLamps[4], &strLamps[5] }, 0, 16.0f, 19.1f, 3);
+        keys ({ &strModelKeys[0], &strModelKeys[1], &strManualKeys[0], &strManualKeys[1] }, 0, 19.2f, 20.4f, 1);
+        fader (strSustainFader, 0, 20.4f); fader (strVolumeFader, 0, 21.4f); fader (strBalanceFader, 0, 22.4f, 1.6f);
+        fader (strBassFader, 1, 16.0f); fader (strTrebleFader, 1, 17.0f); fader (strAnimFader, 1, 18.0f); fader (strReverbFader, 1, 19.0f);
+        keys ({ &choirLamps[0], &choirLamps[1], &choirLamps[2] }, 1, 20.05f, 21.35f, 1);
+        fader (choirVolumeFader, 1, 21.35f);
+        choirVowels.setBounds (cells (1, 22.35f, 24.0f).withTrimmedTop (fy).reduced (2.0f, 1.0f));
+        for (auto* f : { &synthFaders[0], &synthFaders[3], &synthFaders[5], &synthMixFaders[0], &synthFaders[9], &synthFaders[13], &synthFaders[17], &synthFaders[20], &synthFaders[22], &strBassFader })
+            f->scaleNumbers = true;
 
-        // the synthesizer at the plate's foot, on the organ's own dark metal (owner, 2026-12-22): every control stands
-        // in the middle of a cell of one grid, two rows of eighteen, and the modules' edges meet across the rows.
-        // Above, what makes the tone; below, what moves it and where it goes
+        for (int i = 0; i < kNumSynthModules; ++i)
         {
-            synthBand = R (brassPlate.getX(), brassPlate.getY() + plateH + 3.0f, brassPlate.getWidth(), kSynthH - 3.0f);
-            const float cellW = synthBand.getWidth() / (float) kSynthColumns, k = kSynthCaps;
-            const float fy = kSynthHeadH + 1.0f, fh = kSynthRowH - kSynthGap - fy - 1.0f;
-            const float mid = fy + miniTop (k) + (fh - miniTop (k) - miniFoot (k, kSynthText)) * 0.5f;   // of the faders' travel
-            auto cell = [&] (int row, int column)
-            {
-                return R (synthBand.getX() + cellW * (float) column, synthBand.getY() + kSynthRowH * (float) row, cellW, kSynthRowH - kSynthGap);
-            };
-            auto fader = [&] (Fader& f, int row, int column) { const auto c = cell (row, column); f.setBounds ({ c.getX(), c.getY() + fy, cellW, fh }); };
-            auto lamp = [&] (Piston& l, int row, int column) { const auto c = cell (row, column); l.setBounds ({ c.getCenterX() - 15.0f, c.getY() + mid - 15.0f, 30.0f, 30.0f }); };
-            auto toggle = [&] (ModelSwitch& w, int row, int column)
-            {
-                const auto c = cell (row, column);
-                const float width = 60.0f, h = w.count == 3 ? 42.0f : 30.0f;
-                w.scale = 1.15f;
-                w.setBounds (R (c.getCenterX() - width * 0.5f + 1.0f, c.getY() + mid - h * 0.5f, width, h).enlarged (0.0f, kToggleRoom * w.scale));
-            };
-            // the pulse's own two faders stand after its button
-            for (int i = 0; i < 3; ++i) { fader (synthFaders[i], 0, i); lamp (synthWaveLamps[i], 0, 3 + i); }
-            for (int i = 0; i < 2; ++i) fader (synthFaders[3 + i], 0, 6 + i);
-            for (int i = 0; i < 4; ++i) fader (synthFaders[5 + i], 0, 8 + i);
-            toggle (synthFilterSw, 0, 12);
-            for (int i = 0; i < kNumSynthMixFaders; ++i) fader (synthMixFaders[i], 0, 13 + i);
-            for (int i = 0; i < 14; ++i) fader (synthFaders[9 + i], 1, i);   // the envelopes, the tremolo, the vibrato, the volume
-            synthFaders[kNumSynthFaders - 1].setBounds ({});                 // the Ensemble send is its lamp
-            lamp (synthEnsLamp, 1, 14);
-            toggle (synthModeSw, 1, 15);
-            toggle (synthCancelSw, 1, 16);
-            toggle (synthManualSw, 1, 17);
-            for (auto* f : { &synthFaders[0], &synthFaders[3], &synthFaders[5], &synthMixFaders[0], &synthFaders[9], &synthFaders[13], &synthFaders[17], &synthFaders[20], &synthFaders[22] })
-                f->scaleNumbers = true;
-            synthNameY = cell (0, 0).getY() + fy + fh - 11.0f * kSynthText;
-
-            static constexpr int place[kNumSynthModules][3] = { { 0, 0, 8 }, { 0, 8, 5 }, { 0, 13, 5 }, { 1, 0, 4 }, { 1, 4, 4 }, { 1, 8, 3 }, { 1, 11, 2 }, { 1, 13, 5 } };   // row, first column, columns
-            for (int i = 0; i < kNumSynthModules; ++i)
-            {
-                const auto a = cell (place[i][0], place[i][1]), b = cell (place[i][0], place[i][1] + place[i][2] - 1);
-                synthModule[i] = skin::edges (a.getX() + (place[i][1] == 0 ? 0.0f : kSynthGap * 0.5f), a.getY(),
-                                              b.getRight() - (place[i][1] + place[i][2] == kSynthColumns ? 0.0f : kSynthGap * 0.5f), a.getBottom());
-            }
+            const auto [row, from, to] = modules[i];
+            const float my = top + kSynthRowH * (float) row;
+            synthModule[i] = skin::edges (left + cellW * (float) from + (from == 0 ? 0.0f : kSynthGap * 0.5f), my,
+                                          left + cellW * (float) to - (to == kSynthColumns ? 0.0f : kSynthGap * 0.5f), my + kSynthRowH - kSynthGap);
         }
         applyPlateFace();
         if (! plateShown) hidePlate();
@@ -3491,21 +3319,25 @@ void LowreyAudioProcessorEditor::layout()
     y += rowH + rowGap;
 
     const float fxW = sectionWidth (effects, groupGap);
-    place (effects, { left, y, fxW, rowH }, false, false);
-    presetArea = { left + fxW + colGap, y, inner - fxW - colGap, rowH };
+    // The left hand leaves the keys to change a sound, so what it uses stands on its side, as the rockers at the left
+    // of the manuals do on the organ: here the presets, below them the vibrato and glide rockers. The stop tabs then
+    // read as on the organ: Swell, Special Effects, and the Great at the right (owner, 2026-12-25).
+    presetArea = { left, y, inner - fxW - colGap, rowH };
+    place (effects, { left + inner - fxW, y, fxW, rowH }, false, false);
     y += rowH + rowGap;
 
     const float grW = sectionWidth (great, groupGap);
-    place (great, { left, y, grW, rowH }, false, false);
+    const float grX = left + inner - grW;
+    place (great, { grX, y, grW, rowH }, false, false);
     // the maker's name parts the upper manual's rows from the lower's: printed on the Great's
     // title rule, centred in the stretch of rule right of the GREAT title (owner: no extra room)
     {
-        const float titleRight = left + grW * 0.5f + (skin::textWidth ("GREAT", skin::sans (9.0f, false), 0.45f) + 4.0f) * 0.5f + 8.0f;
+        const float titleRight = grX + grW * 0.5f + (skin::textWidth ("GREAT", skin::sans (9.0f, false), 0.45f) + 4.0f) * 0.5f + 8.0f;
         const float w = skin::keySlipWidth (keySlipH, "derickgtwk");
-        const float cx = (titleRight + left + grW) * 0.5f;
+        const float cx = (titleRight + grX + grW) * 0.5f;
         keySlipArea = { cx - w * 0.5f, y + silkH * 0.5f - keySlipH * 0.5f, w, keySlipH };
     }
-    place (vibGlide, { left + grW + colGap, y, inner - grW - colGap, rowH }, true, false);
+    place (vibGlide, { left, y, inner - grW - colGap, rowH }, false, true);
     {
         // the chorus's speed under its rocker, in the room the rockers leave under them (they are shorter than the stops)
         constexpr float w = 236.0f;
@@ -3544,8 +3376,9 @@ void LowreyAudioProcessorEditor::layout()
     display.setBounds (lcdArea.enlarged (3.0f));
 
     // the hardware strip: on the left GLIDE and HARP, large and red, apart from the plain buttons since they
-    // are played (owner, 2026-12-23); right-aligned SIZE, SPLIT and SYMPH, the four slide levers (EXPRESSION,
-    // DRIVE, MASTER, REPEAT SPEED) and the repeat's SYNC button
+    // are played (owner, 2026-12-23), with the harp's speed and the EXPRESSION beside them; then the buttons that
+    // open something (SYMPH, SPLIT, SIZE); right-aligned the levers set once (DRIVE, MASTER) and the repeat's
+    // speed with its SYNC button
     {
         auto bar = brandArea.withTrimmedTop (4.0f).withTrimmedBottom (2.0f);
         const float leverW = 142.0f, leverGap = 10.0f, btnY = bar.getY() + 10.0f, btnH = 20.0f;
@@ -3554,71 +3387,43 @@ void LowreyAudioProcessorEditor::layout()
         syncLabel = syncCol.withHeight (9.0f);
         syncButton.setBounds ({ syncCol.getX(), btnY, syncCol.getWidth(), btnH });
         right.removeFromRight (8.0f);
-        for (auto* f : { &repeatFader, &masterFader, &driveFader, &expressionFader })
+        for (auto* f : { &repeatFader, &masterFader, &driveFader })
         {
             f->setBounds (right.removeFromRight (leverW).withHeight (34.0f));
             right.removeFromRight (leverGap);
         }
-        right.removeFromRight (6.0f);
         const float playW = 92.0f, playH = 32.0f, playY = bar.getY() + 1.0f;
         glideButton.setBounds ({ bar.getX(), playY, playW, playH });
         harpButton.setBounds ({ glideButton.getRight() + 10.0f, playY, playW, playH });
         harpSpeedFader.setBounds ({ harpButton.getRight() + 16.0f, bar.getY(), leverW, 34.0f });
-        symphButton.setBounds ({ right.getRight() - 62.0f, btnY, 62.0f, btnH });
-        splitButton.setBounds ({ symphButton.getX() - 8.0f - 54.0f, btnY, 54.0f, btnH });
-        sizeButton.setBounds ({ splitButton.getX() - 8.0f - 48.0f, btnY, 48.0f, btnH });
+        expressionFader.setBounds ({ harpSpeedFader.getRight() + leverGap, bar.getY(), leverW, 34.0f });
+        // the three buttons centred in the room between the levers
+        const float buttons = 72.0f + 54.0f + 48.0f + 2.0f * 8.0f;
+        symphButton.setBounds ({ 0.5f * (expressionFader.getRight() + right.getRight() - buttons), btnY, 72.0f, btnH });
+        splitButton.setBounds ({ symphButton.getRight() + 8.0f, btnY, 54.0f, btnH });
+        sizeButton.setBounds ({ splitButton.getRight() + 8.0f, btnY, 48.0f, btnH });
     }
 }
 
 // ------------------------------------------------------------------------------- display
 
-// Bright smooth aluminium (the Symphonizer plate): a cool polished base lit from above, broad soft
-// reflections across it and a shine along its upper part.
-static void paintBrushedMetal (yup::Graphics& g, R r, uint32_t seed)
-{
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Color (0xfff3f2ee), 0.0f, r.getY(), 0.0f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffd2cfc9), 0.0f, r.getY() + r.getHeight() * 0.38f, 0.38f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffe4e2dd), 0.0f, r.getY() + r.getHeight() * 0.62f, 0.62f),
-        yup::ColorGradient::ColorStop (yup::Color (0xffaaa7a0), 0.0f, r.getBottom(), 1.0f) }));
-    g.fillRect (r);
-    // the reflections: soft bright bands across the grain, as a brushed sheet shows under a lamp
-    const float x0 = r.getX(), w = r.getWidth();
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.00f), x0, 0.0f, 0.0f),
-        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.38f), x0 + w * 0.16f, 0.0f, 0.16f),
-        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.00f), x0 + w * 0.33f, 0.0f, 0.33f),
-        yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.06f), x0 + w * 0.46f, 0.0f, 0.46f),
-        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.45f), x0 + w * 0.64f, 0.0f, 0.64f),
-        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.00f), x0 + w * 0.80f, 0.0f, 0.80f),
-        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.20f), x0 + w, 0.0f, 1.0f) }));
-    g.fillRect (r);
-    // polished smooth (owner, 2026-12-21: the plate's metal is smooth, with a shine): a bright
-    // highlight running along the upper part, crisp at its top, fading down
-    (void) seed;
-    const float hy = r.getY() + r.getHeight() * 0.12f, hh = r.getHeight() * 0.22f;
-    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.55f), hy, yup::Colors::white.withAlpha (0.0f), hy + hh));
-    g.fillRect (R (r.getX(), hy, r.getWidth(), hh));
-    g.setFillColor (yup::Colors::white.withAlpha (0.35f));
-    g.fillRect (R (r.getX(), hy - 0.6f, r.getWidth(), 0.6f));
-}
-
 bool LowreyAudioProcessorEditor::symStrings() const { return proc.getPlain (kParamStringsModel) >= 0.5f; }
 bool LowreyAudioProcessorEditor::symphShown() const { return proc.getPlain (kParamSymphOn) >= 0.5f; }
+
+std::vector<yup::Component*> LowreyAudioProcessorEditor::plateControls()
+{
+    std::vector<yup::Component*> all { &synthEnsKey, &synthSoloKey, &synthCancelKey, &choirVolumeFader, &choirVowels, &strSustainFader, &strVolumeFader,
+                                       &strBalanceFader, &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader };
+    auto add = [&all] (auto& list) { for (auto& c : list) all.push_back (&c); };
+    add (synthFaders); add (synthMixFaders); add (synthWaveKeys); add (synthTypeKeys); add (synthManualKeys);
+    add (strLamps); add (strModelKeys); add (strManualKeys); add (choirLamps);
+    return all;
+}
 
 // the section off: every control of the plate leaves the panel (applyPlateFace has shown its face)
 void LowreyAudioProcessorEditor::hidePlate()
 {
-    for (auto& b : strLamps) b.setVisible (false);
-    for (auto& b : choirLamps) b.setVisible (false);
-    for (auto* c : std::initializer_list<yup::Component*> { &strGlow, &strSustainFader, &strVolumeFader, &strBalanceFader, &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader,
-                                                            &keyboardSwitch, &stringsSwitch, &choirVolumeFader, &choirGlow, &choirVowels })
-        c->setVisible (false);
-    for (auto& f : synthFaders) f.setVisible (false);
-    for (auto& f : synthMixFaders) f.setVisible (false);
-    for (auto& b : synthWaveLamps) b.setVisible (false);
-    synthEnsLamp.setVisible (false);
-    for (auto* c : { &synthFilterSw, &synthModeSw, &synthManualSw, &synthCancelSw }) c->setVisible (false);
+    for (auto* c : plateControls()) c->setVisible (false);
 }
 
 // The strings' buttons: on the Freeman face the Freeman's own yellow-orange lamps (owner's photo of a Freeman
@@ -3630,171 +3435,46 @@ yup::Color LowreyAudioProcessorEditor::stringLampColour (bool h25, int i)
     return h25 ? h25Colours[i] : yup::Color (0xfff2a531);
 }
 
-// the plate shown: every control, and the strings' face (the Freeman's Bass, Treble, Animation, Reverberation and
-// keyboard switch only on its own)
+// the plate shown: every control, and the names and colours of the strings' face
 void LowreyAudioProcessorEditor::applyPlateFace()
 {
+    static const char* symphonicNames[6] = { "CANCEL\nLOWER", "CELLO 16'\nUPPER", "VIOLA 8'\nUPPER", "VIOLINA 4'\nUPPER", "VIOLA 8'\nLOWER", "VIOLINA 4'\nLOWER" };
+    static const char* freemanNames[6] = { "CANCEL\nORGAN", "LOW", "HIGH", "ENSEMBLE", "TOUCH\nVIBRATO", "CANCEL\nPRESET" };
     const bool ss = symStrings();
     stringFace = ss ? 1 : 0;
-    for (auto& f : synthFaders) f.setVisible (true);
-    for (auto& f : synthMixFaders) f.setVisible (true);
-    synthFaders[kNumSynthFaders - 1].setVisible (false);   // the Ensemble send is its lamp
-    for (auto& b : synthWaveLamps) b.setVisible (true);
-    synthEnsLamp.setVisible (true);
-    for (auto* c : { &synthFilterSw, &synthModeSw, &synthManualSw, &synthCancelSw }) c->setVisible (true);
-    for (int i = 0; i < 6; ++i) strLamps[i].lampColor = stringLampColour (ss, i);
-    for (auto& b : strLamps) b.setVisible (true);
-    for (auto& b : choirLamps) b.setVisible (true);
-    for (auto* c : std::initializer_list<yup::Component*> { &choirVolumeFader, &choirGlow, &choirVowels, &strGlow, &stringsSwitch,
-                                                            &strSustainFader, &strVolumeFader, &strBalanceFader })
-        c->setVisible (true);
-    for (auto* f : std::initializer_list<yup::Component*> { &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader, &keyboardSwitch })
-        f->setVisible (! ss);
+    for (auto* c : plateControls()) c->setVisible (true);
+    synthFaders[kNumSynthFaders - 1].setVisible (false);   // the Ensemble send is its key
+    for (int i = 0; i < 6; ++i)
+    {
+        strLamps[i].lampColor = stringLampColour (ss, i);
+        strLamps[i].setText ((ss ? symphonicNames : freemanNames)[i]);
+    }
+    for (auto* f : { &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader }) f->repaint();
 }
 
-void ModelSwitch::paint (yup::Graphics& g)
-{
-    const int m = get ? get() : 0;
-    lastDrawn = m;
-    const auto b = getLocalBounds().to<float>();
-    const yup::Color ink (0xff1c1b19);
-    const auto f = skin::sans (7.4f);
-    const float sh = 9.0f;
-    auto drawSlot = [&] (R slot, int positions)
-    {
-        g.setFillColor (yup::Color (0xff141312));
-        g.fillRoundedRect (slot, 2.0f);
-        g.setFillColor (yup::Colors::white.withAlpha (0.25f));
-        g.fillRect (R (slot.getX() + 1.0f, slot.getBottom() - 0.8f, slot.getWidth() - 2.0f, 0.8f));
-        const float kw = (slot.getWidth() - 2.0f) / (float) positions;
-        const R knob (slot.getX() + 1.0f + kw * (float) m, slot.getY() + 1.0f, kw, slot.getHeight() - 2.0f);
-        g.setFillColorGradient (skin::vgrad (yup::Color (0xfff4f3ef), knob.getY(), yup::Color (0xff8d8b86), knob.getBottom()));
-        g.fillRoundedRect (knob, 1.5f);
-        g.setFillColor (yup::Colors::black.withAlpha (0.35f));
-        g.fillRect (R (knob.getCenterX() - 0.4f, knob.getY() + 1.5f, 0.8f, knob.getHeight() - 3.0f));
-    };
-    g.setFillColor (ink);
-    if (vertical)
-    {
-        // a toggle switch at the left, its names stacked at its right, the chosen one in full ink
-        const auto rows = b.reduced (0.0f, kToggleRoom * scale);
-        const float rowH = rows.getHeight() / (float) count;
-        const int thrown = count == 2 ? (m == 0 ? -1 : 1) : m - 1;
-        {
-            auto saved = g.saveState();
-            const yup::Point<float> c (b.getX() + 7.5f * scale, b.getCenterY());
-            skin::transformInside (g, yup::AffineTransform::scaling (scale, scale, c.getX(), c.getY()));
-            paintToggle (g, c, thrown, rows.getHeight() * 0.5f / scale - 4.0f);
-        }
-        for (int i = 0; i < count; ++i)
-        {
-            g.setFillColor (sc::silk.withAlpha (m == i ? 1.0f : 0.45f));   // on the dark panel metal, under the plate
-            skin::text (g, names[i], skin::sans (7.4f * scale), R (b.getX() + 18.0f * scale, rows.getY() + rowH * (float) i, b.getWidth() - 18.0f * scale, rowH),
-                        yup::Justification::centerLeft, 0.1f, 1.0f);
-        }
-        return;
-    }
-    if (count == 3)
-    {
-        // a three-position slide, the names after it, the chosen one printed bold
-        const float sw = 33.0f;
-        const R slot (b.getX(), b.getCenterY() - sh * 0.5f, sw, sh);
-        float x = slot.getRight() + 6.0f;
-        for (int i = 0; i < 3; ++i)
-        {
-            const float w = skin::textWidth (names[i], f, 0.1f) + 8.0f;
-            g.setFillColor (ink.withAlpha (m == i ? 1.0f : 0.5f));
-            skin::text (g, names[i], f, R (x, b.getY(), w, b.getHeight()), yup::Justification::centerLeft, 0.1f, 1.0f);
-            nameX[i] = x; nameX[i + 1] = x + w;
-            x += w + 4.0f;
-        }
-        drawSlot (slot, 3);
-        return;
-    }
-    const float sw = 26.0f;
-    const float lw = (b.getWidth() - sw - 8.0f) * 0.5f;
-    const R slot (b.getX() + lw + 4.0f, b.getCenterY() - sh * 0.5f, sw, sh);
-    g.setFillColor (ink.withAlpha (m == 0 ? 1.0f : 0.5f));
-    skin::text (g, names[0], f, R (b.getX(), b.getY(), lw, b.getHeight()), yup::Justification::centerRight, 0.1f, 1.0f);
-    g.setFillColor (ink.withAlpha (m == 1 ? 1.0f : 0.5f));
-    skin::text (g, names[1], f, R (slot.getRight() + 4.0f, b.getY(), lw, b.getHeight()), yup::Justification::centerLeft, 0.1f, 1.0f);
-    drawSlot (slot, 2);
-}
-
-void ModelSwitch::mouseDown (const yup::MouseEvent& e)
-{
-    if (e.isRightButtonDown()) { if (onMenu) onMenu(); return; }
-    if (! set) return;
-    const float x = e.getPosition().getX(), w = (float) getWidth();
-    const int now = get ? get() : 0;
-    int to = now;
-    if (vertical)
-        to = yup::jlimit (0, count - 1, (int) ((e.getPosition().getY() - kToggleRoom * scale) / yup::jmax (1.0f, ((float) getHeight() - 2.0f * kToggleRoom * scale) / (float) count)));
-    else if (count == 3)
-    {
-        // a click on a name picks it, a click on the slide steps to the next position
-        if (x < 33.0f) to = (now + 1) % 3;
-        else for (int i = 0; i < 3; ++i) if (x >= nameX[i] && x < nameX[i + 1] + 4.0f) to = i;
-    }
-    else
-        // a click on a name picks it, a click on the switch flips it
-        to = x < w * 0.38f ? 0 : x > w * 0.62f ? 1 : 1 - now;
-    if (to != now) set (to);
-}
-
-// The Brass Symphonizer plate, after the GAK25H panel photo (owner: "a black line on something
-// silver"): brushed aluminium edged with a fine black line, everything printed on it in black, the
-// levers' slots running in thin black bands, the lit buttons with their names and combination brackets.
+// The Symphonizer plate's modules: wells in the panel metal, each under a strip for its name. The strings' and the
+// Choir's have a strip of warm brass, so that the three instruments are told apart at a glance.
 void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
 {
-    const auto plate = brassPlate.withHeight (dims::plateH).reduced (0.0f, 2.0f);
-    // the aluminium: bright brushed metal, lit from above
-    paintBrushedMetal (g, plate, 1u);
-    // a bright top edge, a shadowed bottom one, and the fine black line printed inside the edge
-    g.setFillColor (yup::Colors::white.withAlpha (0.55f));
-    g.fillRect (plate.withHeight (1.0f));
-    g.setFillColor (yup::Colors::black.withAlpha (0.45f));
-    g.fillRect (R (plate.getX(), plate.getBottom() - 1.0f, plate.getWidth(), 1.0f));
+    for (int i = 0; i < kNumSynthModules; ++i)
     {
-        const auto line = plate.reduced (3.5f, 3.5f);
-        g.setFillColor (yup::Color (0xff1b1a18));
-        g.fillRect (line.withHeight (0.9f));
-        g.fillRect (R (line.getX(), line.getBottom() - 0.9f, line.getWidth(), 0.9f));
-        g.fillRect (line.withWidth (0.9f));
-        g.fillRect (R (line.getRight() - 0.9f, line.getY(), 0.9f, line.getHeight()));
-    }
-    // the two black windows (the strings', the Choir's), with a faint sheen at the top edge
-    for (const auto* wp : { &stringBand, &choirBand })
-    {
-        const auto& w = *wp;
-        if (w.isEmpty()) continue;
-        g.setFillColor (yup::Color (0xff141312));
-        g.fillRect (w);
-        g.setFillColor (yup::Colors::white.withAlpha (0.06f));
-        g.fillRect (w.withHeight (w.getHeight() * 0.4f));
-        g.setFillColor (yup::Colors::black.withAlpha (0.5f));
-        g.fillRect (R (w.getX(), w.getBottom(), w.getWidth(), 0.8f));
-    }
-    // the synthesizer's modules: wells in the panel metal, each under a strip for its name
-    if (! synthBand.isEmpty())
-    {
-        for (const auto& m : synthModule)
-        {
-            // the lower edge catching the light, the upper one in shade
-            g.setFillColor (yup::Colors::white.withAlpha (0.13f));
-            g.fillRoundedRect (skin::moved (m, 0.0f, 0.9f), 3.5f);
-            g.setFillColor (yup::Color (0xff050505));
-            g.fillRoundedRect (m, 3.5f);
-            const auto in = m.reduced (0.9f);
-            g.setFillColorGradient (skin::vgrad (yup::Color (0xff17181a), in.getY(), yup::Color (0xff232528), in.getBottom()));
-            g.fillRoundedRect (in, 2.8f);
-            const auto head = in.withHeight (dims::kSynthHeadH - 0.9f);
-            g.setFillColorGradient (skin::vgrad (yup::Color (0xff4a4d52), head.getY(), yup::Color (0xff34373b), head.getBottom()));
-            g.fillRoundedRect (head, 2.8f);
-            g.fillRect (head.withTrimmedTop (4.0f));
-            g.setFillColor (yup::Colors::black.withAlpha (0.7f));
-            g.fillRect (R (head.getX(), head.getBottom(), head.getWidth(), 0.9f));
-        }
+        const auto& m = synthModule[i];
+        // the lower edge catching the light, the upper one in shade
+        g.setFillColor (yup::Colors::white.withAlpha (0.13f));
+        g.fillRoundedRect (skin::moved (m, 0.0f, 0.9f), 3.5f);
+        g.setFillColor (yup::Color (0xff050505));
+        g.fillRoundedRect (m, 3.5f);
+        const auto in = m.reduced (0.9f);
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xff17181a), in.getY(), yup::Color (0xff232528), in.getBottom()));
+        g.fillRoundedRect (in, 2.8f);
+        const auto head = in.withHeight (dims::kSynthHeadH - 0.9f);
+        const bool warm = isStringModule (i) || isChoirModule (i);
+        g.setFillColorGradient (warm ? skin::vgrad (yup::Color (0xff7a6236), head.getY(), yup::Color (0xff54421f), head.getBottom())
+                                     : skin::vgrad (yup::Color (0xff4a4d52), head.getY(), yup::Color (0xff34373b), head.getBottom()));
+        g.fillRoundedRect (head, 2.8f);
+        g.fillRect (head.withTrimmedTop (4.0f));
+        g.setFillColor (yup::Colors::black.withAlpha (0.7f));
+        g.fillRect (R (head.getX(), head.getBottom(), head.getWidth(), 0.9f));
     }
 }
 
@@ -3804,86 +3484,11 @@ void LowreyAudioProcessorEditor::paintPlateNames (yup::Graphics& g)
 {
     auto unshifted = g.saveState();
     skin::transformInside (g, yup::AffineTransform::translation (-plateNames.getX(), -plateNames.getY()));
-    const auto plate = brassPlate.withHeight (dims::plateH).reduced (0.0f, 2.0f);
-    // the synthesizer's modules
-    {
-        static const char* names[kNumSynthModules] = { "OSCILLATOR", "FILTER", "BRASS MIXER", "FILTER ENVELOPE", "VOLUME ENVELOPE", "TREMOLO  /  REPEAT", "VIBRATO", "OUTPUT" };
-        g.setFillColor (sc::silk);
-        for (int i = 0; i < kNumSynthModules; ++i)
-            skin::text (g, names[i], skin::sans (8.8f), synthModule[i].withHeight (dims::kSynthHeadH), yup::Justification::center, 0.2f, 1.0f);
-        // the names of the buttons and switches, on the faders' line of names
-        auto under = [&] (const yup::Component& c, const char* name)
-        {
-            const auto cb = c.getBounds();
-            const float y = synthNameY + (cb.getY() >= synthBand.getY() + dims::kSynthRowH ? dims::kSynthRowH : 0.0f);
-            skin::text (g, name, skin::sans (6.8f * dims::kSynthText), R (cb.getCenterX() - 32.0f, y, 64.0f, 10.0f * dims::kSynthText), yup::Justification::center, 0.06f, 1.0f);
-        };
-        static const char* waves[3] = { "SQUARE", "SAW", "PULSE" };
-        for (int i = 0; i < 3; ++i) under (synthWaveLamps[i], waves[i]);
-        under (synthFilterSw, "TYPE");
-        under (synthEnsLamp, "ENSEMBLE");
-        under (synthModeSw, "KEYS");
-        under (synthCancelSw, "ORGAN");
-        under (synthManualSw, "MANUAL");
-    }
-
-    const yup::Color ink (0xff1c1b19);
-    // the plate's name, black italic on the metal above the first window
-    {
-        auto saved = g.saveState();
-        const R t (stringBand.getX() + 4.0f, plate.getY() + 4.0f, 260.0f, 11.0f);
-        skin::transformInside (g, yup::AffineTransform::shearing (-0.2f, 0.0f).translated (0.2f * t.getCenterY(), 0.0f));
-        g.setFillColor (ink);
-        skin::text (g, "Symphonizers and Synthesizer", skin::serif (11.5f), t,
-                    yup::Justification::centerLeft, 0.02f, 1.0f);
-    }
-    // on the windows the print is light: each section's name, its buttons' names under them
-    const yup::Color print (0xffe9e4d6);
-    const auto small = skin::sans (7.4f);
-    g.setFillColor (print);
-    for (const auto& [window, name] : { std::pair<R, const char*> { stringBand, "STRINGS" }, { choirBand, "CHOIR" } })
-        skin::text (g, name, skin::serif (14.0f), R (window.getX() + 11.0f, window.getY(), 90.0f, window.getHeight()), yup::Justification::centerLeft, 0.1f, 1.0f);
-    auto centreOf = [] (const Piston& b) { return b.getBounds().getCenterX(); };
-    auto nameUnder = [&] (const Piston& b, const char* line1, const char* line2)
-    {
-        const R l1 (centreOf (b) - 24.0f, b.getBottom() + 2.5f, 48.0f, 7.4f);
-        skin::text (g, line1, small, l1, yup::Justification::center, 0.06f, 1.0f);
-        if (*line2 != 0) skin::text (g, line2, small, l1.translated (0.0f, 7.2f), yup::Justification::center, 0.06f, 1.0f);
-    };
-    // a bracket over the buttons from a to b with its name in the middle
-    auto bracketOver = [&] (const Piston& a, const Piston& b, const char* name)
-    {
-        const float x0 = centreOf (a), x1 = centreOf (b), y = a.getY() - 6.0f;
-        const float tw = skin::textWidth (name, small, 0.12f) + 6.0f, mid = (x0 + x1) * 0.5f;
-        g.fillRect (R (x0, y, 0.9f, 3.0f));
-        g.fillRect (R (x1 - 0.9f, y, 0.9f, 3.0f));
-        g.fillRect (R (x0, y, mid - tw * 0.5f - x0, 0.9f));
-        g.fillRect (R (mid + tw * 0.5f, y, x1 - mid - tw * 0.5f, 0.9f));
-        skin::text (g, name, small, R (mid - tw * 0.5f, y - 3.6f, tw, 7.0f), yup::Justification::center, 0.12f, 1.0f);
-    };
-    static const char* choirNames[3][2] = { { "UPPER", "CHOIR" }, { "LOWER", "CHOIR" }, { "SOLO", "VOICE" } };
-    for (int i = 0; i < 3; ++i) nameUnder (choirLamps[i], choirNames[i][0], choirNames[i][1]);
-
-    static const char* symphonicNames[6][2] = { { "CANCEL", "LOWER" }, { "CELLO", "16'" }, { "VIOLA", "8'" },
-                                                { "VIOLINA", "4'" }, { "VIOLA", "8'" }, { "VIOLINA", "4'" } };
-    static const char* freemanNames[6][2] = { { "CANCEL", "ORGAN" }, { "LOW", "" }, { "HIGH", "" },
-                                              { "ENSEMBLE", "" }, { "TOUCH", "VIBRATO" }, { "CANCEL", "PRESET" } };
-    const bool ss = symStrings();
-    for (int i = 0; i < 6; ++i) nameUnder (strLamps[i], (ss ? symphonicNames : freemanNames)[i][0], (ss ? symphonicNames : freemanNames)[i][1]);
-    if (ss)
-    {
-        bracketOver (strLamps[1], strLamps[3], "UPPER");
-        bracketOver (strLamps[4], strLamps[5], "LOWER");
-    }
-    else
-    {
-        bracketOver (strLamps[1], strLamps[4], "STRING EFFECTS");
-        // the strings' keyboard switch, its name before it, on the metal
-        const auto kb = keyboardSwitch.getBounds();
-        const float kw = skin::textWidth ("STRINGS ON", small, 0.12f) + 8.0f;
-        g.setFillColor (ink);
-        skin::text (g, "STRINGS ON", small, R (kb.getX() - kw, kb.getY(), kw, kb.getHeight()), yup::Justification::centerRight, 0.12f, 1.0f);
-    }
+    static const char* names[kNumSynthModules] = { "OSCILLATOR", "FILTER", "BRASS MIXER", "STRINGS", "FILTER ENVELOPE", "VOLUME ENVELOPE", "TREMOLO / REPEAT", "VIBRATO", "OUTPUT",
+                                                   "STRINGS - TONE", "CHOIR" };
+    g.setFillColor (sc::silk);
+    for (int i = 0; i < kNumSynthModules; ++i)
+        skin::text (g, names[i], skin::sans (8.8f), synthModule[i].withHeight (dims::kSynthHeadH), yup::Justification::center, 0.2f, 1.0f);
 }
 
 yup::String LowreyAudioProcessorEditor::lcdLine (int which) const
@@ -4086,10 +3691,9 @@ void LowreyAudioProcessorEditor::showHelp (const yup::Component& control, const 
     {
         const auto* tab = dynamic_cast<const TabButton*> (&control);
         const auto* button = dynamic_cast<const Piston*> (&control);
-        const auto* toggle = dynamic_cast<const ModelSwitch*> (&control);
         const auto* fader = dynamic_cast<const Fader*> (&control);
         if (fader != nullptr) foot = "Double-click: default.   Right-click: MIDI Learn.";
-        else if (tab != nullptr || (toggle != nullptr && toggle->onMenu)
+        else if (tab != nullptr
                  || (button != nullptr && button->onMenu && ! lowrey::sameId (helpId, "ui_str_off"))) foot = "Right-click: MIDI Learn.";
     }
     const auto text = yup::String::fromUTF8 (help->body);
@@ -4238,8 +3842,6 @@ void LowreyAudioProcessorEditor::timerCallback()
     {
         layout();
         background.repaint();
-        for (auto& b : strLamps) b.repaint();
-        strGlow.repaint();
     }
 
     // the help balloon, after the pointer has rested on a control for a moment

@@ -147,7 +147,7 @@ SSO-25 has three divisions, each answering its own MIDI channel:
 | 2 | Lower keyboard (**Great**) | C2 to C7 (notes 36–96) |
 | 3 | **Pedals** | from C2 (note 36) up |
 
-Notes on other channels are ignored. With **one keyboard**, press **SPLIT** (left of the EXPRESSION lever): the
+Notes on other channels are ignored. With **one keyboard**, press **SPLIT** (at the top, beside SYMPH): the
 display shows the KEYBOARD SPLIT page. Click the SPL line to switch the split on, and the AT line
 (or the mouse wheel over it) to choose where the Swell starts, from C3 to C6 (C4 by default).
 Below C2 plays the pedals, from C2 up to the split the Great, and from the split up the Swell, all
@@ -180,7 +180,7 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
     **Leslie speaker** used by Leslie Internal. Tube and speaker are saved in presets.
 - **Rest the pointer on any control**: a balloon says what it does. On a phone or tablet, hold a tab and choose
   *What it does*.
-- **Right-click a tab, a rocker, a lever, a lit button of the plate, GLIDE or HARP**: **MIDI Learn** for that control, then move a
+- **Right-click a tab, a rocker, a lever, a lit key of the plate, GLIDE or HARP**: **MIDI Learn** for that control, then move a
   knob or press a key or pad. Each learned control gets a submenu: *Switch/Follow* (on while held,
   or the knob follows) or *Toggle* (every press flips it), and *Forget this control*. Rockers and
   faders also have **Reset to default**, and in a DAW **DAW menu for this parameter...** opens the
@@ -201,12 +201,13 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   ones are Vibrato (Off / Light / Heavy), AOC (Off / Soft / Full), Swell to Great (Off / Soft /
   Full), Pedal Sustain (Off / Medium / Long), Pedal volume (Soft / Medium / Full) and LESLIE TREM.
 - **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
-  until you close it, and a preset that uses it opens it for itself): click a lit button to turn a string or
-  Choir voice on. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
-  them off. The synthesizer, in two rows under them, sounds once its VOLUME fader is up; drag a
+  until you close it, and a preset that uses it opens it for itself): the
+  synthesizer on the left, the strings and the Choir on the right, under gold titles. Its keys light up when on, and
+  carry their names; the strings' tone faders rest, faded, with the Symphonic strings. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
+  them off. The synthesizer sounds once its VOLUME fader is up; drag a
   fader up or down, double-click it for its default. Its BRASS MIXER adds four brass sounds to its own filter:
   FLUGEL with CORNET makes a Tuba, CORNET with POST a Trumpet, FLUGEL with KRUMET a Saxophone. Its CANCEL
-  switch leaves only the synthesizer on its manual (and the Wow Wow, on the Swell).
+  ORGAN key leaves only the synthesizer on its manual (and the Wow Wow, on the Swell).
 - **WOW WOW**, the green rockers, is a voice of the Swell with a filter that opens once per phrase. It needs no
   SYMPH; its attack, decay and volume faders stand beside the rockers.
 - **The levers** (EXPRESSION, DRIVE, MASTER, REPEAT SPEED, GOLDEN HARP SPEED beside HARP and CHORUS SPEED under
@@ -222,7 +223,7 @@ The **LESLIE** rocker (bottom left) decides where the sound goes:
 - **LINE**: the clean signal, with no amplifier, no Drive and no Leslie, and **each division on its
   own output**, with its Ensemble, strings, Choir and synthesizer.
 
-The **STEREO** rockers next to it are the organ's two amplifiers, Main and Leslie. **Swell** and
+The **STEREO** rockers at the other end are the organ's two amplifiers, Main and Leslie. **Swell** and
 **Great** (the Lincolnwood's) send each manual to the Main, the Leslie or Both; **Tibia** and
 **Reeds** (from the Lowrey GAK25H) do the same for the flutes and for the reeds, strings and
 diapasons. On INTERNAL the Leslie amplifier plays the rotor and the Main the stationary speakers; on
