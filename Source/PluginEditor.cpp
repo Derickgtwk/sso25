@@ -2513,7 +2513,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
 
     const int layoutChoice = yup::roundToInt (proc.getPlain (kParamMidiLayout));
     auto layoutMenu = m.sub();
-    layoutMenu.note ("Saved in presets (one without it leaves it as it is)");
+    layoutMenu.note ("Presets never change it");
     layoutMenu.item ("Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", true, layoutChoice == 0, [this] { proc.setPlain (kParamMidiLayout, 0.0f); });
     layoutMenu.item ("One channel, split at " + LowreyAudioProcessor::midiNoteName (proc.splitNote()) + " (pedal below C2)", true, layoutChoice == 1, [this] { proc.setPlain (kParamMidiLayout, 1.0f); });
     m.addSub ("Keyboard layout", layoutMenu);

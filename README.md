@@ -154,8 +154,7 @@ Below C2 plays the pedals, from C2 up to the split the Great, and from the split
 on any channel. Press SPLIT again to go back: the button stays lit, and the display shows the split point,
 for as long as the split is on. With a finger, tapping that page opens a menu with the same choices, and the
 browser version starts every visit with the split off. The same choice is in the right-click menu >
-**Keyboard layout**. The layout and split point are saved in presets (a preset without them leaves
-yours as they are).
+**Keyboard layout**. Presets never change the layout or the split point: only you do.
 
 Built-in controllers, on any channel:
 

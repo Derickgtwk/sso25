@@ -16,6 +16,7 @@
 
 ### Fixes
 
+- **Presets no longer switch the keyboard split.** A preset saved while the split was on divided the keyboard again each time it was loaded, even after you had switched the split off. The split and its point now change only when you change them; what older presets hold of them is skipped.
 - **A split left on by mistake is easy to see.** The SPLIT button stays lit and the display shows the split point while the keyboard is split; before, nothing showed it once the page was closed. On touch screens a pinch that started on the display, or a tap a few pixels low, could switch the split on: a tap now opens a menu with large rows. In the browser, every visit starts with the split off.
 - **The synthesizer's Repeat no longer clicks.** At every strike the held notes dropped to a fifth of their level all at once, which made a crackle that ran along with the Repeat, loudest on dark, sustained sounds. They now fall in about 5 milliseconds, and the strikes keep their strength and their speed.
 
