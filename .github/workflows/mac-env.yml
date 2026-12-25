@@ -16,14 +16,20 @@ on:
             'tests/mac_standalone_sound.sh', 'tests/mac_input.swift',
             'tests/AuZoo.mm', 'tests/host_window_mac.mm', 'cmake/**']
 
+concurrency:
+  group: mac-env-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - run: brew install ninja
+      - uses: ./.github/actions/compiler-cache   # the same build as build.yml's, so the same cache
+        with: { name: macos }
       - name: Configure
-        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+        run: cmake -B build -G Ninja $CACHE_FRIENDLY -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
       - name: Build
         run: |
           set -o pipefail
@@ -43,6 +49,9 @@ jobs:
           mkdir -p out/hosts
           for h in Vst3Host ClapHost Vst3Zoo ClapZoo AuZoo; do cp "$(pick -name $h -type f)" out/hosts/; done
           cd out && zip -r -y -q ../mac-build.zip . && cd ..
+          ccache -s
+      - uses: actions/cache/save@v4
+        with: { path: .ccache, key: 'ccache-macos-${{ github.run_id }}-${{ github.run_attempt }}' }
       - uses: actions/upload-artifact@v4
         with: { name: mac-build, path: mac-build.zip }
 

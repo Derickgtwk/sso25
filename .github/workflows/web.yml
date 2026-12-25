@@ -1,8 +1,9 @@
 name: Web version
 
 # SSO-25 in the browser: the Standalone app built for WebAssembly (Emscripten), published on GitHub
-# Pages so that anyone can play it from the README without installing anything. Pull requests only
-# build it (a change that breaks the web build shows up there); main publishes it.
+# Pages so that anyone can play it from the README without installing anything. main publishes it. A pull
+# request's build goes to the page's test/ folder (web-test.yml), minutes after the push and long before the
+# plugins of the three systems are built and tested: the browser version is where a change is tried first.
 #
 # One-time setup by the repository owner: Settings > Pages > Build and deployment > Source:
 # "GitHub Actions". Until then the "publish" job fails and the page does not exist.
@@ -33,6 +34,11 @@ jobs:
       - name: Install Ninja
         run: sudo apt-get update && sudo apt-get install -y ninja-build
 
+      - name: Compiler cache
+        uses: ./.github/actions/compiler-cache
+        with:
+          name: web
+
       - name: Set up Emscripten
         uses: mymindstorm/setup-emsdk@v16
         with:
@@ -40,10 +46,18 @@ jobs:
           actions-cache-folder: emsdk-cache
 
       - name: Configure
-        run: emcmake cmake -G Ninja -B build-web -DCMAKE_BUILD_TYPE=Release
+        # Emscripten calls ccache itself, around the real compiler
+        run: |
+          unset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER
+          emcmake cmake -G Ninja -B build-web $CACHE_FRIENDLY -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: cmake --build build-web --target sso25_standalone_plugin
+        run: EM_COMPILER_WRAPPER=ccache cmake --build build-web --target sso25_standalone_plugin && ccache -s
+
+      - uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-web-${{ github.run_id }}-${{ github.run_attempt }}
 
       # The page: SSO-25.html becomes index.html, beside the code it loads and mini-coi.js (a service
       # worker that gives the page the cross-origin isolation its audio thread needs, which GitHub
@@ -73,10 +87,17 @@ jobs:
           npx playwright install --with-deps chromium
           NODE_PATH="$PWD/node_modules" timeout 300 node "$GITHUB_WORKSPACE/tests/web_split.js" "$GITHUB_WORKSPACE/site"
 
+      # main's page also starts its test/ folder over; a pull request's page is put there by web-test.yml,
+      # which takes the rest of the site from main's last run (so it is kept for as long as GitHub allows)
+      - name: The test page
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then mkdir ../test && cp site/* ../test/ && mv ../test site/test; fi
+
       - name: Upload the page
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+          retention-days: 90
 
   # The page in the real Safari: Mac and iPhone (in Apple's simulator). By hand, from Actions > Web version >
   # Run workflow, because GitHub's Macs are few and often busy. Three kinds of Mac: their graphics differ.
@@ -115,6 +136,9 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages   # one publish at a time, also with web-test.yml
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

@@ -8,14 +8,16 @@ C++ runtime's own AVX/FMA3 paths. Those functions carry the extension in their n
 fails the check, because on a CPU without that extension the host would close at once ("illegal
 instruction"), which is what users with pre-2013 CPUs (no AVX2) reported.
 
-    cpu_baseline_check.py [-v] [--baseline sse2|sse4.2] [--map file.map] <binary, object file or static library>...
+    cpu_baseline_check.py [-v] [--baseline sse2|sse4.2] [--passed list] [--map file.map] <binary, object file or static library>...
 
 Object files and static libraries carry their function names (static ones too); a stripped plugin
 binary does not, so CI checks what it was linked from. --map (MSVC /MAP) names only public symbols,
 so in a binary a static function is reported under the public one before it.
+--passed keeps the checksums of the files that passed: the same file, checked by this same script, is
+not read again.
 Needs llvm-objdump (or GNU objdump for ELF). Exit code 1 lists the offending functions.
 """
-import bisect, collections, os, re, shutil, subprocess, sys
+import bisect, collections, hashlib, os, re, shutil, subprocess, sys
 
 # Functions that may use extensions beyond SSE2 because their callers check the CPU first.
 DISPATCHED = re.compile(
@@ -145,19 +147,43 @@ def sniff_macho_universal(path):
 
 VERBOSE = False
 
+def sha(path):
+    with open(path, "rb") as f: return hashlib.file_digest(f, "sha256").hexdigest() if hasattr(hashlib, "file_digest") else hashlib.sha256(f.read()).hexdigest()
+
+def start_worker(allowed): ALLOWED.update(allowed)
+def check_one(job): return (job[0],) + check(*job)
+
 def main():
     global VERBOSE
-    args = sys.argv[1:]; mapfile = None; failed = False
-    while args and args[0] in ("-v", "--baseline"):
+    args = sys.argv[1:]; mapfile = None; failed = False; listfile = None
+    while args and args[0] in ("-v", "--baseline", "--passed"):
         if args[0] == "-v": VERBOSE = True; args = args[1:]
+        elif args[0] == "--passed": listfile = args[1]; args = args[2:]
         else: ALLOWED.update(BASELINES[args[1]]); args = args[2:]
     if len(args) >= 2 and args[0] == "--map": mapfile = args[1]; args = args[2:]
     if not args: sys.exit(__doc__)
     tool = objdump_tool()
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
-        results = list(pool.map(lambda p: (p,) + check(p, tool, mapfile), args))
     quiet = len(args) > 3
+    sums = {}; passed = set()
+    if listfile:
+        # a list made by another version of this script, objdump or baseline starts over
+        version = subprocess.run([tool[0], "--version"], capture_output=True, text=True).stdout
+        head = hashlib.sha256((sha(__file__) + version + repr(sorted(ALLOWED))).encode()).hexdigest()
+        lines = open(listfile).read().split() if os.path.exists(listfile) else []
+        if lines and lines[0] == head: passed = set(lines[1:])
+        sums = {p: sha(p) for p in args}
+        todo = [p for p in args if sums[p] not in passed]
+        print(f"{len(args)} files, {len(args) - len(todo)} of them the same as when they passed")
+        args = todo
+    # processes, not threads: the time goes into reading the disassembly here, in Python; the largest first
+    from concurrent.futures import ProcessPoolExecutor
+    args.sort(key=os.path.getsize, reverse=True)
+    with ProcessPoolExecutor(max_workers=os.cpu_count() or 2, initializer=start_worker, initargs=(set(ALLOWED),)) as pool:
+        results = list(pool.map(check_one, [(p, tool, mapfile) for p in args]))
+    if listfile:
+        passed |= {sums[r[0]] for r in results if not r[3]}
+        os.makedirs(os.path.dirname(listfile) or ".", exist_ok=True)
+        with open(listfile, "w") as f: f.write("\n".join([head] + sorted(passed)) + "\n")
     allok = collections.Counter(); alltotal = collections.Counter()
     for path, total, (ok, okc), bad in results:
         allok.update(ok); alltotal.update(total)

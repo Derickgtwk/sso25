@@ -1,0 +1,62 @@
+name: Web test page
+
+# The browser version of a pull request, at <the page>/test/, so that it can be played before anything is
+# merged. Runs after "Web version" has built and tested it, from main's copy of this file (GitHub Pages only
+# takes what main's workflows publish). The page itself stays main's: one publish replaces the whole site,
+# so this puts main's last page and the pull request's together. The next publish of main starts test/ over.
+
+on:
+  workflow_run:
+    workflows: [Web version]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    # only branches of this repository: a fork's code must not go on the owner's page
+    if: >-
+      github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}test/
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.event.workflow_run.id }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Put the two pages together
+        run: |
+          main=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/web.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id')
+          echo "main's page: run $main; the test page: run $RUN ($BRANCH, $COMMIT)"
+          for r in "$main" "$RUN"; do
+            gh run download "$r" --repo "$GITHUB_REPOSITORY" --name github-pages --dir "page-$r"
+            mkdir "site-$r" && tar -xf "page-$r/artifact.tar" -C "site-$r"
+          done
+          mv "site-$main" site && rm -rf site/test && mv "site-$RUN" site/test && rm -rf site/test/test
+          [[ -s site/index.html && -s site/SSO-25.wasm && -s site/test/index.html && -s site/test/SSO-25.wasm ]]
+          # so that nobody takes it for the published version
+          sed -i -E "0,/<title>/s|<title>|<title>TEST ${COMMIT::7}: |" site/test/index.html
+          sed -i "s|Lowrey organ, in the browser|TEST version ${COMMIT::7}|" site/test/index.html
+          grep -o "<title>.*</title>" site/index.html site/test/index.html
+          ls -la site site/test
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          retention-days: 5
+
+      - name: Publish on GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
