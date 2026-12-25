@@ -10,7 +10,7 @@
 - **Windows 7 without the shader compiler update.** The panel's shaders now come compiled inside the plugin, so Windows 7 (64-bit, Service Pack 1) no longer needs the KB4019990 update to show the window. Still experimental.
 - **macOS 10.14 Mojave and 10.15 Catalina on Intel Macs, experimental.** The plugin used to need macOS 11. It has been tested the way those systems draw it, but not yet on a real one: reports are welcome.
 - On large windows, the longest names on the tabs (CLARINET, TRUMPET) stood a little to the left. They are centred again.
-- **A panel laid out for playing.** What the left hand reaches for stands on its side, as the rockers do on the organ: the presets and the vibrato and glide rockers. The stop tabs read as on the organ, with the Great at the right. EXPRESSION stands with GLIDE and HARP, and what is set once (STEREO, DRIVE, MASTER) at the far end. No tab changed its size or its place in its group.
+- **A panel laid out for playing.** What the left hand reaches for stands on its side, as the rockers do on the organ: the presets and the vibrato and glide rockers. The stop tabs read as on the organ, with the Great at the right. The Percussion and the two repeats, which act on the Swell, stand on its row. EXPRESSION stands with GLIDE and HARP, and what is set once (STEREO, DRIVE, MASTER) at the far end. No tab changed its size.
 - **Every control beside what it sets.** GOLDEN HARP SPEED moved next to the HARP button and CHORUS SPEED under the CHORUS rocker, both always in view.
 - Presets and projects made with the Brass Symphonizer or the Wow Wow up to 0.8.4.9 now open with those circuits again. In 0.8.5 they opened with the synthesizer's nearest settings.
 

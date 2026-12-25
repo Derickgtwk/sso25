@@ -3098,13 +3098,13 @@ void LowreyAudioProcessorEditor::buildTabs()
     swell.groups[1].tabs.push_back (add (kKinuraTab, false, false, false));
     // Nazard 2 2/3' (an addition, 2026-12-18) next to Tone Color
     swell.groups.back().tabs.push_back (add (kNazardTab, false, false, false));
+    // The GAK25H's Percussion and the two repeats, which act on the Swell's keys (additions, 2026-12-17 and 12-23): on its row
+    // they fill it with the groups as close as on the others, and leave the Special Effects the organ's own nine (owner, 2026-12-25)
+    swell.groups.push_back (comboGroup ("PERCUSSION - REPEAT", { add (kPercussionTab, false, true, false), add (kPlainRepeatTab, false, true, false),
+                                                                 add (kMarimbaRepeatTab, false, true, false) }));
     effects.silk = "SPECIAL EFFECTS";
     effects.groups = { group ("SUSTAIN / ATTACK", kEffectTabs, 0, kNumEffectSwitches, false, true, false),
                        group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false) };
-    // Marimba Repeat (an addition, 2026-12-17) at the end of the effect voices
-    effects.groups.back().tabs.push_back (add (kMarimbaRepeatTab, false, true, false));
-    // Percussion and its repeat (additions, 2026-12-23), a group of their own
-    effects.groups.push_back (comboGroup ("PERCUSSION", { add (kPercussionTab, false, true, false), add (kPlainRepeatTab, false, true, false) }));
     great.silk = "GREAT";
     great.groups = { group ("8'", &kAccompTab, 0, 1, false, false, true), group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true) };
     for (int i = 1; i < 11; ++i) great.groups[0].tabs.push_back (add (kGreatTabs[i], false, false, true));
@@ -3337,7 +3337,7 @@ void LowreyAudioProcessorEditor::layout()
         const float cx = (titleRight + grX + grW) * 0.5f;
         keySlipArea = { cx - w * 0.5f, y + silkH * 0.5f - keySlipH * 0.5f, w, keySlipH };
     }
-    place (vibGlide, { left, y, inner - grW - colGap, rowH }, false, true);
+    place (vibGlide, { left, y, inner - grW - colGap, rowH }, false, false);
     {
         // the chorus's speed under its rocker, in the room the rockers leave under them (they are shorter than the stops)
         constexpr float w = 236.0f;
