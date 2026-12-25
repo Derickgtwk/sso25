@@ -176,7 +176,7 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamBrassCancel, "Brass Cancel Upper Manual", { "Off", "On" }, 0), "Brass Symphonizer");
     add (plain (kParamBrassSpeed, "Brass Tremolo Speed", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
     add (plain (kParamBrassDepth, "Brass Tremolo Depth", 0.0f, 1.0f, 0.0f), "Brass Symphonizer");
-    add (plain (kParamBrassVolume, "Brass Volume (old)", 0.0f, 1.0f, 0.7f), "Brass Symphonizer");
+    add (plain (kParamBrassVolume, "Wow Wow Volume", 0.0f, 1.0f, 0.7f), "Brass Symphonizer");   // the brass's, before the synthesizer
     add (choice (kParamChorus, "Multi-Channel Chorus", { "Off", "On" }, 0), "Vibrato - Glide");
     add (plain (kParamChorusSpeed, "Chorus Speed", 0.0f, 1.0f, 0.5f), "Vibrato - Glide");
     // String Symphonizer, added 2026-12-19 after every older parameter
@@ -266,6 +266,8 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamPlainRepeat, "Percussion Repeat", { "Off", "On" }, 0), "Special Effects");
     // Accomp 8' as on the organ (owner, 2026-12-23): the level of the Great's 8' voices
     add (choice (kParamAccompLevel, "Great Accomp Level", { "Soft", "Med." }, 1), "Great");
+    // the synthesizer's mixer (owner, 2026-12-24)
+    for (auto& f : kSynthMixFaders) add (plain (f.id, f.name, 0.0f, 1.0f, f.def), "Symphonizer Synth");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -351,6 +353,9 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.ensembleManual = P (kParamEnsembleManual);
     ap.ensTibia = P (kParamEnsTibia); ap.ensReed = P (kParamEnsReed);
     ap.percussion = P (kParamPercussion); ap.plainRepeat = P (kParamPlainRepeat); ap.accompLevel = P (kParamAccompLevel);
+    for (int i = 0; i < kNumSynthMixFaders; ++i) ap.synthMix[i] = P (kSynthMixFaders[i].id);
+    ap.wowOn = P (kParamWowOn);   ap.wowFull = P (kParamWowFull);   ap.wowHigh = P (kParamWowHigh);
+    ap.wowAttack = P (kParamWowAttack);   ap.wowDecay = P (kParamWowDecay);   ap.wowVolume = P (kParamBrassVolume);
 
     for (auto& m : midiMap) m = -1;
     lowrey::UserSettings::getAmpOversampling();   // reads the user's settings file here, never on the audio thread
@@ -466,6 +471,8 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
         y.ftype = yup::jlimit (0, 2, (int) std::lround (val (ap.synthFilter)));
         y.solo = on (ap.synthMode);
         y.manual = yup::jlimit (0, 2, (int) std::lround (val (ap.synthManual)));
+        y.mixFilter = val (ap.synthMix[0]);
+        for (int i = 0; i < BrassNetworks::kNum; ++i) y.mixBrass[i] = val (ap.synthMix[i + 1]);
     }
     s.chorusOn = on (ap.chorus);
     s.chorusSpeed = val (ap.chorusSpeed);
@@ -475,6 +482,9 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.ensembleManual = yup::jlimit (0, 2, (int) std::lround (val (ap.ensembleManual)));
     s.ensTibia = on (ap.ensTibia); s.ensReed = on (ap.ensReed);
     s.symphOn = on (ap.symphOn);
+    s.wowMode = ! on (ap.wowOn) ? 0 : on (ap.wowFull) ? 2 : 1;
+    s.wowHigh = on (ap.wowHigh);
+    s.wowAttack = val (ap.wowAttack);   s.wowDecay = val (ap.wowDecay);   s.wowVolume = val (ap.wowVolume);
     s.choirMask = 0;
     for (int i = 0; i < 3; ++i) if (on (ap.choir[i])) s.choirMask |= 1u << i;
     s.choirVolume = val (ap.choirVolume);
@@ -928,14 +938,16 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
 }
 
 // A voice of the Symphonizer section is lit: the strings of the model that plays, the Choir, or the
-// synthesizer with its volume up. Without one the section's switch changes no sound.
+// synthesizer with its volume up, or its CANCEL, which silences the Swell's tabs under the Wow Wow too.
+// Without one the section's switch changes no sound.
 bool LowreyAudioProcessor::usesSymphonizers() const
 {
     auto lit = [this] (const char* id) { return on (param (id)); };
     if (getPlain (kParamStringsModel) >= 0.5f) { for (auto* id : kParamH25StringIds) if (lit (id)) return true; }
     else if (lit (kParamStringLow) || lit (kParamStringHigh)) return true;
     for (auto* id : kParamChoirIds) if (lit (id)) return true;
-    return getPlain ("synth_volume") > 0.0f;
+    return getPlain ("synth_volume") > 0.0f
+        || (lit (kParamWowOn) && lit (kParamSynthCancel) && getPlain (kParamSynthManual) == 1.0f);
 }
 
 // What a preset or a project saved by an older version holds of the tabs that are gone, turned into the
@@ -1047,8 +1059,7 @@ void LowreyAudioProcessor::migrateLegacyBrass()
     const int model = yup::jlimit (0, 2, (int) std::lround (getPlain (kParamSymphModel)));
     unsigned brass = 0;
     for (int i = 0; i < 4; ++i) if (on (param (kParamBrassVoiceIds[i]))) brass |= 1u << i;
-    // the Wow Wow sounded with no preset lit too: then it was the bare keyed tone (as the flat Krumet)
-    if (brass == 0 && on (param (kParamWowOn))) brass = 4u;
+    const bool wow = model == 0 && on (param (kParamWowOn));
     const int h25 = model == 1 ? yup::jlimit (0, 16, (int) std::lround (getPlain (kParamOrchPreset))) : 0;
     const int d575 = model == 2 ? yup::jlimit (0, 19, (int) std::lround (getPlain (kParamD575Orch))) : 0;
     const int solo = model == 2 ? yup::jlimit (0, 9, (int) std::lround (getPlain (kParamD575Solo))) : 0;
@@ -1058,14 +1069,19 @@ void LowreyAudioProcessor::migrateLegacyBrass()
     auto clearOld = [this]
     {
         for (auto* id : kParamBrassVoiceIds) setPlain (id, 0.0f);
-        for (auto* id : { kParamWowOn, kParamWowFull, kParamBrassCancel, kParamOrchPreset, kParamOrchToLower, kParamD575Orch,
+        for (auto* id : { kParamBrassCancel, kParamOrchPreset, kParamOrchToLower, kParamD575Orch,
                           kParamD575Repeat, kParamD575OrchChorus, kParamD575Solo, kParamD575DoubleBass }) setPlain (id, 0.0f);
     };
+    // the Wow Wow is a voice of its own again (owner, 2026-12-24) and stays as it was saved: it sounded with no
+    // preset lit too, and only with the GAK25H's model
+    if (! wow) { setPlain (kParamWowOn, 0.0f); setPlain (kParamWowFull, 0.0f); }
+    if (wow && brass == 0) { setPlain (kParamSynthCancel, cancel ? 1.0f : 0.0f); setPlain (kParamSynthManual, 1.0f); }
     if (brass == 0 && h25 == 0 && d575 == 0 && solo == 0 && ! bass) { clearOld(); return; }
     auto set = [this] (const char* id, float v) { setPlain (id, v); };
     // the corner (Hz at C5) to the Cutoff fader: 40 Hz * 2^(8.6 x)
     auto cut = [] (double hz) { return (float) std::clamp (std::log2 (hz / 40.0) / 8.6, 0.0, 1.0); };
     for (auto& f : kSynthFaders) set (f.id, f.def);
+    for (auto& f : kSynthMixFaders) set (f.id, f.def);
     set ("synth_kbd", 0.3f);
     set (kParamSynthCancel, cancel ? 1.0f : 0.0f);
     if (h25 != 0 || d575 != 0)
@@ -1103,20 +1119,15 @@ void LowreyAudioProcessor::migrateLegacyBrass()
     }
     else if (brass != 0)
     {
-        // Flugel: a peak near 530 Hz; Cornet: brighter, ~1.6 kHz; Krumet: flat (open); Post: 3.4 kHz
-        static constexpr double corner[4] = { 530.0, 1600.0, 9000.0, 3400.0 };
-        double c = 0.0; int n = 0;
-        for (int i = 0; i < 4; ++i) if (brass & (1u << i)) { c += std::log2 (corner[i]); ++n; }
+        // the same networks, in the strip's mixer, without its own filter; the flat Krumet pulled the GAK's
+        // common line down by 13 dB, so the others stood that much lower beside it
+        set ("synth_mix_filter", 0.0f);
+        for (int i = 0; i < 4; ++i)
+            set (kSynthMixFaders[i + 1].id, (brass & (1u << i)) == 0 ? 0.0f : (brass & 4u) != 0 && i != 2 ? 0.47f : 1.0f);
         set (kParamSynthWave, 0.0f);   // the GAK's divider squares
-        set ("synth_cutoff", cut (std::exp2 (c / n)));
-        set ("synth_res", (brass & 1u) != 0 ? 0.45f : 0.15f);
         set ("synth_aa", 0.1f); set ("synth_ad", 0.5f); set ("synth_as", 1.0f); set ("synth_ar", 0.25f);
         set ("synth_trem_speed", getPlain (kParamBrassSpeed));
         set ("synth_trem_depth", 0.5f * getPlain (kParamBrassDepth));
-        const bool wow = on (param (kParamWowOn));
-        set ("synth_env", wow ? (on (param (kParamWowFull)) ? 0.6f : 0.4f) : 0.0f);
-        set ("synth_fa", 0.1f + 0.5f * getPlain (kParamWowAttack)); set ("synth_fd", 0.3f + 0.5f * getPlain (kParamWowDecay));
-        set ("synth_fs", 0.0f); set ("synth_fr", 0.4f);
         set ("synth_volume", getPlain (kParamBrassVolume));
         set (kParamSynthMode, 0.0f); set (kParamSynthManual, 1.0f);
     }

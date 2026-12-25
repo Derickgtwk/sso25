@@ -632,7 +632,7 @@ void text (yup::Graphics& g, const yup::String& s, const yup::Font& f, yup::Rect
     const float ax = left ? r.getX() : right ? r.getRight() : r.getCenterX();
     const float wide = r.getWidth() / sx;
     auto saved = g.saveState();
-    g.addTransform (yup::AffineTransform::scaling (sx, 1.0f, ax, r.getCenterY()));
+    transformInside (g, yup::AffineTransform::scaling (sx, 1.0f, ax, r.getCenterY()));
     const float x0 = left ? r.getX() : right ? r.getRight() - wide : r.getCenterX() - wide * 0.5f;
     place ({ x0, r.getY(), wide, r.getHeight() });
 }

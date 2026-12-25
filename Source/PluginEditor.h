@@ -160,6 +160,7 @@ public:
     int count = 2;                                         // positions: 2 or 3
     float nameX[4] {};                                     // where the three names were printed
     bool vertical = false;                                 // a toggle switch, the names stacked at its right
+    float scale = 1.0f;                                    // its size, when vertical
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -173,8 +174,7 @@ public:
     // Shoe: the expression shoe, a rubber tread sliding in a chrome track.
     // Lever: a T-handle slide lever in a slot cut in the metal, its name printed above and the
     // ends of its travel printed either side of the scale line (Lowrey Symphonizer panel).
-    // Mini: an upright fader with a white vinyl cap, its name under it (the synthesizer's strip, after the
-    // owner's photos of a Buchla Music Easel, 2026-12-23).
+    // Mini: an upright fader with a white cap, its name under it (the synthesizer, the strings, the Choir, the Wow Wow).
     enum Kind { Slider, Knob, Shoe, Lever, Mini };
     Kind kind = Slider;
     std::function<float()> getValue;              // 0..1
@@ -185,8 +185,12 @@ public:
     std::function<bool()> isDisabled;             // true: drawn faded and not moved by the mouse (DRIVE in LINE)
     bool lastDisabled = false;                    // as painted last
     std::function<yup::String()> title;           // Lever: the name printed above it
-    std::function<yup::String (bool)> endLabel;   // Lever: the words at the low (false) and high (true) ends
+    std::function<yup::String (bool)> endLabel;   // Lever, Mini: the words at the low (false) and high (true) ends
     float textScale = 1.0f;                       // Lever: lettering size (the Symphonizer plate's are larger)
+    float capScale = 1.0f;                        // Mini: the cap's and the slot's size
+    yup::Color capColour { 0xfff2efe7 };          // Mini: white, or its rockers' colour
+    bool scaleNumbers = false;                    // Mini: 0, 5 and 10 at the scale's left
+    bool titleBeside = false;                     // Lever: the name printed at its left, not above it
     bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last
     std::function<int()> steps;                   // > 0: the value moves in that many steps (a wheel notch = one)
@@ -210,6 +214,7 @@ private:
     void paintKnob (yup::Graphics&);
     void paintShoe (yup::Graphics&);
     void paintLever (yup::Graphics&);
+    float besideTitleW() const;
     yup::Range<float> leverTravel() const;        // the slot's x span: between the printed end words
     bool dragging = false;
     float dragStartValue = 0.0f, dragStartX = 0.0f, dragStartY = 0.0f;
@@ -249,7 +254,8 @@ public:
     static constexpr float kMinScale = 0.6f, kMaxScale = 2.5f;
 
 private:
-    struct Group   { yup::String label; std::vector<TabButton*> tabs; yup::Rectangle<float> rail; };
+    struct Group   { yup::String label; std::vector<TabButton*> tabs; yup::Rectangle<float> rail;
+                     std::vector<Fader*> faders; };   // small faders after the tabs (the Wow Wow's)
     struct Section { yup::String silk; std::vector<Group> groups; yup::Rectangle<float> area; };
 
     // Everything that does not change (wood, panels, lettering, rails, the preset box): drawn
@@ -453,10 +459,13 @@ private:
     Piston harpButton   { "HARP", Piston::Bordo };
     Piston splitButton  { "SPLIT", Piston::Black };
     Piston symphButton  { "SYMPH", Piston::Black };
-    // the Golden Harp's speed and the Multi-Channel Chorus's speed, on the Choir's row of the plate
+    // each beside what it sets (owner, 2026-12-24): the Golden Harp's speed after HARP, on the top strip; the
+    // Multi-Channel Chorus's under its rocker
     Fader harpSpeedFader, chorusSpeedFader;
-    Painter tabShadows;
-    // String Symphonizer row of the plate (above the brass row, as on the Lowrey "Brass and String
+    // the Wow Wow's own faders, after its rockers (back on 2026-12-24)
+    Fader wowAttackFader, wowDecayFader, wowVolumeFader;
+    Painter tabShadows, plateNames;
+    // the String Symphonizer, the plate's left window (after the Lowrey "Brass and String
     // Symphonizer"), with the Freeman's own controls (2026-12-22): Cancel (the organ on the strings'
     // manual), Low, High, Ensemble, Touch Vibrato, Cancel Preset; the keyboard switch on the title line
     Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
@@ -465,21 +474,24 @@ private:
     ModelSwitch keyboardSwitch;   // the strings play the LOWER or the UPPER manual
     yup::Rectangle<float> stringBand;
     Painter strGlow;
-    // the D575 Choir's row (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the
+    // the D575 Choir, the plate's right window (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the
     // vowel of the moment
     Piston choirLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Fader choirVolumeFader;
     Painter choirGlow, choirVowels;
     yup::Rectangle<float> choirBand;
     int choirVowelShown = -1;
-    // the Symphonizer synthesizer's strip (owner, 2026-12-22): its faders and four small switches
+    // the Symphonizer synthesizer (owner, 2026-12-22), two rows: its faders and four small switches
     Fader synthFaders[lowrey::kNumSynthFaders];
+    Fader synthMixFaders[lowrey::kNumSynthMixFaders];   // the mixer of its filter and the brass networks (2026-12-24)
     ModelSwitch synthFilterSw, synthModeSw, synthManualSw, synthCancelSw;
-    // lit buttons on the strip (owner, 2026-12-22): the wave (Square, Saw, Pulse) and the Ensemble send
+    // its lit buttons (owner, 2026-12-22): the wave (Square, Saw, Pulse) and the Ensemble send
     Piston synthWaveLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Piston synthEnsLamp { "", Piston::Black };
     yup::Rectangle<float> synthBand;
-    float synthGroupX[8] {};   // where each of the seven groups starts, and the strip's end
+    static constexpr int kNumSynthModules = 8;
+    yup::Rectangle<float> synthModule[kNumSynthModules];   // three above, five below
+    float synthNameY = 0.0f;                               // the upper row's line of names
     int stringFace = -1;                        // the strings' face laid out: 0 Freeman, 1 Symphonic Strings
     ModelSwitch stringsSwitch;                  // the strings' own model (owner, 2026-12-22)
     bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman
@@ -499,6 +511,7 @@ private:
     // the display's KEYBOARD SPLIT page (owner, 2026-12-19), opened and closed by the SPLIT piston
     bool splitPage = false;
     int lcdPageRow (yup::Point<float> at) const;
+    void paintPlateNames (yup::Graphics&);
     void paintBrassPlate (yup::Graphics&);   // the display row under a point of the display (0 = title bar)
 
     void splitPageClick (yup::Point<float> at);

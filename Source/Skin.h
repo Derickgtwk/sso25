@@ -63,6 +63,10 @@ inline yup::ColorGradient vgrad (yup::Color top, float y0, yup::Color bottom, fl
     return yup::ColorGradient (top, 0.0f, y0, bottom, 0.0f, y1);
 }
 
+// A transform in the component's own units. Graphics::addTransform applies one after the panel's scale, so its
+// centre or shift would be in the window's pixels: right only in a window at the base size.
+inline void transformInside (yup::Graphics& g, const yup::AffineTransform& t) { g.setTransform (t.followedBy (g.getTransform())); }
+
 // One line of text in r. spacing: extra space after each glyph, as a fraction of the height
 // (JUCE's extra kerning factor). Text wider than r is squeezed horizontally down to minScale.
 void text (yup::Graphics& g, const yup::String& s, const yup::Font& f, yup::Rectangle<float> r,

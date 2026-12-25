@@ -101,7 +101,7 @@ setState 0 setComponentState 0
 315953870 1.000 Strings Keyboard Balance
 1785411629 0.370 Strings Bass
 471735330 0.370 Strings Treble
-1365536127 0.000 Wow Wow
+1365536127 1.000 Wow Wow
 167451183 0.000 Wow Wow Full
 167499074 0.000 Wow Wow Range
 1862958568 1.000 Wow Wow Attack
@@ -117,3 +117,8 @@ setState 0 setComponentState 0
 537644413 0.370 Synth Volume
 592469190 0.000 Synth Mode
 267111977 0.500 Synth Manual
+692944798 0.000 Synth Mixer Filter
+695970981 1.000 Synth Mixer Flugel
+612771453 0.000 Synth Mixer Cornet
+844663636 0.000 Synth Mixer Krumet
+2068061766 1.000 Synth Mixer Post

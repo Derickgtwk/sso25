@@ -210,6 +210,11 @@ target_include_directories (EngineTest PRIVATE Source)
 target_compile_features (EngineTest PRIVATE cxx_std_17)
 find_package (Threads REQUIRED)   # the editor note queue test runs a producer thread
 target_link_libraries (EngineTest PRIVATE Threads::Threads)
+if (MSVC)
+    # its many engines (50 KB each) are locals, and MSVC gives each its own place in main's frame: more than
+    # Windows' 1 MB of stack. The size Linux and macOS give a main thread:
+    target_link_options (EngineTest PRIVATE /STACK:8388608)
+endif()
 
 # Envelope tests (keying, sustain, firing system): time constants, steps, NaN/Inf, denormals
 add_executable (EnvelopeTest tests/EnvelopeTest.cpp)

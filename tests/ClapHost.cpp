@@ -356,6 +356,50 @@ int main (int argc, char** argv)
         check (loaded && held == 2 && saved.find ("powerTube") == std::string::npos && saved.find ("KT88") == std::string::npos, what.c_str(), (double) held);
     }
 
+    // a project from before the synthesizer (2026-12-22): the Brass Symphonizer's lit buttons open as the faders of the
+    // synthesizer's mixer, and the Wow Wow, a voice of its own again (2026-12-24), as it was saved
+    {
+        using Values = std::vector<std::pair<const char*, double>>;
+        struct Old { const char* what; Values saved, opened; bool sounds = true; };
+        const Old olds[] = {
+            { "a brass Tuba with the Wow Wow on Full", { { "brass_flugel", 1 }, { "brass_cornet", 1 }, { "brass_cancel_upper", 1 }, { "brass_volume", 0.6 }, { "wow_on", 1 }, { "wow_full", 1 }, { "wow_attack", 0.4 } },
+              { { "Synth Mixer Filter", 0 }, { "Synth Mixer Flugel", 1 }, { "Synth Mixer Cornet", 1 }, { "Synth Mixer Krumet", 0 }, { "Synth Mixer Post", 0 }, { "Synth Volume", 0.6 }, { "Synth Cancel Organ", 1 },
+                { "Synth Wave", 0 }, { "Wow Wow", 1 }, { "Wow Wow Full", 1 }, { "Wow Wow Attack", 0.4 }, { "Wow Wow Volume", 0.6 }, { "Symphonizers", 1 }, { "Brass Flugel Horn", 0 } } },
+            { "a brass Saxophone", { { "brass_flugel", 1 }, { "brass_krumet", 1 } },
+              { { "Synth Mixer Filter", 0 }, { "Synth Mixer Flugel", 0.47 }, { "Synth Mixer Krumet", 1 }, { "Synth Volume", 0.7 }, { "Synth Cancel Organ", 0 }, { "Wow Wow", 0 } } },
+            { "the Wow Wow alone", { { "wow_on", 1 }, { "wow_high", 1 } },
+              { { "Wow Wow", 1 }, { "Wow Wow Range", 1 }, { "Synth Volume", 0 }, { "Synth Mixer Filter", 1 }, { "Synth Mixer Krumet", 0 }, { "Symphonizers", 0 } } },
+            { "nothing lit", {}, { { "Synth Volume", 0 }, { "Wow Wow", 0 }, { "Synth Mixer Filter", 1 } }, false },
+            { "the synthesizer, from before its mixer", { { "synth_mode", 0 }, { "synth_volume", 0.7 }, { "synth_cutoff", 0.4 }, { "symph_on", 1 } },
+              { { "Synth Mixer Filter", 1 }, { "Synth Mixer Flugel", 0 }, { "Synth Mixer Cornet", 0 }, { "Synth Mixer Krumet", 0 }, { "Synth Mixer Post", 0 }, { "Synth Cutoff", 0.4 }, { "Wow Wow", 0 } } },
+        };
+        for (const auto& o : olds)
+        {
+            std::string xml = "<LowreyState>";
+            // the organ's own tabs up: only what is checked here sounds
+            for (auto* id : { "sw_flute16", "sw_flute8", "sw_piccolo2", "sw_quint513", "sw_tonecolor", "gr_melodia8", "gr_flute4" }) xml += std::string ("<PARAM id=\"") + id + "\" value=\"0\"/>";
+            for (auto& [id, v] : o.saved) xml += std::string ("<PARAM id=\"") + id + "\" value=\"" + std::to_string (v) + "\"/>";
+            xml += "</LowreyState>";
+            struct In { const std::string* s; size_t pos = 0; } in { &xml };
+            clap_istream is { &in, [] (const clap_istream* st, void* buf, uint64_t n) -> int64_t
+                { auto* i = (In*) st->ctx; n = std::min<uint64_t> (n, i->s->size() - i->pos); memcpy (buf, i->s->data() + i->pos, n); i->pos += n; return (int64_t) n; } };
+            q.p->stop_processing (q.p); const bool loaded = q.state->load (q.p, &is); q.p->start_processing (q.p);
+            int wrong = 0;
+            for (auto& [name, v] : o.opened)
+                if (const clap_id id = q.idOf (name); id == CLAP_INVALID_ID || std::fabs (q.value (id) - v) > 1e-3)
+                { ++wrong; printf ("      %s opened at %.4g, not %.4g\n", name, id == CLAP_INVALID_ID ? -1.0 : q.value (id), v); }
+            q.block (&on); q.rms (60); const double level = q.rms (60);
+            q.block (&off); q.rms (400);
+            const std::string what = std::string ("an older project with ") + o.what + " opens as it was" + (o.sounds ? ", and sounds" : ", silent");
+            check (loaded && wrong == 0 && (o.sounds ? level > 1e-3 : level < 1e-5), what.c_str(), (double) wrong, level);
+        }
+        const std::string none = "<LowreyState/>";   // back to the Init sound
+        struct In { const std::string* s; size_t pos = 0; } in { &none };
+        clap_istream is { &in, [] (const clap_istream* st, void* buf, uint64_t n) -> int64_t
+            { auto* i = (In*) st->ctx; n = std::min<uint64_t> (n, i->s->size() - i->pos); memcpy (buf, i->s->data() + i->pos, n); i->pos += n; return (int64_t) n; } };
+        q.p->stop_processing (q.p); q.state->load (q.p, &is); q.p->start_processing (q.p);
+    }
+
     // a learned CC (state with a MidiMap)
     {
         const clap_id trom = q.idOf ("Swell Trombone 16'");

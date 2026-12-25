@@ -87,7 +87,7 @@ inline constexpr HelpText kHelpTexts[] = {
     { "vib_on",   "Vibrato: Off / Light / Heavy", "The pitch wavers, like a singer's. The rocker on its left sets the speed." },
     { kParamChorus, "Multi-Channel Chorus",
       "Two phasers swing at random against each other on both manuals, as if from two speakers. It is stronger with Leslie Trem on "
-      "Fast. Its CHORUS SPEED lever is on the SYMPH plate. From the Lowrey GAK25H." },
+      "Fast. The CHORUS SPEED lever is right under it. From the Lowrey GAK25H." },
     { kParamEnsemble, "Ensemble: Off / Ensemble / Celeste",
       "Makes the organ wide and thick: three moving copies of the sound, at the left, centre and right, beside the dry organ. "
       "With the built-in Leslie they play speakers that stand still. "
@@ -163,7 +163,7 @@ inline constexpr HelpText kHelpTexts[] = {
       "rockers choose how it bends." },
     { kParamHarp, "HARP (Golden Harp)",
       "Hold a chord on the Great, then hold this button: the chord sweeps up the Swell like a harp, once for each press. Needs an 8', "
-      "4' or 2' tab on the Swell. Its GOLDEN HARP SPEED lever is on the SYMPH plate. From the Lowrey GAK25H." },
+      "4' or 2' tab on the Swell. The GOLDEN HARP SPEED lever is beside it. From the Lowrey GAK25H." },
     { "ui_split", "SPLIT",
       "For playing with a single MIDI keyboard: opens a page on the display that splits it into pedal, Great and Swell, and sets where the "
       "Swell starts. Press again to close the page." },
@@ -211,31 +211,40 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamStringVolume,  "String Volume",   "How loud the strings are." },
     { kParamStringAnim,    "Animation",       "How far the pitch of the strings moves. With Ensemble lit it makes them wider, without it it is a vibrato." },
     { kParamStringReverb,  "Reverberation",   "The Freeman's own spring reverb, on the strings only." },
-    { kParamStringBalance, "Keyboard Balance", "The low half of the keyboard against the high half. In the middle both are at full level." },
-    { "ui_str_balance_symphonic", "Strings Balance", "The lower manual's strings against the upper manual's. In the middle both are at full level." },
+    { kParamStringBalance, "Keyboard Balance", "Up favours the high half of the keyboard, down the low half. In the middle both are at full level." },
+    { "ui_str_balance_symphonic", "Strings Balance", "Up favours the upper manual's strings, down the lower manual's. In the middle both are at full level." },
     { kParamHarpSpeed,     "Golden Harp Speed", "How fast the HARP button sweeps the chord up the Swell." },
     { kParamChorusSpeed,   "Chorus Speed",      "The speed of the Chorus rocker's movement. The middle is the GAK25H's own." },
 
     // ---------------------------------------------------------------- choir
     { kParamChoirIds[0], "Upper Choir",
-      "The Swell's keys sing. Each new key brings the next vowel, and the lit name shows which. The strings' sustain lever sets how long they ring. "
+      "The Swell's keys sing. Each new key brings the next vowel, and the lit name shows which. The strings' SUSTAIN fader sets how long they ring. "
       "From the Lowrey D575." },
     { kParamChoirIds[1], "Lower Choir", "The Great's keys sing, with a new vowel on each new key. From the Lowrey D575." },
     { kParamChoirIds[2], "Solo Voice",  "One singer, on the highest key you hold on the Swell. From the Lowrey D575." },
     { kParamChoirVolume, "Choir Volume", "How loud the choir and the solo voice are." },
 
+    // ---------------------------------------------------------------- Wow Wow
+    { "wow_on", "Wow Wow: Mute / On / Full",
+      "A voice of the Swell with a filter that opens and closes once per phrase: play all the notes of a chord and let go to hear it again. "
+      "Full opens it further. The three faders beside it set its speed and volume. From the Lowrey GAK25H." },
+    { kParamWowHigh,   "Wow Wow Range: Low / High", "How high the Wow Wow's filter sweeps: Low is round, High brighter and thinner." },
+    { kParamWowAttack, "Wow Wow Attack", "How slowly the Wow Wow's filter opens after the first key." },
+    { kParamWowDecay,  "Wow Wow Decay",  "How slowly the Wow Wow's filter closes again." },
+    { kParamBrassVolume, "Wow Wow Volume", "How loud the Wow Wow is against the other tabs." },
+
     // ---------------------------------------------------------------- synthesizer
     { "ui_wave_square", "Square wave", "Hollow and full. It comes from the organ's own tone generator, as on the GAK25H." },
     { "ui_wave_saw",    "Saw wave",    "Bright, for brass and strings. It comes from the organ's own tone generator, as on the H25-4 and D575." },
     { "ui_wave_pulse",  "Pulse wave",  "Its own oscillator, from hollow to thin and nasal: the WIDTH and PWM faders shape it." },
-    { "ui_synth_ens",   "Ensemble (synthesizer)", "Sends the synthesizer through the Ensemble too. The ENS. fader sets how much." },
+    { "ui_synth_ens",   "Ensemble (synthesizer)", "Sends the synthesizer through the Ensemble too." },
     { kParamSynthFilter, "Filter: Low / Band / High",
       "Low keeps what is below CUTOFF: round and dark. Band keeps only a narrow part around it: the Wow Wow sound. High keeps what is above "
       "it: thin." },
     { kParamSynthMode,   "Poly / Solo", "Poly plays up to eight keys at once. Solo plays only the highest one." },
     { kParamSynthManual, "Where it plays: Lower / Upper / Pedals",
       "The synthesizer plays from the Great (Lower), from the Swell (Upper), or from the pedals, where it takes only the lowest note." },
-    { kParamSynthCancel, "Organ / Cancel", "Cancel: while the synthesizer sounds, the organ's own tabs on the same manual go silent." },
+    { kParamSynthCancel, "Organ: On / Cancel", "Cancel: while the synthesizer sounds, the organ's own tabs on the same manual go silent." },
     { "synth_16", "16' level", "The oscillator an octave below the keys." },
     { "synth_8",  "8' level",  "The oscillator at the pitch of the keys." },
     { "synth_4",  "4' level",  "The oscillator an octave above the keys." },
@@ -243,14 +252,19 @@ inline constexpr HelpText kHelpTexts[] = {
     { "synth_pwm", "Pulse Width Modulation", "Keeps the pulse width moving slowly, which thickens the sound. Only for the Pulse wave." },
     { "synth_cutoff", "Filter Cutoff",    "Where the filter cuts: darker at the bottom, brighter at the top (with the filter on Low)." },
     { "synth_res",    "Filter Resonance", "Stresses the tones around CUTOFF: the higher, the more it whistles." },
-    { "synth_env",    "Filter Envelope Amount", "How far each key opens the filter. High up, it makes the Wow Wow: A, D, S and R beside it shape the wow." },
+    { "synth_env",    "Filter Envelope Amount", "How far each key opens the filter. High up, every note says wow. The FILTER ENVELOPE faders shape it." },
+    { "synth_mix_filter", "Filter level", "How much of the synthesizer's own filter is in the sum. At the bottom only the brass filters beside it sound." },
+    { "synth_mix_flugel", "Flugel level", "Adds the Lowrey GAK25H's Flugel Horn filter: mellow. Add faders to sum the sounds. Flugel with Cornet makes the Tuba." },
+    { "synth_mix_cornet", "Cornet level", "Adds the Lowrey GAK25H's Cornet filter: clear. Cornet with Post makes the Trumpet." },
+    { "synth_mix_krumet", "Krumet level", "Adds the Lowrey GAK25H's Krumet Horn: the bare tone, reedy. With the Flugel it makes the Saxophone." },
+    { "synth_mix_post",   "Post level",   "Adds the Lowrey GAK25H's Post Horn filter: bright and thin." },
     { "synth_kbd",    "Keyboard Tracking", "Makes the higher keys brighter, so the sound does not get dull going up." },
     { "synth_fa", "Filter Attack",  "How long the filter takes to open after you press a key." },
-    { "synth_fd", "Filter Decay",   "How long it takes to close again, down to the S level." },
+    { "synth_fd", "Filter Decay",   "How long it takes to close again, down to the SUSTAIN level." },
     { "synth_fs", "Filter Sustain", "How far open the filter stays while you hold the key. At the bottom it closes completely." },
     { "synth_fr", "Filter Release", "How long the filter takes to close after you let go." },
     { "synth_aa", "Volume Attack",  "How long a note takes to reach full volume." },
-    { "synth_ad", "Volume Decay",   "How long it takes to fall to the S level." },
+    { "synth_ad", "Volume Decay",   "How long it takes to fall to the SUSTAIN level." },
     { "synth_as", "Volume Sustain", "How loud a held note stays. At the bottom it dies away, like a piano or a guitar." },
     { "synth_ar", "Volume Release", "How long a note rings on after you let go." },
     { "synth_trem_speed", "Tremolo Speed", "How fast the volume pulses." },
@@ -299,10 +313,11 @@ static_assert (allHaveHelp (kEffectTabs), "every Special Effects tab needs a hel
 static_assert (allHaveHelp (kGreatTabs, 1), "every Great tab needs a help text (the first one is not on the panel)");
 static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text");
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
-static_assert (haveHelp (kNazardTab, kKinuraTab, kMarimbaRepeatTab, kPercussionTab, kPlainRepeatTab, kAccompTab, kGlideDepthTab,
+static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
+static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kMarimbaRepeatTab, kPercussionTab, kPlainRepeatTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");
 static_assert (combosHaveHelp (kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedSust, kComboPedLevel, kComboStereoSwell,
-                               kComboStereoGreat, kComboStereoTibia, kComboStereoReed), "every three-position rocker needs a help text");
+                               kComboStereoGreat, kComboStereoTibia, kComboStereoReed, kComboWow), "every three-position rocker needs a help text");
 } // namespace lowrey

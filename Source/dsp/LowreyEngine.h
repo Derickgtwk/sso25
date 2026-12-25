@@ -168,6 +168,10 @@ struct Settings
     // are the Freeman's
     unsigned choirMask = 0;   // the D575 Choir: 1 Upper, 2 Lower, 4 Solo Voice
     float choirVolume = 0.7f;
+    // the GAK25H's Wow Wow (WowWow.h), on the upper manual: 0 Mute, 1 On, 2 Full
+    int wowMode = 0;
+    bool wowHigh = false;
+    float wowAttack = 0.5f, wowDecay = 0.5f, wowVolume = 0.7f;
     bool symphOn = true;   // the whole Symphonizer section (off: none of it plays)
     int stringsModel = 0;   // the strings: 0 the Freeman, 1 the Symphonic Strings (H25-4 / D575)
     unsigned h25Strings = 0;
@@ -684,7 +688,10 @@ public:
             sym.setOrganPitch (lastPitchMul);
             const auto ex = sym.process (upperHeld, lowerHeld, gen.sq, ensApart || ensPanned);
             // without the speaker channels (no right outputs), what goes only through the Ensemble joins the brass
-            const float brassOut = ensBuffers ? ex.brass : ex.brass + ex.ensStrings;
+            const float synthOut = ensBuffers ? ex.brass : ex.brass + ex.ensStrings;
+            // the brass line: the synthesizer with the keyboard that plays it, the Wow Wow with the upper one
+            const float brassLower = synthOut * sym.synthShare (0), brassUpper = synthOut * sym.synthShare (1) + ex.wow, brassPedal = synthOut * sym.synthShare (2);
+            const float brassOut = synthOut + ex.wow;
             const float strLower = ex.strLower, strUpper = ex.strUpper;
             const float strMain = ex.strMainLower + ex.strMainUpper;   // the Ensemble's Channel 1 share
 
@@ -702,15 +709,15 @@ public:
             // master (the shoe's gain of the sample before); only read here, the sound is untouched
             {
                 const float m = lastExpressionGain * masterGain;
-                meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain + brassOut * sym.synthShare (1) + strUpper) * m);
-                meterLower = std::max (meterLower, std::fabs (lowerOut * greatGain + brassOut * sym.synthShare (0) + strLower) * m);
+                meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain + brassUpper + strUpper) * m);
+                meterLower = std::max (meterLower, std::fabs (lowerOut * greatGain + brassLower + strLower) * m);
             }
             if (lineGreat != nullptr)
             {
                 // the synthesizer goes with the keyboard that plays it (owner, 2026-12-23: each keyboard on its own
                 // output), beside the organ's own sound of that keyboard; on the pedals, wherever the pedal goes
-                const float synthPed = brassActive ? brassOut * sym.synthShare (2) : 0.0f;
-                const float synthSwell = brassOut * sym.synthShare (1) * kLinePedal, synthGreat = brassOut * sym.synthShare (0) * kLinePedal;
+                const float synthPed = brassActive ? brassPedal : 0.0f;
+                const float synthSwell = brassUpper * kLinePedal, synthGreat = brassLower * kLinePedal;
                 const float ped = linePedal != nullptr ? 0.0f : (pedalOut + synthPed) * kLinePedal;
                 brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
                 expression += (expressionTarget - expression) * cSlow;
@@ -827,10 +834,10 @@ public:
                     // and the synthesizer sit where the rockers put the reeds and strings of the keyboard that plays
                     // them; the pedal, which has no rocker, always at the centre, and the synthesizer on the pedals with it
                     const float strL = stringsActive ? strLower : 0.0f, strU = stringsActive ? strUpper : 0.0f;
-                    const float sU = sym.synthShare (1), sL = sym.synthShare (0), sP = sym.synthShare (2);
+                    const float bU = brassActive ? brassUpper : 0.0f, bL = brassActive ? brassLower : 0.0f, bP = brassActive ? brassPedal : 0.0f;
                     const float lU = leftShare (1), lL = leftShare (3);
-                    extra = pedalOut + (brass * (sU * gainL[1] + sL * gainL[3] + sP) + (strL * gainL[3] + strU * gainL[1]));
-                    extraR = pedalOut + (brass * (sU * lU + sL * lL + sP) + (strL * lL + strU * lU));
+                    extra = pedalOut + ((bU * gainL[1] + bL * gainL[3] + bP) + (strL * gainL[3] + strU * gainL[1]));
+                    extraR = pedalOut + ((bU * lU + bL * lL + bP) + (strL * lL + strU * lU));
                 }
                 else
                 {
