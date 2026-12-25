@@ -844,7 +844,7 @@ static bool hostGuiQuickTap()
         auto pump = [&] (double msTotal) { pumpClickToFocus (in, HostWin {}, msTotal); };
         pump (800);
         const auto [rx, ry] = screenPos (win.w);
-        const int x = rx + (int) std::lround (w * 0.244), y = ry + (int) std::lround (h * 0.424);   // Swell, Flute 8'
+        const int x = rx + (int) std::lround (w * 0.271), y = ry + (int) std::lround (h * 0.424);   // Swell, Flute 8'
         mouseTo (x, y, false); pump (200);
         for (int held : { 100, 0, 0, 0, 0, 10, 10 })
         {
@@ -950,7 +950,7 @@ static bool hostGuiMenu()
                 pumpUi ({ &in }, 800);
                 const auto [rx, ry] = screenPos (win.w);
                 // Swell, Flute 8': clicks on it say how many controls they moved
-                const int x = rx + (int) std::lround (w * 0.244), y = ry + (int) std::lround (h * 0.424);
+                const int x = rx + (int) std::lround (w * 0.271), y = ry + (int) std::lround (h * 0.424);
                 auto click = [&, rx = rx, ry = ry] (int cx, int cy, int button) {
                     const auto before = paramValues (in);
                     mouseTo (cx, cy, false); pumpUi ({ &in }, 150);
