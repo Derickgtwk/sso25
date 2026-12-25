@@ -237,6 +237,14 @@ jobs:
           if grep -q FAIL $r/results.txt; then bad=1; fi
           exit $bad
 
+      - name: The pictures that differ
+        if: failure() && matrix.name == 'macos'
+        uses: actions/upload-artifact@v4
+        with:
+          name: old-metal-pictures
+          path: old-metal/*.png
+          if-no-files-found: ignore
+
       # Logic and GarageBand only load an AU that Apple's validator passes
       - name: AU validation
         if: matrix.name == 'macos'

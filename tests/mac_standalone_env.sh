@@ -24,7 +24,7 @@ for _ in $(seq 1 60); do
     win=$("$MACWIN" $pid | sort -k4 -n -r | head -1)
     [[ -n "$win" ]] && break
 done
-detail=""; ok=1
+detail=""; ok=1; settled=""
 if [[ -z "$win" ]]; then
     ok=0; detail="no window"
 else
@@ -41,9 +41,27 @@ else
         (( spread >= 5 )) && break
         sleep 2
     done
+    # the picture kept is the settled one: a Metal seen for the first time still compiles shaders, and the wood and
+    # metal textures arrive after the first frame. Three alike in a row, 2 s apart (the display's cursor may blink).
+    if (( spread >= 5 )); then
+        alike=0; waited=0
+        cp "$out/$label.png" "$out/$label-early.png"
+        sips -s format bmp "$out/$label.png" --out "$out/$label-last.bmp" > /dev/null 2>&1
+        while (( alike < 2 && waited < 30 )); do
+            sleep 2; waited=$((waited + 2))
+            screencapture -x -o -l "$id" "$out/$label.png" 2>> "$log"
+            sips -s format bmp "$out/$label.png" --out "$out/$label-now.bmp" > /dev/null 2>&1
+            seen=$(python3 "$here/same_picture.py" "$out/$label-last.bmp" "$out/$label-now.bmp")
+            if [[ "$seen" == *PASS* ]]; then alike=$((alike + 1)); else alike=0; echo "$label at $waited s: $seen"; fi
+            mv "$out/$label-now.bmp" "$out/$label-last.bmp"
+        done
+        rm -f "$out/$label-last.bmp"
+        if (( alike >= 2 )); then settled=", settled within $waited s"; else ok=0; settled=", never settled"; fi
+    fi
     if (( spread >= 0 )); then
         detail="$detail, spread $spread"
         (( try > 1 )) && detail="$detail (after $(( (try - 1) * 2 )) s more)"
+        detail="$detail$settled"
         (( spread >= 5 )) || { ok=0; detail="$detail (not drawn)"; }
     else
         detail="$detail, no picture (screen recording not allowed?)"
