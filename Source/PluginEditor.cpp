@@ -28,8 +28,7 @@ constexpr float stripH = 40; // the hardware strip at the top of the upper metal
 constexpr float kGroupFaderW = 36, kGroupFaderGap = 5;   // the small faders beside a group's rockers (the Wow Wow's)
 // the Symphonizer plate under the strip (owner, 2026-12-25: the strings and the Choir built into the synthesizer's
 // panel, compact and nothing small): two rows of modules on one grid, every fader with the same large cap
-constexpr float kSynthFrame = 6.2f;                // the aluminium round the Symphonizer's plate
-constexpr float kSynthRowH = 98, kSynthTop = 6.5f, kSynthH = kSynthTop + 2 * kSynthRowH + 3.5f;
+constexpr float kSynthRowH = 98, kSynthTop = 3, kSynthH = kSynthTop + 2 * kSynthRowH;
 constexpr float kSynthHeadH = 13, kSynthGap = 5;   // a module's title strip, the metal between modules
 constexpr int kSynthColumns = 24;
 constexpr float kSynthCaps = 1.4f, kSynthText = 1.27f;   // its faders' caps and names against the plate's
@@ -3506,14 +3505,14 @@ void LowreyAudioProcessorEditor::applyPlateFace()
 }
 
 // The Symphonizer's face, after the two organs (owner, 2026-12-25): the GAK25H's black sheet framed in brushed
-// aluminium, a rail of it between the two rows and another between the synthesizer and the strings, and inside the
-// Lincolnwood's black sprayed metal. The groups are parted by what is printed (paintPlateNames).
+// aluminium, with a band of it over each row for the names (his choice of four) and a rail between the synthesizer and
+// the strings, and inside the Lincolnwood's black sprayed metal. The groups are parted by what is printed (paintPlateNames).
 void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
 {
     const auto& first = synthModule[0];
     const auto& last = synthModule[kNumSynthModules - 1];
-    constexpr float frame = dims::kSynthFrame, out = frame - 2.6f, rail = 2.3f;   // the rails' half width
-    const R plate = skin::edges (first.getX() - 1.5f - out, first.getY() - out, last.getRight() + 1.5f + out, last.getBottom() + 1.5f + out);
+    const R plate = skin::edges (first.getX() - 1.5f, first.getY(), last.getRight() + 1.5f, last.getBottom() + 1.5f);
+    constexpr float frame = 2.6f;
 
     // the sheet: the panel's own sprayed grain, blacker, the room's light falling on it from the upper left
     g.setFillColor (yup::Color (0xff050505));
@@ -3553,14 +3552,14 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
         g.setFillColor (yup::Colors::black.withAlpha (0.35f));
         g.fillRect (across ? r.withTrimmedTop (r.getHeight() - 0.6f) : r.withTrimmedLeft (r.getWidth() - 0.6f));
     };
-    const float midY = 0.5f * (first.getBottom() + last.getY());
     const float midX = 0.5f * (synthModule[2].getRight() + synthModule[3].getX());
-    bar (skin::edges (midX - rail, plate.getY(), midX + rail, plate.getBottom()));
-    bar (skin::edges (plate.getX(), midY - rail, plate.getRight(), midY + rail));
+    bar (skin::edges (midX - 1.3f, plate.getY(), midX + 1.3f, plate.getBottom()));
     bar (skin::edges (plate.getX(), plate.getY(), plate.getX() + frame, plate.getBottom()));
     bar (skin::edges (plate.getRight() - frame, plate.getY(), plate.getRight(), plate.getBottom()));
-    bar (skin::edges (plate.getX(), plate.getY(), plate.getRight(), plate.getY() + frame));
     bar (skin::edges (plate.getX(), plate.getBottom() - frame, plate.getRight(), plate.getBottom()));
+    // the two bands that carry the names, over each row
+    bar (skin::edges (plate.getX(), plate.getY(), plate.getRight(), first.getY() + dims::kSynthHeadH));
+    bar (skin::edges (plate.getX(), 0.5f * (first.getBottom() + last.getY()) - 1.5f, plate.getRight(), last.getY() + dims::kSynthHeadH));
 }
 
 // The plate's lettering, in a layer of its own over the console's cached painting: that one is made once at the
@@ -3574,10 +3573,10 @@ void LowreyAudioProcessorEditor::paintPlateNames (yup::Graphics& g)
     for (int i = 0; i < kNumSynthModules; ++i)
     {
         // the name between two rules, as the Lincolnwood prints STEREO, their ends turned down over the group they
-        // hold, as on the GAK25H's KEYBOARD and TRUMPET; the strings' and the Choir's in brass
-        const auto head = synthModule[i].withHeight (dims::kSynthHeadH).withTrimmedTop (2.4f);
+        // hold, as on the GAK25H's KEYBOARD and TRUMPET; in black on the aluminium
+        const auto head = synthModule[i].withHeight (dims::kSynthHeadH);
         const auto font = skin::sans (8.8f);
-        const auto ink = isStringModule (i) || isChoirModule (i) ? yup::Color (0xffe2bd74) : sc::silk;
+        const yup::Color ink (0xff14120f);
         const float half = skin::textWidth (names[i], font, 0.2f) * 0.5f + 6.0f;
         const float x0 = head.getX() + 6.0f, x1 = head.getRight() - 6.0f, y = head.getCenterY(), drop = 4.0f;
         g.setFillColor (ink.withAlpha (0.62f));

@@ -471,8 +471,6 @@ private:
     Piston synthEnsKey { "", Piston::Black }, synthSoloKey { "", Piston::Black }, synthCancelKey { "", Piston::Black };
     static constexpr int kNumSynthModules = 11;
     yup::Rectangle<float> synthModule[kNumSynthModules];   // four above, seven below
-    static constexpr bool isStringModule (int i) { return i == 3 || i == 9; }
-    static constexpr bool isChoirModule (int i) { return i == 10; }
     std::vector<Piston*> plateKeys;                        // its lit keys, and the light they throw round them
     Painter keyGlow;
     yup::uint32 shownGlow = 0;
