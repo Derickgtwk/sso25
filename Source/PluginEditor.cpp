@@ -3452,7 +3452,7 @@ void LowreyAudioProcessorEditor::layout()
         if (! plateShown) hidePlate();
     }
     float y = brassPlate.getBottom() + padTop;
-    place (swell, { left, y, inner, rowH }, false, false);
+    place (swell, { left, y, inner, rowH }, false, true);   // its groups fill the row, as the controls do (owner, 2026-12-25)
     y += rowH + rowGap;
 
     const float fxW = sectionWidth (effects, groupGap);
