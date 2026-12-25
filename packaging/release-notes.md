@@ -15,6 +15,7 @@
 
 ### Fixes
 
+- **A split left on by mistake is easy to see.** The SPLIT button stays lit and the display shows the split point while the keyboard is split; before, nothing showed it once the page was closed. On touch screens a pinch that started on the display, or a tap a few pixels low, could switch the split on: a tap now opens a menu with large rows. In the browser, every visit starts with the split off.
 - **The synthesizer's Repeat no longer clicks.** At every strike the held notes dropped to a fifth of their level all at once, which made a crackle that ran along with the Repeat, loudest on dark, sustained sounds. They now fall in about 5 milliseconds, and the strikes keep their strength and their speed.
 
 ## Downloads

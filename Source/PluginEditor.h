@@ -275,8 +275,11 @@ private:
         explicit Display (LowreyAudioProcessorEditor& e) : owner (e) {}
         void paint (yup::Graphics& g) override { owner.paintDisplay (g); }
         void mouseDown (const yup::MouseEvent& e) override;
+        void mouseUp (const yup::MouseEvent&) override;
         bool mouseWheel (const yup::MouseEvent& e, const yup::MouseWheelData& wheel) override;
         LowreyAudioProcessorEditor& owner;
+        bool touchPending = false;   // a finger landed and has not acted yet (see TabButton::touchGestures)
+        int touchGesturesAtPress = 0;
     };
 
     // A LED VU meter of one manual (0 Swell / upper, 1 Great / lower), lit like a 1980s display.
@@ -515,6 +518,7 @@ private:
     void paintBrassPlate (yup::Graphics&);   // the display row under a point of the display (0 = title bar)
 
     void splitPageClick (yup::Point<float> at);
+    void showSplitMenu();
     void splitPageStep (int row, int delta);
     yup::StringArray lastLcd;
     yup::String lastLcdMessage;   // the message the text above was made with

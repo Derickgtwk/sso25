@@ -166,7 +166,7 @@ inline constexpr HelpText kHelpTexts[] = {
       "4' or 2' tab on the Swell. The GOLDEN HARP SPEED lever is beside it. From the Lowrey GAK25H." },
     { "ui_split", "SPLIT",
       "For playing with a single MIDI keyboard: opens a page on the display that splits it into pedal, Great and Swell, and sets where the "
-      "Swell starts. Press again to close the page." },
+      "Swell starts. Press again to close the page. The button stays lit while the split is on." },
     { kParamSymphOn, "SYMPH",
       "Opens the plate with the strings, the choir and the synthesizer. While it is closed none of them plays. Opened here, it "
       "stays open until you close it; a preset that uses one of them opens it for itself. The speed levers of HARP and Chorus are there too." },

@@ -151,7 +151,9 @@ Notes on other channels are ignored. With **one keyboard**, press **SPLIT** (lef
 display shows the KEYBOARD SPLIT page. Click the SPL line to switch the split on, and the AT line
 (or the mouse wheel over it) to choose where the Swell starts, from C3 to C6 (C4 by default).
 Below C2 plays the pedals, from C2 up to the split the Great, and from the split up the Swell, all
-on any channel. Press SPLIT again to go back. The same choice is in the right-click menu >
+on any channel. Press SPLIT again to go back: the button stays lit, and the display shows the split point,
+for as long as the split is on. With a finger, tapping that page opens a menu with the same choices, and the
+browser version starts every visit with the split off. The same choice is in the right-click menu >
 **Keyboard layout**. The layout and split point are saved in presets (a preset without them leaves
 yours as they are).
 

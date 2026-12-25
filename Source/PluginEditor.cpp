@@ -7,6 +7,7 @@
 #include <cmath>
 #include <iterator>
 #include <memory>
+#include <utility>
 #if YUP_EMSCRIPTEN
 #include <emscripten.h>
 #endif
@@ -2089,7 +2090,9 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     held (glideButton, kParamGlide);
     held (harpButton, kParamHarp);
 
-    splitButton.isLatched = [this] { return splitPage; };
+    // lit while its page is open and for as long as the split is on: with the page closed nothing else
+    // showed it, and a split left on by mistake went unnoticed (owner, 2026-12-25)
+    splitButton.isLatched = [this] { return splitPage || proc.getPlain (kParamMidiLayout) >= 0.5f; };
     splitButton.onPress   = [this] { splitPage = ! splitPage; splitButton.repaint(); timerCallback(); };
     wire (splitButton, "ui_split");
     // the Symphonizer section on/off (owner, 2026-12-22): off, its plate leaves the panel and the window
@@ -2711,7 +2714,20 @@ void LowreyAudioProcessorEditor::Background::mouseDrag (const yup::MouseEvent& e
 void LowreyAudioProcessorEditor::Display::mouseDown (const yup::MouseEvent& e)
 {
     if (e.isRightButtonDown()) owner.showGlobalMenu (owner.toEditor (e.getPosition() + getPosition()));
+    else if (e.isTouch())
+    {
+        // a finger acts when it lifts, like on the tabs: a pinch or a hold that starts here is no tap
+        touchPending = true;
+        touchGesturesAtPress = TabButton::touchGestures;
+    }
     else if (owner.splitPage) owner.splitPageClick (e.getPosition());
+    else owner.showPresetMenu (false);
+}
+
+void LowreyAudioProcessorEditor::Display::mouseUp (const yup::MouseEvent&)
+{
+    if (! std::exchange (touchPending, false) || TabButton::touchGestures != touchGesturesAtPress) return;
+    if (owner.splitPage) owner.showSplitMenu();
     else owner.showPresetMenu (false);
 }
 
@@ -2730,6 +2746,25 @@ void LowreyAudioProcessorEditor::splitPageClick (yup::Point<float> at)
     else if (row == 1) splitPageStep (1, 1);
     else if (row == 2) splitPageStep (2, at.getX() < (lcdArea.getWidth() + 5.0f) * 0.5f ? -1 : 1);
     timerCallback();
+}
+
+// The same page for a finger. On a phone its rows are about 6 points high, so a finger meant for the title
+// bar (back) switched the split on: here each choice has a menu row of its own.
+void LowreyAudioProcessorEditor::showSplitMenu()
+{
+    const bool on = proc.getPlain (kParamMidiLayout) >= 0.5f;
+    const int at = proc.splitNote();
+    auto m = newMenu (&display);
+    m.header ("KEYBOARD SPLIT");
+    m.item ("Off: ch 1 Swell, 2 Great, 3 Pedal", true, ! on, [this] { proc.setPlain (kParamMidiLayout, 0.0f); timerCallback(); });
+    m.item ("On: one keyboard, Swell from " + LowreyAudioProcessor::midiNoteName (at), true, on, [this] { proc.setPlain (kParamMidiLayout, 1.0f); timerCallback(); });
+    m.separator();
+    for (int step : { -1, 1 })
+        if (const int to = at + step; to >= kSplitFirstMidi && to <= kSplitLastMidi)
+            m.item ("Split point to " + LowreyAudioProcessor::midiNoteName (to), true, false, [this, step] { splitPageStep (2, step); timerCallback(); });
+    m.separator();
+    m.item ("Close this page", true, false, [this] { splitPage = false; splitButton.repaint(); timerCallback(); });
+    showMenu (m);
 }
 
 int LowreyAudioProcessorEditor::lcdPageRow (yup::Point<float> at) const
@@ -3956,6 +3991,8 @@ yup::StringArray LowreyAudioProcessorEditor::lcdText() const
         const auto& list = proc.getPresetList();
         if (i >= 0 && pos >= 0) where = (list[(size_t) i].factory >= 0 ? "FACTORY " : "USER ") + yup::String (pos + 1) + "/" + yup::String ((int) list.size());
         else if (proc.getPresetFile() != yup::File()) where = "FILE";
+        if (proc.getPlain (kParamMidiLayout) >= 0.5f)
+            where = "SPLIT " + LowreyAudioProcessor::midiNoteName (proc.splitNote()) + (where.isEmpty() ? "" : "  " + where);
     }
     lines.add (head);
     for (int i = 0; i < 4; ++i) lines.add (lcdLine (i));
