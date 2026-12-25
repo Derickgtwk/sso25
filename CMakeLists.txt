@@ -259,6 +259,9 @@ if (APPLE)   # the test hosts' windows, mouse and pictures there (tests/host_win
     target_compile_features (HostWindowMac PRIVATE cxx_std_17)
     target_compile_options (HostWindowMac PRIVATE -fobjc-arc)
     target_link_libraries (HostWindowMac PUBLIC "-framework Cocoa")
+    # The test hosts themselves (std::filesystem, for one) need no Mac older than the ones they run on
+    target_compile_options (HostWindowMac PUBLIC -mmacosx-version-min=11.0)
+    target_link_options (HostWindowMac PUBLIC -mmacosx-version-min=11.0)
 endif()
 if (APPLE)
     add_executable (AuZoo EXCLUDE_FROM_ALL tests/AuZoo.mm)   # generated hosts of the Audio Unit

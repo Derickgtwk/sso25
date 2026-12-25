@@ -17,6 +17,16 @@ sso25_patch ("${sso25_rive_metal}/render_context_metal_impl.mm" "SSO25_OLD_METAL
     "[m_gpu supportsFamily:MTLGPUFamilyCommon2]" "sso25_gpu_family(m_gpu, kSso25FamilyCommon2)"
     "[m_gpu\n                                          supportsFamily:MTLGPUFamilyApple1]" "sso25_gpu_family(m_gpu, kSso25FamilyApple1)"
     "[m_gpu\n      supportsFamily:MTLGPUFamilyApple1]" "sso25_gpu_family(m_gpu, kSso25FamilyApple1)"
+    "MTLPixelFormatASTC_4x4_LDR + idx" "kSso25Astc4x4 + idx"
+    "pixelFormat = MTLPixelFormatEAC_RGBA8;" "pixelFormat = kSso25EacRgba8;"
+    "gradPass.renderTargetWidth = kGradTextureWidth;\n    gradPass.renderTargetHeight = desc.gradDataHeight;"
+    "sso25_pass_size(gradPass, kGradTextureWidth, desc.gradDataHeight);"
+    "tessPass.renderTargetWidth = kTessTextureWidth;\n    tessPass.renderTargetHeight = desc.tessDataHeight;"
+    "sso25_pass_size(tessPass, kTessTextureWidth, desc.tessDataHeight);"
+    "atlasPass.renderTargetWidth = desc.featherAtlasContentWidth;\n    atlasPass.renderTargetHeight = desc.featherAtlasContentHeight;"
+    "sso25_pass_size(atlasPass, desc.featherAtlasContentWidth, desc.featherAtlasContentHeight);"
+    "  pass.renderTargetWidth = desc.renderTargetUpdateBounds.right;\n  pass.renderTargetHeight = desc.renderTargetUpdateBounds.bottom;"
+    "  sso25_pass_size(pass, desc.renderTargetUpdateBounds.right, desc.renderTargetUpdateBounds.bottom);"
     # a name macOS 10 lacks; asked for only on Apple's graphics chips
     "MTLStorageModeMemoryless" "MTLStorageMode(3 /* memoryless */)"
     "  m_plsPrecompiledLibrary = [m_gpu newLibraryWithData:metallibData error:&err];"
@@ -38,9 +48,18 @@ sso25_patch ("${sso25_rive_metal}/background_shader_compiler.mm" "SSO25_OLD_META
     "    if (err != nil || job.compiledLibrary == nil)" "    if (job.compiledLibrary == nil)")
 
 sso25_patch ("${sso25_yup_src}/thirdparty/rive/source/renderer/ore/metal/ore_context_metal.mm" "SSO25_OLD_METAL"
-    "// Shared textures are only allowed on Apple family GPUs."
-    "${sso25_old_metal_h}\n// Shared textures are only allowed on Apple family GPUs."
-    "[device supportsFamily:MTLGPUFamilyApple1]" "sso25_gpu_family(device, kSso25FamilyApple1)")
+    "#import <Metal/Metal.h>\n" "#import <Metal/Metal.h>\n${sso25_old_metal_h}"
+    "[device supportsFamily:MTLGPUFamilyApple1]" "sso25_gpu_family(device, kSso25FamilyApple1)"
+    "return MTLPixelFormatETC2_RGB8;" "return kSso25Etc2Rgb8;"
+    "return MTLPixelFormatEAC_RGBA8;" "return kSso25EacRgba8;"
+    "return MTLPixelFormatASTC_4x4_LDR;" "return kSso25Astc4x4;"
+    "return MTLPixelFormatASTC_6x6_LDR;" "return kSso25Astc6x6;"
+    "return MTLPixelFormatASTC_8x8_LDR;" "return kSso25Astc8x8;")
+
+# how long the graphics card took, from Catalina on: without it the frame just has no such time
+sso25_patch ("${sso25_yup_src}/modules/yup_rhi/native/yup_GpuDevice_metal.cpp" "SSO25_OLD_MACS"
+    "                const auto start = completed.GPUStartTime;\n                const auto end = completed.GPUEndTime;\n"
+    "                CFTimeInterval start = 0.0, end = 0.0; // SSO25_OLD_MACS\n                if (@available (macOS 10.15, *))\n                {\n                    start = completed.GPUStartTime;\n                    end = completed.GPUEndTime;\n                }\n")
 
 file (READ "${sso25_yup_src}/modules/yup_graphics/native/yup_RenderShader.metal" sso25_blit_source)
 sso25_patch ("${sso25_yup_src}/modules/yup_graphics/native/yup_GraphicsContext_metal.cpp" "SSO25_OLD_METAL"

@@ -52,6 +52,25 @@ inline bool sso25_gpu_family(id<MTLDevice> gpu, NSInteger family)
 #pragma clang diagnostic pop
 }
 
+// The part of its textures a pass draws on, to save work: from Catalina on. Without it, the whole texture.
+inline void sso25_pass_size(MTLRenderPassDescriptor* pass, NSUInteger width, NSUInteger height)
+{
+  if (@available(macOS 10.15, *))
+    if (!sso25_old_metal_test())
+    {
+      pass.renderTargetWidth = width;
+      pass.renderTargetHeight = height;
+    }
+}
+
+// Names of compressed picture formats that macOS 10 lacks. Only names: the panel uses none of them.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunguarded-availability-new"
+constexpr MTLPixelFormat kSso25Etc2Rgb8 = MTLPixelFormatETC2_RGB8, kSso25EacRgba8 = MTLPixelFormatEAC_RGBA8,
+                         kSso25Astc4x4 = MTLPixelFormatASTC_4x4_LDR, kSso25Astc6x6 = MTLPixelFormatASTC_6x6_LDR,
+                         kSso25Astc8x8 = MTLPixelFormatASTC_8x8_LDR;
+#pragma clang diagnostic pop
+
 inline id<MTLLibrary> sso25_compile_metal(id<MTLDevice> gpu, NSString* source, NSError** error)
 {
   MTLCompileOptions* options = [MTLCompileOptions new];
