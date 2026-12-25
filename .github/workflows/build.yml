@@ -227,6 +227,7 @@ jobs:
         run: |
           swiftc -O tests/mac_windows.swift -o macwin && export MACWIN=$PWD/macwin
           app="$SSO25_DEST/Standalone/SSO-25.app"; r=old-metal; bad=0
+          bash tests/mac_standalone_env.sh first "$app" $r || bad=1   # (the first start still compiles shaders: not the picture to compare)
           bash tests/mac_standalone_env.sh default "$app" $r || bad=1
           SSO25_METAL=old bash tests/mac_standalone_env.sh old-metal "$app" $r || bad=1
           SSO25_METAL=oldest bash tests/mac_standalone_env.sh oldest-metal "$app" $r || bad=1   # and a graphics card of 2012 or 2013
