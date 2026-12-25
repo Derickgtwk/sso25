@@ -473,6 +473,10 @@ private:
     yup::Rectangle<float> synthModule[kNumSynthModules];   // four above, seven below
     static constexpr bool isStringModule (int i) { return i == 3 || i == 9; }
     static constexpr bool isChoirModule (int i) { return i == 10; }
+    std::vector<Piston*> plateKeys;                        // its lit keys, and the light they throw round them
+    Painter keyGlow;
+    yup::uint32 shownGlow = 0;
+    void paintKeyGlow (yup::Graphics&);
     std::vector<yup::Component*> plateControls();         // everything that comes and goes with the plate
     int stringFace = -1;                        // the strings' face laid out: 0 Freeman, 1 Symphonic Strings
     bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman

@@ -241,17 +241,17 @@ inline constexpr const char* kLeslieTremWords[3] = { "Slow", "Stop", "Fast" };  
 // unchanged: top = onId off; middle = onId on with levelId at its first value; bottom = onId on with
 // levelId at its second. With levelId null, onId is one parameter of three values (0, 1, 2).
 struct ComboRocker { TabDef def; const char* onId; const char* levelId; const char* words[3];
-                     bool showName = false; };   // showName: def.name printed between the top and middle words
+                     const char* printed = nullptr; };   // its name on the tablet, between the top and middle words
 inline constexpr ComboRocker kComboVibrato = { { "vib_on", "Vibrato", "", "Off", "On", C::Black, "" }, "vib_on", "vib_heavy",
-    { "Off", "Light", "Heavy" } };
+    { "Off", "Light", "Heavy" }, "Vibrato" };
 inline constexpr ComboRocker kComboAoc = { { "aoc_on", "Auto Orch.", "", "Off", "On", C::Bordo, "" }, "aoc_on", "aoc_full",
-    { "Off", "Soft", "Full" } };
+    { "Off", "Soft", "Full" }, "AOC" };
 inline constexpr ComboRocker kComboS2g = { { "s2g_on", "Swell to Great 8'-4'-2'", "", "Off", "On", C::Bordo, "" }, "s2g_on", "s2g_full",
-    { "Off", "Soft", "Full" } };
+    { "Off", "Soft", "Full" }, "To Great" };
 inline constexpr ComboRocker kComboPedSust = { { "ped_sust_on", "Pedal Sust.", "", "Off", "On", C::Black, "" }, "ped_sust_on", "ped_sust_long",
-    { "Off", "Med.", "Long" } };
+    { "Off", "Med.", "Long" }, "Sustain" };
 inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "", "Soft", "Full", C::Ivory, "" }, "ped_level", nullptr,
-    { "Soft", "Med.", "Full" } };
+    { "Soft", "Med.", "Full" }, "Volume" };
 // Ensemble (owner, 2026-12-22), the three-phase bucket-brigade chorus of the Lowrey H25-4 (Schematic 17,
 // see dsp/EnsembleBBD.h): Off / Ensemble / Celeste, on every tab of both manuals and the String
 // Symphonizer (the H25's Flute Chorus took only its flutes; owner 2026-12-22: every tab), and Chorus Celeste. One choice parameter, after every other one.
@@ -355,7 +355,7 @@ inline constexpr const char* kOrchPresetNames[17] = { "Off", "Grand Piano", "Hon
 inline constexpr ComboRocker kComboEnsemble = { { kParamEnsemble, "Ensemble", "", "Off", "On", C::Slate, "" }, kParamEnsemble, nullptr,
     { "Off", "Ensemble", "Celeste" } };
 inline constexpr ComboRocker kComboEnsembleManual = { { kParamEnsembleManual, "To Ens.", "", "Swell", "Great", C::Slate, "" }, kParamEnsembleManual, nullptr,
-    { "Swell", "Both", "Great" }, true };
+    { "Swell", "Both", "Great" }, "To Ens." };
 inline constexpr ComboRocker kComboWow = { { "wow_on", "Wow Wow", "", "Mute", "On", C::Green, "" }, "wow_on", "wow_full",
     { "Mute", "On", "Full" } };
 
@@ -384,13 +384,13 @@ inline constexpr const char* kParamPanReed  = "pan_reed";
 inline constexpr const char* kPanWords[3] = { "Left", "Centre", "Right" };
 inline constexpr int kStereoMain = 0, kStereoBoth = 1, kStereoLeslie = 2;
 inline constexpr ComboRocker kComboStereoSwell = { { kParamStereoSwell, "Swell", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoSwell, nullptr,
-    { "Main", "Both", "Leslie" }, true };
+    { "Main", "Both", "Leslie" }, "Swell" };
 inline constexpr ComboRocker kComboStereoGreat = { { kParamStereoGreat, "Great", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoGreat, nullptr,
-    { "Main", "Both", "Leslie" }, true };
+    { "Main", "Both", "Leslie" }, "Great" };
 inline constexpr ComboRocker kComboStereoTibia = { { kParamStereoTibia, "Tibia", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoTibia, nullptr,
-    { "Main", "Both", "Leslie" }, true };
+    { "Main", "Both", "Leslie" }, "Tibia" };
 inline constexpr ComboRocker kComboStereoReed = { { kParamStereoReed, "Reeds", "", "Main", "Leslie", C::Gold, "" }, kParamStereoReed, nullptr,
-    { "Main", "Both", "Leslie" }, true };
+    { "Main", "Both", "Leslie" }, "Reeds" };
 
 inline constexpr int kNumSwellTabs  = (int) (sizeof (kSwellTabs)  / sizeof (TabDef));
 inline constexpr int kNumEffectTabs = (int) (sizeof (kEffectTabs) / sizeof (TabDef));
