@@ -229,9 +229,10 @@ jobs:
           app="$SSO25_DEST/Standalone/SSO-25.app"; r=old-metal; bad=0
           bash tests/mac_standalone_env.sh default "$app" $r || bad=1
           SSO25_METAL=old bash tests/mac_standalone_env.sh old-metal "$app" $r || bad=1
-          grep -h "SSO-25:\|RIVE:" $r/old-metal.log | cut -c1-300 | head -40 || true
-          for n in default old-metal; do sips -s format bmp $r/$n.png --out $r/$n.bmp > /dev/null; done
-          python3 tests/same_picture.py $r/default.bmp $r/old-metal.bmp || bad=1
+          SSO25_METAL=oldest bash tests/mac_standalone_env.sh oldest-metal "$app" $r || bad=1   # and a graphics card of 2012 or 2013
+          grep -h "SSO-25:\|RIVE:" $r/old*-metal.log | cut -c1-300 | head -40 || true
+          for n in default old-metal oldest-metal; do sips -s format bmp $r/$n.png --out $r/$n.bmp > /dev/null; done
+          for n in old-metal oldest-metal; do python3 tests/same_picture.py $r/default.bmp $r/$n.bmp || bad=1; done
           if grep -q FAIL $r/results.txt; then bad=1; fi
           exit $bad
 

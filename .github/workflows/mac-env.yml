@@ -77,8 +77,9 @@ jobs:
           [[ -n "$prefs" ]] || prefs=$(find ~/Library -name standalone.xml -path '*SSO-25*' 2>/dev/null | head -1)
           # as on macOS 10.14 and 10.15 (the shaders compiled there, the older Metal language): the same picture
           t default-again app/SSO-25.app $r; SSO25_METAL=old t old-metal app/SSO-25.app $r
-          for n in default-again old-metal; do sips -s format bmp $r/$n.png --out $n.bmp > /dev/null; done
-          python3 tests/same_picture.py default-again.bmp old-metal.bmp | tee -a $r/results.txt
+          SSO25_METAL=oldest t oldest-metal app/SSO-25.app $r   # and with a graphics card of 2012 or 2013
+          for n in default-again old-metal oldest-metal; do sips -s format bmp $r/$n.png --out $n.bmp > /dev/null; done
+          for n in old-metal oldest-metal; do python3 tests/same_picture.py default-again.bmp $n.bmp | tee -a $r/results.txt; done
           for i in 1 2 3; do t reopen$i app/SSO-25.app $r; grep -o 'windowBounds="[^"]*"' "$prefs"; done
           if [[ $(uname -m) == arm64 ]]; then
             softwareupdate --install-rosetta --agree-to-license > /dev/null 2>&1

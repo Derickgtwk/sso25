@@ -17,6 +17,7 @@ sso25_patch ("${sso25_rive_metal}/render_context_metal_impl.mm" "SSO25_OLD_METAL
     "[m_gpu supportsFamily:MTLGPUFamilyCommon2]" "sso25_gpu_family(m_gpu, kSso25FamilyCommon2)"
     "[m_gpu\n                                          supportsFamily:MTLGPUFamilyApple1]" "sso25_gpu_family(m_gpu, kSso25FamilyApple1)"
     "[m_gpu\n      supportsFamily:MTLGPUFamilyApple1]" "sso25_gpu_family(m_gpu, kSso25FamilyApple1)"
+    "m_gpu.rasterOrderGroupsSupported" "sso25_raster_order(m_gpu)"
     "MTLPixelFormatASTC_4x4_LDR + idx" "kSso25Astc4x4 + idx"
     "pixelFormat = MTLPixelFormatEAC_RGBA8;" "pixelFormat = kSso25EacRgba8;"
     "gradPass.renderTargetWidth = kGradTextureWidth;\n    gradPass.renderTargetHeight = desc.gradDataHeight;"

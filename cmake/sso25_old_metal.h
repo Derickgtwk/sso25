@@ -5,27 +5,28 @@
 // compiled from their source by the Mac itself, as rive already does with most of its shaders, in the Metal
 // language of that system. A Mac with macOS 11 or later goes on exactly as before.
 //
-// SSO25_METAL=old draws as on such a system on any Mac, for the tests.
+// For the tests, on any Mac: SSO25_METAL=old draws as on such a system, SSO25_METAL=oldest as on one with a
+// graphics card of 2012 or 2013 too (a late 2013 iMac), which has neither barriers nor raster order groups.
 #pragma once
 
 #import <Metal/Metal.h>
 #include <cstdlib>
 #include <cstring>
 
-inline bool sso25_old_metal_test()
+inline int sso25_old_metal_test() // 0, 1 (old) or 2 (oldest)
 {
-  static const bool on = []
+  static const int mode = []
   {
     const char* v = std::getenv("SSO25_METAL");
-    return v != nullptr && std::strcmp(v, "old") == 0;
+    return v == nullptr ? 0 : std::strcmp(v, "old") == 0 ? 1 : std::strcmp(v, "oldest") == 0 ? 2 : 0;
   }();
-  return on;
+  return mode;
 }
 
 inline bool sso25_old_metal()
 {
   if (@available(macOS 11.0, *))
-    return sso25_old_metal_test();
+    return sso25_old_metal_test() != 0;
   return true;
 }
 
@@ -44,12 +45,23 @@ constexpr NSInteger kSso25FamilyApple1 = 1001, kSso25FamilyApple2 = 1002, kSso25
 inline bool sso25_gpu_family(id<MTLDevice> gpu, NSInteger family)
 {
   if (@available(macOS 10.15, *))
+  {
     if (!sso25_old_metal_test())
       return [gpu supportsFamily:(MTLGPUFamily)family];
+    // An Apple chip calls itself a Mac2 as well, but cannot do the barriers rive then relies on: in the
+    // tests it passes for an older card, not for that one
+    if (sso25_old_metal_test() == 2 || [gpu supportsFamily:MTLGPUFamilyApple1])
+      return false;
+  }
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
   return family == kSso25FamilyMac2 && [gpu supportsFeatureSet:MTLFeatureSet_macOS_GPUFamily2_v1];
 #pragma clang diagnostic pop
+}
+
+inline bool sso25_raster_order(id<MTLDevice> gpu)
+{
+  return sso25_old_metal_test() != 2 && gpu.rasterOrderGroupsSupported;
 }
 
 // The part of its textures a pass draws on, to save work: from Catalina on. Without it, the whole texture.
