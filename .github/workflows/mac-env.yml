@@ -223,7 +223,7 @@ jobs:
 
   publish:
     needs: [test, ios]
-    if: always()
+    if: ${{ !cancelled() }}   # with failed tests too, but not for a run that a newer push replaced
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
