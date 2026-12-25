@@ -548,6 +548,32 @@ int main (int argc, char** argv)
             CHECK (w1.early < 0.7 * w1.late && held.early > 0.8 * held.late, "Wow Wow: the filter opens at each phrase, not at each note of one");
             CHECK (hidden.x == w1.x, "Wow Wow: it needs no Symphonizer switch");
             CHECK (rms (wow (1, true, false, -1, true).x, 0) < 1e-6, "Wow Wow: the lower manual does not play it");
+            // muted with a key held, the key let go, on again: it comes back at rest
+            {
+                Settings playing; playing.wowMode = 1;
+                Settings muted = playing; muted.wowMode = 0;
+                auto start = [&] (bool usedBefore, bool withKey)
+                {
+                    Engine e; e.prepare (SR);
+                    std::vector<float> y ((size_t) (SR * 1.0));
+                    e.setSettings (usedBefore ? playing : muted);
+                    if (usedBefore) e.noteOn (Engine::kUpper, 24);
+                    e.render (y.data(), (int) y.size());
+                    e.setSettings (muted);
+                    e.render (y.data(), (int) y.size());
+                    if (usedBefore) e.noteOff (Engine::kUpper, 24);
+                    e.render (y.data(), (int) y.size());
+                    e.setSettings (playing);
+                    if (withKey) e.noteOn (Engine::kUpper, 31);
+                    e.render (y.data(), (int) y.size());
+                    return y;
+                };
+                CHECK (rms (start (true, false), 0) < 1e-6, "Wow Wow: a key held at the Mute does not sound when it comes back");
+                const auto again = start (true, true), first = start (false, true);
+                double diff = 0;
+                for (size_t i = 0; i < again.size(); ++i) diff = std::max (diff, (double) std::fabs (again[i] - first[i]));
+                CHECK (diff < 1e-5, "Wow Wow: back from the Mute, the first phrase opens from closed (max difference %.1e)", diff);
+            }
         }
         // Pedals (the D575's Double Bass): the lowest pedal key plays it, the manuals do not; Cancel on the lower manual
         {

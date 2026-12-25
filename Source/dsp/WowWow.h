@@ -108,7 +108,13 @@ public:
 
         // the Mute tab, as a short fade
         gain += ((mode != 0 ? 1.0 : 0.0) - gain) * cMute;
-        if (mode == 0 && gain < 1.0e-6) { gain = 0.0; filter.reset(); return 0.0f; }
+        // Faded, it stops running: it starts from rest when it comes back (or a key held at the Mute would sound
+        // again by itself then, and the first phrase would find the filter open)
+        if (mode == 0 && gain < 1.0e-6)
+        {
+            if (gain != 0.0) reset();
+            return 0.0f;
+        }
 
         // the ramp runs from 0 on the phrase's first key and holds at the top while keys are down
         ramp = anyHeld ? std::min (kCeil, ramp + rampStep) : 0.0;
