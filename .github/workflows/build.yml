@@ -61,7 +61,8 @@ jobs:
           targets=(sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin EngineTest EnvelopeTest GlideTest RepeatTest PercussionTest)
           targets+=(Vst3Host ClapHost Vst3Zoo ClapZoo)
           if [[ "${{ matrix.name }}" == macos ]]; then targets+=(sso25_au_plugin AuZoo); fi
-          cmake --build build --config Release --parallel --target "${targets[@]}"
+          set -o pipefail
+          cmake --build build --config Release --parallel --target "${targets[@]}" 2>&1 | tee build.log
 
       # The Windows Standalone has the ASIO driver (CMakeLists.txt downloads the ASIO SDK; without it
       # the configure only warns, so this makes sure a release never goes out without ASIO), and the
@@ -104,7 +105,7 @@ jobs:
       - name: CPU baseline check (no AVX/AVX2/FMA)
         shell: bash
         run: |
-          # Intel Macs that run macOS 11+ all have SSE4.2 (and the compiler targets it); AVX they may lack
+          # Intel Macs that run macOS 10.14+ all have SSE4.2 (and the compiler targets it); AVX they may lack
           baseline=""; [[ "${{ matrix.name }}" == macos ]] && baseline="--baseline sse4.2"
           # _yup_host_tools are build-time tools (shader bundler), never shipped
           find build -path build/_yup_host_tools -prune -o \
@@ -193,8 +194,8 @@ jobs:
           name: SSO-25-${{ matrix.name }}
           path: pkg/*.zip
 
-      # Every Mac binary must say it runs on macOS 11 (CMAKE_OSX_DEPLOYMENT_TARGET): 0.8.2 said
-      # 15.0, the macOS of the build machine, and older Macs refused it
+      # Every Mac binary must say it runs on macOS 10.14 (Intel) and 11 (Apple silicon), as
+      # CMAKE_OSX_DEPLOYMENT_TARGET asks: 0.8.2 said 15.0, the macOS of the build machine, and older Macs refused it
       - name: macOS minimum version
         if: matrix.name == 'macos'
         shell: bash
@@ -203,9 +204,35 @@ jobs:
           for f in "$SSO25_DEST"/*/*/Contents/MacOS/*; do
             for a in $(lipo -archs "$f"); do
               minos=$(vtool -arch $a -show-build "$f" | awk '/minos/ {print $2}')
-              echo "$f ($a): minos $minos"; [[ "$minos" == 11.0 ]] || bad=1
+              want=10.14; [[ $a == arm64 ]] && want=11.0
+              echo "$f ($a): minos $minos"; [[ "$minos" == $want ]] || bad=1
             done
           done
+          exit $bad
+
+      # An API newer than the oldest macOS, used without asking first, closes the DAW on an older Mac;
+      # the compiler warns about each one (cmake/sso25_old_macs.cmake)
+      - name: macOS 10.14 has everything the plugin uses
+        if: matrix.name == 'macos'
+        shell: bash
+        run: |
+          grep -E "is only available on macOS|unguarded-availability" build.log | sort -u | head -60 | tee availability.txt
+          [[ ! -s availability.txt ]]
+
+      # No runner has a macOS older than 15, so this draws the panel as on macOS 10.14 and 10.15 (shaders
+      # compiled on the spot in the older Metal language, no Apple graphics chip): it must be the same picture
+      - name: The panel with the Metal of older Macs
+        if: matrix.name == 'macos'
+        shell: bash
+        run: |
+          swiftc -O tests/mac_windows.swift -o macwin && export MACWIN=$PWD/macwin
+          app="$SSO25_DEST/Standalone/SSO-25.app"; r=old-metal; bad=0
+          bash tests/mac_standalone_env.sh default "$app" $r || bad=1
+          SSO25_METAL=old bash tests/mac_standalone_env.sh old-metal "$app" $r || bad=1
+          grep -h "SSO-25:\|RIVE:" $r/old-metal.log | cut -c1-300 | head -40 || true
+          for n in default old-metal; do sips -s format bmp $r/$n.png --out $r/$n.bmp > /dev/null; done
+          python3 tests/same_picture.py $r/default.bmp $r/old-metal.bmp || bad=1
+          if grep -q FAIL $r/results.txt; then bad=1; fi
           exit $bad
 
       # Logic and GarageBand only load an AU that Apple's validator passes
@@ -361,7 +388,15 @@ jobs:
             echo "== editor on Direct3D 11.0 only"; SSO25_D3D=warp11_0 "$host" "$mod" editor 2
             # and as on a Windows 7 without its Direct3D updates (the older swap chain)
             echo "== editor as on Windows 7"; SSO25_D3D=warp7 "$host" "$mod" editor 2
+            # and also without Microsoft's shader compiler, which Windows 7 has only with an update: every
+            # shader must come from the plugin
+            echo "== editor as on Windows 7 without the shader compiler"
+            SSO25_SHADER_LOG=1 SSO25_D3D=nocompiler "$host" "$mod" editor 2 > nocompiler.txt 2>&1 || { cat nocompiler.txt; exit 1; }
+            grep -E "^SSO25 shader|^editor" nocompiler.txt
+            grep -q "^SSO25 shader .* packed" nocompiler.txt || { echo "no shader came from the plugin"; exit 1; }
+            if grep -E "^SSO25 shader .* (compiled|disk)" nocompiler.txt; then echo "a shader did not come from the plugin"; exit 1; fi
             echo "== SSO-25 log"; cat "$LOCALAPPDATA/SSO-25/SSO-25-log.txt"
+            grep -q "using the shaders in the plugin" "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" || { echo "no window without the shader compiler in the log"; exit 1; }
             grep -q "using the older swap chain" "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" || { echo "no window with the older swap chain in the log"; exit 1; }
             grep -q "WARP (software), Direct3D 11.0" "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" || { echo "no Direct3D 11.0 window in the log"; exit 1; }
             grep -q "VST3 loaded by" "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" || { echo "the plugin wrote no start line"; exit 1; }

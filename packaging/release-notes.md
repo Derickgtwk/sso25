@@ -7,6 +7,8 @@
 - **Brass sounds to add together, in the synthesizer.** The new BRASS MIXER faders bring back what the Lowrey GAK25H's Brass Symphonizer did with its buttons: FLUGEL, CORNET, KRUMET and POST add to each other and to the synthesizer's own filter, each at the level you want. FLUGEL with CORNET makes the Tuba, CORNET with POST the Trumpet, FLUGEL with KRUMET the Saxophone. With the four down, the synthesizer sounds as in 0.8.5.
 - **The Wow Wow is back**, on its green rockers (Mute / On / Full, Range Low / High): a voice of the Swell with the GAK25H's own filter, which opens once per phrase. Its attack, decay and volume faders stand right beside them.
 - **A larger synthesizer.** It now stands in two rows of modules, each with its title, and every control stands in line with the one above it. The faders have larger glossy white caps, after the vinyl ones of the period, and a scale from 0 to 10, the names are as large as the tabs', and the envelopes' names are written out (ATTACK, DECAY, SUSTAIN, RELEASE).
+- **Windows 7 without the shader compiler update.** The panel's shaders now come compiled inside the plugin, so Windows 7 (64-bit, Service Pack 1) no longer needs the KB4019990 update to show the window. Still experimental.
+- **macOS 10.14 Mojave and 10.15 Catalina on Intel Macs, experimental.** The plugin used to need macOS 11. It has been tested the way those systems draw it, but not yet on a real one: reports are welcome.
 - On large windows, the longest names on the tabs (CLARINET, TRUMPET) stood a little to the left. They are centred again.
 - **Every control beside what it sets.** The strings and the Choir share one row of small faders. GOLDEN HARP SPEED moved next to the HARP button and CHORUS SPEED under the CHORUS rocker, both always in view.
 - Presets and projects made with the Brass Symphonizer or the Wow Wow up to 0.8.4.9 now open with those circuits again. In 0.8.5 they opened with the synthesizer's nearest settings.
@@ -40,7 +42,7 @@ Each zip has one folder per format, a README.txt saying where to copy each one, 
 
 ## System requirements
 
-Windows 10 or 11 (64-bit; Windows 7 SP1 64-bit is experimental); macOS 11 or later (Apple silicon or Intel); Linux 64-bit with glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 39 or newer). Graphics: Direct3D 11 on Windows, OpenGL 4.2 on Linux, Metal on the Mac. Details, and what is recommended, in the [README](https://github.com/Derickgtwk/sso25#system-requirements).
+Windows 10 or 11 (64-bit; Windows 7 SP1 64-bit is experimental); macOS 11 or later (Apple silicon or Intel; macOS 10.14 and 10.15 on Intel are experimental); Linux 64-bit with glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 39 or newer). Graphics: Direct3D 11 on Windows, OpenGL 4.2 on Linux, Metal on the Mac. Details, and what is recommended, in the [README](https://github.com/Derickgtwk/sso25#system-requirements).
 
 ## Installation
 

@@ -50,7 +50,7 @@ void sso25ReportNoGraphics (const char* what)
     const String advice = "SSO-25 needs OpenGL 4.2 or newer.\nInstall or update the graphics driver (Mesa, or your GPU maker's driver).\nOn a remote desktop, use one that offers OpenGL (GLX).";
 #elif YUP_WINDOWS
     const String advice = SystemStats::getOperatingSystemType() < SystemStats::Windows8_0
-                            ? "On Windows 7, install Service Pack 1 and two free updates from Microsoft: KB4019990 (shader compiler) and KB2670838 (platform update)."
+                            ? "On Windows 7, install Service Pack 1, the free platform update from Microsoft (KB2670838) and the graphics driver."
                             : "Install or update the graphics driver.";
 #else
     const String advice = "Install or update the graphics driver.";

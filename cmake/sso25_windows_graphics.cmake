@@ -11,8 +11,8 @@
 #    Direct3D level, every Direct3D error before rive aborts, shader compiler errors, and from the
 #    plugin itself the host, the format, the sample rate and the window opening and closing. A
 #    user whose DAW closes can send it;
-#  - Windows 7 (2026-12-23): a swap chain without DXGI 1.2, and a message instead of a crash when the
-#    shader compiler is not installed.
+#  - Windows 7 (2026-12-23): a swap chain without DXGI 1.2; and (2026-12-25) the shaders compiled when the
+#    plugin is built, for a Windows 7 without Microsoft's shader compiler (cmake/sso25_shader_pack.cpp).
 
 set (sso25_diag_h "${CMAKE_CURRENT_LIST_DIR}/sso25_diag_log.h")
 
@@ -20,7 +20,13 @@ sso25_patch ("${sso25_yup_src}/thirdparty/rive/include/rive/renderer/d3d/d3d.hpp
     "#include <system_error>\n"
     "#include <system_error>\n#include \"${sso25_diag_h}\" // SSO25_DIAG_LOG\n"
     "#define VERIFY_OK(CODE)  "
-    "#define VERIFY_OK(CODE)                                                        \\\n  {                                                                            \\\n    HRESULT hr = (CODE);                                                       \\\n    if (hr != S_OK)                                                            \\\n    {                                                                          \\\n      sso25_diag_log(\"D3D: fatal error 0x%08X (%s) in %s, line %i: %s\",      \\\n                     static_cast<unsigned>(hr),                                \\\n                     std::system_category().message(hr).c_str(), __FILE__,     \\\n                     static_cast<int>(__LINE__), #CODE);                       \\\n      abort();                                                                 \\\n    }                                                                          \\\n  }\n#define SSO25_RIVE_VERIFY_OK_UNUSED(CODE)  ")
+    "#define VERIFY_OK(CODE)                                                        \\\n  {                                                                            \\\n    HRESULT hr = (CODE);                                                       \\\n    if (hr != S_OK)                                                            \\\n    {                                                                          \\\n      sso25_diag_log(\"D3D: fatal error 0x%08X (%s) in %s, line %i: %s\",      \\\n                     static_cast<unsigned>(hr),                                \\\n                     std::system_category().message(hr).c_str(), __FILE__,     \\\n                     static_cast<int>(__LINE__), #CODE);                       \\\n      abort();                                                                 \\\n    }                                                                          \\\n  }\n#define SSO25_RIVE_VERIFY_OK_UNUSED(CODE)  "
+    "  bool isIntelArc = false;\n"
+    "  bool isIntelArc = false;\n  bool sso25PlainDirect3D11 = false; // none of the optional features: what the shaders in the plugin are for\n")
+
+sso25_patch ("${sso25_yup_src}/thirdparty/rive/source/renderer/d3d11/render_context_d3d_impl.cpp" "sso25PlainDirect3D11"
+    "  d3dCapabilities.isIntel = contextOptions.isIntel;\n"
+    "  if (contextOptions.sso25PlainDirect3D11)\n  {\n    d3dCapabilities = {};\n  }\n\n  d3dCapabilities.isIntel = contextOptions.isIntel;\n")
 
 sso25_patch ("${sso25_yup_src}/thirdparty/rive/source/renderer/d3d/pipeline_manager.cpp" "SSO25_DIAG_LOG"
     "    fprintf(stderr, \"Errors or warnings compiling shader.\\n\");\n"

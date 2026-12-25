@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['.github/workflows/mac-env.yml', 'tests/mac_standalone_env.sh', 'tests/mac_windows.swift', 'tests/mac_hosts.sh',
+    paths: ['.github/workflows/mac-env.yml', 'tests/mac_standalone_env.sh', 'tests/mac_windows.swift', 'tests/mac_hosts.sh', 'tests/same_picture.py',
             'tests/mac_standalone_sound.sh', 'tests/mac_input.swift',
             'tests/AuZoo.mm', 'tests/host_window_mac.mm', 'cmake/**']
 
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -o pipefail
           cmake --build build --parallel --target sso25_standalone_plugin sso25_au_plugin sso25_vst3_plugin sso25_clap_plugin 2>&1 | tee build.log
-          # an API newer than the oldest macOS we support (11), used without a check, is a warning here; there must be none
+          # an API newer than the oldest macOS we support (10.14), used without a check, is a warning here; there must be none
           grep -E "is only available on macOS|unguarded-availability" build.log | sort -u | tee availability.txt || true
           [[ ! -s availability.txt ]]
       - name: Collect
@@ -75,6 +75,10 @@ jobs:
           echo "settings: $prefs"; head -5 "$prefs" || echo "RESULT settings-saved FAIL nothing saved on quit" >> $r/results.txt
           SSO25_QUIT=close t close-button app/SSO-25.app $r
           [[ -n "$prefs" ]] || prefs=$(find ~/Library -name standalone.xml -path '*SSO-25*' 2>/dev/null | head -1)
+          # as on macOS 10.14 and 10.15 (the shaders compiled there, the older Metal language): the same picture
+          t default-again app/SSO-25.app $r; SSO25_METAL=old t old-metal app/SSO-25.app $r
+          for n in default-again old-metal; do sips -s format bmp $r/$n.png --out $n.bmp > /dev/null; done
+          python3 tests/same_picture.py default-again.bmp old-metal.bmp | tee -a $r/results.txt
           for i in 1 2 3; do t reopen$i app/SSO-25.app $r; grep -o 'windowBounds="[^"]*"' "$prefs"; done
           if [[ $(uname -m) == arm64 ]]; then
             softwareupdate --install-rosetta --agree-to-license > /dev/null 2>&1

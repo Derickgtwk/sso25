@@ -8,11 +8,11 @@ cmake_minimum_required (VERSION 3.31)
 # YUP_DIR: a local YUP checkout. Left empty, CMake clones the commit this port was made with.
 
 # The oldest macOS the Mac build runs on. Without it the compiler targets the macOS of the build
-# machine (0.8.2 needed macOS 15 and was refused by every older Mac). 11.0 (Big Sur, the first
-# macOS of Apple silicon): YUP's file chooser and notifications use macOS 11 APIs without a check.
-# An iOS toolchain sets its own.
+# machine (0.8.2 needed macOS 15 and was refused by every older Mac). 10.14 (Mojave) for the Intel half,
+# with the changes of cmake/sso25_old_macs.cmake; the compiler itself makes the Apple silicon half for
+# 11.0, the first macOS it had. An iOS toolchain sets its own.
 if (NOT CMAKE_TOOLCHAIN_FILE)
-    set (CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Oldest macOS the build runs on")
+    set (CMAKE_OSX_DEPLOYMENT_TARGET "10.14" CACHE STRING "Oldest macOS the build runs on")
 endif()
 
 set (target_name sso25)
@@ -183,11 +183,29 @@ endforeach()
 
 # Windows 7: a stand-in for the only function newer than Windows 7 that the C++ library asks for, and
 # the shader compiler loaded only when the window opens, so that the plugin loads where the update that
-# brings it is missing (Source/Windows7.cpp, cmake/sso25_d3d_device.inl).
+# brings it is missing (Source/Windows7.cpp, cmake/sso25_d3d_device.inl). For such a computer the panel's
+# shaders are compiled here, by a tool made of rive's own shader code, and go inside every plugin file.
 if (MSVC)
+    set (sso25_rive "${sso25_yup_src}/thirdparty/rive")
+    add_executable (sso25_shader_pack cmake/sso25_shader_pack.cpp)
+    target_compile_features (sso25_shader_pack PRIVATE cxx_std_20)
+    target_compile_definitions (sso25_shader_pack PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _USE_MATH_DEFINES)
+    target_include_directories (sso25_shader_pack PRIVATE
+        "${sso25_rive}" "${sso25_rive}/include" "${sso25_rive}/source" "${sso25_rive}/source/renderer"
+        "${sso25_rive}/source/renderer/generated/shaders")
+    target_link_libraries (sso25_shader_pack PRIVATE d3dcompiler)
+    set (sso25_shader_pack_h "${CMAKE_BINARY_DIR}/shaders/sso25_shader_pack.h")
+    file (MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/shaders")
+    add_custom_command (OUTPUT "${sso25_shader_pack_h}"
+        COMMAND sso25_shader_pack "${sso25_shader_pack_h}"
+        DEPENDS sso25_shader_pack COMMENT "Compiling the panel's shaders" VERBATIM)
+    add_custom_target (sso25_shader_pack_header DEPENDS "${sso25_shader_pack_h}")
+
     foreach (binary standalone_plugin vst3_plugin clap_plugin lv2_plugin)
         if (TARGET ${target_name}_${binary})
-            target_sources (${target_name}_${binary} PRIVATE Source/Windows7.cpp)
+            target_sources (${target_name}_${binary} PRIVATE Source/Windows7.cpp Source/WindowsShaders.cpp)
+            target_include_directories (${target_name}_${binary} PRIVATE "${CMAKE_BINARY_DIR}/shaders")
+            add_dependencies (${target_name}_${binary} sso25_shader_pack_header)
             target_link_libraries (${target_name}_${binary} PRIVATE delayimp)
             target_link_options (${target_name}_${binary} PRIVATE "/DELAYLOAD:D3DCOMPILER_47.dll")
         endif()
