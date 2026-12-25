@@ -28,7 +28,8 @@ constexpr float stripH = 40; // the hardware strip at the top of the upper metal
 constexpr float kGroupFaderW = 36, kGroupFaderGap = 5;   // the small faders beside a group's rockers (the Wow Wow's)
 // the Symphonizer plate under the strip (owner, 2026-12-25: the strings and the Choir built into the synthesizer's
 // panel, compact and nothing small): two rows of modules on one grid, every fader with the same large cap
-constexpr float kSynthRowH = 98, kSynthTop = 3, kSynthH = kSynthTop + 2 * kSynthRowH;
+constexpr float kSynthFrame = 6.2f;                // the aluminium round the Symphonizer's plate
+constexpr float kSynthRowH = 98, kSynthTop = 6.5f, kSynthH = kSynthTop + 2 * kSynthRowH + 3.5f;
 constexpr float kSynthHeadH = 13, kSynthGap = 5;   // a module's title strip, the metal between modules
 constexpr int kSynthColumns = 24;
 constexpr float kSynthCaps = 1.4f, kSynthText = 1.27f;   // its faders' caps and names against the plate's
@@ -2024,7 +2025,9 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     }
     {
         // the strings' own model (owner, 2026-12-22): the Freeman, or the H25-4's and D575's Symphonic Strings
-        const yup::Color plain (0xfff1efe6), amber (0xfff6b94e);
+        // The keys' colours say what they do (owner, 2026-12-25): white only for what cancels, as on the GAK25H; UPPER
+        // green and LOWER yellow, as its string buttons under KEYBOARD; PEDALS and the filter's types blue; solos red
+        const yup::Color amber (0xfff6b94e);
         wireChoice (strModelKeys[0], kParamStringsModel, kParamStringsModel, 0, amber, "FREEMAN");
         wireChoice (strModelKeys[1], kParamStringsModel, kParamStringsModel, 1, amber, "SYMPHONIC");
 
@@ -2048,15 +2051,16 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             wireFader (f, d.id, [&d] { return d.id; });
         }
         // the wave, the filter's type and the manual, one key lit in each; the sends and switches, each on its own
-        wireChoice (synthWaveKeys[0], "ui_wave_square", kParamSynthWave, 0, plain, "SQUARE");
-        wireChoice (synthWaveKeys[1], "ui_wave_saw", kParamSynthWave, 1, yup::Color (0xff1fa08a), "SAW");
-        wireChoice (synthWaveKeys[2], "ui_wave_pulse", kParamSynthWave, 2, yup::Color (0xff9a1c2c), "PULSE");
+        wireChoice (synthWaveKeys[0], "ui_wave_square", kParamSynthWave, 0, sc::keyYellow, "SQUARE");
+        wireChoice (synthWaveKeys[1], "ui_wave_saw", kParamSynthWave, 1, sc::keyGreen, "SAW");
+        wireChoice (synthWaveKeys[2], "ui_wave_pulse", kParamSynthWave, 2, sc::keyRed, "PULSE");
         static const char* types[3] = { "LOW", "BAND", "HIGH" };
         static const char* manuals[3] = { "LOWER", "UPPER", "PEDALS" };
+        static const yup::Color manualColours[3] = { sc::keyYellow, sc::keyGreen, sc::keyBlue };
         for (int i = 0; i < 3; ++i)
         {
-            wireChoice (synthTypeKeys[i], kParamSynthFilter, kParamSynthFilter, i, plain, types[i]);
-            wireChoice (synthManualKeys[i], kParamSynthManual, kParamSynthManual, i, plain, manuals[i]);
+            wireChoice (synthTypeKeys[i], kParamSynthFilter, kParamSynthFilter, i, sc::keyBlue, types[i]);
+            wireChoice (synthManualKeys[i], kParamSynthManual, kParamSynthManual, i, manualColours[i], manuals[i]);
         }
         auto lampKey = [this] (Piston& b, const char* helpId, const char* id, yup::Color colour, const char* name)
         {
@@ -2065,9 +2069,9 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             b.setText (name);
             wireToggle (b, helpId, [id] { return id; });
         };
-        lampKey (synthEnsKey, "ui_synth_ens", "synth_ensemble", yup::Color (0xff3f6fe0), "ENSEMBLE");
-        lampKey (synthSoloKey, kParamSynthMode, kParamSynthMode, plain, "SOLO");
-        lampKey (synthCancelKey, kParamSynthCancel, kParamSynthCancel, yup::Color (0xffc23a44), "CANCEL\nORGAN");
+        lampKey (synthEnsKey, "ui_synth_ens", "synth_ensemble", sc::keyBlue, "ENSEMBLE");
+        lampKey (synthSoloKey, kParamSynthMode, kParamSynthMode, sc::keyRed, "SOLO");
+        lampKey (synthCancelKey, kParamSynthCancel, kParamSynthCancel, sc::keyWhite, "CANCEL\nORGAN");
     }
 
     sizeButton.onPress = [this] { showSizeMenu(); };
@@ -2132,14 +2136,14 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setupFader (strAnimFader, kParamStringAnim);
     setupFader (strBalanceFader, kParamStringBalance);
     setupFader (strReverbFader, kParamStringReverb);
-    wireChoice (strManualKeys[0], kParamStringManual, kParamStringManual, 0, yup::Color (0xfff1efe6), "LOWER");
-    wireChoice (strManualKeys[1], kParamStringManual, kParamStringManual, 1, yup::Color (0xfff1efe6), "UPPER");
+    wireChoice (strManualKeys[0], kParamStringManual, kParamStringManual, 0, sc::keyYellow, "LOWER");
+    wireChoice (strManualKeys[1], kParamStringManual, kParamStringManual, 1, sc::keyGreen, "UPPER");
     // the Symphonic strings have no such controls: they rest, faded
     for (auto* f : { &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader }) f->isDisabled = [this] { return symStrings(); };
     // the D575 Choir: Upper Choir, Lower Choir, Solo Voice (each on its own), the volume, the vowel
     {
         setupFader (choirVolumeFader, kParamChoirVolume);
-        static const yup::Color colours[3] = { yup::Color (0xfff1efe6), yup::Color (0xfff2c418), yup::Color (0xff9a1c2c) };
+        static const yup::Color colours[3] = { sc::keyGreen, sc::keyYellow, sc::keyRed };
         static const char* names[3] = { "UPPER", "LOWER", "SOLO\nVOICE" };
         for (int i = 0; i < 3; ++i)
         {
@@ -3476,12 +3480,12 @@ void LowreyAudioProcessorEditor::hidePlate()
 }
 
 // The strings' buttons: on the Freeman face the Freeman's own yellow-orange lamps (owner's photo of a Freeman
-// String Symphonizer); on the Symphonic Strings face one colour per voice.
+// String Symphonizer); on the Symphonic Strings face one colour per voice. What cancels is white on both.
 yup::Color LowreyAudioProcessorEditor::stringLampColour (bool h25, int i)
 {
-    static const yup::Color h25Colours[6] = { yup::Color (0xfff1efe6), yup::Color (0xff9a1c2c), yup::Color (0xff2f63b8),
-                                              yup::Color (0xfff2c418), yup::Color (0xff1fa08a), yup::Color (0xfff1efe6) };
-    return h25 ? h25Colours[i] : yup::Color (0xfff6b94e);
+    static const yup::Color h25Colours[6] = { sc::keyWhite, sc::keyRed, sc::keyBlue, sc::keyYellow, sc::keyGreen, sc::keyYellow };
+    if (h25) return h25Colours[i];
+    return i == 0 || i == 5 ? sc::keyWhite : yup::Color (0xfff6b94e);
 }
 
 // the plate shown: every control, and the names and colours of the strings' face
@@ -3508,8 +3512,8 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
 {
     const auto& first = synthModule[0];
     const auto& last = synthModule[kNumSynthModules - 1];
-    const R plate = skin::edges (first.getX() - 1.5f, first.getY(), last.getRight() + 1.5f, last.getBottom() + 1.5f);
-    constexpr float frame = 2.6f;
+    constexpr float frame = dims::kSynthFrame, out = frame - 2.6f, rail = 2.3f;   // the rails' half width
+    const R plate = skin::edges (first.getX() - 1.5f - out, first.getY() - out, last.getRight() + 1.5f + out, last.getBottom() + 1.5f + out);
 
     // the sheet: the panel's own sprayed grain, blacker, the room's light falling on it from the upper left
     g.setFillColor (yup::Color (0xff050505));
@@ -3551,8 +3555,8 @@ void LowreyAudioProcessorEditor::paintBrassPlate (yup::Graphics& g)
     };
     const float midY = 0.5f * (first.getBottom() + last.getY());
     const float midX = 0.5f * (synthModule[2].getRight() + synthModule[3].getX());
-    bar (skin::edges (midX - 1.3f, plate.getY(), midX + 1.3f, plate.getBottom()));
-    bar (skin::edges (plate.getX(), midY - 1.5f, plate.getRight(), midY + 1.5f));
+    bar (skin::edges (midX - rail, plate.getY(), midX + rail, plate.getBottom()));
+    bar (skin::edges (plate.getX(), midY - rail, plate.getRight(), midY + rail));
     bar (skin::edges (plate.getX(), plate.getY(), plate.getX() + frame, plate.getBottom()));
     bar (skin::edges (plate.getRight() - frame, plate.getY(), plate.getRight(), plate.getBottom()));
     bar (skin::edges (plate.getX(), plate.getY(), plate.getRight(), plate.getY() + frame));
