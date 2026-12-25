@@ -1595,29 +1595,55 @@ static void paintToggle (yup::Graphics& g, yup::Point<float> c, int thrown, floa
 static constexpr float miniTop (float caps) { return 6.5f * caps; }
 static constexpr float miniFoot (float caps, float text) { return 7.0f * caps + 11.0f * text; }
 
-// The part that slides: a plain round cap in the tabs' ivory, seen straight on, in the middle of the slot (owner,
-// 2026-12-24: nothing leaning, behind it or let into it).
-static void paintSliderCap (yup::Graphics& g, float cx, float y, float k, yup::Color colour)
+// The part that slides, after the owner's photos of a LinnDrum's mixer (2026-12-24), in white: the vinyl sleeve on the
+// slider's lever, seen exactly end on, so that only its glossy tip shows, in the middle of the slot and a little wider
+// than it. The lever is a flat blade that stands along the slot, so the tip over it is a capsule, not a ball (owner).
+// Behind it, down in the slot, the slider's own metal carriage.
+static constexpr float kCapSlotHalf = 3.5f;   // half the slot's width, in units of the cap's scale
+static constexpr float kCapSlotEnd = 5.8f;    // how far the slot runs past each end of the travel
+static void paintSliderCap (yup::Graphics& g, R slot, float cx, float y, float k, yup::Color colour)
 {
-    using skin::mix, skin::darker;
-    auto circle = [cx, y] (float radius) { return R (cx - radius, y - radius, 2.0f * radius, 2.0f * radius); };
-    const float r = 5.3f * k, tip = r * 0.84f;
-    yup::Path rim;
-    rim.addEllipse (circle (r));
-    skin::softShadow (g, rim, 0.0f, 1.3f * k, 1.7f * k, 0.85f);
-    g.setFillColorGradient (skin::vgrad (darker (colour, 0.10f), y - r, darker (colour, 0.48f), y + r));
-    g.fillPath (rim);
-    // the round end, lit from above
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Radial, {
-        yup::ColorGradient::ColorStop (mix (colour, yup::Colors::white, 0.85f), cx, y - tip * 0.30f, 0.0f),
-        yup::ColorGradient::ColorStop (mix (colour, yup::Colors::white, 0.2f), cx, y + tip * 0.35f, 0.5f),
-        yup::ColorGradient::ColorStop (darker (colour, 0.22f), cx, y + tip * 1.05f, 1.0f) }));
-    g.fillEllipse (circle (tip));
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.65f));
-    g.setStrokeWidth (0.6f);
-    g.strokeEllipse (circle (r));
+    using skin::darker;
+    using Stop = yup::ColorGradient::ColorStop;
+    const float rx = 4.4f * k, ry = 6.2f * k, carriage = 9.0f * k;
+    auto oval = [cx] (float cy, float w, float h) { return R (cx - w, cy - h, 2.0f * w, 2.0f * h); };
+    {
+        const float top = std::max (slot.getY(), y - carriage), bottom = std::min (slot.getBottom(), y + carriage);
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            Stop (yup::Color (0xff534d47), 0.0f, y - carriage, 0.0f), Stop (yup::Color (0xff1c1a18), 0.0f, y, 0.5f), Stop (yup::Color (0xff35312d), 0.0f, y + carriage, 1.0f) }));
+        g.fillRect (R (slot.getX() + 0.5f * k, top, slot.getWidth() - k, bottom - top));
+    }
+    // between an oval and a capsule: vinyl drawn tight over the blade
+    yup::Path tip;
+    constexpr int points = 48;
+    for (int i = 0; i < points; ++i)
+    {
+        const float a = yup::MathConstants<float>::twoPi * (float) i / (float) points, c = std::cos (a), n = std::sin (a);
+        const float px = cx + std::copysign (std::pow (std::abs (c), 0.84f), c) * rx, py = y + std::copysign (std::pow (std::abs (n), 0.84f), n) * ry;
+        if (i == 0) tip.moveTo (px, py); else tip.lineTo (px, py);
+    }
+    tip.closeSubPath();
+    skin::softShadow (g, tip, 0.0f, 1.2f * k, 1.8f * k, 0.95f);
+    // full towards the player along its middle, falling away into shade at the sides and then at the two ends
+    const auto edge = darker (colour, 0.60f), turn = darker (colour, 0.24f), face = darker (colour, 0.05f);
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        Stop (edge, cx - rx, 0.0f, 0.0f), Stop (turn, cx - rx * 0.72f, 0.0f, 0.14f), Stop (face, cx - rx * 0.24f, 0.0f, 0.38f),
+        Stop (face, cx + rx * 0.24f, 0.0f, 0.62f), Stop (turn, cx + rx * 0.72f, 0.0f, 0.86f), Stop (edge, cx + rx, 0.0f, 1.0f) }));
+    g.fillPath (tip);
+    const auto shade = darker (colour, 0.75f);
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        Stop (shade.withAlpha (0.55f), 0.0f, y - ry, 0.0f), Stop (shade.withAlpha (0.12f), 0.0f, y - ry * 0.74f, 0.13f), Stop (shade.withAlpha (0.0f), 0.0f, y - ry * 0.40f, 0.30f),
+        Stop (shade.withAlpha (0.0f), 0.0f, y + ry * 0.30f, 0.65f), Stop (shade.withAlpha (0.20f), 0.0f, y + ry * 0.72f, 0.86f), Stop (shade.withAlpha (0.70f), 0.0f, y + ry, 1.0f) }));
+    g.fillPath (tip);
+    // the gloss: a window mirrored above the middle, as long as the tip is
+    g.setFillColor (yup::Colors::white.withAlpha (0.45f));
+    g.fillEllipse (oval (y - ry * 0.26f, rx * 0.36f, ry * 0.44f));
+    g.setFillColor (yup::Colors::white);
+    g.fillEllipse (oval (y - ry * 0.30f, rx * 0.21f, ry * 0.31f));
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.7f));
+    g.setStrokeWidth (0.5f);
+    g.strokePath (tip);
 }
-
 float Fader::valueAtY (float y) const
 {
     const float y0 = miniTop (capScale), y1 = (float) getHeight() - miniFoot (capScale, textScale);
@@ -1639,7 +1665,7 @@ void Fader::paintMini (yup::Graphics& g)
         const float ty = std::floor (y1 - (y1 - y0) * (float) i / 10.0f) + 0.5f;
         const bool major = i % 5 == 0;
         g.setFillColor (ink.withAlpha (major ? 0.9f : 0.45f));
-        const float h = major ? 1.0f : 0.7f, x0 = 5.5f * k, w = std::min (reach, (major ? 15.0f : 11.5f) * k) - x0;
+        const float h = major ? 1.0f : 0.7f, x0 = 6.0f * k, w = std::min (reach, (major ? 15.0f : 11.5f) * k) - x0;
         g.fillRect (R (cx - x0 - w, ty - h * 0.5f, w, h));
         if (endLabel && (i < 2 || i > 8)) continue;   // the end words' place
         g.fillRect (R (cx + x0, ty - h * 0.5f, w, h));
@@ -1659,15 +1685,16 @@ void Fader::paintMini (yup::Graphics& g)
         for (const bool high : { false, true })
             skin::text (g, endLabel (high), f, R (cx + 9.5f * k, (high ? y0 : y1) - 4.0f, b.getRight() - cx - 9.0f * k, 8.0f), yup::Justification::centerLeft, 0.02f, 1.0f);
     }
-    // the slot: cut in the metal, its lower lip catching the light
-    const R slot (cx - 2.3f * k, y0 - 4.5f * k, 4.6f * k, y1 - y0 + 9.0f * k);
-    g.setFillColor (yup::Colors::black.withAlpha (0.6f));
-    g.fillRoundedRect (slot.enlarged (1.1f), 2.3f * k + 1.1f);
-    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.05f), slot.getY(), yup::Colors::white.withAlpha (0.34f), slot.getBottom() + 1.0f));
-    g.fillRoundedRect (skin::moved (slot, 0.0f, 0.9f).enlarged (0.5f, 0.2f), 2.3f * k + 0.5f);
-    g.setFillColorGradient (yup::ColorGradient (yup::Color (0xff000000), slot.getX(), 0.0f, yup::Color (0xff1d1c1b), slot.getRight(), 0.0f, yup::ColorGradient::Linear));
-    g.fillRoundedRect (slot, 2.3f * k);
-    paintSliderCap (g, cx, y1 - (y1 - y0) * lastDrawn, k, capColour);
+    // the slot: cut square in the metal, its left and lower edges catching the light
+    const R slot (cx - kCapSlotHalf * k, y0 - kCapSlotEnd * k, 2.0f * kCapSlotHalf * k, y1 - y0 + 2.0f * kCapSlotEnd * k);
+    const float corner = 0.7f * k;
+    g.setFillColor (yup::Colors::black.withAlpha (0.55f));
+    g.fillRoundedRect (slot.enlarged (0.9f), corner + 0.9f);
+    g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.42f), slot.getX(), 0.0f, yup::Colors::white.withAlpha (0.10f), slot.getRight(), 0.0f, yup::ColorGradient::Linear));
+    g.fillRoundedRect (slot.enlarged (0.5f), corner + 0.5f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff000000), slot.getY(), yup::Color (0xff121110), slot.getBottom()));
+    g.fillRoundedRect (slot, corner);
+    paintSliderCap (g, slot, cx, y1 - (y1 - y0) * lastDrawn, k, capColour);
     // the name
     g.setFillColor (ink);
     skin::text (g, lastTitle, skin::sans (6.8f * textScale), R (b.getX() - 6.0f, b.getBottom() - 11.0f * textScale, b.getWidth() + 12.0f, 10.0f * textScale),
