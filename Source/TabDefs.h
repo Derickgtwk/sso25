@@ -306,7 +306,7 @@ inline constexpr const char* kParamD575DoubleBass = "d575_double_bass";
 inline constexpr const char* kParamStringsModel = "strings_model";
 // whose Symphonic Strings (owner, 2026-12-26): 0 the H25-4's, 1 the TGS's (Symphonic Holiday). A parameter of its own, not a
 // third value of the model: saved projects and automation of strings_model keep their meaning.
-inline constexpr const char* kParamStringsTgs = "strings_tgs";
+inline constexpr const char* kParamStringsSet = "strings_set";
 // The Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place, SynthSymphonizer.h):
 // a strip of faders, no preset buttons. Faders 0..1; wave 0 Square 1 Saw 2 Pulse; filter 0 Low 1 Band 2 High;
 // mode 0 Poly 1 Solo; manual 0 Lower 1 Upper 2 Pedals; cancel: the organ on its manual silenced while it sounds.

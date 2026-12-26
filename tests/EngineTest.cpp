@@ -955,16 +955,16 @@ int main (int argc, char** argv)
         CHECK (same && rms (s1) > 1.0e-3 && finite (s1), "H25-4 Symphonic Strings: heard only through the Ensemble's speakers (the organ's own output bit-identical)");
         // the TGS's filters on the same strings (owner, 2026-12-26)
         {
-            Settings tg = st; tg.stringsTgs = true;
+            Settings tg = st; tg.stringsSet = 1;
             std::vector<float> m2, s2; int w2 = 0;
             run (tg, m2, s2, w2);
             bool organ = m0.size() == m2.size(); for (size_t i = 0; organ && i < m0.size(); ++i) organ = m0[i] == m2[i];
             const double db = 20.0 * std::log10 (rms (s2) / rms (s1));
             CHECK (organ && finite (s2) && std::fabs (db) < 4.0, "TGS strings: only through the Ensemble, about as loud as the H25-4's (%+.1f dB)", db);
             // one filter per voice: the Viola keeps its level over the keyboard, where the H25-4's falls towards the treble
-            auto level = [&] (bool tgs, int key)
+            auto level = [&] (int set, int key)
             {
-                lowrey::SymphonicStringsH25 v; v.prepare (48000.0); v.set (1u << lowrey::SymphonicStringsH25::Viola8Up, 0.0f, 1.0f, 0.5f, tgs);
+                lowrey::SymphonicStringsH25 v; v.prepare (48000.0); v.set (1u << lowrey::SymphonicStringsH25::Viola8Up, 0.0f, 1.0f, 0.5f, set);
                 lowrey::ToneGenerator gen; gen.prepare (48000.0);
                 bool up[61] {}, down[61] {}; up[key] = true;
                 double sum = 0.0;
@@ -977,27 +977,60 @@ int main (int argc, char** argv)
                 }
                 return 10.0 * std::log10 (sum / 12000.0);
             };
-            double lo = 1e9, hi = -1e9; for (int k = 0; k <= 60; k += 12) { const double l = level (true, k); lo = std::min (lo, l); hi = std::max (hi, l); }
-            const double fall = level (false, 0) - level (false, 60);
+            double lo = 1e9, hi = -1e9; for (int k = 0; k <= 60; k += 12) { const double l = level (1, k); lo = std::min (lo, l); hi = std::max (hi, l); }
+            const double fall = level (0, 0) - level (0, 60);
             CHECK (hi - lo < 6.0 && fall > 10.0, "TGS strings: C2 to C7 within %.1f dB (the H25-4's fall %.1f dB)", hi - lo, fall);
-            // changing the filters while a chord sounds: no jump larger than either sound makes by itself; both manuals apart add up to both together
-            lowrey::SymphonicStringsH25 a, b; for (auto* v : { &a, &b }) v->prepare (48000.0);
+            // the Cotillion's (D575): a sawtooth of the key's own footages, so the Viola has the even harmonics the others' squares lack
+            Settings co = st; co.stringsSet = 2;
+            std::vector<float> m3, s3; int w3 = 0;
+            run (co, m3, s3, w3);
+            organ = m0.size() == m3.size(); for (size_t i = 0; organ && i < m0.size(); ++i) organ = m0[i] == m3[i];
+            const double cdb = 20.0 * std::log10 (rms (s3) / rms (s1));
+            CHECK (organ && finite (s3) && std::fabs (cdb) < 4.0, "Cotillion strings: only through the Ensemble, about as loud as the H25-4's (%+.1f dB)", cdb);
+            auto second = [&] (int set)
+            {
+                lowrey::SymphonicStringsH25 v; v.prepare (48000.0); v.set (1u << lowrey::SymphonicStringsH25::Viola8Up, 0.0f, 1.0f, 0.5f, set);
+                lowrey::ToneGenerator gen; gen.prepare (48000.0);
+                bool up[61] {}, down[61] {}; up[24] = true;
+                const double f = 65.406 * 4.0;
+                std::complex<double> h[2] {};
+                for (int n = 0; n < 60000; ++n)
+                {
+                    if (n % 64 == 0) v.neededTones (up, down, [] (int) {});
+                    gen.tick (1.0);
+                    const double x = v.process (up, down, gen.sq), w = n < 12000 ? 0.0 : 0.5 - 0.5 * std::cos (2.0 * M_PI * (n - 12000) / 48000.0);
+                    for (int i = 0; i < 2; ++i) h[i] += x * w * std::polar (1.0, -2.0 * M_PI * f * (i + 1) * n / 48000.0);
+                }
+                return 20.0 * std::log10 (std::abs (h[1]) / std::abs (h[0]));
+            };
+            const double h2 = second (2), h2sq = second (0);
+            CHECK (h2 > h2sq + 6.0, "Cotillion strings: a sawtooth, its second harmonic %.1f dB from the first (the H25-4's %.1f dB)", h2, h2sq);
+            // changing the strings while a chord sounds: no jump larger than the three make by themselves in the same two seconds; both manuals apart add up to both together
+            lowrey::SymphonicStringsH25 a, b, still[3]; for (auto* v : { &a, &b, &still[0], &still[1], &still[2] }) v->prepare (48000.0);
+            float lastStill[3] {};
             lowrey::ToneGenerator gen; gen.prepare (48000.0);
             bool up[61] {}, down[61] {}; up[24] = up[28] = up[31] = down[12] = down[19] = true;
             double steady = 0.0, change = 0.0, sumErr = 0.0; float last = 0.0f;
             for (int n = 0; n < 96000; ++n)
             {
                 if (n % 64 == 0)
-                    for (auto* v : { &a, &b }) { v->set (31u, 0.3f, 1.0f, 0.5f, (n / 12032) % 2 == 1); v->neededTones (up, down, [] (int) {}); }
+                {
+                    for (int i = 0; i < 3; ++i) { still[i].set (31u, 0.3f, 1.0f, 0.5f, i); still[i].neededTones (up, down, [] (int) {}); }
+                    for (auto* v : { &a, &b }) { v->set (31u, 0.3f, 1.0f, 0.5f, (n / 12032) % 3); v->neededTones (up, down, [] (int) {}); }
+                }
                 gen.tick (1.0);
                 float low = 0.0f;
                 const float x = a.process (up, down, gen.sq), y = b.process (up, down, gen.sq, &low);
                 sumErr = std::max (sumErr, (double) std::fabs (x - (y + low)));
-                const double step = std::fabs (x - last); last = x;
-                if (n > 4800) { if (n % 12032 < 4800) change = std::max (change, step); else steady = std::max (steady, step); }
+                change = std::max (change, (double) std::fabs (x - last)); last = x;
+                for (int i = 0; i < 3; ++i)
+                {
+                    const float s = still[i].process (up, down, gen.sq);
+                    steady = std::max (steady, (double) std::fabs (s - lastStill[i])); lastStill[i] = s;
+                }
             }
-            CHECK (change < steady * 1.15, "TGS strings: switching to and fro under a chord makes no click (step %.4f, playing %.4f)", change, steady);
-            CHECK (sumErr < 1.0e-5, "TGS strings: the two manuals apart add up to both together (%.1e)", sumErr);
+            CHECK (change < steady * 1.05, "Symphonic, TGS and Cotillion strings: switching between them under a chord makes no click (step %.4f, playing %.4f)", change, steady);
+            CHECK (sumErr < 1.0e-5, "Symphonic Strings: the two manuals apart add up to both together (%.1e)", sumErr);
         }
     }
 

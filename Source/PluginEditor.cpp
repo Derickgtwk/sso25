@@ -998,6 +998,30 @@ void Piston::paintLamp (yup::Graphics& g)
     }
 }
 
+// A field that opens a menu, as the preset selector on the wood, with its name printed under it as a fader's
+void Piston::paintChoice (yup::Graphics& g)
+{
+    lastChoice = choice();
+    auto b = getLocalBounds();
+    const float ts = dims::kSynthText;
+    g.setFillColor (sc::silk);
+    skin::text (g, text, skin::sans (6.8f * ts), R (b.getX(), b.getBottom() - 11.0f * ts, b.getWidth(), 10.0f * ts), yup::Justification::center, 0.03f, 1.0f);
+    b.removeFromBottom (11.0f * ts);
+    const auto field = b.reduced (2.0f, 0.0f).withTrimmedTop (b.getHeight() * 0.20f).withTrimmedBottom (b.getHeight() * 0.20f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff080706), field.getY(), yup::Color (0xff1b1816), field.getBottom()));
+    g.fillRoundedRect (field, 4.0f);
+    g.setStrokeColorGradient (skin::vgrad (yup::Colors::black, field.getY(), yup::Colors::white.withAlpha (hover ? 0.60f : 0.34f), field.getBottom()));
+    g.setStrokeWidth (1.0f);
+    g.strokeRoundedRect (field.reduced (0.5f), 4.0f);
+    const float cx = field.getCenterX(), cy = field.getCenterY();
+    g.setFillColor (yup::Color (0xfff1e9d8));
+    skin::text (g, lastChoice, skin::sans (8.8f), R (field.getX() + 2.0f, cy - 11.0f, field.getWidth() - 4.0f, 11.0f), yup::Justification::center, 0.0f, 0.8f);
+    yup::Path tri;
+    tri.addTriangle ({ cx - 5.0f, cy + 5.0f }, { cx + 5.0f, cy + 5.0f }, { cx, cy + 10.5f });
+    g.setFillColor (sc::silk);
+    g.fillPath (tri);
+}
+
 // The lit keys' light on the panel round them, in a layer of its own behind them
 void LowreyAudioProcessorEditor::paintKeyGlow (yup::Graphics& g)
 {
@@ -1019,6 +1043,7 @@ void Piston::paint (yup::Graphics& g)
     if (round) { paintRound (g); return; }
     if (lamp) { paintLamp (g); return; }
     if (paddle != 0) { paintPaddle (g); return; }
+    if (choice) { paintChoice (g); return; }
     auto b = getLocalBounds().reduced (2.0f);
     b = b.withHeight (b.getHeight() - 2.0f);
     lastLatched = isLatched && isLatched();
@@ -1483,14 +1508,14 @@ LowreyAudioProcessorEditor::Menu LowreyAudioProcessorEditor::Menu::sub()
     return m;
 }
 
-LowreyAudioProcessorEditor::Menu LowreyAudioProcessorEditor::newMenu (yup::Component* target, yup::Point<float> at)
+LowreyAudioProcessorEditor::Menu LowreyAudioProcessorEditor::newMenu (yup::Component* target, yup::Point<float> at, bool above)
 {
     menuActions.clear();
     nextMenuId = 1;
     yup::PopupMenu::Options options;
     options.withParentComponent (this);
     if (target != nullptr)
-        options.withRelativePosition (target, yup::PopupMenu::Placement::below());
+        options.withRelativePosition (target, above ? yup::PopupMenu::Placement::above() : yup::PopupMenu::Placement::below());
     else
         options.withPosition (at);
     Menu m;
@@ -1730,7 +1755,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                                          kParamH25StringIds[3], kParamH25StringIds[4] };
         for (auto* k : { &synthEnsKey, &synthSoloKey, &synthCancelKey }) plateKeys.push_back (k);
         auto lit = [this] (auto& list) { for (auto& k : list) plateKeys.push_back (&k); };
-        lit (strLamps); lit (strModelKeys); lit (strManualKeys); lit (choirLamps); lit (synthWaveKeys); lit (synthTypeKeys); lit (synthManualKeys);
+        lit (strLamps); lit (strManualKeys); lit (choirLamps); lit (synthWaveKeys); lit (synthTypeKeys); lit (synthManualKeys);
         keyGlow.fn = [this] (yup::Graphics& g) { paintKeyGlow (g); };
         surface.addAndMakeVisible (keyGlow);
         for (int i = 0; i < 6; ++i)
@@ -1753,17 +1778,14 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         // the strings' own model (owner, 2026-12-22): the Freeman, or the H25-4's and D575's Symphonic Strings
         // The keys' colours say what they do (owner, 2026-12-25): white only for what cancels, as on the GAK25H; UPPER
         // green and LOWER yellow, as its string buttons under KEYBOARD; PEDALS and the filter's types blue; solos red
-        const yup::Color amber (0xfff6b94e);
-        wireChoice (strModelKeys[0], kParamStringsModel, kParamStringsModel, 0, amber, "FREEMAN");
-        // the Symphonic Strings of the TGS and of the H25-4: the model, and whose filters (owner, 2026-12-26: the TGS second)
-        for (int i = 1; i < 3; ++i)
+        // four sets of strings and a name for each: a menu, not four small keys (owner, 2026-12-26)
+        strModelButton.choice = [this]
         {
-            auto& b = strModelKeys[i];
-            const bool tgs = i == 1;
-            wireChoice (b, tgs ? kParamStringsTgs : "ui_strings_h25", kParamStringsModel, 1, amber, tgs ? "TGS" : "SYMPHONIC");
-            b.isLatched = [this, tgs] { return symStrings() && (proc.getPlain (kParamStringsTgs) >= 0.5f) == tgs; };
-            b.onPress = [this, tgs] { proc.setPlain (kParamStringsTgs, tgs ? 1.0f : 0.0f); proc.setPlain (kParamStringsModel, 1.0f); timerCallback(); };
-        }
+            static const char* sets[] = { "SYMPHONIC", "TGS", "COTILLION" };
+            return yup::String (symStrings() ? sets[std::clamp ((int) std::lround (proc.getPlain (kParamStringsSet)), 0, 2)] : "FREEMAN");
+        };
+        strModelButton.onPress = [this] { showStringsMenu(); };
+        wire (strModelButton, kParamStringsModel, [] { return kParamStringsModel; });
 
         // the Symphonizer synthesizer (owner, 2026-12-22): its faders, then its lit keys
         for (int i = 0; i < kNumSynthFaders; ++i)
@@ -2233,6 +2255,25 @@ void LowreyAudioProcessorEditor::showSizeMenu()
     m.separator();
     m.item ("Fit to screen", true, false, [this, whole] { setScale (whole); });
     showMenu (m);
+}
+
+// Whose strings the plate's section plays: the Freeman's, or one of the three sets of Symphonic Strings
+void LowreyAudioProcessorEditor::showStringsMenu()
+{
+    const int set = symStrings() ? (int) std::lround (proc.getPlain (kParamStringsSet)) : -1;
+    auto m = newMenu (&strModelButton, {}, true);
+    m.item ("Freeman: the String Symphonizer", true, set < 0, [this] { chooseStrings (0, -1); });
+    m.item ("TGS: the Symphonic Holiday's", true, set == 1, [this] { chooseStrings (1, 1); });
+    m.item ("Symphonic: the H25-4's", true, set == 0, [this] { chooseStrings (1, 0); });
+    m.item ("Cotillion: the D575's", true, set == 2, [this] { chooseStrings (1, 2); });
+    showMenu (m);
+}
+
+void LowreyAudioProcessorEditor::chooseStrings (int model, int set)
+{
+    if (set >= 0) proc.setPlain (kParamStringsSet, (float) set);
+    proc.setPlain (kParamStringsModel, (float) model);
+    timerCallback();
 }
 
 void LowreyAudioProcessorEditor::showLayoutMenu()
@@ -3153,7 +3194,7 @@ void LowreyAudioProcessorEditor::layout()
         keys ({ &synthManualKeys[0], &synthManualKeys[1], &synthManualKeys[2] }, 1, 15.0f, 16.0f, 1);
 
         keys ({ &strLamps[0], &strLamps[1], &strLamps[2], &strLamps[3], &strLamps[4], &strLamps[5] }, 0, 16.0f, 19.1f, 3);
-        keys ({ &strModelKeys[0], &strModelKeys[1], &strModelKeys[2] }, 0, 19.2f, 20.4f, 1);
+        { const auto r = cells (0, 19.15f, 20.45f); strModelButton.setBounds ({ r.getX(), r.getY() + fy, r.getWidth(), fh }); }
         fader (strSustainFader, 0, 20.4f); fader (strVolumeFader, 0, 21.4f); fader (strBalanceFader, 0, 22.4f, 1.6f);
         // the Freeman's own: its tone, movement and reverb, and the manual it plays on
         for (int i = 0; auto* f : { &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader }) fader (*f, 1, 16.0f + 0.77f * (float) i++, 0.77f);
@@ -3294,7 +3335,7 @@ std::vector<yup::Component*> LowreyAudioProcessorEditor::plateControls()
                                        &strBalanceFader, &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader };
     auto add = [&all] (auto& list) { for (auto& c : list) all.push_back (&c); };
     add (synthFaders); add (synthMixFaders); add (synthWaveKeys); add (synthTypeKeys); add (synthManualKeys);
-    add (strLamps); add (strModelKeys); add (strManualKeys); add (choirLamps);
+    add (strLamps); all.push_back (&strModelButton); add (strManualKeys); add (choirLamps);
     return all;
 }
 
