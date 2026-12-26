@@ -3,11 +3,22 @@
 //   default <name>                     makes it the system's output
 //   key <code> <down|up|tap> [cmd]     click <x> <y> [ctrl]
 //   green <x> <y> <w> <h> <file.png>   how many bright green pixels that part of the screen has
-//   bright <the same>                  the same for nearly white pixels
+//   differ <a.png> <b.png>             how many of 1000 pixels are not the same in the two pictures
 import AppKit
 import CoreAudio
 import ImageIO
 
+// the red, green, blue and alpha of each pixel of a picture
+func pixels(_ file: String) -> [UInt8]? {
+    guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: file) as CFURL, nil),
+          let picture = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+    let w = picture.width, h = picture.height
+    var px = [UInt8](repeating: 0, count: w * h * 4)
+    let c = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    c.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+    return px
+}
 func address(_ s: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
     return AudioObjectPropertyAddress(mSelector: s, mScope: scope, mElement: 0)
 }
@@ -77,23 +88,18 @@ case "click":
         e.post(tap: .cghidEventTap)
         usleep(120000)
     }
-case "green", "bright":
+case "green":
     let shot = Process()
     shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
     shot.arguments = ["-x", "-R" + args[2...5].joined(separator: ","), args[6]]
     try shot.run()
     shot.waitUntilExit()
-    guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: args[6]) as CFURL, nil),
-          let picture = CGImageSourceCreateImageAtIndex(source, 0, nil) else { print(-1); break }
-    let w = picture.width, h = picture.height
-    var px = [UInt8](repeating: 0, count: w * h * 4)
-    let c = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    c.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
-    var n = 0
-    let white = args[1] == "bright"
-    for i in 0..<(w * h) where px[i * 4 + 1] > 170 && (white ? px[i * 4] > 170 : px[i * 4] < 150) { n += 1 }
-    print(n)
+    guard let px = pixels(args[6]) else { print(-1); break }
+    print(stride(from: 0, to: px.count, by: 4).filter { px[$0 + 1] > 170 && px[$0] < 150 }.count)
+case "differ":
+    guard let a = pixels(args[2]), let b = pixels(args[3]), a.count == b.count, !a.isEmpty else { print(-1); break }
+    let changed = stride(from: 0, to: a.count, by: 4).filter { i in (0..<3).contains { abs(Int(a[i + $0]) - Int(b[i + $0])) > 30 } }.count
+    print(changed * 1000 / (a.count / 4))
 default:
     print("what?")
 }
