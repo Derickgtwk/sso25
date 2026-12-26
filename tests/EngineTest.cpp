@@ -998,8 +998,8 @@ int main (int argc, char** argv)
                 {
                     if (n % 64 == 0) v.neededTones (up, down, [] (int) {});
                     gen.tick (1.0);
-                    const double x = v.process (up, down, gen.sq), w = n < 12000 ? 0.0 : 0.5 - 0.5 * std::cos (2.0 * M_PI * (n - 12000) / 48000.0);
-                    for (int i = 0; i < 2; ++i) h[i] += x * w * std::polar (1.0, -2.0 * M_PI * f * (i + 1) * n / 48000.0);
+                    const double x = v.process (up, down, gen.sq), w = n < 12000 ? 0.0 : 0.5 - 0.5 * std::cos (2.0 * 3.141592653589793 * (n - 12000) / 48000.0);
+                    for (int i = 0; i < 2; ++i) h[i] += x * w * std::polar (1.0, -2.0 * 3.141592653589793 * f * (i + 1) * n / 48000.0);
                 }
                 return 20.0 * std::log10 (std::abs (h[1]) / std::abs (h[0]));
             };
