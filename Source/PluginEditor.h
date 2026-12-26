@@ -123,8 +123,7 @@ public:
 
     std::function<void()> onPress, onRelease;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
-    bool stud = false;    // a chrome toe stud (the glide switch)
-    bool large = false;   // GLIDE and HARP: larger lettering
+    int paddle = 0;       // the pedal's side switches, the plates either side of the foot: -1 left, 1 right
     bool lamp = false;    // a lit key with its name on it (the Symphonizer plate), in lampColor
     yup::Color lampColor;
     bool additive = false; // the last press came with Shift (or Cmd): add to the lit ones
@@ -142,8 +141,8 @@ public:
 
 private:
     void paintRound (yup::Graphics&);
-    void paintStud (yup::Graphics&);
     void paintLamp (yup::Graphics&);
+    void paintPaddle (yup::Graphics&);
     yup::String text;
     Style style;
     bool menuClick = false, down = false, hover = false;
@@ -153,13 +152,12 @@ private:
 class Fader : public Control
 {
 public:
-    // Slider: a groove in the wood. Knob: a rotary volume knob (drag up/down, wheel).
-    // Shoe: the expression shoe, a rubber tread sliding in a chrome track.
-    // Lever: a T-handle slide lever in a slot cut in the metal, its name printed above and the
-    // ends of its travel printed either side of the scale line (Lowrey Symphonizer panel).
-    // Mini: an upright fader with a white cap, its name under it (the synthesizer, the strings, the Choir, the Wow Wow).
-    enum Kind { Slider, Knob, Shoe, Lever, Mini };
-    Kind kind = Slider;
+    // Mini: an upright fader, its name under it; the cap's colour says whose it is (white: the plate's, green: the Wow Wow's,
+    // black: the organ's).
+    // Pedal: the organ's expression pedal seen from above, between its two side switches: dragged up and down, it tips
+    // toe or heel first; a drag that goes on sideways presses the paddle there, as the player's foot does.
+    enum Kind { Mini, Pedal };
+    Kind kind = Mini;
     std::function<float()> getValue;              // 0..1
     float lastDrawn = -1.0f;                      // the value painted last
     std::function<void (float)> setValue;
@@ -167,15 +165,14 @@ public:
     std::function<void()> onReset;
     std::function<bool()> isDisabled;             // true: drawn faded and not moved by the mouse (DRIVE in LINE)
     bool lastDisabled = false;                    // as painted last
-    std::function<yup::String()> title;           // Lever: the name printed above it
-    std::function<yup::String (bool)> endLabel;   // Lever, Mini: the words at the low (false) and high (true) ends
-    float textScale = 1.0f;                       // Lever: lettering size (the Symphonizer plate's are larger)
+    std::function<yup::String()> title;           // Mini: the name printed under it
+    std::function<yup::String (bool)> endLabel;   // Mini: the words at the low (false) and high (true) ends
+    float textScale = 1.0f;                       // Mini: lettering size
     float capScale = 1.0f;                        // Mini: the cap's and the slot's size
     yup::Color capColour { 0xfff2efe7 };          // Mini: white, or its rockers' colour
     bool scaleNumbers = false;                    // Mini: 0, 5 and 10 at the scale's left
-    bool titleBeside = false;                     // Lever: the name printed at its left, not above it
-    bool darkInk = false;                         // Lever: printed in black (on the brass plate's aluminium)
     yup::String lastTitle;                        // as painted last
+    std::function<void (int, bool)> onSide;       // Pedal: the drag went onto a side's switch (true) or left it
     std::function<int()> steps;                   // > 0: the value moves in that many steps (a wheel notch = one)
     bool isStale() const override
     {
@@ -191,16 +188,13 @@ public:
     bool mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel) override;
 
 private:
-    float valueAt (float x) const;
     float valueAtY (float y) const;               // Mini
     void paintMini (yup::Graphics&);
-    void paintKnob (yup::Graphics&);
-    void paintShoe (yup::Graphics&);
-    void paintLever (yup::Graphics&);
-    float besideTitleW() const;
-    yup::Range<float> leverTravel() const;        // the slot's x span: between the printed end words
+    void paintPedal (yup::Graphics&);
+    void pushSide (int side);                     // Pedal
+    int side = 0;
     bool dragging = false;
-    float dragStartValue = 0.0f, dragStartX = 0.0f, dragStartY = 0.0f;
+    float dragStartValue = 0.0f, dragStartY = 0.0f;
 };
 
 class LowreyAudioProcessorEditor : public yup::AudioProcessorEditor, private yup::Timer
@@ -238,8 +232,15 @@ public:
 
 private:
     struct Group   { yup::String label; std::vector<TabButton*> tabs; yup::Rectangle<float> rail;
-                     std::vector<Fader*> faders; };   // small faders after the tabs (the Wow Wow's)
+                     std::vector<Fader*> faders; float faderW = 36.0f; };   // small faders after the tabs (the Wow Wow's)
     struct Section { yup::String silk; std::vector<Group> groups; yup::Rectangle<float> area; };
+    // The two arrangements of the console (owner, 2026-12-26): the Lincolnwood's places, and one for playing
+    enum Arrangement { kLincolnwood, kPerformer };
+    enum GroupName { gSw16, gSw8, gSw4, gSw2, gSwMut, gPerc, gSustain, gVoices, gGr8, gGr4, gPedal, gStereo, gLeslie, gChorus, gGlide,
+                     gVolumes, gTone, gCoupler, gVibrato, gWow, gSpeed, gLevel, gGlideOnly, gAocVolume, gRepeat, kNumGroups };
+    void setArrangement (int which);
+    void showLayoutMenu();
+    int arrangement = kLincolnwood;
 
     // Everything that does not change (wood, panels, lettering, rails, the preset box): drawn
     // once and kept in a GPU texture by YUP (setCachedToTexture).
@@ -380,9 +381,8 @@ private:
     void layout();
     float groupWidth (const Group& g) const;
     float groupAdvance (const Group& g) const;
-    yup::String lcdLine (int which) const;
     yup::StringArray lcdText() const;
-    void showPresetMenu (bool fromButton);
+    void showPresetMenu();
     void saveCurrentPreset();
     void savePresetAs();
     void loadPresetFromFile();
@@ -417,8 +417,6 @@ private:
     Surface surface;
     Background background { *this };
     Display display { *this };
-    bool cursorOn = true;   // the display's blinking cursor
-    yup::Rectangle<float> cursorCell;   // where it is drawn, in the display's coordinates
     VuMeter vuUpper { *this, 0 }, vuLower { *this, 1 };
     Bubble bubble;
     bool texturesShown = false;
@@ -432,12 +430,12 @@ private:
 
     std::vector<std::unique_ptr<TabButton>> tabs;
     std::vector<Control*> panelControls;   // every button, switch and fader (wire), the tabs apart
-    Section swell, effects, great, vibGlide, controls;
-    yup::Rectangle<float> panelUpper, panelLower, keySlipArea, presetArea, lcdArea, brandArea, woodArea, presetBox, syncLabel, brassPlate;
+    Group stock[kNumGroups];            // every group of tabs, by name; the arrangement picks and places them
+    std::vector<Section> sections;
+    yup::Rectangle<float> panelUpper, keySlipArea, pedalRail, lcdArea, brandArea, meterLabel, woodArea, brassPlate;
 
     Piston prevButton   { yup::String::fromUTF8 ("\xe2\x97\x80"), Piston::Black };
     Piston nextButton   { yup::String::fromUTF8 ("\xe2\x96\xb6"), Piston::Black };
-    Piston browseButton { yup::String::fromUTF8 ("BROWSE \xe2\x96\xbc"), Piston::Black };
     Piston saveButton   { "SAVE", Piston::Bordo };
     Piston loadButton   { "LOAD", Piston::Black };
     Piston glideButton  { "GLIDE", Piston::Bordo };
@@ -484,6 +482,7 @@ private:
     void applyPlateFace();
     static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's
     Piston sizeButton   { "SIZE", Piston::Black };
+    Piston layoutButton { "LAYOUT", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, driveFader, repeatFader;
 
@@ -491,15 +490,11 @@ private:
     yup::String lcdMessage;
     yup::uint32 lcdMessageUntil = 0;
     bool showingLearn = false;
-    // the display's KEYBOARD SPLIT page (owner, 2026-12-19), opened and closed by the SPLIT piston
-    bool splitPage = false;
-    int lcdPageRow (yup::Point<float> at) const;
     void paintPlateNames (yup::Graphics&);
     void paintBrassPlate (yup::Graphics&);   // the display row under a point of the display (0 = title bar)
 
-    void splitPageClick (yup::Point<float> at);
     void showSplitMenu();
-    void splitPageStep (int row, int delta);
+    void moveSplit (int semitones);
     yup::StringArray lastLcd;
     yup::String lastLcdMessage;   // the message the text above was made with
     unsigned lcdTick = 0;

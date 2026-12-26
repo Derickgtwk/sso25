@@ -489,25 +489,24 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   projects and presets sound as they did, until the tab is clicked.
 - Pedal Soft/Med./Full is a three-position selector.
 - The Festival has no registration memories: neither the manual nor the photos show any preset
-  piston. The PRESETS block is an addition of the plugin and follows the model of most plugins:
-  - The display shows the current preset's name, with `*` when a tab changed after loading or
-    saving, and on the right its place in the list, counted in BROWSE order (FACTORY 3/75,
-    USER 78/80).
+  piston. The preset selector on the wood is an addition of the plugin and follows the model of most plugins:
+  - It shows the current preset's name, with `*` when a tab changed after loading or saving, and the
+    split point while the keyboard is split.
   - ◄ and ► go to the previous or next preset (also the keyboard arrows), in the same order as
-    BROWSE: factory presets without a submenu (the first 8 and Lucy in the Sky), then each submenu in
+    the list: factory presets without a submenu (the first 8 and Lucy in the Sky), then each submenu in
     menu order, then the user presets. The list wraps around. (Until 2026-12-10 the arrows followed
     the preset number, and Lucy in the Sky only came after the last book.) The preset number for the
     host and Program Change did not change.
   - The plugin opens on Init: on the Swell Flute 16', Flute 8', Piccolo 2', Quint 5 1/3' and Tone
     Color; on the Great Melodia 8' and Flute 4'; Swell Volume and Great Volume Full, Organ Volume
     Solo and Brilliance Full. Everything else is off.
-  - BROWSE (or a click on the display) opens the list: Init, the factory presets (the book ones and
+  - A click on the name opens the list: Init, the factory presets (the book ones and
     the extras in submenus), the user presets (each subfolder becomes a submenu), Save As, Load from
     File, Delete (moves to the trash) and Open Presets Folder.
   - SAVE never chooses where to save on its own: it always opens the system's save dialog, in front
     of the plugin window, starting in the folder of the current user preset (with its name) or in
     the presets folder (with the preset's name). It only saves where the user confirms there, and
-    shows the full path in a balloon under the display. The presets folder is only created when the
+    shows the full path in a balloon under the name. The presets folder is only created when the
     user saves (if they cancel and it was left empty, it is deleted) or asks for Open Presets
     Folder. Reason: in Cubase 15 (macOS) the save dialog opened behind the plugin and in Cubase's
     Auto Saves folder, because YUP gave the panel no folder when the suggested file did not exist

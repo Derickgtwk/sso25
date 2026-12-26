@@ -390,11 +390,11 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     pump (3.0);
     dumpWindows ("after open");
 
-    // the first three Swell tabs at 100% (the panel is 1280 points wide there), counted from the bottom:
-    // the plates added above the Swell over time moved the tabs down, away from a fixed height
-    const CGFloat s = NSWidth ([view bounds]) / 1280.0;
-    const CGFloat tabY = NSHeight ([view bounds]) - 540 * s;
-    const NSPoint tabs[] = { { 55 * s, tabY }, { 104 * s, tabY }, { 153 * s, tabY } };
+    // the first three Swell tabs at 100% (the panel is 1235 points wide there): the Lincolnwood's arrangement has
+    // them in its first row, and the plate opens below everything
+    const CGFloat s = NSWidth ([view bounds]) / 1235.0;
+    const CGFloat tabY = 125 * s;
+    const NSPoint tabs[] = { { 55 * s, tabY }, { 103 * s, tabY }, { 151 * s, tabY } };
 
     // the windows of the hosting service, each captured on its own (out of process only)
     const auto services = prefix == "out-of-process-" ? serviceWindows() : std::vector<std::pair<int, CGRect>> {};

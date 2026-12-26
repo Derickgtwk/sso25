@@ -844,7 +844,7 @@ static bool hostGuiQuickTap()
         auto pump = [&] (double msTotal) { pumpClickToFocus (in, HostWin {}, msTotal); };
         pump (800);
         const auto [rx, ry] = screenPos (win.w);
-        const int x = rx + (int) std::lround (w * 0.240), y = ry + (int) std::lround (h * 0.23);   // Swell, Flute 8'
+        const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
         mouseTo (x, y, false); pump (200);
         for (int held : { 100, 0, 0, 0, 0, 10, 10 })
         {
@@ -897,8 +897,8 @@ static bool hostGuiSymph()
             return open();
         };
         const auto [rx, ry] = screenPos (win.w);
-        const double down = 0.0888 * h / w;   // the plate makes the window taller, or on a small screen the panel narrower
-        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.4508), y = ry + (int) std::lround (nw * down);
+        const double down = 0.0358 * h / w;   // the plate makes the window taller, or on a small screen the panel narrower
+        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.257), y = ry + (int) std::lround (nw * down);
                             mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (500); return open(); };
         pump (800);
         std::vector<int> with, without;
@@ -950,7 +950,7 @@ static bool hostGuiMenu()
                 pumpUi ({ &in }, 800);
                 const auto [rx, ry] = screenPos (win.w);
                 // Swell, Flute 8': clicks on it say how many controls they moved
-                const int x = rx + (int) std::lround (w * 0.240), y = ry + (int) std::lround (h * 0.23);
+                const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);
                 auto click = [&, rx = rx, ry = ry] (int cx, int cy, int button) {
                     const auto before = paramValues (in);
                     mouseTo (cx, cy, false); pumpUi ({ &in }, 150);
@@ -1010,7 +1010,7 @@ static bool hostGuiDragOutside()
             // the plugin has the keyboard, then the host takes it back
             focusPlugin (win.w); pump (150);
             focusHost (win.w); pump (300);
-            int px = rx + (int) std::lround (w * 0.773), py = ry + (int) std::lround (h * 0.070);   // Master
+            int px = rx + (int) std::lround (w * 0.956), py = ry + (int) std::lround (h * 0.625);   // Master
             bool held = false;
             auto moveTo = [&] (int tx, int ty) {
                 for (int i = 1; i <= 12; ++i) { mouseTo (px + (tx - px) * i / 12, py + (ty - py) * i / 12, held); pump (15); }
@@ -1020,10 +1020,10 @@ static bool hostGuiDragOutside()
             const auto before = paramValues (in);
             mouseButton (px, py, held = true); pump (100);
             moveTo (px, below);                                  // out of the window
-            moveTo (px - (int) (w * 0.1), below);                // and on along it: the lever goes all the way down
+            moveTo (px - (int) (w * 0.1), below);                // and on along it: the lever stays all the way down
             mouseButton (px, py, held = false); pump (150);
             const auto dragged = paramValues (in);
-            moveTo (px + (int) (w * 0.1), ry + (int) std::lround (h * 0.070)); pump (150);   // back over the lever, button up
+            moveTo (px + (int) (w * 0.1), ry + (int) std::lround (h * 0.625)); pump (150);   // back over the lever, button up
             const auto after = paramValues (in);
             int moved = 0, still = 0; double value = 1.0;
             for (size_t i = 0; i < before.size() && i < after.size(); ++i) { if (before[i] != dragged[i]) { ++moved; value = dragged[i]; } still += after[i] != dragged[i]; }

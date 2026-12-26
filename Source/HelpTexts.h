@@ -57,13 +57,13 @@ inline constexpr HelpText kHelpTexts[] = {
       "note at a time. It switches on the long sustain while it is down." },
     { kParamMarimbaRepeat, "Marimba Repeat",
       "The notes you hold on the Swell repeat like marimba mallets. The note names are in two groups that take turns, so a chord "
-      "usually splits between two hands. Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC. From the Lowrey GAK25H." },
+      "usually splits between two hands. Speed: the REPEAT fader under SPEED, or the DAW's tempo with SYNC. From the Lowrey GAK25H." },
     { kParamPercussion, "Percussion: Off / Short / Long",
       "Each key you strike on the Swell rings and dies away, over a soft bass that stays. Halfway down is Short, all the way down "
       "is Long. Click to go one step down, or drag the tab. From the Lowrey GAK25H." },
     { kParamPlainRepeat, "Percussion Repeat",
       "The notes you hold on the Swell strike again and again, all together, starting from each key press. It works with Percuss. "
-      "on or off. Speed: the REPEAT SPEED lever, or the DAW's tempo with SYNC." },
+      "on or off. Speed: the REPEAT fader under SPEED, or the DAW's tempo with SYNC." },
 
     // ---------------------------------------------------------------- Great
     { kParamAccompLevel, "Accomp 8': Soft / Med.",
@@ -87,7 +87,7 @@ inline constexpr HelpText kHelpTexts[] = {
     { "vib_on",   "Vibrato: Off / Light / Heavy", "The pitch wavers, like a singer's. The rocker on its left sets the speed." },
     { kParamChorus, "Multi-Channel Chorus",
       "Two phasers swing at random against each other on both manuals, as if from two speakers. It is stronger with Leslie Trem on "
-      "Fast. The CHORUS SPEED lever is right under it. From the Lowrey GAK25H." },
+      "Fast. Its speed is the CHORUS fader under SPEED. From the Lowrey GAK25H." },
     { kParamEnsemble, "Ensemble: Off / Ensemble / Celeste",
       "Makes the organ wide and thick: three moving copies of the sound, at the left, centre and right, beside the dry organ. "
       "With the built-in Leslie they play speakers that stand still. "
@@ -159,31 +159,31 @@ inline constexpr HelpText kHelpTexts[] = {
 
     // ---------------------------------------------------------------- top strip
     { kParamGlide, "GLIDE",
-      "Hold it to bend the pitch, let go and it comes back. The sustain pedal of a MIDI keyboard (CC 64) does the same. The three Glide "
+      "The switch at the left of the expression pedal: hold it to bend the pitch, let go and it comes back. The sustain pedal of a MIDI keyboard (CC 64) does the same. The three Glide "
       "rockers choose how it bends." },
     { kParamHarp, "HARP (Golden Harp)",
       "Hold a chord on the Great, then hold this button: the chord sweeps up the Swell like a harp, once for each press. Needs an 8', "
-      "4' or 2' tab on the Swell. The GOLDEN HARP SPEED lever is beside it. From the Lowrey GAK25H." },
+      "4' or 2' tab on the Swell. Its speed is the HARP fader under SPEED. It is the switch at the right of the expression pedal. From the Lowrey GAK25H." },
     { "ui_split", "SPLIT",
-      "For playing with a single MIDI keyboard: opens a page on the display that splits it into pedal, Great and Swell, and sets where the "
-      "Swell starts. Press again to close the page. The button stays lit while the split is on." },
+      "For playing with a single MIDI keyboard: its menu splits it into pedal, Great and Swell, and sets where the "
+      "Swell starts. The button stays lit while the split is on." },
     { kParamSymphOn, "SYMPH",
       "Opens the plate with the strings, the choir and the synthesizer. While it is closed none of them plays. Opened here, it "
-      "stays open until you close it; a preset that uses one of them opens it for itself. The speed levers of HARP and Chorus are there too." },
+      "stays open until you close it; a preset that uses one of them opens it for itself." },
+    { "ui_layout",       "LAYOUT",     "Where the controls stand. Lincolnwood: as on the real organ. Performance: what is used while playing nearest to the keys. The sound is the same." },
     { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
-    { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. MIDI CC 11 moves it too." },
+    { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. Drag it up or down; drag on sideways and the foot pushes the GLIDE or the HARP switch. MIDI CC 11 moves it too." },
     { kParamDrive,       "Drive",
       "How hard the tube amplifier is pushed: 0 dB is the organ as it is, +24 dB is heavy distortion. It rests while the Leslie rocker is "
       "on Line, which has no amplifier." },
     { kParamMaster,      "Master",     "The plugin's overall volume." },
     { kParamRepeatSpeed, "Repeat Speed",
-      "The speed of Percuss. Repeat and Marimba Repeat. With SYNC on, the lever picks a note value instead, from 1/4 to 1/32." },
+      "The speed of Percuss. Repeat and Marimba Repeat. With SYNC on, the fader picks a note value instead, from 1/4 to 1/32." },
     { kParamRepeatSync,  "SYNC",       "The two repeats, and the synthesizer's Repeat and Tremolo, follow the tempo and the bar of the DAW. In the standalone app: 120 BPM." },
     { "ui_vu_upper", "Upper manual level", "How loud the Swell is after every volume control. Red: the tube amplifier is pushed hard." },
     { "ui_vu_lower", "Lower manual level", "How loud the Great is after every volume control. Red: the tube amplifier is pushed hard." },
     { "ui_prev",   "Previous preset", "The left arrow key does the same." },
     { "ui_next",   "Next preset",     "The right arrow key does the same." },
-    { "ui_browse", "BROWSE",          "The list of presets, where you can also start from an empty panel (Init) or delete one of yours. A click on the display opens it too." },
     { "ui_save",   "SAVE",            "Saves everything on the panel as a preset (.fxp). You choose the folder and the name." },
     { "ui_load",   "LOAD",            "Opens a preset file (.fxp) from any folder." },
 
