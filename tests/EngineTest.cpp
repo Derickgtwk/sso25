@@ -1341,6 +1341,46 @@ int main (int argc, char** argv)
                 else if (own == 2)
                     CHECK (peak[0] > 1.0e-3 && std::fabs (peak[0] - peak[1]) < 1.0e-6, "Line without the pedal output, %s: on both manuals' outputs alike (%.3g, %.3g)", c.name, peak[0], peak[1]);
             }
+        // with an output of the Symphonizers' own (2026-12-26): the synthesizer, the strings and the Choir only there,
+        // the organ and the Wow Wow where they were, and all the outputs together the same sound as without it
+        for (const auto& c : cases)
+        {
+            const bool symph = std::strstr (c.name, "organ") == nullptr && std::strstr (c.name, "Wow") == nullptr;
+            Engine e[2]; tube::TubeAmp t[2];
+            Settings s; c.set (s);
+            std::vector<float> ens[2][8], dry[2][7];
+            for (int i = 0; i < 2; ++i)
+            {
+                t[i].prepare (SR); e[i].prepare (SR); e[i].setSettings (s);
+                for (auto& b : ens[i]) b.assign ((size_t) blk, 0.0f);
+                for (auto& b : dry[i]) b.assign ((size_t) blk, 0.0f);
+                auto& n = ens[i];
+                e[i].setEnsembleOutputs (n[0].data(), n[1].data(), n[2].data(), n[3].data(), n[4].data(), n[5].data(), n[6].data(), n[7].data());
+            }
+            double own = 0, others = 0, apart = 0, whole = 0;
+            for (int k = 0; k < blocks; ++k)
+            {
+                double sum[2][128] {};
+                for (int i = 0; i < 2; ++i)
+                {
+                    auto& d = dry[i];
+                    if (k == 4) e[i].noteOn (c.division, c.division == Engine::kPedal ? 5 : 28);
+                    e[i].render (d[0].data(), blk, t[i], d[1].data(), d[2].data(), d[3].data(), d[4].data(), i == 1 ? d[5].data() : nullptr);
+                    const bool w = e[i].ensembleWrote();
+                    for (size_t j = 0; j < (size_t) blk; ++j)
+                    {
+                        const double rest = (double) d[0][j] + d[1][j] + d[2][j] + (w ? (double) ens[i][0][j] + ens[i][2][j] + ens[i][4][j] : 0.0);
+                        const double sy = i == 1 ? d[5][j] + (w ? (double) ens[i][6][j] : 0.0) : 0.0;
+                        sum[i][j] = rest + sy;
+                        if (i == 1) { own = std::max (own, std::fabs (sy)); others = std::max (others, std::fabs (rest)); }
+                    }
+                }
+                for (int j = 0; j < blk; ++j) { apart = std::max (apart, std::fabs (sum[0][j] - sum[1][j])); whole = std::max (whole, std::fabs (sum[0][j])); }
+            }
+            CHECK (symph ? own > 1.0e-3 && others < 1.0e-6 : own < 1.0e-6 && others > 1.0e-3, "Line with the Symphonizer output, %s: %s (there %.2g, elsewhere %.2g)",
+                   c.name, symph ? "only there" : "not there", own, others);
+            CHECK (apart < 1.0e-5 * std::max (1.0, whole), "Line with the Symphonizer output, %s: the outputs add up to the same sound (%.2g of %.2g)", c.name, apart, whole);
+        }
         // the synthesizer moved from one manual to the other while a chord is held: no step in either output
         {
             Engine e; tube::TubeAmp t; t.prepare (SR); e.prepare (SR);

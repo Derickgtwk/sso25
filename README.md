@@ -234,15 +234,18 @@ the middle (Both / Centre, the default): the two amplifiers hear the same, as be
 middle leaves its notes to the other rockers, so moving one alone (say Swell to Left) moves only
 what it names; a manual rocker and a family rocker that disagree send their notes to both.
 
-In a DAW SSO-25 has three stereo outputs: **Main / Swell**, **Great (Line)** and **Pedal (Line)**.
-On INTERNAL and EXTERNAL everything comes out of Main and the other two are silent. On LINE, Main
+In a DAW SSO-25 has four stereo outputs: **Main / Swell**, **Great (Line)**, **Pedal (Line)** and
+**Symphonizer (Line)**. On INTERNAL and EXTERNAL everything comes out of Main and the others are silent. On LINE, Main
 carries the Swell, and the Great and the pedals go to their own outputs, but only once you switch
-outputs 2 and 3 on in your DAW (they start off, so a DAW opens SSO-25 as a plain stereo plugin);
-while they are off, LINE mixes all three on Main. AU in Logic and GarageBand has only the main
+the extra outputs on in your DAW (they start off, so a DAW opens SSO-25 as a plain stereo plugin);
+while they are off, LINE mixes everything on Main.
+**Symphonizer (Line)** takes the synthesizer, the strings and the Choir away from the keyboards that play
+them, so that they can have effects and a level of their own; while it is off, they go out with their
+keyboard. (A CLAP host has no such switch: if it opens the fourth output, they are there.) AU in Logic and GarageBand has only the main
 output. In the Standalone app the **Settings** button (top right) chooses the audio driver and
-device, and its **Organ outputs** card sends Main / Swell, Great and Pedal each to a pair of outputs
+device, and its **Organ outputs** card sends Main / Swell, Great, Pedal and Symphonizer each to a pair of outputs
 of your audio interface, to one output in mono, or nowhere (outputs sent to the same place are
-mixed; by default all three go to outputs 1 + 2). **Keyboard** shows an on-screen keyboard.
+mixed; by default they all go to outputs 1 + 2, the Symphonizer with the keyboard that plays it). **Keyboard** shows an on-screen keyboard.
 
 The Standalone app plays from **every MIDI controller** plugged in, also one plugged in later, until
 you choose: the **MIDI** button on the top bar lists the controllers found (its light blinks when one

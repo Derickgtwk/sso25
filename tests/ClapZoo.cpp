@@ -194,15 +194,15 @@ static clap_output_events outEv { nullptr, pushOut };
 
 struct Bufs
 {
-    std::vector<float> c[6];
+    std::vector<float> c[8];
     Bufs() { for (auto& v : c) v.assign (16384, 0.0f); }
     bool finite (uint32_t n) const { for (auto& v : c) for (uint32_t i = 0; i < n; ++i) if (! std::isfinite (v[i]) || std::fabs (v[i]) > 64.0f) return false; return true; }
 };
 
-static void process (Inst& in, Bufs& b, uint32_t n, EvList* ev = nullptr, uint32_t ports = 3, const clap_event_transport* tr = nullptr)
+static void process (Inst& in, Bufs& b, uint32_t n, EvList* ev = nullptr, uint32_t ports = 4, const clap_event_transport* tr = nullptr)
 {
-    float* ch[3][2]; clap_audio_buffer out[3] {};
-    for (int i = 0; i < 3; ++i) { ch[i][0] = b.c[i * 2].data(); ch[i][1] = b.c[i * 2 + 1].data(); out[i].data32 = ch[i]; out[i].channel_count = 2; }
+    float* ch[4][2]; clap_audio_buffer out[4] {};
+    for (int i = 0; i < 4; ++i) { ch[i][0] = b.c[i * 2].data(); ch[i][1] = b.c[i * 2 + 1].data(); out[i].data32 = ch[i]; out[i].channel_count = 2; }
     EvList none; if (! ev) ev = &none;
     clap_process pr {}; pr.steady_time = -1; pr.frames_count = n; pr.transport = tr;
     pr.audio_outputs = out; pr.audio_outputs_count = ports; pr.in_events = &ev->in; pr.out_events = &outEv;

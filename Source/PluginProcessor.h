@@ -250,9 +250,9 @@ private:
         bool mine = false;
     };
     std::atomic<bool> organBusy { false };
-    std::vector<float> mono, monoR, left, right, lineGreat, lineGreatR, linePedal, linePedalR;   // ...R: the right channel
+    std::vector<float> mono, monoR, left, right, lineGreat, lineGreatR, linePedal, linePedalR, lineSymph, lineSymphR;   // ...R: the right channel
     // the Ensemble's two speaker channels (engine.setEnsembleOutputs): all of it, or in Line the Swell's, the Great's and the pedal's
-    std::vector<float> ensL, ensR, ensGreatL, ensGreatR, ensPedalL, ensPedalR;
+    std::vector<float> ensL, ensR, ensGreatL, ensGreatR, ensPedalL, ensPedalR, ensSymphL, ensSymphR;
     float loggedSampleRate = -1.0f; int loggedBlockSize = -1;   // last values written to the Windows log
     // sample rates the organ runs at (outside them it stays silent), and the work buffers' length
     static constexpr double kMinSampleRate = 8000.0, kMaxSampleRate = 1536000.0;
