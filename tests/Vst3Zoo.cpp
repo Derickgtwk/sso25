@@ -31,8 +31,8 @@ static const char* gPath = nullptr;
 // A process call with its own buffers (one per thread), for any number of samples up to 16384.
 struct Bus
 {
-    std::vector<float> c[6];
-    std::vector<double> d[6];
+    std::vector<float> c[8];
+    std::vector<double> d[8];
     Bus() { for (auto& v : c) v.assign (16384, 0.0f); for (auto& v : d) v.assign (16384, 0.0); }
     bool finite (int n) const
     {
@@ -46,12 +46,12 @@ struct Bus
     }
 };
 
-static tresult run (Plug& p, Bus& b, int n, Events* ev = nullptr, IParameterChanges* ch = nullptr, int buses = 3,
+static tresult run (Plug& p, Bus& b, int n, Events* ev = nullptr, IParameterChanges* ch = nullptr, int buses = 4,
                     int32 mode = kRealtime, ProcessContext* ctx = nullptr, bool sixtyFour = false)
 {
-    float* p32[3][2]; double* p64[3][2];
-    AudioBusBuffers out[3] {};
-    for (int i = 0; i < 3; ++i)
+    float* p32[4][2]; double* p64[4][2];
+    AudioBusBuffers out[4] {};
+    for (int i = 0; i < 4; ++i)
     {
         p32[i][0] = b.c[i * 2].data(); p32[i][1] = b.c[i * 2 + 1].data();
         p64[i][0] = b.d[i * 2].data(); p64[i][1] = b.d[i * 2 + 1].data();
@@ -68,9 +68,9 @@ static tresult run (Plug& p, Bus& b, int n, Events* ev = nullptr, IParameterChan
 
 static void prepare (Plug& p, double sr = 48000.0, int32 maxBlock = 1024, int32 mode = kRealtime, int32 sampleSize = kSample32)
 {
-    SpeakerArrangement arr[3] = { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo };
-    p.proc->setBusArrangements (nullptr, 0, arr, 3);
-    for (int i = 0; i < 3; ++i) p.comp->activateBus (kAudio, kOutput, i, true);
+    SpeakerArrangement arr[4] = { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo };
+    p.proc->setBusArrangements (nullptr, 0, arr, 4);
+    for (int i = 0; i < 4; ++i) p.comp->activateBus (kAudio, kOutput, i, true);
     p.comp->activateBus (kEvent, kInput, 0, true);
     ProcessSetup s { mode, sampleSize, maxBlock, sr };
     p.proc->setupProcessing (s);
@@ -105,7 +105,7 @@ static std::vector<std::pair<ParamID, std::string>> gParams;   // the plugin's o
 static std::vector<ParamID> gCcParams;                          // the hidden ones MIDI controllers arrive on
 
 // what a player does on the audio thread: chords on all three channels, a registration that changes
-static void playBlock (Plug& p, Bus& b, Rng& r, int n, int buses = 3, int32 mode = kRealtime)
+static void playBlock (Plug& p, Bus& b, Rng& r, int n, int buses = 4, int32 mode = kRealtime)
 {
     Events ev; Changes ch;
     if (r() % 8 == 0) { const bool on = r() % 2; for (int k = 0; k < 6; ++k) ev.note (on, (int) (r() % 3), 36 + (int) (r() % 61), (int) (r() % (uint32) std::max (1, n))); }
@@ -859,8 +859,8 @@ static bool hostAbletonLike()
 {
     const char* H = "ableton-like";
     Plug p; if (! p.open (gPath)) return false;
-    SpeakerArrangement arr[3] = { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo };
-    p.proc->setBusArrangements (nullptr, 0, arr, 3);
+    SpeakerArrangement arr[4] = { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo };
+    p.proc->setBusArrangements (nullptr, 0, arr, 4);
     p.comp->activateBus (kAudio, kOutput, 0, true); p.comp->activateBus (kEvent, kInput, 0, true);
     ProcessSetup s { kRealtime, kSample32, 512, 44100.0 };
     p.proc->setupProcessing (s); p.comp->setActive (true); p.proc->setProcessing (true);
@@ -870,10 +870,10 @@ static bool hostAbletonLike()
     for (int i = 0; i < 1500; ++i)
     {
         if (i % 300 == 150)
-        {   // routing the Great and Pedal outputs: deactivate, turn the buses on, activate again
+        {   // routing the extra outputs: deactivate, turn the buses on, activate again
             p.proc->setProcessing (false); p.comp->setActive (false);
             const bool on = (i / 300) % 2 == 0;
-            p.comp->activateBus (kAudio, kOutput, 1, on); p.comp->activateBus (kAudio, kOutput, 2, on);
+            p.comp->activateBus (kAudio, kOutput, 1, on); p.comp->activateBus (kAudio, kOutput, 2, on); p.comp->activateBus (kAudio, kOutput, 3, on);
             p.proc->setupProcessing (s); p.comp->setActive (true); p.proc->setProcessing (true);
         }
         if (i % 100 == 0) { p.proc->setProcessing (false); p.proc->setupProcessing (s); p.proc->setProcessing (true); }
@@ -881,7 +881,7 @@ static bool hostAbletonLike()
         if (i % 50 == 0 && lineId >= 0) c.q.emplace_back ((ParamID) lineId, (i / 50) % 3 * 0.5);
         if (i % 77 == 0 && bypassId >= 0) c.q.emplace_back ((ParamID) bypassId, (i / 77) % 2 * 1.0);
         Events ev; if (i % 30 == 0) chord (ev, (i / 30) % 2 == 0);
-        run (p, b, 512, &ev, &c, (i / 300) % 2 == 0 && i % 300 >= 150 ? 3 : 1);
+        run (p, b, 512, &ev, &c, (i / 300) % 2 == 0 && i % 300 >= 150 ? 4 : 1);
         if (! b.finite (512)) bad = true;
         if (i % 25 == 0) { Stream st; p.comp->getState (&st); }
     }

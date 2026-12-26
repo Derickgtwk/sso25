@@ -1,4 +1,4 @@
-# SSO-25: the Standalone app sends each output of the organ (Main / Swell, Great, Pedal) to the
+# SSO-25: the Standalone app sends each output of the organ (Main / Swell, Great, Pedal, Symphonizer) to the
 # sound card outputs the user picks, in a card of the Settings window (owner, 2026-12-13: the
 # Standalone feeding an audio interface, each output leaving on its own analog output).
 # YUP copied output n of the plugin to output n of the device, and SSO-25 kept the whole organ on
@@ -20,8 +20,15 @@ sso25_patch ("${sso25_wrappers}/standalone/yup_StandaloneProcessorPlayer.h" "SSO
     "        deviceMidi.ensureSize (midiStorageBytes);\n\n        // SSO25_OUTPUT_ROUTING: where each device output is in the callback's array (-1: not on)\n        const auto active = device->getActiveOutputChannels();\n        sso25ActiveIndex.assign ((size_t) jmax (0, active.getHighestBit() + 1), -1);\n        for (int output = 0, index = 0; output < (int) sso25ActiveIndex.size(); ++output)\n            if (active[output])\n                sso25ActiveIndex[(size_t) output] = index++;\n\n        prepare ("
     "        for (int ch = 0; ch < numOutputChannels; ++ch)\n        {\n            auto* destination = outputChannelData[ch];"
     "        if (StandaloneOutputRouting::get().getNumBuses() > 0)\n            sso25RouteOutputs (workChannels, numProcessorOutputs, sso25ActiveIndex, outputChannelData, numOutputChannels, start, numSamples);\n        else\n        for (int ch = 0; ch < numOutputChannels; ++ch)\n        {\n            auto* destination = outputChannelData[ch];"
+    # what the processor writes to: the work buffer, less an output that goes with its keyboard
+    "        buildBusViews();\n\n"
+    "        sso25BusChannels = workChannels;\n        buildBusViews();\n\n"
+    "            outputViews.emplace_back (workChannels.data() + channel,"
+    "            outputViews.emplace_back (sso25BusChannels.data() + channel,"
+    "        AudioBuffer<float> audio (workChannels.data(),"
+    "        StandaloneOutputRouting::get().giveBuses (workChannels, sso25BusChannels);\n        AudioBuffer<float> audio (workChannels.data(),"
     "    int numProcessorOutputs = 0;\n"
-    "    int numProcessorOutputs = 0;\n    std::vector<int> sso25ActiveIndex;\n")
+    "    int numProcessorOutputs = 0;\n    std::vector<int> sso25ActiveIndex;\n    std::vector<float*> sso25BusChannels;\n")
 
 # The Settings window shows the card beside the device settings (or under them when the window is
 # narrow); a click outside both closes it, as before outside the device settings.

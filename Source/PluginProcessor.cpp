@@ -25,14 +25,17 @@ yup::String prettyName (const TabDef& t)
 // A third stereo output (owner, 2026-12-10) carries the pedal alone in LINE; then the pedal leaves
 // the other two. A host that does not give the third one buffers keeps the pedal mixed into the
 // manual lines as before. Outside LINE it is silent too: the pedal plays in the whole organ.
-// The Great and Pedal outputs start switched off (owner, 2026-12-11): the DAW shows one stereo
+// A fourth (owner, 2026-12-26) carries the Symphonizers in LINE: the synthesizer, the strings and the Choir,
+// whichever keyboard plays them. Without it they go out with that keyboard, as before.
+// The extra outputs start switched off (owner, 2026-12-11): the DAW shows one stereo
 // output until the user switches the others on; until then Line plays everything on the main one.
 yup::AudioBusLayout makeBusLayout()
 {
     using B = yup::AudioBus;
     return yup::AudioBusLayout ({}, { B ("Main / Swell", B::Type::Audio, B::Direction::Output, 2),
                                       B ("Great (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, false),
-                                      B ("Pedal (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, false) });
+                                      B ("Pedal (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, false),
+                                      B ("Symphonizer (Line)", B::Type::Audio, B::Direction::Output, 2, B::Role::Auxiliary, false) });
 }
 
 // Writes 'l' and 'r' to the channels of an output bus (left to the even ones, right to the odd).
@@ -400,8 +403,8 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     // lines computed for such a rate read outside their memory and crashed the DAW.
     if (! (spec.sampleRate >= kMinSampleRate && spec.sampleRate <= kMaxSampleRate))
     {
-        mono.clear(); monoR.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear(); linePedalR.clear();
-        for (auto* c : { &ensL, &ensR, &ensGreatL, &ensGreatR, &ensPedalL, &ensPedalR }) c->clear();
+        mono.clear(); monoR.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear(); linePedalR.clear(); lineSymph.clear(); lineSymphR.clear();
+        for (auto* c : { &ensL, &ensR, &ensGreatL, &ensGreatR, &ensPedalL, &ensPedalR, &ensSymphL, &ensSymphR }) c->clear();
         engine.setEnsembleOutputs (nullptr, nullptr);
         return;
     }
@@ -420,8 +423,10 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     lineGreatR.assign (mono.size(), 0.0f);
     linePedal.assign (mono.size(), 0.0f);
     linePedalR.assign (mono.size(), 0.0f);
-    for (auto* c : { &ensL, &ensR, &ensGreatL, &ensGreatR, &ensPedalL, &ensPedalR }) c->assign (mono.size(), 0.0f);
-    engine.setEnsembleOutputs (ensL.data(), ensR.data(), ensGreatL.data(), ensGreatR.data(), ensPedalL.data(), ensPedalR.data());
+    lineSymph.assign (mono.size(), 0.0f);
+    lineSymphR.assign (mono.size(), 0.0f);
+    for (auto* c : { &ensL, &ensR, &ensGreatL, &ensGreatR, &ensPedalL, &ensPedalR, &ensSymphL, &ensSymphR }) c->assign (mono.size(), 0.0f);
+    engine.setEnsembleOutputs (ensL.data(), ensR.data(), ensGreatL.data(), ensGreatR.data(), ensPedalL.data(), ensPedalR.data(), ensSymphL.data(), ensSymphR.data());
     leslie.setInternal (leslieMode() == kLeslieInternal);
     leslie.setSpeed (leslieSpeed());
     leslie.setSpeakerVoicing (leslieSpeaker.load());
@@ -763,11 +768,14 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     const auto& mainBus  = haveBuses ? context.outputs[0] : noBus;
     const auto& greatBus = context.outputs.size() > 1 ? context.outputs[1] : noBus;
     const auto& pedalBus = context.outputs.size() > 2 ? context.outputs[2] : noBus;
-    // The standalone app has all three outputs too: it sends each one to the sound card outputs the
+    const auto& symphBus = context.outputs.size() > 3 ? context.outputs[3] : noBus;
+    // The standalone app has all the outputs too: it sends each one to the sound card outputs the
     // user picked, and adds together those sent to the same place (by default all on outputs 1 + 2,
-    // the whole organ there; cmake/sso25_standalone_routing.inl).
+    // the whole organ there; cmake/sso25_standalone_routing.inl). The Symphonizers' comes without buffers
+    // until the user sends it somewhere, so that they go with their keyboards.
     const bool greatOut = greatBus.getWritePointer (0) != nullptr;
     const bool pedalOut = pedalBus.getWritePointer (0) != nullptr;
+    const bool symphOut = symphBus.getWritePointer (0) != nullptr;
 
     // Render up to sample 'end' in pieces that fit the mono buffer (nothing is allocated here).
     int pos = 0;
@@ -792,6 +800,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
                     writeBus (mainBus, pos, left.data(), right.data(), n);
                     writeBus (greatBus, pos, nullptr, nullptr, n);
                     writeBus (pedalBus, pos, nullptr, nullptr, n);
+                    writeBus (symphBus, pos, nullptr, nullptr, n);
                 }
                 else
                     for (int c = 0; c < buffer.getNumChannels(); ++c)
@@ -806,10 +815,11 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
                 // summed would make it 3 dB louder than outside Line)
                 const bool pedalApart = pedalOut || ! greatOut;
                 engine.render (mono.data(), n, tube, lineGreat.data(), pedalApart ? linePedal.data() : nullptr,
-                               monoR.data(), lineGreatR.data());
+                               monoR.data(), lineGreatR.data(), symphOut ? lineSymph.data() : nullptr);
                 // the pedal is mono until something of it goes through the Ensemble
                 const bool ens = engine.ensembleWrote();
                 if (pedalApart) std::copy_n (linePedal.begin(), n, linePedalR.begin());
+                if (symphOut) std::copy_n (lineSymph.begin(), n, lineSymphR.begin());   // and so are the Symphonizers
                 // the Ensemble in stereo, each keyboard's on its own line (owner, 2026-12-23)
                 if (ens)
                     for (size_t i = 0; i < (size_t) n; ++i)
@@ -817,7 +827,10 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
                         mono[i] += ensL[i];           monoR[i] += ensR[i];
                         lineGreat[i] += ensGreatL[i]; lineGreatR[i] += ensGreatR[i];
                         if (pedalApart) { linePedal[i] += ensPedalL[i]; linePedalR[i] += ensPedalR[i]; }
+                        if (symphOut) { lineSymph[i] += ensSymphL[i]; lineSymphR[i] += ensSymphR[i]; }
                     }
+                if (symphOut) writeBus (symphBus, pos, lineSymph.data(), lineSymphR.data(), n);
+                else          writeBus (symphBus, pos, nullptr, nullptr, n);
                 if (pedalOut) writeBus (pedalBus, pos, linePedal.data(), linePedalR.data(), n);
                 else          writeBus (pedalBus, pos, nullptr, nullptr, n);
                 if (greatOut) writeBus (greatBus, pos, lineGreat.data(), lineGreatR.data(), n);

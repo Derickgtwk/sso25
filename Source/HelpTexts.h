@@ -115,8 +115,8 @@ inline constexpr HelpText kHelpTexts[] = {
       "The motor of the built-in rotating speaker. Slow: a gentle chorus. Stop: the rotor coasts to a halt. Fast: tremolo." },
     { kParamLeslieExt, "Leslie: Internal / External / Line",
       "Where the sound comes out. Internal: the organ's own rotating speaker. External: no rotating speaker, for a Leslie of your own. "
-      "Line: no Leslie and no Drive, and in the DAW each keyboard (Swell, Great, pedal) has its own output, with all "
-      "it plays. If the DAW leaves the third output off, the pedal plays on the other two." },
+      "Line: no Leslie and no Drive, and in the DAW the Swell, the Great, the pedal and the Symphonizers can each have an "
+      "output. One left off in the DAW plays with the others." },
     { kParamStereoSwell, "Swell: Main / Both / Leslie",
       "Which speakers play the Swell. Main: the ones that stand still. Leslie: the rotating one. Both: all of them." },
     { kParamStereoGreat, "Great: Main / Both / Leslie",

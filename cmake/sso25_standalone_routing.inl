@@ -3,11 +3,12 @@
 // Included into YUP's standalone wrapper (yup_audio_plugin_client_Standalone.cpp) by
 // cmake/sso25_standalone_routing.cmake, inside namespace yup, before the processor player.
 //
-// The organ has three stereo outputs: Main / Swell, Great (Line) and Pedal (Line). In a DAW each one
+// The organ has four stereo outputs: Main / Swell, Great (Line), Pedal (Line) and Symphonizer (Line). In a DAW each one
 // is a channel of the mixer; the Standalone plays straight on the sound card, so here every output
 // is sent to the card outputs the user picks: a pair (outputs 3 + 4), one output (output 5, mono) or
-// nowhere. Outputs sent to the same place are added together, so the default (all three on outputs
-// 1 + 2) is the whole organ on the first two outputs, as before. With an interface of many outputs
+// nowhere. Outputs sent to the same place are added together, so the default (Swell, Great and
+// Pedal on outputs 1 + 2) is the whole organ on the first two outputs, as before. The Symphonizers' starts "with
+// its keyboard": the plugin gets no buffers for it, as from a DAW that has the output switched off. With an interface of many outputs
 // each manual can leave on its own analog output.
 //
 // Only the outputs the device has turned on can be picked ("Active output channels" in the same
@@ -20,6 +21,7 @@ public:
     // A destination: 0, 1, 2 ... a pair starting at that device output (0 = outputs 1 + 2);
     // off (-1) nowhere; -2, -3 ... one output, mono (-2 = output 1, -3 = output 2).
     static constexpr int off = -1;
+    static constexpr int withKeyboard = 1023;   // the Symphonizers' only
     static constexpr int maxBuses = 8;
 
     static constexpr int mono (int output) noexcept { return -2 - output; }
@@ -44,12 +46,24 @@ public:
 
             names[numBuses] = bus.getName();
             channels[numBuses] = bus.getNumChannels();
-            destinations[numBuses] = 0;   // every output on outputs 1 + 2: the whole organ there
+            // every output on outputs 1 + 2: the whole organ there; the Symphonizers with the keyboard that plays them
+            destinations[numBuses] = canFollow (numBuses) ? withKeyboard : 0;
             ++numBuses;
         }
     }
 
     int getNumBuses() const noexcept { return numBuses; }
+    bool canFollow (int bus) const { return names[bus].startsWith ("Symphonizer"); }
+
+    // Audio thread, before the processor runs: the channels it gets, those of an output that goes with its
+    // keyboard taken out.
+    void giveBuses (const std::vector<float*>& work, std::vector<float*>& given) const noexcept
+    {
+        size_t ch = 0;
+        for (int bus = 0; bus < numBuses; ++bus)
+            for (int c = 0; c < channels[bus] && ch < given.size(); ++c, ++ch)
+                given[ch] = getDestination (bus) == withKeyboard ? nullptr : work[ch];
+    }
     const String& getBusName (int bus) const { return names[bus]; }
     int getBusChannels (int bus) const noexcept { return channels[bus]; }
 
@@ -99,6 +113,8 @@ public:
 
         if (destination == off)
             return "Off";
+        if (destination == withKeyboard)
+            return "With the keyboard that plays it";
         if (isMono (destination))
         {
             const int output = monoOutput (destination);
@@ -166,7 +182,7 @@ static void sso25RouteOutputs (const std::vector<float*>& work,
         const float* right = busChannels > 1 && ch + 1 < numProcessorOutputs ? work[(size_t) ch + 1] : left;
         ch += busChannels;
 
-        if (left == nullptr || destination == StandaloneOutputRouting::off)
+        if (left == nullptr || destination == StandaloneOutputRouting::off || destination == StandaloneOutputRouting::withKeyboard)
             continue;
 
         if (StandaloneOutputRouting::isMono (destination))
@@ -202,7 +218,7 @@ public:
         title.setText ("ORGAN OUTPUTS", dontSendNotification);
         title.setColor (Label::Style::textFillColorId, Color (0xffc9a660));   // brass, as the menus' headings
         addAndMakeVisible (title);
-        hint1.setText ("Great and Pedal sound only with the Leslie rocker on Line.", dontSendNotification);
+        hint1.setText ("All but Main / Swell need the Leslie rocker on Line.", dontSendNotification);
         hint2.setText ("Turn on more device outputs to send them there.", dontSendNotification);
         for (auto* hint : { &hint1, &hint2 })
         {
@@ -238,7 +254,7 @@ public:
 
     float getPreferredHeight() const
     {
-        const auto items = 3.0f + (float) rows.size();
+        const auto items = 2.0f + (float) rows.size();
         return shadowTop + shadowBottom + 2.0f * margin + items * itemHeight + (items - 1.0f) * itemGap;
     }
 
@@ -266,14 +282,16 @@ public:
             return r;
         };
 
-        title.setBounds (take());
+        // the first hint beside the title: a window as small as the default one has no height to spare
+        auto top = take();
+        title.setBounds (top.removeFromLeft (jmin (130.0f, top.getWidth() * 0.3f)));
+        hint1.setBounds (top);
         for (auto& row : rows)
         {
             auto r = take();
             row->name.setBounds (r.removeFromLeft (jmin (130.0f, r.getWidth() * 0.3f)));
             row->choice.setBounds (r.reduced (2.0f, 0.0f));
         }
-        hint1.setBounds (take());
         hint2.setBounds (take());
     }
 
@@ -324,6 +342,8 @@ private:
                 currentListed = currentListed || destination == current;
             };
 
+            if (routing.canFollow (bus))
+                add (StandaloneOutputRouting::withKeyboard);
             for (int output = 0; output + 1 < outputNames.size(); output += 2)
                 if (active[output] && active[output + 1])
                     add (output);

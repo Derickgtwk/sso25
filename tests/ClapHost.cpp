@@ -60,6 +60,7 @@ struct Plug
     std::vector<float> L = std::vector<float> (BS), R = std::vector<float> (BS);
     std::vector<float> L2 = std::vector<float> (BS), R2 = std::vector<float> (BS);   // second output port (Great in Line mode)
     std::vector<float> L3 = std::vector<float> (BS), R3 = std::vector<float> (BS);   // third output port (pedal in Line mode)
+    std::vector<float> L4 = std::vector<float> (BS), R4 = std::vector<float> (BS);   // fourth output port (the Symphonizers in Line mode)
     uint32_t ports = 1;                                                               // output ports given to process
     float block (EvList* e = nullptr)
     {
@@ -67,8 +68,9 @@ struct Plug
         float* ch[2] = { L.data(), R.data() };
         float* ch2[2] = { L2.data(), R2.data() };
         float* ch3[2] = { L3.data(), R3.data() };
-        clap_audio_buffer out[3] {}; out[0].data32 = ch; out[0].channel_count = 2; out[1].data32 = ch2; out[1].channel_count = 2;
-        out[2].data32 = ch3; out[2].channel_count = 2;
+        float* ch4[2] = { L4.data(), R4.data() };
+        clap_audio_buffer out[4] {}; out[0].data32 = ch; out[0].channel_count = 2; out[1].data32 = ch2; out[1].channel_count = 2;
+        out[2].data32 = ch3; out[2].channel_count = 2; out[3].data32 = ch4; out[3].channel_count = 2;
         clap_process pr {}; pr.steady_time = -1; pr.frames_count = BS; pr.audio_outputs = out; pr.audio_outputs_count = ports;
         pr.in_events = &e->in; pr.out_events = &outEv;
         p->process (p, &pr);
@@ -141,7 +143,7 @@ int main (int argc, char** argv)
             printf ("output port %u: %s, %u channels%s\n", i, in.name, in.channel_count, (in.flags & CLAP_AUDIO_PORT_IS_MAIN) ? ", main" : "");
         }
     }
-    q.ports = std::min<uint32_t> (q.ports, 3);
+    q.ports = std::min<uint32_t> (q.ports, 4);
     if (argc > 2 && std::string (argv[2]) == "gui")
     {
         const int r = guiTest (q.p);
@@ -224,7 +226,7 @@ int main (int argc, char** argv)
             const B bs[] = { { "stereo x3", { 2, 2, 2 } }, { "mono main", { 1, 2, 2 } }, { "mono everything", { 1, 1, 1 } },
                              { "main without buffers", { -1, 2, 2 } }, { "main null channels", { -2, 2, 2 } }, { "main zero channels", { 0, 2, 2 } },
                              { "aux 8 channels", { 2, 8, 8 } }, { "two ports", { 2, 2 } }, { "one port", { 2 } }, { "no ports", {} },
-                             { "four ports", { 2, 2, 2, 2 } }, { "aux without buffers", { 2, -1, -1 } }, { "aux null channels", { 2, -2, -2 } },
+                             { "four ports", { 2, 2, 2, 2 } }, { "five ports", { 2, 2, 2, 2, 2 } }, { "fourth without buffers", { 2, 2, 2, -1 } }, { "aux without buffers", { 2, -1, -1 } }, { "aux null channels", { 2, -2, -2 } },
                              { "pedal only", { 2, -1, 2 } } };
             auto* prm = (const clap_plugin_params*) pl->get_extension (pl, CLAP_EXT_PARAMS);
             clap_id bypassId = CLAP_INVALID_ID;
@@ -472,7 +474,7 @@ int main (int argc, char** argv)
     // External: all on the main. Then a host that gives only two ports: the pedal on both manual lines.
     {
         printf ("output ports given to process: %u\n", q.ports);
-        check (q.ports == 3, "three output ports (main / Swell, Great (Line), Pedal (Line))", (double) q.ports);
+        check (q.ports == 4, "four output ports (main / Swell, Great (Line), Pedal (Line), Symphonizer (Line))", (double) q.ports);
         const clap_id les = q.idOf ("Leslie (Internal/External/Line)");
         auto rmsOf = [&] (std::vector<float>& v) { double e = 0; for (float x : v) e += (double) x * x; return std::sqrt (e / BS); };
         auto play = [&] (int ch, double& main, double& aux, double& ped)
@@ -502,7 +504,24 @@ int main (int argc, char** argv)
         play (2, m, x, pd);
         check (m > 1e-3 && x > 1e-3 && std::fabs (m / pedAlone - 0.7071) < 0.02 && std::fabs (x / pedAlone - 0.7071) < 0.02,
                "Line with two ports: the pedal on both manual lines at -3 dB", m / pedAlone, x / pedAlone);
-        q.ports = 3;
+        // the Symphonizers: on the fourth port, or, from a host that leaves it out (a project made with three
+        // outputs), with the keyboard that plays them
+        q.ports = 4;
+        {
+            EvList off; off.param (q.idOf ("Swell Flute 8'"), 0.0); off.param (q.idOf ("Symphonizers"), 1.0);
+            off.param (q.idOf ("Synth Volume"), 0.7); off.param (q.idOf ("Synth Manual"), 1.0);
+            q.block (&off); q.rms (20);
+            auto synth = [&] { EvList a, b; a.note (true, 0, 60); b.note (false, 0, 60); q.block (&a); double on = 0, own = 0;
+                               for (int i = 0; i < 60; ++i) { q.block(); on += rmsOf (q.L); own += rmsOf (q.L4); } q.block (&b); q.rms (300); return std::pair { on, own }; };
+            const auto four = synth();
+            check (four.second > 1e-3 && four.first < 1e-6, "Line: the synthesizer plays on the fourth output only", four.first, four.second);
+            q.ports = 3;
+            const auto three = synth();
+            check (std::fabs (three.first / four.second - 1.0) < 0.01, "Line with three ports: the synthesizer with the Swell, at the same level", three.first, four.second);
+            EvList back; back.param (q.idOf ("Swell Flute 8'"), 1.0); back.param (q.idOf ("Synth Volume"), 0.0); back.param (q.idOf ("Symphonizers"), 0.0);
+            q.block (&back); q.rms (20);
+        }
+        q.ports = 4;
     }
     // a host that gives the extra ports without buffers (they are off in its routing)
     {

@@ -233,7 +233,7 @@ struct Stream : IBStream
 
 static const double SR = 48000.0;
 static const int BS = 256;
-static int gBuses = 1;   // output buses the host connects (render: 2 = main + Great (Line), 3 = + Pedal (Line))
+static int gBuses = 1;   // output buses the host connects (render: 2 = main + Great (Line), 3 = + Pedal (Line), 4 = + Symphonizer (Line))
 
 struct Plug
 {
@@ -249,6 +249,7 @@ struct Plug
     std::vector<float> L = std::vector<float> (BS), R = std::vector<float> (BS);
     std::vector<float> L2 = std::vector<float> (BS), R2 = std::vector<float> (BS);   // the second output bus
     std::vector<float> L3 = std::vector<float> (BS), R3 = std::vector<float> (BS);   // the third output bus
+    std::vector<float> L4 = std::vector<float> (BS), R4 = std::vector<float> (BS);   // the fourth output bus
 
     bool open (const char* path)
     {
@@ -297,7 +298,7 @@ struct Plug
 
     void activate()
     {
-        SpeakerArrangement out[3] = { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo };
+        SpeakerArrangement out[4] = { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo };
         proc->setBusArrangements (nullptr, 0, out, gBuses);
         for (int i = 0; i < gBuses; ++i) comp->activateBus (kAudio, kOutput, i, true);
         comp->activateBus (kEvent, kInput, 0, true);
@@ -338,9 +339,11 @@ struct Plug
         float* chans[2] = { L.data(), R.data() };
         float* chans2[2] = { L2.data(), R2.data() };
         float* chans3[2] = { L3.data(), R3.data() };
-        AudioBusBuffers out[3] {}; out[0].numChannels = 2; out[0].channelBuffers32 = chans;
+        float* chans4[2] = { L4.data(), R4.data() };
+        AudioBusBuffers out[4] {}; out[0].numChannels = 2; out[0].channelBuffers32 = chans;
         out[1].numChannels = 2; out[1].channelBuffers32 = chans2;
         out[2].numChannels = 2; out[2].channelBuffers32 = chans3;
+        out[3].numChannels = 2; out[3].channelBuffers32 = chans4;
         ProcessData d {};
         d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = BS;
         d.numOutputs = gBuses; d.outputs = out;
@@ -488,8 +491,8 @@ int main (int argc, char** argv)
                     if (! (sr > 1000.0 && sr < 1.0e6) && mb != 64) continue; // odd rates with one block size
                     say ("sample rate " + std::to_string (sr) + ", max block " + std::to_string (mb));
                     Plug q; if (! q.open (argv[1])) return 2;
-                    SpeakerArrangement arr[3] = { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo };
-                    q.proc->setBusArrangements (nullptr, 0, arr, 3);
+                    SpeakerArrangement arr[4] = { SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo, SpeakerArr::kStereo };
+                    q.proc->setBusArrangements (nullptr, 0, arr, 4);
                     setup (q, sr, mb);
                     Events on; chord (on, true);
                     auto full = fullRegistration (q, 1.0);
@@ -517,12 +520,12 @@ int main (int argc, char** argv)
             {
                 auto a = v.a;
                 const auto r = q.proc->setBusArrangements (nullptr, 0, a.data(), (int32) a.size());
-                SpeakerArrangement got[3] {};
-                for (int b = 0; b < 3; ++b) q.proc->getBusArrangement (kOutput, b, got[b]);
+                SpeakerArrangement got[4] {};
+                for (int b = 0; b < 4; ++b) q.proc->getBusArrangement (kOutput, b, got[b]);
                 printf ("  %s: %s, now %d/%d/%d channels\n", v.name, r == kResultOk ? "accepted" : "refused",
                         SpeakerArr::getChannelCount (got[0]), SpeakerArr::getChannelCount (got[1]), SpeakerArr::getChannelCount (got[2]));
             }
-            for (int b = 0; b < 3; ++b) q.comp->activateBus (kAudio, kOutput, b, true);
+            for (int b = 0; b < 4; ++b) q.comp->activateBus (kAudio, kOutput, b, true);
             q.comp->activateBus (kEvent, kInput, 0, true);
             setup (q, 48000.0, 512);
         }
@@ -628,7 +631,7 @@ int main (int argc, char** argv)
         printf ("hostfuzz cases %d failures %d\n", cases, bad);
         return bad == 0 ? 0 : 2;
     }
-    if (mode == "render" && argc > 3) gBuses = std::max (1, std::min (3, atoi (argv[3])));
+    if (mode == "render" && argc > 3) gBuses = std::max (1, std::min (4, atoi (argv[3])));
     Plug p;
     auto t0 = Clock::now();
     if (! p.open (argv[1])) return 2;
@@ -792,7 +795,7 @@ int main (int argc, char** argv)
     }
     if (mode == "render" && argc > 4)
     {
-        // render <buses 1|2|3> <out.raw> [Title=normalized ...]: a fixed phrase on all three divisions
+        // render <buses 1|2|3|4> <out.raw> [Title=normalized ...]: a fixed phrase on all three divisions
         // (6 s), every bus's two channels interleaved as raw float32 at 48 kHz; State=<file> loads a
         // saved state first. Used to check that a change leaves the sound bit for bit as it was,
         // and for the Line mode demos.
@@ -844,6 +847,7 @@ int main (int argc, char** argv)
                 frame.push_back (p.L[(size_t) i]); frame.push_back (p.R[(size_t) i]);
                 if (gBuses > 1) { frame.push_back (p.L2[(size_t) i]); frame.push_back (p.R2[(size_t) i]); }
                 if (gBuses > 2) { frame.push_back (p.L3[(size_t) i]); frame.push_back (p.R3[(size_t) i]); }
+                if (gBuses > 3) { frame.push_back (p.L4[(size_t) i]); frame.push_back (p.R4[(size_t) i]); }
             }
             fwrite (frame.data(), sizeof (float), frame.size(), f);
         }
@@ -854,12 +858,13 @@ int main (int argc, char** argv)
     }
     if (mode == "hostbuses")
     {
-        // Buses as hosts really hand them over (Ableton Live among them): the Great and pedal
+        // Buses as hosts really hand them over (Ableton Live among them): the extra
         // outputs switched off, then given without buffers, with zero channels, with null channel
         // pointers, or left out; a parameter flush with no audio. Each in normal and Line mode,
         // playing and bypassed. A crash here is a crash in the DAW.
         p.comp->activateBus (kAudio, kOutput, 1, false);
         p.comp->activateBus (kAudio, kOutput, 2, false);
+        p.comp->activateBus (kAudio, kOutput, 3, false);
         ParamID lineId = 0, bypassId = 0;
         for (auto& [id, title] : p.params())
         {
@@ -874,6 +879,7 @@ int main (int argc, char** argv)
         const char* names[] = { "no buffers", "zero channels", "null channel pointers", "main bus only", "flush (no audio)", "switched off, with buffers" };
         float* aux2[2] = { p.L2.data(), p.R2.data() };
         float* aux3[2] = { p.L3.data(), p.R3.data() };
+        float* aux4[2] = { p.L4.data(), p.R4.data() };
         int bad = 0;
         for (int line = 0; line < 2; ++line)
             for (int bypass = 0; bypass < 2; ++bypass)
@@ -882,18 +888,18 @@ int main (int argc, char** argv)
                     Changes c;
                     if (lineId) c.q.emplace_back (lineId, line ? 1.0 : 0.0);
                     if (bypassId) c.q.emplace_back (bypassId, bypass ? 1.0 : 0.0);
-                    AudioBusBuffers out[3] {};
+                    AudioBusBuffers out[4] {};
                     out[0].numChannels = 2; out[0].channelBuffers32 = chans;
-                    for (int b = 1; b < 3; ++b)
+                    for (int b = 1; b < 4; ++b)
                     {
                         out[b].numChannels = v == 1 ? 0 : 2;
-                        out[b].channelBuffers32 = v == 2 ? nulls : v == 5 ? (b == 1 ? aux2 : aux3) : nullptr;
+                        out[b].channelBuffers32 = v == 2 ? nulls : v == 5 ? (b == 1 ? aux2 : b == 2 ? aux3 : aux4) : nullptr;
                     }
-                    if (v == 5) for (auto* x : { &p.L2, &p.R2, &p.L3, &p.R3 }) std::fill (x->begin(), x->end(), 0.25f);
+                    if (v == 5) for (auto* x : { &p.L2, &p.R2, &p.L3, &p.R3, &p.L4, &p.R4 }) std::fill (x->begin(), x->end(), 0.25f);
                     ProcessData d {};
                     d.processMode = kRealtime; d.symbolicSampleSize = kSample32;
                     d.numSamples = v == 4 ? 0 : BS;
-                    d.numOutputs = v == 4 ? 0 : v == 3 ? 1 : 3;
+                    d.numOutputs = v == 4 ? 0 : v == 3 ? 1 : 4;
                     d.outputs = v == 4 ? nullptr : out;
                     Events none;
                     d.inputEvents = &none; d.inputParameterChanges = &c;
@@ -905,7 +911,7 @@ int main (int argc, char** argv)
                     if (v == 5)
                     {
                         // a switched-off output is not played on, and what the host left in it is cleared
-                        float aux = 0; for (auto* x : { &p.L2, &p.R2, &p.L3, &p.R3 }) for (float s : *x) aux = std::max (aux, std::fabs (s));
+                        float aux = 0; for (auto* x : { &p.L2, &p.R2, &p.L3, &p.R3, &p.L4, &p.R4 }) for (float s : *x) aux = std::max (aux, std::fabs (s));
                         if (aux != 0.0f) { printf ("FAIL: switched-off outputs hold %.3f\n", aux); ++bad; }
                         if (! bypass && pk == 0.0f) { printf ("FAIL: main output silent\n"); ++bad; }
                     }

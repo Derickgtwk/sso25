@@ -49,7 +49,7 @@ public:
     // Up to three sounds go through it apart (Line: the Swell, the Great and the pedal keep their own outputs, owner,
     // 2026-12-23; External with something panned: what goes to the left and what goes to the right): one modulation
     // network, the same three delays for all, so apart they add up to what one alone gives.
-    static constexpr int kChannels = 3;
+    static constexpr int kChannels = 4;
 
     void prepare (double sampleRate)
     {
