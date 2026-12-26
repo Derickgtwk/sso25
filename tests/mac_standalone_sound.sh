@@ -13,8 +13,8 @@ shot() { n=$((n + 1)); screencapture -x "$out/$(printf %02d $n)-$1.png"; }
 place() { read -r id X Y W H <<< "$("$windows" $p | sort -k4 -n -r | head -1)"; }
 open_app() { open -n "$app"; sleep 9; p=$(pgrep -n -x SSO-25); place; echo "app $p window $W x $H at $X,$Y"; }
 quit_app() { osascript -e 'tell application "SSO-25" to quit' > /dev/null 2>&1; for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 $p 2>/dev/null || return; sleep 1; done; say "FAIL did not quit"; kill -9 $p; }
-# the green lights of the UPPER meter, left of the preset display, measured from the panel's foot
-lit() { "$input" green $((X + W * 55 / 1000)) $((Y + H - W * 348 / 1000)) $((W * 12 / 100)) $((W * 28 / 1000)) "$out/part.png"; }
+# the green lights of the UPPER meter, at the right end of the Swell row, measured from the panel's foot
+lit() { "$input" green $((X + W * 932 / 1000)) $((Y + H - W * 573 / 1235)) $((W * 24 / 1000)) $((W * 105 / 1235)) "$out/part.png"; }
 plays() {   # plays <yes|no> <when>
     local before now got=no; before=$(lit); "$input" key 0 down
     for _ in 1 2 3 4 5 6 7 8; do now=$(lit); (( now > before + 60 )) && { got=yes; break; }; sleep 0.2; done
@@ -31,7 +31,7 @@ open_app; shot open
 [[ -n $W ]] && r=PASS || r=FAIL; say "$r opens without asking for the microphone"
 plays yes "as soon as the app opens"
 "$input" click $((X + W / 2)) $((Y + H - 8)); plays yes "after a click on the wood"
-bar=$((Y + H - W * 739 / 1280 + 14)); "$input" click $((X + W * 965 / 1000)) $bar; sleep 2; shot settings; "$input" key 53 tap; sleep 1; plays yes "after the Settings"
+bar=$((Y + H - W * 679 / 1235 + 14)); "$input" click $((X + W * 965 / 1000)) $bar; sleep 2; shot settings; "$input" key 53 tap; sleep 1; plays yes "after the Settings"
 w0=$W; "$input" key 27 tap cmd; sleep 2; place; w1=$W; "$input" key 24 tap cmd; sleep 2; place; (( w1 < w0 && W > w1 )) && r=PASS || r=FAIL; say "$r Cmd - and +: $w0, $w1, $W wide"
 for _ in 1 2 3; do "$input" key 27 tap cmd; sleep 1; done; sizes=""; place; first="${W}x$H"   # below 100 %, where the window used to lose size
 for i in 0 1 2 3 4 5 6; do place; sizes="$sizes ${W}x$H"; (( i < 6 )) && { "$input" click $((X + W - 145)) $((Y + 28 + 14)); sleep 2; }; done

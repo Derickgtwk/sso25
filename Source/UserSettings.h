@@ -4,7 +4,7 @@
 
 // Settings of the user, not of a project or a preset (owner, 2026-12-08: "a configuration of the
 // user that stays until he changes it"): the same in every instance and every project on this
-// computer. Today only the amp oversampling.
+// computer: the amp oversampling and the console's arrangement.
 //
 // They live in one small XML file in the system's usual place for an application's settings:
 //   Windows  %APPDATA%\SSO-25\settings.xml
@@ -44,6 +44,7 @@ public:
     {
         load();
         state().oversampling = validOversampling (f);
+        state().oversamplingChosen = true;
         save();
     }
 
@@ -54,8 +55,9 @@ public:
     {
         load();
         f = validOversampling (f);
-        if (f == kDefaultAmpOversampling || getFile().existsAsFile()) return;
+        if (f == kDefaultAmpOversampling || state().oversamplingChosen) return;
         state().oversampling = f;
+        state().oversamplingChosen = true;
         save();
     }
 
@@ -66,6 +68,16 @@ public:
         auto& s = state();
         const auto t = getFile().getLastModificationTime();
         if (t != s.fileTime) read (t);
+    }
+
+    // Where the controls stand on the panel: 0 the Lincolnwood's places, 1 for playing (message thread). A window
+    // that is open keeps its own until it is opened again.
+    static int getPanel() { poll(); return state().panel; }
+    static void setPanel (int p)
+    {
+        poll();
+        state().panel = p == 1 ? 1 : 0;
+        save();
     }
 
     static int validOversampling (int f) noexcept
@@ -79,6 +91,8 @@ private:
     struct State
     {
         std::atomic<int> oversampling { kDefaultAmpOversampling };
+        bool oversamplingChosen = false;   // in the file: an old project's no longer counts
+        int panel = 0;
         yup::Time fileTime;
         bool loaded = false;
     };
@@ -97,7 +111,11 @@ private:
         auto& s = state();
         s.fileTime = t;
         if (auto xml = readXmlFile (getFile(), "SSO25Settings"))
+        {
+            s.oversamplingChosen = xml->hasAttribute ("ampOversampling");
             s.oversampling = validOversampling (xml->getIntAttribute ("ampOversampling", kDefaultAmpOversampling));
+            s.panel = xml->getIntAttribute ("panel", 0) == 1 ? 1 : 0;
+        }
     }
 
     static void save()
@@ -105,7 +123,8 @@ private:
         auto& s = state();
         const auto file = getFile();
         yup::XmlElement xml ("SSO25Settings");
-        xml.setAttribute ("ampOversampling", s.oversampling.load());
+        if (s.oversamplingChosen) xml.setAttribute ("ampOversampling", s.oversampling.load());
+        if (s.panel != 0) xml.setAttribute ("panel", s.panel);
         writeXmlFile (file, xml);
         s.fileTime = file.getLastModificationTime();
     }

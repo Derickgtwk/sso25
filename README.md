@@ -11,7 +11,7 @@ No single Lowrey ever had all of this.
 It was built from the organs' own service manuals and checked against recordings of real ones. VST3, CLAP
 and AU (Mac), plus a standalone app, for Windows, macOS and Linux.
 
-[![The SSO-25 panel: click to play it in your browser](docs/sso-25-panel-0.8.5.png)](https://derickgtwk.github.io/sso25/)
+[![The SSO-25 panel: click to play it in your browser](docs/sso-25-panel.png)](https://derickgtwk.github.io/sso25/)
 
 **[Download the latest version](https://github.com/Derickgtwk/sso25/releases/latest)** ·
 **[Try it in your browser](https://derickgtwk.github.io/sso25/)**
@@ -147,13 +147,11 @@ SSO-25 has three divisions, each answering its own MIDI channel:
 | 2 | Lower keyboard (**Great**) | C2 to C7 (notes 36–96) |
 | 3 | **Pedals** | from C2 (note 36) up |
 
-Notes on other channels are ignored. With **one keyboard**, press **SPLIT** (at the top, beside SYMPH): the
-display shows the KEYBOARD SPLIT page. Click the SPL line to switch the split on, and the AT line
-(or the mouse wheel over it) to choose where the Swell starts, from C3 to C6 (C4 by default).
+Notes on other channels are ignored. With **one keyboard**, press **SPLIT** (at the top, beside SYMPH): its
+menu switches the split on and off, and moves the point where the Swell starts, from C3 to C6 (C4 by default).
 Below C2 plays the pedals, from C2 up to the split the Great, and from the split up the Swell, all
-on any channel. Press SPLIT again to go back: the button stays lit, and the display shows the split point,
-for as long as the split is on. With a finger, tapping that page opens a menu with the same choices, and the
-browser version starts every visit with the split off. The same choice is in the right-click menu >
+on any channel. The button stays lit, and the split point stands beside the preset's name,
+for as long as the split is on. The browser version starts every visit with the split off. The same choice is in the right-click menu >
 **Keyboard layout**. Presets never change the layout or the split point: only you do.
 
 Built-in controllers, on any channel:
@@ -162,7 +160,7 @@ Built-in controllers, on any channel:
 |---|---|
 | CC 11 | Expression (swell shoe) |
 | CC 64 (sustain pedal) | Glide, like the toe switch or the GLIDE button |
-| Program Change | Loads a preset: 0 is the first entry of the BROWSE list, 1 the second, and so on |
+| Program Change | Loads a preset: 0 is the first entry of the preset list, 1 the second, and so on |
 | CC 120 / 123 | All sound off / all notes off |
 | CC 121 | Resets expression to full and releases Glide |
 
@@ -170,7 +168,7 @@ Built-in controllers, on any channel:
 
 Some settings are only reached with a **right-click** (on a Mac, Control-click works too):
 
-- **Right-click the wood or the panel**, outside the tabs (the preset display too): the global menu.
+- **Right-click the wood or the panel**, outside the tabs (the preset's name too): the global menu.
   - *MIDI*: **Keyboard layout** (three channels or one split keyboard), the list of **learned
     controls** (click one to forget it) and **Forget all learned controls**.
   - *Sound*: **Amp oversampling** (Off to 16x: smoother highs when Drive distorts, more CPU; a
@@ -188,11 +186,14 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
 ![The panel's right-click menu](docs/menu-right-click.png)
 
 Other shortcuts: the **left/right arrow keys** step through presets, **Ctrl/Cmd +** and **-**
-change the size (or use SIZE), and **double-click a fader** to put it back. In the Standalone app,
+change the size (or use **SIZE**), and **double-click a fader** to put it back. In the Standalone app,
 the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 
 ### Tabs, rockers and the plate
 
+- **LAYOUT**, at the top, chooses where the controls stand. **Lincolnwood** (the default) places them as on the real
+  organ; **Performance** puts what you use while playing nearest to the keys. The Leslie is always in the lower left
+  corner and the expression pedal in the lower right one. The sound does not change, and the plugin remembers your choice.
 - **Tabs** tip down when on. The words on a tab stand where it does: at the top
   what it does when up, at the bottom when down. The Great's Accomp 8' has no sound of its own: it sets the level of
   the Great's 8' voices, up Soft, down Medium. The Percussion drops in two steps, Short and Long.
@@ -200,7 +201,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   ones are Vibrato (Off / Light / Heavy), AOC (Off / Soft / Full), Swell to Great (Off / Soft /
   Full), Pedal Sustain (Off / Medium / Long), Pedal volume (Soft / Medium / Full) and LESLIE TREM.
 - **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
-  until you close it, and a preset that uses it opens it for itself): the
+  until you close it, and a preset that uses it opens it for itself), below everything else, so nothing moves: the
   synthesizer on the left, the strings and the Choir on the right, under gold titles. Its keys light up when on, and
   carry their names; the strings' tone faders rest, faded, with the Symphonic strings. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
   them off. The synthesizer sounds once its VOLUME fader is up; drag a
@@ -209,9 +210,11 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   ORGAN key leaves only the synthesizer on its manual (and the Wow Wow, on the Swell).
 - **WOW WOW**, the green rockers, is a voice of the Swell with a filter that opens once per phrase. It needs no
   SYMPH; its attack, decay and volume faders stand beside the rockers.
-- **The levers** (EXPRESSION, DRIVE, MASTER, REPEAT SPEED, GOLDEN HARP SPEED beside HARP and CHORUS SPEED under
-  its rocker) and every small fader move with a drag or the mouse wheel.
-- **REPEAT SPEED** with **SYNC** on picks a note value (1/4 to 1/32) and follows the DAW's tempo.
+- **The expression pedal** works as on the organ: drag the shoe up or down for the volume, and on to one side to push
+  a lever, **GLIDE** on the left or **HARP** on the right. You can also click the levers.
+- **The black faders** are the organ's: under SPEED the CHORUS, the HARP and the REPEAT, under OUTPUT the DRIVE and the
+  MASTER. Every fader moves with a drag or the mouse wheel.
+- **REPEAT** speed with **SYNC** on picks a note value (1/4 to 1/32) and follows the DAW's tempo.
   SYNC also puts the synthesizer's REPEAT and tremolo SPEED in time: their faders then pick note values, shown under them.
 
 ### Outputs
@@ -223,7 +226,7 @@ The **LESLIE** rocker (bottom left) decides where the sound goes:
 - **LINE**: the clean signal, with no amplifier, no Drive and no Leslie, and **each division on its
   own output**, with its Ensemble, strings, Choir and synthesizer.
 
-The **STEREO** rockers at the other end are the organ's two amplifiers, Main and Leslie. **Swell** and
+The **STEREO** rockers are the organ's two amplifiers, Main and Leslie. **Swell** and
 **Great** (the Lincolnwood's) send each manual to the Main, the Leslie or Both; **Tibia** and
 **Reeds** (from the Lowrey GAK25H) do the same for the flutes and for the reeds, strings and
 diapasons. On INTERNAL the Leslie amplifier plays the rotor and the Main the stationary speakers; on
@@ -267,7 +270,7 @@ To control every part of the organ from hardware, a suggestion:
 4. **Buttons or pads** learned on the tabs you change while playing (sustain, vibrato, Swell to
    Great, solo voices). A pad note toggles the tab by default; a CC button can be set to Toggle in
    its submenu.
-5. **Program Changes** for whole registrations: save your presets, and the BROWSE list order is
+5. **Program Changes** for whole registrations: save your presets, and the preset list's order is
    the program number.
 
 Learn your controls on channels or CC numbers the organ does not use for itself (avoid CC 11 and
@@ -276,12 +279,12 @@ organ. Learned controls are saved with your DAW project.
 
 ### Presets and DRIVE
 
-- **Presets**: the arrows step through presets, BROWSE opens the list, and SAVE and LOAD store and
+- **Presets**: the arrows step through presets, a click on the name opens the list, and SAVE and LOAD store and
   open your own. SAVE always opens your system's save window, so you choose the folder and name
   yourself; it starts in `Documents/Lowrey Festival/Presets`, the folder the preset list reads (the
   folder name is kept from earlier versions so your saved presets keep working). After saving, the
-  full path of the file is shown under the display.
-- **DRIVE**: at the far left is the organ's own tube amplifier as it is; to the right it distorts
+  full path of the file is shown under the name.
+- **DRIVE**: at the bottom is the organ's own tube amplifier as it is; upwards it distorts
   more and more. Presets save it (factory presets and Init set it, to 0 dB unless the preset needs
   more), so the next preset never keeps the last one's distortion; a preset saved before 0.8.4.9
   leaves it where it is. There is no clean setting on Internal/External (the amp always drives a speaker);

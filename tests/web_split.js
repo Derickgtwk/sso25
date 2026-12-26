@@ -1,7 +1,7 @@
 // The browser version's keyboard split: it must come on only when the player asks for it (owner, 2026-12-25).
 //   node tests/web_split.js <folder of the page>
-// Needs Playwright with its Chromium. An emulated phone taps and pinches over the KEYBOARD SPLIT page of the
-// display, switches the split on and off from the menu a finger gets there, plays keys on both sides of it,
+// Needs Playwright with its Chromium. An emulated phone pinches over the top of the panel, switches the
+// split on and off from the SPLIT button's menu, plays keys on both sides of it,
 // loads a preset saved with the split on, and visits the page again.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium, devices } = require('playwright');
@@ -63,53 +63,53 @@ function readState(stored) {
   };
 
   // Which manual a key of the on-screen keyboard plays: lit points of the UPPER and the LOWER meter
-  const meters = { x: 235, y: 113, width: 65, height: 35 };
+  const meters = { x: 617, y: 55, width: 22, height: 38 };
   const manualOf = async (x) => {
     await touch('touchStart', [[x, 336]]); await wait(450);
     const picture = (await page.screenshot({ clip: meters })).toString('base64');
-    await touch('touchEnd', []); await wait(700);
+    await touch('touchEnd', []); await wait(1500);   // the meter's peak light goes out
     const [upper, lower] = await page.evaluate(async data => {
       const image = new Image(); image.src = 'data:image/png;base64,' + data; await image.decode();
       const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
       const g = canvas.getContext('2d'); g.drawImage(image, 0, 0);
       const lit = (from, to) => {
-        const top = Math.floor(image.height * from), px = g.getImageData(0, top, image.width, Math.floor(image.height * to) - top).data;
+        const left = Math.floor(image.width * from), px = g.getImageData(left, 0, Math.floor(image.width * to) - left, image.height).data;
         let n = 0;
         for (let i = 0; i < px.length; i += 4) if (px[i + 1] > 150 && px[i] < 150) ++n;
         return n;
       };
-      return [lit(0, 0.25), lit(0.75, 1)];
+      return [lit(0, 0.5), lit(0.5, 1)];
     }, picture);
     return upper > 4 * lower && upper > 50 ? 'Swell' : lower > 4 * upper && lower > 50 ? 'Great' : `? (${upper}, ${lower})`;
   };
   const lowKey = 56, highKey = 719;   // C2 and D4
   const expectKeys = async (what, low, high) => {
+    // the first visit's hint lies over the meters for a few seconds
+    await page.waitForFunction(() => !document.body.classList.contains('show-gesture-hint'), null, { timeout: 20000 }); await wait(600);
     const is = [await manualOf(lowKey), await manualOf(highKey)], good = is[0] === low && is[1] === high;
     console.log(`${good ? 'ok  ' : 'FAIL'} ${what}: C2 plays the ${is[0]}, D4 the ${is[1]}`);
     if (!good) { ++failed; await page.screenshot({ path: `web-split-${failed}.png` }); }
   };
 
-  const splitButton = [434, 48], splRow = [367, 125], menuOff = [412, 119], menuOn = [412, 143], loadButton = [283, 135];
+  const splitButton = [351, 36], nameBar = [500, 36], menuOff = [442, 81], menuOn = [442, 105], loadButton = [629, 36];
   await visit();
   await expect('first visit', false);
-  await tap(...splitButton);
-  await touch('touchStart', [splRow]); await wait(40);
-  await touch('touchStart', [splRow, [426, 140]]);
-  for (let i = 1; i < 8; ++i) { await touch('touchMove', [[367 - 4 * i, 125], [426 + 4 * i, 140]]); await wait(20); }
-  for (let i = 7; i >= 0; --i) { await touch('touchMove', [[367 - 4 * i, 125], [426 + 4 * i, 140]]); await wait(20); }
+  const [px, py] = splitButton;
+  await touch('touchStart', [[px, py]]); await wait(40);
+  await touch('touchStart', [[px, py], nameBar]);
+  for (let i = 1; i < 8; ++i) { await touch('touchMove', [[px - 4 * i, py], [nameBar[0] + 4 * i, py]]); await wait(20); }
+  for (let i = 7; i >= 0; --i) { await touch('touchMove', [[px - 4 * i, py], [nameBar[0] + 4 * i, py]]); await wait(20); }
   await touch('touchEnd', []); await wait(600);
-  await expect('a pinch that starts on the display', false);
+  await expect('a pinch that starts on the SPLIT button', false);
 
   await visit();
   await tap(...splitButton);
-  await tap(...splRow);
-  await expect('a tap on the split page (opens its menu)', false);
+  await expect('a tap on SPLIT (opens its menu)', false);
   await tap(...menuOn);
   await expect('On in that menu', true);
   await expectKeys('split on', 'Great', 'Swell');
-  await tap(...splRow);
-  await tap(...menuOff);
   await tap(...splitButton);
+  await tap(...menuOff);
   await expect('Off in that menu', false);
   await expectKeys('split off', 'Swell', 'Swell');
 
@@ -125,7 +125,6 @@ function readState(stored) {
   await expectKeys('after that preset', 'Swell', 'Swell');
 
   await tap(...splitButton);
-  await tap(...splRow);
   await tap(...menuOn);
   await expect('On again', true);
   await visit();
