@@ -5,7 +5,8 @@
 //   lines written to the FIFO $FAKEMIDI_CTL (default /tmp/fakemidi.ctl):
 //     add <client> <port> <name>      plug a controller in (the app is told, as ALSA does)
 //     remove <client> <port>          unplug it
-//     note <client> <port> <key> <velocity>   it plays a note; stderr says which open input got it
+//     note <client> <port> <key> <velocity> [<channel>]   it plays a note (channel 1 unless given); stderr says
+//                                                 which open input got it
 // snd_midi_event_* (byte <-> event) stay those of the real libasound.
 //   gcc -shared -fPIC -o fake_alsa_seq.so tests/fake_alsa_seq.c -lpthread
 #define _GNU_SOURCE
@@ -49,7 +50,7 @@ static void* control (void* unused) {
         if (!f) { sleep (1); continue; }
         char line[256];
         while (fgets (line, sizeof line, f)) {
-            int c, p, a, b; char name[64];
+            int c, p, a, b, h = 0; char name[64];
             pthread_mutex_lock (&mu);
             snd_seq_event_t ev; memset (&ev, 0, sizeof ev);
             if (sscanf (line, "add %d %d %63[^\n]", &c, &p, name) == 3) {
@@ -61,12 +62,12 @@ static void* control (void* unused) {
                 for (int i = 0; i < ndevs; ++i) if (devs[i].client == c && devs[i].port == p) devs[i].present = 0;
                 for (int i = 0; i < nconns; ++i) if (conns[i].client == c && conns[i].port == p) conns[i].client = -1;
                 ev.type = SND_SEQ_EVENT_PORT_EXIT; ev.data.addr.client = c; ev.data.addr.port = p; push (ev);
-            } else if (sscanf (line, "note %d %d %d %d", &c, &p, &a, &b) == 4) {
+            } else if ((h = 1, sscanf (line, "note %d %d %d %d %d", &c, &p, &a, &b, &h) >= 4)) {
                 for (int i = 0; i < nconns; ++i) if (conns[i].client == c && conns[i].port == p) {
                     snd_seq_event_t n; memset (&n, 0, sizeof n);
                     n.type = b > 0 ? SND_SEQ_EVENT_NOTEON : SND_SEQ_EVENT_NOTEOFF;
                     n.source.client = c; n.source.port = p; n.dest.client = 128; n.dest.port = conns[i].localPort;
-                    n.data.note.channel = 0; n.data.note.note = a; n.data.note.velocity = b;
+                    n.data.note.channel = h - 1; n.data.note.note = a; n.data.note.velocity = b;
                     push (n);
                     fprintf (stderr, "fakemidi: note %d from %d:%d delivered to local port %d\n", a, c, p, conns[i].localPort);
                 }

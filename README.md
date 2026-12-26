@@ -147,7 +147,9 @@ SSO-25 has three divisions, each answering its own MIDI channel:
 | 2 | Lower keyboard (**Great**) | C2 to C7 (notes 36–96) |
 | 3 | **Pedals** | from C2 (note 36) up |
 
-Notes on other channels are ignored. With **one keyboard**, press **SPLIT** (at the top, beside SYMPH): its
+Notes on other channels are ignored. If your organ or keyboard sends other channels, choose the one that plays
+each division in the **SPLIT** menu > **MIDI channels** (or in the right-click menu > **Keyboard layout**). Divisions given the same
+channel play together, like a coupler. With **one keyboard**, press **SPLIT** (at the top, beside SYMPH): its
 menu switches the split on and off, and moves the point where the Swell starts, from C3 to C6 (C4 by default).
 Below C2 plays the pedals, from C2 up to the split the Great, and from the split up the Swell, all
 on any channel. The button stays lit, and the split point stands beside the preset's name,
@@ -247,7 +249,7 @@ them, so that they can have effects and a level of their own; while it is off, t
 keyboard. (A CLAP host has no such switch: if it opens the fourth output, they are there.) AU in Logic and GarageBand has only the main
 output. In the Standalone app the **Settings** button (top right) chooses the audio driver and
 device, and its **Organ outputs** card sends Main / Swell, Great, Pedal and Symphonizer each to a pair of outputs
-of your audio interface, to one output in mono, or nowhere (outputs sent to the same place are
+of your audio interface, to one output in mono, or nowhere, and turns that output on in the device (outputs sent to the same place are
 mixed; by default they all go to outputs 1 + 2, the Symphonizer with the keyboard that plays it). **Keyboard** shows an on-screen keyboard.
 
 The Standalone app plays from **every MIDI controller** plugged in, also one plugged in later, until
@@ -255,6 +257,12 @@ you choose: the **MIDI** button on the top bar lists the controllers found (its 
 plays). Click one to play only from it, click others to add them, click a ticked one to leave it out,
 or go back to *Every controller*. The choice is kept on this computer, and a chosen controller plays
 again when it is plugged back in.
+
+The same menu says **what each controller plays**. *By channel*, the default, suits organs and controllers with
+two manuals. *All of it on the Swell*, *the Great* or *the Pedal* ignores its channels: two plain keyboards play a
+manual each without changing their settings, and a keyboard that layers or splits its own sounds over several
+channels plays one manual, whole. If you use a program that joins controllers into a virtual port, play only from
+that port, or each key arrives twice.
 
 ### A complete MIDI setup
 

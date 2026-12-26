@@ -12,9 +12,9 @@ sso25_patch ("${sso25_standalone}" "SSO25_MIDI_INPUTS"
     "#include \"yup_StandaloneContent.h\"\n"
     "#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_xml_file.h\"\n\nnamespace yup\n{\n#include \"${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_midi.inl\" // SSO25_MIDI_INPUTS\n} // namespace yup\n\n#include \"yup_StandaloneContent.h\"\n"
     "        deviceManager.addMidiInputDeviceCallback ({}, &player.getMidiMessageCollector());\n"
-    "        deviceManager.addMidiInputDeviceCallback ({}, &player.getMidiMessageCollector());\n        StandaloneMidiInputs::get().attach (deviceManager, stateStore.getFile() == File() ? File() : stateStore.getFile().getSiblingFile (\"midi-inputs.xml\"));\n"
+    "        StandaloneMidiInputs::get().attach (deviceManager, player.getMidiMessageCollector(), *processor, stateStore.getFile() == File() ? File() : stateStore.getFile().getSiblingFile (\"midi-inputs.xml\"));\n"
     "        deviceManager.removeMidiInputDeviceCallback ({}, &player.getMidiMessageCollector());\n"
-    "        StandaloneMidiInputs::get().detach();\n        deviceManager.removeMidiInputDeviceCallback ({}, &player.getMidiMessageCollector());\n")
+    "        StandaloneMidiInputs::get().detach();\n")
 
 # The top bar: the MIDI button (with its light) left of Keyboard and Settings.
 sso25_patch ("${sso25_standalone_content}" "SSO25_MIDI_INPUTS"
@@ -25,7 +25,12 @@ sso25_patch ("${sso25_standalone_content}" "SSO25_MIDI_INPUTS"
     "            keyboardButton.setBounds (toolbar.removeFromRight (90.0f));\n"
     "            keyboardButton.setBounds (toolbar.removeFromRight (90.0f));\n            toolbar.removeFromRight (12.0f);\n            sso25MidiBar.setBounds (toolbar.removeFromRight (jmax (0.0f, jmin (StandaloneMidiBar::preferredWidth, toolbar.getWidth()))));\n"
     "    TextButton settingsButton;\n"
-    "    TextButton settingsButton;\n    StandaloneMidiBar sso25MidiBar;\n")
+    "    TextButton settingsButton;\n    StandaloneMidiBar sso25MidiBar;\n"
+    # the on-screen keyboard on the Swell's channel, whichever it is
+    "        keyboardState.addListener (&midiCollector);\n"
+    "        keyboardState.addListener (&StandaloneMidiInputs::get());\n"
+    "        keyboardState.removeListener (&midiCollector);\n"
+    "        keyboardState.removeListener (&StandaloneMidiInputs::get());\n")
 
 # Settings: the list of MIDI inputs shows the same choice and changes it. Before, YUP also set every
 # input again from that list whenever an audio setting changed, from a list made when the window
@@ -46,7 +51,7 @@ sso25_patch ("${sso25_device_panel_dir}/yup_AudioDeviceManagerPanel.cpp" "SSO25_
     "        stagedMidiInputIds = ids;\n        triggerAsyncUpdate();\n"
     "        stagedMidiInputIds = ids;\n        if (sso25MidiInputsChosen != nullptr)\n        {\n            sso25MidiInputsChosen (ids);\n            return;\n        }\n        triggerAsyncUpdate();\n"
     "    populateFromManager();\n}\n\nvoid AudioDeviceManagerPanel::populateFromManager()"
-    "    populateFromManager();\n    manager.addChangeListener (this);\n}\n\nAudioDeviceManagerPanel::~AudioDeviceManagerPanel()\n{\n    manager.removeChangeListener (this);\n}\n\n// The MIDI inputs turned on or off elsewhere (SSO-25's MIDI button, a controller plugged in): the list follows.\nvoid AudioDeviceManagerPanel::changeListenerCallback (ChangeBroadcaster*)\n{\n    const auto devices = MidiInput::getAvailableDevices();\n    StringArray enabled;\n    for (const auto& device : devices)\n        if (manager.isMidiInputDeviceEnabled (device.identifier))\n            enabled.add (device.identifier);\n\n    const bool sameRows = devices.size() == midiSection.getNumInputDevices();\n    if (sameRows && enabled == stagedMidiInputIds)\n        return;\n\n    stagedMidiInputIds = enabled;\n    midiSection.populateInputs (devices, enabled);\n    if (! sameRows)\n        listsChanged();\n}\n\nvoid AudioDeviceManagerPanel::populateFromManager()"
+    "    populateFromManager();\n    manager.addChangeListener (this);\n}\n\nAudioDeviceManagerPanel::~AudioDeviceManagerPanel()\n{\n    manager.removeChangeListener (this);\n}\n\n// The MIDI inputs turned on or off elsewhere (SSO-25's MIDI button, a controller plugged in): the list follows.\nvoid AudioDeviceManagerPanel::changeListenerCallback (ChangeBroadcaster*)\n{\n    // and the device outputs turned on by the ORGAN OUTPUTS card beside it\n    const auto applied = manager.getAudioDeviceSetup();\n    if (applied.outputDeviceName == stagedSetup.outputDeviceName && applied.outputChannels != stagedSetup.outputChannels && ! isUpdatePending())\n    {\n        stagedSetup = applied;\n        repopulateDeviceDependent();\n    }\n\n    const auto devices = MidiInput::getAvailableDevices();\n    StringArray enabled;\n    for (const auto& device : devices)\n        if (manager.isMidiInputDeviceEnabled (device.identifier))\n            enabled.add (device.identifier);\n\n    const bool sameRows = devices.size() == midiSection.getNumInputDevices();\n    if (sameRows && enabled == stagedMidiInputIds)\n        return;\n\n    stagedMidiInputIds = enabled;\n    midiSection.populateInputs (devices, enabled);\n    if (! sameRows)\n        listsChanged();\n}\n\nvoid AudioDeviceManagerPanel::populateFromManager()"
     "    for (const auto& dev : midiInputDevices)\n        manager.setMidiInputDeviceEnabled"
     "    if (sso25MidiInputsChosen == nullptr)\n    for (const auto& dev : midiInputDevices)\n        manager.setMidiInputDeviceEnabled"
     "    return MidiDeviceListConnection::make ([this]\n    {\n        populateFromManager();"

@@ -506,6 +506,8 @@ private:
     void paintBrassPlate (yup::Graphics&);   // the display row under a point of the display (0 = title bar)
 
     void showSplitMenu();
+    void addChannelsMenu (Menu& m);
+    yup::String channelsText() const;
     void moveSplit (int semitones);
     yup::StringArray lastLcd;
     yup::String lastLcdMessage;   // the message the text above was made with

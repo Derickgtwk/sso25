@@ -495,6 +495,22 @@ int main (int argc, char** argv)
         play (1, m, x, pd); check (x > 1e-3 && m < 1e-6 && pd < 1e-6, "Line: the Great plays on the second output only", m, x, pd);
         play (2, m, x, pd); check (pd > 1e-3 && m < 1e-6 && x < 1e-6, "Line: the pedal plays on the third output only", m, x, pd);
         const double pedAlone = pd;
+        // the MIDI channel of each division: an organ whose pedals send channel 4 and its upper manual channel 6
+        {
+            const clap_id swell = q.idOf ("Swell MIDI Channel"), great = q.idOf ("Great MIDI Channel"), pedal = q.idOf ("Pedal MIDI Channel");
+            EvList c; c.param (swell, 5.0); c.param (pedal, 3.0); q.block (&c); q.rms (20);
+            play (0, m, x, pd); check (m < 1e-6 && x < 1e-6 && pd < 1e-6, "Swell on channel 6, pedal on 4: channel 1 is silent", m, x, pd);
+            play (5, m, x, pd); check (m > 1e-3 && x < 1e-6 && pd < 1e-6, "channel 6 plays the Swell only", m, x, pd);
+            play (1, m, x, pd); check (x > 1e-3 && m < 1e-6 && pd < 1e-6, "channel 2 still plays the Great only", m, x, pd);
+            play (2, m, x, pd); check (m < 1e-6 && x < 1e-6 && pd < 1e-6, "channel 3 is silent", m, x, pd);
+            play (3, m, x, pd); check (pd > 1e-3 && m < 1e-6 && x < 1e-6, "channel 4 plays the pedal only", m, x, pd);
+            EvList same; same.param (great, 5.0); q.block (&same); q.rms (20);
+            play (5, m, x, pd); check (m > 1e-3 && x > 1e-3 && pd < 1e-6, "Swell and Great on one channel play together", m, x, pd);
+            // a key held while its division changes channel: its note off comes on the old one
+            EvList held; held.note (true, 5, 60); q.block (&held); q.rms (20);
+            EvList back; back.param (swell, 0.0); back.param (great, 1.0); back.param (pedal, 2.0); q.block (&back); q.rms (300);
+            q.block(); check (rmsOf (q.L) < 1e-5 && rmsOf (q.L2) < 1e-5, "no note is left sounding by a change of channel", rmsOf (q.L), rmsOf (q.L2));
+        }
         EvList e; e.param (les, 1.0); q.block (&e); q.rms (20);
         play (1, m, x, pd); check (m > 1e-3 && x == 0.0 && pd == 0.0, "External: the Great on the main output, the others silent", m, x, pd);
         play (2, m, x, pd); check (m > 1e-3 && x == 0.0 && pd == 0.0, "External: the pedal on the main output, the others silent", m, x, pd);

@@ -5,9 +5,12 @@
 #   2. the arrows step through the presets, Ctrl and + or - change the size of the window
 #   3. opened once with no sound device and a MIDI controller plugged in, it still plays the next time, with one
 #   4. the sound server restarted under it: it plays again by itself
-#   5. "no sound" chosen in Settings (audioDeviceOff in standalone.xml) is kept
+#   5. what each MIDI controller plays (the PLAYS lines of midi-inputs.xml, set on the MIDI button): a keyboard
+#      that sends its zones on two channels plays the Swell alone, a key it sends twice is one key, two keyboards on
+#      one channel play a manual each, and an organ goes by its channels
+#   6. "no sound" chosen in Settings (audioDeviceOff in standalone.xml) is kept
 #   tests/standalone_keys_sound.sh <path of the SSO-25 app> <fake_alsa_seq.so> <sendclose tool>
-# The sound device is a JACK server without a sound card. Playing is seen on the panel's UPPER level meter.
+# The sound device is a JACK server without a sound card. Playing is seen on the panel's level meters.
 # Needs DISPLAY (xvfb-run -s "-screen 0 1600x1100x24 -noreset"), xdotool, imagemagick and jackd2.
 set -u
 app="$1"; fake="$2"; sendclose="$3"
@@ -27,9 +30,10 @@ sound_on() {
 }
 sound_off() { [[ -n "$jack" ]] && kill "$jack" 2>/dev/null && wait "$jack" 2>/dev/null; jack=""; }
 
+plugged="20 0 Keyboard A"
 open_app() {   # with a MIDI controller plugged in
     rm -f "$home/ctl"; mkfifo "$home/ctl"
-    FAKEMIDI_CTL="$home/ctl" FAKEMIDI_INIT="20 0 Keyboard A" LD_PRELOAD="$fake" "$app" > "$home/log.txt" 2>&1 &
+    FAKEMIDI_CTL="$home/ctl" FAKEMIDI_INIT="$plugged" LD_PRELOAD="$fake" "$app" > "$home/log.txt" 2>&1 &
     pid=$!
     win=""
     for _ in $(seq 100); do
@@ -53,8 +57,9 @@ size() { eval "$(xdotool getwindowgeometry --shell "$win")"; }
 click() { xdotool mousemove $((X + WIDTH * $1 / 1000)) $((Y + $2)) click 1; sleep 0.8; }
 
 panel=0   # the height of the panel and the top bar, without the on-screen keyboard
-lit() {   # how much of the UPPER meter is lit (bright green pixels)
-    import -window root -crop $((WIDTH * 24 / 1000))x$((panel * 16 / 100))+$((X + WIDTH * 932 / 1000))+$((Y + panel * 15 / 100)) +repage "$home/m.png"
+lit() {   # lit [low]: how much of the UPPER (or LOWER) meter is lit (bright green pixels)
+    local at=932; [[ "${1:-}" == low ]] && at=961
+    import -window root -crop $((WIDTH * 24 / 1000))x$((panel * 16 / 100))+$((X + WIDTH * at / 1000))+$((Y + panel * 15 / 100)) +repage "$home/m.png"
     convert "$home/m.png" -channel G -separate +channel -threshold 45% -format '%[fx:int(mean*w*h+0.5)]' info:
 }
 plays() {   # plays <yes|no> <when>: A held lights the meter, and it goes dark after
@@ -65,6 +70,20 @@ plays() {   # plays <yes|no> <when>: A held lights the meter, and it goes dark a
     if [[ "$got" == "$1" ]]; then ok "A plays: $got ($2)"; else bad "A plays: $got, expected $1 ($2)"; fi
     for _ in $(seq 40); do n=$(lit); (( n <= 60 )) && return; sleep 0.1; done
     bad "still sounding after the key was let go ($2)"
+}
+note() {   # note <client> <key> <velocity> <channel>, from a fake controller
+    timeout 5 bash -c 'echo "$1" > "$2"' _ "note $1 0 $2 $3 $4" "$home/ctl" || bad "the app is not reading MIDI"
+    sleep 0.15
+}
+meters() {   # meters <upper yes|no> <lower yes|no> <when>
+    local u l
+    for _ in $(seq 20); do
+        u=no; l=no; (( $(lit) > 60 )) && u=yes; (( $(lit low) > 60 )) && l=yes
+        [[ "$u$l" == "$1$2" ]] && { sleep 0.3; u=no; l=no; (( $(lit) > 60 )) && u=yes; (( $(lit low) > 60 )) && l=yes; }
+        [[ "$u$l" == "$1$2" ]] && { ok "upper $u, lower $l ($3)"; return; }
+        sleep 0.1
+    done
+    bad "upper $u, lower $l, expected $1 and $2 ($3)"
 }
 changes() {   # changes <key> <what>: the key changes the picture of the preset's name
     import -window root -crop $((WIDTH * 30 / 100))x$((panel * 4 / 100))+$((X + WIDTH * 51 / 100))+$((Y + panel * 55 / 1000)) +repage "$home/before.png"
@@ -98,6 +117,29 @@ sound_off; sleep 5; sound_on; sleep 5
 plays yes "after the sound server was stopped for a while and started again"
 close_app
 sound_off
+
+# what each controller plays, on the panel as it is at the first start
+rm -rf "$conf"; mkdir -p "$conf"
+printf '%s\n' '<SSO25_MIDI_INPUTS mode="all"><PLAYS name="Zones" identifier="20-0" part="Swell"/><PLAYS name="Low" identifier="99-0" part="Great"/></SSO25_MIDI_INPUTS>' > "$conf/midi-inputs.xml"
+sound_on
+plugged="20 0 Zones;24 0 Low;28 0 Organ"
+open_app; panel=$HEIGHT
+note 20 60 100 1; meters yes no "a keyboard for the Swell, its zone on channel 1"
+note 20 60 100 2; note 20 60 0 1; meters yes no "the same key on channel 2 too, let go on channel 1 only"
+note 20 60 0 2;   meters no no "let go on both"
+note 20 48 100 2; meters yes no "its zone on channel 2"
+note 20 48 0 2;   meters no no "let go"
+note 24 60 100 1; meters no yes "a keyboard for the Great, found by its name, on channel 1"
+note 24 60 0 1;   meters no no "let go"
+note 28 60 100 1; meters yes no "an organ, by channel: channel 1"
+note 28 60 0 1;   meters no no "let go"
+note 28 60 100 2; meters no yes "an organ, by channel: channel 2"
+note 28 60 0 2;   meters no no "let go"
+close_app
+(( $(grep -oE '<PLAYS name="(Zones|Low)"[^>]*part="(Swell|Great)"' "$conf/midi-inputs.xml" | wc -l) == 2 )) && ok "what they play is kept" || { bad "what they play was lost"; cat "$conf/midi-inputs.xml"; }
+sound_off
+rm -f "$conf/midi-inputs.xml"
+plugged="20 0 Keyboard A"
 
 # no sound, chosen in Settings
 mkdir -p "$conf"
