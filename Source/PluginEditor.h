@@ -303,6 +303,18 @@ private:
         bool hitTest (float, float) override { return false; }
     };
 
+    // The Choir's six vowels: a click on one holds it, a second click lets them take turns again.
+    struct VowelBoard : public Control
+    {
+        std::function<void (yup::Graphics&)> fn;
+        std::function<void (int)> onPress;   // the vowel under the click, 0 .. 5
+        std::function<bool()> stale;
+        yup::Rectangle<float> cell (int i) const;
+        void paint (yup::Graphics& g) override { if (fn) fn (g); }
+        bool isStale() const override { return stale && stale(); }
+        void mouseDown (const yup::MouseEvent& e) override;
+    };
+
     // The whole console at its base size; the editor scales it.
     struct Surface : public yup::Component
     {
@@ -458,8 +470,8 @@ private:
     // the D575 Choir (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the vowel of the moment
     Piston choirLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Fader choirVolumeFader;
-    Painter choirVowels;
-    int choirVowelShown = -1;
+    VowelBoard choirVowels;
+    int choirVowelShown = -1, choirHeldShown = -1;
     // the Symphonizer synthesizer (owner, 2026-12-22): its faders and its lit keys
     Fader synthFaders[lowrey::kNumSynthFaders];
     Fader synthMixFaders[lowrey::kNumSynthMixFaders];   // the mixer of its filter and the brass networks (2026-12-24)

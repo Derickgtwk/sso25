@@ -19,8 +19,10 @@
 //     voltage-controlled 2-pole filters in cascade (dual OTAs IC1, IC2, IC3 with 750 pF, .0047 and
 //     .0015 capacitors), coupled through .0033 / .012 / .1 into 33K-39K + 2K (one-pole high-passes at
 //     1.38 kHz, 380 Hz and 39 Hz: the first tilts the sawtooth flat, as a formant source should be).
-//   - "A new vowel (1 of 6) is triggered with each new keydown": PIC IC29 raises one Sound line at a time,
-//     in order 1 AE, 2 AA, 3 OH, 4 UU, 5 EE, 6 AH. Each line feeds a resistor into each filter's control
+//   - When the vowel changes (Description p.7): on the Upper and the Lower Choir "with each initial keydown", the
+//     first key down on a keyboard with none held, so a chord or a legato line keeps its vowel (reported by
+//     a player with a recording: issue #160); on the Solo Voice "with each new keydown", also while the Upper Choir
+//     is on with it. PIC IC29 raises one Sound line at a time, in order 1 AE, 2 AA, 3 OH, 4 UU, 5 EE, 6 AH. Each line feeds a resistor into each filter's control
 //     bus (pulled up to +14 V through 120K / 150K / 180K) and into the amplitude bus (390K).
 //
 // The filters' frequencies. The tuning procedure (Description p.28) trims each filter at its resting
@@ -88,7 +90,7 @@ public:
         for (auto& g : gain) g = 0.0;
         chain.reset(); lowerChain.reset();
         soloEnv = 0.0; soloKey = -1;
-        vowel = kNumVowels - 1;   // the first key down sounds Sound 1 (AE)
+        vowel = held > 0 ? held - 1 : kNumVowels - 1;   // the first key down sounds Sound 1 (AE)
         for (int i = 0; i < 3; ++i) freq[i] = target (vowel, i);
         level = levelOf (vowel);
         for (int i = 0; i < 3; ++i) design (i);
@@ -97,9 +99,20 @@ public:
         live = false;
     }
 
-    // mask: bits of Preset; sustain 0..1 (as the strings' release, 50 ms .. 2 s); volume 0..1
-    void set (unsigned m, float sustain, float volume) noexcept
+    // mask: bits of Preset; sustain 0..1 (as the strings' release, 50 ms .. 2 s); volume 0..1; hold: 0 the vowels take
+    // turns as on the organ, 1 .. 6 that vowel stays (an organist's request, 2026-12-26: the turns tire in regular use)
+    void set (unsigned m, float sustain, float volume, int hold) noexcept
     {
+        held = std::clamp (hold, 0, kNumVowels);
+        if (held > 0)
+        {
+            vowel = held - 1;
+            if (! live)   // silent: the next note starts on it, without the glide
+            {
+                for (int i = 0; i < 3; ++i) { freq[i] = target (vowel, i); design (i); }
+                level = levelOf (vowel);
+            }
+        }
         mask = m & 7u;
         cRel = 1.0 - std::exp (-1.0 / (sr * 0.05 * std::pow (40.0, (double) std::clamp (sustain, 0.0f, 1.0f))));
         vol = std::clamp ((double) volume, 0.0, 1.0);
@@ -133,19 +146,23 @@ public:
             if (t == 0.0 && gain[p] < 1.0e-6) gain[p] = 0.0;
             anyOn = anyOn || gain[p] != 0.0;
         }
-        // a new key down on a manual whose choir is on: the next vowel
-        bool advance = false;
+        // the next vowel: on each new upper key with the Solo Voice, else on a keyboard's initial keydown
+        bool newUpper = false, newLower = false;
+        uint8_t before = 0;   // the keyboards that already had a key down
         int highest = -1;
         for (int k = 0; k < kNumKeys; ++k)
         {
             const uint8_t now = (uint8_t) ((upperHeld[k] ? 2 : 0) | (lowerHeld[k] ? 1 : 0));
             const uint8_t was = wasHeld[k];
-            if (((now & ~was) & 2) != 0 && (mask & ((1u << Upper) | (1u << Solo))) != 0) advance = true;
-            if (((now & ~was) & 1) != 0 && (mask & (1u << Lower)) != 0) advance = true;
+            newUpper = newUpper || ((now & ~was) & 2) != 0;
+            newLower = newLower || ((now & ~was) & 1) != 0;
+            before |= (uint8_t) (now & was);
             wasHeld[k] = now;
             if (upperHeld[k]) highest = k;
         }
-        if (advance) vowel = (vowel + 1) % kNumVowels;
+        const auto on = [this] (int p) { return (mask & (1u << p)) != 0; };
+        if (held == 0 && ((newUpper && (on (Solo) || (on (Upper) && (before & 2) == 0))) || (newLower && on (Lower) && (before & 1) == 0)))
+            vowel = (vowel + 1) % kNumVowels;
 
         if (lowerApart == nullptr && wasApart) { chain.add (lowerChain); lowerChain.reset(); }
         wasApart = lowerApart != nullptr;
@@ -259,7 +276,7 @@ private:
     int coefTick = 0;
     unsigned mask = 0;
     bool live = false, wasApart = false;
-    int vowel = 0, soloKey = -1;
+    int vowel = 0, held = 0, soloKey = -1;
     double env[2][kNumKeys] {}, gain[3] {}, soloEnv = 0.0;
     uint8_t wasHeld[kNumKeys] {};
     int tone[5][kNumKeys] {};

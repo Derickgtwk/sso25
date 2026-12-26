@@ -43,11 +43,13 @@ else
     done
     # the picture kept is the settled one: a Metal seen for the first time still compiles shaders, and the wood and
     # metal textures arrive after the first frame. Three alike in a row, 2 s apart (the display's cursor may blink).
+    # The textures take over 7 s on a busy machine: the pictures compared with each other wait for them longer.
+    case "$label" in default-again|old-metal|oldest-metal) least=14 ;; *) least=0 ;; esac
     if (( spread >= 5 )); then
         alike=0; waited=0
         cp "$out/$label.png" "$out/$label-early.png"
         sips -s format bmp "$out/$label.png" --out "$out/$label-last.bmp" > /dev/null 2>&1
-        while (( alike < 2 && waited < 30 )); do
+        while (( (alike < 2 || waited < least) && waited < 30 )); do
             sleep 2; waited=$((waited + 2))
             screencapture -x -o -l "$id" "$out/$label.png" 2>> "$log"
             sips -s format bmp "$out/$label.png" --out "$out/$label-now.bmp" > /dev/null 2>&1

@@ -16,8 +16,9 @@ quit_app() { osascript -e 'tell application "SSO-25" to quit' > /dev/null 2>&1; 
 # the green lights of the UPPER meter, at the right end of the Swell row, measured from the panel's foot
 lit() { "$input" green $((X + W * 932 / 1000)) $((Y + H - W * 573 / 1235)) $((W * 24 / 1000)) $((W * 105 / 1235)) "$out/part.png"; }
 plays() {   # plays <yes|no> <when>
-    local before now got=no; before=$(lit); "$input" key 0 down
-    for _ in 1 2 3 4 5 6 7 8; do now=$(lit); (( now > before + 60 )) && { got=yes; break; }; sleep 0.2; done
+    local before now got=no need=$((W * 4 / 100)); before=$(lit);   # a smaller window has fewer lights to count
+    "$input" key 0 down
+    for _ in 1 2 3 4 5 6 7 8; do now=$(lit); (( now > before + need )) && { got=yes; break; }; sleep 0.2; done
     shot "$got"; "$input" key 0 up; local after
     for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; after=$(lit); (( after <= before + 20 )) && break; done   # the last light of the meter falls slowly
     [[ $got == "$1" ]] && r=PASS || r=FAIL; (( after > before + 20 )) && r="FAIL (still sounding)"
@@ -37,10 +38,10 @@ for _ in 1 2 3; do "$input" key 27 tap cmd; sleep 1; done; sizes=""; place; firs
 for i in 0 1 2 3 4 5 6; do place; sizes="$sizes ${W}x$H"; (( i < 6 )) && { "$input" click $((X + W - 145)) $((Y + 28 + 14)); sleep 2; }; done
 [[ "${W}x$H" == "$first" && $(tr ' ' '\n' <<< "$sizes" | grep . | sort -u | wc -l) -eq 2 ]] && r=PASS || r=FAIL; say "$r keeps its size with the on-screen keyboard opened and closed:$sizes"
 for _ in 1 2 3; do "$input" key 24 tap cmd; sleep 1; done; place
-# the menu opens under the tab, as large in a small window as in a large one: the light pixels where its words are
-under() { "$input" bright $((X + W * 81 / 1235 + 10)) $((Y + H - W * 465 / 1235 + 2)) 235 40 "$out/part.png"; }
-k0=$(under); "$input" click $((X + W * 103 / 1235)) $((Y + H - W * 526 / 1235)) ctrl; sleep 2; k1=$(under); shot ctrl-click; "$input" click $((X + W / 2)) $((Y + 8)); sleep 1; k2=$(under)
-o=$((k1 - k0)); c=$((k2 - k0)); (( ${o#-} > 80 && ${c#-} < 20 )) && r=PASS || r=FAIL; say "$r Ctrl and click opens the menu, a click on the title closes it: light pixels under the tab $k0, $k1, then $k2"
+# the menu opens under the tab, as large in a small window as in a large one: how much of the picture there changes
+under() { screencapture -x -R$((X + W * 81 / 1235 + 10)),$((Y + H - W * 465 / 1235 + 2)),235,40 "$out/under-$1.png"; }
+under before; "$input" click $((X + W * 103 / 1235)) $((Y + H - W * 526 / 1235)) ctrl; sleep 2; under open; shot ctrl-click; "$input" click $((X + W / 2)) $((Y + 8)); sleep 1; under closed
+o=$("$input" differ "$out/under-before.png" "$out/under-open.png"); c=$("$input" differ "$out/under-before.png" "$out/under-closed.png"); (( o >= 40 && c >= 0 && c < 10 )) && r=PASS || r=FAIL; say "$r Ctrl and click opens the menu, a click on the title closes it: $o, then $c of 1000 pixels under the tab changed"
 
 # the system's output changes: the app follows it (nothing was chosen in Settings)
 "$input" default "BlackHole 16ch"; sleep 4; d=$("$input" devices); grep -q "BlackHole 16ch \* running" <<< "$d" && r=PASS || r=FAIL; say "$r follows the system to another output: $(tr '\n' ';' <<< "$d")"

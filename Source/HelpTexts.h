@@ -218,11 +218,12 @@ inline constexpr HelpText kHelpTexts[] = {
 
     // ---------------------------------------------------------------- choir
     { kParamChoirIds[0], "Upper Choir",
-      "The Swell's keys sing. Each new key brings the next vowel, and the lit name shows which. The strings' SUSTAIN fader sets how long they ring. "
+      "The Swell's keys sing. The next vowel comes when you play again after letting go of all the keys, so a chord or a legato line keeps its own. The lit name shows which. The strings' SUSTAIN fader sets how long they ring. "
       "From the Lowrey D575." },
-    { kParamChoirIds[1], "Lower Choir", "The Great's keys sing, with a new vowel on each new key. From the Lowrey D575." },
-    { kParamChoirIds[2], "Solo Voice",  "One singer, on the highest key you hold on the Swell. From the Lowrey D575." },
+    { kParamChoirIds[1], "Lower Choir", "The Great's keys sing, with a new vowel each time you play again after letting go of all of them. From the Lowrey D575." },
+    { kParamChoirIds[2], "Solo Voice",  "One singer, on the highest key you hold on the Swell, with a new vowel on each new key. From the Lowrey D575." },
     { kParamChoirVolume, "Choir Volume", "How loud the choir and the solo voice are." },
+    { kParamChoirVowel, "Choir Vowel", "Click a vowel to hold it, click it again to let the vowels take turns, as on the Lowrey D575. The lit one is what sings now." },
 
     // ---------------------------------------------------------------- Wow Wow
     { "wow_on", "Wow Wow: Mute / On / Full",
