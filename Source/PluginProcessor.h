@@ -99,7 +99,7 @@ public:
     int getKeying() const noexcept { return keying.load(); }
     int getChoirVowel() const noexcept { return choirVowelNow.load (std::memory_order_relaxed); }
     void setKeying (int v) noexcept { keying = yup::jlimit (0, 1, v); }
-    struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; };
+    struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; bool listed = true; };   // listed: in the menu and under the arrows
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11 + 7 + 13 + 12 + 1;   // + Lucy in the Sky (0.8.0), + Harry Stoneham, + Rock Classics, New Voices, Modern Synth Layers (0.8.4.9), + Moon In June (0.8.4.9)
 
     // The .fxp file for a name typed in the save window: ".fxp" is added, never put in place of what
@@ -116,6 +116,7 @@ public:
     static const Registration& initRegistration();
     bool loadPreset (int listIndex);
     bool stepPreset (int delta, yup::String& error); // skips user presets that cannot be read
+    int getMenuSize() const noexcept { return (int) menuOrder.size(); }
     int getMenuPosition() const;                     // the current preset's place in BROWSE order (menuOrder), or -1
     bool savePresetFile (const yup::File& file, yup::String& error);
     bool loadPresetFile (const yup::File& file, yup::String& error);
@@ -289,7 +290,7 @@ private:
     int leslieMode() const noexcept { return yup::jlimit (0, 2, (int) std::lround (val (ap.leslieExt))); }
     int leslieSpeed() const noexcept { return yup::jlimit (0, 2, (int) std::lround (val (ap.leslieTrem))); }   // kLeslieSlow/Fast/Stop
 
-    struct Factory { yup::String name, folder; Registration values; };
+    struct Factory { yup::String name, folder; Registration values; bool listed = true; };
     struct Current { yup::String name { "Init" }; int factory = -1; yup::File file; Registration values; };
     std::array<Factory, kNumFactoryPresets> factory;
     std::vector<PresetEntry> presetList;

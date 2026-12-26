@@ -2621,7 +2621,7 @@ void LowreyAudioProcessorEditor::showPresetMenu()
     for (int i = 0; i < (int) list.size(); ++i)
     {
         const auto& e = list[(size_t) i];
-        if (e.factory < 0) continue;
+        if (e.factory < 0 || ! e.listed) continue;
         if (e.folder.isEmpty()) { m.item (e.name, true, i == cur, load (i)); continue; }
         // one submenu per folder, also when a later preset of a folder comes after other folders
         // (Moon In June, last of all, is in Rock Classics): it made a second "Rock Classics" before
@@ -3468,7 +3468,7 @@ yup::StringArray LowreyAudioProcessorEditor::lcdText() const
         head = proc.getPresetName() + (proc.isPresetModified() ? " *" : "");
         const int i = proc.getPresetIndex(), pos = proc.getMenuPosition();   // numbered in the order BROWSE shows
         const auto& list = proc.getPresetList();
-        if (i >= 0 && pos >= 0) where = (list[(size_t) i].factory >= 0 ? "FACTORY " : "USER ") + yup::String (pos + 1) + "/" + yup::String ((int) list.size());
+        if (i >= 0 && pos >= 0) where = (list[(size_t) i].factory >= 0 ? "FACTORY " : "USER ") + yup::String (pos + 1) + "/" + yup::String (proc.getMenuSize());
         else if (proc.getPresetFile() != yup::File()) where = "FILE";
         if (proc.getPlain (kParamMidiLayout) >= 0.5f)
             where = "SPLIT " + LowreyAudioProcessor::midiNoteName (proc.splitNote()) + (where.isEmpty() ? "" : "  " + where);

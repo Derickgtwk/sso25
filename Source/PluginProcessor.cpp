@@ -1270,7 +1270,7 @@ void LowreyAudioProcessor::fillPresetList()
 {
     presetList.clear();
     for (int i = 0; i < kNumFactoryPresets; ++i)
-        presetList.push_back ({ factory[(size_t) i].name, i, {}, factory[(size_t) i].folder });
+        presetList.push_back ({ factory[(size_t) i].name, i, {}, factory[(size_t) i].folder, factory[(size_t) i].listed });
 
     const auto folder = getUserPresetFolder();
     if (! folder.isDirectory()) return;
@@ -1294,19 +1294,20 @@ void LowreyAudioProcessor::fillPresetList()
 // BROWSE shows the factory presets without a folder first (Lucy in the Sky, the last of them, right
 // after the first 8), then one submenu per folder in the order the folders first appear; the user
 // presets after them, already sorted that way (no folder first, then by folder). The arrows follow
-// this order, so Lucy in the Sky comes after Chimes, not after the last book (owner, 2026-12-10).
+// this order, so Lucy in the Sky comes after Hymn, not after the last book (owner, 2026-12-10).
 void LowreyAudioProcessor::makeMenuOrder()
 {
     menuOrder.clear();
     const int n = (int) presetList.size();
+    auto listed = [this] (int i) { return presetList[(size_t) i].factory >= 0 && presetList[(size_t) i].listed; };
     for (int i = 0; i < n; ++i)
-        if (presetList[(size_t) i].factory >= 0 && presetList[(size_t) i].folder.isEmpty()) menuOrder.push_back (i);
+        if (listed (i) && presetList[(size_t) i].folder.isEmpty()) menuOrder.push_back (i);
     yup::StringArray folders;
     for (int i = 0; i < n; ++i)
-        if (presetList[(size_t) i].factory >= 0 && presetList[(size_t) i].folder.isNotEmpty()) folders.addIfNotAlreadyThere (presetList[(size_t) i].folder);
+        if (listed (i) && presetList[(size_t) i].folder.isNotEmpty()) folders.addIfNotAlreadyThere (presetList[(size_t) i].folder);
     for (auto& f : folders)
         for (int i = 0; i < n; ++i)
-            if (presetList[(size_t) i].factory >= 0 && presetList[(size_t) i].folder == f) menuOrder.push_back (i);
+            if (listed (i) && presetList[(size_t) i].folder == f) menuOrder.push_back (i);
     for (int i = 0; i < n; ++i)
         if (presetList[(size_t) i].factory < 0) menuOrder.push_back (i);
 }

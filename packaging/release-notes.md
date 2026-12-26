@@ -48,7 +48,7 @@ Each zip has one folder per format, a README.txt saying where to copy each one, 
 - A Marimba Repeat, a Percussion, a true Nazard 2 2/3', a Kinura 8', a Wow Wow, a Multi-Channel Chorus and the Golden Harp, from a later Lowrey (the GAK25H).
 - The Ensemble chorus and the Symphonic Strings of the H25-4, those of the TGS (the Symphonic Holiday) and of the D575 Cotillion, the strings of the Freeman String Symphonizer, the Choir of the D575 Cotillion, and a synthesizer built from the parts of the Lowrey Symphonizers.
 - A built-in Leslie (slow, stop, fast) with a choice of speakers, and a tube amplifier with Drive.
-- 108 factory presets, many from the registration books of the era, plus your own presets.
+- 96 factory presets, many from the registration books of the era, plus your own presets.
 - MIDI Learn with a right click, and a resizable panel.
 
 ## System requirements
