@@ -282,6 +282,7 @@ inline constexpr const char* kParamSymphOn = "symph_on";
 inline constexpr const char* kParamChoirIds[3] = { "choir_upper", "choir_lower", "choir_solo" };
 inline constexpr const char* kChoirNames[3] = { "Upper Choir", "Lower Choir", "Solo Voice" };
 inline constexpr const char* kParamChoirVolume = "choir_volume";
+inline constexpr const char* kParamChoirVowel = "choir_vowel";   // choice (owner, 2026-12-26): 0 Cycle, 1 .. 6 one vowel held
 // the Lowrey D575 Cotillion's Orchestral and Solo Symphonizers and Double Bass (2026-12-22): gone into the
 // synthesizer the same day; hidden, read only by the migration of older presets
 inline constexpr const char* kParamD575Orch = "d575_orch";

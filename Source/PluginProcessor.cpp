@@ -271,6 +271,12 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamAccompLevel, "Great Accomp Level", { "Soft", "Med." }, 1), "Great");
     // the synthesizer's mixer (owner, 2026-12-24)
     for (auto& f : kSynthMixFaders) add (plain (f.id, f.name, 0.0f, 1.0f, f.def), "Symphonizer Synth");
+    // the Choir's vowel (owner, 2026-12-26), after every other parameter
+    {
+        yup::StringArray vowels { "Cycle" };
+        for (auto* v : ChoirD575::kVowelNames) vowels.add (v);
+        add (choice (kParamChoirVowel, "Choir Vowel (D575)", vowels, 0), "Choir");
+    }
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -347,7 +353,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
     ap.symphOn = P (kParamSymphOn);
     for (int i = 0; i < 3; ++i) ap.choir[i] = P (kParamChoirIds[i]);
-    ap.choirVolume = P (kParamChoirVolume);
+    ap.choirVolume = P (kParamChoirVolume);   ap.choirVowel = P (kParamChoirVowel);
     ap.strLow = P (kParamStringLow);   ap.strHigh = P (kParamStringHigh);   ap.strTouchVib = P (kParamStringTouchVib);
     ap.strManual = P (kParamStringManual);   ap.strReverb = P (kParamStringReverb);
     for (int i = 0; i < kNumSynthFaders; ++i) ap.synthF[i] = P (kSynthFaders[i].id);
@@ -491,6 +497,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.choirMask = 0;
     for (int i = 0; i < 3; ++i) if (on (ap.choir[i])) s.choirMask |= 1u << i;
     s.choirVolume = val (ap.choirVolume);
+    s.choirVowel = (int) std::lround (val (ap.choirVowel));
     s.stringsModel = val (ap.stringsModel) >= 0.5f ? 1 : 0;
     s.h25Strings = 0;
     for (int i = 0; i < 5; ++i) if (on (ap.h25Strings[i])) s.h25Strings |= 1u << i;   // stereo where no built-in rotor takes it in mono

@@ -90,7 +90,7 @@ public:
         for (auto& g : gain) g = 0.0;
         chain.reset(); lowerChain.reset();
         soloEnv = 0.0; soloKey = -1;
-        vowel = kNumVowels - 1;   // the first key down sounds Sound 1 (AE)
+        vowel = held > 0 ? held - 1 : kNumVowels - 1;   // the first key down sounds Sound 1 (AE)
         for (int i = 0; i < 3; ++i) freq[i] = target (vowel, i);
         level = levelOf (vowel);
         for (int i = 0; i < 3; ++i) design (i);
@@ -99,9 +99,20 @@ public:
         live = false;
     }
 
-    // mask: bits of Preset; sustain 0..1 (as the strings' release, 50 ms .. 2 s); volume 0..1
-    void set (unsigned m, float sustain, float volume) noexcept
+    // mask: bits of Preset; sustain 0..1 (as the strings' release, 50 ms .. 2 s); volume 0..1; hold: 0 the vowels take
+    // turns as on the organ, 1 .. 6 that vowel stays (an organist's request, 2026-12-26: the turns tire in regular use)
+    void set (unsigned m, float sustain, float volume, int hold) noexcept
     {
+        held = std::clamp (hold, 0, kNumVowels);
+        if (held > 0)
+        {
+            vowel = held - 1;
+            if (! live)   // silent: the next note starts on it, without the glide
+            {
+                for (int i = 0; i < 3; ++i) { freq[i] = target (vowel, i); design (i); }
+                level = levelOf (vowel);
+            }
+        }
         mask = m & 7u;
         cRel = 1.0 - std::exp (-1.0 / (sr * 0.05 * std::pow (40.0, (double) std::clamp (sustain, 0.0f, 1.0f))));
         vol = std::clamp ((double) volume, 0.0, 1.0);
@@ -150,7 +161,7 @@ public:
             if (upperHeld[k]) highest = k;
         }
         const auto on = [this] (int p) { return (mask & (1u << p)) != 0; };
-        if ((newUpper && (on (Solo) || (on (Upper) && (before & 2) == 0))) || (newLower && on (Lower) && (before & 1) == 0))
+        if (held == 0 && ((newUpper && (on (Solo) || (on (Upper) && (before & 2) == 0))) || (newLower && on (Lower) && (before & 1) == 0)))
             vowel = (vowel + 1) % kNumVowels;
 
         if (lowerApart == nullptr && wasApart) { chain.add (lowerChain); lowerChain.reset(); }
@@ -265,7 +276,7 @@ private:
     int coefTick = 0;
     unsigned mask = 0;
     bool live = false, wasApart = false;
-    int vowel = 0, soloKey = -1;
+    int vowel = 0, held = 0, soloKey = -1;
     double env[2][kNumKeys] {}, gain[3] {}, soloEnv = 0.0;
     uint8_t wasHeld[kNumKeys] {};
     int tone[5][kNumKeys] {};

@@ -74,7 +74,7 @@ public:
         strings.set (freeman ? s.stringVoices : 0u, s.stringManual, s.stringChorus, s.stringTouchVibrato, s.stringSustain,
                      s.stringAnimation, s.stringVolume, s.stringBalance, s.stringBass, s.stringTreble, s.stringReverb);
         h25Strings.set (symStr ? s.h25Strings : 0u, s.stringSustain, s.stringVolume, s.stringBalance);
-        choir.set (on ? s.choirMask : 0u, s.stringSustain, s.choirVolume);
+        choir.set (on ? s.choirMask : 0u, s.stringSustain, s.choirVolume, s.choirVowel);
         wow.set (s.wowMode, s.wowHigh, s.wowAttack, s.wowDecay, s.wowVolume);
         // the synthesizer's Cancel silences the organ on its manual while its volume is up (or for the Wow Wow
         // alone, as the GAK's Cancel Upper Manual); the strings'

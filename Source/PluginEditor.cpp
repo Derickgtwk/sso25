@@ -805,6 +805,20 @@ void Piston::mouseDown (const yup::MouseEvent& e)
     repaint();
 }
 
+yup::Rectangle<float> LowreyAudioProcessorEditor::VowelBoard::cell (int i) const
+{
+    const auto b = getLocalBounds().to<float>();   // two columns of three under the title
+    const float w = b.getWidth() / 2.0f, h = (b.getHeight() - 12.0f) / 3.0f;
+    return { b.getX() + w * (float) (i % 2) + 1.0f, b.getY() + 12.0f + h * (float) (i / 2) + 1.0f, w - 2.0f, h - 2.0f };
+}
+
+void LowreyAudioProcessorEditor::VowelBoard::mouseDown (const yup::MouseEvent& e)
+{
+    if (e.isRightButtonDown()) { if (onMenu) onMenu(); return; }
+    for (int i = 0; i < 6; ++i)
+        if (cell (i).enlarged (1.0f).contains (e.getPosition()) && onPress) { onPress (i); return; }
+}
+
 void Piston::mouseUp (const yup::MouseEvent&)
 {
     if (! menuClick && onRelease) onRelease();
@@ -1889,28 +1903,38 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             b.setText (names[i]);
             b.onStale = [this] { choirVowels.repaint(); };
         }
-        // the vowel of the moment: six names on the black field, the sounding one lit
-        choirVowels.fn = [this] (yup::Graphics& g)
+        // the vowel of the moment: six names on the black field, the sounding one lit. A click on a name holds that
+        // vowel, framed; a click on the held one lets them take turns again, as on the organ (owner, 2026-12-26)
+        const auto held = [this] { return (int) std::lround (proc.getPlain (kParamChoirVowel)); };   // 0: none
+        choirVowels.fn = [this, held] (yup::Graphics& g)
         {
-            const int v = proc.getChoirVowel();
-            choirVowelShown = v;
+            const int keep = held(), v = keep > 0 ? keep - 1 : proc.getChoirVowel();
+            choirVowelShown = proc.getChoirVowel();
+            choirHeldShown = keep;
             const bool on = proc.getPlain (kParamChoirIds[0]) >= 0.5f || proc.getPlain (kParamChoirIds[1]) >= 0.5f
                          || proc.getPlain (kParamChoirIds[2]) >= 0.5f;
             const auto b = choirVowels.getLocalBounds().to<float>();
             g.setFillColor (sc::silk);
-            skin::text (g, "VOWEL", skin::sans (8.6f), b.withHeight (10.0f), yup::Justification::center, 0.3f, 0.85f);
-            const float w = b.getWidth() / 2.0f, y = b.getY() + 12.0f, h = (b.getHeight() - 12.0f) / 3.0f;
+            skin::text (g, keep > 0 ? "VOWEL HELD" : "VOWEL", skin::sans (8.6f), b.withHeight (10.0f), yup::Justification::center, keep > 0 ? 0.1f : 0.3f, 0.85f);
             for (int i = 0; i < 6; ++i)
             {
-                const R c (b.getX() + w * (float) (i % 2) + 1.0f, y + h * (float) (i / 2) + 1.0f, w - 2.0f, h - 2.0f);
-                const bool lit = on && i == v;
+                const R c = choirVowels.cell (i);
+                const bool lit = on && i == v, kept = i == keep - 1;
                 g.setFillColor (lit ? yup::Color (0xff3a2a08) : yup::Color (0xff201f1d));
                 g.fillRoundedRect (c, 2.0f);
-                g.setFillColor (lit ? yup::Color (0xffffc24a) : yup::Color (0xff6f6a60));
+                if (kept)
+                {
+                    g.setStrokeColor (yup::Color (0xffffc24a).withAlpha (lit ? 1.0f : 0.55f));
+                    g.setStrokeWidth (1.2f);
+                    g.strokeRoundedRect (c.reduced (0.6f), 2.0f);
+                }
+                g.setFillColor (lit ? yup::Color (0xffffc24a) : kept ? yup::Color (0xffb09a68) : yup::Color (0xff8a857a));
                 skin::text (g, lowrey::ChoirD575::kVowelNames[i], skin::sans (10.0f), c, yup::Justification::center, 0.1f, 1.0f);
             }
         };
-        surface.addAndMakeVisible (choirVowels);
+        choirVowels.stale = [this, held] { return held() != choirHeldShown; };
+        choirVowels.onPress = [this, held] (int i) { proc.setPlain (kParamChoirVowel, held() == i + 1 ? 0.0f : (float) (i + 1)); choirVowels.repaint(); };
+        wire (choirVowels, kParamChoirVowel, [] { return kParamChoirVowel; });
     }
     setupFader (chorusSpeedFader, kParamChorusSpeed);
     setupFader (driveFader, kParamDrive);

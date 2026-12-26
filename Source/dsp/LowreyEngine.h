@@ -168,6 +168,7 @@ struct Settings
     // are the Freeman's
     unsigned choirMask = 0;   // the D575 Choir: 1 Upper, 2 Lower, 4 Solo Voice
     float choirVolume = 0.7f;
+    int choirVowel = 0;       // 0 the vowels take turns, 1 .. 6 one of them stays (AE AA OH UU EE AH)
     // the GAK25H's Wow Wow (WowWow.h), on the upper manual: 0 Mute, 1 On, 2 Full
     int wowMode = 0;
     bool wowHigh = false;
