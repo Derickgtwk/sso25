@@ -7,7 +7,8 @@
 #   4. the sound server restarted under it: it plays again by itself
 #   5. what each MIDI controller plays (the PLAYS lines of midi-inputs.xml, set on the MIDI button): a keyboard
 #      that sends its zones on two channels plays the Swell alone, a key it sends twice is one key, two keyboards on
-#      one channel play a manual each, and an organ goes by its channels
+#      one channel play a manual each, an organ goes by its channels, and "all notes off" ends only the notes of the
+#      keyboard that sends it
 #   6. "no sound" chosen in Settings (audioDeviceOff in standalone.xml) is kept
 #   tests/standalone_keys_sound.sh <path of the SSO-25 app> <fake_alsa_seq.so> <sendclose tool>
 # The sound device is a JACK server without a sound card. Playing is seen on the panel's level meters.
@@ -75,6 +76,10 @@ note() {   # note <client> <key> <velocity> <channel>, from a fake controller
     timeout 5 bash -c 'echo "$1" > "$2"' _ "note $1 0 $2 $3 $4" "$home/ctl" || bad "the app is not reading MIDI"
     sleep 0.15
 }
+control() {   # control <client> <controller> <value> <channel>
+    timeout 5 bash -c 'echo "$1" > "$2"' _ "cc $1 0 $2 $3 $4" "$home/ctl" || bad "the app is not reading MIDI"
+    sleep 0.15
+}
 meters() {   # meters <upper yes|no> <lower yes|no> <when>
     local u l
     for _ in $(seq 20); do
@@ -135,6 +140,10 @@ note 28 60 100 1; meters yes no "an organ, by channel: channel 1"
 note 28 60 0 1;   meters no no "let go"
 note 28 60 100 2; meters no yes "an organ, by channel: channel 2"
 note 28 60 0 2;   meters no no "let go"
+note 24 60 100 1; note 28 64 100 2; note 20 60 100 1; control 20 123 0 1; meters no yes "all notes off from the Swell's keyboard: the Great goes on"
+control 24 123 0 1; meters no yes "and from one of the two that play the Great: the other's note goes on"
+control 28 123 0 2; meters no no "and from the other"
+note 24 60 100 1; control 28 120 0 1; meters no no "all sound off stops the whole organ"
 close_app
 (( $(grep -oE '<PLAYS name="(Zones|Low)"[^>]*part="(Swell|Great)"' "$conf/midi-inputs.xml" | wc -l) == 2 )) && ok "what they play is kept" || { bad "what they play was lost"; cat "$conf/midi-inputs.xml"; }
 sound_off

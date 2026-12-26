@@ -391,9 +391,14 @@ public:
 
     void allNotesOff()
     {
-        std::memset (upperHeld, 0, sizeof (upperHeld));
-        std::memset (lowerHeld, 0, sizeof (lowerHeld));
-        std::memset (pedalHeld, 0, sizeof (pedalHeld));
+        for (int division : { kUpper, kLower, kPedal }) allNotesOff (division);
+    }
+
+    void allNotesOff (int division)
+    {
+        if (division == kUpper) std::memset (upperHeld, 0, sizeof (upperHeld));
+        if (division == kLower) std::memset (lowerHeld, 0, sizeof (lowerHeld));
+        if (division == kPedal) std::memset (pedalHeld, 0, sizeof (pedalHeld));
         firingDirty = true;
     }
 

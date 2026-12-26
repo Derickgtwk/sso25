@@ -109,6 +109,7 @@ public:
     std::function<void (bool)> onHover;
     std::function<void()> onStale;          // what else is drawn from it (the light round a lit button)
     virtual bool isStale() const = 0;       // moved since it was painted: automation, MIDI, a preset
+    virtual void letGo() {}                 // the window closes under the mouse: what it holds ends here
 
     void mouseEnter (const yup::MouseEvent&) override { if (onHover) onHover (true); }
     void mouseExit (const yup::MouseEvent&) override { if (onHover) onHover (false); }
@@ -131,6 +132,7 @@ public:
     std::function<bool()> isLatched;   // a latching button (SYNC): drawn pushed in and lit while true
     bool lastLatched = false;          // as painted last
     bool isHeld() const { return down; }
+    void letGo() override { if (std::exchange (down, false) && onRelease) onRelease(); }
     void setText (const yup::String& t) { if (t != text) { text = t; repaint(); } }
     bool isStale() const override { return (isLatched && isLatched() != lastLatched) || (choice && choice() != lastChoice); }
 
@@ -186,7 +188,8 @@ public:
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
     void mouseDrag (const yup::MouseEvent& e) override;
-    void mouseUp (const yup::MouseEvent&) override;
+    void mouseUp (const yup::MouseEvent&) override { letGo(); }
+    void letGo() override;
     void mouseDoubleClick (const yup::MouseEvent&) override { if (onReset) onReset(); }
     bool mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel) override;
 

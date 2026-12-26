@@ -1170,7 +1170,7 @@ void Fader::mouseDrag (const yup::MouseEvent& e)
     repaint();
 }
 
-void Fader::mouseUp (const yup::MouseEvent&)
+void Fader::letGo()
 {
     if (! dragging) return;
     dragging = false;
@@ -2042,6 +2042,9 @@ LowreyAudioProcessorEditor::~LowreyAudioProcessorEditor()
     lowrey::diagLog ("plugin window: closing");
     yup::Desktop::getInstance()->removeInputFilter (&menuGuard);
     releaseKeyboardNotes();
+    // closed with the mouse still down, its release never comes: GLIDE or HARP stayed on, and the DAW's automation
+    // went on waiting for the end of a fader's move
+    for (auto* c : panelControls) c->letGo();
     stopTimer();
     skin::Textures::get().release();   // the last window to close stops the texture thread
 }

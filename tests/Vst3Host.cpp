@@ -1145,7 +1145,7 @@ int main (int argc, char** argv)
         {
             p.block (&on);
             rmsOver (40);
-            sendCc (0, 123, 0);
+            sendCc (0, 123, 0); sendCc (1, 123, 0);   // each channel ends its own notes
             const double rest = rmsOver (190);   // about 1 s (the default sustain is short)
             float peak = 0; for (int b = 0; b < 20; ++b) peak = std::max (peak, p.block());
             check (peak < 1.0e-3f, "CC 123 (all notes off) silences held notes (peak after 1 s)", peak, rest);

@@ -981,6 +981,47 @@ static bool hostGuiMenu()
     return ok;
 }
 
+// The window closed while the mouse holds GLIDE or HARP: the button's release never comes, and it must not stay on.
+static bool hostGuiHeld()
+{
+    const char* H = "gui-held";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.params) { fail (H, "no gui or no parameters"); in.close(); return false; }
+    bool ok = true;
+    struct Held { const char* name; double across; };
+    for (auto held : { Held { "Glide Switch", 0.8656 }, Held { "Golden Harp Switch", 0.9590 } })
+    {
+        clap_id id = CLAP_INVALID_ID;
+        for (uint32_t i = 0; i < in.params->count (in.p); ++i)
+        {
+            clap_param_info info {}; if (in.params->get_info (in.p, i, &info) && std::string (info.name) == held.name) id = info.id;
+        }
+        auto on = [&] { double v = 0; in.params->get_value (in.p, id, &v); return v >= 0.5; };
+        if (id == CLAP_INVALID_ID || ! in.gui->create (in.p, api, false)) { fail (H, "no such control, or gui.create failed"); ok = false; break; }
+        uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+        Win win (w, h); auto cw = clapWin (win.w);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        pumpUi ({ &in }, 800);
+        const auto [rx, ry] = screenPos (win.w);
+        const int x = rx + (int) std::lround (w * held.across), y = ry + (int) std::lround (w * 0.4469);
+        mouseTo (x, y, false); pumpUi ({ &in }, 200);
+        mouseButton (x, y, true); pumpUi ({ &in }, 200);
+        if (! on())   // SDL missed the release that went to the closed window, and takes one press for a repeat of that one
+        {
+            mouseButton (x, y, false); pumpUi ({ &in }, 200);
+            mouseButton (x, y, true); pumpUi ({ &in }, 200);
+        }
+        if (! on()) { printf ("  %s\n", held.name); fail (H, "a press does not hold it (has the panel's layout changed?)"); ok = false; }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 60);
+        mouseButton (x, y, false);
+        if (on()) { printf ("  %s\n", held.name); fail (H, "still on after the window closed"); ok = false; }
+    }
+    in.close();
+    return ok;
+}
+
 // A lever dragged by a click that also gives the window the keyboard, on past the window's edge and
 // around it: the lever must follow the pointer out there too, and be let go of there.
 static bool hostGuiDragOutside()
@@ -1231,6 +1272,7 @@ static std::vector<HostDef> gHosts = {
     { "gui-quick-tap", "taps shorter than a window manager's click to focus: a tab moves once per tap", hostGuiQuickTap },
     { "gui-symph", "the Symphonizer plate: opened by the player it stays open from preset to preset, opened by a preset it does not", hostGuiSymph },
     { "gui-menu", "a tab's menu closed by the panel, by the DAW and with the window: clicks still work, also after reopening", hostGuiMenu },
+    { "gui-held", "the window closed while the mouse holds GLIDE or HARP: they end with it", hostGuiHeld },
     { "gui-drag-outside", "a lever dragged by the click that gives the window the keyboard, out of the window and around it", hostGuiDragOutside },
 #endif
     { "two-copies", "two copies of the plugin's file loaded together (VST3 and CLAP, or two versions), both windows open", hostTwoCopies },

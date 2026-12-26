@@ -689,15 +689,21 @@ void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
         if (m.getControllerNumber() == 11) ccExpression = (float) m.getControllerValue() / 127.0f;
         else if (m.getControllerNumber() == 64) ccGlide = m.getControllerValue() >= 64;
         else if (m.getControllerNumber() == 121) { ccExpression = 1.0f; ccGlide = false; } // reset all controllers
-        else if (m.getControllerNumber() == 123 || m.getControllerNumber() == 120) engine.allNotesOff();
+        // All Sound Off is a panic button and stops the whole organ. All Notes Off is about its own channel: some keyboards
+        // send it each time their last key goes up, and it cut what the other manual was holding.
+        else if (m.getControllerNumber() == 120 || (m.getControllerNumber() == 123 && split)) engine.allNotesOff();
+        else if (m.getControllerNumber() == 123)
+        {
+            const int divisions[] = { Engine::kUpper, Engine::kLower, Engine::kPedal };
+            for (int part = 0; part < 3; ++part)
+                if (ch == midiChannel (part)) engine.allNotesOff (divisions[part]);
+        }
     }
     else if (m.isProgramChange())
     {
         pendingProgram = m.getProgramChangeNumber(); // the list lives on the message thread
         triggerAsyncUpdate();
     }
-    else if (m.isAllNotesOff() || m.isAllSoundOff())
-        engine.allNotesOff();
 }
 
 void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& context)

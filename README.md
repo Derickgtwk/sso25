@@ -263,7 +263,7 @@ again when it is plugged back in.
 The same menu says **what each controller plays**. *By channel*, the default, suits organs and controllers with
 two manuals. *All of it on the Swell*, *the Great* or *the Pedal* ignores its channels: two plain keyboards play a
 manual each without changing their settings, and a keyboard that layers or splits its own sounds over several
-channels plays one manual, whole. If you use a program that joins controllers into a virtual port, play only from
+channels plays one manual, whole. Choosing one of them turns **SPLIT** off. If you use a program that joins controllers into a virtual port, play only from
 that port, or each key arrives twice.
 
 ### A complete MIDI setup
