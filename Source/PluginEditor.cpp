@@ -3,6 +3,7 @@
 #include "HelpTexts.h"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -1598,7 +1599,10 @@ void Fader::paintMini (yup::Graphics& g)
     paintSliderCap (g, slot, cx, y1 - (y1 - y0) * lastDrawn, k, capColour);
     // the name
     g.setFillColor (ink);
-    skin::text (g, lastTitle, skin::sans (6.8f * textScale), R (b.getX() - 6.0f, b.getBottom() - 11.0f * textScale, b.getWidth() + 12.0f, 10.0f * textScale),
+    auto tf = skin::sans (6.8f * textScale);
+    // a name with its note value ("SPEED 1/16T") is a little smaller rather than cut
+    for (float fs = 6.8f * textScale; fs > 5.0f * textScale && skin::textWidth (lastTitle, tf, 0.03f) > b.getWidth(); ) tf = skin::sans (fs -= 0.1f);
+    skin::text (g, lastTitle, tf, R (b.getX() - 6.0f, b.getBottom() - 11.0f * textScale, b.getWidth() + 12.0f, 10.0f * textScale),
                 yup::Justification::center, 0.03f, 1.0f);
 }
 
@@ -2039,6 +2043,23 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             f.title = [&d] { return yup::String (d.label); };
             f.capScale = dims::kSynthCaps; f.textScale = dims::kSynthText;
             wireFader (f, d.id, [&d] { return d.id; });
+            // in time with the DAW (SYNC on) the Repeat and the Tremolo's Speed go by note values, written after the name
+            const bool isRepeat = std::strcmp (d.id, "synth_repeat") == 0;
+            if (! isRepeat && std::strcmp (d.id, "synth_trem_speed") != 0) continue;
+            auto synced = [this] { return proc.getPlain (kParamRepeatSync) >= 0.5f; };
+            f.title = [this, &d, synced, isRepeat]
+            {
+                if (! synced()) return yup::String (d.label);
+                if (! isRepeat) return "SPEED " + yup::String (kTremNoteNames[synthTremNote (proc.getPlain (d.id))]);
+                const int n = synthRepeatNote (proc.getPlain (d.id));
+                return n < 0 ? yup::String (d.label) : "REP. " + yup::String (kRepeatNoteNames[n]);
+            };
+            f.steps = [synced, isRepeat] { return ! synced() ? 0 : isRepeat ? kNumRepeatNotes : kNumTremNotes - 1; };
+            f.setValue = [&f, set = f.setValue] (float v)
+            {
+                const int n = f.steps();
+                set (n > 0 ? std::round (v * (float) n) / (float) n : v);
+            };
         }
         for (int i = 0; i < kNumSynthMixFaders; ++i)
         {
@@ -2222,7 +2243,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             else p->setValueNotifyingHost (p->convertToDenormalizedValue (v));
         };
         repeatFader.steps = [synced] { return synced() ? kNumRepeatNotes - 1 : 0; };
-        wireToggle (syncButton, kParamRepeatSync, [] { return kParamRepeatSync; }, [this] { repeatFader.repaint(); });
+        wireToggle (syncButton, kParamRepeatSync, [] { return kParamRepeatSync; }, [this] { repeatFader.repaint(); timerCallback(); });
     }
 
     bubble.setVisible (false);
@@ -2513,7 +2534,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
 
     const int layoutChoice = yup::roundToInt (proc.getPlain (kParamMidiLayout));
     auto layoutMenu = m.sub();
-    layoutMenu.note ("Saved in presets (one without it leaves it as it is)");
+    layoutMenu.note ("Presets never change it");
     layoutMenu.item ("Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", true, layoutChoice == 0, [this] { proc.setPlain (kParamMidiLayout, 0.0f); });
     layoutMenu.item ("One channel, split at " + LowreyAudioProcessor::midiNoteName (proc.splitNote()) + " (pedal below C2)", true, layoutChoice == 1, [this] { proc.setPlain (kParamMidiLayout, 1.0f); });
     m.addSub ("Keyboard layout", layoutMenu);

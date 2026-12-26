@@ -1,0 +1,70 @@
+name: Compiler cache
+description: >
+  ccache in front of every compiler call, with what earlier runs compiled, so that a run compiles only what
+  changed. The workflow saves the folder .ccache itself (actions/cache/save), so that a run whose tests fail
+  keeps what it compiled too. On Windows it also puts Visual C++ in the environment, as the Ninja generator
+  needs (ccache does not work from Visual Studio projects).
+inputs:
+  name:
+    description: Whose cache (runs with the same system, compiler and options share one)
+    required: true
+  use:
+    description: "'false' compiles everything from scratch (releases)"
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - name: Install ccache
+      shell: bash
+      run: |
+        # the project's own programs: Homebrew has none ready for Intel Macs and spends minutes compiling it
+        v=4.11.3
+        case "$RUNNER_OS" in
+          Linux)   f=ccache-$v-linux-x86_64;   ext=tar.xz; sum=7766991b91b3a5a177ab33fa043fe09e72c68586d5a86d20a563a05b74f119c0 ;;
+          macOS)   f=ccache-$v-darwin;         ext=tar.gz; sum=6f187a79fc57864d900aff28f9c3f93d020ed7a849be2f2ead6799959ccf30b0 ;;
+          Windows) f=ccache-$v-windows-x86_64; ext=zip;    sum=bfd031cad091b7db7e68c3303be542b0f7fee7a3e716d76ec6f7e6c7ef4b3526 ;;
+        esac
+        cd "$RUNNER_TEMP"
+        curl -sSLf --retry 3 -o "$f.$ext" "https://github.com/ccache/ccache/releases/download/v$v/$f.$ext"
+        if [[ "$RUNNER_OS" == macOS ]]; then echo "$sum  $f.$ext" | shasum -a 256 -c; else echo "$sum  $f.$ext" | sha256sum -c; fi
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          7z x -y "$f.$ext" > /dev/null; cygpath -w "$PWD/$f" >> "$GITHUB_PATH"
+        else
+          tar xf "$f.$ext"; echo "$PWD/$f" >> "$GITHUB_PATH"
+        fi
+
+    - name: Visual C++ for Ninja
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+        cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" > nul && set" | ForEach-Object {
+          $name, $value = $_ -split '=', 2
+          if ($name -and $value -and [Environment]::GetEnvironmentVariable($name) -ne $value) { "$name=$value" >> $env:GITHUB_ENV }
+        }
+        "CC=cl" >> $env:GITHUB_ENV; "CXX=cl" >> $env:GITHUB_ENV
+
+    - name: Compile through ccache
+      shell: bash
+      run: |
+        {
+          # CMake reads these in every build it configures, those that YUP starts for its own tools too
+          for l in C CXX OBJC OBJCXX; do echo "CMAKE_${l}_COMPILER_LAUNCHER=ccache"; done
+          echo "CMAKE_GENERATOR=Ninja"   # also for those: ccache does not work from Visual Studio projects
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache"
+          echo "CCACHE_MAXSIZE=700M"
+          # a checkout makes every file new; what is in them is what counts
+          echo "CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime"
+          echo "ZERO_AR_DATE=1"   # Mac libraries without the time, so that unchanged ones are the same file
+          # for the configure: ccache cannot keep what is compiled with precompiled headers (SDL's), and there are
+          # no C++ modules to look for in every file
+          echo "CACHE_FRIENDLY=-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON -DCMAKE_CXX_SCAN_FOR_MODULES=OFF"
+          if [[ "${{ inputs.use }}" != true ]]; then echo "CCACHE_DISABLE=1"; fi
+        } >> "$GITHUB_ENV"
+
+    - uses: actions/cache/restore@v4
+      if: inputs.use == 'true'
+      with:
+        path: .ccache
+        key: ccache-${{ inputs.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: ccache-${{ inputs.name }}-

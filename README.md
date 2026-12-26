@@ -154,8 +154,7 @@ Below C2 plays the pedals, from C2 up to the split the Great, and from the split
 on any channel. Press SPLIT again to go back: the button stays lit, and the display shows the split point,
 for as long as the split is on. With a finger, tapping that page opens a menu with the same choices, and the
 browser version starts every visit with the split off. The same choice is in the right-click menu >
-**Keyboard layout**. The layout and split point are saved in presets (a preset without them leaves
-yours as they are).
+**Keyboard layout**. Presets never change the layout or the split point: only you do.
 
 Built-in controllers, on any channel:
 
@@ -213,6 +212,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **The levers** (EXPRESSION, DRIVE, MASTER, REPEAT SPEED, GOLDEN HARP SPEED beside HARP and CHORUS SPEED under
   its rocker) and every small fader move with a drag or the mouse wheel.
 - **REPEAT SPEED** with **SYNC** on picks a note value (1/4 to 1/32) and follows the DAW's tempo.
+  SYNC also puts the synthesizer's REPEAT and tremolo SPEED in time: their faders then pick note values, shown under them.
 
 ### Outputs
 

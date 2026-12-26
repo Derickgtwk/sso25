@@ -75,8 +75,8 @@ public:
     // parameters: the choices() below, among them the pre-amps' tube (kPresetPreampTube: index into
     // the TubeAmp's list). A preset without the tube (every factory preset, every preset saved before
     // 2026-12-08) has the organ's own, 12AX7, as it sounded when it was made. The MIDI keyboard layout
-    // (kParamMidiLayout) is held by the presets saved since then, but a preset without it leaves
-    // the layout as it is: it is how the user's keyboards are wired, not part of the sound. The
+    // (kParamMidiLayout) and split point are never a preset's: they are how the user's keyboards are
+    // wired, not part of the sound (owner, 2026-12-25: a preset switched the split on again). The
     // Drive (kParamDrive) is held by the presets saved since 2026-12-19, every factory preset and
     // Init; an older user preset without it leaves the Drive as it is.
     using Registration = std::map<yup::String, float>;
@@ -229,7 +229,7 @@ private:
     void handleMidi (const yup::MidiMessage& m);
     void handleAsyncUpdate() override;
     bool registrationFromProgram (const fxp::Program&, Registration&, yup::String& error) const;
-    void setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout = true, bool holdsDrive = true);
+    void setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsDrive = true);
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
     void timerCallback() override; // tells the host about the parameters MIDI learn moved
 

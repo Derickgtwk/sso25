@@ -5,6 +5,8 @@
 // static_asserts below it stop the build if they drift apart.
 
 #include "dsp/Voicing.h"
+#include <algorithm>
+#include <cmath>
 
 namespace lowrey
 {
@@ -77,6 +79,19 @@ inline constexpr const char* kRepeatNoteNames[] = { "1/4", "1/8.", "1/8", "1/8T"
 inline constexpr double kRepeatNoteQuarters[] = { 1.0, 0.75, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
 inline constexpr int kNumRepeatNotes = 7;
 inline constexpr int kRepeatNoteDefault = 4;   // 1/16, as in "Baba O'Riley"
+// With SYNC on, the synthesizer's Repeat and Tremolo follow the DAW too (owner, 2026-12-26), on their own faders:
+// the Repeat is off at the bottom, then the note values above; the Tremolo's Speed picks how long one swell lasts.
+inline constexpr const char* kTremNoteNames[] = { "1/2", "1/4", "1/8.", "1/8", "1/8T", "1/16", "1/16T" };
+inline constexpr double kTremNoteQuarters[] = { 2.0, 1.0, 0.75, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0 };
+inline constexpr int kNumTremNotes = 7;
+inline int synthRepeatNote (float fader) noexcept   // -1: off
+{
+    return fader <= 0.0f ? -1 : std::clamp ((int) std::lround (fader * (float) kNumRepeatNotes) - 1, 0, kNumRepeatNotes - 1);
+}
+inline int synthTremNote (float fader) noexcept
+{
+    return std::clamp ((int) std::lround (fader * (float) (kNumTremNotes - 1)), 0, kNumTremNotes - 1);
+}
 
 // Percussion (owner, 2026-12-23): not on the Festival; the Lowrey GAK25H's (service manual Dwg. 5, see
 // dsp/Percussion.h), a group of its own after the effect voices: Off / Short / Long is one tab with two

@@ -12,6 +12,11 @@ on:
         required: false
         default: ''
 
+# A new push to a pull request replaces the run of the one before: its Mac goes to the new code
+concurrency:
+  group: build-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
     strategy:
@@ -45,14 +50,21 @@ jobs:
         if: matrix.name == 'macos'
         run: brew install ninja
 
+      # A release is compiled from scratch
+      - name: Compiler cache
+        uses: ./.github/actions/compiler-cache
+        with:
+          name: ${{ matrix.name }}
+          use: ${{ (inputs.version == '' || inputs.version == null) && !startsWith(github.ref, 'refs/tags/v') }}
+
       # CMake clones the YUP commit the port was made with (see CMakeLists.txt)
       - name: Configure
         shell: bash
         run: |
-          if [[ "${{ matrix.name }}" == windows ]]; then gen=(); else gen=(-G Ninja); fi
+          gen=(-G Ninja)
           # SDL's console video (KMSDRM) is of no use to a plugin, and its libdrm target breaks YUP's configure
           [[ "${{ matrix.name }}" == linux ]] && gen+=(-DSDL_KMSDRM=OFF)
-          cmake -B build "${gen[@]}" -DCMAKE_BUILD_TYPE=Release \
+          cmake -B build "${gen[@]}" $CACHE_FRIENDLY -DCMAKE_BUILD_TYPE=Release \
             ${{ matrix.name == 'macos' && '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"' || '' }}
 
       - name: Build
@@ -63,6 +75,7 @@ jobs:
           if [[ "${{ matrix.name }}" == macos ]]; then targets+=(sso25_au_plugin AuZoo); fi
           set -o pipefail
           cmake --build build --config Release --parallel --target "${targets[@]}" 2>&1 | tee build.log
+          ccache -s
 
       # The Windows Standalone has the ASIO driver (CMakeLists.txt downloads the ASIO SDK; without it
       # the configure only warns, so this makes sure a release never goes out without ASIO), and the
@@ -107,10 +120,19 @@ jobs:
         run: |
           # Intel Macs that run macOS 10.14+ all have SSE4.2 (and the compiler targets it); AVX they may lack
           baseline=""; [[ "${{ matrix.name }}" == macos ]] && baseline="--baseline sse4.2"
+          # a file that already passed in an earlier run is not read again (a release reads them all)
+          passed="--passed .ccache/cpu-baseline-passed.txt"; [[ -n "${CCACHE_DISABLE:-}" ]] && passed=""
           # _yup_host_tools are build-time tools (shader bundler), never shipped
           find build -path build/_yup_host_tools -prune -o \
             \( -name '*.o' -o -name '*.a' -o -name '*.obj' -o -name '*.lib' \) -type f -print0 \
-            | xargs -0 "$(command -v python3 || command -v python)" tests/cpu_baseline_check.py -v $baseline
+            | xargs -0 "$(command -v python3 || command -v python)" tests/cpu_baseline_check.py -v $baseline $passed
+
+      # what this run compiled, for the next one (also when a test below fails)
+      - uses: actions/cache/save@v4
+        if: (success() || failure()) && env.CCACHE_DISABLE == ''
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Engine test
         shell: bash

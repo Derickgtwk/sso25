@@ -57,6 +57,8 @@ public:
         synthOn = stringsOn = h25On = choirOn = wowOn = false;
     }
 
+    void syncSynth (double repeatPhase, double tremPhase) noexcept { synth.sync (repeatPhase, tremPhase); }
+
     template <typename S> void set (const S& s) noexcept
     {
         // the whole section can be switched off (owner, 2026-12-22): then nothing of it plays, not even

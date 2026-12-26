@@ -364,8 +364,6 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     for (auto& [id, v] : initRegistration())
         if (auto* p = param (id)) p->setValue (v);
     current.values = captureRegistration();
-    current.values.erase (kParamMidiLayout);   // Init leaves the keyboard layout as it is
-    current.values.erase (kParamSplitNote);
     refreshPresetList();
     startTimerHz (30);
 
@@ -686,33 +684,51 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (resetAsked.exchange (false)) engine.allNotesOff();   // before this block's own notes
 
     Settings s; buildSettings (s);
-    // The repeat in time with the DAW: the period from its tempo, the phase from its
+    // The repeats in time with the DAW: the period from its tempo, the phase from its
     // position. The lever's note value is the time from one strike to the next: the Marimba Repeat's two
     // pulse trains take turns, so each has twice that period; the plain repeat strikes every time.
-    double repeatPhase = -1.0, strikePhase = -1.0;
-    if (s.repeatOn && on (ap.repeatSync))
+    // The synthesizer's Repeat and Tremolo have note values of their own.
+    double repeatPhase = -1.0, strikePhase = -1.0, synthRepeatPhase = -1.0, synthTremPhase = -1.0;
+    if (on (ap.repeatSync))
     {
-        const int note = yup::jlimit (0, kNumRepeatNotes - 1, (int) std::lround (val (ap.repeatNote)));
-        const double busQuarters = 2.0 * kRepeatNoteQuarters[note];   // Pulse #1 to Pulse #1
-        double bpm = 120.0;
+        double bpm = 120.0, position = 0.0;
+        bool playing = false;
         if (context.playHead != nullptr)
             if (const auto pos = context.playHead->getPosition())
             {
                 if (const auto b = pos->getBpm(); b && *b >= 20.0 && *b <= 999.0) bpm = *b;
-                if (const auto ppq = pos->getPpqPosition(); ppq && pos->getIsPlaying())
-                {
-                    const double q = std::fmod (*ppq, busQuarters);
-                    repeatPhase = (q < 0.0 ? q + busQuarters : q) / busQuarters;
-                    strikePhase = std::fmod (2.0 * repeatPhase, 1.0);
-                }
+                if (const auto ppq = pos->getPpqPosition(); ppq && pos->getIsPlaying()) { position = *ppq; playing = true; }
             }
-        s.repeatPeriod = busQuarters * 60.0 / bpm;
-        s.strikePeriod = 0.5 * s.repeatPeriod;
-        s.strikeSynced = strikePhase >= 0.0;
+        // where the DAW is in a period of that many quarter notes, 0..1; -1 when it is stopped
+        auto phaseIn = [&] (double quarters)
+        {
+            if (! playing) return -1.0;
+            const double q = std::fmod (position, quarters);
+            return (q < 0.0 ? q + quarters : q) / quarters;
+        };
+        if (s.repeatOn)
+        {
+            const int note = yup::jlimit (0, kNumRepeatNotes - 1, (int) std::lround (val (ap.repeatNote)));
+            const double busQuarters = 2.0 * kRepeatNoteQuarters[note];   // Pulse #1 to Pulse #1
+            repeatPhase = phaseIn (busQuarters);
+            if (playing) strikePhase = std::fmod (2.0 * repeatPhase, 1.0);
+            s.repeatPeriod = busQuarters * 60.0 / bpm;
+            s.strikePeriod = 0.5 * s.repeatPeriod;
+            s.strikeSynced = playing;
+        }
+        if (const int note = synthRepeatNote (s.synth.repeat); note >= 0)
+        {
+            s.synth.repeatPeriod = kRepeatNoteQuarters[note] * 60.0 / bpm;
+            synthRepeatPhase = phaseIn (kRepeatNoteQuarters[note]);
+        }
+        const double tremQuarters = kTremNoteQuarters[synthTremNote (s.synth.tremSpeed)];
+        s.synth.tremPeriod = tremQuarters * 60.0 / bpm;
+        synthTremPhase = phaseIn (tremQuarters);
     }
     engine.setSettings (s);
     if (repeatPhase >= 0.0) engine.syncRepeat (s.repeatTogether ? strikePhase : repeatPhase);
     if (strikePhase >= 0.0) engine.syncPercussion (strikePhase);
+    engine.syncSynth (synthRepeatPhase, synthTremPhase);
     tube.setDriveDb (s.driveDb);
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
@@ -863,12 +879,13 @@ void LowreyAudioProcessor::processBlockBypassed (yup::AudioProcessContext<float>
 // day it is declared; only the exceptions are written down.
 LowreyAudioProcessor::InPreset LowreyAudioProcessor::inPreset (const yup::String& id)
 {
-    // played, or the player's own room and tuning: a preset never touches them
-    for (auto* no : { kParamGlide, kParamHarp, kParamExpression, kParamMaster, kParamTune, kParamClean })
+    // played, or the player's own room, tuning and keyboards: a preset never touches them. The keyboard split
+    // was in the presets saved from 2026-12-08 to 25: one saved with it on divided the keyboard again each time
+    // it was loaded, after the player had switched the split off. What those hold of it is skipped.
+    for (auto* no : { kParamGlide, kParamHarp, kParamExpression, kParamMaster, kParamTune, kParamClean, kParamMidiLayout, kParamSplitNote })
         if (id == no) return InPreset::no;
     // held by the presets saved since they are, left as they stand by an older one
-    for (auto* asIs : { kParamMidiLayout, kParamSplitNote, kParamDrive })
-        if (id == asIs) return InPreset::asIs;
+    if (id == kParamDrive) return InPreset::asIs;
     return InPreset::yes;
 }
 
@@ -918,13 +935,6 @@ void LowreyAudioProcessor::applyRegistration (const Registration& values)
     {
         const auto it = values.find (c.key);
         (this->*c.set) (it != values.end() ? (int) std::lround (it->second) : c.whenMissing);
-    }
-    if (const auto it = values.find (kParamMidiLayout); it != values.end())   // none: as it is
-    {
-        setPlain (kParamMidiLayout, it->second);
-        // the split point goes with the layout; a preset saved before it had one split at C4
-        const auto sp = values.find (kParamSplitNote);
-        setPlain (kParamSplitNote, sp != values.end() ? sp->second : (float) (kSplitDefaultMidi - kSplitFirstMidi));
     }
     // Drive (owner, 2026-12-19): held by the presets saved since then, by every factory preset and by
     // Init; a user preset saved before it leaves the Drive as it is
@@ -1162,13 +1172,12 @@ void LowreyAudioProcessor::migrateLegacyBrass()
     clearOld();
 }
 
-void LowreyAudioProcessor::setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsLayout, bool holdsDrive)
+void LowreyAudioProcessor::setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsDrive)
 {
     current.name = name;
     current.factory = factoryIndex;
     current.file = file;
     current.values = captureRegistration();
-    if (! holdsLayout) { current.values.erase (kParamMidiLayout); current.values.erase (kParamSplitNote); }   // the preset left the layout as it was
     if (! holdsDrive) current.values.erase (kParamDrive);   // an older user preset: the Drive stayed as it was
     updateHostDisplay (ChangeDetails().withProgramChanged (true));
 }
@@ -1179,7 +1188,7 @@ bool LowreyAudioProcessor::isPresetModified() const
     for (auto& [id, v] : now)
     {
         // a tab the preset does not hold (saved before it existed) loads at its default, the tubes
-        // at the organ's own; the keyboard layout and the Drive stay as they were, so they are not a change
+        // at the organ's own; the Drive stays as it was, so it is not a change
         const auto it = current.values.find (id);
         const auto* p = param (id);
         // opening or closing the Symphonizers' plate with nothing lit there changes no sound; a preset
@@ -1291,7 +1300,7 @@ const LowreyAudioProcessor::Registration& LowreyAudioProcessor::initRegistration
 void LowreyAudioProcessor::initPreset()
 {
     applyRegistration (initRegistration());
-    setCurrent ("Init", -1, {}, false);
+    setCurrent ("Init", -1, {});
 }
 
 bool LowreyAudioProcessor::loadPreset (int listIndex)
@@ -1301,7 +1310,7 @@ bool LowreyAudioProcessor::loadPreset (int listIndex)
     if (e.factory >= 0)
     {
         applyRegistration (factory[(size_t) e.factory].values);
-        setCurrent (e.name, e.factory, {}, false);
+        setCurrent (e.name, e.factory, {});
         return true;
     }
     yup::String error;
@@ -1345,8 +1354,7 @@ void LowreyAudioProcessor::saveChoices (yup::XmlElement& to) const
 // The chunk of our .fxp files is XML with one PARAM per tab, the same as the JUCE version writes:
 //   <LowreyPreset name="..." preampTube="12AX7"><PARAM id="sw_flute8" value="1"/> ... </LowreyPreset>
 // so presets saved by either version load in the other (the JUCE version skips what it does not
-// know: the tube, by name, and the keyboard layout, a PARAM). A float program ('FxCk') is read
-// too; it has neither the tube nor (as it holds every parameter) a layout to take. A powerTube, held by
+// know: the tube, by name). A float program ('FxCk') is read too; it has no tube to take. A powerTube, held by
 // the presets and projects saved while there was a choice of power tubes (2026-12-08 to 24), is skipped.
 bool LowreyAudioProcessor::registrationFromProgram (const fxp::Program& prog, Registration& out, yup::String& error) const
 {
@@ -1386,7 +1394,7 @@ bool LowreyAudioProcessor::loadPresetFile (const yup::File& file, yup::String& e
     Registration r;
     if (! fxp::read (data, prog, error) || ! registrationFromProgram (prog, r, error)) return false;
     applyRegistration (r);
-    setCurrent (file.getFileNameWithoutExtension(), -1, file, r.count (kParamMidiLayout) > 0, r.count (kParamDrive) > 0);
+    setCurrent (file.getFileNameWithoutExtension(), -1, file, r.count (kParamDrive) > 0);
     return true;
 }
 
@@ -1567,13 +1575,11 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
             if (const auto id = paramList[i]->getID(); paramRole[i] == InPreset::yes && pr->hasAttribute (id))
                 current.values[id] = (float) pr->getDoubleAttribute (id);
     }
-    else setCurrent ("Init", -1, {}, false);
+    else setCurrent ("Init", -1, {});
 #if YUP_EMSCRIPTEN
     // The browser keeps the organ from one visit to the next. The split is for one MIDI keyboard, so each
     // visit starts without it: left on once, it divided the keyboard on every visit after (owner, 2026-12-25).
     setPlain (kParamMidiLayout, 0.0f);
-    current.values.erase (kParamMidiLayout);
-    current.values.erase (kParamSplitNote);
 #endif
     // the host shows (and in CLAP keeps its own copy of) every value: it must read them all again
     updateHostDisplay (ChangeDetails().withParameterValuesChanged (true));

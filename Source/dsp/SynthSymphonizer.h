@@ -137,6 +137,7 @@ public:
         float volume = 0.0f, ensemble = 0.0f;
         float mixFilter = 1.0f, mixBrass[BrassNetworks::kNum] {};   // the mixer: the filter above, and the GAK's networks
         float repeat = 0.0f;              // 0 off, else the repeat speed
+        double repeatPeriod = 0.0, tremPeriod = 0.0;   // s, in time with the DAW; 0: free, at the faders' speeds
         bool solo = false;
         int manual = 1;                   // 0 lower, 1 upper, 2 pedals
         float tuneCents = 0.0f;
@@ -157,7 +158,7 @@ public:
         std::memset (wasHeld, 0, sizeof (wasHeld));
         brass.reset();
         for (int i = 0; i < kMix; ++i) mix[i] = mixTarget[i];
-        trPh = vibPh = pwmPh = repPh = 0.0; vol = 0.0; ens = 0.0; counter = 0; live = false; soloKey = -1;
+        trPh = trShift = vibPh = pwmPh = repPh = 0.0; vol = 0.0; ens = 0.0; counter = 0; live = false; soloKey = -1;
     }
 
     void set (const Params& np) noexcept
@@ -173,6 +174,24 @@ public:
         }
         rA = rate (p.aA, 0.001, 3.0); rD = rate (p.aD, 0.005, 5.0); rR = rate (p.aR, 0.005, 5.0);
         fA = rate (p.fA, 0.001, 3.0); fD = rate (p.fD, 0.005, 5.0); fR = rate (p.fR, 0.005, 5.0);
+    }
+
+    // Tempo sync: where the Repeat and the Tremolo are in their periods (0..1), from the DAW's position; before
+    // each block while the transport plays. In between, and when it stops, the clocks run on at their periods.
+    void sync (double repeatPhase, double tremPhase) noexcept
+    {
+        if (p.repeat > 0.0f && p.repeatPeriod > 0.0 && repeatPhase >= 0.0 && repeatPhase < 1.0)
+        {
+            if (repPh - repeatPhase > 0.5 && repeatPhase < 0.25) strike();   // the DAW is already past the beat
+            // a hair before the beat that has just been struck: not again
+            repPh = repeatPhase - repPh > 0.9 ? repeatPhase - 1.0 : repeatPhase;
+        }
+        if (p.tremPeriod > 0.0 && tremPhase >= 0.0 && tremPhase < 1.0)
+        {
+            // loudest on the beat; a jump of the transport is taken up within some 10 ms, not as a click
+            trShift = tremPhase + 0.75 - trPh;
+            trShift -= std::round (trShift);
+        }
     }
 
     // runs while the volume is up or a voice still sounds
@@ -211,19 +230,25 @@ public:
         // Repeat: the held notes struck again at each tick (3 .. 16 Hz)
         if (p.repeat > 0.0f)
         {
-            repPh += 3.0 * std::pow (16.0 / 3.0, (double) p.repeat) / sr;
+            repPh += (p.repeatPeriod > 0.0 ? 1.0 / p.repeatPeriod : 3.0 * std::pow (16.0 / 3.0, (double) p.repeat)) / sr;
             if (repPh >= 1.0)
             {
                 repPh -= 1.0;
-                for (auto& v : voice)
-                    if (v.key >= 0 && v.gate) { v.aStage = v.fStage = kSnubbed; v.aFloor = 0.2 * v.aEnv; v.fFloor = 0.2 * v.fEnv; }
+                strike();
             }
         }
         else repPh = 0.0;
 
         // the shared oscillators: tremolo, vibrato, pulse-width sweep
-        const double trHz = 2.0 + 7.0 * (double) p.tremSpeed;      // 2 .. 9 Hz
+        const double trHz = p.tremPeriod > 0.0 ? 1.0 / p.tremPeriod : 2.0 + 7.0 * (double) p.tremSpeed;      // free: 2 .. 9 Hz
         trPh += trHz / sr; if (trPh >= 1.0) trPh -= 1.0;
+        if (trShift != 0.0)
+        {
+            const double d = std::fabs (trShift) < 1.0e-9 ? trShift : trShift * cSmooth;
+            trShift -= d;
+            trPh += d;
+            trPh -= std::floor (trPh);
+        }
         vibPh += 5.6 / sr; if (vibPh >= 1.0) vibPh -= 1.0;           // the D575 Solo's ~5.6 Hz (ESTIMATE)
         pwmPh += 0.8 / sr; if (pwmPh >= 1.0) pwmPh -= 1.0;
         const double trem = 1.0 - (double) p.tremDepth * 0.5 * (1.0 + std::sin (2.0 * kPi * trPh));
@@ -380,6 +405,18 @@ private:
         for (auto& v : voice) if (v.key == k) v.gate = false;
     }
 
+    // a tick of the Repeat. In time with the DAW a note played just before the beat is not struck twice.
+    void strike() noexcept
+    {
+        for (auto& v : voice)
+            if (v.key >= 0 && v.gate && (p.repeatPeriod <= 0.0 || v.t >= 0.03))
+            {
+                v.aStage = v.fStage = kSnubbed;
+                v.aFloor = 0.2 * v.aEnv;
+                v.fFloor = 0.2 * v.fEnv;
+            }
+    }
+
     // per sample: 1 - exp(-1/(T*sr)) for a time T, fader 0..1 -> min..max seconds (exponential)
     double rate (float f, double tmin, double tmax) const noexcept
     {
@@ -387,7 +424,7 @@ private:
         return 1.0 - std::exp (-1.0 / (t * sr));
     }
     static constexpr int kSnubbed = 3;         // an envelope stage: discharging at a tick of the Repeat
-    static constexpr double kSnub = 0.003;     // its RC, s (ESTIMATE): a fifth after 4.8 ms, the ticks being 62 ms or more apart
+    static constexpr double kSnub = 0.003;     // its RC, s (ESTIMATE): a fifth after 4.8 ms, the free ticks being 62 ms or more apart
     static void env (double& e, int& stage, bool gate, double ra, double rd, double s, double rr, double rs, double floor) noexcept
     {
         if (! gate) stage = 2;
@@ -456,7 +493,7 @@ private:
 
     Params p;
     double sr = 48000.0, cSmooth = 0.001, vol = 0.0, volTarget = 0.0, ens = 0.0, ensTarget = 0.0;
-    double trPh = 0.0, vibPh = 0.0, pwmPh = 0.0, repPh = 0.0, rA = 0.01, rD = 0.001, rR = 0.001, fA = 0.01, fD = 0.001, fR = 0.001, rSnub = 0.01;
+    double trPh = 0.0, trShift = 0.0, vibPh = 0.0, pwmPh = 0.0, repPh = 0.0, rA = 0.01, rD = 0.001, rR = 0.001, fA = 0.01, fD = 0.001, fR = 0.001, rSnub = 0.01;
     static constexpr int kMix = 1 + BrassNetworks::kNum;
     double mix[kMix] { 1.0 }, mixTarget[kMix] { 1.0 };   // the filter, then the networks
     BrassNetworks brass;
