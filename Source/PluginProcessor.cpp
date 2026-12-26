@@ -284,6 +284,7 @@ void LowreyAudioProcessor::addParameters()
         const char* names[] = { "Swell MIDI Channel", "Great MIDI Channel", "Pedal MIDI Channel" };
         for (int i = 0; i < 3; ++i) add (choice (kParamMidiChannels[i], names[i], channels, i), "Global");
     }
+    add (choice (kParamStringsTgs, "Symphonic Strings Filters", { "H25-4", "TGS" }, 0), "String Symphonizer");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -357,7 +358,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pan[0] = P (kParamPanSwell); ap.pan[1] = P (kParamPanGreat);
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
     ap.ensemble = P (kParamEnsemble);
-    ap.stringsModel = P (kParamStringsModel);
+    ap.stringsModel = P (kParamStringsModel); ap.stringsTgs = P (kParamStringsTgs);
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
     ap.symphOn = P (kParamSymphOn);
     for (int i = 0; i < 3; ++i) ap.choir[i] = P (kParamChoirIds[i]);
@@ -507,6 +508,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.choirVolume = val (ap.choirVolume);
     s.choirVowel = (int) std::lround (val (ap.choirVowel));
     s.stringsModel = val (ap.stringsModel) >= 0.5f ? 1 : 0;
+    s.stringsTgs = val (ap.stringsTgs) >= 0.5f;
     s.h25Strings = 0;
     for (int i = 0; i < 5; ++i) if (on (ap.h25Strings[i])) s.h25Strings |= 1u << i;   // stereo where no built-in rotor takes it in mono
     // the rockers have two sets of values: Main/Both/Leslie inside the built-in Leslie, Left/Centre/Right

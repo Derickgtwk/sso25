@@ -27,6 +27,7 @@ are all its own. The others make it stronger:
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
 | **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, softer key envelopes, and flutes and reeds placed apart in stereo |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
+| **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
 | **D575 Cotillion** (integrated circuits) | The Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
 | **Freeman String Symphonizer** | A string section that moves, with its own bass, treble, sustain and reverb |
 | **The Symphonizers together** | A synthesizer played from faders: oscillator, filter, the GAK25H's brass sounds to add together, two envelopes, tremolo, repeat and vibrato |
@@ -206,7 +207,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
   until you close it, and a preset that uses it opens it for itself), below everything else, so nothing moves: the
   synthesizer on the left, the strings and the Choir on the right, under gold titles. Its keys light up when on, and
-  carry their names; the strings' tone faders rest, faded, with the Symphonic strings. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
+  carry their names; the strings are the **FREEMAN**, the **TGS** or the **SYMPHONIC** ones, and the Freeman's tone faders and its LOWER and UPPER rest with the other two. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
   them off. The synthesizer sounds once its VOLUME fader is up; drag a
   fader up or down, double-click it for its default. Its BRASS MIXER adds four brass sounds to its own filter:
   FLUGEL with CORNET makes a Tuba, CORNET with POST a Trumpet, FLUGEL with KRUMET a Saxophone. Its CANCEL

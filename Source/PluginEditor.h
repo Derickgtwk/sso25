@@ -465,7 +465,7 @@ private:
     Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
                          { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader, strReverbFader;
-    Piston strModelKeys[2] { { "", Piston::Black }, { "", Piston::Black } };    // the Freeman or the Symphonic Strings
+    Piston strModelKeys[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };    // the Freeman, the TGS's strings or the H25-4's
     Piston strManualKeys[2] { { "", Piston::Black }, { "", Piston::Black } };   // the strings play the LOWER or the UPPER manual
     // the D575 Choir (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the vowel of the moment
     Piston choirLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };

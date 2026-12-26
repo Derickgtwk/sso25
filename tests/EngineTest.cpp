@@ -953,6 +953,52 @@ int main (int argc, char** argv)
         run (st, m1, s1, w1);
         same = true; for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
         CHECK (same && rms (s1) > 1.0e-3 && finite (s1), "H25-4 Symphonic Strings: heard only through the Ensemble's speakers (the organ's own output bit-identical)");
+        // the TGS's filters on the same strings (owner, 2026-12-26)
+        {
+            Settings tg = st; tg.stringsTgs = true;
+            std::vector<float> m2, s2; int w2 = 0;
+            run (tg, m2, s2, w2);
+            bool organ = m0.size() == m2.size(); for (size_t i = 0; organ && i < m0.size(); ++i) organ = m0[i] == m2[i];
+            const double db = 20.0 * std::log10 (rms (s2) / rms (s1));
+            CHECK (organ && finite (s2) && std::fabs (db) < 4.0, "TGS strings: only through the Ensemble, about as loud as the H25-4's (%+.1f dB)", db);
+            // one filter per voice: the Viola keeps its level over the keyboard, where the H25-4's falls towards the treble
+            auto level = [&] (bool tgs, int key)
+            {
+                lowrey::SymphonicStringsH25 v; v.prepare (48000.0); v.set (1u << lowrey::SymphonicStringsH25::Viola8Up, 0.0f, 1.0f, 0.5f, tgs);
+                lowrey::ToneGenerator gen; gen.prepare (48000.0);
+                bool up[61] {}, down[61] {}; up[key] = true;
+                double sum = 0.0;
+                for (int n = 0; n < 24000; ++n)
+                {
+                    if (n % 64 == 0) v.neededTones (up, down, [] (int) {});
+                    gen.tick (1.0);
+                    const double x = v.process (up, down, gen.sq);
+                    if (n >= 12000) sum += x * x;
+                }
+                return 10.0 * std::log10 (sum / 12000.0);
+            };
+            double lo = 1e9, hi = -1e9; for (int k = 0; k <= 60; k += 12) { const double l = level (true, k); lo = std::min (lo, l); hi = std::max (hi, l); }
+            const double fall = level (false, 0) - level (false, 60);
+            CHECK (hi - lo < 6.0 && fall > 10.0, "TGS strings: C2 to C7 within %.1f dB (the H25-4's fall %.1f dB)", hi - lo, fall);
+            // changing the filters while a chord sounds: no jump larger than either sound makes by itself; both manuals apart add up to both together
+            lowrey::SymphonicStringsH25 a, b; for (auto* v : { &a, &b }) v->prepare (48000.0);
+            lowrey::ToneGenerator gen; gen.prepare (48000.0);
+            bool up[61] {}, down[61] {}; up[24] = up[28] = up[31] = down[12] = down[19] = true;
+            double steady = 0.0, change = 0.0, sumErr = 0.0; float last = 0.0f;
+            for (int n = 0; n < 96000; ++n)
+            {
+                if (n % 64 == 0)
+                    for (auto* v : { &a, &b }) { v->set (31u, 0.3f, 1.0f, 0.5f, (n / 12032) % 2 == 1); v->neededTones (up, down, [] (int) {}); }
+                gen.tick (1.0);
+                float low = 0.0f;
+                const float x = a.process (up, down, gen.sq), y = b.process (up, down, gen.sq, &low);
+                sumErr = std::max (sumErr, (double) std::fabs (x - (y + low)));
+                const double step = std::fabs (x - last); last = x;
+                if (n > 4800) { if (n % 12032 < 4800) change = std::max (change, step); else steady = std::max (steady, step); }
+            }
+            CHECK (change < steady * 1.15, "TGS strings: switching to and fro under a chord makes no click (step %.4f, playing %.4f)", change, steady);
+            CHECK (sumErr < 1.0e-5, "TGS strings: the two manuals apart add up to both together (%.1e)", sumErr);
+        }
     }
 
     // ------------------------------------------------ the chorus in stereo (2026-12-20): Main left, Leslie right

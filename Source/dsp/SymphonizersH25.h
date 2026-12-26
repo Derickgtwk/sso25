@@ -122,6 +122,46 @@ struct Net3
     }
 };
 
+// The Symphonic Strings of the Lowrey TGS, Symphonic Holiday (owner, 2026-12-26), service manual Drawing 6. The same
+// five voices, but one filter per voice for the whole keyboard, from the voice's collector into the String Volume's 10K:
+//   Viola 8', Violina 4':  .015 MFD, 47K parallel with (47K + C), 22K      C = 500P (Viola), 300P (Violina)
+//   Cello 16':             .1 MFD, 56K
+// So every key keeps the same tone and nearly the same level, where the H25-4's half-octave networks follow the pitch.
+// The tones are this organ's own (owner's choice); the TGS's diode keyers give a square with a rounded rise, close to them.
+struct NetTgs
+{
+    double b[3] {}, a[2] {}, z[2] {};
+    void design (int footage, double sr) noexcept   // 0 Cello 16', 1 Viola 8', 2 Violina 4'
+    {
+        const double RL = 10.0e3, k = 2.0 * sr;
+        double n[3] {}, d[3] {};
+        if (footage == 0)
+        {
+            const double C = .1e-6;
+            n[1] = RL * C; d[0] = 1.0; d[1] = (56.0e3 + RL) * C;
+        }
+        else
+        {
+            const double C1 = .015e-6, R = 47.0e3, T = R * (footage == 1 ? 500.0e-12 : 300.0e-12), S = 22.0e3 + RL;
+            n[1] = RL * C1; n[2] = 2.0 * RL * C1 * T;
+            d[0] = 1.0; d[1] = 2.0 * T + C1 * (S + R); d[2] = C1 * (2.0 * T * S + R * T);
+        }
+        const double a0 = d[0] + d[1] * k + d[2] * k * k;   // bilinear
+        b[0] = (n[1] * k + n[2] * k * k) / a0; b[1] = -2.0 * n[2] * k * k / a0; b[2] = (n[2] * k * k - n[1] * k) / a0;
+        a[0] = 2.0 * (d[0] - d[2] * k * k) / a0; a[1] = (d[0] - d[1] * k + d[2] * k * k) / a0;
+    }
+    double process (double x) noexcept
+    {
+        const double y = b[0] * x + z[0];
+        z[0] = b[1] * x - a[0] * y + z[1];
+        z[1] = b[2] * x - a[1] * y;
+        return y;
+    }
+    bool silent() const noexcept { return std::fabs (z[0]) + std::fabs (z[1]) < 1.0e-9; }
+    void reset() noexcept { z[0] = z[1] = 0.0; }
+    void add (const NetTgs& o) noexcept { z[0] += o.z[0]; z[1] += o.z[1]; }
+};
+
 // the organ's tone of key k at 16' (f -1), 8' (f 0) or 4' (f 1): the bank (C2..E7) has no octave under
 // key 0, so 16' folds up there (the H25 has a low-octave divider for it); past the top, an octave down
 inline int toneFor (int k, int f) noexcept
@@ -165,6 +205,7 @@ public:
             net[g].design (kNet[g][0], kNet[g][1], kNet[g][2], kNet[g][3], kNet[g][4], sr);
             lowerNet[g] = net[g];
         }
+        for (int f = 0; f < 3; ++f) { tgsNet[f].design (f, sr); lowerTgsNet[f] = tgsNet[f]; }
         for (int k = 0; k < kNumKeys; ++k)
         {
             const int j = k / 6 - (k / 12);   // half-octave of the keyboard: C-F, F#-B
@@ -188,13 +229,19 @@ public:
         std::memset (env, 0, sizeof (env));
         for (auto& n : net) n.reset();
         for (auto& n : lowerNet) n.reset();
+        for (auto& n : tgsNet) n.reset();
+        for (auto& n : lowerTgsNet) n.reset();
+        tgsMix = tgsTarget;
         for (auto& g : footGain) g = 0.0;
         live = false;
     }
 
-    // mask: bits of Footage; sustain 0..1 (release 50 ms .. 2 s); volume 0..1; balance 0 lower .. 1 upper
-    void set (unsigned m, float sustain, float volume, float balance) noexcept
+    // mask: bits of Footage; sustain 0..1 (release 50 ms .. 2 s); volume 0..1; balance 0 lower .. 1 upper; tgs: the
+    // TGS's filters instead of the H25-4's
+    void set (unsigned m, float sustain, float volume, float balance, bool tgs = false) noexcept
     {
+        tgsTarget = tgs ? 1.0 : 0.0;
+        if (! active()) tgsMix = tgsTarget;   // silent: nothing to fade
         mask = m & 31u;
         cRel = 1.0 - std::exp (-1.0 / (sr * 0.05 * std::pow (40.0, (double) std::clamp (sustain, 0.0f, 1.0f))));
         vol = std::clamp ((double) volume, 0.0, 1.0);
@@ -238,13 +285,29 @@ public:
             if (t == 0.0 && footGain[f] < 1.0e-6) footGain[f] = 0.0;
             anyFoot = anyFoot || footGain[f] != 0.0;
         }
-        if (lowerApart == nullptr && wasApart) for (int g = 0; g < kNumGroups; ++g) { net[g].add (lowerNet[g]); lowerNet[g].reset(); }
+        if (tgsMix != tgsTarget)   // from one set of filters to the other in a short fade: both run meanwhile
+        {
+            tgsMix += (tgsTarget - tgsMix) * cFade;
+            if (std::fabs (tgsTarget - tgsMix) < 1.0e-5)
+            {
+                tgsMix = tgsTarget;
+                if (tgsTarget == 0.0) for (int f = 0; f < 3; ++f) { tgsNet[f].reset(); lowerTgsNet[f].reset(); }
+                else for (int g = 0; g < kNumGroups; ++g) { net[g].reset(); lowerNet[g].reset(); }
+            }
+        }
+        if (lowerApart == nullptr && wasApart)
+        {
+            for (int g = 0; g < kNumGroups; ++g) { net[g].add (lowerNet[g]); lowerNet[g].reset(); }
+            for (int f = 0; f < 3; ++f) { tgsNet[f].add (lowerTgsNet[f]); lowerTgsNet[f].reset(); }
+        }
         wasApart = lowerApart != nullptr;
-        double both[kNumGroups] {}, apart[kNumGroups] {};
+        double both[kNumGroups] {}, apart[kNumGroups] {}, tgsBoth[3] {}, tgsApart[3] {};   // the TGS: one wire per voice
+        const bool tgsRuns = tgsMix != 0.0, h25Runs = tgsMix != 1.0;
         bool any = false;
         for (int m = 0; m < 2; ++m)
         {
             double* bus = m == 0 && lowerApart != nullptr ? apart : both;
+            double* tgsBus = m == 0 && lowerApart != nullptr ? tgsApart : tgsBoth;
             const bool* held = m == 0 ? lowerHeld : upperHeld;
             const double bal = m == 0 ? balLower : balUpper;
             const double g0 = m == 0 ? 0.0 : footGain[Cello16] * kCelloLevel * bal;
@@ -257,6 +320,13 @@ public:
                 else { e -= e * cRel; if (e < 1.0e-5) e = 0.0; }
                 if (e == 0.0) continue;
                 any = true;
+                if (tgsRuns)
+                {
+                    if (g0 != 0.0) tgsBus[0] += e * g0 * (double) sq[tone[0][k]];
+                    if (g1 != 0.0) tgsBus[1] += e * g1 * (double) sq[tone[1][k]];
+                    if (g2 != 0.0) tgsBus[2] += e * g2 * (double) sq[tone[2][k]];
+                    if (! h25Runs) continue;
+                }
                 if (g0 != 0.0) bus[group[0][k]] += e * g0 * (double) sq[tone[0][k]];
                 if (g1 != 0.0) bus[group[1][k]] += e * g1 * (double) sq[tone[1][k]];
                 if (g2 != 0.0) bus[group[2][k]] += e * g2 * (double) sq[tone[2][k]];
@@ -274,8 +344,25 @@ public:
             }
             return out;
         };
-        const double out = through (net, both);
-        if (lowerApart != nullptr) *lowerApart = (float) (through (lowerNet, apart) * vol * kOutputScale);
+        auto throughTgs = [&ring] (h25::NetTgs* nets, const double* bus)
+        {
+            double out = 0.0;
+            for (int f = 0; f < 3; ++f)
+            {
+                if (bus[f] == 0.0 && nets[f].silent()) continue;
+                out += nets[f].process (bus[f]) * (f == 0 ? kTgsLevel / kCelloLevel : kTgsLevel);   // the Cello's own level is the circuit's
+                ring = true;
+            }
+            return out;
+        };
+        auto filtered = [&] (h25::Net3* nets, const double* bus, h25::NetTgs* tgsNets, const double* tgsBus)
+        {
+            if (! tgsRuns) return through (nets, bus);
+            if (! h25Runs) return throughTgs (tgsNets, tgsBus);
+            return through (nets, bus) * (1.0 - tgsMix) + throughTgs (tgsNets, tgsBus) * tgsMix;
+        };
+        const double out = filtered (net, both, tgsNet, tgsBoth);
+        if (lowerApart != nullptr) *lowerApart = (float) (filtered (lowerNet, apart, lowerTgsNet, tgsApart) * vol * kOutputScale);
         live = any || ring || anyFoot;
         return (float) (out * vol * kOutputScale);
     }
@@ -283,6 +370,9 @@ public:
 private:
     static constexpr double kCelloLevel = 0.6;    // the Cello 16' collector against the others (by ear: estimate)
     static constexpr double kOutputScale = 0.2;    // level: set against the Freeman strings (see tests)
+    static constexpr double kTgsLevel = 3.35;      // the TGS's filters lose more: Viola and Violina as loud as the H25-4's (chords)
+    double tgsMix = 0.0, tgsTarget = 0.0;          // 0 the H25-4's filters, 1 the TGS's
+    h25::NetTgs tgsNet[3], lowerTgsNet[3];
     double sr = 48000.0, cAtk = 0.0, cRel = 0.0, cFade = 0.0, vol = 0.7, balLower = 1.0, balUpper = 1.0;
     unsigned mask = 0;
     bool live = false, wasApart = false;

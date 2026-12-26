@@ -1755,7 +1755,15 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         // green and LOWER yellow, as its string buttons under KEYBOARD; PEDALS and the filter's types blue; solos red
         const yup::Color amber (0xfff6b94e);
         wireChoice (strModelKeys[0], kParamStringsModel, kParamStringsModel, 0, amber, "FREEMAN");
-        wireChoice (strModelKeys[1], kParamStringsModel, kParamStringsModel, 1, amber, "SYMPHONIC");
+        // the Symphonic Strings of the TGS and of the H25-4: the model, and whose filters (owner, 2026-12-26: the TGS second)
+        for (int i = 1; i < 3; ++i)
+        {
+            auto& b = strModelKeys[i];
+            const bool tgs = i == 1;
+            wireChoice (b, tgs ? kParamStringsTgs : "ui_strings_h25", kParamStringsModel, 1, amber, tgs ? "TGS" : "SYMPHONIC");
+            b.isLatched = [this, tgs] { return symStrings() && (proc.getPlain (kParamStringsTgs) >= 0.5f) == tgs; };
+            b.onPress = [this, tgs] { proc.setPlain (kParamStringsTgs, tgs ? 1.0f : 0.0f); proc.setPlain (kParamStringsModel, 1.0f); timerCallback(); };
+        }
 
         // the Symphonizer synthesizer (owner, 2026-12-22): its faders, then its lit keys
         for (int i = 0; i < kNumSynthFaders; ++i)
@@ -1886,6 +1894,12 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     setupFader (strReverbFader, kParamStringReverb);
     wireChoice (strManualKeys[0], kParamStringManual, kParamStringManual, 0, sc::keyYellow, "LOWER");
     wireChoice (strManualKeys[1], kParamStringManual, kParamStringManual, 1, sc::keyGreen, "UPPER");
+    // the Symphonic Strings have voices for each manual instead: there these two rest, unlit, as the tone faders do
+    for (auto& k : strManualKeys)
+    {
+        k.isLatched = [this, lit = k.isLatched] { return ! symStrings() && lit(); };
+        k.onPress = [this, press = k.onPress] { if (! symStrings()) press(); };
+    }
     // the Symphonic strings have no such controls: they rest, faded
     for (auto* f : { &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader }) f->isDisabled = [this] { return symStrings(); };
     // the D575 Choir: Upper Choir, Lower Choir, Solo Voice (each on its own), the volume, the vowel
@@ -3139,13 +3153,15 @@ void LowreyAudioProcessorEditor::layout()
         keys ({ &synthManualKeys[0], &synthManualKeys[1], &synthManualKeys[2] }, 1, 15.0f, 16.0f, 1);
 
         keys ({ &strLamps[0], &strLamps[1], &strLamps[2], &strLamps[3], &strLamps[4], &strLamps[5] }, 0, 16.0f, 19.1f, 3);
-        keys ({ &strModelKeys[0], &strModelKeys[1], &strManualKeys[0], &strManualKeys[1] }, 0, 19.2f, 20.4f, 1);
+        keys ({ &strModelKeys[0], &strModelKeys[1], &strModelKeys[2] }, 0, 19.2f, 20.4f, 1);
         fader (strSustainFader, 0, 20.4f); fader (strVolumeFader, 0, 21.4f); fader (strBalanceFader, 0, 22.4f, 1.6f);
-        fader (strBassFader, 1, 16.0f); fader (strTrebleFader, 1, 17.0f); fader (strAnimFader, 1, 18.0f); fader (strReverbFader, 1, 19.0f);
+        // the Freeman's own: its tone, movement and reverb, and the manual it plays on
+        for (int i = 0; auto* f : { &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader }) fader (*f, 1, 16.0f + 0.77f * (float) i++, 0.77f);
+        keys ({ &strManualKeys[0], &strManualKeys[1] }, 1, 19.12f, 20.0f, 1);
         keys ({ &choirLamps[0], &choirLamps[1], &choirLamps[2] }, 1, 20.05f, 21.35f, 1);
         fader (choirVolumeFader, 1, 21.35f);
         choirVowels.setBounds (cells (1, 22.35f, 24.0f).withTrimmedTop (fy).reduced (2.0f, 1.0f));
-        for (auto* f : { &synthFaders[0], &synthFaders[3], &synthFaders[5], &synthMixFaders[0], &synthFaders[9], &synthFaders[13], &synthFaders[17], &synthFaders[20], &synthFaders[22], &strBassFader })
+        for (auto* f : { &synthFaders[0], &synthFaders[3], &synthFaders[5], &synthMixFaders[0], &synthFaders[9], &synthFaders[13], &synthFaders[17], &synthFaders[20], &synthFaders[22] })
             f->scaleNumbers = true;
 
         for (int i = 0; i < kNumSynthModules; ++i)
