@@ -26,7 +26,8 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # not newer: there CMake compiles YUP's shader tool in a way ccache cannot keep (2.5 minutes each time)
+    runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
