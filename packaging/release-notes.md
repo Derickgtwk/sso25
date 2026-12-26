@@ -18,7 +18,7 @@
 - **The synthesizer in time with the DAW.** With SYNC on, its Repeat (1/4 to 1/32) and its Tremolo (1/2 to 1/16 triplets) follow the tempo and the bar, as the organ's repeats do. The note value shows under each fader. A preset or project of yours that has SYNC on together with the synthesizer's Repeat or Tremolo will now play them at note values.
 - **A vowel that stays, for the Choir.** Click one of the six vowels on the plate and the Choir keeps to it; click it again and they take turns, as on the D575. Presets remember it.
 - Presets and projects made with the Brass Symphonizer or the Wow Wow up to 0.8.4.9 now open with those circuits again. In 0.8.5 they opened with the synthesizer's nearest settings.
-- **A second Leslie rotor, the Rotosonic.** Right-click the wood or the panel > Leslie speaker > Rotosonic 6x9. Its 6x9" speaker turns inside the drum and plays through a slot, so each turn swings the volume and the brightness much deeper than the built-in rotor does. The drum's size comes from a photo of a real one and its shadow is calculated; the speaker's own tone is an estimate. The default speaker has not changed.
+- **A second Leslie rotor, the Rotosonic.** Right-click the wood or the panel > Leslie speaker > Rotosonic warm. Its oval speaker turns inside the drum and plays through a slot, so each turn swings the volume and the brightness much deeper than the built-in rotor does. The drum's size comes from a photo of a real one and its shadow is calculated; the speaker's own tone is a character, that of an oval paper cone, and not a measured model. The default speaker has not changed.
 
 ### Fixes
 

@@ -2361,7 +2361,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     spkMenu.note ("Other 8\" speakers (only the cone changes; \"ideal\" = a type, not a product):");
     for (int v = Speakers::JensenIdeal; v < Speakers::kNumVoicings; ++v)
     {
-        if (v == Speakers::Rotosonic6x9) continue;   // another rotor: below
+        if (v == Speakers::RotosonicWarm) continue;   // another rotor: below
         const auto* d = Speakers::driver (v);
         const bool isDefault = v == LowreyAudioProcessor::kDefaultSpeaker;
         spkMenu.item (yup::String (d->name) + "  (" + d->note + (isDefault ? "; default)" : ")"), true, spk == v, [this, v] { proc.setLeslieSpeaker (v); });
@@ -2369,8 +2369,8 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     spkMenu.item ("Lucy  (bright, thin: the Lucy in the Sky record)", true, spk == Speakers::Lucy, [this] { proc.setLeslieSpeaker (Speakers::Lucy); });
     // not another cone but another rotor (owner, 2026-12-26)
     spkMenu.note ("Another rotor (the speaker turns with the drum):");
-    spkMenu.item (yup::String (Speakers::driver (Speakers::Rotosonic6x9)->name) + "  (" + Speakers::driver (Speakers::Rotosonic6x9)->note + ")", true,
-                  spk == Speakers::Rotosonic6x9, [this] { proc.setLeslieSpeaker (Speakers::Rotosonic6x9); });
+    spkMenu.item (yup::String (Speakers::driver (Speakers::RotosonicWarm)->name) + "  (" + Speakers::driver (Speakers::RotosonicWarm)->note + ")", true,
+                  spk == Speakers::RotosonicWarm, [this] { proc.setLeslieSpeaker (Speakers::RotosonicWarm); });
     // the speaker is the built-in Leslie's: External sends the amplifier's output on, with no speaker
     const bool internal = (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieInternal;
     m.addSub (yup::String ("Leslie speaker: ") + LowreyAudioProcessor::speakerName (spk) + (onLine ? offLine : internal ? yup::String() : yup::String ("  (Internal only)")), spkMenu, ! onLine);

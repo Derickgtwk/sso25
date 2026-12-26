@@ -94,7 +94,7 @@ public:
         0.0009906,   // Radio/PA 50s
         0.0009188,   // JBL LE8T
         0.0009354,   // Altec 403A
-        0.0008937,   // Rotosonic 6x9
+        0.0008937,   // Rotosonic warm
     };
 
     enum Speed { Slow = 0, Fast = 1, Stop = 2 };   // the LESLIE TREM parameter's values
@@ -325,7 +325,7 @@ public:
     }
 
 private:
-    bool turning() const noexcept { return speakers.getVoicing() == Speakers::Rotosonic6x9; }
+    bool turning() const noexcept { return speakers.getVoicing() == Speakers::RotosonicWarm; }
 
     static constexpr double kPi = 3.14159265358979323846;
     static constexpr double kSoundSpeed = 343.0;

@@ -1446,7 +1446,7 @@ int main (int argc, char** argv)
     // owner, 2026-12-21: the stationary speakers in phase with the stopped Leslie (no comb). Impulse into
     // each amplifier alone, the rotor at rest facing the grille: the peak of the two responses'
     // cross-correlation within 3 samples of zero (it was 55 samples, 1.15 ms, before the alignment)
-    for (int voicing : { leslie::Speakers::JensenIdeal, leslie::Speakers::Festival, leslie::Speakers::Rotosonic6x9 })
+    for (int voicing : { leslie::Speakers::JensenIdeal, leslie::Speakers::Festival, leslie::Speakers::RotosonicWarm })
         for (double rate : { 44100.0, 48000.0, 96000.0 })
         {
             auto ir = [&] (bool main)
@@ -2384,7 +2384,7 @@ int main (int argc, char** argv)
                 for (double hz : { 300.0, 700.0, 1500.0, 3000.0, 6000.0 }) worst = std::max (worst, std::abs (toneDb (v, hz) - toneDb (SP::Festival, hz)));
                 // the measured Jensens differ from the legacy model by up to ~8 dB; the Rotosonic is not another cone
                 // but another drum, whose slot stopped where it faces a microphone is brighter than the Festival's baffle
-                const bool drum = v == SP::Rotosonic6x9;
+                const bool drum = v == SP::RotosonicWarm;
                 const double allowed = drum ? 18.0 : 12.0;
                 CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (%s)", d->name, worst, drum ? "another drum" : "same drum, other cone");
                 for (int w = 0; w < v; ++w)

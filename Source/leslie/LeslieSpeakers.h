@@ -84,7 +84,7 @@ public:
 
     // presets and projects save the name, not the number; from here on append only
     enum Voicing { Festival = 0, Lucy = 1, JensenIdeal = 2, CelestionEight15 = 3, RadioPA50s = 4, JblLE8T = 5, Altec403A = 6,
-                   Rotosonic6x9 = 7, kNumVoicings = 8 };
+                   RotosonicWarm = 7, kNumVoicings = 8 };
     static constexpr float kLucyTrim = 0.42657952f;  // -7.4 dB: the resonance makes full registrations louder
 
     // a rotor driver modelled against the C8R of "Jensen legacy" (see the top of this file)
@@ -128,7 +128,7 @@ public:
             { "JBL LE8T",    "60s JBL full-range: published T/S, extended top",        45.0, 0.56, 7000.0,  1200.0, 0.7, -1.0,  9000.0, 1.0, 1.5,  1.0069f, kBaseLegacy },
             { "Altec 403A",  "Altec alnico paging/full-range: uniform 70 Hz-11 kHz",   80.0, 1.50, 4500.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.9284f, kBaseLegacy },
             // another rotor, not another cone: the speaker turns inside its own drum (Rotosonic.h)
-            { "Rotosonic 6x9", "a 6x9\" cone behind the slot of a 14\" drum", 0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.7700f, kBaseRotosonic },
+            { "Rotosonic warm", "the character of an oval paper cone, not a product", 0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.7700f, kBaseRotosonic },
         };
         return v >= JensenIdeal && v < kNumVoicings ? &kDrivers[v - JensenIdeal] : nullptr;
     }
@@ -200,9 +200,10 @@ public:
             }
             if (d->base == kBaseRotosonic)
             {
-                // a 6x9" paper cone in a closed plywood drum: no foam to soak up its presence. No published curve of
-                // a Jensen 6x9 was found: these are estimates from the drum's size
-                rotorEq[0].set (Biquad::HP,   120.0, 1.1, 0.0, sr);   // the cone on the drum's air (about 25 l)
+                // a 6x9" paper cone in a closed plywood drum: no foam to soak up its presence. A character, not a
+                // model (owner, 2026-12-26): no response curve of such a cone was found. The bass follows the published
+                // Fs 61 Hz, Qts 0.59, Vas 35 l of a paper 6x9 made today (MISCO 93093) in about 18 l; the rest is an estimate
+                rotorEq[0].set (Biquad::HP,   105.0, 1.0, 0.0, sr);   // the cone on the drum's air
                 rotorEq[1].set (Biquad::Peak, 2800.0, 1.0, 2.0, sr);  // the paper's presence
                 rotorEq[2].set (Biquad::LP,   7500.0, 0.8, 0.0, sr);  // its top
                 rotorEq[3].set (Biquad::Peak, 650.0, 1.0, 3.0, sr);   // the air between the cone and the slot
