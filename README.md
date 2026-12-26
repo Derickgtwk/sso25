@@ -27,7 +27,7 @@ are all its own. The others make it stronger:
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
 | **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, softer key envelopes, and flutes and reeds placed apart in stereo |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
-| **D575 Cotillion** (integrated circuits) | The Choir, which sings a new vowel with each key you press |
+| **D575 Cotillion** (integrated circuits) | The Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line |
 | **Freeman String Symphonizer** | A string section that moves, with its own bass, treble, sustain and reverb |
 | **The Symphonizers together** | A synthesizer played from faders: oscillator, filter, the GAK25H's brass sounds to add together, two envelopes, tremolo, repeat and vibrato |
 | **Garth Hudson's Lowreys** (The Band) | The deeper glide, a whole tone, next to the stock semitone |

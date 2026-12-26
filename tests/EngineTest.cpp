@@ -889,6 +889,30 @@ int main (int argc, char** argv)
             same = m0.size() == m1.size(); for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
             CHECK (same && w1 > 0 && rms (s1) > 1.0e-3 && finite (s1), "Upper Choir: sounds from the Ensemble only, the organ bit-identical");
         }
+        // its vowel: the Upper and the Lower Choir change it on a keyboard's first key only, so a chord whose notes land
+        // a few milliseconds apart and a legato line keep theirs; the Solo Voice on every new key (D575 Description p.7)
+        {
+            auto steps = [&] (unsigned mask, int man, bool otherHeld)
+            {
+                Settings c = base; c.choirMask = mask;
+                Engine e; e.prepare (SR); e.setSettings (c);
+                std::vector<float> o (480);
+                std::string seen;
+                auto go = [&] { e.render (o.data(), 480); seen += (char) ('0' + e.choirVowel()); };   // 10 ms
+                if (otherHeld) { e.noteOn (1 - man, 10); e.render (o.data(), 480); }
+                for (int k : { 24, 28, 31 }) { e.noteOn (man, k); go(); }        // a chord, note by note
+                e.noteOn (man, 36); e.noteOff (man, 24); go();                     // legato
+                for (int k : { 28, 31, 36 }) e.noteOff (man, k);
+                go();                                                              // all up: it stays
+                e.noteOn (man, 24); go();                                          // played again: the next
+                return seen;
+            };
+            const std::string up = steps (1, Engine::kUpper, false), low = steps (2, Engine::kLower, false), solo = steps (4, Engine::kUpper, false), other = steps (1, Engine::kUpper, true);
+            CHECK (up == "000001", "Upper Choir: one vowel for a chord and a legato line, the next after all keys are up (%s)", up.c_str());
+            CHECK (low == "000001", "Lower Choir: the same (%s)", low.c_str());
+            CHECK (other == "000001", "Upper Choir: the lower keyboard's keys do not hold its vowel (%s)", other.c_str());
+            CHECK (solo == "012334", "Solo Voice: a new vowel on every new key (%s)", solo.c_str());
+        }
         // the whole section off: every Symphonizer voice and cancel lit, the organ exactly as alone
         for (int sm = 0; sm < 2; ++sm)
         {

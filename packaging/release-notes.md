@@ -17,6 +17,7 @@
 
 ### Fixes
 
+- **The Choir keeps its vowel through chords and legato.** It skipped vowels when the notes of a chord did not land at the same instant. As the D575's manual says, the Upper and the Lower Choir now change vowel only on the first key after all of a keyboard's keys are up; the Solo Voice still changes with every new key.
 - **Presets no longer switch the keyboard split.** A preset saved while the split was on divided the keyboard again each time it was loaded, even after you had switched the split off. The split and its point now change only when you change them; what older presets hold of them is skipped.
 - **A split left on by mistake is easy to see.** The SPLIT button stays lit and the split point stands beside the preset's name while the keyboard is split. SPLIT opens a menu with large rows, and the browser version starts every visit with the split off.
 - **The synthesizer's Repeat no longer clicks.** At every strike the held notes dropped to a fifth of their level all at once, which made a crackle that ran along with the Repeat, loudest on dark, sustained sounds. They now fall in about 5 milliseconds, and the strikes keep their strength and their speed.
