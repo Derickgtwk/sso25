@@ -684,33 +684,51 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (resetAsked.exchange (false)) engine.allNotesOff();   // before this block's own notes
 
     Settings s; buildSettings (s);
-    // The repeat in time with the DAW: the period from its tempo, the phase from its
+    // The repeats in time with the DAW: the period from its tempo, the phase from its
     // position. The lever's note value is the time from one strike to the next: the Marimba Repeat's two
     // pulse trains take turns, so each has twice that period; the plain repeat strikes every time.
-    double repeatPhase = -1.0, strikePhase = -1.0;
-    if (s.repeatOn && on (ap.repeatSync))
+    // The synthesizer's Repeat and Tremolo have note values of their own.
+    double repeatPhase = -1.0, strikePhase = -1.0, synthRepeatPhase = -1.0, synthTremPhase = -1.0;
+    if (on (ap.repeatSync))
     {
-        const int note = yup::jlimit (0, kNumRepeatNotes - 1, (int) std::lround (val (ap.repeatNote)));
-        const double busQuarters = 2.0 * kRepeatNoteQuarters[note];   // Pulse #1 to Pulse #1
-        double bpm = 120.0;
+        double bpm = 120.0, position = 0.0;
+        bool playing = false;
         if (context.playHead != nullptr)
             if (const auto pos = context.playHead->getPosition())
             {
                 if (const auto b = pos->getBpm(); b && *b >= 20.0 && *b <= 999.0) bpm = *b;
-                if (const auto ppq = pos->getPpqPosition(); ppq && pos->getIsPlaying())
-                {
-                    const double q = std::fmod (*ppq, busQuarters);
-                    repeatPhase = (q < 0.0 ? q + busQuarters : q) / busQuarters;
-                    strikePhase = std::fmod (2.0 * repeatPhase, 1.0);
-                }
+                if (const auto ppq = pos->getPpqPosition(); ppq && pos->getIsPlaying()) { position = *ppq; playing = true; }
             }
-        s.repeatPeriod = busQuarters * 60.0 / bpm;
-        s.strikePeriod = 0.5 * s.repeatPeriod;
-        s.strikeSynced = strikePhase >= 0.0;
+        // where the DAW is in a period of that many quarter notes, 0..1; -1 when it is stopped
+        auto phaseIn = [&] (double quarters)
+        {
+            if (! playing) return -1.0;
+            const double q = std::fmod (position, quarters);
+            return (q < 0.0 ? q + quarters : q) / quarters;
+        };
+        if (s.repeatOn)
+        {
+            const int note = yup::jlimit (0, kNumRepeatNotes - 1, (int) std::lround (val (ap.repeatNote)));
+            const double busQuarters = 2.0 * kRepeatNoteQuarters[note];   // Pulse #1 to Pulse #1
+            repeatPhase = phaseIn (busQuarters);
+            if (playing) strikePhase = std::fmod (2.0 * repeatPhase, 1.0);
+            s.repeatPeriod = busQuarters * 60.0 / bpm;
+            s.strikePeriod = 0.5 * s.repeatPeriod;
+            s.strikeSynced = playing;
+        }
+        if (const int note = synthRepeatNote (s.synth.repeat); note >= 0)
+        {
+            s.synth.repeatPeriod = kRepeatNoteQuarters[note] * 60.0 / bpm;
+            synthRepeatPhase = phaseIn (kRepeatNoteQuarters[note]);
+        }
+        const double tremQuarters = kTremNoteQuarters[synthTremNote (s.synth.tremSpeed)];
+        s.synth.tremPeriod = tremQuarters * 60.0 / bpm;
+        synthTremPhase = phaseIn (tremQuarters);
     }
     engine.setSettings (s);
     if (repeatPhase >= 0.0) engine.syncRepeat (s.repeatTogether ? strikePhase : repeatPhase);
     if (strikePhase >= 0.0) engine.syncPercussion (strikePhase);
+    engine.syncSynth (synthRepeatPhase, synthTremPhase);
     tube.setDriveDb (s.driveDb);
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());

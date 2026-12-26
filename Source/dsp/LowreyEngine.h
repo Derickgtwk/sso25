@@ -904,6 +904,9 @@ public:
     // The same for the Percussion under the plain repeat (its period is Settings::strikePeriod).
     void syncPercussion (double phase) noexcept { perc.sync (phase); }
 
+    // The same for the synthesizer's Repeat and Tremolo (their periods are in Settings::synth).
+    void syncSynth (double repeatPhase, double tremPhase) noexcept { sym.syncSynth (repeatPhase, tremPhase); }
+
     // Tempo sync: where the repeat clock is in its period (0..1), from the DAW's position. Called
     // before render while the transport plays; the clock then runs on at the period of the settings.
     void syncRepeat (double phase) noexcept

@@ -212,6 +212,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **The levers** (EXPRESSION, DRIVE, MASTER, REPEAT SPEED, GOLDEN HARP SPEED beside HARP and CHORUS SPEED under
   its rocker) and every small fader move with a drag or the mouse wheel.
 - **REPEAT SPEED** with **SYNC** on picks a note value (1/4 to 1/32) and follows the DAW's tempo.
+  SYNC also puts the synthesizer's REPEAT and tremolo SPEED in time: their faders then pick note values, shown under them.
 
 ### Outputs
 

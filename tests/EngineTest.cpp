@@ -378,6 +378,56 @@ int main (int argc, char** argv)
         std::printf ("info: Synth C4 RMS (8' saw, volume 0.7): %.1f dB; 1.4 s after the release %.2g\n", 20 * std::log10 (std::max (lv, 1e-12)), tail);
         CHECK (lv > 1e-3, "Synth: an upper key sounds");
         CHECK (tail < 1e-6, "Synth: a released key fades out to nothing");
+        // in time with the DAW (2026-12-26): the Repeat strikes on the grid, once a beat, also when the transport's
+        // position wavers by a sample and when it jumps back to the top; the Tremolo is loudest on the beat
+        {
+            constexpr int block = 64, period = 6000;   // 1/16 at 120 BPM
+            bool held[SynthSymphonizer::kNumKeys] {}, none[SynthSymphonizer::kNumKeys] {};
+            held[24] = true;
+            auto run = [&] (bool repeat, bool trem, int startAt, int jumpAt)
+            {
+                SynthSymphonizer y; y.prepare (SR);
+                auto q = on; q.wave = SynthSymphonizer::Pulse; q.aS = 1.0f; q.envAmt = 0.0f; q.cutoff = 1.0f; q.aA = 0.0f;
+                if (repeat) { q.repeat = 0.5f; q.repeatPeriod = period / SR; }
+                if (trem) { q.tremDepth = 1.0f; q.tremPeriod = period / SR; }
+                y.set (q);
+                std::vector<float> x;
+                for (int n = 0; n < 24 * period; n += block)
+                {
+                    const int waver = (n / block) % 3 - 1;
+                    const int at = startAt + n - (n >= jumpAt ? jumpAt : 0);
+                    const double ph = (double) ((at + waver + period) % period) / period;
+                    y.sync (repeat ? ph : -1.0, trem ? ph : -1.0);
+                    for (int i = 0; i < block; ++i) { float a, b; y.process (held, none, -1, nullptr, a, b); x.push_back (a); }
+                }
+                return x;
+            };
+            auto level = [] (const std::vector<float>& x, int from, int len) { double a = 0; for (int i = from; i < from + len; ++i) a += (double) x[(size_t) i] * x[(size_t) i]; return std::sqrt (a / len); };
+            // the start of each dip below half the level, in windows of one cycle's length or so
+            auto strikes = [&] (const std::vector<float>& x)
+            {
+                std::vector<int> at; bool low = true;
+                for (int i = 4 * period; i + 48 < (int) x.size(); i += 24)
+                {
+                    double top = 0; for (int j = i; j < i + 48; ++j) top = std::max (top, (double) std::fabs (x[(size_t) j]));
+                    double full = 0; for (int j = i - 3000; j < i; ++j) full = std::max (full, (double) std::fabs (x[(size_t) j]));
+                    if (! low && top < 0.45 * full) { at.push_back (i); low = true; }
+                    else if (top > 0.8 * full) low = false;
+                }
+                return at;
+            };
+            const int far = 1 << 30;
+            const auto grid = strikes (run (true, false, 1500, far));
+            int off = 0;
+            for (int t : grid) { const int d = (t + 1500) % period; if (d > 480) ++off; }
+            CHECK (grid.size() == 20 && off == 0, "Synth Repeat with SYNC: one strike a beat, on the beat (%d strikes of 20, %d off)", (int) grid.size(), off);
+            const auto jumped = run (false, true, 0, 10 * period + 2944);   // half a beat early: from the quietest to the loudest
+            double loud = 1.0e9, soft = 0.0;
+            for (int b = 4; b < 9; ++b) { loud = std::min (loud, level (jumped, b * period - 200, 400)); soft = std::max (soft, level (jumped, b * period + period / 2 - 200, 400)); }
+            CHECK (loud > 10.0 * soft, "Synth Tremolo with SYNC: loudest on the beat, silent half way (%.3f, %.4f)", loud, soft);
+            for (int b = 11; b < 20; ++b) { const int t = b * period + 2944; loud = std::min (loud, level (jumped, t - 200, 400)); }
+            CHECK (loud > 10.0 * soft, "Synth Tremolo with SYNC: back on the beat after the transport jumps (%.3f)", loud);
+        }
         // every wave, filter type and both modes, with the faders at their ends: sounds and stays finite
         int bad = 0, quiet = 0;
         for (int w = 0; w < 3; ++w)

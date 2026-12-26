@@ -11,6 +11,7 @@
 - **macOS 10.14 Mojave and 10.15 Catalina on Intel Macs, experimental.** The plugin used to need macOS 11. It has been tested the way those systems draw it, but not yet on a real one: reports are welcome.
 - On large windows, the longest names on the tabs (CLARINET, TRUMPET) stood a little to the left. They are centred again.
 - **A panel laid out for playing.** What the left hand reaches for stands on its side, as the rockers do on the organ: the presets and the vibrato and glide rockers. The stop tabs read as on the organ, with the Great at the right. The Percussion and the two repeats, which act on the Swell, stand on its row. EXPRESSION stands with GLIDE and HARP, and what is set once (STEREO, DRIVE, MASTER) at the far end. The three-position rockers (Vibrato, AOC, Swell to Great, Pedal Sustain and Volume) now carry their names. No tab changed its size.
+- **The synthesizer in time with the DAW.** With SYNC on, its Repeat (1/4 to 1/32) and its Tremolo (1/2 to 1/16 triplets) follow the tempo and the bar, as the organ's repeats do. The note value shows under each fader. A preset or project of yours that has SYNC on together with the synthesizer's Repeat or Tremolo will now play them at note values.
 - **Every control beside what it sets.** GOLDEN HARP SPEED moved next to the HARP button and CHORUS SPEED under the CHORUS rocker, both always in view.
 - Presets and projects made with the Brass Symphonizer or the Wow Wow up to 0.8.4.9 now open with those circuits again. In 0.8.5 they opened with the synthesizer's nearest settings.
 
