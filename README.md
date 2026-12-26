@@ -176,7 +176,8 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
   - *Sound*: **Amp oversampling** (Off to 16x: smoother highs when Drive distorts, more CPU; a
     setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, the organ's,
     which dirties early and bit by bit; or 300B, clean for longer, then breaks up all at once) and the
-    **Leslie speaker** used by Leslie Internal. Tube and speaker are saved in presets.
+    **Leslie speaker** used by Leslie Internal, with the **Rotosonic 6x9** as another rotor: there the
+    speaker itself turns inside the drum. Tube and speaker are saved in presets.
 - **Rest the pointer on any control**: a balloon says what it does. On a phone or tablet, hold a tab and choose
   *What it does*.
 - **Right-click a tab, a rocker, a lever, a lit key of the plate, GLIDE or HARP**: **MIDI Learn** for that control, then move a

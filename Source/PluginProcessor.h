@@ -160,7 +160,8 @@ public:
     static constexpr int kDefaultSpeaker = lowrey::leslie::Speakers::JensenIdeal;
     static constexpr int kSpeakerWhenMissing = lowrey::leslie::Speakers::Festival;
     int getLeslieSpeaker() const noexcept { return leslieSpeaker.load(); }
-    // Since 2026-12-12 also more 8" drivers (Speakers::JensenIdeal .. Altec403A), named by
+    // Since 2026-12-12 also more 8" drivers (Speakers::JensenIdeal .. Altec403A), and since
+    // 2026-12-26 another rotor (Rotosonic6x9), named by
     // Speakers::driver (v)->name.
     void setLeslieSpeaker (int v) noexcept { leslieSpeaker = lowrey::leslie::Speakers::clampVoicing (v); }
     static const char* speakerName (int v) noexcept

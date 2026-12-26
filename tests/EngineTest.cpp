@@ -10,6 +10,7 @@
 #include <thread>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -1445,7 +1446,7 @@ int main (int argc, char** argv)
     // owner, 2026-12-21: the stationary speakers in phase with the stopped Leslie (no comb). Impulse into
     // each amplifier alone, the rotor at rest facing the grille: the peak of the two responses'
     // cross-correlation within 3 samples of zero (it was 55 samples, 1.15 ms, before the alignment)
-    for (int voicing : { leslie::Speakers::JensenIdeal, leslie::Speakers::Festival })
+    for (int voicing : { leslie::Speakers::JensenIdeal, leslie::Speakers::Festival, leslie::Speakers::Rotosonic6x9 })
         for (double rate : { 44100.0, 48000.0, 96000.0 })
         {
             auto ir = [&] (bool main)
@@ -2381,8 +2382,11 @@ int main (int argc, char** argv)
                 CHECK (d != nullptr && std::abs (noiseDb (v) - ref) < 0.5, "%s: organ-like noise level %+.2f dB against Jensen legacy", d->name, noiseDb (v) - ref);
                 double worst = 0;
                 for (double hz : { 300.0, 700.0, 1500.0, 3000.0, 6000.0 }) worst = std::max (worst, std::abs (toneDb (v, hz) - toneDb (SP::Festival, hz)));
-                                const double allowed = 12.0;   // the measured Jensens differ from the legacy model by up to ~8 dB
-                CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (same drum, other cone)", d->name, worst);
+                // the measured Jensens differ from the legacy model by up to ~8 dB; the Rotosonic is not another cone
+                // but another drum, whose slot stopped where it faces a microphone is brighter than the Festival's baffle
+                const bool drum = v == SP::Rotosonic6x9;
+                const double allowed = drum ? 18.0 : 12.0;
+                CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (%s)", d->name, worst, drum ? "another drum" : "same drum, other cone");
                 for (int w = 0; w < v; ++w)
                     if (w >= SP::JensenIdeal) CHECK (std::string (SP::driver (w)->name) != d->name, "%s: its own name", d->name);
             }
@@ -2428,6 +2432,52 @@ int main (int argc, char** argv)
                     const double d96 = gainAt (96000.0, hz) - gainAt (48000.0, hz), d44 = gainAt (44100.0, hz) - gainAt (48000.0, hz);
                     CHECK (std::abs (d96) < 0.5 && std::abs (d44) < 0.5, "Jensen ideal IR at %.0f Hz: 96 kHz %+.2f dB, 44.1 kHz %+.2f dB against 48 kHz", hz, d96, d44);
                 }
+            }
+            // the Rotosonic's drum: turned away it hides the treble far more than the mids, at every rate
+            {
+                const double pi = 3.14159265358979;
+                auto facing = [&] (double rate, double angle, double hz)
+                {
+                    leslie::Rotosonic d; d.prepare (rate, 0.75, 0.001, { { 0.0, 0.0, 1.0f, 1.0e9 } }, 0.0);
+                    double a = 0; float o[2];
+                    for (int i = 0; i < (int) (0.2 * rate); ++i)
+                    {
+                        d.push ((float) std::sin (2.0 * pi * hz * i / rate)); d.process (angle, 0.0, o);
+                        if (i >= (int) (0.1 * rate)) a += (double) o[0] * o[0];
+                    }
+                    return 10 * std::log10 (a / (0.1 * rate) * 2.0);
+                };
+                const double mid = facing (SR, 0.0, 400.0) - facing (SR, pi, 400.0), high = facing (SR, 0.0, 3200.0) - facing (SR, pi, 3200.0);
+                CHECK (mid > 8.0 && mid < 16.0 && high > mid + 10.0, "Rotosonic: facing away 400 Hz loses %.1f dB, 3.2 kHz %.1f dB", mid, high);
+                const double sides = facing (SR, 1.0, 1600.0) - facing (SR, -1.0, 1600.0);
+                CHECK (std::abs (sides) < 0.01, "Rotosonic: both sides of the drum alike (%+.4f dB)", sides);
+                for (double rate : { 44100.0, 96000.0, 192000.0 })
+                    for (double at : { 0.0, 1.5, pi })
+                    {
+                        const double off = facing (rate, at, 1600.0) - facing (SR, at, 1600.0);
+                        CHECK (std::abs (off) < 0.3, "Rotosonic at %.0f Hz, slot at %.1f rad: %+.2f dB against 48 kHz", rate, at, off);
+                    }
+                // turning 6 times a second, the slot's speed (0.178 m of radius) moves the pitch by +-34 cents
+                leslie::Rotosonic d; d.prepare (SR, 0.75, 0.001, { { 0.0, 0.0, 1.0f, 1.0e9 } }, 0.0);
+                const double w = 2.0 * pi * 6.0 / SR, f = 2.0 * pi * 800.0 / SR, c0 = 0.004;
+                double lastPh = 0, top = 0, low = 0;
+                std::complex<double> z1, z2, z3;
+                float o[2];
+                for (int i = 0; i < (int) SR; ++i)
+                {
+                    const double turned = std::fmod (w * i, 2.0 * pi);
+                    d.push ((float) std::sin (f * i)); d.process (turned, w, o);
+                    z1 += c0 * ((double) o[0] * std::polar (1.0, -f * i) - z1); z2 += c0 * (z1 - z2); z3 += c0 * (z2 - z3);
+                    const double ph = std::arg (z3);
+                    const double df = std::remainder (ph - lastPh, 2.0 * pi);
+                    lastPh = ph;
+                    if (i > (int) (0.3 * SR) && (turned < 1.8 || turned > 4.5))
+                    {
+                        const double cents = 1200 * std::log2 (1.0 + df / f);
+                        top = std::max (top, cents); low = std::min (low, cents);
+                    }
+                }
+                CHECK (top > 22.0 && top < 45.0 && low < -22.0 && low > -45.0, "Rotosonic: Doppler %+.0f / %+.0f cents while the slot is in sight", top, low);
             }
             auto t1 = sine (1000.0, 0.5, 0.3f);
             for (int v = SP::JensenIdeal; v < SP::kNumVoicings; ++v)
