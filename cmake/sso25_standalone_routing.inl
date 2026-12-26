@@ -11,8 +11,8 @@
 // its keyboard": the plugin gets no buffers for it, as from a DAW that has the output switched off. With an interface of many outputs
 // each manual can leave on its own analog output.
 //
-// Only the outputs the device has turned on can be picked ("Active output channels" in the same
-// window). The choices are kept per computer, in outputs.xml next to the Standalone's own
+// Every output of the device can be picked, and picking one turns it on ("Active output channels" in the same
+// window; owner, 2026-12-26). The choices are kept per computer, in outputs.xml next to the Standalone's own
 // standalone.xml.
 
 class StandaloneOutputRouting
@@ -219,7 +219,7 @@ public:
         title.setColor (Label::Style::textFillColorId, Color (0xffc9a660));   // brass, as the menus' headings
         addAndMakeVisible (title);
         hint1.setText ("All but Main / Swell need the Leslie rocker on Line.", dontSendNotification);
-        hint2.setText ("Turn on more device outputs to send them there.", dontSendNotification);
+        hint2.setText ("Picking an output turns it on in the device.", dontSendNotification);
         for (auto* hint : { &hint1, &hint2 })
         {
             hint->setColor (Label::Style::textFillColorId, Color (0xff8f8371));
@@ -315,16 +315,31 @@ private:
         refresh();
     }
 
-    // The choices follow the outputs the device has on now.
+    // The device outputs of a destination, turned on when they are not: with its other settings as they are.
+    void turnOn (int destination)
+    {
+        auto* device = manager.getCurrentAudioDevice();
+        if (device == nullptr || destination == StandaloneOutputRouting::off || destination == StandaloneOutputRouting::withKeyboard)
+            return;
+
+        auto wanted = device->getActiveOutputChannels();
+        const bool one = StandaloneOutputRouting::isMono (destination);
+        wanted.setRange (one ? StandaloneOutputRouting::monoOutput (destination) : destination, one ? 1 : 2, true);
+        if (wanted == device->getActiveOutputChannels() || wanted.getHighestBit() >= device->getOutputChannelNames().size())
+            return;
+
+        auto setup = manager.getAudioDeviceSetup();
+        setup.outputChannels = wanted;
+        setup.useDefaultOutputChannels = false;
+        manager.setAudioDeviceSetup (setup, true);
+    }
+
+    // The choices are the outputs of the device open now.
     void refresh()
     {
         StringArray outputNames;
-        BigInteger active;
         if (auto* device = manager.getCurrentAudioDevice())
-        {
             outputNames = device->getOutputChannelNames();
-            active = device->getActiveOutputChannels();
-        }
 
         auto& routing = StandaloneOutputRouting::get();
         for (int bus = 0; bus < (int) rows.size(); ++bus)
@@ -345,23 +360,23 @@ private:
             if (routing.canFollow (bus))
                 add (StandaloneOutputRouting::withKeyboard);
             for (int output = 0; output + 1 < outputNames.size(); output += 2)
-                if (active[output] && active[output + 1])
-                    add (output);
+                add (output);
             for (int output = 0; output < outputNames.size(); ++output)
-                if (active[output])
-                    add (StandaloneOutputRouting::mono (output));
+                add (StandaloneOutputRouting::mono (output));
             add (StandaloneOutputRouting::off);
 
-            // a place kept from before that this device has not turned on: shown, plays nowhere
+            // a place kept from before that this device does not have: shown, plays nowhere
             if (! currentListed)
-                choice.addItem (StandaloneOutputRouting::describe (current, outputNames) + " (not on)", current + idOffset);
+                choice.addItem (StandaloneOutputRouting::describe (current, outputNames) + " (not on this device)", current + idOffset);
 
             choice.setSelectedId (current + idOffset, dontSendNotification);
             choice.onSelectedItemChanged = [this, bus]
             {
                 const int id = rows[(size_t) bus]->choice.getSelectedId();
-                if (id != 0)
-                    StandaloneOutputRouting::get().setDestination (bus, id - idOffset);
+                if (id == 0)
+                    return;
+                StandaloneOutputRouting::get().setDestination (bus, id - idOffset);
+                turnOn (id - idOffset);
             };
         }
     }

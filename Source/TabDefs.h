@@ -434,6 +434,8 @@ inline constexpr const char* kParamMidiLayout = "midi_layout"; // choice
 // Split point of the one-channel layout (owner, 2026-12-19): the lowest Swell note, C3..C6 (MIDI names;
 // value 0 = C3 = MIDI 48). Below it the Great, below C2 the pedal. Default C4, as before.
 inline constexpr const char* kParamSplitNote  = "split_note";
+// The MIDI channel each division answers without the split (owner, 2026-12-26): value 0 = channel 1. Swell, Great, pedal.
+inline constexpr const char* kParamMidiChannels[3] = { "midi_ch_swell", "midi_ch_great", "midi_ch_pedal" };
 inline constexpr int kSplitFirstMidi = 48, kSplitLastMidi = 84, kSplitDefaultMidi = 60;
 
 // ---------------------------------------------------------------- tabs that are not plain switches

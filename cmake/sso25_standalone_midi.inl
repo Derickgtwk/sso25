@@ -14,12 +14,16 @@
 //   controller unplugged and plugged in again plays again (found by its identifier, or by its name
 //   when the system gave it another identifier).
 // - The list in Settings shows and changes the same choice.
+// - What each controller plays (owner, 2026-12-26): by its MIDI channels, as an organ of two manuals sends them, or
+//   all of it one manual: two keyboards both on channel 1 play the Swell and the Great, and a synthesizer
+//   whose layers send on several channels plays one manual. Kept by controller in the same file.
 
 // Set by this file in the Standalone app: the Settings list hands its ticks here (see
 // cmake/sso25_standalone_midi.cmake, the patch of AudioDeviceManagerPanel).
 extern std::function<void (const StringArray&)> sso25MidiInputsChosen;
 
 class StandaloneMidiInputs final : public ChangeBroadcaster
+    , public MidiKeyboardStateListener   // the on-screen keyboard: always the Swell
     , private MidiInputCallback
     , private AsyncUpdater
 {
@@ -31,9 +35,14 @@ public:
     }
 
     // Message thread, after the device manager has opened what it kept from the last time.
-    void attach (AudioDeviceManager& deviceManager, File settingsFile)
+    void attach (AudioDeviceManager& deviceManager, MidiMessageCollector& midiCollector, AudioProcessor& processor, File settingsFile)
     {
         manager = &deviceManager;
+        collector = &midiCollector;
+        for (const auto& parameter : processor.getParameters())
+            for (int part = 0; part < numParts; ++part)
+                if (parameter->getID() == String (channelParameters[part]))
+                    channels[part] = parameter;
         file = std::move (settingsFile);
 
         if (! load())
@@ -85,6 +94,9 @@ public:
         sso25MidiInputsChosen = nullptr;
         manager->removeMidiInputDeviceCallback ({}, this);
         manager = nullptr;
+        collector = nullptr;
+        for (auto& channel : channels)
+            channel = nullptr;
     }
 
     //==============================================================================
@@ -94,7 +106,45 @@ public:
         String identifier;
         bool connected = false;
         bool used = false;
+        int plays = byChannel;
     };
+
+    // What a controller plays: 0 the Swell, 1 the Great, 2 the pedal, or whatever its channels say.
+    static constexpr int byChannel = -1, numParts = 3;
+    static constexpr const char* partNames[numParts] = { "Swell", "Great", "Pedal" };
+
+    // Message thread. Its notes held now are let go: their note offs would go somewhere else.
+    void setPlays (const String& identifier, int part)
+    {
+        const auto devices = MidiInput::getAvailableDevices();
+        MidiDeviceInfo device ({}, identifier);
+        for (const auto& entry : getEntries())
+            if (entry.identifier == identifier)
+                device.name = entry.name;
+
+        releaseNotes ([&] (const String& source) { return source == identifier; });
+        {
+            const ScopedLock sl (sourceLock);
+            assigned.erase (std::remove_if (assigned.begin(), assigned.end(),
+                                            [&] (const Assigned& a) { return matches (a.device, device, devices); }),
+                            assigned.end());
+            if (part != byChannel)
+                assigned.push_back ({ device, part });
+            sources.clear();
+        }
+        changed();
+    }
+
+    // The on-screen keyboard and the computer's keys
+    void handleNoteOn (MidiKeyboardState*, int, int note, float velocity) override
+    {
+        send (MidiMessage::noteOn (channelOf (0), note, velocity));
+    }
+
+    void handleNoteOff (MidiKeyboardState*, int, int note, float velocity) override
+    {
+        send (MidiMessage::noteOff (channelOf (0), note, velocity));
+    }
 
     // The controllers plugged in now, then the chosen ones that are not.
     std::vector<Entry> getEntries() const
@@ -103,7 +153,7 @@ public:
         const auto devices = MidiInput::getAvailableDevices();
 
         for (const auto& device : devices)
-            entries.push_back ({ device.name, device.identifier, true, automatic || isChosen (device, devices) });
+            entries.push_back ({ device.name, device.identifier, true, automatic || isChosen (device, devices), playsOf (device, devices) });
 
         if (! automatic)
         {
@@ -115,7 +165,7 @@ public:
                 });
 
                 if (! present)
-                    entries.push_back ({ wanted.name, wanted.identifier, false, true });
+                    entries.push_back ({ wanted.name, wanted.identifier, false, true, playsOf (wanted, devices) });
             }
         }
 
@@ -219,9 +269,118 @@ public:
 private:
     StandaloneMidiInputs() = default;
 
-    // MIDI thread (from the device manager, for every input it has open).
-    void handleIncomingMidiMessage (MidiInput*, const MidiMessage& message) override
+    static constexpr const char* channelParameters[numParts] = { "midi_ch_swell", "midi_ch_great", "midi_ch_pedal" };
+
+    struct Assigned
     {
+        MidiDeviceInfo device;
+        int part;
+    };
+
+    // A controller that has played: where its notes go, and the channels each note is held on.
+    struct Source
+    {
+        String identifier;
+        int plays = byChannel;
+        std::array<uint16, 128> held {};
+    };
+
+    // The channel the plugin listens to for a division (the plugin's own parameter).
+    int channelOf (int part) const
+    {
+        return channels[part] != nullptr ? jlimit (1, 16, 1 + roundToInt (channels[part]->getValue())) : part + 1;
+    }
+
+    void send (MidiMessage message)
+    {
+        if (collector == nullptr)
+            return;
+        if (message.getTimeStamp() == 0.0)
+            message.setTimeStamp (Time::getMillisecondCounterHiRes() * 0.001);
+        collector->addMessageToQueue (message);
+    }
+
+    int playsOf (const MidiDeviceInfo& device, const Array<MidiDeviceInfo>& devices) const
+    {
+        const ScopedLock sl (sourceLock);
+        for (const auto& a : assigned)
+            if (a.device.identifier == device.identifier)
+                return a.part;
+        for (const auto& a : assigned)
+            if (matches (a.device, device, devices))
+                return a.part;
+        return byChannel;
+    }
+
+    // The controller's notes held now end, on the channels they were sent on.
+    template <typename Which>
+    void releaseNotes (Which&& which)
+    {
+        const ScopedLock sl (sourceLock);
+        for (auto& source : sources)
+        {
+            if (! which (source.identifier))
+                continue;
+            for (int note = 0; note < 128; ++note)
+            {
+                const auto held = std::exchange (source.held[(size_t) note], uint16 (0));
+                for (int ch = 1; ch <= 16; ++ch)
+                    if ((held & (1u << (ch - 1))) != 0)
+                        send (MidiMessage::noteOff (goesTo (source, ch), note));
+            }
+        }
+    }
+
+    // Channel 10 is drums by custom, the pads of many keyboards: those never play a manual by themselves.
+    int goesTo (const Source& source, int channel) const
+    {
+        return source.plays == byChannel || channel == 10 ? channel : channelOf (source.plays);
+    }
+
+    // MIDI thread: the controller's notes on their way to the organ.
+    void pass (const MidiInput* input, const MidiMessage& message)
+    {
+        const ScopedLock sl (sourceLock);
+        const auto identifier = input != nullptr ? input->getIdentifier() : String();
+        auto source = std::find_if (sources.begin(), sources.end(), [&] (const Source& s) { return s.identifier == identifier; });
+        if (source == sources.end())
+        {
+            Source added;
+            added.identifier = identifier;
+            const MidiDeviceInfo device (input != nullptr ? input->getName() : String(), identifier);
+            added.plays = playsOf (device, lastDevices);
+            source = sources.insert (sources.end(), added);
+        }
+
+        if (! message.isNoteOnOrOff())
+        {
+            if (message.isAllNotesOff() || message.isAllSoundOff())
+                source->held.fill (0);
+            send (message);
+            return;
+        }
+
+        const int channel = message.getChannel(), goes = goesTo (*source, channel);
+        auto& held = source->held[(size_t) message.getNoteNumber()];
+        const auto bit = (uint16) (1u << (channel - 1));
+
+        // Layers that send one key on several channels are one key of the manual: the first starts it, the last ends it.
+        const auto others = (uint16) (held & ~bit & (channel == 10 ? 0 : ~(1u << 9)));
+        const bool repeated = source->plays != byChannel && channel != 10 && others != 0;
+        held = (uint16) (message.isNoteOn() ? held | bit : held & ~bit);
+        if (repeated)
+            return;
+
+        auto moved = message;
+        moved.setChannel (goes);
+        send (moved);
+    }
+
+    // MIDI thread (from the device manager, for every input it has open).
+    void handleIncomingMidiMessage (MidiInput* input, const MidiMessage& message) override
+    {
+        pass (input, message);
+
         // clock and active sensing come all the time from some controllers: only playing blinks the light
         if (message.getRawDataSize() > 0 && message.getRawData()[0] >= 0xf8)
             return;
@@ -288,6 +447,19 @@ private:
 
         const auto devices = MidiInput::getAvailableDevices();
         lastSignature = listSignature (devices);
+        {
+            const ScopedLock sl (sourceLock);
+            lastDevices = devices;
+        }
+
+        // a controller left out or unplugged with a key held does not leave the note sounding
+        releaseNotes ([&] (const String& identifier)
+        {
+            return std::none_of (devices.begin(), devices.end(), [&] (const auto& d)
+            {
+                return d.identifier == identifier && (automatic || isChosen (d, devices));
+            });
+        });
 
         bool chosenUpdated = false;
         for (const auto& device : devices)
@@ -320,15 +492,24 @@ private:
 
     bool load()
     {
+#if YUP_EMSCRIPTEN
+        const auto root = lowrey::readXmlFromBrowser ("SSO25_MIDI_INPUTS");
+#else
         const auto root = lowrey::readXmlFile (file, "SSO25_MIDI_INPUTS");
+#endif
         if (root == nullptr)
             return false;
 
         automatic = root->getStringAttribute ("mode") != "chosen";
         chosen.clear();
+        assigned.clear();
         for (auto* e = root->getFirstChildElement(); e != nullptr; e = e->getNextElement())
             if (e->hasTagName ("INPUT"))
                 chosen.add (MidiDeviceInfo (e->getStringAttribute ("name"), e->getStringAttribute ("identifier")));
+            else if (e->hasTagName ("PLAYS"))
+                for (int part = 0; part < numParts; ++part)
+                    if (e->getStringAttribute ("part") == partNames[part])
+                        assigned.push_back ({ MidiDeviceInfo (e->getStringAttribute ("name"), e->getStringAttribute ("identifier")), part });
 
         return true;
     }
@@ -347,10 +528,30 @@ private:
             }
         }
 
+        for (const auto& a : assigned)
+        {
+            auto* e = root.createNewChildElement ("PLAYS");
+            e->setAttribute ("name", a.device.name);
+            e->setAttribute ("identifier", a.device.identifier);
+            e->setAttribute ("part", partNames[a.part]);
+        }
+
+#if YUP_EMSCRIPTEN
+        lowrey::writeXmlToBrowser (root);
+#else
         lowrey::writeXmlFile (file, root);
+#endif
     }
 
     AudioDeviceManager* manager = nullptr;
+    MidiMessageCollector* collector = nullptr;
+    AudioParameter::Ptr channels[numParts];
+
+    CriticalSection sourceLock;   // the four below: the MIDI threads play while the menu changes them
+    std::vector<Assigned> assigned;
+    std::vector<Source> sources;
+    Array<MidiDeviceInfo> lastDevices;
+
     File file;
     bool automatic = true;
     Array<MidiDeviceInfo> chosen;
@@ -455,7 +656,7 @@ private:
     {
         String s;
         for (const auto& e : entries)
-            s << e.identifier << (e.connected ? "+" : "-") << '\n';
+            s << e.identifier << (e.connected ? "+" : "-") << e.plays << '\n';
         return s;
     }
 
@@ -465,7 +666,8 @@ private:
         noneFoundId = 2,
         settingsId = 3,
         hintId = 4,
-        firstDeviceId = 100
+        firstDeviceId = 100,
+        firstPlaysId = 10000   // four for each controller: by channel, Swell, Great, Pedal
     };
 
     void showMenu()
@@ -507,6 +709,25 @@ private:
                                                 : "(click a controller to add it or leave it out)",
                            hintId, false, false);
 
+        if (anyConnected)
+        {
+            menu->addSeparator();
+            for (size_t i = 0; i < entries.size(); ++i)
+            {
+                const auto& e = entries[i];
+                if (! e.used)
+                    continue;
+
+                auto plays = PopupMenu::create (PopupMenu::Options {}.withParentComponent (parent));
+                const int first = firstPlaysId + 4 * (int) i;
+                plays->addItem ("By channel (organs)", first, true, e.plays == StandaloneMidiInputs::byChannel);
+                for (int part = 0; part < StandaloneMidiInputs::numParts; ++part)
+                    plays->addItem (String ("All of it on the ") + StandaloneMidiInputs::partNames[part], first + 1 + part, true, e.plays == part);
+
+                menu->addSubMenu (e.name + " plays: " + (e.plays == StandaloneMidiInputs::byChannel ? String ("by channel") : String (StandaloneMidiInputs::partNames[e.plays])), plays);
+            }
+        }
+
         menu->addSeparator();
         menu->addItem ("Audio and MIDI settings...", settingsId);
 
@@ -525,6 +746,8 @@ private:
                 if (bar->onShowSettings)
                     bar->onShowSettings();
             }
+            else if (id >= firstPlaysId && (id - firstPlaysId) / 4 < (int) entries.size())
+                midi.setPlays (entries[(size_t) ((id - firstPlaysId) / 4)].identifier, (id - firstPlaysId) % 4 - 1);
             else if (id >= firstDeviceId && id - firstDeviceId < (int) entries.size())
                 midi.pick (entries[(size_t) (id - firstDeviceId)].identifier);
         });

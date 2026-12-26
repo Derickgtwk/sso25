@@ -2286,8 +2286,10 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     const int layoutChoice = yup::roundToInt (proc.getPlain (kParamMidiLayout));
     auto layoutMenu = m.sub();
     layoutMenu.note ("Presets never change it");
-    layoutMenu.item ("Ch 1 Swell / Ch 2 Great / Ch 3 Pedal", true, layoutChoice == 0, [this] { proc.setPlain (kParamMidiLayout, 0.0f); });
+    layoutMenu.item ("By channel: " + channelsText(), true, layoutChoice == 0, [this] { proc.setPlain (kParamMidiLayout, 0.0f); });
     layoutMenu.item ("One channel, split at " + LowreyAudioProcessor::midiNoteName (proc.splitNote()) + " (pedal below C2)", true, layoutChoice == 1, [this] { proc.setPlain (kParamMidiLayout, 1.0f); });
+    layoutMenu.separator();
+    addChannelsMenu (layoutMenu);
     m.addSub ("Keyboard layout", layoutMenu);
 
     if (proc.getMidiLearnParam() >= 0)
@@ -2418,13 +2420,37 @@ void LowreyAudioProcessorEditor::showSplitMenu()
     const int at = proc.splitNote();
     auto m = newMenu (&splitButton);
     m.header ("KEYBOARD SPLIT");
-    m.item ("Off: ch 1 Swell, 2 Great, 3 Pedal", true, ! on, [this] { proc.setPlain (kParamMidiLayout, 0.0f); timerCallback(); });
+    m.item ("Off: " + channelsText(), true, ! on, [this] { proc.setPlain (kParamMidiLayout, 0.0f); timerCallback(); });
     m.item ("On: one keyboard, Swell from " + LowreyAudioProcessor::midiNoteName (at), true, on, [this] { proc.setPlain (kParamMidiLayout, 1.0f); timerCallback(); });
     m.separator();
     for (int step : { -12, -1, 1, 12 })
         if (const int to = at + step; to >= kSplitFirstMidi && to <= kSplitLastMidi)
             m.item ("Split point to " + LowreyAudioProcessor::midiNoteName (to), true, false, [this, step] { moveSplit (step); timerCallback(); });
+    addChannelsMenu (m);
     showMenu (m);
+}
+
+// Without the split each division answers one MIDI channel: 1, 2 and 3, unless the player's organ sends others.
+yup::String LowreyAudioProcessorEditor::channelsText() const
+{
+    return "ch " + yup::String (proc.midiChannel (0)) + " Swell, " + yup::String (proc.midiChannel (1)) + " Great, "
+         + yup::String (proc.midiChannel (2)) + " Pedal";
+}
+
+// One row, so that the SPLIT menu still fits on a phone without scrolling
+void LowreyAudioProcessorEditor::addChannelsMenu (Menu& m)
+{
+    const char* names[] = { "Swell", "Great", "Pedal" };
+    auto divisions = m.sub();
+    for (int part = 0; part < 3; ++part)
+    {
+        auto channels = divisions.sub();
+        for (int c = 1; c <= 16; ++c)
+            channels.item ("Channel " + yup::String (c), true, c == proc.midiChannel (part),
+                           [this, part, c] { proc.setPlain (kParamMidiChannels[part], (float) (c - 1)); });
+        divisions.addSub (yup::String (names[part]) + ": channel " + yup::String (proc.midiChannel (part)), channels);
+    }
+    m.addSub ("MIDI channels", divisions);
 }
 
 void LowreyAudioProcessorEditor::moveSplit (int semitones)

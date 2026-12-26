@@ -47,3 +47,17 @@ function (sso25_patch_sdl_graphics)
         "    window->xrandr = X11_XRRQueryExtension(window->display, &xrandr_event_base, &xrandr_error_base);"
         "    window->xrandr = SDL_X11_HAVE_XRANDR && X11_XRRQueryExtension(window->display, &xrandr_event_base, &xrandr_error_base); // SSO25_TOOLKIT_XRANDR")
 endfunction()
+
+# The window stayed blank in a DAW until something on the panel changed (the JUCE host test, 2026-12-26;
+# before the console lost its display, the display's blinking cursor redrew it and hid this). With Mesa
+# the first picture after the drawing surface is made or resized can be lost: it is in rive's own
+# texture, but its copy to the window leaves the window empty, with no OpenGL error. The copy is made
+# again by one more frame, which repaints a single point.
+sso25_patch ("${sso25_gui}/native/yup_Windowing_sdl.h" "SSO25_FIRST_PICTURE"
+    "    bool firstDisplay = true;\n"
+    "    bool firstDisplay = true;\n    bool sso25ShowAgain = false; // SSO25_FIRST_PICTURE: the surface is new, its first picture may be lost\n")
+sso25_patch ("${sso25_sdlw}" "SSO25_FIRST_PICTURE"
+    "            currentContentWidth = contentWidth;\n            currentContentHeight = contentHeight;\n"
+    "            currentContentWidth = contentWidth;\n            currentContentHeight = contentHeight;\n            sso25ShowAgain = true; // SSO25_FIRST_PICTURE\n"
+    "                SDL_GL_SwapWindow (window);\n"
+    "                SDL_GL_SwapWindow (window);\n\n                if (std::exchange (sso25ShowAgain, false))\n                    repaint (Rectangle<float> (0.0f, 0.0f, 1.0f, 1.0f));\n")

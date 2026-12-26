@@ -3,6 +3,9 @@
 // read and written here, one way.
 #pragma once
 #include <yup_core/yup_core.h>
+#if YUP_EMSCRIPTEN
+ #include <emscripten.h>
+#endif
 
 namespace lowrey
 {
@@ -18,4 +21,25 @@ inline bool writeXmlFile (const yup::File& file, const yup::XmlElement& root)
 {
     return file != yup::File() && file.getParentDirectory().createDirectory() && file.replaceWithText (root.toString());
 }
+
+#if YUP_EMSCRIPTEN
+// The browser version has no files that last: its localStorage holds the text, under "sso25." and the root's name.
+inline std::unique_ptr<yup::XmlElement> readXmlFromBrowser (const char* rootName)
+{
+    std::vector<char> text (32768, 0);
+    EM_ASM ({
+        try { stringToUTF8 (localStorage.getItem ("sso25." + UTF8ToString ($0)) || "", $1, $2); } catch (e) {}
+    }, rootName, text.data(), (int) text.size());
+    auto root = text[0] != 0 ? yup::parseXML (yup::String::fromUTF8 (text.data())) : nullptr;
+    return root != nullptr && root->hasTagName (rootName) ? std::move (root) : nullptr;
+}
+
+inline void writeXmlToBrowser (const yup::XmlElement& root)
+{
+    const auto name = root.getTagName(), text = root.toString();
+    EM_ASM ({
+        try { localStorage.setItem ("sso25." + UTF8ToString ($0), UTF8ToString ($1)); } catch (e) {}
+    }, name.toRawUTF8(), text.toRawUTF8());
+}
+#endif
 } // namespace lowrey

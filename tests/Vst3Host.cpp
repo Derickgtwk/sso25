@@ -375,7 +375,7 @@ static Changes fullRegistration (Plug& p, double value)
 {
     Changes c;
     for (auto& [id, title] : p.params())
-        if ((title.rfind ("Swell ", 0) == 0 || title.rfind ("Great ", 0) == 0) && title.find ("Volume") == std::string::npos && title.find ("Trem") == std::string::npos && title.find ("Cancel") == std::string::npos && title.find ("to Great") == std::string::npos)
+        if ((title.rfind ("Swell ", 0) == 0 || title.rfind ("Great ", 0) == 0) && title.find ("Volume") == std::string::npos && title.find ("Trem") == std::string::npos && title.find ("Cancel") == std::string::npos && title.find ("to Great") == std::string::npos && title.find ("MIDI") == std::string::npos)
             c.q.emplace_back (id, value);
     return c;
 }
