@@ -616,14 +616,14 @@ static bool hostEditor()
     const auto again = [&]
     {
         @autoreleasepool { clearWin (win); a.loud (5); if (! showIn (H, a, win, n % 6 == 0)) return false; a.loud (5); }   // as an application's own loop frees the views
-        pumpWindows(); if (++n == 6) before = memoryMB();
+        pumpWindows(); if (++n <= 6) before = std::max (before, memoryMB());   // the highest so far: the system may take memory back just before a reading
         if (n % 6 == 0) printf ("  %d openings: %.1f MB\n", n, memoryMB());
         return true;
     };
     while (ms (t0, Clock::now()) < gSecs * 3000 || n < 12) if (! again()) return false;
     const double grew = memoryMB() - before; const NSSize size = [(__bridge NSView*) win.w frame].size; clearWin (win);
     const double plain = plainWindowMB (win, size), own = grew - plain * (n - 6);
-    printf ("  opened %d times, memory %+.1f MB after the 6th; %.1f MB each time, a window without the plugin %.1f MB\n", n, grew, grew / (n - 6), plain);
+    printf ("  opened %d times, memory %+.1f MB over the first 6; %.1f MB each time, a window without the plugin %.1f MB\n", n, grew, grew / (n - 6), plain);
     NEED (own < 24 + (n - 6) * 0.5, "memory grows each time the window opens");
     a.render (512);
     return true;

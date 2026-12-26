@@ -277,6 +277,13 @@ void LowreyAudioProcessor::addParameters()
         for (auto* v : ChoirD575::kVowelNames) vowels.add (v);
         add (choice (kParamChoirVowel, "Choir Vowel (D575)", vowels, 0), "Choir");
     }
+    // the MIDI channel of each division (owner, 2026-12-26), after every other parameter
+    {
+        yup::StringArray channels;
+        for (int c = 1; c <= 16; ++c) channels.add ("Channel " + yup::String (c));
+        const char* names[] = { "Swell MIDI Channel", "Great MIDI Channel", "Pedal MIDI Channel" };
+        for (int i = 0; i < 3; ++i) add (choice (kParamMidiChannels[i], names[i], channels, i), "Global");
+    }
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -340,6 +347,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.repeatSync = P (kParamRepeatSync);        ap.repeatNote = P (kParamRepeatNote);
     ap.harp = P (kParamHarp);                    ap.harpSpeed = P (kParamHarpSpeed);
     ap.glideWhole = P (kParamGlideWhole);         ap.splitNote = P (kParamSplitNote);
+    for (int i = 0; i < 3; ++i) ap.midiChannel[i] = P (kParamMidiChannels[i]);
     ap.chorus = P (kParamChorus);          ap.chorusSpeed = P (kParamChorusSpeed);
     ap.strChorus = P (kParamStringChorus);   ap.strCancel = P (kParamStringCancel);   ap.strSustain = P (kParamStringSustain);
     ap.strAnim = P (kParamStringAnim);       ap.strVolume = P (kParamStringVolume);   ap.strBalance = P (kParamStringBalance);
@@ -624,6 +632,11 @@ int LowreyAudioProcessor::splitNote() const
     return yup::jlimit (kSplitFirstMidi, kSplitLastMidi, kSplitFirstMidi + (int) std::lround (val (ap.splitNote)));
 }
 
+int LowreyAudioProcessor::midiChannel (int part) const
+{
+    return yup::jlimit (1, 16, 1 + (int) std::lround (val (ap.midiChannel[part])));
+}
+
 void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
 {
     const bool split = on (ap.midiLayout);
@@ -653,22 +666,21 @@ void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
     if (m.isNoteOnOrOff())
     {
         const int note = m.getNoteNumber();
-        int division = -1, key = -1;
-        if (! split)
+        auto play = [&] (int division, int key)
         {
-            if (ch == 1) { division = Engine::kUpper; key = note - kBaseMidi; }
-            else if (ch == 2) { division = Engine::kLower; key = note - kBaseMidi; }
-            else if (ch == 3) { division = Engine::kPedal; key = note - 36; }
-        }
-        else
+            if (m.isNoteOn()) engine.noteOn (division, key); else engine.noteOff (division, key);
+        };
+        if (split)
         {
-            const int splitAt = splitNote();
-            if (note < 36)           { division = Engine::kPedal; key = note - 24; }
-            else if (note < splitAt) { division = Engine::kLower; key = note - kBaseMidi; }
-            else                { division = Engine::kUpper; key = note - kBaseMidi; }
+            if (note < 36)               play (Engine::kPedal, note - 24);
+            else if (note < splitNote()) play (Engine::kLower, note - kBaseMidi);
+            else                         play (Engine::kUpper, note - kBaseMidi);
+            return;
         }
-        if (division < 0) return;
-        if (m.isNoteOn()) engine.noteOn (division, key); else engine.noteOff (division, key);
+        // divisions given the same channel play together, like a coupler
+        if (ch == midiChannel (0)) play (Engine::kUpper, note - kBaseMidi);
+        if (ch == midiChannel (1)) play (Engine::kLower, note - kBaseMidi);
+        if (ch == midiChannel (2)) play (Engine::kPedal, note - 36);
     }
     else if (m.isController())
     {
@@ -755,6 +767,9 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     // a new split point: a note held across it would get its note off on the other manual
     const int splitAt = splitNote();
     if (splitAt != lastSplitNote) { if (lastSplitNote >= 0 && layout == 1) engine.allNotesOff(); lastSplitNote = splitAt; }
+    // and a division given another channel
+    const int channels = midiChannel (0) | midiChannel (1) << 8 | midiChannel (2) << 16;
+    if (channels != lastChannels) { if (lastChannels >= 0 && layout == 0) engine.allNotesOff(); lastChannels = channels; }
 
     // notes played on the computer keyboard in the editor
     uiNotes.drain ([this] (int division, int key) { engine.noteOn (division, key); },
@@ -904,6 +919,8 @@ LowreyAudioProcessor::InPreset LowreyAudioProcessor::inPreset (const yup::String
     // it was loaded, after the player had switched the split off. What those hold of it is skipped.
     for (auto* no : { kParamGlide, kParamHarp, kParamExpression, kParamMaster, kParamTune, kParamClean, kParamMidiLayout, kParamSplitNote })
         if (id == no) return InPreset::no;
+    for (auto* channel : kParamMidiChannels)
+        if (id == channel) return InPreset::no;
     // held by the presets saved since they are, left as they stand by an older one
     if (id == kParamDrive) return InPreset::asIs;
     return InPreset::yes;

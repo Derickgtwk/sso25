@@ -75,7 +75,7 @@ public:
     // parameters: the choices() below, among them the pre-amps' tube (kPresetPreampTube: index into
     // the TubeAmp's list). A preset without the tube (every factory preset, every preset saved before
     // 2026-12-08) has the organ's own, 12AX7, as it sounded when it was made. The MIDI keyboard layout
-    // (kParamMidiLayout) and split point are never a preset's: they are how the user's keyboards are
+    // (kParamMidiLayout), channels and split point are never a preset's: they are how the user's keyboards are
     // wired, not part of the sound (owner, 2026-12-25: a preset switched the split on again). The
     // Drive (kParamDrive) is held by the presets saved since 2026-12-19, every factory preset and
     // Init; an older user preset without it leaves the Drive as it is.
@@ -86,6 +86,7 @@ public:
         static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
         return yup::String (names[((note % 12) + 12) % 12]) + yup::String (note / 12 - 1);
     }
+    int midiChannel (int part) const;   // 1..16 of the Swell (0), Great (1) and pedal (2), without the split
     int splitNote() const;   // the lowest Swell note of the one-channel layout (MIDI)
     static constexpr const char* kPresetPreampTube = "preampTube";
     // The Leslie Internal speaker voicing, saved by name. A preset or project without it gets Jensen
@@ -273,7 +274,7 @@ private:
                             *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {},
                             *leslieTrem {}, *leslieExt {}, *drive {}, *marimbaRepeat {}, *stereo[4] {}, *pan[4] {},
                             *repeatSpeed {}, *repeatSync {}, *repeatNote {}, *harp {}, *harpSpeed {}, *glideWhole {},
-                            *splitNote {}, *chorus {}, *chorusSpeed {}, *strChorus {}, *strCancel {}, *strSustain {},
+                            *splitNote {}, *midiChannel[3] {}, *chorus {}, *chorusSpeed {}, *strChorus {}, *strCancel {}, *strSustain {},
                             *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {},
                             *symphOn {}, *choir[3] {}, *choirVolume {}, *choirVowel {}, *strLow {}, *strHigh {}, *strTouchVib {},
                             *strManual {}, *strReverb {}, *stringsModel {}, *h25Strings[5] {},
@@ -320,7 +321,7 @@ private:
     float ccExpression = 1.0f;
     bool ccGlide = false;
     int lastMidiLayout = -1;
-    int lastSplitNote = -1;
+    int lastSplitNote = -1, lastChannels = -1;
     int settingsPoll = 0;   // timer ticks until the user settings file is looked at again
 
     YUP_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LowreyAudioProcessor)
