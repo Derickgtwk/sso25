@@ -55,7 +55,7 @@ click() { xdotool mousemove $((X + WIDTH * $1 / 1000)) $((Y + $2)) click 1; slee
 panel=0   # the height of the panel and the top bar, without the on-screen keyboard
 lit() {   # how much of the UPPER meter is lit (bright green pixels)
     import -window root -crop $((WIDTH * 24 / 1000))x$((panel * 16 / 100))+$((X + WIDTH * 932 / 1000))+$((Y + panel * 15 / 100)) +repage "$home/m.png"
-    convert "$home/m.png" -channel G -separate +channel -threshold 70% -format '%[fx:int(mean*w*h+0.5)]' info:
+    convert "$home/m.png" -channel G -separate +channel -threshold 45% -format '%[fx:int(mean*w*h+0.5)]' info:
 }
 plays() {   # plays <yes|no> <when>: A held lights the meter, and it goes dark after
     local n got=no

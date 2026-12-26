@@ -38,8 +38,8 @@ for i in 0 1 2 3 4 5 6; do place; sizes="$sizes ${W}x$H"; (( i < 6 )) && { "$inp
 [[ "${W}x$H" == "$first" && $(tr ' ' '\n' <<< "$sizes" | grep . | sort -u | wc -l) -eq 2 ]] && r=PASS || r=FAIL; say "$r keeps its size with the on-screen keyboard opened and closed:$sizes"
 for _ in 1 2 3; do "$input" key 24 tap cmd; sleep 1; done; place
 # the menu opens under the tab, as large in a small window as in a large one: the light pixels where its words are
-under() { "$input" bright $((X + W * 163 / 2560 + 10)) $((Y + H - W * 479 / 1280 + 2)) 235 40 "$out/part.png"; }
-k0=$(under); "$input" click $((X + W * 104 / 1280)) $((Y + H - W * 540 / 1280)) ctrl; sleep 2; k1=$(under); shot ctrl-click; "$input" click $((X + W / 2)) $((Y + 8)); sleep 1; k2=$(under)
+under() { "$input" bright $((X + W * 81 / 1235 + 10)) $((Y + H - W * 465 / 1235 + 2)) 235 40 "$out/part.png"; }
+k0=$(under); "$input" click $((X + W * 103 / 1235)) $((Y + H - W * 526 / 1235)) ctrl; sleep 2; k1=$(under); shot ctrl-click; "$input" click $((X + W / 2)) $((Y + 8)); sleep 1; k2=$(under)
 o=$((k1 - k0)); c=$((k2 - k0)); (( ${o#-} > 80 && ${c#-} < 20 )) && r=PASS || r=FAIL; say "$r Ctrl and click opens the menu, a click on the title closes it: light pixels under the tab $k0, $k1, then $k2"
 
 # the system's output changes: the app follows it (nothing was chosen in Settings)
