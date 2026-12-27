@@ -1112,6 +1112,40 @@ static bool hostStateStreams()
     return true;
 }
 
+// Changes sent while no audio runs: calls without samples, which VST3 has for parameters, and MIDI controllers are
+// parameters there. Some DAWs send notes that way too. A key would hang and a pedal stay where it was if they were lost.
+static bool hostCallsWithoutAudio()
+{
+    const char* H = "calls-without-audio";
+    Plug p; if (! p.open (gPath)) return false;
+    ParamID expression = 0; IMidiMapping* mm = nullptr;
+    p.ctrl->queryInterface (IMidiMapping::iid, (void**) &mm);
+    if (! mm || mm->getMidiControllerAssignment (0, 0, 11, expression) != kResultOk) { fail (H, "no parameter for CC 11"); if (mm) mm->release(); p.close(); return false; }
+    mm->release();
+    prepare (p);
+    auto flush = [&] (Events* ev, IParameterChanges* ch)
+    {
+        Events none; Changes noch;
+        ProcessData d {}; d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.inputEvents = ev ? ev : &none; d.inputParameterChanges = ch ? ch : &noch;
+        p.proc->process (d);
+    };
+    auto level = [&] (int blocks = 100)   // over the last half
+    {
+        Bus b; double sum = 0;
+        for (int i = 0; i < blocks; ++i) { run (p, b, 256); if (i >= blocks / 2) for (int n = 0; n < 256; ++n) sum += (double) b.c[0][(size_t) n] * b.c[0][(size_t) n]; }
+        return std::sqrt (sum / (blocks / 2 * 256));
+    };
+    auto key = [&] (bool down) { Events e; e.note (down, 0, 60); flush (&e, nullptr); return level (down ? 100 : 800); };
+    auto pedal = [&] (double v) { Changes c; c.q.emplace_back (expression, v); flush (nullptr, &c); return level(); };
+    const double rest = level(), held = key (true), closed = pedal (0.0), open = pedal (1.0), after = key (false);
+    printf ("  level at rest %.5f, a key pressed %.5f, the pedal closed %.5f and open %.5f, the key released %.5f\n", rest, held, closed, open, after);
+    if (held < rest + 0.001) fail (H, "a key pressed in a call without samples is lost");
+    if (closed > 0.7 * held || open < 0.7 * held) fail (H, "a MIDI controller moved in a call without samples is lost");
+    if (after > 0.1 * held) fail (H, "a key released in a call without samples goes on sounding");
+    p.close();
+    return true;
+}
+
 static void addHosts()
 {
     gHosts = {
@@ -1132,6 +1166,7 @@ static void addHosts()
         { "program-change", "MIDI program changes, found through the units and program lists (Cubase, REAPER)", hostProgramChange },
         { "silence-flags", "outputs flagged as silent before the call: sound is not left out of the mix (Cubase, Nuendo)", hostSilenceFlags },
         { "state-streams", "states in streams left at their end, in pieces, or that fail with their last bytes (WaveLab)", hostStateStreams },
+        { "calls-without-audio", "notes and MIDI controllers in calls without samples, as sent while the audio is stopped", hostCallsWithoutAudio },
 #ifndef _WIN32
         { "editor", "editor opened/closed/resized/scaled while playing, two editors at once", hostEditorOpened },
         { "editor-playing", "editor open while the organ plays and its tabs change: the DAW's UI thread held, memory growth", hostEditorPlaying },
