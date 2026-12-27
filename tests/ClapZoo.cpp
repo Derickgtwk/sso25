@@ -635,6 +635,53 @@ static bool hostGuiResize()
     return ok;
 }
 
+// A Windows laptop with its screen at 150 %, in Bitwig Studio: the panel opened too small, and smaller again at every
+// opening. A host like it: gives the scale, makes its window as large as it is told, follows every request inside the
+// call (also those made while the plugin's window is being made) and then hands over its window's size. The panel must
+// have the size it said before the window, at every opening. It shows the fault on Windows with the screen at 150 % and
+// ZOO_GUI_SCALE=1.5 (there the plugin hears of its size while its window is being made); elsewhere it is a guard.
+static bool hostGuiOpeningScale()
+{
+    const char* H = "gui-opening-scale";
+#ifdef _WIN32   // as a DAW does: otherwise Windows says that every screen is at 100 %, and enlarges the picture
+    if (auto* aware = (BOOL (WINAPI*) (HANDLE)) (void*) GetProcAddress (GetModuleHandleA ("user32.dll"), "SetProcessDpiAwarenessContext")) aware ((HANDLE) (intptr_t) -4);
+#endif
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    bool ok = true;
+    Inst in; if (! in.open()) return false;
+    if (! in.gui) { fail (H, "no gui"); in.close(); return false; }
+    uint32_t firstW = 0, firstH = 0;
+    for (int opening = 0; opening < 4; ++opening)
+    {
+        if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); ok = false; break; }
+        in.gui->set_scale (in.p, gGuiScale);
+        uint32_t w0 = 0, h0 = 0; in.gui->get_size (in.p, &w0, &h0);
+        if (opening == 0) { firstW = w0; firstH = h0; }
+        HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (x);
+        takeResizeRequests(); gResizedNow = 0;
+        gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
+        in.gui->set_parent (in.p, &cw);
+        const int whileOpening = gResizedNow.exchange (0);
+        { const Sz s = hostSize (x); in.gui->set_size (in.p, (uint32_t) s.w, (uint32_t) s.h); }
+        in.gui->show (in.p);
+        auto t0 = Clock::now(); do { followRequests (in, x); pumpUi ({ &in }, 10); } while (ms (t0, Clock::now()) < 800.0);
+        uint32_t gw = 0, gh = 0; in.gui->get_size (in.p, &gw, &gh);
+        const Sz host = hostSize (x), plug = childSize (x);
+        printf ("  opening %d: told %ux%u; then host window %dx%d, plugin window %dx%d, get_size %ux%u (%d requests while it opened)\n", opening + 1, w0, h0, host.w, host.h, plug.w, plug.h, gw, gh, whileOpening); fflush (stdout);
+        if (! closeTo (host.w, plug.w) || ! closeTo (host.h, plug.h) || ! closeTo ((int) gw, plug.w) || ! closeTo ((int) gh, plug.h))
+        { fail (H, "opening " + std::to_string (opening + 1) + ": the host window, the plugin window and get_size disagree"); ok = false; }
+        if (std::abs (plug.w - (int) firstW) > 3 || std::abs (plug.h - (int) firstH) > 3)
+        {
+            fail (H, "opening " + std::to_string (opening + 1) + ": the panel is " + std::to_string (plug.w) + "x" + std::to_string (plug.h)
+                         + " and not " + std::to_string (firstW) + "x" + std::to_string (firstH));
+            ok = false;
+        }
+        gResizeNow = nullptr; in.gui->hide (in.p); in.gui->destroy (in.p); destroyHostWin (x); pumpUi ({ &in }, 30);
+    }
+    gResizeNow = nullptr; in.close();
+    return ok;
+}
+
 #ifndef _WIN32
 // The plugin in a window laid out as a DAW lays it out (Linux report on 0.8.2: the panel drawn far
 // from the window's top left corner, the rest grey): a top-level window placed by the window manager
@@ -1450,6 +1497,7 @@ static std::vector<HostDef> gHosts = {
     { "gui", "window created/shown/hidden/resized/scaled/destroyed while playing, two windows", hostGui },
     { "gui-resize", "window resized by the host's frame, the plugin's Size choice and its resize corner", hostGuiResize },
     { "gui-resize-sync", "gui-resize with a host that resizes and calls set_size inside request_resize (Bitwig-like)", [] { gSyncResize = true; return hostGuiResize(); } },
+    { "gui-opening-scale", "opened four times by a host that follows every request at once (Bitwig, Windows at 150 %): the same size each time", hostGuiOpeningScale },
 #ifdef __linux__   // the Mac and Windows run the plugin's message thread on the DAW's own loop
     { "first-instance-deleted", "two instances, the first deleted: the second must keep its host timer (Linux)", hostFirstInstanceDeleted },
 #endif

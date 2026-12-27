@@ -295,3 +295,13 @@ sso25_patch ("${sso25_vst3w}" "SSO25_SOFT_KEYS"
 sso25_patch ("${sso25_clapw}" "SSO25_SOFT_KEYS"
     "            return MidiMessage::noteOn (clampMidiChannel (noteEvent->channel),\n                                        noteEvent->key,\n                                        static_cast<uint8> (clampMidiValue (noteEvent->velocity * 127.0)));\n"
     "            return MidiMessage::noteOn (clampMidiChannel (noteEvent->channel),\n                                        noteEvent->key,\n                                        static_cast<uint8> (jmax (1, clampMidiValue (noteEvent->velocity * 127.0)))); // SSO25_SOFT_KEYS\n")
+
+# Windows with its screen at 125, 150 % ... (most laptops), in Bitwig Studio, VST3 and CLAP: the panel opened too small, and
+# smaller again every time its window was opened (1864, 1244, 828, 552, 368 pixels wide at 150 %), also in the saved
+# song. While the window is being made the panel already counts as "on the desktop", but has no window to take the scale
+# from: YUP then said 1. A size asked for in that moment was 1.5 times too small, the host followed it, handed it back
+# once the window had its real scale, and the organ keeps the size of its panel. Until there is a window, the scale is
+# the one the host gave (ClapZoo gui-opening-scale).
+sso25_patch ("${sso25_wrappers}/common/yup_AudioPluginUtilities.h" "SSO25_OPENING_SCALE"
+    "        if (editor.isOnDesktop())\n            return editor.getScaleDpi();\n"
+    "        if (editor.isOnDesktop() && editor.getNativeComponent() != nullptr) // SSO25_OPENING_SCALE\n            return editor.getScaleDpi();\n")
