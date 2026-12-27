@@ -12,6 +12,7 @@
 // rules on purpose: a failure there is the host's fault, but tells how forgiving the plugin is.
 // Build it with -fsanitize=thread (or address) to see the races and memory errors behind a pass.
 #define SSO25_HOST_NO_MAIN
+#define SSO25_TEST_MOUSE
 #include "Vst3Host.cpp"
 #include "zoo_common.h"
 #include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
@@ -24,7 +25,7 @@
 #include <memory>
 
 namespace Steinberg { DEF_CLASS_IID (IPlugViewContentScaleSupport) }
-namespace Steinberg { namespace Vst { DEF_CLASS_IID (IProcessContextRequirements) DEF_CLASS_IID (IUnitInfo) } }
+namespace Steinberg { namespace Vst { DEF_CLASS_IID (IProcessContextRequirements) DEF_CLASS_IID (IUnitInfo) DEF_CLASS_IID (IComponentHandler2) } }
 
 static const char* gPath = nullptr;
 
@@ -813,6 +814,78 @@ static bool hostEditorCareless()
 #endif
 
 #ifndef _WIN32
+// A player changes something that is no parameter: a control learned from a tab's menu. The song has something to save
+// then, and a DAW knows it only from IComponentHandler2: without that call it closes the song and asks nothing, and the
+// control is gone. A song that was only opened, looked at and played has nothing to save.
+struct SaveNotice : IComponentHandler2
+{
+    std::atomic<int> dirty { 0 };
+    tresult PLUGIN_API setDirty (TBool state) override { if (state) ++dirty; return kResultOk; }
+    tresult PLUGIN_API requestOpenEditor (FIDString) override { return kNotImplemented; }
+    tresult PLUGIN_API startGroupEdit() override { return kResultOk; }
+    tresult PLUGIN_API finishGroupEdit() override { return kResultOk; }
+    tresult PLUGIN_API queryInterface (const TUID, void** obj) override { *obj = nullptr; return kNoInterface; }
+    NOREF
+};
+struct SavingHandler : Handler
+{
+    SaveNotice notice;
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (iid, IComponentHandler2::iid)) { *obj = (IComponentHandler2*) &notice; return kResultOk; }
+        return Handler::queryInterface (iid, obj);
+    }
+};
+
+static bool hostEditorLearn()
+{
+    const char* H = "editor-learn";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    SavingHandler daw;
+    Plug p; if (! p.open (gPath)) return false;
+    p.ctrl->setComponentHandler (&daw);
+    ParamID cc20 = 0; IMidiMapping* mm = nullptr; p.ctrl->queryInterface (IMidiMapping::iid, (void**) &mm);
+    if (! mm || mm->getMidiControllerAssignment (0, 0, 20, cc20) != kResultOk) { fail (H, "no parameter for CC 20"); if (mm) mm->release(); p.close(); return false; }
+    mm->release();
+    prepare (p);
+    bool ok = true;
+    Bus b;
+    auto maps = [&] { Stream s; p.comp->getState (&s); return std::string (s.d.begin(), s.d.end()).find ("<Map ") != std::string::npos; };
+    { Stream s; p.comp->getState (&s); s.pos = 0; p.comp->setState (&s); s.pos = 0; p.ctrl->setComponentState (&s); }   // the song is opened
+    for (int visit = 0; visit < 2 && ok; ++visit)
+    {
+        IPlugView* v = p.ctrl->createView (ViewType::kEditor);
+        if (! v) { fail (H, "no editor"); ok = false; break; }
+        ViewRect r {}; v->getSize (&r); const int w = r.getWidth(), h = r.getHeight();
+        Win win (w, h + 60); ResizeFrame frame; frame.host = win.w; v->setFrame (&frame);
+        v->attached ((void*) win.w, kHostView); pumpUi (800);
+        for (bool down : { true, false }) { Events e; e.note (down, 0, 60); e.note (down, 0, 64); run (p, b, 256, &e); pumpUi (60); }
+        if (visit == 0) { if (daw.notice.dirty != 0) { fail (H, "the DAW was told to save a song nobody changed"); ok = false; } }
+        else
+        {
+            const auto [rx, ry] = screenPos (win.w);
+            const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
+            auto click = [&] (int cx, int cy, int button) { mouseTo (cx, cy, false); pumpUi (150); mouseButton (cx, cy, true, button); pumpUi (80); mouseButton (cx, cy, false, button); pumpUi (400); };
+            for (double down : { 0.16, 0.15, 0.17, 0.14, 0.18, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
+            {
+                if (maps()) break;
+                click (x, y, 3);
+                click (x + 40, y + (int) std::lround (h * down), 1);
+                Changes c; c.q.emplace_back (cc20, 0.8); run (p, b, 256, nullptr, &c); pumpUi (100);
+                if (! maps()) click (rx + w / 2, ry + h + 30, 1);   // closes what is open
+            }
+            pumpUi (200);
+            printf ("  a control learned: %s; the DAW was told %d time(s) that there is something to save\n", maps() ? "yes" : "no", daw.notice.dirty.load()); fflush (stdout);
+            if (! maps()) { fail (H, "no control could be learned (has the tab's menu changed?)"); ok = false; }
+            else if (daw.notice.dirty == 0) { fail (H, "a control was learned, and the DAW does not know that there is something to save"); ok = false; }
+        }
+        v->removed(); v->setFrame (nullptr); v->release(); pumpUi (30);
+    }
+    p.close();
+    return ok;
+}
+
 // The order a DAW takes a plugin apart in. VST3 only asks that the view goes before its controller
 // is terminated, that the two halves are disconnected before either is terminated, and that each
 // is terminated before it is released; the order between the component and the controller is
@@ -1276,6 +1349,7 @@ static void addHosts()
         { "editor-playing", "editor open while the organ plays and its tabs change: the DAW's UI thread held, memory growth", hostEditorPlaying },
         { "editor-resize", "editor resized by the host's frame and by the plugin's Size choice", hostEditorResize },
         { "teardown-orders", "every order VST3 allows for closing the plugin with its editor open, then invalid ones", hostTeardownOrders },
+        { "editor-learn", "a MIDI control learned from a tab's menu: the DAW is told there is something to save, and only then", hostEditorLearn },
 #ifdef __linux__
         { "editor-scales", "screens at 100% to 350%, the size asked for and given back again and again (Studio One, Cubase, WaveLab)", hostEditorScales },
         { "first-instance-deleted", "two instances, the first deleted: the second keeps its run loop timer (Linux)", hostFirstInstanceDeleted },
