@@ -99,6 +99,25 @@ sso25_patch ("${sso25_sdlw}" "SSO25_X11_KEYS"
     "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n"
     "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n#if YUP_LINUX\n        SDL_SetX11EventHook (sso25SeeX11Event, nullptr);\n#endif\n")
 
+# Mac: with the plugin's window in front, the DAW's own keys did nothing (the space bar did not play): the panel is a
+# window of its own, glued over the DAW's, so after a click on it the keys come to it, and all of them ended there. A key
+# that nothing in the panel uses now goes on to the DAW, up the views that hold the plugin, as from any plugin that is a
+# plain view in the DAW's window (tests/mac_au_gui_click.mm, au-keys).
+sso25_patch ("${sso25_sdlutil}" "SSO25_HOST_KEYS"
+    "class NativeParentAttachment final : private Timer\n{"
+    "[[maybe_unused]] static bool sso25KeyUsed = false;   // SSO25_HOST_KEYS: the panel did something with the key just pressed\n#if YUP_MAC\nstatic char sso25HostPlace;                           // the view of the DAW that a plugin window is glued over, kept with the window\n#endif\n\nclass NativeParentAttachment final : private Timer\n{"
+    "        [hostView addSubview:placeholder];\n"
+    "        [hostView addSubview:placeholder];\n        objc_setAssociatedObject (getNSWindow(), &sso25HostPlace, placeholder, OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n"
+    "        if (NSWindow* nsWindow = getNSWindow())\n        {\n            [nsWindow orderOut:nil];\n"
+    "        if (NSWindow* nsWindow = getNSWindow())\n        {\n            objc_setAssociatedObject (nsWindow, &sso25HostPlace, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n            [nsWindow orderOut:nil];\n"
+    "        if (isKeyEvent || type == NSEventTypeFlagsChanged)\n        {\n            Cocoa_HandleKeyEvent (SDL_GetVideoDevice(), event);\n\n            if (isKeyEvent)\n                return;\n        }\n"
+    "        if (isKeyEvent || type == NSEventTypeFlagsChanged)\n        {\n            sso25KeyUsed = false;\n            Cocoa_HandleKeyEvent (SDL_GetVideoDevice(), event);\n\n            if (isKeyEvent)\n            {\n                static bool passedOn[256] {};   // the keys whose press went to the DAW: letting go of them goes there too\n                NSView* place = objc_getAssociatedObject (self, &sso25HostPlace);\n                bool& passed = passedOn[[event keyCode] & 255];\n                if (place != nil && [place window] != nil && (type == NSEventTypeKeyDown ? ! sso25KeyUsed : passed))\n                {\n                    NSEvent* forHost = [NSEvent keyEventWithType:type location:[event locationInWindow] modifierFlags:[event modifierFlags] timestamp:[event timestamp]\n                                                    windowNumber:[[place window] windowNumber] context:nil characters:[event characters]\n                                     charactersIgnoringModifiers:[event charactersIgnoringModifiers] isARepeat:[event isARepeat] keyCode:[event keyCode]];\n                    passed = type == NSEventTypeKeyDown;\n                    if (passed)\n                        [place keyDown:forHost];\n                    else\n                        [place keyUp:forHost];\n                }\n                return;\n            }\n        }\n")
+sso25_patch ("${sso25_sdlw}" "SSO25_HOST_KEYS"
+    "    updateKeyModifiers (keys.getModifiers());\n\n    if (Desktop::hasInputFilters() && Desktop::getInstance()->filterKeyDown (component, keys, position))\n        return;\n"
+    "    updateKeyModifiers (keys.getModifiers());\n    sso25KeyUsed = true; // SSO25_HOST_KEYS\n\n    if (Desktop::hasInputFilters() && Desktop::getInstance()->filterKeyDown (component, keys, position))\n        return;\n"
+    "    if (lastComponentFocused != nullptr)\n        lastComponentFocused->internalKeyDown (keys, position); // TODO: remove position\n    else\n        component.internalKeyDown (keys, position);\n"
+    "    sso25KeyUsed = lastComponentFocused != nullptr ? lastComponentFocused->internalKeyDown (keys, position) // TODO: remove position\n                                                   : component.internalKeyDown (keys, position);\n")
+
 # The mark SDL reads for the Linux embedded window position fix in sso25_patch_sdl() below.
 sso25_patch ("${sso25_sdlw}" "SSO25_X11_EMBEDDED_POS"
     "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n"

@@ -25,6 +25,7 @@
 // the same. The screen around the tab is captured before and after each click and compared, and
 // so is each window of Apple's hosting service on its own (what the plugin itself drew).
 // And that a right click, and Ctrl with a click, open the tab's menu ("RESULT au-menu-..."): up to 0.8.4 Ctrl did nothing.
+// And that the DAW gets the keys the panel does not use, the space bar first ("RESULT au-keys-..."): at first none of them reached it.
 #import <Cocoa/Cocoa.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
@@ -289,6 +290,24 @@ static std::vector<std::pair<int, CGRect>> serviceWindows()
 - (void)drawRect:(NSRect)r { [[NSColor colorWithCalibratedWhite:0.2 alpha:1] setFill]; NSRectFill (r); }
 @end
 
+// The host's own view that holds the plugin's. It counts the keys that reach it, as a DAW that plays on the space bar would.
+@interface SSOHostView : NSView
+{ @public int downs, ups; }
+@end
+@implementation SSOHostView
+- (void)keyDown:(NSEvent*)e { ++downs; }
+- (void)keyUp:(NSEvent*)e { ++ups; }
+@end
+
+static void tapKey (CGKeyCode key)
+{
+    for (bool down : { true, false })
+    {
+        CGEventRef e = CGEventCreateKeyboardEvent (nullptr, key, down);
+        CGEventPost (kCGHIDEventTap, e); CFRelease (e); pump (0.15);
+    }
+}
+
 static NSView* makePluginView (AudioUnit au)
 {
     UInt32 size = 0;
@@ -374,7 +393,7 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     [window setReleasedWhenClosed:NO];
     [window setTitle:@"SSO-25"];
 
-    NSView* root = [[NSView alloc] initWithFrame:NSMakeRect (0, 0, vs.width, vs.height + header)];
+    SSOHostView* root = [[SSOHostView alloc] initWithFrame:NSMakeRect (0, 0, vs.width, vs.height + header)];
     [window setContentView:root];
     if (header > 0)
     {
@@ -473,6 +492,22 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     result (label, hits == 3, std::to_string (hits) + "/3 clicks reached the plugin (" + detail + ")");
     if (method == "cg")
         result (label, drawn == 3, std::to_string (drawn) + "/3 clicked tabs changed on screen (pixels changed around the tab: " + drawDetail + ")", "au-draw-");
+
+    // After a click on the panel the space bar (play) still reaches the DAW, press and release; the right arrow is the
+    // panel's (next preset) and stays there, and so does the left one, which goes back
+    if (method == "cg" && prefix.rfind ("out-of-process", 0) != 0)
+    {
+        clickCG (screenPoint (view, NSMakePoint (NSMidX ([view bounds]), 353 * s))); pump (0.5);   // the metal between two rows
+        tapKey (49);
+        const int downs = root->downs, ups = root->ups;
+        const auto before = read();
+        tapKey (124); pump (0.6);
+        const auto stepped = changes (nameOf, before, read());
+        tapKey (123); pump (0.6);
+        const bool kept = root->downs == downs && root->ups == ups;
+        result (label, downs == 1 && ups == 1 && ! stepped.empty() && kept, "space bar: " + std::to_string (downs) + " down and " + std::to_string (ups) + " up in the DAW; right arrow: "
+                + (stepped.empty() ? "no next preset" : "next preset") + (kept ? "" : ", and the arrows went to the DAW too"), "au-keys-");
+    }
 
     [view removeFromSuperview];
     [window close];
