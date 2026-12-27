@@ -144,6 +144,9 @@ open with the new one.
   wherever it is played. (Until then the Ensemble of both manuals, the lower Symphonic Strings and Choir and the
   synthesizer all came out of the Swell's.) What the three outputs add up to is the same as one
   output with all of it. EngineTest plays each keyboard alone with each of them and checks the other outputs.
+  The Audio Unit has the same outputs (`cmake/sso25_au_outputs.cmake`; YUP gives an instrument only one).
+  Its host does not say which ones it wants: a division leaves by its own output from the first time the host asks for that
+  one, and until then it is on the main one.
 - Pan (EXTERNAL). Rule (owner, 2026-12-24): Left, Centre and Right mean the same for every sound. The
   organ is mono and goes to the side the rocker names; a stereo effect keeps that side of it. The
   Multi-Channel Chorus did this already (its two phasers are the two sides). The Ensemble now does

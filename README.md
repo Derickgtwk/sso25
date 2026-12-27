@@ -254,8 +254,9 @@ the extra outputs on in your DAW (they start off, so a DAW opens SSO-25 as a pla
 while they are off, LINE mixes everything on Main.
 **Symphonizer (Line)** takes the synthesizer, the strings and the Choir away from the keyboards that play
 them, so that they can have effects and a level of their own; while it is off, they go out with their
-keyboard. (A CLAP host has no such switch: if it opens the fourth output, they are there.) AU in Logic and GarageBand has only the main
-output. In the Standalone app the **Settings** button (top right) chooses the audio driver and
+keyboard. (A CLAP host has no such switch: if it opens the fourth output, they are there. Nor has an Audio Unit host: in
+Logic you choose the **multi-output** version of SSO-25 for the four, and the stereo one mixes everything on Main.)
+In the Standalone app the **Settings** button (top right) chooses the audio driver and
 device, and its **Organ outputs** card sends Main / Swell, Great, Pedal and Symphonizer each to a pair of outputs
 of your audio interface, to one output in mono, or nowhere, and turns that output on in the device (outputs sent to the same place are
 mixed; by default they all go to outputs 1 + 2, the Symphonizer with the keyboard that plays it). **Keyboard** shows an on-screen keyboard.
@@ -283,7 +284,7 @@ give each division its own mixer channel. Every DAW has its own way of doing bot
 | **Bitwig Studio** | Each note has a **Channel** in the Inspector: one clip can play the whole organ | The double arrow on the plugin's panel adds the **multi-out chains**, which then stand in the Mixer |
 | **Cubase, Nuendo** | One MIDI track for each division, sent to SSO-25's instrument track with its channel (or one track set to **Any**) | **Activate Outputs**, in the instrument track or the VST Instruments rack |
 | **FL Studio** | The **color** of a note in the Piano roll is its channel: colors 1, 2 and 3 | The wrapper's settings (the gear), **Processing**, **Auto map outputs** |
-| **Logic Pro** | With the track's MIDI channel on **All** each note keeps its own channel | None: an Audio Unit has only the main output |
+| **Logic Pro** | With the track's MIDI channel on **All** each note keeps its own channel | Choose SSO-25's **multi-output** version in the Instrument slot, then press **+** on its channel strip in the Mixer, [once for each output](https://support.apple.com/guide/logicpro/use-multi-output-instruments-lgcp8e887f45/mac) |
 | **REAPER** | Each note, item or send has its channel, and SSO-25 gets them all | A track that receives from SSO-25's track, with the pair of channels (3/4, 5/6 or 7/8) as its audio |
 | **Studio One** | One more instrument track for each division, on the same instrument, with its **CH** | In the Mixer, open the arrow beside the instrument (**Expand**) and tick the outputs |
 | **Reason, MuseScore Studio** | They play every plugin on channel 1. Press **SPLIT**, or use one SSO-25 for each division, and give that division channel 1 in **SPLIT** > **MIDI channels** | |
