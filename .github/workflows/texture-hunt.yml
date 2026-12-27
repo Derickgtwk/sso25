@@ -5,6 +5,7 @@ on:
     paths: ['.github/workflows/texture-hunt.yml']
 jobs:
   hunt:
+    strategy: { fail-fast: false, matrix: { part: [a, b] } }
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
@@ -39,9 +40,10 @@ jobs:
             sleep $2; shot $id $1
             if [ -f ref.bmp ]; then r=$(python3 tests/same_picture.py ref.bmp out/$1.bmp); echo "$r"
               case "$r" in *FAIL*) sleep 6; shot $id $1-later; grep -c "textures 1" out/$1.log; python3 tests/same_picture.py ref.bmp out/$1-later.bmp; bad=1;; *) bad=0;; esac
+              echo "$1: $(grep -c 'frame completed' out/$1.log) frames, $(sed -n '/textures 1/,$p' out/$1.log | grep 'frame presented' | sed 's/.* at //' | tr '\n' ' ')"
               if [ $bad = 1 ] || [ "${1##*-}" = 1 ]; then grep HUNT out/$1.log | tail -70; fi
             else grep HUNT out/$1.log | tail -40; cp out/$1.bmp ref.bmp; fi
             kill -TERM $pid; wait $pid || true
           }
           run warm 15; rm -f ref.bmp; run reference 15
-          for i in $(seq 45); do SSO25_METAL=oldest run oldest-$i 7; [ $((i % 2)) = 0 ] && SSO25_METAL=old run old-$i 7; [ $((i % 3)) = 0 ] && run default-$i 7; done; true
+          for i in $(seq 65); do SSO25_METAL=oldest run oldest-$i 5; [ $((i % 2)) = 0 ] && SSO25_METAL=old run old-$i 5; [ $((i % 3)) = 0 ] && run default-$i 5; done; true
