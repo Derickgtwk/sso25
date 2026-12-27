@@ -164,6 +164,6 @@ sso25_patch ("${sso25_vst3w}" "SSO25_EVENTS_WITHOUT_AUDIO"
     "        const auto* noteExpressionBuffer = noteExpressions.apply (midiBuffer);\n\n        // --- Process Audio ---\n"
     "        if (data.numSamples <= 0)\n        {\n            midiWaits = midiBuffer.getNumEvents() < 1024;\n            return kResultOk;\n        }\n\n        const auto* noteExpressionBuffer = noteExpressions.apply (midiBuffer);\n\n        // --- Process Audio ---\n"
     "        if (! state)\n            processor->flush();\n\n        return kResultOk;\n"
-    "        midiWaits = false;\n        if (! state)\n            processor->flush();\n\n        return kResultOk;\n"
+    "        if (! state)\n        {\n            midiWaits = false;\n            processor->flush();\n        }\n\n        return kResultOk;\n"
     "    MidiBuffer midiBuffer;\n    ParameterChangeBuffer paramChangeBuffer;\n    std::vector<float*> outputChannelsFloat;\n"
     "    MidiBuffer midiBuffer;\n    std::atomic<bool> midiWaits { false };\n    ParameterChangeBuffer paramChangeBuffer;\n    std::vector<float*> outputChannelsFloat;\n")

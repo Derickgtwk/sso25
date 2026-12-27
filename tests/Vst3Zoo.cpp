@@ -1284,11 +1284,15 @@ static bool hostCallsWithoutAudio()
     };
     auto key = [&] (bool down) { Events e; e.note (down, 0, 60); flush (&e, nullptr); return level (down ? 100 : 800); };
     auto pedal = [&] (double v) { Changes c; c.q.emplace_back (expression, v); flush (nullptr, &c); return level(); };
+    // sent to an organ that is ready but stopped, then started: hosts put a track's controllers right before play that way
+    auto pedalBeforeStart = [&] (double v) { p.proc->setProcessing (false); Changes c; c.q.emplace_back (expression, v); flush (nullptr, &c); p.proc->setProcessing (true); return key (true); };
     const double rest = level(), held = key (true), closed = pedal (0.0), open = pedal (1.0), after = key (false);
-    printf ("  level at rest %.5f, a key pressed %.5f, the pedal closed %.5f and open %.5f, the key released %.5f\n", rest, held, closed, open, after);
+    const double closedFirst = pedalBeforeStart (0.0), openFirst = pedalBeforeStart (1.0);
+    printf ("  level at rest %.5f, a key pressed %.5f, the pedal closed %.5f and open %.5f, the key released %.5f; the pedal closed before the start %.5f and open %.5f\n", rest, held, closed, open, after, closedFirst, openFirst);
     if (held < rest + 0.001) fail (H, "a key pressed in a call without samples is lost");
     if (closed > 0.7 * held || open < 0.7 * held) fail (H, "a MIDI controller moved in a call without samples is lost");
     if (after > 0.1 * held) fail (H, "a key released in a call without samples goes on sounding");
+    if (closedFirst > 0.7 * held || openFirst < 0.7 * held) fail (H, "a MIDI controller sent before the start is lost");
     p.close();
     return true;
 }
