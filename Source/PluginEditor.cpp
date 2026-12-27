@@ -2573,6 +2573,16 @@ bool LowreyAudioProcessorEditor::keyUp (const yup::KeyPress& key, const yup::Poi
     return true;
 }
 
+// Another window has the keyboard now. The key-up of a note would go there, and the framework forgets the control a mouse
+// button holds (not a finger's): GLIDE or HARP stayed on, and a fader's move never ended for the DAW. In REAPER on the Mac
+// the space bar is enough for that: its window has the keyboard for a moment.
+void LowreyAudioProcessorEditor::focusLost()
+{
+    releaseKeyboardNotes();
+    if (yup::Desktop::getInstance()->isMouseButtonDown())
+        for (auto* c : panelControls) c->letGo();
+}
+
 // Notes still held on the computer keyboard (standalone) are released when the window loses the
 // keyboard or closes: their key-up would never arrive and they would sound until the app quits.
 void LowreyAudioProcessorEditor::releaseKeyboardNotes()

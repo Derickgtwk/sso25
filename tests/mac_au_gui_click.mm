@@ -184,6 +184,13 @@ static void clickCG (NSPoint screen, bool right = false, CGEventFlags flags = 0)
     CGEventPost (kCGHIDEventTap, up); CFRelease (up);
 }
 
+// Presses the left button there, or lets go of it there
+static void buttonCG (NSPoint screen, bool down)
+{
+    CGEventRef e = CGEventCreateMouseEvent (nullptr, down ? kCGEventLeftMouseDown : kCGEventLeftMouseUp, toCG (screen), kCGMouseButtonLeft);
+    CGEventPost (kCGHIDEventTap, e); CFRelease (e); pump (0.3);
+}
+
 static void clickNS (NSPoint screen)
 {
     const NSInteger number = [NSWindow windowNumberAtPoint:screen belowWindowWithWindowNumber:0];
@@ -594,7 +601,8 @@ static void runOpeningSize (NSView* view, const std::string& label)
     pump (0.5);
 }
 
-// The space bar twice after one click on the panel, to play and to stop, in a program like REAPER; the arrows stay the panel's
+// The space bar twice after one click on the panel, to play and to stop, in a program like REAPER; the arrows stay the panel's.
+// And once while the mouse holds GLIDE: letting go of the mouse, GLIDE must be off.
 static void runReaperKeys (NSView* view, const std::function<Params()>& read, const NameOf& nameOf)
 {
     NSWindow* window = [[NSWindow alloc] initWithContentRect:NSMakeRect (120, 60, NSWidth ([view bounds]), NSHeight ([view bounds])) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
@@ -613,6 +621,16 @@ static void runReaperKeys (NSView* view, const std::function<Params()>& read, co
     const bool kept = app->downs == downs && app->ups == ups;
     result ("reaper", downs == 2 && ups == 2 && ! stepped.empty() && kept, "space bar twice: " + std::to_string (downs) + " down and " + std::to_string (ups) + " up in the DAW; right arrow: "
             + (stepped.empty() ? "no next preset" : "next preset") + (kept ? "" : ", and it went to the DAW too"), "au-keys-");
+
+    const NSPoint glide = screenPoint (view, NSMakePoint (0.8656 * NSWidth ([view bounds]), 0.4469 * NSWidth ([view bounds])));
+    const auto free = read();
+    buttonCG (glide, true);
+    const auto held = changes (nameOf, free, read());
+    tapKey (49);
+    buttonCG (glide, false);
+    const auto left = changes (nameOf, free, read());
+    result ("reaper-held", held.find ("Glide") != std::string::npos && left.empty() && app->downs == downs + 1,
+            "the mouse holds GLIDE: " + (held.empty() ? "nothing" : held) + "; after the space bar and the mouse's release: " + (left.empty() ? "as before" : left), "au-keys-");
     [view removeFromSuperview];
     [window close];
     pump (0.5);
