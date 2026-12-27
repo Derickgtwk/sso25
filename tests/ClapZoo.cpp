@@ -72,6 +72,7 @@ static clap_host_params hostParams {
 static std::atomic<int> gMarkedDirty { 0 };   // "there is something to save", said by the plugin
 static clap_host_state hostStateExt { [] (const clap_host*) { mainOnly ("state.mark_dirty"); ++gMarkedDirty; } };
 static clap_host_latency hostLatency { [] (const clap_host*) { mainOnly ("latency.changed"); } };
+static clap_host_tail hostTail { [] (const clap_host*) { if (! tAudioThread) wrongThread ("tail.changed", "a thread that is not the audio thread"); } };
 static clap_host_audio_ports hostPorts { [] (const clap_host*, uint32_t) { mainOnly ("audio_ports.is_rescan_flag_supported"); return true; },
                                          [] (const clap_host*, uint32_t) { mainOnly ("audio_ports.rescan"); } };
 static clap_host_note_ports hostNotePorts { [] (const clap_host*) { mainOnly ("note_ports.supported_dialects"); return (uint32_t) (CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI); },
@@ -117,6 +118,7 @@ static const void* hostExt (const clap_host*, const char* id)
     if (! strcmp (id, CLAP_EXT_PARAMS)) return &hostParams;
     if (! strcmp (id, CLAP_EXT_STATE)) return &hostStateExt;
     if (! strcmp (id, CLAP_EXT_LATENCY)) return &hostLatency;
+    if (! strcmp (id, CLAP_EXT_TAIL)) return &hostTail;
     if (! strcmp (id, CLAP_EXT_AUDIO_PORTS)) return &hostPorts;
     if (! strcmp (id, CLAP_EXT_NOTE_PORTS)) return &hostNotePorts;
     if (! strcmp (id, CLAP_EXT_TIMER_SUPPORT)) return &hostTimers;

@@ -1164,6 +1164,39 @@ static bool hostSoftKeys()
     return true;
 }
 
+// A DAW that stops the plugin when the tail it was told is over, counted from the last key up (Cubase and Nuendo with
+// "Suspend VST3 plug-in processing", and every freeze or bounce with its tail): nothing that can be heard may be left.
+// And the organ must not claim to ring for ever either: with a plain registration it ends in a few seconds.
+static bool hostTail()
+{
+    const char* H = "tail";
+    Plug p; if (! p.open (gPath)) return false;
+    prepare (p);
+    const ParamID program = paramCalled ("Program");
+    auto set = [&] (const char* name, double v) { Changes c; c.q.emplace_back (paramCalled (name), v); Bus b; run (p, b, 64, nullptr, &c); p.ctrl->setParamNormalized (paramCalled (name), v); };
+    struct Case { const char* what; int program; std::vector<std::pair<const char*, double>> also; double most; };   // most: seconds
+    for (auto& k : { Case { "Full Solo, the first preset", 0, {}, 6.0 }, Case { "My Buddy, the organ's own longest sustain", 51, {}, 6.0 },
+                     Case { "the Freeman's strings at their longest", 101, { { "Strings Sustain Length", 1.0 }, { "Strings Reverberation", 1.0 } }, 40.0 },
+                     Case { "the H25-4's strings at their longest", 101, { { "Strings Model", 1.0 }, { "Symphonic Strings Cello 16' (H25-4)", 1.0 }, { "Symphonic Strings Viola 8' (Upper) (H25-4)", 1.0 }, { "Strings Sustain Length", 1.0 } }, 20.0 },
+                     Case { "the synthesizer's longest release", 0, { { "Symphonizers", 1.0 }, { "Synth 16'", 1.0 }, { "Synth 8'", 1.0 }, { "Synth Volume", 1.0 }, { "Synth Sustain", 1.0 }, { "Synth Release", 1.0 }, { "Synth Filter Sustain", 1.0 }, { "Synth Filter Release", 1.0 }, { "Synth Cutoff", 1.0 } }, 50.0 } })
+    {
+        p.ctrl->setParamNormalized (program, k.program / 107.0); pumpMessages(); pumpMessages();
+        for (auto& [name, v] : k.also) set (name, v);
+        Bus b;
+        auto loudest = [&] (int blocks) { double top = 0; for (int i = 0; i < blocks; ++i) { run (p, b, 256); for (int n = 0; n < 256; ++n) top = std::max ({ top, (double) std::fabs (b.c[0][(size_t) n]), (double) std::fabs (b.c[1][(size_t) n]) }); } return top; };
+        auto keys = [&] (bool down) { Events e; for (int n : { 48, 60, 64, 67, 84 }) e.note (down, 0, n); for (int n : { 48, 55, 72 }) e.note (down, 1, n); e.note (down, 2, 36); run (p, b, 256, &e); };
+        keys (true); const double held = loudest (375); keys (false);
+        const double tail = p.proc->getTailSamples() / 48000.0;
+        const double atTheEnd = loudest ((int) (tail * 48000.0 / 256.0) - 20) , left = loudest (200);
+        printf ("  %s: played at %.1f dBFS, the tail told is %.1f s, after it %.1f dBFS\n", k.what, 20 * std::log10 (held + 1e-9), tail, 20 * std::log10 (left + 1e-9)); fflush (stdout);
+        if (held < 0.001 || atTheEnd <= 0.0) fail (H, std::string (k.what) + " makes no sound");
+        if (left > 0.001 && left > held * 0.001) fail (H, std::string (k.what) + ": cut while it can still be heard");
+        if (tail > k.most) fail (H, std::string (k.what) + ": a tail far longer than what sounds");
+    }
+    p.close();
+    return true;
+}
+
 static void addHosts()
 {
     gHosts = {
@@ -1184,6 +1217,7 @@ static void addHosts()
         { "program-change", "MIDI program changes, found through the units and program lists (Cubase, REAPER)", hostProgramChange },
         { "silence-flags", "outputs flagged as silent before the call: sound is not left out of the mix (Cubase, Nuendo)", hostSilenceFlags },
         { "state-streams", "states in streams left at their end, in pieces, or that fail with their last bytes (WaveLab)", hostStateStreams },
+        { "tail", "the plugin stopped when the tail it told is over (Cubase and Nuendo, freezing, bouncing)", hostTail },
         { "calls-without-audio", "notes and MIDI controllers in calls without samples, as sent while the audio is stopped", hostCallsWithoutAudio },
         { "soft-keys", "the softest keys of a MIDI 2.0 keyboard", hostSoftKeys },
 #ifndef _WIN32

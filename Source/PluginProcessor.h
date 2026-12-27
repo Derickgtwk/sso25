@@ -44,7 +44,7 @@ public:
 
     bool acceptsMidi() const noexcept override { return true; }
     bool producesMidi() const noexcept override { return false; }
-    int getTailSamples() override { return yup::roundToInt (3.0f * yup::jmax (1.0f, getSampleRate())); }
+    int getTailSamples() override { return yup::roundToInt ((float) tailSeconds() * yup::jmax (1.0f, getSampleRate())); }
 
     // The factory presets are the host's program list. MIDI Program Change n picks entry n of the
     // whole preset list (factory presets first, then the user presets).
@@ -312,6 +312,9 @@ private:
     std::array<yup::uint8, kMidiKeys> lastMidiValue {};
     std::atomic<int> learnParam { -1 }, learnedKey { -1 };
     std::atomic<bool> justLearned { false };   // told to the DAW on the message thread
+    int tailSeconds() const noexcept;          // how long the organ may go on after the last key is up, whole seconds
+    std::atomic<int> tailTold { 0 };           // what the DAW was told last
+    std::atomic<bool> tailMoved { false };
     std::atomic<float> meterUpper { 0.0f }, meterLower { 0.0f };
     static_assert (std::atomic<float>::is_always_lock_free, "the meters need lock-free atomics");
     // Parameters moved by a learned control on the audio thread, and on the message thread until when each

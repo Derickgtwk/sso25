@@ -423,6 +423,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
         engine.setEnsembleOutputs (nullptr, nullptr);
         return;
     }
+    tailTold = tailSeconds();   // the DAW asks for it now
     engine.prepare (spec.sampleRate);
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
@@ -708,6 +709,30 @@ void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
     }
 }
 
+// How long the organ can go on after the last key is up. A DAW renders and freezes that much after the last note, and
+// may stop a plugin that has had nothing to play for as long (Cubase and Nuendo do). The organ's own sustains, the
+// percussions and the Leslie end within 4.1 s. What is slower are the Symphonizers, which fall by a time constant their
+// levers set: the Freeman's strings (StringSymphonizer), the H25-4's strings and the choir (SymphonizersH25, ChoirD575),
+// the synthesizer's release (SynthSymphonizer). Nine of them are 78 dB. Vst3Zoo's tail measures what is left.
+int LowreyAudioProcessor::tailSeconds() const noexcept
+{
+    double seconds = 4.5;
+    if (on (ap.symphOn))
+    {
+        auto falls = [&seconds] (double least, double most, const yup::AudioParameter* lever)
+        { seconds = std::max (seconds, 9.0 * least * std::pow (most / least, (double) yup::jlimit (0.0f, 1.0f, val (lever)))); };
+
+        const bool freeman = val (ap.stringsModel) < 0.5f;
+        bool slower = false;   // the H25-4's strings, the choir
+        for (auto* c : ap.choir) slower = slower || on (c);
+        if (! freeman) for (auto* v : ap.h25Strings) slower = slower || on (v);
+        if (slower) falls (0.05, 2.0, ap.strSustain);
+        if (freeman && (on (ap.strLow) || on (ap.strHigh))) falls (0.05, 4.0, ap.strSustain);
+        if (val (ap.synthF[22]) > 0.0f) falls (0.005, 5.0, ap.synthF[16]);
+    }
+    return (int) std::ceil (seconds);
+}
+
 void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& context)
 {
     yup::ScopedNoDenormals noDenormals;
@@ -717,6 +742,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (! turn.mine || mono.empty()) { buffer.clear(); return; } // being prepared, or not prepared yet
     if (resetAsked.exchange (false)) engine.allNotesOff();   // before this block's own notes
 
+    if (const int tail = tailSeconds(); tailTold.exchange (tail) != tail) { tailMoved = true; triggerAsyncUpdate(); }
     Settings s; buildSettings (s);
     // The repeats in time with the DAW: the period from its tempo, the phase from its
     // position. The lever's note value is the time from one strike to the next: the Marimba Repeat's two
@@ -1501,6 +1527,7 @@ void LowreyAudioProcessor::handleAsyncUpdate()
     const int p = pendingProgram.exchange (-1);
     if (p >= 0) loadPreset (p);
     if (justLearned.exchange (false)) changedByHand();
+    if (tailMoved.exchange (false)) updateHostDisplay (ChangeDetails().withTailChanged (true));
 }
 
 // ------------------------------------------------------------------------- state
