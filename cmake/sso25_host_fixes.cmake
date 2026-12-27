@@ -131,6 +131,17 @@ sso25_patch ("${sso25_sdlw}" "SSO25_X11_EMBEDDED_POS"
     "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n"
     "        SDL_SetBooleanProperty (SDL_GetWindowProperties (window), \"sso25.embedded\", true); // SSO25_X11_EMBEDDED_POS\n        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n")
 
+# Linux: a click made while the mouse is on its way to somewhere else landed there, on another control or on none, and
+# the panel's corner stayed behind when it was dragged quickly (Ardour, MuseScore). YUP took a press for where the pointer
+# is when it hears of it, and with a busy DAW, or a window manager that holds the click for a moment, that is later. X11
+# sends the place with the press and SDL keeps it in the event: it is now taken from there (ClapZoo gui-press-and-go).
+# The Mac and Windows keep the pointer's place: there SDL hears no movements over a window that has not the keyboard.
+if (UNIX AND NOT APPLE)
+    sso25_patch ("${sso25_sdlw}" "SSO25_PRESS_PLACE"
+        "            auto cursorPosition = getCursorPosition();\n#endif\n            auto mouseButton = toMouseButton (event->button.button);\n"
+        "            // SSO25_PRESS_PLACE: where the button went down or up, not where the pointer has got to since\n            auto cursorPosition = event->button.windowID == SDL_GetWindowID (window)\n                                    ? Point<float> { event->button.x, event->button.y } / windowUnitsPerPoint + unboundedMouseOffset\n                                    : getCursorPosition();\n#endif\n            auto mouseButton = toMouseButton (event->button.button);\n")
+endif()
+
 # ... and SDL, hiding or destroying a window X11 no longer has, took the failed size query for a
 # window still on screen and waited for ever for the X server to say it was hidden.
 # SDL is only fetched when the plugin targets are made (yup_audio_plugin), after this file:

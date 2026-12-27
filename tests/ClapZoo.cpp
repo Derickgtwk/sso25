@@ -914,6 +914,57 @@ static bool hostGuiQuickTap()
     return ok;
 }
 
+#ifdef __linux__
+// The pointer does not wait for the plugin: a hand taps a tab and is on its way to the next one, or takes a lever and pulls,
+// before the plugin hears of the press. The press counts where it was made: that tab moves and no other, and the lever comes along.
+static bool hostGuiPressAndGo()
+{
+    const char* H = "gui-press-and-go";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.params || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    bool ok = true;
+    {
+        Win win (w, h); auto cw = clapWin (win.w);
+        grabClicks (win.w);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        auto pump = [&] (double msTotal) { pumpClickToFocus (in, HostWin {}, msTotal); };
+        pump (800);
+        const auto [rx, ry] = screenPos (win.w);
+        auto at = [&, rx = rx, ry = ry] (double x, double y) { return std::pair (rx + (int) std::lround (w * x), ry + (int) std::lround (h * y)); };
+        const auto tab = at (0.256, 0.19), away = at (0.5, 0.97), lever = at (0.956, 0.625);   // Swell, Flute 8'; the keys' end; Master
+        auto moved = [&] (auto&& act) {   // which controls the hand moved
+            const auto before = paramValues (in); act(); pump (400); const auto after = paramValues (in);
+            std::vector<size_t> which;
+            for (size_t i = 0; i < before.size() && i < after.size(); ++i) if (before[i] != after[i]) which.push_back (i);
+            return which;
+        };
+        auto tap = [&] (bool waits) { mouseTo (tab.first, tab.second, false); pump (200); mouseButton (tab.first, tab.second, true); if (waits) pump (100); mouseButton (tab.first, tab.second, false); if (! waits) mouseTo (away.first, away.second, false); };
+        const auto calm = moved ([&] { tap (true); });
+        if (calm.size() != 1) { fail (H, "no tab under the pointer (has the panel's layout changed?)"); ok = false; }
+        for (int n = 0; n < 4 && ok; ++n)
+        {
+            const auto quick = moved ([&] { tap (false); });
+            printf ("  tapped on the way to another place: %d control(s) moved%s\n", (int) quick.size(), quick == calm ? "" : ", not the one tapped"); fflush (stdout);
+            if (quick != calm) { fail (H, "the tap did not count where it was made"); ok = false; }
+        }
+        for (int n = 0; n < 2 && ok; ++n)
+        {
+            mouseTo (lever.first, lever.second, false); pump (200);
+            const int down = (n == 0 ? 1 : -1) * (int) std::lround (h * 0.12);
+            const auto pulled = moved ([&] { mouseButton (lever.first, lever.second, true); mouseTo (lever.first - (int) (w * 0.08), lever.second + down, true); pump (150); mouseButton (0, 0, false); });
+            printf ("  a lever taken and pulled at once: %d control(s) moved\n", (int) pulled.size()); fflush (stdout);
+            if (pulled.size() != 1) { fail (H, "the lever stayed where it was"); ok = false; }
+        }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 30);
+    }
+    in.close();
+    return ok;
+}
+#endif
+
 // The Symphonizer plate and the presets (program changes): with the plate closed only a preset that plays one of its voices
 // opens it, and the next one closes it. Opened with the SYMPH button it stays open, whatever the preset, until the button closes it.
 static bool hostGuiSymph()
@@ -1509,6 +1560,9 @@ static std::vector<HostDef> gHosts = {
     { "gui-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostGuiGtkSocket },
 #endif
     { "gui-quick-tap", "taps shorter than a window manager's click to focus: a tab moves once per tap", hostGuiQuickTap },
+#ifdef __linux__
+    { "gui-press-and-go", "a tab tapped and a lever pulled with the pointer already elsewhere when the plugin hears of it", hostGuiPressAndGo },
+#endif
     { "gui-symph", "the Symphonizer plate: opened by the player it stays open from preset to preset, opened by a preset it does not", hostGuiSymph },
     { "gui-arrows", "the presets left out of the list: the arrow goes past them, a Program Change still loads them", hostGuiArrows },
     { "gui-menu", "a tab's menu closed by the panel, by the DAW and with the window: clicks still work, also after reopening", hostGuiMenu },
