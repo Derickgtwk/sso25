@@ -3639,7 +3639,6 @@ void LowreyAudioProcessorEditor::timerCallback()
     if (! texturesShown && skin::Textures::get().ready())
     {
         texturesShown = true;
-        if (std::getenv ("SSO25_TEST_TEXTURES") != nullptr) std::fprintf (stderr, "HUNT %.0f textures ready\n", yup::Time::getMillisecondCounterHiRes());
         woodImage = skin::Textures::get().wood();     // copies share the pixels, not the GPU texture
         metalImage = skin::Textures::get().metal();
         background.repaint();
@@ -3744,7 +3743,6 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     const R all (0.0f, 0.0f, (float) baseW, (float) baseH);
     const R tex (0.0f, 0.0f, (float) baseW, (float) std::max (texH, baseH));   // the textures' own size, cropped by the window
     const bool haveTextures = texturesShown && woodImage.isValid() && metalImage.isValid();
-    if (std::getenv ("SSO25_TEST_TEXTURES") != nullptr) std::fprintf (stderr, "HUNT %.0f console painted, textures %d\n", yup::Time::getMillisecondCounterHiRes(), (int) haveTextures);
 
     // cabinet wood
     if (haveTextures) g.drawImage (woodImage, tex);
