@@ -224,3 +224,11 @@ sso25_patch ("${sso25_auw}" "SSO25_AU_STATE_CHECK"
 sso25_patch ("${sso25_auw}" "SSO25_AU_SONG_POSITION"
     "            result.setTimeInSamples (static_cast<int64_t> (currentSampleInTimeline));\n"
     "            // SSO25_AU_SONG_POSITION: a position no song has, or \"not a number\", is not turned into a whole number\n            if (std::abs (currentSampleInTimeline) < 9.0e18)\n                result.setTimeInSamples (static_cast<int64_t> (currentSampleInTimeline));\n")
+
+# VST3, a DAW that keeps to the rules of VST 3.7 (Cubase, Nuendo) may give a plugin only the song information it asks
+# for. YUP's wrapper offers the question (IProcessContextRequirements) and answers it with "nothing", so the tempo and
+# the position could be left out and the repeats would not follow the song (Vst3Zoo song-info-as-asked). The wrapper
+# now asks for all there is, as JUCE's does.
+sso25_patch ("${sso25_vst3w}" "SSO25_SONG_INFO_ASKED"
+    "        setControllerClass (YupPlugin_Controller_UID);\n"
+    "        setControllerClass (YupPlugin_Controller_UID);\n\n        // SSO25_SONG_INFO_ASKED\n        using Needs = Vst::IProcessContextRequirements;\n        processContextRequirements.flags = Needs::kNeedSystemTime | Needs::kNeedContinousTimeSamples | Needs::kNeedProjectTimeMusic\n                                         | Needs::kNeedBarPositionMusic | Needs::kNeedCycleMusic | Needs::kNeedSamplesToNextClock\n                                         | Needs::kNeedTempo | Needs::kNeedTimeSignature | Needs::kNeedChord | Needs::kNeedFrameRate\n                                         | Needs::kNeedTransportState;\n")

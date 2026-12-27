@@ -23,6 +23,7 @@
 #include <memory>
 
 namespace Steinberg { DEF_CLASS_IID (IPlugViewContentScaleSupport) }
+namespace Steinberg { namespace Vst { DEF_CLASS_IID (IProcessContextRequirements) } }
 
 static const char* gPath = nullptr;
 
@@ -911,6 +912,83 @@ static bool hostFlLike()
     return ! bad;
 }
 
+// ---- DAWs that keep to the letter of the VST3 rules (Cubase, Nuendo, WaveLab, Studio One: not to be had without an
+// account, so what the VST3 SDK and its documentation allow them to do is done here)
+
+static ParamID paramCalled (const char* name)
+{
+    for (auto& p : gParams) if (p.second == name) return p.first;
+    fail ("(setup)", std::string ("no parameter called ") + name);
+    return 0;
+}
+
+// The time from one strike to the next in seconds: where the loudness, frame by frame, is most like itself.
+static double strikeInterval (const std::vector<float>& x, double sr)
+{
+    const int frame = (int) (sr * 0.0025);
+    std::vector<double> e;
+    for (size_t i = 0; i + (size_t) frame <= x.size(); i += (size_t) frame)
+    {
+        double a = 0; for (int k = 0; k < frame; ++k) a += (double) x[i + (size_t) k] * x[i + (size_t) k];
+        e.push_back (std::sqrt (a / frame));
+    }
+    double mean = 0; for (double v : e) mean += v / (double) e.size();
+    for (auto& v : e) v -= mean;
+    auto like = [&] (int lag) { double a = 0; for (size_t i = 0; i + (size_t) lag < e.size(); ++i) a += e[i] * e[i + (size_t) lag]; return a / (double) (e.size() - (size_t) lag); };
+    int from = 40, best; double top = 0;
+    for (int lag = 40; lag < 200; ++lag) top = std::max (top, like (lag));                        // 100 ms .. 500 ms
+    while (from < 200 && like (from) < 0.8 * top) ++from;                                         // the first such time, not two of them
+    best = from;
+    for (int lag = from; lag < from * 5 / 4; ++lag) if (like (lag) > like (best)) best = lag;
+    return best * frame / sr;
+}
+
+// Since VST 3.7 a plugin says which song information it wants (IProcessContextRequirements), and a DAW may leave out
+// the rest: the tempo and the position must be on that list, or the repeats in time with the song are not.
+static bool hostSongInfoAsAsked()
+{
+    const char* H = "song-info-as-asked";
+    Plug p; if (! p.open (gPath)) return false;
+    IProcessContextRequirements* req = nullptr;
+    p.comp->queryInterface (IProcessContextRequirements::iid, (void**) &req);
+    const uint32 asked = req ? req->getProcessContextRequirements() : 0;
+    printf ("  asked for: 0x%x%s\n", asked, req ? "" : " (no IProcessContextRequirements)");
+    if (req) req->release();
+    prepare (p);
+    using R = IProcessContextRequirements;
+    double song = 0, seconds = 0;
+    for (double bpm : { 75.0, 100.0 })
+    {
+        Bus b; std::vector<float> x;
+        for (int i = 0; i < 1000; ++i, seconds += 256 / 48000.0, song += 256 / 48000.0 * bpm / 60.0)
+        {
+            ProcessContext c {}; c.sampleRate = 48000.0;
+            c.projectTimeSamples = (int64) (seconds * 48000.0);      // (always there, whatever is asked for)
+            if (asked & R::kNeedTransportState)       c.state |= ProcessContext::kPlaying;
+            if (asked & R::kNeedTempo)                { c.state |= ProcessContext::kTempoValid; c.tempo = bpm; }
+            if (asked & R::kNeedProjectTimeMusic)     { c.state |= ProcessContext::kProjectTimeMusicValid; c.projectTimeMusic = song; }
+            if (asked & R::kNeedBarPositionMusic)     { c.state |= ProcessContext::kBarPositionValid; c.barPositionMusic = std::floor (song / 4.0) * 4.0; }
+            if (asked & R::kNeedTimeSignature)        { c.state |= ProcessContext::kTimeSigValid; c.timeSigNumerator = c.timeSigDenominator = 4; }
+            if (asked & R::kNeedContinousTimeSamples) { c.state |= ProcessContext::kContTimeValid; c.continousTimeSamples = c.projectTimeSamples; }
+            Changes ch; Events ev;
+            if (i == 0)
+            {
+                ch.q.emplace_back (paramCalled ("Effect Marimba Repeat"), 1.0);
+                ch.q.emplace_back (paramCalled ("Marimba Repeat Tempo Sync"), 1.0);
+                ev.note (true, 0, 60);
+            }
+            if (i == 999) ev.note (false, 0, 60);
+            run (p, b, 256, &ev, &ch, 1, kRealtime, &c);
+            if (i >= 100) x.insert (x.end(), b.c[0].begin(), b.c[0].begin() + 256);
+        }
+        const double want = 60.0 / bpm / 2.0, got = strikeInterval (x, 48000.0);   // 1/16, as the note value starts, on every other key: 1/8 on one key
+        printf ("  at %.0f BPM the repeat strikes a key every %.1f ms (1/8 is %.1f ms)\n", bpm, got * 1000.0, want * 1000.0);
+        if (std::fabs (got - want) > 0.004) fail (H, "the repeat does not follow the song's tempo");
+    }
+    p.close();
+    return true;
+}
+
 static void addHosts()
 {
     gHosts = {
@@ -927,6 +1005,7 @@ static void addHosts()
         { "suspend-resume", "setProcessing toggled while notes are held, zero-sample flushes", hostSuspendResume },
         { "ableton-like", "aux outputs switched on while playing, re-setup per transport start, host bypass", hostAbletonLike },
         { "fl-like", "a different block size every call, one sample over the max, state read constantly", hostFlLike },
+        { "song-info-as-asked", "only the song information the plugin asks for (VST 3.7): the repeats follow the tempo", hostSongInfoAsAsked },
 #ifndef _WIN32
         { "editor", "editor opened/closed/resized/scaled while playing, two editors at once", hostEditorOpened },
         { "editor-playing", "editor open while the organ plays and its tabs change: the DAW's UI thread held, memory growth", hostEditorPlaying },
