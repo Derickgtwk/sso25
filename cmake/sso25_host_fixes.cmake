@@ -232,3 +232,11 @@ sso25_patch ("${sso25_auw}" "SSO25_AU_SONG_POSITION"
 sso25_patch ("${sso25_vst3w}" "SSO25_SONG_INFO_ASKED"
     "        setControllerClass (YupPlugin_Controller_UID);\n"
     "        setControllerClass (YupPlugin_Controller_UID);\n\n        // SSO25_SONG_INFO_ASKED\n        using Needs = Vst::IProcessContextRequirements;\n        processContextRequirements.flags = Needs::kNeedSystemTime | Needs::kNeedContinousTimeSamples | Needs::kNeedProjectTimeMusic\n                                         | Needs::kNeedBarPositionMusic | Needs::kNeedCycleMusic | Needs::kNeedSamplesToNextClock\n                                         | Needs::kNeedTempo | Needs::kNeedTimeSignature | Needs::kNeedChord | Needs::kNeedFrameRate\n                                         | Needs::kNeedTransportState;\n")
+
+# VST3 MIDI program changes: the format has no event for them. The DAW asks which unit (IUnitInfo) the MIDI input's
+# channel plays and moves the parameter that chooses from that unit's program list. YUP's wrapper has one unit, with the
+# presets as its list, but answered "no unit" for the MIDI input and for every output but the first
+# (Vst3Zoo program-change). Every bus and channel now belongs to that one unit, as in JUCE's wrapper.
+sso25_patch ("${sso25_vst3w}" "SSO25_UNIT_BY_BUS"
+    "        if (type == Vst::kAudio && dir == Vst::kInput && busIndex == 0)\n        {\n            unitId = Vst::kRootUnitId;\n            return kResultOk;\n        }\n\n        if (type == Vst::kAudio && dir == Vst::kOutput && busIndex == 0)\n        {\n            unitId = Vst::kRootUnitId;\n            return kResultOk;\n        }\n\n        return kResultFalse;\n"
+    "        ignoreUnused (type, dir, busIndex, channel); // SSO25_UNIT_BY_BUS: there is one unit\n        unitId = Vst::kRootUnitId;\n        return kResultOk;\n")

@@ -16,6 +16,7 @@
 #include "zoo_common.h"
 #include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstunits.h"
 #include <atomic>
 #include <functional>
 #include <random>
@@ -23,7 +24,7 @@
 #include <memory>
 
 namespace Steinberg { DEF_CLASS_IID (IPlugViewContentScaleSupport) }
-namespace Steinberg { namespace Vst { DEF_CLASS_IID (IProcessContextRequirements) } }
+namespace Steinberg { namespace Vst { DEF_CLASS_IID (IProcessContextRequirements) DEF_CLASS_IID (IUnitInfo) } }
 
 static const char* gPath = nullptr;
 
@@ -915,6 +916,8 @@ static bool hostFlLike()
 // ---- DAWs that keep to the letter of the VST3 rules (Cubase, Nuendo, WaveLab, Studio One: not to be had without an
 // account, so what the VST3 SDK and its documentation allow them to do is done here)
 
+static std::string narrow (const String128 s) { std::string o; for (int i = 0; i < 128 && s[i]; ++i) o += s[i] < 128 ? (char) s[i] : '?'; return o; }
+
 static ParamID paramCalled (const char* name)
 {
     for (auto& p : gParams) if (p.second == name) return p.first;
@@ -989,6 +992,46 @@ static bool hostSongInfoAsAsked()
     return true;
 }
 
+// A MIDI program change: VST3 has no event for it. The DAW asks which unit the MIDI input's channel plays, looks up
+// that unit's program list, and sets the parameter that chooses from it (Cubase, REAPER).
+static bool hostProgramChange()
+{
+    const char* H = "program-change";
+    Plug p; if (! p.open (gPath)) return false;
+    prepare (p);
+    IUnitInfo* units = nullptr;
+    if (p.ctrl->queryInterface (IUnitInfo::iid, (void**) &units) != kResultOk || ! units) { fail (H, "no IUnitInfo"); p.close(); return false; }
+    Bus b;
+    for (int channel = 0; channel < 16; ++channel)
+    {
+        UnitID unit = -99; ProgramListID list = kNoProgramListId;
+        if (units->getUnitByBus (kEvent, kInput, 0, channel, unit) != kResultOk) { fail (H, "no unit for MIDI channel " + std::to_string (channel + 1)); break; }
+        for (int i = 0; i < units->getUnitCount(); ++i) { UnitInfo u {}; if (units->getUnitInfo (i, u) == kResultOk && u.id == unit) list = u.programListId; }
+        int programs = 0;
+        for (int i = 0; i < units->getProgramListCount(); ++i) { ProgramListInfo l {}; if (units->getProgramListInfo (i, l) == kResultOk && l.id == list) programs = l.programCount; }
+        ParameterInfo chooser {}; bool found = false;
+        for (int i = 0; i < p.ctrl->getParameterCount() && ! found; ++i)
+            found = p.ctrl->getParameterInfo (i, chooser) == kResultOk && (chooser.flags & ParameterInfo::kIsProgramChange) && chooser.unitId == unit;
+        if (! found || programs < 2 || chooser.stepCount != programs - 1) { fail (H, "no program list, or no parameter that chooses from it"); break; }
+        const int program = (channel * 7 + 3) % programs;
+        const double v = (double) program / chooser.stepCount;
+        Changes ch; ch.q.emplace_back (chooser.id, v);
+        run (p, b, 256, nullptr, &ch);
+        p.ctrl->setParamNormalized (chooser.id, v);
+        for (int k = 0; k < 5; ++k) { run (p, b, 256); pumpMessages(); }
+        String128 name {}, shown {};
+        units->getProgramName (list, program, name); p.ctrl->getParamStringByValue (chooser.id, v, shown);
+        if (narrow (name).empty() || narrow (name) != narrow (shown)) fail (H, "the list says \"" + narrow (name) + "\", the parameter \"" + narrow (shown) + "\"");
+        Stream st; p.comp->getState (&st);
+        if (std::string (st.d.data(), st.d.size()).find ("factory=\"" + std::to_string (program) + "\"") == std::string::npos)
+            fail (H, "program " + std::to_string (program) + " (" + narrow (name) + ") was not loaded");
+    }
+    for (int i = 0; i < 4; ++i) { UnitID unit = -99; if (units->getUnitByBus (kAudio, kOutput, i, 0, unit) != kResultOk) fail (H, "no unit for output " + std::to_string (i + 1)); }
+    units->release();
+    p.close();
+    return true;
+}
+
 static void addHosts()
 {
     gHosts = {
@@ -1006,6 +1049,7 @@ static void addHosts()
         { "ableton-like", "aux outputs switched on while playing, re-setup per transport start, host bypass", hostAbletonLike },
         { "fl-like", "a different block size every call, one sample over the max, state read constantly", hostFlLike },
         { "song-info-as-asked", "only the song information the plugin asks for (VST 3.7): the repeats follow the tempo", hostSongInfoAsAsked },
+        { "program-change", "MIDI program changes, found through the units and program lists (Cubase, REAPER)", hostProgramChange },
 #ifndef _WIN32
         { "editor", "editor opened/closed/resized/scaled while playing, two editors at once", hostEditorOpened },
         { "editor-playing", "editor open while the organ plays and its tabs change: the DAW's UI thread held, memory growth", hostEditorPlaying },
