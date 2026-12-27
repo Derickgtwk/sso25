@@ -94,8 +94,8 @@ public:
         const double target[2] = { std::clamp (kIdle + swing, 0.0, 1.0), std::clamp (kIdle - swing, 0.0, 1.0) };
         for (int c = 0; c < 2; ++c)
         {
-            lamp[c] += (target[c] - lamp[c]) * cLamp;
-            cell[c] += (lamp[c] - cell[c]) * (lamp[c] > cell[c] ? cCellOn : cCellOff);
+            lamp[c] = atRest (lamp[c] + (target[c] - lamp[c]) * cLamp);
+            cell[c] = atRest (cell[c] + (lamp[c] - cell[c]) * (lamp[c] > cell[c] ? cCellOn : cCellOff));
             const double r = kRDark * std::pow (kRLight / kRDark, cell[c]);
             const double w = std::tan (3.141592653589793 / sr * std::min (1.0 / (6.283185307179586 * r * kC), sr * 0.45));
             apCoef[c] = (1.0 - w) / (1.0 + w);
@@ -149,7 +149,7 @@ private:
         double x1 = 0, y1 = 0;
         double allpass (double x, double a) noexcept
         {
-            const double y = a * x - x1 + a * y1;   // (a - z^-1) / (1 - a z^-1): the phase turns 0 .. -180 deg
+            const double y = atRest (a * x - x1 + a * y1);   // (a - z^-1) / (1 - a z^-1): the phase turns 0 .. -180 deg
             x1 = x; y1 = y;
             return y;
         }

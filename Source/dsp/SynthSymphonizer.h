@@ -216,8 +216,8 @@ public:
     void process (const bool* upperHeld, const bool* lowerHeld, int pedal, const float* sq, float& main, float& toEnsemble) noexcept
     {
         main = toEnsemble = 0.0f;
-        vol += (volTarget - vol) * cSmooth;
-        ens += (ensTarget - ens) * cSmooth;
+        vol = atRest (vol + (volTarget - vol) * cSmooth);
+        ens = atRest (ens + (ensTarget - ens) * cSmooth);
         for (int i = 0; i < kMix; ++i)
             if (mix[i] != mixTarget[i])
             {

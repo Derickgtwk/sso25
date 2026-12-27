@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+#include "../AtRest.h"
 
 namespace lowrey
 {
@@ -28,6 +29,7 @@ struct StateVariable
         const T v2 = ic2 + a2 * ic1 + a3 * v3;
         ic1 = T (2) * v1 - ic1;
         ic2 = T (2) * v2 - ic2;
+        atRest (ic1, ic2);
         return { v1, v2 };
     }
     inline T lp (T x) noexcept { return step (x).low; }
@@ -42,7 +44,7 @@ struct OnePole
 {
     void setLP (double fc, double sr) { a = (float) (1.0 - std::exp (-2.0 * 3.14159265358979 * fc / sr)); }
     void reset() { z = 0.0f; }
-    inline float lp (float x) noexcept { z += a * (x - z); return z; }
+    inline float lp (float x) noexcept { z = atRest (z + a * (x - z)); return z; }
     inline float hp (float x) noexcept { return x - lp (x); }
     float a = 0, z = 0;
 };
@@ -57,6 +59,12 @@ struct Biquad
     {
         const double K = 2.0 * fs, K2 = K * K;
         const double d = A2 * K2 + A1 * K + A0;
+        if (A2 == 0.0 && B2 == 0.0)   // first order: as a second-order one it would keep a pole at Nyquist, cancelled but never at rest
+        {
+            b0 = (B1 * K + B0) / d; b1 = (B0 - B1 * K) / d; a1 = (A0 - A1 * K) / d;
+            b2 = a2 = 0.0;
+            return;
+        }
         b0 = (B2 * K2 + B1 * K + B0) / d;
         b1 = (2.0 * B0 - 2.0 * B2 * K2) / d;
         b2 = (B2 * K2 - B1 * K + B0) / d;
@@ -84,6 +92,7 @@ struct Biquad
         const double y = b0 * x + z1;
         z1 = b1 * x - a1 * y + z2;
         z2 = b2 * x - a2 * y;
+        atRest (z1, z2);
         return y;
     }
     bool silent() const noexcept { return std::fabs (z1) + std::fabs (z2) < 1.0e-9; }

@@ -75,6 +75,7 @@ struct ChebyLP
             const float y = s.b0 * x + s.z1;
             s.z1 = s.b1 * x - s.a1 * y + s.z2;
             s.z2 = s.b2 * x - s.a2 * y;
+            atRest (s.z1, s.z2);
             x = y;
         }
         return x;
@@ -566,14 +567,14 @@ public: // for EngineTest, which checks the solver
             // advance the filters with the solved signals
             const float y = o0 * (p - s3);
             const float u1 = m.A * (xr - y);
-            { const float v = (u1 - s1) * g1; const float lp = v + s1; s1 = lp + v; }
+            { const float v = (u1 - s1) * g1; const float lp = v + s1; s1 = atRest (lp + v); }
             const float w = h0 * u1 + h1;
-            { const float v = (w - s2) * g2; const float lp = v + s2; s2 = lp + v; }
-            { const float v = (p - s3) * g3; const float lp = v + s3; s3 = lp + v; }
+            { const float v = (w - s2) * g2; const float lp = v + s2; s2 = atRest (lp + v); }
+            { const float v = (p - s3) * g3; const float lp = v + s3; s3 = atRest (lp + v); }
 
             const float out = y * m.outScale;
             const float e = std::abs (out) * (1.0f / kCeiling);
-            sag += (e - sag) * (e > sag ? cSagDown : cSagUp);
+            sag = atRest (sag + (e - sag) * (e > sag ? cSagDown : cSagUp));
             return out;
         }
     };

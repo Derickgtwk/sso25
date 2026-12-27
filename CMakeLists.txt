@@ -251,6 +251,10 @@ target_compile_features (RepeatTest PRIVATE cxx_std_17)
 add_executable (PercussionTest tests/PercussionTest.cpp)
 target_include_directories (PercussionTest PRIVATE Source)
 target_compile_features (PercussionTest PRIVATE cxx_std_17)
+# Rest test: built as the web version is, without flush-to-zero: nothing keeps the processor busy once the keys are up
+add_executable (RestTest tests/RestTest.cpp)
+target_include_directories (RestTest PRIVATE Source)
+target_compile_features (RestTest PRIVATE cxx_std_17)
 
 # A minimal VST3 host that loads the built plugin and plays it (tests the binary as a DAW would load it).
 include (FetchContent)

@@ -259,7 +259,7 @@ private:
     {
         for (int i = 0; i < 3; ++i)
         {
-            c.hp[i] += (x - c.hp[i]) * aHp[i];
+            c.hp[i] = atRest (c.hp[i] + (x - c.hp[i]) * aHp[i]);
             x -= c.hp[i];
             x = c.svf[kOrder[i]].lp (x);
         }

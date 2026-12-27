@@ -278,11 +278,14 @@ public:
             else ringing = true;
             y += lpZ[o];
         }
-        y = tee.process (y);
-        if (! tee.silent()) ringing = true;
+        // every filter goes to rest by itself once its input has ended: left alone, their tails shrink to denormals and
+        // stay there, so the strings never stopped (and in the web version, with no flush-to-zero, cost several times more)
+        if (y == 0.0 && tee.silent()) tee.reset();
+        else { y = tee.process (y); ringing = true; }
         y += reverb (y);
         if (rvTail > 0) ringing = true;
-        y = trebSh.process (bassSh.process (y));
+        if (y == 0.0 && bassSh.silent() && trebSh.silent()) { bassSh.reset(); trebSh.reset(); }
+        else { y = trebSh.process (bassSh.process (y)); ringing = true; }
         double ch1 = 0.0;
         animate (y, ch1);
         if (tail > 0) ringing = true;
@@ -290,9 +293,6 @@ public:
         if (! live)
         {
             if (dlDirty) { std::fill (dlv.begin(), dlv.end(), 0.0f); dlDirty = false; }
-            tee.reset(); bassSh.reset(); trebSh.reset();
-            std::memset (lpZ, 0, sizeof (lpZ));
-            if (rvDirty) resetReverb();
         }
         const double g = (double) (vol * vol) * kOutputScale;
         const double lower = g * (double) manGain[0], upper = g * (double) manGain[1];   // all on one, but for the fade
@@ -341,9 +341,9 @@ private:
 
     void animate (double& y, double& ch1Share) noexcept
     {
-        anim += (animTarget - anim) * cAnim;
-        gateZ += (touchGate() - gateZ) * cFast;   // the oscillators stop and start again within ~20 ms
-        ensGain += ((ensOn ? 1.0f : 0.0f) - ensGain) * (float) cVoice;
+        anim = atRest (anim + (animTarget - anim) * cAnim);
+        gateZ = atRest (gateZ + (touchGate() - gateZ) * cFast);   // the oscillators stop and start again within ~20 ms
+        ensGain = atRest (ensGain + ((ensOn ? 1.0f : 0.0f) - ensGain) * (float) cVoice);
         for (int i = 0; i < kNumLfo; ++i) { lfoPh[i] += lfoInc[i]; if (lfoPh[i] >= 1.0) lfoPh[i] -= 1.0; }
         const double d1 = kBaseDelay[0] + sweep (0), d2 = kBaseDelay[1] + sweep (1);
         dlPos = (dlPos + 1) & (kDlSize - 1);
@@ -378,7 +378,7 @@ private:
     static constexpr int kNumDisp = 6;
     double reverb (double x) noexcept
     {
-        if (rvMix <= 0.0 && rvTail <= 0) return 0.0;
+        if (rvTail <= 0 && (rvMix <= 0.0 || x == 0.0)) return 0.0;
         double out = 0.0;
         bool any = x != 0.0;
         for (int i = 0; i < 2; ++i)
@@ -397,10 +397,11 @@ private:
             rv[i][(size_t) rvPos[i]] = (float) s;
             rvPos[i] = (rvPos[i] + 1) % len;
             out += s;
-            if (std::fabs (s) > 1.0e-7) any = true;
+            if (std::fabs (s) > 1.0e-8) any = true;
         }
-        rvTail = any ? 1 : 0;
-        rvDirty = true;
+        // quiet for as long as the longer spring takes to come round: nothing is left in either
+        rvTail = any ? std::max (rvLen[0], rvLen[1]) : rvTail - 1;
+        if (rvTail <= 0) resetReverb();
         return 0.5 * out * rvMix * kSpringLevel;
     }
     void resetReverb() noexcept
@@ -411,7 +412,7 @@ private:
             rvPos[i] = 0; rvLpZ[i] = rvHpZ[i] = 0.0;
             for (auto& a : rvAp[i]) a = 0.0;
         }
-        rvTail = 0; rvDirty = false;
+        rvTail = 0;
     }
     static constexpr double kSpringLevel = 0.9;    // the wet at Reverberation full against the dry (estimate)
     static constexpr double kTouchFloor = 0.35;   // the 3.9K under the Animation control (estimate)
@@ -443,7 +444,6 @@ private:
     bool wasDown[kNumKeys] {};
     std::vector<float> rv[2];
     int rvLen[2] { 8, 8 }, rvPos[2] {}, rvTail = 0;
-    bool rvDirty = false;
     double rvFb[2] {}, rvLp = 0.0, rvHp = 0.0, rvLpZ[2] {}, rvHpZ[2] {}, rvAp[2][kNumDisp] {}, rvMix = 0.0;
     unsigned voices = 0;
     bool live = false;

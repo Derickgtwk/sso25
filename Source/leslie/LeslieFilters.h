@@ -3,6 +3,7 @@
 // the organ's DSP (Source/dsp), so either can change without touching the other.
 
 #include <cmath>
+#include "../AtRest.h"
 
 namespace lowrey::leslie
 {
@@ -36,6 +37,7 @@ struct Biquad
     {
         const float y = c[0] * x + c[1] * x1 + c[2] * x2 - c[3] * y1 - c[4] * y2;
         x2 = x1; x1 = x; y2 = y1; y1 = y;
+        atRest (y1, y2);
         return y;
     }
     float c[5] {}, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
@@ -45,7 +47,7 @@ struct OnePole
 {
     void setLP (double fc, double sr) { a = coef (fc, sr); }
     void reset() { z = 0.0f; }
-    inline float lp (float x) noexcept { z += a * (x - z); return z; }
+    inline float lp (float x) noexcept { z = atRest (z + a * (x - z)); return z; }
     static float coef (double fc, double sr) { return (float) (1.0 - std::exp (-2.0 * 3.14159265358979 * fc / sr)); }
     float a = 1, z = 0;
 };
