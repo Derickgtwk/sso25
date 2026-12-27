@@ -580,7 +580,7 @@ static bool hostChannels()
 
 // The organ's four outputs. On LINE Logic takes them all with the instrument on "Multi Output", block after block, and only
 // the first one on "Stereo", as GarageBand does: the whole organ must then be there. Others ask in another order, use the
-// unit's own buffers, begin with an output later on, or give a time that stands still.
+// unit's own buffers, bring the memory themselves, begin with an output later on, or give a time that stands still.
 static bool hostOutputs()
 {
     static const char* H = "au-outputs";
@@ -599,11 +599,12 @@ static bool hostOutputs()
             const AudioStreamBasicDescription f { 48000, kAudioFormatLinearPCM, kAudioFormatFlagsNativeFloatPacked | kAudioFormatFlagIsNonInterleaved, 4, 1, 4, channels, 32, 0 };
             return AudioUnitSetProperty (a.u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, output, &f, sizeof (f));
         }
-        std::string start (bool ownMemory = true)
+        std::string start (const std::vector<UInt32>& hostsMemory = {})   // the outputs for which the host brings the memory
         {
             for (UInt32 k = 0; k < 4; ++k) if (format (k, 2) != noErr) return "output " + std::to_string (k + 1) + " refuses 48 kHz in stereo";
             const UInt32 allocate = 0;
-            if (! ownMemory) AudioUnitSetProperty (a.u, kAudioUnitProperty_ShouldAllocateBuffer, kAudioUnitScope_Output, 1, &allocate, sizeof (allocate));
+            for (UInt32 k : hostsMemory)
+                if (AudioUnitSetProperty (a.u, kAudioUnitProperty_ShouldAllocateBuffer, kAudioUnitScope_Output, k, &allocate, sizeof (allocate)) != noErr) return "output " + std::to_string (k + 1) + " refuses the host's memory";
             if (a.init (48000, N) != noErr) return "it does not start";
             const auto all = a.params();
             for (const char* title : { "Leslie (Internal/External/Line)", "Swell Flute 8'", "Great Melodia 8'", "Pedal Bourdon 16'", "Symphonizers", "Strings High" })
@@ -670,15 +671,17 @@ static bool hostOutputs()
     printf ("  a host with one output: peak %.4f, away from the sum of the four by %.6f\n", stereo.peak (0), apart);
     NEED (stereo.error == noErr && apart < stereo.peak (0) * 0.001f, "with one output the organ is not the sum of the four");
 
-    for (int way = 0; way < 2; ++way)
+    // asked for in another order, in the unit's own buffers, and with the host's memory for all of them or for some
+    for (int way = 0; way < 5; ++way)
     {
-        Host other; if (const auto e = other.start(); ! e.empty()) { fail (H, e); return false; }
+        static const char* const what[] = { " depends on the order the outputs are asked for", " differs in the unit's own buffers", " differs in the host's memory", " differs in the host's memory, asked for in another order", " differs when only the Great and the pedal are in the host's memory" };
+        Host other; if (const auto e = other.start (way < 2 ? std::vector<UInt32> {} : way < 4 ? std::vector<UInt32> { 0, 1, 2, 3 } : std::vector<UInt32> { 1, 2 }); ! e.empty()) { fail (H, e); return false; }
         other.blocks (2, { 0, 1, 2, 3 }); other.time = 0; for (auto* x : { other.l, other.r }) for (int k = 0; k < 4; ++k) x[k].clear();
         Host same; if (const auto e = same.start(); ! e.empty()) { fail (H, e); return false; }
         same.blocks (2, { 0, 1, 2, 3 }); same.time = 0; for (auto* x : { same.l, same.r }) for (int k = 0; k < 4; ++k) x[k].clear();
         same.phrase ({ 0, 1, 2, 3 });
-        if (way == 0) other.phrase ({ 3, 1, 0, 2 }); else other.phrase ({ 0, 1, 2, 3 }, true);
-        for (int k = 0; k < 4; ++k) NEED (other.error == noErr && other.l[k] == same.l[k] && other.r[k] == same.r[k], std::string (names[k]) + (way == 0 ? " depends on the order the outputs are asked for" : " differs in the unit's own buffers"));
+        if (way == 0 || way == 3) other.phrase ({ 3, 1, 0, 2 }); else other.phrase ({ 0, 1, 2, 3 }, way == 1);
+        for (int k = 0; k < 4; ++k) NEED (other.error == noErr && other.l[k] == same.l[k] && other.r[k] == same.r[k], std::string (names[k]) + what[way]);
     }
 
     // the Great's output wanted later on: until then its keys are heard on the main one, and silent they are not left with old sound
@@ -692,10 +695,7 @@ static bool hostOutputs()
     later.blocks (4, { 0, 1 }); const size_t off = later.l[1].size(); later.blocks (10, { 0, 1 });
     NEED (later.peak (0, off) == 0 && later.peak (1, off) == 0, "bypassed, an output still sounds");
 
-    // the host keeps the memory of the Great's output to itself, and a time that stands still
-    Host own; if (const auto e = own.start (false); ! e.empty()) { fail (H, e); return false; }
-    own.blocks (4, { 0, 1 }); own.a.midi (0x91, 60, 100); own.blocks (20, { 0, 1 });
-    NEED (own.error == noErr && std::max (own.peak (0), own.peak (1)) > 0.0005f && std::max (own.peak (0), own.peak (1)) < 9, "an output in the host's memory loses the Great");
+    // a time that stands still
     Host still; if (const auto e = still.start(); ! e.empty()) { fail (H, e); return false; }
     still.a.midi (0x90, 61, 100); for (int i = 0; i < 20; ++i) still.block ({ 0 }, false, 0);
     NEED (std::vector<float> (still.l[0].end() - N, still.l[0].end()) != std::vector<float> (still.l[0].end() - 2 * N, still.l[0].end() - N), "with a time that stands still the organ repeats one block");

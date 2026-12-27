@@ -6,6 +6,8 @@
 sso25_patch ("${sso25_auw}" "SSO25_AU_OUTPUTS"
     "            processor->addListener (this);\n        }\n\n        addParameterListeners();\n"
     "            processor->addListener (this);\n#if YupPlugin_IsSynth\n            sso25MakeOutputs(); // SSO25_AU_OUTPUTS\n#endif\n        }\n\n        addParameterListeners();\n"
+    "                              getTotalAudioOutputChannels (*processor));\n        auxiliaryInputValid.resize"
+    "                              getTotalAudioOutputChannels (*processor));\n#if YupPlugin_IsSynth\n        sso25PrepareOutputs();\n#endif\n        auxiliaryInputValid.resize"
     "        auto& outputBus = Output (inBusNumber);\n\n        outputBus.PrepareBuffer (inNumberFrames);\n        AudioBufferList& outBufList = outputBus.GetBufferList();\n\n        audioChannels.clear();\n        for (UInt32 ch = 0; ch < outBufList.mNumberBuffers; ++ch)\n        {\n            const auto auChannel = inBusNumber == 0 ? mapChannel (mainOutputOrder, ch) : ch;\n            audioChannels.push_back (static_cast<float*> (outBufList.mBuffers[auChannel].mData));\n        }\n\n"
     "        if (! sso25BeginOutputs (inTimeStamp, inBusNumber, inNumberFrames))\n            return noErr; // played when the first output of this block was asked for\n\n"
     "                                                 processParamChangeBuffer,\n                                                 &playHead };\n            processAudioBlock (*processor, context, bypass.isBypassed());\n\n            if (inBusNumber == 0)\n                sendMidiOutput (renderMidiBuffer, inTimeStamp);\n"
