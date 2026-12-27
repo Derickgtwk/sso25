@@ -70,7 +70,7 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          targets=(sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin EngineTest EnvelopeTest GlideTest RepeatTest PercussionTest)
+          targets=(sso25_vst3_plugin sso25_clap_plugin sso25_standalone_plugin EngineTest EnvelopeTest GlideTest RepeatTest PercussionTest RestTest)
           targets+=(Vst3Host ClapHost Vst3Zoo ClapZoo)
           if [[ "${{ matrix.name }}" == macos ]]; then targets+=(sso25_au_plugin AuZoo); fi
           set -o pipefail
@@ -162,6 +162,12 @@ jobs:
         shell: bash
         run: |
           exe=$(find build -path '*/_deps' -prune -o \( -name PercussionTest -o -name PercussionTest.exe \) -type f -print | head -1)
+          "$exe"
+
+      - name: Rest test
+        shell: bash
+        run: |
+          exe=$(find build -path '*/_deps' -prune -o \( -name RestTest -o -name RestTest.exe \) -type f -print | head -1)
           "$exe"
 
       # One zip per system, SSO-25-<version>-<system>.zip, which opens on SSO-25-<version>-<system>/

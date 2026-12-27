@@ -5,6 +5,7 @@
 // once per kBlock input samples, so nothing is delayed. Everything is allocated in prepare();
 // process() and reset() allocate nothing.
 
+#include "../AtRest.h"
 #include <cmath>
 #include <complex>
 #include <vector>
@@ -88,6 +89,7 @@ public:
 
     inline float process (float x) noexcept
     {
+        x = atRest (x);
         // the direct head: the last kBlock inputs, newest last
         hist[(size_t) hpos] = x; hist[(size_t) (hpos + kBlock)] = x;
         const float* b = hist.data() + hpos + 1;   // oldest .. newest (x)
@@ -123,7 +125,7 @@ private:
         }
         fft (acc.data(), true);
         const float scale = 1.0f / (float) kFft;
-        for (int i = 0; i < kBlock; ++i) tail[(size_t) i] = acc[(size_t) (kBlock + i)].real() * scale;
+        for (int i = 0; i < kBlock; ++i) tail[(size_t) i] = atRest (acc[(size_t) (kBlock + i)].real() * scale);
     }
 
     void makeTables()

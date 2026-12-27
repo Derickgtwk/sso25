@@ -604,7 +604,7 @@ public:
             // ---------------- keying: the 8'-4'-2' firing system (neons)
             // Swell Trem and Swell Cancel work on the upper key buss, so only on the keys held on it.
             tremGain += ((settings.swellTrem ? 1.0f - kTremDepth * oscAmp * (0.5f + 0.5f * vibSin) : 1.0f) - tremGain) * cSmooth;
-            cancelGain += ((settings.swellCancel ? 0.0f : 1.0f) - cancelGain) * cSmooth;
+            cancelGain = atRest (cancelGain + ((settings.swellCancel ? 0.0f : 1.0f) - cancelGain) * cSmooth);
             const float busGain = tremGain * cancelGain;
             tickFiringSupply (busGain);
             // Dwg. 3: every held key ties its line to its bar through its own 10K; S2G (56K + neon),
@@ -644,8 +644,8 @@ public:
 
                 // The tone plates swing up to the pac voltage, and the neons pass only what lies above
                 // their maintaining voltage, so the tone grows from nothing once the pac is past it.
-                p.pac += (p.line - p.pac) * cPac;
-                p.amp += (std::max (0.0f, (p.pac - kNeonOffset) * kNeonScale) - p.amp) * cNeon;
+                p.pac = atRest (p.pac + (p.line - p.pac) * cPac);
+                p.amp = atRest (p.amp + (std::max (0.0f, (p.pac - kNeonOffset) * kNeonScale) - p.amp) * cNeon);
                 pointAmp[k] = p.amp;
             }
             // GAK25H: every upper key, direct and 8'-4'-2' alike, is keyed by its own capacitor
@@ -717,7 +717,7 @@ public:
             const float organVol = settings.organVolSolo ? 1.0f : 0.7f;
             swellGain += ((settings.swellVolFull ? 1.0f : 0.6f) * organVol - swellGain) * cSmooth;
             greatGain += ((settings.greatVolFull ? 1.0f : 0.6f) * organVol - greatGain) * cSmooth;
-            masterGain += (settings.master - masterGain) * cSmooth;
+            masterGain = atRest (masterGain + (settings.master - masterGain) * cSmooth);
             // the VU meters (editor): each manual's peak after its volume tab, the shoe and the
             // master (the shoe's gain of the sample before); only read here, the sound is untouched
             {
@@ -734,8 +734,8 @@ public:
                 const float synthSwell = (symphApart ? ex.wow : brassUpper) * kLinePedal, synthGreat = symphApart ? 0.0f : brassLower * kLinePedal;
                 const bool stringsHere = stringsActive && ! symphApart;
                 const float ped = linePedal != nullptr ? 0.0f : (pedalOut + synthPed) * kLinePedal;
-                brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
-                expression += (expressionTarget - expression) * cSlow;
+                brillianceMix = atRest (brillianceMix + ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow);
+                expression = atRest (expression + (expressionTarget - expression) * cSlow);
                 const float eGain = expressionGain();
                 auto line = [&] (float v, Output o) { return outputs[o].process (v, brillianceA, brillianceMix, expression, eGain) * masterGain; };
                 // the chorus works on each manual's line (the flute and reed/string channels only)
@@ -872,14 +872,14 @@ public:
             }
             x = outputs[OutMain].couple (x) + tube.pedal (extra);
 
-            expression += (expressionTarget - expression) * cSlow;
+            expression = atRest (expression + (expressionTarget - expression) * cSlow);
             const float eGain = expressionGain();
 
             // Brilliance Normal: 270K in series with the expression shoe, a variable capacitor that
             // makes a capacitive divider with the grid's capacitors; the 270K sees about the two in
             // series, which is the grid's capacitance times the divider ratio, so the corner rises as
             // the shoe closes: 3 kHz with the shoe open, ~10x higher near closed (softer = brighter).
-            brillianceMix += ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow;
+            brillianceMix = atRest (brillianceMix + ((settings.brillianceFull ? 1.0f : 0.0f) - brillianceMix) * cSlow);
             if (eGain != lastBrillianceGain) { lastBrillianceGain = eGain; lastBrillianceA = 1.0f - std::exp (-twoPiOverSr * (float) kBrillianceHz / eGain); }
             x = outputs[OutMain].process (x, lastBrillianceA, brillianceMix, expression, eGain);
             // power amp: the 7591 push-pull with its feedback; the output comes down by half the Drive

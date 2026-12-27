@@ -291,7 +291,7 @@ public:
                     // nearer, louder and brighter while the window faces this way out
                     float s = read (rotorLine, kBaseDelay * sr + (d - nearest) * toSamples);
                     float& z = dir[m][k];
-                    z += (aFar[k] + (aNear[k] - aFar[k]) * facing) * (s - z);
+                    z = atRest (z + (aFar[k] + (aNear[k] - aFar[k]) * facing) * (s - z));
                     hi += z * p.gain * (float) (D / d) * (kAmFloor + (1.0f - kAmFloor) * facing);
                 }
                 hi *= kMakeup;

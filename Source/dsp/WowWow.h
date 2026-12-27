@@ -107,7 +107,7 @@ public:
         }
 
         // the Mute tab, as a short fade
-        gain += ((mode != 0 ? 1.0 : 0.0) - gain) * cMute;
+        gain = atRest (gain + ((mode != 0 ? 1.0 : 0.0) - gain) * cMute);
         // Faded, it stops running: it starts from rest when it comes back (or a key held at the Mute would sound
         // again by itself then, and the first phrase would find the filter open)
         if (mode == 0 && gain < 1.0e-6)
@@ -125,7 +125,7 @@ public:
         if (store < 1.0e-6) store = 0.0;
         // the LED's current: Darlington (1.2 V) + LED (1.7 V) against the -1.44 V of 120 / 1.8K
         led = std::clamp ((store - 1.46) / (kCeil - 0.6 - 1.46), 0.0, 1.0);
-        cell += (led - cell) * (led > cell ? cCellUp : cCellDn);
+        cell = atRest (cell + (led - cell) * (led > cell ? cCellUp : cCellDn));
         if (cell < 1.0e-6) cell = 0.0;
 
         if (count-- <= 0)
@@ -147,12 +147,13 @@ private:
         double process (double x) noexcept
         {
             const double v = (x - s1) / (1.0 + G);             // one-pole high-pass: p / (p + r)
-            s1 += 2.0 * G * v;
+            s1 = atRest (s1 + 2.0 * G * v);
             const double a1 = 1.0 / (1.0 + g * (g + k)), a2 = g * a1, a3 = g * a2;
             const double v3 = v - ic2;
             const double v1 = a1 * ic1 + a2 * v3;               // band-pass (k-less): w p / D
             const double v2 = ic2 + a2 * ic1 + a3 * v3;          // low-pass: w^2 / D
             ic1 = 2.0 * v1 - ic1; ic2 = 2.0 * v2 - ic2;
+            atRest (ic1, ic2);
             const double hp = v - k * v1 - v2;                   // high-pass: p^2 / D
             return m0 * v2 + m1 * v1 + m2 * hp;
         }
