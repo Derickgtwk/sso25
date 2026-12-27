@@ -2090,6 +2090,10 @@ void LowreyAudioProcessorEditor::setScale (float s)
     resized();
     repaint();
 #else
+    askedScale = s;
+    askedFrom = getSize();
+    askedSince = nowMs();
+    askedAgain = 0;
     setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
 #endif
 }
@@ -3706,6 +3710,20 @@ void LowreyAudioProcessorEditor::timerCallback()
         background.repaint();
         repaint();
     }
+#if ! YUP_EMSCRIPTEN
+    // SIZE chose a smaller panel and the DAW put the old size back: it is asked again. Ardour does not let its window get
+    // smaller than what it last measured the panel to need, and measures anew only after it has refused (9.11, 2026-12-27)
+    if (askedScale > 0.0f && nowMs() - askedSince > 150)
+    {
+        if (getSize() == askedFrom && std::abs (getScale() - askedScale) > 0.005f && askedAgain++ < 3)
+        {
+            askedSince = nowMs();
+            setSize (yup::Size<float> ((float) baseW * askedScale, (float) baseH * askedScale));
+        }
+        else
+            askedScale = 0.0f;
+    }
+#endif
     // the strings' model: their row changes its face
     if ((symStrings() ? 1 : 0) != stringFace && stringFace >= 0 && symphShown())
     {

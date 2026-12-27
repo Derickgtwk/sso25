@@ -603,6 +603,20 @@ struct ResizeFrame : Frame
     { ++resizes; resizeHostWin (host, (uint32_t) std::max (1, r->getWidth()), (uint32_t) std::max (1, r->getHeight())); return v->onSize (r); }
 };
 
+// Ardour (GTK) on SIZE: it tells the view the new size, but its window does not get smaller than what the view was last
+// measured to need, so a moment later the view gets the old size back; only then is it measured anew.
+struct ArdourFrame : ResizeFrame
+{
+    int least = 0, wanted = 0, refused = 0; IPlugView* giveBack = nullptr; ViewRect old {};
+    tresult PLUGIN_API resizeView (IPlugView* v, ViewRect* r) override
+    {
+        wanted = r->getWidth();
+        if (wanted >= least) { giveBack = nullptr; return ResizeFrame::resizeView (v, r); }
+        ++resizes; ++refused; const Sz s = hostSize (host); old = { 0, 0, (int32) s.w, (int32) s.h }; giveBack = v; return v->onSize (r);
+    }
+    void later() { if (giveBack) { IPlugView* v = giveBack; giveBack = nullptr; least = wanted; v->onSize (&old); } }
+};
+
 static bool hostEditorResize()
 {
     const char* H = "editor-resize";
@@ -619,18 +633,27 @@ static bool hostEditorResize()
         return cw;
     };
     bool opensAt125 = false;   // as it does on a big screen: then the menu picks 150%
-    for (int pass = 0; pass < 2; ++pass)
+    for (int pass = 0; pass < 3; ++pass)
     {
         if (pass == 1) setenv ("SSO25_TEST_SCALE", opensAt125 ? "1.5" : "1.25", 1);   // the Size menu picks another size a moment after opening
+        if (pass == 2) setenv ("SSO25_TEST_SCALE", "0.75", 1);                        // a smaller one, in a host that refuses it once
         Plug p; if (! p.open (gPath)) return false;
         prepare (p);
         IPlugView* v = p.ctrl->createView (ViewType::kEditor);
         if (! v) { fail (H, "no editor"); p.close(); return false; }
         ViewRect r {}; v->getSize (&r);
         Win w (r.getWidth(), r.getHeight());
-        ResizeFrame frame; frame.host = w.w; v->setFrame (&frame);
+        ArdourFrame frame; frame.host = w.w; frame.least = pass == 2 ? r.getWidth() : 0; v->setFrame (&frame);
         v->attached ((void*) w.w, kHostView);
-        if (pass == 0)
+        if (pass == 2)
+        {
+            for (int k = 0; k < 300; ++k) { pumpUi (10); frame.later(); }
+            printf ("  Size menu, refused %d of %d times\n", frame.refused, frame.resizes);
+            check ("Size menu 75%, refused once", v, w.w, r.getWidth(), true);
+            if (frame.refused < 1) { fail (H, "the host never refused a size"); ok = false; }
+            unsetenv ("SSO25_TEST_SCALE");
+        }
+        else if (pass == 0)
         {
             opensAt125 = std::abs (r.getWidth() - 1600) < 10;   // the panel is 1280 wide at 100%
             pumpUi (300);

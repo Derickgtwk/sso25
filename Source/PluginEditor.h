@@ -425,6 +425,11 @@ private:
     float plateScale = 0.0f;
     yup::uint32 plateSince = 0;
     int plateFrames = 0;
+    // SIZE: what the DAW was asked for and the size from before, until it has answered (Ardour gives the old size back once)
+    float askedScale = 0.0f;
+    yup::Size<float> askedFrom;
+    yup::uint32 askedSince = 0;
+    int askedAgain = 0;
     // In the browser the page decides the canvas size and stretches it to fill the page (owner, 2026-12-22:
     // "desativando o symphonizer, o resto estica"): a section switched there keeps the console's scale and
     // its top, and the window its size, until the page is resized
