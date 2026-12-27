@@ -401,7 +401,6 @@ private:
     float groupAdvance (const Group& g) const;
     yup::StringArray lcdText() const;
     void showPresetMenu();
-    void saveCurrentPreset();
     void savePresetAs();
     void loadPresetFromFile();
     void deleteCurrentPreset();

@@ -501,8 +501,8 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
     Color; on the Great Melodia 8' and Flute 4'; Swell Volume and Great Volume Full, Organ Volume
     Solo and Brilliance Full. Everything else is off.
   - A click on the name opens the list: Init, the factory presets (the book ones and
-    the extras in submenus), the user presets (each subfolder becomes a submenu), Save As, Load from
-    File, Delete (moves to the trash) and Open Presets Folder.
+    the extras in submenus), the user presets (each subfolder becomes a submenu),
+    Delete (moves to the trash) and Open Presets Folder. SAVE and LOAD stand beside it on the wood.
   - SAVE never chooses where to save on its own: it always opens the system's save dialog, in front
     of the plugin window, starting in the folder of the current user preset (with its name) or in
     the presets folder (with the preset's name). It only saves where the user confirms there, and

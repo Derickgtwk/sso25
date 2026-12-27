@@ -1705,7 +1705,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     prevButton.round = nextButton.round = true;
     prevButton.onPress   = [this] { stepPreset (-1); };
     nextButton.onPress   = [this] { stepPreset (1); };
-    saveButton.onPress   = [this] { saveCurrentPreset(); };
+    saveButton.onPress   = [this] { savePresetAs(); };
     loadButton.onPress   = [this] { loadPresetFromFile(); };
     vuUpper.onHover = [this] (bool in) { hoverChanged (&vuUpper, "ui_vu_upper", in); };
     vuLower.onHover = [this] (bool in) { hoverChanged (&vuLower, "ui_vu_lower", in); };
@@ -2652,8 +2652,6 @@ void LowreyAudioProcessorEditor::showPresetMenu()
 
     m.separator();
     const bool isUser = proc.getPresetFile().existsAsFile();
-    m.item ("Save As...", true, false, [this] { savePresetAs(); });
-    m.item ("Load from File...", true, false, [this] { loadPresetFromFile(); });
     m.item (isUser ? "Delete \"" + proc.getPresetName() + "\"..." : yup::String ("Delete"), isUser, false, [this] { deleteCurrentPreset(); });
     m.separator();
     m.item ("Open Presets Folder", true, false, [this]
@@ -2664,15 +2662,6 @@ void LowreyAudioProcessorEditor::showPresetMenu()
         folder.startAsProcess();
     });
     showMenu (m);
-}
-
-// Saving never picks a place by itself (a Cubase user on macOS found a preset written into Cubase's
-// Auto Saves folder): SAVE always opens the system's save window, in front of the plugin, starting
-// in the user preset folder (or where the current user preset is) with the preset's name typed in.
-// Only the place the user confirms there is written, and the full path is shown afterwards.
-void LowreyAudioProcessorEditor::saveCurrentPreset()
-{
-    savePresetAs();
 }
 
 #if YUP_EMSCRIPTEN
@@ -2693,6 +2682,10 @@ static void downloadInBrowser (const yup::File& file)
 }
 #endif
 
+// Saving never picks a place by itself (a Cubase user on macOS found a preset written into Cubase's
+// Auto Saves folder): SAVE always opens the system's save window, in front of the plugin, starting
+// in the user preset folder (or where the current user preset is) with the preset's name typed in.
+// Only the place the user confirms there is written, and the full path is shown afterwards.
 void LowreyAudioProcessorEditor::savePresetAs()
 {
     const auto folder = proc.getUserPresetFolder();
