@@ -649,6 +649,11 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   Pedal, Global), and the rockers show their own names as values (Light/Heavy, Slow/Stop/Fast...). In
   VST3 DAWs that offer it (Cubase, Studio One, Reaper and others), right click also shows the DAW's
   own menu for the parameter (automation etc.), and the DAW knows which parameter is under the mouse.
+- What the DAW is told, beyond YUP's own wrappers: that the organ wants the tempo and the position (VST3); how
+  long it goes on sounding, 5 s for the organ and up to 45 s with the longest string sustain (a DAW may stop
+  calling a plugin after that); that the project changed when a menu, a learned controller or a saved preset
+  changed it; which program list a Program Change means. Keys the panel does not use, the space bar first, go
+  to the DAW. Each has a host in `Vst3Zoo` or `ClapZoo` (`list` names them all) that failed before.
 
 ## Panel (live use)
 
