@@ -29,6 +29,7 @@
 #include <memory>
 #include <mutex>
 #include <random>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -1242,6 +1243,75 @@ static bool hostGuiDawKeys()
     in.close();
     return ok;
 }
+
+static std::vector<uint32_t> screenPicture (int x, int y, int w, int h)
+{
+    std::vector<uint32_t> dots;
+    XImage* im = XGetImage (dpy(), DefaultRootWindow (dpy()), x, y, (unsigned) w, (unsigned) h, AllPlanes, ZPixmap);
+    if (im == nullptr) return dots;
+    for (int j = 0; j < h; ++j) for (int i = 0; i < w; ++i) dots.push_back ((uint32_t) XGetPixel (im, i, j) & 0xffffffu);
+    XDestroyImage (im); return dots;
+}
+
+// A screen at 125, 150 or 175 % (most laptops): thin dark lines stayed on the panel where the edges of a closed menu had
+// been, because the part painted again ended in the middle of the screen's pixels. The panel before any menu and after
+// four of them must be the same picture. Run with SDL_VIDEO_X11_SCALING_FACTOR and ZOO_GUI_SCALE at 1.5.
+static bool hostGuiMenuTraces()
+{
+    const char* H = "gui-menu-traces";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    in.gui->set_scale (in.p, gGuiScale);
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    const Sz screen = screenSize();
+    if ((int) w > screen.w || (int) h + 60 > screen.h) { printf ("  the panel is larger than this screen: skipped\n"); in.gui->destroy (in.p); in.close(); return true; }
+    bool ok = true;
+    {
+        Win win ((int) w, (int) h + 60); auto cw = clapWin (win.w);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        pumpUi ({ &in }, 1500);
+        const auto [rx, ry] = screenPos (win.w);
+        const int awayX = rx + (int) w / 2, awayY = ry + (int) h + 40;   // on the DAW's window, below the panel
+        auto picture = [&, rx = rx, ry = ry] { mouseTo (awayX, awayY, false); pumpUi ({ &in }, 900); return screenPicture (rx, ry, (int) w, (int) h); };
+        auto differing = [&] (const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) {
+            int n = 0;
+            for (size_t i = 0; i < a.size() && i < b.size(); ++i)
+            {
+                // The panel's edge ends inside its outermost dots: drawn a second time over itself it is a little lighter there
+                const int x = (int) (i % w), y = (int) (i / w);
+                if (x < 3 || y < 3 || x >= (int) w - 3 || y >= (int) h - 3) continue;
+                int most = 0; for (int s = 0; s < 24; s += 8) most = std::max (most, std::abs ((int) ((a[i] >> s) & 255) - (int) ((b[i] >> s) & 255)));
+                n += most > 6;
+            }
+            return n;
+        };
+        // Drawn with its wood (many shades along the top rail), and at rest: a machine without a graphics card needs a while
+        auto shades = [&] (const std::vector<uint32_t>& a) { const auto row = a.begin() + (std::ptrdiff_t) (w * (h / 60)); return a.size() < w * h ? (size_t) 0 : std::set<uint32_t> (row, row + (std::ptrdiff_t) w).size(); };
+        auto before = picture(); int still = (int) before.size();
+        for (int tries = 0; tries < 25 && (still > 200 || shades (before) < 60); ++tries) { auto next = picture(); still = differing (before, next); before = std::move (next); }
+        printf ("  at rest, %d shades along the top rail\n", (int) shades (before));
+        const double places[][2] = { { 0.256, 0.19 }, { 0.591, 0.43 }, { 0.042, 0.66 }, { 0.814, 0.19 } };   // tabs of the Swell, Great and Pedal
+        for (auto& at : places)
+        {
+            const int x = rx + (int) std::lround (w * at[0]), y = ry + (int) std::lround (h * at[1]);
+            mouseTo (x, y, false); pumpUi ({ &in }, 250);
+            mouseButton (x, y, true, 3); pumpUi ({ &in }, 80); mouseButton (x, y, false, 3);
+            int shown = 0;   // (drawn late on a machine without a graphics card)
+            for (int tries = 0; tries < 20 && shown < 2000; ++tries) { pumpUi ({ &in }, 250); shown = differing (before, screenPicture (rx, ry, (int) w, (int) h)); }
+            if (shown < 2000) { fail (H, "no menu came up"); ok = false; break; }
+            mouseButton (x, y, true, 1); pumpUi ({ &in }, 80); mouseButton (x, y, false, 1); pumpUi ({ &in }, 500);   // closes it, moves nothing
+            auto after = picture(); int left = differing (before, after);
+            for (int tries = 0; tries < 12; ++tries) { auto next = picture(); const int moving = differing (after, next); after = std::move (next); left = differing (before, after); if (moving <= still) break; }
+            printf ("  menu at %.3f, %.3f: %d dots changed while it was open, %d after (%d without a menu)\n", at[0], at[1], shown, left, still); fflush (stdout);
+            if (left > still + 20) { fail (H, "the closed menu left something on the panel"); ok = false; }
+        }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 60);
+    }
+    in.close();
+    return ok;
+}
 #endif
 
 // The window closed while the mouse holds GLIDE or HARP: the button's release never comes, and it must not stay on.
@@ -1567,6 +1637,9 @@ static std::vector<HostDef> gHosts = {
     { "gui-arrows", "the presets left out of the list: the arrow goes past them, a Program Change still loads them", hostGuiArrows },
     { "gui-menu", "a tab's menu closed by the panel, by the DAW and with the window: clicks still work, also after reopening", hostGuiMenu },
     { "gui-learn", "a MIDI control learned from a tab's menu: the DAW is told there is something to save, and only then", hostGuiLearn },
+#ifdef __linux__
+    { "gui-menu-traces", "menus opened and closed: the panel looks as before them, to the last dot (screens at 150 %)", hostGuiMenuTraces },
+#endif
     { "gui-held", "the window closed while the mouse holds GLIDE or HARP: they end with it", hostGuiHeld },
     { "gui-drag-outside", "a lever dragged by the click that gives the window the keyboard, out of the window and around it", hostGuiDragOutside },
 #endif

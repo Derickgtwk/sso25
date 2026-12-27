@@ -343,3 +343,29 @@ sso25_patch ("${sso25_clapw}" "SSO25_SOFT_KEYS"
 sso25_patch ("${sso25_wrappers}/common/yup_AudioPluginUtilities.h" "SSO25_OPENING_SCALE"
     "        if (editor.isOnDesktop())\n            return editor.getScaleDpi();\n"
     "        if (editor.isOnDesktop() && editor.getNativeComponent() != nullptr) // SSO25_OPENING_SCALE\n            return editor.getScaleDpi();\n")
+
+# A screen at 125, 150 or 175 % (most laptops): thin dark lines stayed on the panel where the edges of a closed menu had
+# been. The parts of the window that are painted again were rounded to whole points, which at 150 % end in the middle of a
+# pixel of the screen: such an edge is painted half over what was there before, and half of the menu's dark edge stayed.
+# They are now rounded to whole pixels of the screen (ClapZoo gui-menu-traces).
+sso25_patch ("${sso25_yup_src}/modules/yup_gui/component/yup_Component.cpp" "SSO25_SCREEN_PIXELS"
+    "/** Returns the rectangles of @a region that lie inside @a localBounds mapped through @a toTopLevel,\n"
+    "/** SSO25_SCREEN_PIXELS: the smallest area of whole pixels of the screen around one given in points. */\nRectangle<float> wholeScreenPixels (const Rectangle<float>& area, float scale)\n{\n    const auto left = std::floor (area.getX() * scale + 0.001f);\n    const auto top = std::floor (area.getY() * scale + 0.001f);\n    const auto right = std::ceil (area.getRight() * scale - 0.001f);\n    const auto bottom = std::ceil (area.getBottom() * scale - 0.001f);\n\n    return { left / scale, top / scale, (right - left) / scale, (bottom - top) / scale };\n}\n\n/** Returns the rectangles of @a region that lie inside @a localBounds mapped through @a toTopLevel,\n"
+    "RectangleList<float> intersectRepaintRegion (const RectangleList<float>& region, const Rectangle<float>& localBounds, const AffineTransform& toTopLevel)\n"
+    "RectangleList<float> intersectRepaintRegion (const RectangleList<float>& region, const Rectangle<float>& localBounds, const AffineTransform& toTopLevel, float scale)\n"
+    "        const auto clipped = clipBounds.intersection (rect).smallestIntContainer();\n"
+    "        const auto inside = clipBounds.intersection (rect);\n\n        if (inside.isEmpty())\n            continue;\n\n        const auto clipped = wholeScreenPixels (inside, scale);\n"
+    "    auto boundsToRedraw = intersectRepaintRegion (repaintRegions, getPaintBounds(), toTopLevel);\n"
+    "    auto boundsToRedraw = intersectRepaintRegion (repaintRegions, getPaintBounds(), toTopLevel, g.getContextScale());\n"
+    "        auto region = intersectRepaintRegion (repaintRegions, canvasBounds, toTopLevel);\n"
+    "        auto region = intersectRepaintRegion (repaintRegions, canvasBounds, toTopLevel, g.getContextScale());\n")
+sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_WindowingUtilities_sdl.cpp" "SSO25_SCREEN_PIXELS"
+    "static RectangleList<float> makeRepaintRegion (const RectangleList<float>& dirtyAreas,\n                                               const Rectangle<float>& contentBounds,\n                                               ComponentNative::RepaintMode mode)\n{\n"
+    "static RectangleList<float> makeRepaintRegion (const RectangleList<float>& dirtyAreas,\n                                               const Rectangle<float>& contentBounds,\n                                               ComponentNative::RepaintMode mode,\n                                               float scale) // SSO25_SCREEN_PIXELS\n{\n    const auto wholePixels = [scale] (const Rectangle<float>& area) -> Rectangle<float>\n    {\n        const auto left = std::floor (area.getX() * scale + 0.001f);\n        const auto top = std::floor (area.getY() * scale + 0.001f);\n        const auto right = std::ceil (area.getRight() * scale - 0.001f);\n        const auto bottom = std::ceil (area.getBottom() * scale - 0.001f);\n\n        return { left / scale, top / scale, (right - left) / scale, (bottom - top) / scale };\n    };\n\n"
+    "            const auto clipped = rect.intersection (contentBounds).enlarged (0.5f).smallestIntContainer();\n"
+    "            const auto clipped = wholePixels (rect.intersection (contentBounds).enlarged (0.5f));\n"
+    "    region.addWithoutMerge (dirtyAreas.getBoundingBox().enlarged (0.5f).smallestIntContainer());\n"
+    "    region.addWithoutMerge (wholePixels (dirtyAreas.getBoundingBox().enlarged (0.5f)));\n")
+sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_Windowing_sdl.cpp" "SSO25_SCREEN_PIXELS"
+    "                const auto repaintRegion = makeRepaintRegion (repaintAreas, localBounds, repaintMode);\n"
+    "                const auto repaintRegion = makeRepaintRegion (repaintAreas, localBounds, repaintMode, dpiScale); // SSO25_SCREEN_PIXELS\n")
