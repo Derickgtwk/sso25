@@ -270,3 +270,14 @@ sso25_patch ("${sso25_auw}" "SSO25_AU_STATE_CHANGED"
     "        flags |= details.programChanged ? notifyPreset : 0u;\n        flags |= details.nonParameterStateChanged ? notifyState : 0u;\n"
     "        if ((flags & notifyPreset) != 0)\n            updatePresentPreset();\n"
     "        if ((flags & notifyPreset) != 0)\n            updatePresentPreset();\n\n        if ((flags & notifyState) != 0)\n            PropertyChanged (kAudioUnitProperty_ClassInfo, kAudioUnitScope_Global, 0);\n")
+
+# The softest keys. MIDI has 127 velocities and takes 0 for a key let go; VST3 and CLAP send a fraction, and both
+# wrappers cut it to a whole number: a key pressed softer than 1/127, as MIDI 2.0 keyboards can, was let go instead of
+# pressed. In CLAP even 0 is a key pressed (events.h: "should not be interpreted as a NOTE_OFF"). SSO-25 plays every
+# key at the same strength, so nothing else changes (Vst3Zoo and ClapZoo soft-keys).
+sso25_patch ("${sso25_vst3w}" "SSO25_SOFT_KEYS"
+    "                                                                  static_cast<uint8> (e.noteOn.velocity * 127.0f)),\n"
+    "                                                                  static_cast<uint8> (e.noteOn.velocity > 0.0f ? jlimit (1, 127, static_cast<int> (jmin (e.noteOn.velocity, 1.0f) * 127.0f)) : 0)), // SSO25_SOFT_KEYS\n")
+sso25_patch ("${sso25_clapw}" "SSO25_SOFT_KEYS"
+    "            return MidiMessage::noteOn (clampMidiChannel (noteEvent->channel),\n                                        noteEvent->key,\n                                        static_cast<uint8> (clampMidiValue (noteEvent->velocity * 127.0)));\n"
+    "            return MidiMessage::noteOn (clampMidiChannel (noteEvent->channel),\n                                        noteEvent->key,\n                                        static_cast<uint8> (jmax (1, clampMidiValue (noteEvent->velocity * 127.0)))); // SSO25_SOFT_KEYS\n")

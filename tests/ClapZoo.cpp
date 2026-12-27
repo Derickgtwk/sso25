@@ -1351,6 +1351,30 @@ static bool hostTwoCopies()
     return ok;
 }
 
+// In CLAP a key pressed with a velocity of 0 is a key pressed ("should not be interpreted as a NOTE_OFF", events.h).
+static bool hostSoftKeys()
+{
+    const char* H = "soft-keys";
+    for (double velocity : { 1.0 / 127.0, 1.0 / 16383.0, 0.0 })
+    {
+        Inst in; if (! in.open()) return false;
+        activate (in);
+        double top = 0;
+        std::thread ([&] {
+            tAudioThread = true; in.p->start_processing (in.p);
+            Bufs b; EvList ev;
+            clap_event_note e {}; e.header = { sizeof e, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_ON, 0 };
+            e.note_id = -1; e.port_index = 0; e.channel = 0; e.key = 60; e.velocity = velocity; ev.add (e);
+            process (in, b, 256, &ev);
+            for (int i = 0; i < 40; ++i) { process (in, b, 256); for (int n = 0; n < 256; ++n) top = std::max (top, (double) std::fabs (b.c[0][(size_t) n])); }
+            in.p->stop_processing (in.p);
+        }).join();
+        if (top < 0.001) fail (H, "a key pressed with a velocity of " + std::to_string (velocity) + " makes no sound");
+        in.p->deactivate (in.p); in.close();
+    }
+    return true;
+}
+
 static std::vector<HostDef> gHosts = {
     { "threaded", "audio thread plays while the main thread saves/loads state, reads values, services timers", hostThreaded },
     { "worker-pool", "each block on a different worker thread, start/stop_processing there", hostWorkerPool },
@@ -1359,6 +1383,7 @@ static std::vector<HostDef> gHosts = {
     { "reactivation", "deactivate/activate with new rates and block sizes, notes held", hostReactivation },
     { "bare-host", "a host with no extensions at all", hostBare },
     { "clap-events", "note ids, expressions, chokes, MIDI 1/2, sysex, param mod, odd transports", hostClapEvents },
+    { "soft-keys", "keys pressed with the lowest velocities there are, 0 among them", hostSoftKeys },
     { "gui", "window created/shown/hidden/resized/scaled/destroyed while playing, two windows", hostGui },
     { "gui-resize", "window resized by the host's frame, the plugin's Size choice and its resize corner", hostGuiResize },
     { "gui-resize-sync", "gui-resize with a host that resizes and calls set_size inside request_resize (Bitwig-like)", [] { gSyncResize = true; return hostGuiResize(); } },

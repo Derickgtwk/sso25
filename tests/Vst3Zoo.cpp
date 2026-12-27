@@ -1146,6 +1146,24 @@ static bool hostCallsWithoutAudio()
     return true;
 }
 
+// The softest key of a keyboard that sends more than 127 steps (MIDI 2.0) is a key all the same.
+static bool hostSoftKeys()
+{
+    const char* H = "soft-keys";
+    for (float velocity : { 1.0f / 127.0f, 1.0f / 128.0f, 1.0f / 16383.0f, 1.0f / 65535.0f })
+    {
+        Plug p; if (! p.open (gPath)) return false;
+        prepare (p);
+        Bus b; Events e; e.note (true, 0, 60); e.ev[0].noteOn.velocity = velocity;
+        run (p, b, 256, &e);
+        double top = 0;
+        for (int i = 0; i < 40; ++i) { run (p, b, 256); for (int n = 0; n < 256; ++n) top = std::max (top, (double) std::fabs (b.c[0][(size_t) n])); }
+        if (top < 0.001) fail (H, "a key pressed with a velocity of " + std::to_string (velocity) + " makes no sound");
+        p.close();
+    }
+    return true;
+}
+
 static void addHosts()
 {
     gHosts = {
@@ -1167,6 +1185,7 @@ static void addHosts()
         { "silence-flags", "outputs flagged as silent before the call: sound is not left out of the mix (Cubase, Nuendo)", hostSilenceFlags },
         { "state-streams", "states in streams left at their end, in pieces, or that fail with their last bytes (WaveLab)", hostStateStreams },
         { "calls-without-audio", "notes and MIDI controllers in calls without samples, as sent while the audio is stopped", hostCallsWithoutAudio },
+        { "soft-keys", "the softest keys of a MIDI 2.0 keyboard", hostSoftKeys },
 #ifndef _WIN32
         { "editor", "editor opened/closed/resized/scaled while playing, two editors at once", hostEditorOpened },
         { "editor-playing", "editor open while the organ plays and its tabs change: the DAW's UI thread held, memory growth", hostEditorPlaying },
