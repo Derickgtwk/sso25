@@ -118,6 +118,14 @@ sso25_patch ("${sso25_sdlw}" "SSO25_HOST_KEYS"
     "    if (lastComponentFocused != nullptr)\n        lastComponentFocused->internalKeyDown (keys, position); // TODO: remove position\n    else\n        component.internalKeyDown (keys, position);\n"
     "    sso25KeyUsed = lastComponentFocused != nullptr ? lastComponentFocused->internalKeyDown (keys, position) // TODO: remove position\n                                                   : component.internalKeyDown (keys, position);\n")
 
+# Mac, FL Studio 2026, AU: the panel stood small in the corner of a large black window that covered the DAW. Making the
+# window lets the system deliver the events that wait (SDL_PumpEvents), and FL gives the plugin's view its size in one of
+# them: the view and the panel took it, the window, which was not ready yet, kept the size from before. It now takes the
+# new one as soon as it is there (tests/mac_au_gui_click.mm, au-size).
+sso25_patch ("${sso25_yup_src}/modules/yup_gui/component/yup_Component.cpp" "SSO25_SIZE_WHILE_MADE"
+    "    native = ComponentNative::createFor (*this, nativeOptions, parent);\n"
+    "    const auto sizeBefore = boundsInParent.getSize();\n    native = ComponentNative::createFor (*this, nativeOptions, parent);\n\n    // SSO25_SIZE_WHILE_MADE: the host changed the size while the window was being made (getSize() tells the window's)\n    if (parent != nullptr && native != nullptr && boundsInParent.getSize() != sizeBefore)\n        native->setSize (boundsInParent.getSize().to<int>());\n")
+
 # The mark SDL reads for the Linux embedded window position fix in sso25_patch_sdl() below.
 sso25_patch ("${sso25_sdlw}" "SSO25_X11_EMBEDDED_POS"
     "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n"

@@ -26,6 +26,8 @@
 // so is each window of Apple's hosting service on its own (what the plugin itself drew).
 // And that a right click, and Ctrl with a click, open the tab's menu ("RESULT au-menu-..."): up to 0.8.4 Ctrl did nothing.
 // And that the DAW gets the keys the panel does not use, the space bar first ("RESULT au-keys-..."): at first none of them reached it.
+// And that the panel's window has the size of its view when the host gives that size while the window is being made ("RESULT au-size-..."): in
+// FL Studio 2026 the panel stood small in the corner of a large black window.
 #import <Cocoa/Cocoa.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
@@ -515,6 +517,29 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     pump (1.0);
 }
 
+// The host puts the plugin's view into its window and sizes it in an event of its own that already waits: it is delivered
+// while the plugin makes its window. The window over the view must have the view's size, whatever was asked for.
+static void runSizeWhileMade (NSView* view, const std::string& label)
+{
+    NSWindow* window = [[NSWindow alloc] initWithContentRect:NSMakeRect (120, 60, 1300, 800) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
+    [window setReleasedWhenClosed:NO];
+    [window makeKeyAndOrderFront:nil];
+    pump (0.5);
+    const NSSize first = [view frame].size;
+    dispatch_async (dispatch_get_main_queue(), ^{ [view setFrameSize:NSMakeSize (561, 561)]; });
+    [[window contentView] addSubview:view];
+    pump (1.5);
+    NSWindow* panel = [[window childWindows] firstObject];
+    const NSSize now = [view frame].size, got = panel != nil ? [panel frame].size : NSZeroSize;
+    grabScreen (CGRectMake (120, 0, 1320, 900), label);
+    result (label, panel != nil && now.width < first.width && fabs (got.width - now.width) < 1 && fabs (got.height - now.height) < 1,
+            "view " + std::to_string ((int) first.width) + "x" + std::to_string ((int) first.height) + " -> " + std::to_string ((int) now.width) + "x" + std::to_string ((int) now.height)
+                + ", the panel's window " + std::to_string ((int) got.width) + "x" + std::to_string ((int) got.height), "au-size-");
+    [view removeFromSuperview];
+    [window close];
+    pump (0.5);
+}
+
 // Two copies of SSO-25.clap in one host (with the AU: three), each with its window open. Every copy
 // brings SDL's Objective-C classes under the same names, and names are global in a Mac process, so a
 // click or a picture could go to the wrong copy. Same clicks as above, on each copy with the other open.
@@ -653,6 +678,8 @@ int main (int argc, char** argv)
             for (const char* method : { "cg", "ns" })
                 runVariant ([au] { return makePluginView (au); }, [au] { return readParams (au); },
                             [au] (AudioUnitParameterID id) { return paramName (au, id); }, variant, method);
+
+        if (NSView* view = makePluginView (au)) runSizeWhileMade (view, "while-made");
 
         AudioUnitUninitialize (au);
         AudioComponentInstanceDispose (au);
