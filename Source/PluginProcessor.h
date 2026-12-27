@@ -26,7 +26,6 @@ inline yup::String tabName (const TabDef& t)
 // The SSO-25 processor, ported from JUCE to YUP. The engine (Source/dsp) is the same code; this
 // class gives it parameters, MIDI, presets (factory + .fxp files), MIDI learn and the saved state.
 class LowreyAudioProcessor : public yup::AudioProcessor,
-                             private yup::AsyncUpdater,
                              private yup::Timer
 {
 public:
@@ -233,11 +232,10 @@ private:
     void loadFactoryPresets();
     void buildSettings (lowrey::Settings& s) const;
     void handleMidi (const yup::MidiMessage& m);
-    void handleAsyncUpdate() override;
     bool registrationFromProgram (const fxp::Program&, Registration&, yup::String& error) const;
     void setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsDrive = true);
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
-    void timerCallback() override; // tells the host about the parameters MIDI learn moved
+    void timerCallback() override; // what the audio thread leaves for the message thread: presets to load, news for the host
 
     lowrey::Engine engine;                 // the organ
     lowrey::tube::TubeAmp tube;            // the tube distortion (manuals' pre-amp + power amp, Drive)

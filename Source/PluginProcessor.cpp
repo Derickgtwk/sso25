@@ -399,7 +399,6 @@ LowreyAudioProcessor::LowreyAudioProcessor()
 LowreyAudioProcessor::~LowreyAudioProcessor()
 {
     stopTimer();
-    cancelPendingUpdate();
     for (size_t i = 0; i < paramList.size(); ++i)
         if (learnGestureUntil[i] != 0.0) paramList[i]->endChangeGesture();
 }
@@ -598,6 +597,8 @@ bool LowreyAudioProcessor::applyLearned (int key, int value, bool isCc, bool not
     return true;
 }
 
+// What the audio thread leaves for the message thread. It only sets a flag: waking this thread from there would lock,
+// and may allocate.
 // A learned control changed a parameter on the audio thread, where the host cannot be told. Here,
 // on the message thread, the host gets the new value inside a gesture, as if the control on screen
 // had been moved: the DAW shows it, records it as automation, and does not send its own older value
@@ -606,6 +607,10 @@ void LowreyAudioProcessor::timerCallback()
 {
     // another process's instance may have changed the user's settings (every 2 s is enough)
     if (--settingsPoll <= 0) { settingsPoll = 60; lowrey::UserSettings::poll(); }
+
+    if (const int p = pendingProgram.exchange (-1); p >= 0) loadPreset (p);
+    if (justLearned.exchange (false)) changedByHand();
+    if (tailMoved.exchange (false)) updateHostDisplay (ChangeDetails().withTailChanged (true));
 
     const double now = yup::Time::getMillisecondCounterHiRes();
     if (anyLearnedMoved.exchange (false, std::memory_order_acquire))
@@ -661,7 +666,6 @@ void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
                 lastMidiValue[(size_t) key] = (yup::uint8) value;
                 learnedKey = key;
                 justLearned = true;
-                triggerAsyncUpdate();
                 return;
             }
             if (applyLearned (key, value, isCc, noteOn)) return;
@@ -705,7 +709,6 @@ void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
     else if (m.isProgramChange())
     {
         pendingProgram = m.getProgramChangeNumber(); // the list lives on the message thread
-        triggerAsyncUpdate();
     }
 }
 
@@ -742,7 +745,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (! turn.mine || mono.empty()) { buffer.clear(); return; } // being prepared, or not prepared yet
     if (resetAsked.exchange (false)) engine.allNotesOff();   // before this block's own notes
 
-    if (const int tail = tailSeconds(); tailTold.exchange (tail) != tail) { tailMoved = true; triggerAsyncUpdate(); }
+    if (const int tail = tailSeconds(); tailTold.exchange (tail) != tail) tailMoved = true;
     Settings s; buildSettings (s);
     // The repeats in time with the DAW: the period from its tempo, the phase from its
     // position. The lever's note value is the time from one strike to the next: the Marimba Repeat's two
@@ -1514,20 +1517,12 @@ void LowreyAudioProcessor::setCurrentPreset (int index) noexcept
     const bool pickedAgain = here && getWrapperType() == yup::AudioPluginWrapperType::au && isPresetModified();
     if (index == current.factory && pendingProgram.load() < 0 && ! pickedAgain) return;
     if (here) loadPreset (index);
-    else { pendingProgram = index; triggerAsyncUpdate(); }
+    else pendingProgram = index;
 }
 
 yup::String LowreyAudioProcessor::getPresetName (int index) const
 {
     return yup::isPositiveAndBelow (index, kNumFactoryPresets) ? factory[(size_t) index].name : yup::String();
-}
-
-void LowreyAudioProcessor::handleAsyncUpdate()
-{
-    const int p = pendingProgram.exchange (-1);
-    if (p >= 0) loadPreset (p);
-    if (justLearned.exchange (false)) changedByHand();
-    if (tailMoved.exchange (false)) updateHostDisplay (ChangeDetails().withTailChanged (true));
 }
 
 // ------------------------------------------------------------------------- state
