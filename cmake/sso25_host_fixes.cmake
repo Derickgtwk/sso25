@@ -248,3 +248,14 @@ sso25_patch ("${sso25_vst3w}" "SSO25_UNIT_BY_BUS"
 sso25_patch ("${sso25_vst3w}" "SSO25_SILENCE_FLAGS"
     "        // --- Process Audio ---\n        if (data.numSamples > 0 && data.outputs != nullptr)\n        {\n"
     "        // --- Process Audio ---\n        if (data.numSamples > 0 && data.outputs != nullptr)\n        {\n            // SSO25_SILENCE_FLAGS\n            for (int32 busIdx = 0; busIdx < data.numOutputs; ++busIdx)\n            {\n                const bool cleared = busIdx > 0 && busIdx < static_cast<int32> (audioOutputs.size()) && ! audioOutputs[static_cast<size_t> (busIdx)]->isActive();\n                const auto channels = jlimit (static_cast<int32> (0), static_cast<int32> (63), data.outputs[busIdx].numChannels);\n                data.outputs[busIdx].silenceFlags = cleared ? (static_cast<uint64> (1) << channels) - 1 : 0;\n            }\n\n")
+
+# VST3 states: the wrapper read a state from where the DAW had left the stream and gave up at the first read that did not
+# say "ok". A stream left at its end after writing gave nothing, and one whose reads never say "ok" (JUCE's wrapper has a
+# note on WaveLab) only its first 4 KB, a quarter of the organ's state: both opened with the default sound
+# (Vst3Zoo state-streams). A read that fills the buffer is now followed by another whatever it says, and a stream that
+# gives nothing is read once more from its start.
+sso25_patch ("${sso25_vst3w}" "SSO25_STATE_STREAMS"
+    "    // Some hosts report failure on the read that reaches the end of the stream, keep its bytes\n    for (;;)\n"
+    "    // Some hosts report failure on the read that reaches the end of the stream, keep its bytes\n    for (bool fromStart = false;;) // SSO25_STATE_STREAMS\n"
+    "        if (result != kResultOk || bytesRead <= 0)\n            break;\n    }\n\n    return data;\n"
+    "        if (bytesRead <= 0 && data.isEmpty() && ! fromStart)\n        {\n            fromStart = true;\n            if (stream.seek (0, IBStream::kIBSeekSet, nullptr) == kResultOk)\n                continue;\n        }\n\n        const bool more = result == kResultOk || (bytesRead >= static_cast<int32> (sizeof (buffer)) && data.getSize() < (1u << 24));\n        if (! more || bytesRead <= 0)\n            break;\n    }\n\n    return data;\n")

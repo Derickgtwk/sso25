@@ -1071,6 +1071,47 @@ static bool hostSilenceFlags()
     return ! wrong && ! notClear && ! unflagged;
 }
 
+// A stream as hosts really hand them over: left at its end after writing, giving its bytes in pieces,
+// or saying "failed" on the read that reaches the end (JUCE's wrapper has notes on WaveLab and others).
+struct OddStream : Stream
+{
+    int32 piece = 1 << 30; bool badStatusAtEnd = false, badStatusAlways = false;
+    tresult PLUGIN_API read (void* b, int32 n, int32* r) override
+    {
+        int32 got = 0;
+        Stream::read (b, std::min (n, piece), &got);
+        if (r) *r = got;
+        return badStatusAlways || (badStatusAtEnd && got < n) ? kResultFalse : kResultOk;
+    }
+};
+
+static bool hostStateStreams()
+{
+    const char* H = "state-streams";
+    Plug p; if (! p.open (gPath)) return false;
+    prepare (p);
+    const ParamID tab = paramCalled ("Swell Flute 8'"), last = paramCalled ("Expression");
+    auto set = [&] (double v) { Bus b; Changes c; c.q.emplace_back (tab, v); c.q.emplace_back (last, v); run (p, b, 64, nullptr, &c); p.ctrl->setParamNormalized (tab, v); p.ctrl->setParamNormalized (last, v); };
+    set (1.0);
+    Stream saved; p.comp->getState (&saved);
+    printf ("  the state is %d bytes\n", (int) saved.d.size());
+    struct Kind { const char* what; bool atEnd; int32 piece; bool endFails, alwaysFails; };
+    for (auto& k : { Kind { "handed over at its start", false, 1 << 30, false, false }, Kind { "handed over at its end", true, 1 << 30, false, false },
+                     Kind { "that gives 1000 bytes at a time", false, 1000, false, false }, Kind { "that fails on its last piece", false, 1 << 30, true, false },
+                     Kind { "that gives its bytes but says it failed", false, 1 << 30, false, true } })
+    {
+        set (0.0);
+        OddStream s; s.d = saved.d; s.pos = k.atEnd ? (int64) saved.d.size() : 0; s.piece = k.piece; s.badStatusAtEnd = k.endFails; s.badStatusAlways = k.alwaysFails;
+        p.comp->setState (&s);
+        s.pos = k.atEnd ? (int64) saved.d.size() : 0;
+        p.ctrl->setComponentState (&s);
+        pumpMessages();
+        if (p.ctrl->getParamNormalized (tab) != 1.0 || p.ctrl->getParamNormalized (last) != 1.0) fail (H, std::string ("the state is lost from a stream ") + k.what);
+    }
+    p.close();
+    return true;
+}
+
 static void addHosts()
 {
     gHosts = {
@@ -1090,6 +1131,7 @@ static void addHosts()
         { "song-info-as-asked", "only the song information the plugin asks for (VST 3.7): the repeats follow the tempo", hostSongInfoAsAsked },
         { "program-change", "MIDI program changes, found through the units and program lists (Cubase, REAPER)", hostProgramChange },
         { "silence-flags", "outputs flagged as silent before the call: sound is not left out of the mix (Cubase, Nuendo)", hostSilenceFlags },
+        { "state-streams", "states in streams left at their end, in pieces, or that fail with their last bytes (WaveLab)", hostStateStreams },
 #ifndef _WIN32
         { "editor", "editor opened/closed/resized/scaled while playing, two editors at once", hostEditorOpened },
         { "editor-playing", "editor open while the organ plays and its tabs change: the DAW's UI thread held, memory growth", hostEditorPlaying },
