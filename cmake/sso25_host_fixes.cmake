@@ -85,6 +85,20 @@ sso25_patch ("${sso25_sdlw}" "SSO25_EMBEDDED_RESIZE_ECHO"
     "    if (auto currentSize = getSize(); currentSize != newSize)\n    {\n        YUP_MODULE_DBG (GUI_WINDOWING, \"SDL: setSize \""
     "    if (auto currentSize = getSize(); currentSize != newSize || parentAttachment != nullptr)\n    {\n        YUP_MODULE_DBG (GUI_WINDOWING, \"SDL: setSize \"")
 
+# Linux: with the pointer over the panel, the DAW's own keys did nothing (the space bar did not play) in a DAW whose
+# window has the keyboard itself: X11 gives a key to the window under the pointer, and SDL listens to all of them. What
+# nothing in the panel uses now goes on to the DAW (sso25_window_helpers.inl; ClapZoo gui-daw-keys).
+sso25_patch ("${sso25_gui}/component/yup_Component.cpp" "SSO25_X11_KEYS"
+    "bool Component::internalKeyDown (const KeyPress& keys, const Point<float>& position)\n{\n    return dispatchKey (keys, position, true);\n}"
+    "[[maybe_unused]] static bool sso25KeyTaken = false; // SSO25_X11_KEYS: something in the window used the key just pressed\n\nbool Component::internalKeyDown (const KeyPress& keys, const Point<float>& position)\n{\n    return sso25KeyTaken = dispatchKey (keys, position, true);\n}")
+sso25_patch ("${sso25_sdlw}" "SSO25_X11_KEYS"
+    "                processEvent ([this, keyPress] { handleKeyDown (keyPress, getCursorPosition()); });\n"
+    "            {\n                sso25KeyTaken = false; // SSO25_X11_KEYS\n                processEvent ([this, keyPress] { handleKeyDown (keyPress, getCursorPosition()); });\n#if YUP_LINUX\n                sso25KeyDone (event->key, sso25KeyTaken);\n#endif\n            }\n"
+    "                processEvent ([this, keyPress] { handleKeyUp (keyPress, getCursorPosition()); });\n"
+    "            {\n                processEvent ([this, keyPress] { handleKeyUp (keyPress, getCursorPosition()); });\n#if YUP_LINUX\n                sso25KeyDone (event->key, false);\n#endif\n            }\n"
+    "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n"
+    "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n#if YUP_LINUX\n        SDL_SetX11EventHook (sso25SeeX11Event, nullptr);\n#endif\n")
+
 # The mark SDL reads for the Linux embedded window position fix in sso25_patch_sdl() below.
 sso25_patch ("${sso25_sdlw}" "SSO25_X11_EMBEDDED_POS"
     "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n"

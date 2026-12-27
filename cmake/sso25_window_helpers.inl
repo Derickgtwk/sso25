@@ -34,6 +34,79 @@ void sso25FilterPluginX11Errors (SDL_Window* window)
 }
 
 int sso25IgnoreXError (::Display*, XErrorEvent*) { return 0; }
+
+// The DAW's own keys (the space bar plays) with the pointer over the panel: X11 gives a key to the window under the
+// pointer, the panel, although the DAW has the keyboard. One that nothing in the panel uses goes on to the window of the
+// DAW that X11 would have given it to without the panel (ClapZoo gui-daw-keys).
+constexpr int sso25KeyDown = 2, sso25KeyUp = 3;   // X11's KeyPress and KeyRelease: YUP takes those names away
+
+void sso25KeyToTheDaw (const XKeyEvent& key)
+{
+    if (key.display == nullptr || key.send_event)   // sent by a program, the DAW: it has seen this one, giving it back could go on for ever
+        return;
+
+    const long mask = key.type == sso25KeyDown ? KeyPressMask : KeyReleaseMask;
+    ::Window keyboard = 0;
+    int revertTo = 0;
+    XGetInputFocus (key.display, &keyboard, &revertTo);
+
+    for (auto at = key.window;;)
+    {
+        ::Window root = 0, parent = 0, *children = nullptr;
+        unsigned int count = 0;
+        if (XQueryTree (key.display, at, &root, &parent, &children, &count) == 0)
+            return;
+        if (children != nullptr)
+            XFree (children);
+        if (parent == 0 || parent == root)
+            return;
+
+        at = parent;
+        XWindowAttributes window {};
+        if (XGetWindowAttributes (key.display, at, &window) != 0 && (window.all_event_masks & mask) != 0)
+        {
+            XEvent on {};
+            on.xkey = key;
+            on.xkey.window = at;
+            XTranslateCoordinates (key.display, key.window, at, key.x, key.y, &on.xkey.x, &on.xkey.y, &on.xkey.subwindow);
+            XSendEvent (key.display, at, False, mask, &on);
+            XFlush (key.display);
+            return;
+        }
+        if (at == keyboard)   // X11 goes no further up either
+            return;
+    }
+}
+
+XKeyEvent sso25Keys[2][256] {};                      // the last release and the last press of each key, until the panel has had it
+bool sso25KeyPressed[256] {}, sso25KeyKept[256] {};   // pressed while the panel had the keyboard; and used there
+
+// SDL shows each event here before it reads it
+bool sso25SeeX11Event (void*, XEvent* event)
+{
+    if (event->type == sso25KeyDown || event->type == sso25KeyUp)
+    {
+        const bool down = event->type == sso25KeyDown, ours = SDL_GetKeyboardFocus() != nullptr;
+        const auto code = event->xkey.keycode & 255;
+        if (ours && (down || sso25KeyPressed[code]))
+            sso25Keys[down ? 1 : 0][code] = event->xkey;
+        else
+            sso25KeyToTheDaw (event->xkey);   // the DAW has the keyboard and YUP lets such a key fall; or it was pressed there
+        sso25KeyPressed[code] = down && ours;
+    }
+    return true;
+}
+
+// The panel had the keyboard and has had this key
+void sso25KeyDone (const SDL_KeyboardEvent& event, bool used)
+{
+    const auto code = event.raw & 255;
+    const auto key = std::exchange (sso25Keys[event.down ? 1 : 0][code], XKeyEvent {});
+    if (event.down)
+        sso25KeyKept[code] = used;
+    if (! sso25KeyKept[code])
+        sso25KeyToTheDaw (key);
+}
 #endif
 
 // Tells once why the window cannot draw; the Standalone app then quits (it showed nothing and kept running)

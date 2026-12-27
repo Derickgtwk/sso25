@@ -1085,6 +1085,67 @@ static bool hostGuiLearn()
     return ok;
 }
 
+#ifdef __linux__
+// The DAW's own keys: the space bar plays and stops, whatever the player did last on the panel. The DAW's window has the
+// keyboard, as a window manager gives it; X then hands a key to the window under the pointer, if that one listens.
+static bool hostGuiDawKeys()
+{
+    const char* H = "gui-daw-keys";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the keys cannot be pressed from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    bool ok = true;
+    {
+        Win win ((int) w, (int) h + 60); auto cw = clapWin (win.w);
+        XWindowAttributes at {}; XGetWindowAttributes (dpy(), win.w, &at);
+        XSelectInput (dpy(), win.w, at.your_event_mask | KeyPressMask);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        int spaces = 0;
+        auto pump = [&] (double msTotal)
+        {
+            auto t0 = Clock::now();
+            do
+            {
+                in.service(); pumpTimers();
+                while (XPending (dpy())) { XEvent e; XNextEvent (dpy(), &e); if (e.type == KeyPress && XLookupKeysym (&e.xkey, 0) == XK_space) ++spaces; }
+                std::this_thread::sleep_for (std::chrono::milliseconds (3));
+            } while (ms (t0, Clock::now()) < msTotal);
+        };
+        pump (800);
+        XSetInputFocus (dpy(), win.w, RevertToPointerRoot, CurrentTime); XSync (dpy(), False); pump (100);
+        const auto [rx, ry] = screenPos (win.w);
+        auto space = [&] (const char* when)
+        {
+            spaces = 0;
+            const auto key = XKeysymToKeycode (dpy(), XK_space);
+            XTestFakeKeyEvent (dpy(), key, True, 0); XSync (dpy(), False); pump (60);
+            XTestFakeKeyEvent (dpy(), key, False, 0); XSync (dpy(), False); pump (200);
+            ::Window f = 0; int back = 0; XGetInputFocus (dpy(), &f, &back);
+            printf ("  %s: the DAW heard the space bar %d time(s), the keyboard is %s\n", when, spaces, f == win.w ? "the DAW's" : f == None ? "nobody's" : f == PointerRoot ? "the pointer's" : "another window's"); fflush (stdout);
+            if (spaces != 1) { fail (H, std::string ("the space bar does not reach the DAW ") + when); ok = false; }
+        };
+        mouseTo (rx + (int) w / 2, ry + (int) h + 30, false); pump (150); space ("with the pointer on the DAW's window");
+        mouseTo (rx + (int) std::lround (w * 0.256), ry + (int) std::lround (h * 0.19), false); pump (150); space ("with the pointer on the panel");
+        mouseButton (0, 0, true); pump (60); mouseButton (0, 0, false); pump (300); space ("after a click on a tab");
+        mouseTo (rx + (int) w / 2, ry + (int) h + 30, false); pump (150); space ("after that, with the pointer on the DAW's window");
+        focusPlugin (win.w); pump (300); space ("when it gave the panel the keyboard");   // some DAWs do
+        // a DAW that hands its keys over itself has seen them already: getting them back, it could hand them over again
+        spaces = 0;
+        for (int type : { KeyPress, KeyRelease })
+        {
+            XEvent e {}; e.xkey.type = type; e.xkey.display = dpy(); e.xkey.window = pluginWindow (win.w); e.xkey.root = DefaultRootWindow (dpy()); e.xkey.same_screen = True;
+            e.xkey.keycode = XKeysymToKeycode (dpy(), XK_space); XSendEvent (dpy(), e.xkey.window, False, type == KeyPress ? KeyPressMask : KeyReleaseMask, &e); XSync (dpy(), False); pump (150);
+        }
+        if (spaces != 0) { fail (H, "a key that the DAW handed to the panel comes back to it"); ok = false; }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pump (60);
+    }
+    in.close();
+    return ok;
+}
+#endif
+
 // The window closed while the mouse holds GLIDE or HARP: the button's release never comes, and it must not stay on.
 static bool hostGuiHeld()
 {
@@ -1396,6 +1457,7 @@ static std::vector<HostDef> gHosts = {
     { "gui-daw-window", "window in a DAW-like layout (toolbar, WM placement), the DAW window moved, area moved and floated", hostGuiDawWindow },
     { "gui-parent-gone", "the host destroys its window before gui.destroy", hostGuiParentGone },
 #ifdef __linux__
+    { "gui-daw-keys", "the space bar plays and stops the DAW, whatever was clicked on the panel (Linux)", hostGuiDawKeys },
     { "gui-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostGuiGtkSocket },
 #endif
     { "gui-quick-tap", "taps shorter than a window manager's click to focus: a tab moves once per tap", hostGuiQuickTap },
