@@ -240,3 +240,11 @@ sso25_patch ("${sso25_vst3w}" "SSO25_SONG_INFO_ASKED"
 sso25_patch ("${sso25_vst3w}" "SSO25_UNIT_BY_BUS"
     "        if (type == Vst::kAudio && dir == Vst::kInput && busIndex == 0)\n        {\n            unitId = Vst::kRootUnitId;\n            return kResultOk;\n        }\n\n        if (type == Vst::kAudio && dir == Vst::kOutput && busIndex == 0)\n        {\n            unitId = Vst::kRootUnitId;\n            return kResultOk;\n        }\n\n        return kResultFalse;\n"
     "        ignoreUnused (type, dir, busIndex, channel); // SSO25_UNIT_BY_BUS: there is one unit\n        unitId = Vst::kRootUnitId;\n        return kResultOk;\n")
+
+# VST3 silence flags: a DAW may leave out of the mix, and stop processing, an output flagged as silent (Cubase and Nuendo
+# do). The flags are the plugin's to write, and YUP's wrapper left them as the DAW handed them over: still set from the
+# block before, a playing organ would be taken for silent (Vst3Zoo silence-flags). An output in use is now never flagged,
+# and one that is switched off, which the wrapper clears, always is.
+sso25_patch ("${sso25_vst3w}" "SSO25_SILENCE_FLAGS"
+    "        // --- Process Audio ---\n        if (data.numSamples > 0 && data.outputs != nullptr)\n        {\n"
+    "        // --- Process Audio ---\n        if (data.numSamples > 0 && data.outputs != nullptr)\n        {\n            // SSO25_SILENCE_FLAGS\n            for (int32 busIdx = 0; busIdx < data.numOutputs; ++busIdx)\n            {\n                const bool cleared = busIdx > 0 && busIdx < static_cast<int32> (audioOutputs.size()) && ! audioOutputs[static_cast<size_t> (busIdx)]->isActive();\n                const auto channels = jlimit (static_cast<int32> (0), static_cast<int32> (63), data.outputs[busIdx].numChannels);\n                data.outputs[busIdx].silenceFlags = cleared ? (static_cast<uint64> (1) << channels) - 1 : 0;\n            }\n\n")

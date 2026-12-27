@@ -1032,6 +1032,45 @@ static bool hostProgramChange()
     return true;
 }
 
+// Cubase and Nuendo leave out of the mix, and stop processing, what is flagged as silent. The flags are the plugin's to
+// write: here they still hold what the block before left in them.
+static bool hostSilenceFlags()
+{
+    const char* H = "silence-flags";
+    Plug p; if (! p.open (gPath)) return false;
+    prepare (p);
+    for (int i = 1; i < 4; ++i) p.comp->setActive (false), p.comp->activateBus (kAudio, kOutput, i, i == 1);   // of the others, only the Great's is on
+    p.comp->setActive (true); p.proc->setProcessing (true);
+    Bus b; int wrong = 0, notClear = 0, unflagged = 0;
+    for (int i = 0; i < 400; ++i)
+    {
+        float* c[4][2]; AudioBusBuffers out[4] {};
+        for (int k = 0; k < 4; ++k)
+        {
+            for (int s = 0; s < 2; ++s) { c[k][s] = b.c[k * 2 + s].data(); std::fill (c[k][s], c[k][s] + 256, 0.5f); }
+            out[k].numChannels = 2; out[k].channelBuffers32 = c[k]; out[k].silenceFlags = 3;
+        }
+        Events ev; Changes ch;
+        if (i == 10) for (int k : { 60, 64, 67 }) { ev.note (true, 0, k); ev.note (true, 1, k - 12); }
+        ProcessData d {}; d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = 256;
+        d.numOutputs = 4; d.outputs = out; d.inputEvents = &ev; d.inputParameterChanges = &ch;
+        p.proc->process (d);
+        for (int k = 0; k < 4; ++k)
+            for (int s = 0; s < 2; ++s)
+            {
+                bool sound = false; for (int n = 0; n < 256; ++n) sound = sound || c[k][s][n] != 0.0f;
+                const bool flagged = (out[k].silenceFlags >> s) & 1;
+                if (flagged && sound) ++(k < 2 ? wrong : notClear);
+                if (k >= 2 && ! flagged) ++unflagged;
+            }
+    }
+    if (wrong) fail (H, "sound in " + std::to_string (wrong) + " channel blocks still flagged as silent");
+    if (notClear) fail (H, "an output that is switched off is flagged as silent but not cleared");
+    if (unflagged) fail (H, "an output that is switched off and cleared is not flagged as silent");
+    p.close();
+    return ! wrong && ! notClear && ! unflagged;
+}
+
 static void addHosts()
 {
     gHosts = {
@@ -1050,6 +1089,7 @@ static void addHosts()
         { "fl-like", "a different block size every call, one sample over the max, state read constantly", hostFlLike },
         { "song-info-as-asked", "only the song information the plugin asks for (VST 3.7): the repeats follow the tempo", hostSongInfoAsAsked },
         { "program-change", "MIDI program changes, found through the units and program lists (Cubase, REAPER)", hostProgramChange },
+        { "silence-flags", "outputs flagged as silent before the call: sound is not left out of the mix (Cubase, Nuendo)", hostSilenceFlags },
 #ifndef _WIN32
         { "editor", "editor opened/closed/resized/scaled while playing, two editors at once", hostEditorOpened },
         { "editor-playing", "editor open while the organ plays and its tabs change: the DAW's UI thread held, memory growth", hostEditorPlaying },
