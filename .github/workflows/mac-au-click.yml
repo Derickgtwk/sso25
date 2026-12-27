@@ -42,7 +42,7 @@ jobs:
           clap=$(find build -name SSO-25.clap -type d -not -path '*/_deps/*' | head -1); codesign --force --deep -s - "$clap"
           SSO25_OUT_OF_PROCESS_REPEATS=3 perl -e 'alarm 1200; exec @ARGV' ./auclick $r "$PWD/$clap" 2>&1 | tee $r/log.txt
           # some things are only for one DAW, known by its name
-          cp auclick "FL Studio" && perl -e 'alarm 120; exec @ARGV' "./FL Studio" $r 2>&1 | tee -a $r/log.txt
+          for daw in "FL Studio" REAPER; do cp auclick "$daw" && perl -e 'alarm 120; exec @ARGV' "./$daw" $r 2>&1 | tee -a $r/log.txt; done
           echo; cat $r/results.txt
           # two pictures of what failed, small, readable from the log
           for l in $(grep "au-menu-.* FAIL " $r/results.txt | sed -E 's/.*au-menu-([^ ]*) .*/\1/' | head -2); do

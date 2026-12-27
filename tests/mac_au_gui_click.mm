@@ -29,7 +29,7 @@
 // In "logic" the plugin's window sends them on to the program's main window, as Ableton Live does, and that has to stay the DAW's own.
 // And that the panel's window has the size of its view when the host gives that size while the window is being made ("RESULT au-size-..."): in
 // FL Studio 2026 the panel stood small in the corner of a large black window. A copy of this program called "FL Studio" only checks that
-// the panel opens there at its own size.
+// the panel opens there at its own size, and one called "REAPER" that the space bar reaches a program that takes its keys as REAPER does.
 #import <Cocoa/Cocoa.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
@@ -303,6 +303,19 @@ static std::vector<std::pair<int, CGRect>> serviceWindows()
 - (BOOL)acceptsFirstResponder { return ! sendsOn; }
 - (void)keyDown:(NSEvent*)e { if (sendsOn) [[NSApp mainWindow] sendEvent:e]; else ++downs; }
 - (void)keyUp:(NSEvent*)e { if (sendsOn) [[NSApp mainWindow] sendEvent:e]; else ++ups; }
+@end
+
+// REAPER takes the keys in the program, before any window gets them, and only while a window of its own has the keyboard.
+@interface SSOReaperApp : NSApplication
+{ @public int downs, ups; }
+@end
+@implementation SSOReaperApp
+- (void)sendEvent:(NSEvent*)e
+{
+    const bool down = [e type] == NSEventTypeKeyDown;
+    if ((down || [e type] == NSEventTypeKeyUp) && [[self keyWindow] isMemberOfClass:[NSWindow class]]) { ++(down ? downs : ups); return; }
+    [super sendEvent:e];
+}
 @end
 
 static void tapKey (CGKeyCode key)
@@ -581,6 +594,30 @@ static void runOpeningSize (NSView* view, const std::string& label)
     pump (0.5);
 }
 
+// The space bar twice after one click on the panel, to play and to stop, in a program like REAPER; the arrows stay the panel's
+static void runReaperKeys (NSView* view, const std::function<Params()>& read, const NameOf& nameOf)
+{
+    NSWindow* window = [[NSWindow alloc] initWithContentRect:NSMakeRect (120, 60, NSWidth ([view bounds]), NSHeight ([view bounds])) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
+    [window setReleasedWhenClosed:NO];
+    [[window contentView] addSubview:view];
+    [window makeKeyAndOrderFront:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+    pump (2.0);
+    auto* app = (SSOReaperApp*) NSApp;
+    clickCG (screenPoint (view, NSMakePoint (NSMidX ([view bounds]), 353 * NSWidth ([view bounds]) / 1235.0))); pump (0.5);   // the metal between two rows
+    tapKey (49); tapKey (49);
+    const int downs = app->downs, ups = app->ups;
+    const auto before = read();
+    tapKey (124); pump (0.6);
+    const auto stepped = changes (nameOf, before, read());
+    const bool kept = app->downs == downs && app->ups == ups;
+    result ("reaper", downs == 2 && ups == 2 && ! stepped.empty() && kept, "space bar twice: " + std::to_string (downs) + " down and " + std::to_string (ups) + " up in the DAW; right arrow: "
+            + (stepped.empty() ? "no next preset" : "next preset") + (kept ? "" : ", and it went to the DAW too"), "au-keys-");
+    [view removeFromSuperview];
+    [window close];
+    pump (0.5);
+}
+
 // Two copies of SSO-25.clap in one host (with the AU: three), each with its window open. Every copy
 // brings SDL's Objective-C classes under the same names, and names are global in a Mac process, so a
 // click or a picture could go to the wrong copy. Same clicks as above, on each copy with the other open.
@@ -701,7 +738,8 @@ int main (int argc, char** argv)
     {
         if (argc > 1) outDir = argv[1];
         results = fopen ((outDir + "/results.txt").c_str(), "a");
-        [NSApplication sharedApplication];
+        const bool asReaper = [[[NSProcessInfo processInfo] processName] isEqualToString:@"REAPER"];
+        if (asReaper) [SSOReaperApp sharedApplication]; else [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         [NSApp finishLaunching];
 
@@ -713,9 +751,13 @@ int main (int argc, char** argv)
             result ("open", false, "SSO-25 AU not found or would not open");
             return 1;
         }
-        if ([[[NSProcessInfo processInfo] processName] isEqualToString:@"FL Studio"])
+        const bool asFLStudio = [[[NSProcessInfo processInfo] processName] isEqualToString:@"FL Studio"];
+        if (asFLStudio || asReaper)
         {
-            if (NSView* view = makePluginView (au)) runOpeningSize (view, "opening-fl-studio"); else result ("opening-fl-studio", false, "no plugin view", "au-size-");
+            NSView* view = makePluginView (au);
+            if (view == nil) result (asReaper ? "reaper" : "opening-fl-studio", false, "no plugin view", asReaper ? "au-keys-" : "au-size-");
+            else if (asReaper) runReaperKeys (view, [au] { return readParams (au); }, [au] (AudioUnitParameterID id) { return paramName (au, id); });
+            else runOpeningSize (view, "opening-fl-studio");
             AudioUnitUninitialize (au);
             AudioComponentInstanceDispose (au);
             return 0;
