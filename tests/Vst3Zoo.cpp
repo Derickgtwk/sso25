@@ -636,7 +636,7 @@ static bool hostEditorResize()
     for (int pass = 0; pass < 3; ++pass)
     {
         if (pass == 1) setenv ("SSO25_TEST_SCALE", opensAt125 ? "1.5" : "1.25", 1);   // the Size menu picks another size a moment after opening
-        if (pass == 2) setenv ("SSO25_TEST_SCALE", "0.75", 1);                        // a smaller one, in a host that refuses it once
+        if (pass == 2) setenv ("SSO25_TEST_SCALE", "0.6", 1);                         // a smaller one (it opens at 75% or more), in a host that refuses it once
         Plug p; if (! p.open (gPath)) return false;
         prepare (p);
         IPlugView* v = p.ctrl->createView (ViewType::kEditor);
@@ -649,13 +649,13 @@ static bool hostEditorResize()
         {
             for (int k = 0; k < 300; ++k) { pumpUi (10); frame.later(); }
             printf ("  Size menu, refused %d of %d times\n", frame.refused, frame.resizes);
-            check ("Size menu 75%, refused once", v, w.w, r.getWidth(), true);
+            check ("Size menu 60%, refused once", v, w.w, r.getWidth(), true);
             if (frame.refused < 1) { fail (H, "the host never refused a size"); ok = false; }
             unsetenv ("SSO25_TEST_SCALE");
         }
         else if (pass == 0)
         {
-            opensAt125 = std::abs (r.getWidth() - 1600) < 10;   // the panel is 1280 wide at 100%
+            opensAt125 = std::abs (r.getWidth() - 1554) < 10;   // the panel is 1243 wide at 100%
             pumpUi (300);
             int cw = check ("opened", v, w.w, 0, false);
             for (int k = 0; k < 2; ++k)
