@@ -1,0 +1,46 @@
+name: Texture hunt (temporary)
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/texture-hunt.yml']
+jobs:
+  hunt:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ninja
+      - uses: ./.github/actions/compiler-cache
+        with: { name: macos }
+      - name: Build
+        run: |
+          cmake -B build -G Ninja $CACHE_FRIENDLY -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64'
+          python3 - <<'PY'
+          import glob
+          f = [x for x in glob.glob('build/_deps/**/yup_GraphicsContext_metal.cpp', recursive=True)][0]
+          s = open(f).read()
+          a = "        [presentCommandBuffer presentDrawable:currentFrameSurface];\n"
+          assert s.count(a) == 1
+          s = s.replace(a, a + """        [presentCommandBuffer addCompletedHandler:^(id<MTLCommandBuffer> b) { fprintf (stderr, "HUNT %.0f frame completed, status %d %s\\n", Time::getMillisecondCounterHiRes(), (int) b.status, b.error == nil ? "" : b.error.localizedDescription.UTF8String); }];
+                  [currentFrameSurface addPresentedHandler:^(id<MTLDrawable> d) { fprintf (stderr, "HUNT %.0f frame presented at %.3f\\n", Time::getMillisecondCounterHiRes(), d.presentedTime); }];
+          """)
+          open(f, 'w').write(s)
+          PY
+          cmake --build build --parallel --target sso25_standalone_plugin 2>&1 | tail -30
+      - name: Hunt
+        run: |
+          swiftc -O tests/mac_windows.swift -o macwin
+          app=$(find build -path build/_deps -prune -o -name SSO-25.app -print | head -1); exe="$app/Contents/MacOS/SSO-25"; mkdir out
+          export SSO25_TEST_TEXTURES=1
+          shot() { screencapture -x -o -l "$1" out/$2.png; sips -s format bmp out/$2.png --out out/$2.bmp > /dev/null; }
+          run() {   # label, seconds
+            "$exe" > out/$1.log 2>&1 & pid=$!; id=""
+            for _ in $(seq 60); do sleep 0.5; id=$(./macwin $pid | sort -k4 -n -r | head -1 | cut -d' ' -f1); [ -n "$id" ] && break; done
+            sleep $2; shot $id $1
+            if [ -f ref.bmp ]; then r=$(python3 tests/same_picture.py ref.bmp out/$1.bmp); echo "$r"
+              case "$r" in *FAIL*) sleep 8; shot $id $1-later; python3 tests/same_picture.py ref.bmp out/$1-later.bmp; bad=1;; *) bad=0;; esac
+              if [ $bad = 1 ] || [ "${1##*-}" = 1 ]; then grep HUNT out/$1.log | (head -60; echo ...; tail -8); fi
+            else grep HUNT out/$1.log | tail -40; cp out/$1.bmp ref.bmp; fi
+            kill -TERM $pid; wait $pid || true
+          }
+          run warm 15; rm -f ref.bmp; run reference 15
+          for i in $(seq 22); do SSO25_METAL=oldest run oldest-$i 8; [ $((i % 2)) = 0 ] && SSO25_METAL=old run old-$i 8; [ $((i % 3)) = 0 ] && run default-$i 8; done; true
