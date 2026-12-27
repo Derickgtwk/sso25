@@ -2254,9 +2254,9 @@ void LowreyAudioProcessorEditor::showSizeMenu()
         fits = yup::jmin ((float) screen->workArea.getWidth() / (float) baseW, (float) screen->workArea.getHeight() / (float) baseH);
 #endif
     for (float s : { 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f })
-        m.item (yup::String (yup::roundToInt (s * 100.0f)) + "%", s <= fits + 0.01f || s <= always, std::abs (cur - s) < 0.02f, [this, s] { setScale (s); });
+        m.item (yup::String (yup::roundToInt (s * 100.0f)) + "%", s <= fits + 0.01f || s <= always, std::abs (cur - s) < 0.02f, [this, s] { setScale (s); proc.changedByHand(); });
     m.separator();
-    m.item ("Fit to screen", true, false, [this, whole] { setScale (whole); });
+    m.item ("Fit to screen", true, false, [this, whole] { setScale (whole); proc.changedByHand(); });
     showMenu (m);
 }
 
@@ -2310,11 +2310,11 @@ void LowreyAudioProcessorEditor::showParamMenu (const yup::String& paramID, yup:
         auto sub = m.sub();
         const bool toggle = proc.isMidiToggle (key);
         sub.item (stepped ? "Switch: on from 64 up, or while the key is held" : "Follow the control", true, ! toggle,
-                  [this, key] { proc.setMidiToggle (key, false); });
+                  [this, key] { proc.setMidiToggle (key, false); proc.changedByHand(); });
         sub.item (stepped ? "Toggle: every press flips it" : "Toggle: every press jumps between min and max", true, toggle,
-                  [this, key] { proc.setMidiToggle (key, true); });
+                  [this, key] { proc.setMidiToggle (key, true); proc.changedByHand(); });
         sub.separator();
-        sub.item ("Forget this control", true, false, [this, key] { proc.forgetMidiKey (key); });
+        sub.item ("Forget this control", true, false, [this, key] { proc.forgetMidiKey (key); proc.changedByHand(); });
         m.addSub ("Learned: " + LowreyAudioProcessor::midiKeyName (key), sub);
     }
 
@@ -2359,9 +2359,9 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     for (int key : keys)
         if (auto* prm = proc.paramAt (proc.getMidiMapParam (key)))
             maps.item (LowreyAudioProcessor::midiKeyName (key) + "  >  " + prm->getName() + (proc.isMidiToggle (key) ? "  (toggle)" : ""),
-                       true, false, [this, key] { proc.forgetMidiKey (key); });
+                       true, false, [this, key] { proc.forgetMidiKey (key); proc.changedByHand(); });
     m.addSub ("Learned controls (" + yup::String ((int) keys.size()) + ")", maps, ! keys.empty());
-    m.item ("Forget all learned controls", ! keys.empty(), false, [this] { proc.clearMidiMap(); showLcdMessage ("MIDI - all learned controls forgotten", 3000); });
+    m.item ("Forget all learned controls", ! keys.empty(), false, [this] { proc.clearMidiMap(); proc.changedByHand(); showLcdMessage ("MIDI - all learned controls forgotten", 3000); });
 
     m.separator();
     m.note ("Right-click a tab or a control to learn a MIDI CC or note for it");
@@ -2395,7 +2395,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     auto preMenu = m.sub();
     preMenu.note ("Heard with some Drive. Saved in presets");
     for (int i = 0; i < TubeAmp::numPreampTubes(); ++i)
-        preMenu.item (yup::String (TubeAmp::preampTubeName (i)) + "  (" + tubeNotes[i] + ")", true, pre == i, [this, i] { proc.setPreampTube (i); });
+        preMenu.item (yup::String (TubeAmp::preampTubeName (i)) + "  (" + tubeNotes[i] + ")", true, pre == i, [this, i] { proc.setPreampTube (i); proc.changedByHand(); });
     m.addSub (yup::String ("Pre-amp tube: ") + TubeAmp::preampTubeName (pre) + offLine, preMenu, ! onLine);
 
     // the keying of the upper manual (owner, 2026-12-22): the Festival's neons or the GAK25H's diodes
@@ -2403,8 +2403,8 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         const int kc = proc.getKeying();
         auto keyMenu = m.sub();
         keyMenu.note ("Upper manual. Saved in presets");
-        keyMenu.item ("Lincolnwood  (neon keying: crisp, the organ's own)", true, kc == 0, [this] { proc.setKeying (0); });
-        keyMenu.item ("GAK25H  (diode keying: soft release, every note fades on its own)", true, kc == 1, [this] { proc.setKeying (1); });
+        keyMenu.item ("Lincolnwood  (neon keying: crisp, the organ's own)", true, kc == 0, [this] { proc.setKeying (0); proc.changedByHand(); });
+        keyMenu.item ("GAK25H  (diode keying: soft release, every note fades on its own)", true, kc == 1, [this] { proc.setKeying (1); proc.changedByHand(); });
         m.addSub (yup::String ("Envelope: ") + LowreyAudioProcessor::keyingName (kc), keyMenu);
     }
 
@@ -2414,7 +2414,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     const int spk = proc.getLeslieSpeaker();
     auto spkMenu = m.sub();
     spkMenu.note ("Leslie Internal only. Saved in presets");
-    spkMenu.item ("Jensen legacy  (the speaker before 0.8.4)", true, spk == Speakers::Festival, [this] { proc.setLeslieSpeaker (Speakers::Festival); });
+    spkMenu.item ("Jensen legacy  (the speaker before 0.8.4)", true, spk == Speakers::Festival, [this] { proc.setLeslieSpeaker (Speakers::Festival); proc.changedByHand(); });
     // more 8" drivers (owner, 2026-12-12): only the cone changes, the drum stays
     spkMenu.note ("Other 8\" speakers (only the cone changes; \"ideal\" = a type, not a product):");
     for (int v = Speakers::JensenIdeal; v < Speakers::kNumVoicings; ++v)
@@ -2422,13 +2422,13 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         if (v == Speakers::RotosonicWarm) continue;   // another rotor: below
         const auto* d = Speakers::driver (v);
         const bool isDefault = v == LowreyAudioProcessor::kDefaultSpeaker;
-        spkMenu.item (yup::String (d->name) + "  (" + d->note + (isDefault ? "; default)" : ")"), true, spk == v, [this, v] { proc.setLeslieSpeaker (v); });
+        spkMenu.item (yup::String (d->name) + "  (" + d->note + (isDefault ? "; default)" : ")"), true, spk == v, [this, v] { proc.setLeslieSpeaker (v); proc.changedByHand(); });
     }
-    spkMenu.item ("Lucy  (bright, thin: the Lucy in the Sky record)", true, spk == Speakers::Lucy, [this] { proc.setLeslieSpeaker (Speakers::Lucy); });
+    spkMenu.item ("Lucy  (bright, thin: the Lucy in the Sky record)", true, spk == Speakers::Lucy, [this] { proc.setLeslieSpeaker (Speakers::Lucy); proc.changedByHand(); });
     // not another cone but another rotor (owner, 2026-12-26)
     spkMenu.note ("Another rotor (the speaker turns with the drum):");
     spkMenu.item (yup::String (Speakers::driver (Speakers::RotosonicWarm)->name) + "  (" + Speakers::driver (Speakers::RotosonicWarm)->note + ")", true,
-                  spk == Speakers::RotosonicWarm, [this] { proc.setLeslieSpeaker (Speakers::RotosonicWarm); });
+                  spk == Speakers::RotosonicWarm, [this] { proc.setLeslieSpeaker (Speakers::RotosonicWarm); proc.changedByHand(); });
     // the speaker is the built-in Leslie's: External sends the amplifier's output on, with no speaker
     const bool internal = (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieInternal;
     m.addSub (yup::String ("Leslie speaker: ") + LowreyAudioProcessor::speakerName (spk) + (onLine ? offLine : internal ? yup::String() : yup::String ("  (Internal only)")), spkMenu, ! onLine);

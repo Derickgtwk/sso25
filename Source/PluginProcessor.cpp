@@ -659,6 +659,8 @@ void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
                 midiMap[(size_t) key] = learn | (isCc ? 0 : kToggleFlag); // a pad or a footswitch note toggles
                 lastMidiValue[(size_t) key] = (yup::uint8) value;
                 learnedKey = key;
+                justLearned = true;
+                triggerAsyncUpdate();
                 return;
             }
             if (applyLearned (key, value, isCc, noteOn)) return;
@@ -1464,6 +1466,7 @@ bool LowreyAudioProcessor::savePresetFile (const yup::File& target, yup::String&
     if (! file.getParentDirectory().createDirectory() || ! file.replaceWithData (data.getData(), data.getSize()))
     { error = "cannot write " + file.getFullPathName(); return false; }
     setCurrent (name, -1, file);
+    changedByHand();   // the project names the new preset
     refreshPresetList();
     return true;
 }
@@ -1497,6 +1500,7 @@ void LowreyAudioProcessor::handleAsyncUpdate()
 {
     const int p = pendingProgram.exchange (-1);
     if (p >= 0) loadPreset (p);
+    if (justLearned.exchange (false)) changedByHand();
 }
 
 // ------------------------------------------------------------------------- state

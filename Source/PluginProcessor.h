@@ -188,6 +188,9 @@ public:
     void cancelMidiLearn() noexcept               { learnParam = -1; }
     int getMidiLearnParam() const noexcept        { return learnParam.load(); }
     int takeLearnedKey() noexcept                 { return learnedKey.exchange (-1); }
+    // The player changed something the project keeps that is no parameter (a learned control, the tube, the window's
+    // size...): the DAW cannot see that, and must be told that there is something to save
+    void changedByHand()                          { updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); }
     // VU meters: the peak of each manual since the editor last asked (linear, 1 = full scale)
     float takeMeterUpper() noexcept               { return meterUpper.exchange (0.0f); }
     float takeMeterLower() noexcept               { return meterLower.exchange (0.0f); }
@@ -308,6 +311,7 @@ private:
     std::array<std::atomic<int>, kMidiKeys> midiMap;
     std::array<yup::uint8, kMidiKeys> lastMidiValue {};
     std::atomic<int> learnParam { -1 }, learnedKey { -1 };
+    std::atomic<bool> justLearned { false };   // told to the DAW on the message thread
     std::atomic<float> meterUpper { 0.0f }, meterLower { 0.0f };
     static_assert (std::atomic<float>::is_always_lock_free, "the meters need lock-free atomics");
     // Parameters moved by a learned control on the audio thread, and on the message thread until when each

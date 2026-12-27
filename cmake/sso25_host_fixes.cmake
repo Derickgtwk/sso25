@@ -259,3 +259,14 @@ sso25_patch ("${sso25_vst3w}" "SSO25_STATE_STREAMS"
     "    // Some hosts report failure on the read that reaches the end of the stream, keep its bytes\n    for (bool fromStart = false;;) // SSO25_STATE_STREAMS\n"
     "        if (result != kResultOk || bytesRead <= 0)\n            break;\n    }\n\n    return data;\n"
     "        if (bytesRead <= 0 && data.isEmpty() && ! fromStart)\n        {\n            fromStart = true;\n            if (stream.seek (0, IBStream::kIBSeekSet, nullptr) == kResultOk)\n                continue;\n        }\n\n        const bool more = result == kResultOk || (bytesRead >= static_cast<int32> (sizeof (buffer)) && data.getSize() < (1u << 24));\n        if (! more || bytesRead <= 0)\n            break;\n    }\n\n    return data;\n")
+
+# Audio Unit: what the player changes that is no parameter (a learned MIDI control, the tube, the speaker, the window's
+# size) was never told to the DAW: YUP's AU wrapper left that kind of change out, though its VST3 and CLAP wrappers pass
+# it on. The unit now says that its saved state (ClassInfo) is another, as JUCE's does.
+sso25_patch ("${sso25_auw}" "SSO25_AU_STATE_CHANGED"
+    "        notifyPreset = 1 << 4\n    };\n"
+    "        notifyPreset = 1 << 4,\n        notifyState = 1 << 5 // SSO25_AU_STATE_CHANGED\n    };\n"
+    "        flags |= details.programChanged ? notifyPreset : 0u;\n"
+    "        flags |= details.programChanged ? notifyPreset : 0u;\n        flags |= details.nonParameterStateChanged ? notifyState : 0u;\n"
+    "        if ((flags & notifyPreset) != 0)\n            updatePresentPreset();\n"
+    "        if ((flags & notifyPreset) != 0)\n            updatePresentPreset();\n\n        if ((flags & notifyState) != 0)\n            PropertyChanged (kAudioUnitProperty_ClassInfo, kAudioUnitScope_Global, 0);\n")

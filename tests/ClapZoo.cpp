@@ -69,7 +69,8 @@ static clap_host_params hostParams {
     [] (const clap_host*, clap_param_rescan_flags) { mainOnly ("params.rescan"); },
     [] (const clap_host*, clap_id, clap_param_clear_flags) { mainOnly ("params.clear"); },
     [] (const clap_host*) { /* request_flush: any thread */ } };
-static clap_host_state hostStateExt { [] (const clap_host*) { mainOnly ("state.mark_dirty"); } };
+static std::atomic<int> gMarkedDirty { 0 };   // "there is something to save", said by the plugin
+static clap_host_state hostStateExt { [] (const clap_host*) { mainOnly ("state.mark_dirty"); ++gMarkedDirty; } };
 static clap_host_latency hostLatency { [] (const clap_host*) { mainOnly ("latency.changed"); } };
 static clap_host_audio_ports hostPorts { [] (const clap_host*, uint32_t) { mainOnly ("audio_ports.is_rescan_flag_supported"); return true; },
                                          [] (const clap_host*, uint32_t) { mainOnly ("audio_ports.rescan"); } };
@@ -1028,6 +1029,60 @@ static bool hostGuiMenu()
     return ok;
 }
 
+// A MIDI control learned for a tab is no parameter, so a DAW cannot see it: unless it is told (clap.state mark_dirty) it
+// closes the song without asking, or saves again the state it had read before. Told without a reason, it asks to save a
+// song nobody touched: a state loaded, the window opened and closed and a chord played must say nothing.
+static bool hostGuiLearn()
+{
+    const char* H = "gui-learn";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.state) { fail (H, "no gui or no state"); in.close(); return false; }
+    activate (in);
+    bool ok = true;
+    auto midi = [&] (std::vector<std::array<uint8_t, 3>> messages)
+    {
+        std::thread ([&] { tAudioThread = true; in.p->start_processing (in.p); Bufs bf; EvList ev;
+                           for (auto& d : messages) { clap_event_midi m {}; m.header = { sizeof m, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0 }; for (int i = 0; i < 3; ++i) m.data[i] = d[(size_t) i]; ev.add (m); }
+                           process (in, bf, 256, &ev); in.p->stop_processing (in.p); }).join();
+        pumpUi ({ &in }, 60);
+    };
+    auto maps = [&] { Stream s; in.state->save (in.p, s.out()); const std::string xml (s.d.begin(), s.d.end()); return xml.find ("<Map ") != std::string::npos; };
+    gMarkedDirty = 0;
+    Stream before; in.state->save (in.p, before.out()); in.state->load (in.p, before.in());
+    for (int visit = 0; visit < 2 && ok; ++visit)
+    {
+        if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); ok = false; break; }
+        uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+        Win win ((int) w, (int) h + 60); auto cw = clapWin (win.w);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        pumpUi ({ &in }, 800);
+        midi ({ { 0x90, 60, 100 }, { 0x90, 64, 100 } }); midi ({ { 0x80, 60, 0 }, { 0x80, 64, 0 } });
+        if (visit == 0) { if (gMarkedDirty != 0) { fail (H, "the DAW was told to save a song nobody changed"); ok = false; } }
+        else
+        {
+            const auto [rx, ry] = screenPos (win.w);
+            const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
+            auto click = [&] (int cx, int cy, int button) { mouseTo (cx, cy, false); pumpUi ({ &in }, 150); mouseButton (cx, cy, true, button); pumpUi ({ &in }, 80); mouseButton (cx, cy, false, button); pumpUi ({ &in }, 400); };
+            for (double down : { 0.16, 0.15, 0.17, 0.14, 0.18, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
+            {
+                if (maps()) break;
+                click (x, y, 3);
+                click (x + 40, y + (int) std::lround (h * down), 1);
+                midi ({ { 0xb0, 20, 100 } });
+                if (! maps()) click (rx + (int) w / 2, ry + (int) h + 30, 1);   // closes what is open
+            }
+            pumpUi ({ &in }, 200);
+            if (! maps()) { fail (H, "no control could be learned (has the tab's menu changed?)"); ok = false; }
+            else if (gMarkedDirty == 0) { fail (H, "a control was learned, and the DAW does not know that there is something to save"); ok = false; }
+        }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 60);
+    }
+    in.p->deactivate (in.p); in.close();
+    return ok;
+}
+
 // The window closed while the mouse holds GLIDE or HARP: the button's release never comes, and it must not stay on.
 static bool hostGuiHeld()
 {
@@ -1320,6 +1375,7 @@ static std::vector<HostDef> gHosts = {
     { "gui-symph", "the Symphonizer plate: opened by the player it stays open from preset to preset, opened by a preset it does not", hostGuiSymph },
     { "gui-arrows", "the presets left out of the list: the arrow goes past them, a Program Change still loads them", hostGuiArrows },
     { "gui-menu", "a tab's menu closed by the panel, by the DAW and with the window: clicks still work, also after reopening", hostGuiMenu },
+    { "gui-learn", "a MIDI control learned from a tab's menu: the DAW is told there is something to save, and only then", hostGuiLearn },
     { "gui-held", "the window closed while the mouse holds GLIDE or HARP: they end with it", hostGuiHeld },
     { "gui-drag-outside", "a lever dragged by the click that gives the window the keyboard, out of the window and around it", hostGuiDragOutside },
 #endif
