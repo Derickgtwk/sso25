@@ -661,6 +661,57 @@ static bool hostEditorResize()
     return ok;
 }
 
+#ifdef __linux__
+// A screen at 125% to 350%, as Studio One, Cubase and WaveLab run on Windows: the DAW gives the scale, asks for the size
+// again and again before and after it opens the window, and hands the same size back. At odd scales every whole number is
+// rounded, and a window that rounds twice grows, shrinks or loses its shape (Studio One 8 at 150%, 225%, 300% and 350%
+// with the SDK's own examples). SDL takes the scale of a Linux screen from the environment.
+static bool hostEditorScales()
+{
+    const char* H = "editor-scales";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    double shape = 0;
+    bool ok = true;
+    for (double scale : { 1.0, 1.25, 1.5, 1.75, 2.25, 3.0, 3.5 })
+    {
+        setenv ("SDL_VIDEO_X11_SCALING_FACTOR", std::to_string (scale).c_str(), 1);
+        Plug p; if (! p.open (gPath)) return false;
+        prepare (p);
+        IPlugView* v = p.ctrl->createView (ViewType::kEditor);
+        if (! v) { fail (H, "no editor"); p.close(); return false; }
+        IPlugViewContentScaleSupport* sc = nullptr; v->queryInterface (IPlugViewContentScaleSupport::iid, (void**) &sc);
+        if (! sc || sc->setContentScaleFactor ((float) scale) != kResultTrue) { fail (H, "the scale is refused (WaveLab 13 then does not scale the window)"); ok = false; }
+        ViewRect first {}, r {}; v->getSize (&first);
+        for (int i = 0; i < 5; ++i) { v->getSize (&r); if (r.getWidth() != first.getWidth() || r.getHeight() != first.getHeight()) { fail (H, "getSize gives another size when asked again"); ok = false; break; } }
+        Win w (first.getWidth(), first.getHeight());
+        ResizeFrame frame; frame.host = w.w; v->setFrame (&frame);
+        v->attached ((void*) w.w, kHostView);
+        if (sc) { sc->setContentScaleFactor ((float) scale); sc->release(); }
+        pumpUi (400);
+        ViewRect open {}; v->getSize (&open);
+        for (int i = 0; i < 10; ++i)   // the DAW gives back what it was told
+        {
+            v->getSize (&r); v->checkSizeConstraint (&r); resizeHostWin (w.w, (uint32_t) r.getWidth(), (uint32_t) r.getHeight()); v->onSize (&r); pumpUi (30);
+        }
+        pumpUi (400);
+        v->getSize (&r);
+        const Sz c = childSize (w.w);
+        const double now = (double) c.w / c.h;
+        if (shape == 0) shape = now;
+        printf ("  at %.0f%%: %dx%d before it opens, %dx%d open, %dx%d at the end, the plugin window %dx%d (%.3f wide to 1 high)\n",
+                scale * 100, first.getWidth(), first.getHeight(), open.getWidth(), open.getHeight(), r.getWidth(), r.getHeight(), c.w, c.h, now); fflush (stdout);
+        if (std::abs (open.getWidth() - first.getWidth()) > 2 || std::abs (open.getHeight() - first.getHeight()) > 2) { fail (H, "the window opens in another size than it told before"); ok = false; }
+        if (std::abs (r.getWidth() - open.getWidth()) > 2 || std::abs (r.getHeight() - open.getHeight()) > 2) { fail (H, "the window changes size though the DAW gives back the size it was told"); ok = false; }
+        if (std::abs (c.w - r.getWidth()) > 2 || std::abs (c.h - r.getHeight()) > 2) { fail (H, "the plugin window and getSize disagree"); ok = false; }
+        if (std::abs (now - shape) > 0.02) { fail (H, "the panel lost its shape"); ok = false; }
+        v->removed(); v->setFrame (nullptr); v->release(); pumpUi (20);
+        p.close();
+    }
+    unsetenv ("SDL_VIDEO_X11_SCALING_FACTOR");
+    return ok;
+}
+#endif
+
 // The host's window goes away before the plugin is told (removed() after the parent X window was
 // destroyed): a DAW closing a floating plugin window from the window manager. The VST3 rules want
 // removed() first; X11 then has destroyed the plugin's own window with its parent.
@@ -1226,6 +1277,7 @@ static void addHosts()
         { "editor-resize", "editor resized by the host's frame and by the plugin's Size choice", hostEditorResize },
         { "teardown-orders", "every order VST3 allows for closing the plugin with its editor open, then invalid ones", hostTeardownOrders },
 #ifdef __linux__
+        { "editor-scales", "screens at 100% to 350%, the size asked for and given back again and again (Studio One, Cubase, WaveLab)", hostEditorScales },
         { "first-instance-deleted", "two instances, the first deleted: the second keeps its run loop timer (Linux)", hostFirstInstanceDeleted },
         { "editor-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostEditorGtkSocket },
 #endif
