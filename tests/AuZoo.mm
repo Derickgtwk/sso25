@@ -527,6 +527,39 @@ static bool hostBounce()
     return true;
 }
 
+// Logic freezes, bounces in place and stops a silent track by the unit's TailTime: it must cover what still sounds, and
+// the host must be told when a lever makes it longer
+static bool hostTail()
+{
+    static const char* H = "au-tail";
+    Unit a; if (! opened (H, a)) return false;
+    auto tail = [&] { Float64 t = -1; UInt32 s = sizeof (t); AudioUnitGetProperty (a.u, kAudioUnitProperty_TailTime, kAudioUnitScope_Global, 0, &t, &s); return (double) t; };
+    int told = 0;
+    const AudioUnitPropertyListenerProc hear = [] (void* n, AudioUnit, AudioUnitPropertyID, AudioUnitScope, AudioUnitElement) { ++*(int*) n; };
+    NEED (AudioUnitAddPropertyListener (a.u, kAudioUnitProperty_TailTime, hear, &told) == noErr, "nobody may listen to the tail");
+    a.render (512); for (int i = 0; i < 20; ++i) { pumpWindows(); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
+    const double plain = tail(); told = 0;
+    const auto all = a.params();
+    for (const char* name : { "Symphonizers", "Strings Low", "Strings High", "String Volume", "Strings Sustain Length" })
+    {
+        bool there = false;
+        for (auto& p : all) if (p.title == name) { a.set (p.id, p.hi); there = true; }
+        NEED (there, std::string ("no parameter called ") + name);
+    }
+    a.render (512); for (int i = 0; i < 20; ++i) { pumpWindows(); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
+    const double longest = tail();
+    a.chord (true); const float held = a.loud (400); a.chord (false);
+    a.loud ((int) (longest * 48000 / 512) - 10);
+    const float left = a.loud (100);
+    printf ("  the tail is %.1f s, with the strings' longest sustain %.1f s (told %d times); played at %.4f, after the tail %.6f\n", plain, longest, told, held, left);
+    NEED (plain >= 4 && plain < 10, "the tail of a plain registration is wrong");
+    NEED (longest > 25, "the tail does not follow the strings' sustain");
+    NEED (told > 0, "the host was not told that the tail changed");
+    NEED (held > 0.001f && left < held * 0.001f, "cut while it can still be heard");
+    AudioUnitRemovePropertyListenerWithUserData (a.u, kAudioUnitProperty_TailTime, hear, &told);
+    return true;
+}
+
 // a mono channel strip, and channel counts nobody has
 static bool hostChannels()
 {
@@ -742,6 +775,7 @@ static const std::vector<HostDef> kHosts {
     { "au-reset", "the host's reset with keys held", hostReset },
     { "au-transport", "song positions and tempos, sane or not", hostTransport },
     { "au-bounce", "offline bounce, scheduled automation, bypass", hostBounce },
+    { "au-tail", "the tail told to the host against what still sounds (freeze, bounce in place)", hostTail },
     { "au-channels", "mono and odd channel counts", hostChannels },
     { "au-editor", "the window opened and closed, drawn, memory", hostEditor },
     { "au-editor-playing", "the window open while the song plays and the tabs move", hostEditorPlaying },
