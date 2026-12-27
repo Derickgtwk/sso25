@@ -51,7 +51,7 @@ manual, and what had to be estimated, is in the [technical notes](docs/TECHNICAL
 - **From clean to roaring**: DRIVE pushes the tube amplifiers into distortion before the Leslie, with a
   choice of pre-amp tube and speaker. The LESLIE rocker picks the organ's own rotating speaker, the output
   without it for your own Leslie, or a clean output for each keyboard.
-- **108 factory presets**: many from the registration books of the era, plus rock classics, the new voices
+- **96 factory presets**: many from the registration books of the era, plus rock classics, the new voices
   and modern synth layers. Save your own, in folders.
 - **MIDI Learn** on any tab or control, with a right click, and a **panel you can resize** from 75% to 250%.
 
@@ -163,7 +163,7 @@ Built-in controllers, on any channel:
 |---|---|
 | CC 11 | Expression (swell shoe) |
 | CC 64 (sustain pedal) | Glide, like the toe switch or the GLIDE button |
-| Program Change | Loads a preset: 0 is the first entry of the preset list, 1 the second, and so on |
+| Program Change | 0 to 107 load the factory presets by their fixed numbers (the order of your DAW's program list, which keeps 12 presets the menu no longer shows), 108 to 127 your own, in the menu's order |
 | CC 120 / 123 | All sound off / all notes off |
 | CC 121 | Resets expression to full and releases Glide |
 
@@ -280,8 +280,8 @@ To control every part of the organ from hardware, a suggestion:
 4. **Buttons or pads** learned on the tabs you change while playing (sustain, vibrato, Swell to
    Great, solo voices). A pad note toggles the tab by default; a CC button can be set to Toggle in
    its submenu.
-5. **Program Changes** for whole registrations: save your presets, and the preset list's order is
-   the program number.
+5. **Program Changes** for whole registrations: 0 to 107 are the factory presets, in the order of your
+   DAW's program list, and your saved presets come from 108 on.
 
 Learn your controls on channels or CC numbers the organ does not use for itself (avoid CC 11 and
 64, and keys that play notes): a learned control is taken by its tab and no longer reaches the

@@ -1705,7 +1705,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     prevButton.round = nextButton.round = true;
     prevButton.onPress   = [this] { stepPreset (-1); };
     nextButton.onPress   = [this] { stepPreset (1); };
-    saveButton.onPress   = [this] { saveCurrentPreset(); };
+    saveButton.onPress   = [this] { savePresetAs(); };
     loadButton.onPress   = [this] { loadPresetFromFile(); };
     vuUpper.onHover = [this] (bool in) { hoverChanged (&vuUpper, "ui_vu_upper", in); };
     vuLower.onHover = [this] (bool in) { hoverChanged (&vuLower, "ui_vu_lower", in); };
@@ -2621,7 +2621,7 @@ void LowreyAudioProcessorEditor::showPresetMenu()
     for (int i = 0; i < (int) list.size(); ++i)
     {
         const auto& e = list[(size_t) i];
-        if (e.factory < 0) continue;
+        if (e.factory < 0 || ! e.listed) continue;
         if (e.folder.isEmpty()) { m.item (e.name, true, i == cur, load (i)); continue; }
         // one submenu per folder, also when a later preset of a folder comes after other folders
         // (Moon In June, last of all, is in Rock Classics): it made a second "Rock Classics" before
@@ -2652,8 +2652,6 @@ void LowreyAudioProcessorEditor::showPresetMenu()
 
     m.separator();
     const bool isUser = proc.getPresetFile().existsAsFile();
-    m.item ("Save As...", true, false, [this] { savePresetAs(); });
-    m.item ("Load from File...", true, false, [this] { loadPresetFromFile(); });
     m.item (isUser ? "Delete \"" + proc.getPresetName() + "\"..." : yup::String ("Delete"), isUser, false, [this] { deleteCurrentPreset(); });
     m.separator();
     m.item ("Open Presets Folder", true, false, [this]
@@ -2664,15 +2662,6 @@ void LowreyAudioProcessorEditor::showPresetMenu()
         folder.startAsProcess();
     });
     showMenu (m);
-}
-
-// Saving never picks a place by itself (a Cubase user on macOS found a preset written into Cubase's
-// Auto Saves folder): SAVE always opens the system's save window, in front of the plugin, starting
-// in the user preset folder (or where the current user preset is) with the preset's name typed in.
-// Only the place the user confirms there is written, and the full path is shown afterwards.
-void LowreyAudioProcessorEditor::saveCurrentPreset()
-{
-    savePresetAs();
 }
 
 #if YUP_EMSCRIPTEN
@@ -2693,6 +2682,10 @@ static void downloadInBrowser (const yup::File& file)
 }
 #endif
 
+// Saving never picks a place by itself (a Cubase user on macOS found a preset written into Cubase's
+// Auto Saves folder): SAVE always opens the system's save window, in front of the plugin, starting
+// in the user preset folder (or where the current user preset is) with the preset's name typed in.
+// Only the place the user confirms there is written, and the full path is shown afterwards.
 void LowreyAudioProcessorEditor::savePresetAs()
 {
     const auto folder = proc.getUserPresetFolder();
@@ -3468,7 +3461,7 @@ yup::StringArray LowreyAudioProcessorEditor::lcdText() const
         head = proc.getPresetName() + (proc.isPresetModified() ? " *" : "");
         const int i = proc.getPresetIndex(), pos = proc.getMenuPosition();   // numbered in the order BROWSE shows
         const auto& list = proc.getPresetList();
-        if (i >= 0 && pos >= 0) where = (list[(size_t) i].factory >= 0 ? "FACTORY " : "USER ") + yup::String (pos + 1) + "/" + yup::String ((int) list.size());
+        if (i >= 0 && pos >= 0) where = (list[(size_t) i].factory >= 0 ? "FACTORY " : "USER ") + yup::String (pos + 1) + "/" + yup::String (proc.getMenuSize());
         else if (proc.getPresetFile() != yup::File()) where = "FILE";
         if (proc.getPlain (kParamMidiLayout) >= 0.5f)
             where = "SPLIT " + LowreyAudioProcessor::midiNoteName (proc.splitNote()) + (where.isEmpty() ? "" : "  " + where);

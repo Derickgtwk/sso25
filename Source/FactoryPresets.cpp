@@ -46,7 +46,8 @@ void LowreyAudioProcessor::loadFactoryPresets()
     };
     // The Festival has no memory pistons, so these first 8 do not come from Lowrey literature. They
     // are starting points; the user saves their own registrations as .fxp files.
-    make ("Flutes", "",        { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 } });
+    make ("Flutes", "",        { { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 }, { "vib_on", 1 },
+                                 { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
     make ("Full Solo", "",     { { "sw_flute16", 1 }, { "sw_solo16", 1 }, { "sw_trumpet8", 1 }, { "sw_string8", 1 }, { "sw_solo8", 1 },
                                  { "sw_flute4", 1 }, { "sw_solo4", 1 }, { "sw_piccolo2", 1 }, { "sw_solo2", 1 },
                                  { "gr_diapason8", 1 }, { "gr_solo8", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 },
@@ -100,7 +101,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
     make ("Cello", fun,                  // p. 11, Largo
           { { "sw_cello16", 1 }, { "gr_diapason8", 1 }, { "gr_viola8", 1 },
             { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 }, { "vib_heavy", 1 } });
-    make ("Diapason", fun,               // p. 12, Rock of Ages; Heritage column (the Lincolnwood has an
+    make ("Diapason (lower)", fun,               // p. 12, Rock of Ages; Heritage column (the Lincolnwood has an
                                          // upper Diapason the Festival lacks); both hands on the lower
           { { "gr_solo8", 1 }, { "gr_diapason8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
     make ("Saxophone", fun,              // p. 12, Good Night Ladies
@@ -109,7 +110,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
     make ("Oboe", fun,                   // p. 13, Dark Eyes
           { { "sw_solo8", 1 }, { "sw_oboe8", 1 }, { "gr_frenchhorn8", 1 }, { "gr_englishhorn8", 1 },
             { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 } });
-    make ("French Horn", fun,            // p. 14, Bicycle Built for Two; both hands on the lower
+    make ("French Horn (lower)", fun,            // p. 14, Bicycle Built for Two; both hands on the lower
           { { "gr_solo8", 1 }, { "gr_frenchhorn8", 1 },
             { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 }, { "vib_on", 1 } });
     make ("Music Box", fun,              // p. 17, Cradle Song; melody an octave higher, light quick touch
@@ -493,9 +494,9 @@ void LowreyAudioProcessor::loadFactoryPresets()
     make ("Wow Wow Krumet", gak,         // Krumet Horn through the Wow Wow: it opens on the first key of each phrase
           { { "brass_krumet", 1 }, { "brass_cancel_upper", 1 }, { "wow_on", 1 }, { "wow_attack", 0.4f }, { "wow_decay", 0.6f },
             { "gr_cornet8", 1 }, { "gr_englishhorn8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 } });
-    make ("String Symphonizer", gak,     // strings alone on the lower keyboard (Cancel), Ensemble on
-          { { "str_manual", 0 }, { "str_low", 1 }, { "str_high", 1 }, { "str_cancel_lower", 1 }, { "str_chorus", 1 },
-            { "str_animation", 0.6f }, { "str_sustain", 0.5f }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 },
+    make ("String Symphonizer", gak,     // strings alone on the upper keyboard, Ensemble on, over a soft lower
+          { { "str_low", 1 }, { "str_high", 1 }, { "str_chorus", 1 },
+            { "str_animation", 0.6f }, { "str_sustain", 0.5f }, { "gr_melodia8", 1 }, { "gr_diapason8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 },
             { "ped_sust_on", 1 }, { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieStop } });
     make ("Strings & Flutes", gak,       // the upper strings over a flute registration
           { { "str_low", 1 }, { "str_chorus", 1 }, { "str_volume", 0.6f }, { "sw_flute16", 1 }, { "sw_flute8", 1 },
@@ -505,7 +506,7 @@ void LowreyAudioProcessor::loadFactoryPresets()
           { { "multi_chorus", 1 }, { "sw_flute16", 1 }, { "sw_flute8", 1 }, { "sw_flute4", 1 },
             { "gr_melodia8", 1 }, { "gr_flute4", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 } });
     make ("Marimba Repeat Vibes", gak,   // Vibra-Harp with Marimba Repeat: hold a chord and it ripples on and off the beat
-          { { "fx_vibraharp", 1 }, { "sw_flute4", 1 }, { "marimba_repeat", 1 }, { "repeat_speed", 6 },
+          { { "fx_vibraharp", 1 }, { "sw_solo8", 1 }, { "sw_flute4", 1 }, { "sw_solo4", 1 }, { "swell_vol_full", 1 }, { "marimba_repeat", 1 }, { "repeat_speed", 6 },
             { "gr_melodia8", 1 }, { "gr_voxhumana8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 },
             { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
     make ("Full Orchestra (AOC Full)", gak, // AOC Full, Swell to Great Soft, Pedal Sust. Long and Pedal Full
@@ -574,5 +575,16 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { "swell_vol_full", 1 }, { kPresetSpeaker, (float) lowrey::leslie::Speakers::RadioPA50s },
             { kParamDrive, 14.4f } });   // owner, 2026-12-19: Drive at 60 % of the fader (0 to +24 dB)
     jassert (n == kNumFactoryPresets);
+
+    // Left out of the list and the arrows (owner, 2026-12-26): of the presets that came from no book and no player, those
+    // that repeated another one or imitated a synthesizer with the organ's tabs. They keep their numbers and still load
+    // for the projects, the DAWs and the MIDI Program Changes that ask for them.
+    for (const char* name : { "Full Solo", "Guitar", "Chimes", "Ukulele Strum", "Hawaiian Vibes", "Moonlight Reeds (AOC)", "Chorus Flutes",
+                              "Full Orchestra (AOC Full)", "Eighth Gate Saw", "Chime Ostinato", "Ambient String Wash", "Square Lead" })
+    {
+        const auto f = std::find_if (factory.begin(), factory.end(), [name] (const Factory& x) { return x.name == name; });
+        jassert (f != factory.end());
+        if (f != factory.end()) f->listed = false;
+    }
 }
 

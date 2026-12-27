@@ -924,6 +924,53 @@ static bool hostGuiSymph()
     return ok;
 }
 
+// The presets left out of the list: the arrow goes past them, and a Program Change still loads each of them.
+static bool hostGuiArrows()
+{
+    const char* H = "gui-arrows";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.state || ! in.gui->create (in.p, api, false)) { fail (H, "no state or gui.create failed"); in.close(); return false; }
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    activate (in);
+    bool ok = true;
+    {
+        Win win (w, h); auto cw = clapWin (win.w);
+        grabClicks (win.w);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        auto pump = [&] (double msTotal) { pumpClickToFocus (in, HostWin {}, msTotal); };
+        auto current = [&]
+        {
+            Stream project; in.state->save (in.p, project.out());
+            const std::string xml (project.d.begin(), project.d.end());
+            const auto at = xml.find ("factory=\"");
+            return at == std::string::npos ? -2 : atoi (xml.c_str() + at + 9);
+        };
+        auto program = [&] (int number)
+        {
+            std::thread ([&] { tAudioThread = true; in.p->start_processing (in.p); Bufs bf; EvList ev;
+                               clap_event_midi m {}; m.header = { sizeof m, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0 }; m.data[0] = 0xc0; m.data[1] = (uint8_t) number; ev.add (m);
+                               process (in, bf, 256, &ev); in.p->stop_processing (in.p); }).join();
+            pump (100);
+            return current();
+        };
+        const auto [rx, ry] = screenPos (win.w);
+        auto arrow = [&, rx = rx, ry = ry] { const int x = rx + (int) std::lround (w * 0.845), y = ry + (int) std::lround (h * 0.0358);
+                                             mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (400); return current(); };
+        auto need = [&] (int got, int want, const char* what) { if (got != want) { printf ("  preset %d, not %d\n", got, want); fail (H, what); ok = false; } };
+        pump (800);
+        for (int n : { 1, 6, 7, 38, 39, 40, 92, 94, 96, 99, 101, 105 }) need (program (n), n, "a Program Change did not load a preset that is out of the list");
+        need (program (0), 0, "a Program Change did not load the first preset");
+        need (arrow(), 2, "the arrow from the first preset (has the panel's layout changed?)");   // past 1, Full Solo
+        need (program (91), 91, "a Program Change did not load a preset");
+        need (arrow(), 93, "the arrow inside a folder");                                          // past 92, Chorus Flutes
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 30);
+    }
+    in.p->deactivate (in.p); in.close();
+    return ok;
+}
+
 // A tab's menu opened by a right click and closed in each way there is, the last one being the plugin's window closed
 // under it. Then the window is opened again, and a click on the tab must move it.
 static bool hostGuiMenu()
@@ -1271,6 +1318,7 @@ static std::vector<HostDef> gHosts = {
 #endif
     { "gui-quick-tap", "taps shorter than a window manager's click to focus: a tab moves once per tap", hostGuiQuickTap },
     { "gui-symph", "the Symphonizer plate: opened by the player it stays open from preset to preset, opened by a preset it does not", hostGuiSymph },
+    { "gui-arrows", "the presets left out of the list: the arrow goes past them, a Program Change still loads them", hostGuiArrows },
     { "gui-menu", "a tab's menu closed by the panel, by the DAW and with the window: clicks still work, also after reopening", hostGuiMenu },
     { "gui-held", "the window closed while the mouse holds GLIDE or HARP: they end with it", hostGuiHeld },
     { "gui-drag-outside", "a lever dragged by the click that gives the window the keyboard, out of the window and around it", hostGuiDragOutside },

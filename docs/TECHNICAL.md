@@ -501,8 +501,8 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
     Color; on the Great Melodia 8' and Flute 4'; Swell Volume and Great Volume Full, Organ Volume
     Solo and Brilliance Full. Everything else is off.
   - A click on the name opens the list: Init, the factory presets (the book ones and
-    the extras in submenus), the user presets (each subfolder becomes a submenu), Save As, Load from
-    File, Delete (moves to the trash) and Open Presets Folder.
+    the extras in submenus), the user presets (each subfolder becomes a submenu),
+    Delete (moves to the trash) and Open Presets Folder. SAVE and LOAD stand beside it on the wood.
   - SAVE never chooses where to save on its own: it always opens the system's save dialog, in front
     of the plugin window, starting in the folder of the current user preset (with its name) or in
     the presets folder (with the preset's name). It only saves where the user confirms there, and
@@ -524,6 +524,11 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   - The factory presets are the DAW's program list. The DAW project stores which preset is in use
     and whether it was changed.
   - The first 8 (Flutes to Chimes) are my suggestions, they do not come from Lowrey.
+  - There are 108, and 12 of my own suggestions are left out of the menu and the arrows, because they repeated
+    another preset or imitated a synthesizer with the organ's tabs (Full Solo, Guitar, Chimes, Ukulele Strum, Hawaiian
+    Vibes, Moonlight Reeds, Chorus Flutes, Full Orchestra, Eighth Gate Saw, Chime Ostinato, Ambient String Wash and
+    Square Lead). They keep their numbers and still load: projects, the DAW's program list and Program Changes
+    count on them.
   - The next 29 come from the book "Fun with the Lowrey Organ" (Barron Smith, Pointer System, around
     1960):
     - submenu "Fun with the Lowrey Organ": the book's 23 featured voices (Clarinet, Flute, String,
