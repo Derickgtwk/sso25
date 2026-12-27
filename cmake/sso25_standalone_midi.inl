@@ -43,6 +43,9 @@ public:
             for (int part = 0; part < numParts; ++part)
                 if (parameter->getID() == String (channelParameters[part]))
                     channels[part] = parameter;
+        for (const auto& parameter : processor.getParameters())
+            if (parameter->getID() == String ("midi_layout"))
+                split = parameter;
         file = std::move (settingsFile);
 
         if (! load())
@@ -97,6 +100,7 @@ public:
         collector = nullptr;
         for (auto& channel : channels)
             channel = nullptr;
+        split = nullptr;
     }
 
     //==============================================================================
@@ -132,6 +136,9 @@ public:
                 assigned.push_back ({ device, part });
             sources.clear();
         }
+        // the one-keyboard split divides whatever plays: left on, a controller given one manual still played two
+        if (part != byChannel && split != nullptr && split->getValue() >= 0.5f)
+            split->setValueNotifyingHost (0.0f);
         changed();
     }
 
@@ -352,10 +359,22 @@ private:
             source = sources.insert (sources.end(), added);
         }
 
+        if (message.isAllNotesOff())
+        {
+            // some keyboards send it each time their last key goes up: it ends this controller's own notes, not those
+            // of another one that plays the same manual
+            const auto bit = 1u << (message.getChannel() - 1);
+            for (int note = 0; note < 128; ++note)
+                if ((source->held[(size_t) note] & bit) != 0)
+                    pass (input, MidiMessage::noteOff (message.getChannel(), note).withTimeStamp (message.getTimeStamp()));
+            return;
+        }
+
         if (! message.isNoteOnOrOff())
         {
-            if (message.isAllNotesOff() || message.isAllSoundOff())
-                source->held.fill (0);
+            if (message.isAllSoundOff())
+                for (auto& s : sources)
+                    s.held.fill (0);
             send (message);
             return;
         }
@@ -546,6 +565,7 @@ private:
     AudioDeviceManager* manager = nullptr;
     MidiMessageCollector* collector = nullptr;
     AudioParameter::Ptr channels[numParts];
+    AudioParameter::Ptr split;    // one keyboard plays the whole organ
 
     CriticalSection sourceLock;   // the four below: the MIDI threads play while the menu changes them
     std::vector<Assigned> assigned;

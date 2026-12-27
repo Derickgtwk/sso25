@@ -18,6 +18,8 @@
 - **The synthesizer in time with the DAW.** With SYNC on, its Repeat (1/4 to 1/32) and its Tremolo (1/2 to 1/16 triplets) follow the tempo and the bar, as the organ's repeats do. The note value shows under each fader. A preset or project of yours that has SYNC on together with the synthesizer's Repeat or Tremolo will now play them at note values.
 - **A vowel that stays, for the Choir.** Click one of the six vowels on the plate and the Choir keeps to it; click it again and they take turns, as on the D575. Presets remember it.
 - Presets and projects made with the Brass Symphonizer or the Wow Wow up to 0.8.4.9 now open with those circuits again. In 0.8.5 they opened with the synthesizer's nearest settings.
+- **Four sets of strings, in a menu.** The Symphonizer plate's MODEL field chooses between the Freeman, the TGS (Symphonic Holiday), the Symphonic strings of the H25-4 and those of the D575 Cotillion. The TGS keeps one tone over the whole keyboard; the Cotillion starts from a sawtooth and is the brightest. Projects and presets keep the strings they had.
+- **A second Leslie rotor, the Rotosonic.** Right-click the wood or the panel > Leslie speaker > Rotosonic warm. Its oval speaker turns inside the drum and plays through a slot, so each turn swings the volume and the brightness much deeper than the built-in rotor does. The drum's size comes from a photo of a real one and its shadow is calculated; the speaker's own tone is a character, that of an oval paper cone, and not a measured model. The default speaker has not changed.
 
 ### Fixes
 
@@ -44,7 +46,7 @@ Each zip has one folder per format, a README.txt saying where to copy each one, 
 - AOC (Automatic Orchestra Control), which fills in the harmony under the melody from the left-hand chord.
 - Pedals with Bourdon and String Bass.
 - A Marimba Repeat, a Percussion, a true Nazard 2 2/3', a Kinura 8', a Wow Wow, a Multi-Channel Chorus and the Golden Harp, from a later Lowrey (the GAK25H).
-- The Ensemble chorus and the Symphonic Strings of the H25-4, the strings of the Freeman String Symphonizer, the Choir of the D575 Cotillion, and a synthesizer built from the parts of the Lowrey Symphonizers.
+- The Ensemble chorus and the Symphonic Strings of the H25-4, those of the TGS (the Symphonic Holiday) and of the D575 Cotillion, the strings of the Freeman String Symphonizer, the Choir of the D575 Cotillion, and a synthesizer built from the parts of the Lowrey Symphonizers.
 - A built-in Leslie (slow, stop, fast) with a choice of speakers, and a tube amplifier with Drive.
 - 108 factory presets, many from the registration books of the era, plus your own presets.
 - MIDI Learn with a right click, and a resizable panel.

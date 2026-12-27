@@ -337,7 +337,18 @@ int main (int argc, char** argv)
     { EvList c; c.midi (0xB0, 11, 0); q.block (&c); } const double soft = q.rms (100);
     check (soft < loud * 0.3, "CC 11 = 0 (expression)", loud, soft);
     { EvList c; c.midi (0xB0, 11, 127); q.block (&c); }
-    { EvList c; c.midi (0xB0, 123, 0); q.block (&c); q.rms (190); float pk = 0; for (int b = 0; b < 20; ++b) pk = std::max (pk, q.block()); check (pk < 1e-3f, "CC 123 all notes off", pk); }
+    { EvList c; c.midi (0xB0, 123, 0); c.midi (0xB1, 123, 0); q.block (&c); q.rms (190); float pk = 0; for (int b = 0; b < 20; ++b) pk = std::max (pk, q.block()); check (pk < 1e-3f, "CC 123 all notes off", pk); }
+    {
+        // from one manual only, as keyboards send it when their last key goes up: the other manual goes on
+        EvList great, one, two; for (int k : { 48, 52, 55 }) great.note (true, 1, k);
+        one.midi (0xB0, 123, 0); two.midi (0xB1, 123, 0);
+        q.block (&great); const double before = q.rms (100); q.block (&one); q.rms (100); const double after = q.rms (100);
+        check (before > 1e-3 && after > before * 0.5, "CC 123 on the Swell's channel leaves the Great's notes", before, after);
+        q.block (&two); q.rms (190); float pk = 0; for (int b = 0; b < 20; ++b) pk = std::max (pk, q.block()); check (pk < 1e-3f, "... and on the Great's ends them", pk);
+        EvList again, panic; for (int k : { 48, 52, 55 }) again.note (true, 1, k);
+        panic.midi (0xB0, 120, 0);
+        q.block (&again); q.rms (40); q.block (&panic); q.rms (190); pk = 0; for (int b = 0; b < 20; ++b) pk = std::max (pk, q.block()); check (pk < 1e-3f, "CC 120 all sound off: the whole organ", pk);
+    }
 
     // the tubes of an older project: a pre-amp tube no longer offered opens as the 300B, and the power
     // tubes, a choice until 2026-12-24, are left out of what is saved again

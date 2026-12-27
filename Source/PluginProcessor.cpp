@@ -284,6 +284,7 @@ void LowreyAudioProcessor::addParameters()
         const char* names[] = { "Swell MIDI Channel", "Great MIDI Channel", "Pedal MIDI Channel" };
         for (int i = 0; i < 3; ++i) add (choice (kParamMidiChannels[i], names[i], channels, i), "Global");
     }
+    add (choice (kParamStringsSet, "Symphonic Strings Filters", { "H25-4", "TGS", "Cotillion" }, 0), "String Symphonizer");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -357,7 +358,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pan[0] = P (kParamPanSwell); ap.pan[1] = P (kParamPanGreat);
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
     ap.ensemble = P (kParamEnsemble);
-    ap.stringsModel = P (kParamStringsModel);
+    ap.stringsModel = P (kParamStringsModel); ap.stringsSet = P (kParamStringsSet);
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
     ap.symphOn = P (kParamSymphOn);
     for (int i = 0; i < 3; ++i) ap.choir[i] = P (kParamChoirIds[i]);
@@ -507,6 +508,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.choirVolume = val (ap.choirVolume);
     s.choirVowel = (int) std::lround (val (ap.choirVowel));
     s.stringsModel = val (ap.stringsModel) >= 0.5f ? 1 : 0;
+    s.stringsSet = (int) std::lround (val (ap.stringsSet));
     s.h25Strings = 0;
     for (int i = 0; i < 5; ++i) if (on (ap.h25Strings[i])) s.h25Strings |= 1u << i;   // stereo where no built-in rotor takes it in mono
     // the rockers have two sets of values: Main/Both/Leslie inside the built-in Leslie, Left/Centre/Right
@@ -687,15 +689,21 @@ void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
         if (m.getControllerNumber() == 11) ccExpression = (float) m.getControllerValue() / 127.0f;
         else if (m.getControllerNumber() == 64) ccGlide = m.getControllerValue() >= 64;
         else if (m.getControllerNumber() == 121) { ccExpression = 1.0f; ccGlide = false; } // reset all controllers
-        else if (m.getControllerNumber() == 123 || m.getControllerNumber() == 120) engine.allNotesOff();
+        // All Sound Off is a panic button and stops the whole organ. All Notes Off is about its own channel: some keyboards
+        // send it each time their last key goes up, and it cut what the other manual was holding.
+        else if (m.getControllerNumber() == 120 || (m.getControllerNumber() == 123 && split)) engine.allNotesOff();
+        else if (m.getControllerNumber() == 123)
+        {
+            const int divisions[] = { Engine::kUpper, Engine::kLower, Engine::kPedal };
+            for (int part = 0; part < 3; ++part)
+                if (ch == midiChannel (part)) engine.allNotesOff (divisions[part]);
+        }
     }
     else if (m.isProgramChange())
     {
         pendingProgram = m.getProgramChangeNumber(); // the list lives on the message thread
         triggerAsyncUpdate();
     }
-    else if (m.isAllNotesOff() || m.isAllSoundOff())
-        engine.allNotesOff();
 }
 
 void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& context)

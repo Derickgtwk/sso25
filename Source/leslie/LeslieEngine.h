@@ -48,6 +48,7 @@
 //    has one place to mic it from), so the stereo is narrow.
 
 #include "LeslieSpeakers.h"
+#include "Rotosonic.h"
 #include <algorithm>
 #include <cstdint>
 #include <vector>
@@ -93,6 +94,7 @@ public:
         0.0009906,   // Radio/PA 50s
         0.0009188,   // JBL LE8T
         0.0009354,   // Altec 403A
+        0.0008937,   // Rotosonic warm
     };
 
     enum Speed { Slow = 0, Fast = 1, Stop = 2 };   // the LESLIE TREM parameter's values
@@ -125,10 +127,12 @@ public:
         speakers.prepare (sr);
         stationary.prepare (sr);
         for (int c = 0; c < 2; ++c) { chorusLine[c].assign ((size_t) size, 0.0f); chorus[c].prepare (sr); }
+        std::vector<Rotosonic::Way> ways ((size_t) kNumPaths);
         for (int k = 0; k < kNumPaths; ++k)
         {
             aNear[k] = OnePole::coef (std::fmin (kNearHz, kPaths[k].wallHz), sr);
             aFar[k]  = OnePole::coef (std::fmin (kFarHz, kPaths[k].wallHz), sr);
+            ways[(size_t) k] = { kPaths[k].dir, kPaths[k].extra, kPaths[k].gain, kPaths[k].wallHz };
             for (int m = 0; m < 2; ++m)
             {
                 const double mic = m == 0 ? -kMicAngle : kMicAngle;
@@ -136,7 +140,10 @@ public:
                 pathSin[m][k] = std::sin (mic - kPaths[k].dir);
             }
         }
+        rotosonic.prepare (sr, kMicDist, kBaseDelay, ways, kMicAngle);
         cUp    = tauCoef (kRunUpTau, sr);
+        cUpHeavy   = tauCoef (Rotosonic::kRunUpTau, sr);
+        cDownHeavy = tauCoef (Rotosonic::kRunDownTau, sr);
         cDown  = tauCoef (kRunDownTau, sr);
         cMix   = tauCoef (0.030, sr);
         cDrift = tauCoef (0.15, sr);
@@ -151,6 +158,8 @@ public:
         std::fill (statLine.begin(), statLine.end(), 0.0f);
         statDelay = statAlignSamples();
         speakers.reset();
+        rotosonic.reset();
+        drumMix = turning() ? 1.0f : 0.0f;
         stationary.reset();
         for (int c = 0; c < 2; ++c) { std::fill (chorusLine[c].begin(), chorusLine[c].end(), 0.0f); chorus[c].reset(); }
         for (auto& m : dir) for (auto& z : m) z = 0.0f;
@@ -195,7 +204,9 @@ public:
         const double statTarget = statAlignSamples();   // follows the rotor speaker (glides over 30 ms when it changes)
         const bool stop = speed == Stop;
         const double speedTarget = speed == Fast ? kFastHz : (stop ? 0.0 : kSlowHz);
-        const double c = speedTarget > speedHz ? cUp : cDown;
+        const bool heavy = turning();   // the speaker turns with the drum (Rotosonic)
+        const double c = speedTarget > speedHz ? (heavy ? cUpHeavy : cUp) : (heavy ? cDownHeavy : cDown);
+        const float drumTarget = heavy ? 1.0f : 0.0f;
         if (! stop) parking = false;   // a motor is on again: it takes the drum from where it is
 
         for (int i = 0; i < n; ++i)
@@ -242,12 +253,14 @@ public:
             speakers.process (x, rot, woof);
             rotorLine[(size_t) pos] = rot;
             wooferLine[(size_t) pos] = woof;
+            rotosonic.push (rot);
 
             if (mix == 0.0f && target == 0.0f)
             {
                 // External: the rotor keeps turning and the lines stay filled, but nothing is heard of them
                 // (the stationary speakers are not played: nothing stale in them later)
                 statLine[(size_t) pos] = chorusLine[0][(size_t) pos] = chorusLine[1][(size_t) pos] = 0.0f;
+                rotosonic.rest(); drumMix = drumTarget;
                 stationary.rest(); chorus[0].rest(); chorus[1].rest();
                 pos = (pos + 1) & (size - 1);
                 left[i] = dryL; right[i] = dryR;
@@ -256,11 +269,17 @@ public:
 
             float out[2];
             const float lowOut = read (wooferLine, wooferDelay);
+            // the Rotosonic's drum in place of the Festival's rotor; changing from one to the other fades
+            float drum[2] {};
+            if (drumMix > 0.0f || heavy) rotosonic.process (angle, 2.0 * kPi * speedHz / sr, drum);
+            else rotosonic.rest();
+            drumMix += (drumTarget - drumMix) * cMix;
+            if (std::abs (drumTarget - drumMix) < 1.0e-4f) drumMix = drumTarget;
             const double cosA = std::cos (angle), sinA = std::sin (angle);
             for (int m = 0; m < 2; ++m)
             {
                 float hi = 0.0f;
-                for (int k = 0; k < kNumPaths; ++k)
+                if (drumMix < 1.0f) for (int k = 0; k < kNumPaths; ++k)
                 {
                     const auto& p = kPaths[k];
                     // the cosine of the window's angle to this way out (angle + mic - p.dir), from the one
@@ -275,7 +294,9 @@ public:
                     z += (aFar[k] + (aNear[k] - aFar[k]) * facing) * (s - z);
                     hi += z * p.gain * (float) (D / d) * (kAmFloor + (1.0f - kAmFloor) * facing);
                 }
-                out[m] = lowOut + hi * kMakeup;
+                hi *= kMakeup;
+                if (drumMix > 0.0f) hi += (drum[m] - hi) * drumMix;
+                out[m] = lowOut + hi;
             }
             // the stationary speakers, in the middle (nothing while the Main amplifier is silent), lined
             // up with the stopped rotor
@@ -304,6 +325,8 @@ public:
     }
 
 private:
+    bool turning() const noexcept { return speakers.getVoicing() == Speakers::RotosonicWarm; }
+
     static constexpr double kPi = 3.14159265358979323846;
     static constexpr double kSoundSpeed = 343.0;
 
@@ -333,6 +356,8 @@ private:
 
     double sr = 48000.0;
     Speakers speakers;
+    Rotosonic rotosonic;
+    float drumMix = 0.0f;   // 0 the Festival's rotor, 1 the Rotosonic's drum
     StationarySpeakers stationary, chorus[2];   // the Main amplifier's and the chorus channels', left and right (Internal)
     std::vector<float> rotorLine, wooferLine, statLine, chorusLine[2];   // statLine, chorusLine: the stationary speakers (kStatAlign)
     double statDelay = 0.0;
@@ -340,7 +365,7 @@ private:
     float dir[2][kNumPaths] {};
     float aNear[kNumPaths] {}, aFar[kNumPaths] {};
     double pathCos[2][kNumPaths] {}, pathSin[2][kNumPaths] {};   // each way out as each microphone hears it
-    float cUp = 1.0f, cDown = 1.0f, cMix = 1.0f;
+    float cUp = 1.0f, cDown = 1.0f, cMix = 1.0f, cUpHeavy = 1.0f, cDownHeavy = 1.0f;
     double cDrift = 1.0, drift = 0.0, driftTarget = 0.0;
     int driftEvery = 1, driftCount = 0;
     uint32_t rng = 0x2545F491u;

@@ -109,6 +109,7 @@ public:
     std::function<void (bool)> onHover;
     std::function<void()> onStale;          // what else is drawn from it (the light round a lit button)
     virtual bool isStale() const = 0;       // moved since it was painted: automation, MIDI, a preset
+    virtual void letGo() {}                 // the window closes under the mouse: what it holds ends here
 
     void mouseEnter (const yup::MouseEvent&) override { if (onHover) onHover (true); }
     void mouseExit (const yup::MouseEvent&) override { if (onHover) onHover (false); }
@@ -126,12 +127,14 @@ public:
     int paddle = 0;       // the pedal's side switches, the plates either side of the foot: -1 left, 1 right
     bool lamp = false;    // a lit key with its name on it (the Symphonizer plate), in lampColor
     yup::Color lampColor;
+    std::function<yup::String()> choice;   // a field that opens a menu, as the preset selector: the choice it shows
     bool additive = false; // the last press came with Shift (or Cmd): add to the lit ones
     std::function<bool()> isLatched;   // a latching button (SYNC): drawn pushed in and lit while true
     bool lastLatched = false;          // as painted last
     bool isHeld() const { return down; }
+    void letGo() override { if (std::exchange (down, false) && onRelease) onRelease(); }
     void setText (const yup::String& t) { if (t != text) { text = t; repaint(); } }
-    bool isStale() const override { return isLatched && isLatched() != lastLatched; }
+    bool isStale() const override { return (isLatched && isLatched() != lastLatched) || (choice && choice() != lastChoice); }
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -143,6 +146,8 @@ private:
     void paintRound (yup::Graphics&);
     void paintLamp (yup::Graphics&);
     void paintPaddle (yup::Graphics&);
+    void paintChoice (yup::Graphics&);
+    yup::String lastChoice;            // as painted last
     yup::String text;
     Style style;
     bool menuClick = false, down = false, hover = false;
@@ -183,7 +188,8 @@ public:
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
     void mouseDrag (const yup::MouseEvent& e) override;
-    void mouseUp (const yup::MouseEvent&) override;
+    void mouseUp (const yup::MouseEvent&) override { letGo(); }
+    void letGo() override;
     void mouseDoubleClick (const yup::MouseEvent&) override { if (onReset) onReset(); }
     bool mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel) override;
 
@@ -334,7 +340,7 @@ private:
         Menu sub();
         void addSub (const yup::String& text, Menu& m, bool enabled = true) { menu->addSubMenu (text, m.menu, enabled); }
     };
-    Menu newMenu (yup::Component* target = nullptr, yup::Point<float> at = {});
+    Menu newMenu (yup::Component* target = nullptr, yup::Point<float> at = {}, bool above = false);
     void showMenu (Menu& m);
     std::map<int, std::function<void()>> menuActions;
     int nextMenuId = 1;
@@ -465,7 +471,9 @@ private:
     Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
                          { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader, strReverbFader;
-    Piston strModelKeys[2] { { "", Piston::Black }, { "", Piston::Black } };    // the Freeman or the Symphonic Strings
+    Piston strModelButton { "MODEL", Piston::Black };   // whose strings: a field that opens a menu
+    void showStringsMenu();
+    void chooseStrings (int model, int set);
     Piston strManualKeys[2] { { "", Piston::Black }, { "", Piston::Black } };   // the strings play the LOWER or the UPPER manual
     // the D575 Choir (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the vowel of the moment
     Piston choirLamps[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };

@@ -160,7 +160,8 @@ public:
     static constexpr int kDefaultSpeaker = lowrey::leslie::Speakers::JensenIdeal;
     static constexpr int kSpeakerWhenMissing = lowrey::leslie::Speakers::Festival;
     int getLeslieSpeaker() const noexcept { return leslieSpeaker.load(); }
-    // Since 2026-12-12 also more 8" drivers (Speakers::JensenIdeal .. Altec403A), named by
+    // Since 2026-12-12 also more 8" drivers (Speakers::JensenIdeal .. Altec403A), and since
+    // 2026-12-26 another rotor (RotosonicWarm), named by
     // Speakers::driver (v)->name.
     void setLeslieSpeaker (int v) noexcept { leslieSpeaker = lowrey::leslie::Speakers::clampVoicing (v); }
     static const char* speakerName (int v) noexcept
@@ -277,7 +278,7 @@ private:
                             *splitNote {}, *midiChannel[3] {}, *chorus {}, *chorusSpeed {}, *strChorus {}, *strCancel {}, *strSustain {},
                             *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {},
                             *symphOn {}, *choir[3] {}, *choirVolume {}, *choirVowel {}, *strLow {}, *strHigh {}, *strTouchVib {},
-                            *strManual {}, *strReverb {}, *stringsModel {}, *h25Strings[5] {},
+                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *h25Strings[5] {},
                             *synthF[lowrey::kNumSynthFaders] {}, *synthWave {}, *synthFilter {}, *synthMode {},
                             *synthManual {}, *synthCancel {}, *ensembleManual {}, *ensTibia {}, *ensReed {},
                             *percussion {}, *plainRepeat {}, *accompLevel {}, *synthMix[lowrey::kNumSynthMixFaders] {},

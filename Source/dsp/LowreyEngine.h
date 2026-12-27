@@ -174,7 +174,8 @@ struct Settings
     bool wowHigh = false;
     float wowAttack = 0.5f, wowDecay = 0.5f, wowVolume = 0.7f;
     bool symphOn = true;   // the whole Symphonizer section (off: none of it plays)
-    int stringsModel = 0;   // the strings: 0 the Freeman, 1 the Symphonic Strings (H25-4 / D575)
+    int stringsModel = 0;   // the strings: 0 the Freeman, 1 the Symphonic Strings
+    int stringsSet = 0;        // whose Symphonic Strings: 0 the H25-4's, 1 the TGS's, 2 the D575 Cotillion's
     unsigned h25Strings = 0;
     float stringSustain = 0.4f, stringAnimation = 0.5f, stringVolume = 0.7f, stringBalance = 0.5f;
     float stringBass = 0.5f, stringTreble = 0.5f;
@@ -390,9 +391,14 @@ public:
 
     void allNotesOff()
     {
-        std::memset (upperHeld, 0, sizeof (upperHeld));
-        std::memset (lowerHeld, 0, sizeof (lowerHeld));
-        std::memset (pedalHeld, 0, sizeof (pedalHeld));
+        for (int division : { kUpper, kLower, kPedal }) allNotesOff (division);
+    }
+
+    void allNotesOff (int division)
+    {
+        if (division == kUpper) std::memset (upperHeld, 0, sizeof (upperHeld));
+        if (division == kLower) std::memset (lowerHeld, 0, sizeof (lowerHeld));
+        if (division == kPedal) std::memset (pedalHeld, 0, sizeof (pedalHeld));
         firingDirty = true;
     }
 

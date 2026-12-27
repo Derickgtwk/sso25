@@ -27,7 +27,8 @@ are all its own. The others make it stronger:
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
 | **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, softer key envelopes, and flutes and reeds placed apart in stereo |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
-| **D575 Cotillion** (integrated circuits) | The Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
+| **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
+| **D575 Cotillion** (integrated circuits) | A third set of Symphonic Strings, from a sawtooth, and the Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
 | **Freeman String Symphonizer** | A string section that moves, with its own bass, treble, sustain and reverb |
 | **The Symphonizers together** | A synthesizer played from faders: oscillator, filter, the GAK25H's brass sounds to add together, two envelopes, tremolo, repeat and vibrato |
 | **Garth Hudson's Lowreys** (The Band) | The deeper glide, a whole tone, next to the stock semitone |
@@ -176,7 +177,8 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
   - *Sound*: **Amp oversampling** (Off to 16x: smoother highs when Drive distorts, more CPU; a
     setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, the organ's,
     which dirties early and bit by bit; or 300B, clean for longer, then breaks up all at once) and the
-    **Leslie speaker** used by Leslie Internal. Tube and speaker are saved in presets.
+    **Leslie speaker** used by Leslie Internal, with the **Rotosonic warm** as another rotor: there the
+    speaker itself turns inside the drum. Tube and speaker are saved in presets.
 - **Rest the pointer on any control**: a balloon says what it does. On a phone or tablet, hold a tab and choose
   *What it does*.
 - **Right-click a tab, a rocker, a lever, a lit key of the plate, GLIDE or HARP**: **MIDI Learn** for that control, then move a
@@ -205,7 +207,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
   until you close it, and a preset that uses it opens it for itself), below everything else, so nothing moves: the
   synthesizer on the left, the strings and the Choir on the right, under gold titles. Its keys light up when on, and
-  carry their names; the strings' tone faders rest, faded, with the Symphonic strings. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
+  carry their names; their **MODEL** field opens a menu: Freeman, TGS, Symphonic (the H25-4) or Cotillion; the Freeman's tone faders and its LOWER and UPPER rest with the other three. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
   them off. The synthesizer sounds once its VOLUME fader is up; drag a
   fader up or down, double-click it for its default. Its BRASS MIXER adds four brass sounds to its own filter:
   FLUGEL with CORNET makes a Tuba, CORNET with POST a Trumpet, FLUGEL with KRUMET a Saxophone. Its CANCEL
@@ -261,7 +263,7 @@ again when it is plugged back in.
 The same menu says **what each controller plays**. *By channel*, the default, suits organs and controllers with
 two manuals. *All of it on the Swell*, *the Great* or *the Pedal* ignores its channels: two plain keyboards play a
 manual each without changing their settings, and a keyboard that layers or splits its own sounds over several
-channels plays one manual, whole. If you use a program that joins controllers into a virtual port, play only from
+channels plays one manual, whole. Choosing one of them turns **SPLIT** off. If you use a program that joins controllers into a virtual port, play only from
 that port, or each key arrives twice.
 
 ### A complete MIDI setup

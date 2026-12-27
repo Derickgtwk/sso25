@@ -7,6 +7,7 @@
 //     remove <client> <port>          unplug it
 //     note <client> <port> <key> <velocity> [<channel>]   it plays a note (channel 1 unless given); stderr says
 //                                                 which open input got it
+//     cc <client> <port> <controller> <value> [<channel>]   it moves a controller
 // snd_midi_event_* (byte <-> event) stay those of the real libasound.
 //   gcc -shared -fPIC -o fake_alsa_seq.so tests/fake_alsa_seq.c -lpthread
 #define _GNU_SOURCE
@@ -62,6 +63,14 @@ static void* control (void* unused) {
                 for (int i = 0; i < ndevs; ++i) if (devs[i].client == c && devs[i].port == p) devs[i].present = 0;
                 for (int i = 0; i < nconns; ++i) if (conns[i].client == c && conns[i].port == p) conns[i].client = -1;
                 ev.type = SND_SEQ_EVENT_PORT_EXIT; ev.data.addr.client = c; ev.data.addr.port = p; push (ev);
+            } else if ((h = 1, sscanf (line, "cc %d %d %d %d %d", &c, &p, &a, &b, &h) >= 4)) {
+                for (int i = 0; i < nconns; ++i) if (conns[i].client == c && conns[i].port == p) {
+                    snd_seq_event_t n; memset (&n, 0, sizeof n);
+                    n.type = SND_SEQ_EVENT_CONTROLLER;
+                    n.source.client = c; n.source.port = p; n.dest.client = 128; n.dest.port = conns[i].localPort;
+                    n.data.control.channel = h - 1; n.data.control.param = a; n.data.control.value = b;
+                    push (n);
+                }
             } else if ((h = 1, sscanf (line, "note %d %d %d %d %d", &c, &p, &a, &b, &h) >= 4)) {
                 for (int i = 0; i < nconns; ++i) if (conns[i].client == c && conns[i].port == p) {
                     snd_seq_event_t n; memset (&n, 0, sizeof n);

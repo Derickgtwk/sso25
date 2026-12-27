@@ -188,9 +188,9 @@ inline constexpr HelpText kHelpTexts[] = {
     { "ui_load",   "LOAD",            "Opens a preset file (.fxp) from any folder." },
 
     // ---------------------------------------------------------------- strings
-    { kParamStringsModel, "Which strings: Freeman / Symphonic",
-      "Freeman: the Freeman String Symphonizer, one keyboard with Low and High, and its own ensemble and reverb. Symphonic: the strings of the "
-      "Lowrey H25-4 and D575, a Cello and a Viola and Violina for each manual, through the Ensemble." },
+    { kParamStringsModel, "Strings: Model",
+      "Freeman: one keyboard, with its own ensemble and reverb. TGS: the same tone over the whole keyboard. Symphonic: deep in the bass, lighter "
+      "in the treble. Cotillion: a sawtooth, the brightest." },
     { kParamStringCancel, "Cancel Organ",
       "Only the strings play: the organ's own tabs on the strings' manual go silent while Low or High is lit." },
     { kParamStringLow,      "Strings Low",      "The strings at the pitch of the keys (8')." },

@@ -10,6 +10,7 @@
 #include <thread>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -952,6 +953,85 @@ int main (int argc, char** argv)
         run (st, m1, s1, w1);
         same = true; for (size_t i = 0; same && i < m0.size(); ++i) same = m0[i] == m1[i];
         CHECK (same && rms (s1) > 1.0e-3 && finite (s1), "H25-4 Symphonic Strings: heard only through the Ensemble's speakers (the organ's own output bit-identical)");
+        // the TGS's filters on the same strings (owner, 2026-12-26)
+        {
+            Settings tg = st; tg.stringsSet = 1;
+            std::vector<float> m2, s2; int w2 = 0;
+            run (tg, m2, s2, w2);
+            bool organ = m0.size() == m2.size(); for (size_t i = 0; organ && i < m0.size(); ++i) organ = m0[i] == m2[i];
+            const double db = 20.0 * std::log10 (rms (s2) / rms (s1));
+            CHECK (organ && finite (s2) && std::fabs (db) < 4.0, "TGS strings: only through the Ensemble, about as loud as the H25-4's (%+.1f dB)", db);
+            // one filter per voice: the Viola keeps its level over the keyboard, where the H25-4's falls towards the treble
+            auto level = [&] (int set, int key)
+            {
+                lowrey::SymphonicStringsH25 v; v.prepare (48000.0); v.set (1u << lowrey::SymphonicStringsH25::Viola8Up, 0.0f, 1.0f, 0.5f, set);
+                lowrey::ToneGenerator gen; gen.prepare (48000.0);
+                bool up[61] {}, down[61] {}; up[key] = true;
+                double sum = 0.0;
+                for (int n = 0; n < 24000; ++n)
+                {
+                    if (n % 64 == 0) v.neededTones (up, down, [] (int) {});
+                    gen.tick (1.0);
+                    const double x = v.process (up, down, gen.sq);
+                    if (n >= 12000) sum += x * x;
+                }
+                return 10.0 * std::log10 (sum / 12000.0);
+            };
+            double lo = 1e9, hi = -1e9; for (int k = 0; k <= 60; k += 12) { const double l = level (1, k); lo = std::min (lo, l); hi = std::max (hi, l); }
+            const double fall = level (0, 0) - level (0, 60);
+            CHECK (hi - lo < 6.0 && fall > 10.0, "TGS strings: C2 to C7 within %.1f dB (the H25-4's fall %.1f dB)", hi - lo, fall);
+            // the Cotillion's (D575): a sawtooth of the key's own footages, so the Viola has the even harmonics the others' squares lack
+            Settings co = st; co.stringsSet = 2;
+            std::vector<float> m3, s3; int w3 = 0;
+            run (co, m3, s3, w3);
+            organ = m0.size() == m3.size(); for (size_t i = 0; organ && i < m0.size(); ++i) organ = m0[i] == m3[i];
+            const double cdb = 20.0 * std::log10 (rms (s3) / rms (s1));
+            CHECK (organ && finite (s3) && std::fabs (cdb) < 4.0, "Cotillion strings: only through the Ensemble, about as loud as the H25-4's (%+.1f dB)", cdb);
+            auto second = [&] (int set)
+            {
+                lowrey::SymphonicStringsH25 v; v.prepare (48000.0); v.set (1u << lowrey::SymphonicStringsH25::Viola8Up, 0.0f, 1.0f, 0.5f, set);
+                lowrey::ToneGenerator gen; gen.prepare (48000.0);
+                bool up[61] {}, down[61] {}; up[24] = true;
+                const double f = 65.406 * 4.0;
+                std::complex<double> h[2] {};
+                for (int n = 0; n < 60000; ++n)
+                {
+                    if (n % 64 == 0) v.neededTones (up, down, [] (int) {});
+                    gen.tick (1.0);
+                    const double x = v.process (up, down, gen.sq), w = n < 12000 ? 0.0 : 0.5 - 0.5 * std::cos (2.0 * 3.141592653589793 * (n - 12000) / 48000.0);
+                    for (int i = 0; i < 2; ++i) h[i] += x * w * std::polar (1.0, -2.0 * 3.141592653589793 * f * (i + 1) * n / 48000.0);
+                }
+                return 20.0 * std::log10 (std::abs (h[1]) / std::abs (h[0]));
+            };
+            const double h2 = second (2), h2sq = second (0);
+            CHECK (h2 > h2sq + 6.0, "Cotillion strings: a sawtooth, its second harmonic %.1f dB from the first (the H25-4's %.1f dB)", h2, h2sq);
+            // changing the strings while a chord sounds: no jump larger than the three make by themselves in the same two seconds; both manuals apart add up to both together
+            lowrey::SymphonicStringsH25 a, b, still[3]; for (auto* v : { &a, &b, &still[0], &still[1], &still[2] }) v->prepare (48000.0);
+            float lastStill[3] {};
+            lowrey::ToneGenerator gen; gen.prepare (48000.0);
+            bool up[61] {}, down[61] {}; up[24] = up[28] = up[31] = down[12] = down[19] = true;
+            double steady = 0.0, change = 0.0, sumErr = 0.0; float last = 0.0f;
+            for (int n = 0; n < 96000; ++n)
+            {
+                if (n % 64 == 0)
+                {
+                    for (int i = 0; i < 3; ++i) { still[i].set (31u, 0.3f, 1.0f, 0.5f, i); still[i].neededTones (up, down, [] (int) {}); }
+                    for (auto* v : { &a, &b }) { v->set (31u, 0.3f, 1.0f, 0.5f, (n / 12032) % 3); v->neededTones (up, down, [] (int) {}); }
+                }
+                gen.tick (1.0);
+                float low = 0.0f;
+                const float x = a.process (up, down, gen.sq), y = b.process (up, down, gen.sq, &low);
+                sumErr = std::max (sumErr, (double) std::fabs (x - (y + low)));
+                change = std::max (change, (double) std::fabs (x - last)); last = x;
+                for (int i = 0; i < 3; ++i)
+                {
+                    const float s = still[i].process (up, down, gen.sq);
+                    steady = std::max (steady, (double) std::fabs (s - lastStill[i])); lastStill[i] = s;
+                }
+            }
+            CHECK (change < steady * 1.05, "Symphonic, TGS and Cotillion strings: switching between them under a chord makes no click (step %.4f, playing %.4f)", change, steady);
+            CHECK (sumErr < 1.0e-5, "Symphonic Strings: the two manuals apart add up to both together (%.1e)", sumErr);
+        }
     }
 
     // ------------------------------------------------ the chorus in stereo (2026-12-20): Main left, Leslie right
@@ -1445,7 +1525,7 @@ int main (int argc, char** argv)
     // owner, 2026-12-21: the stationary speakers in phase with the stopped Leslie (no comb). Impulse into
     // each amplifier alone, the rotor at rest facing the grille: the peak of the two responses'
     // cross-correlation within 3 samples of zero (it was 55 samples, 1.15 ms, before the alignment)
-    for (int voicing : { leslie::Speakers::JensenIdeal, leslie::Speakers::Festival })
+    for (int voicing : { leslie::Speakers::JensenIdeal, leslie::Speakers::Festival, leslie::Speakers::RotosonicWarm })
         for (double rate : { 44100.0, 48000.0, 96000.0 })
         {
             auto ir = [&] (bool main)
@@ -2381,8 +2461,11 @@ int main (int argc, char** argv)
                 CHECK (d != nullptr && std::abs (noiseDb (v) - ref) < 0.5, "%s: organ-like noise level %+.2f dB against Jensen legacy", d->name, noiseDb (v) - ref);
                 double worst = 0;
                 for (double hz : { 300.0, 700.0, 1500.0, 3000.0, 6000.0 }) worst = std::max (worst, std::abs (toneDb (v, hz) - toneDb (SP::Festival, hz)));
-                                const double allowed = 12.0;   // the measured Jensens differ from the legacy model by up to ~8 dB
-                CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (same drum, other cone)", d->name, worst);
+                // the measured Jensens differ from the legacy model by up to ~8 dB; the Rotosonic is not another cone
+                // but another drum, whose slot stopped where it faces a microphone is brighter than the Festival's baffle
+                const bool drum = v == SP::RotosonicWarm;
+                const double allowed = drum ? 18.0 : 12.0;
+                CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (%s)", d->name, worst, drum ? "another drum" : "same drum, other cone");
                 for (int w = 0; w < v; ++w)
                     if (w >= SP::JensenIdeal) CHECK (std::string (SP::driver (w)->name) != d->name, "%s: its own name", d->name);
             }
@@ -2428,6 +2511,52 @@ int main (int argc, char** argv)
                     const double d96 = gainAt (96000.0, hz) - gainAt (48000.0, hz), d44 = gainAt (44100.0, hz) - gainAt (48000.0, hz);
                     CHECK (std::abs (d96) < 0.5 && std::abs (d44) < 0.5, "Jensen ideal IR at %.0f Hz: 96 kHz %+.2f dB, 44.1 kHz %+.2f dB against 48 kHz", hz, d96, d44);
                 }
+            }
+            // the Rotosonic's drum: turned away it hides the treble far more than the mids, at every rate
+            {
+                const double pi = 3.14159265358979;
+                auto facing = [&] (double rate, double angle, double hz)
+                {
+                    leslie::Rotosonic d; d.prepare (rate, 0.75, 0.001, { { 0.0, 0.0, 1.0f, 1.0e9 } }, 0.0);
+                    double a = 0; float o[2];
+                    for (int i = 0; i < (int) (0.2 * rate); ++i)
+                    {
+                        d.push ((float) std::sin (2.0 * pi * hz * i / rate)); d.process (angle, 0.0, o);
+                        if (i >= (int) (0.1 * rate)) a += (double) o[0] * o[0];
+                    }
+                    return 10 * std::log10 (a / (0.1 * rate) * 2.0);
+                };
+                const double mid = facing (SR, 0.0, 400.0) - facing (SR, pi, 400.0), high = facing (SR, 0.0, 3200.0) - facing (SR, pi, 3200.0);
+                CHECK (mid > 8.0 && mid < 16.0 && high > mid + 10.0, "Rotosonic: facing away 400 Hz loses %.1f dB, 3.2 kHz %.1f dB", mid, high);
+                const double sides = facing (SR, 1.0, 1600.0) - facing (SR, -1.0, 1600.0);
+                CHECK (std::abs (sides) < 0.01, "Rotosonic: both sides of the drum alike (%+.4f dB)", sides);
+                for (double rate : { 44100.0, 96000.0, 192000.0 })
+                    for (double at : { 0.0, 1.5, pi })
+                    {
+                        const double off = facing (rate, at, 1600.0) - facing (SR, at, 1600.0);
+                        CHECK (std::abs (off) < 0.3, "Rotosonic at %.0f Hz, slot at %.1f rad: %+.2f dB against 48 kHz", rate, at, off);
+                    }
+                // turning 6 times a second, the slot's speed (0.178 m of radius) moves the pitch by +-34 cents
+                leslie::Rotosonic d; d.prepare (SR, 0.75, 0.001, { { 0.0, 0.0, 1.0f, 1.0e9 } }, 0.0);
+                const double w = 2.0 * pi * 6.0 / SR, f = 2.0 * pi * 800.0 / SR, c0 = 0.004;
+                double lastPh = 0, top = 0, low = 0;
+                std::complex<double> z1, z2, z3;
+                float o[2];
+                for (int i = 0; i < (int) SR; ++i)
+                {
+                    const double turned = std::fmod (w * i, 2.0 * pi);
+                    d.push ((float) std::sin (f * i)); d.process (turned, w, o);
+                    z1 += c0 * ((double) o[0] * std::polar (1.0, -f * i) - z1); z2 += c0 * (z1 - z2); z3 += c0 * (z2 - z3);
+                    const double ph = std::arg (z3);
+                    const double df = std::remainder (ph - lastPh, 2.0 * pi);
+                    lastPh = ph;
+                    if (i > (int) (0.3 * SR) && (turned < 1.8 || turned > 4.5))
+                    {
+                        const double cents = 1200 * std::log2 (1.0 + df / f);
+                        top = std::max (top, cents); low = std::min (low, cents);
+                    }
+                }
+                CHECK (top > 22.0 && top < 45.0 && low < -22.0 && low > -45.0, "Rotosonic: Doppler %+.0f / %+.0f cents while the slot is in sight", top, low);
             }
             auto t1 = sine (1000.0, 0.5, 0.3f);
             for (int v = SP::JensenIdeal; v < SP::kNumVoicings; ++v)

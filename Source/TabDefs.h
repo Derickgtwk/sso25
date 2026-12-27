@@ -302,8 +302,11 @@ inline constexpr const char* kParamD575SoloTremSpeed = "d575_solo_trem_speed";
 inline constexpr const char* kParamD575SoloVolume = "d575_solo_volume";
 inline constexpr const char* kParamD575DoubleBass = "d575_double_bass";
 // the String Symphonizer's own model (owner, 2026-12-22), apart from the brass/orchestral one: 0 the Freeman,
-// 1 the Symphonic Strings (H25-4 and D575, the same circuit). A preset or project without it follows symph_model.
+// 1 the Symphonic Strings. A preset or project without it follows symph_model.
 inline constexpr const char* kParamStringsModel = "strings_model";
+// whose Symphonic Strings (owner, 2026-12-26): 0 the H25-4's, 1 the TGS's (Symphonic Holiday). A parameter of its own, not a
+// third value of the model: saved projects and automation of strings_model keep their meaning.
+inline constexpr const char* kParamStringsSet = "strings_set";
 // The Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place, SynthSymphonizer.h):
 // a strip of faders, no preset buttons. Faders 0..1; wave 0 Square 1 Saw 2 Pulse; filter 0 Low 1 Band 2 High;
 // mode 0 Poly 1 Solo; manual 0 Lower 1 Upper 2 Pedals; cancel: the organ on its manual silenced while it sounds.
