@@ -385,3 +385,11 @@ sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_WindowingUtilities_sdl
 sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_Windowing_sdl.cpp" "SSO25_SCREEN_PIXELS"
     "                const auto repaintRegion = makeRepaintRegion (repaintAreas, localBounds, repaintMode);\n"
     "                const auto repaintRegion = makeRepaintRegion (repaintAreas, localBounds, repaintMode, dpiScale); // SSO25_SCREEN_PIXELS\n")
+
+# Windows: a plugin does not say how the DAW's windows are scaled. SDL, when the plugin's window was made, told Windows
+# that the whole program scales its own windows (per monitor). In a DAW that leaves this to Windows, the windows it made
+# after that were drawn for another scale than the ones it already had. Only the Standalone, a program of its own, says it
+# now (ClapZoo gui-scaling-of-the-daw).
+sso25_patch ("${sso25_gui}/native/yup_Initialisation_sdl.cpp" "SSO25_SCALING_OF_THE_DAW"
+    "    // Initialise SDL\n    SDL_SetMainReady();\n"
+    "#if YUP_WINDOWS\n    if (! YUPApplicationBase::isStandaloneApp())\n        SDL_SetHint (\"SDL_WINDOWS_DPI_AWARENESS\", \"unchanged\"); // SSO25_SCALING_OF_THE_DAW: a word SDL does not know, so it says nothing to Windows\n#endif\n\n    // Initialise SDL\n    SDL_SetMainReady();\n")

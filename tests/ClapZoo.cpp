@@ -683,6 +683,38 @@ static bool hostGuiOpeningScale()
     return ok;
 }
 
+#ifdef _WIN32
+// A DAW that leaves the scaling of its windows to Windows, as this program does: the plugin must not change that. Until
+// 0.8.5 it did when its window was made, and the windows the DAW made after that were drawn for another scale.
+static bool hostGuiScalingOfTheDaw()
+{
+    const char* H = "gui-scaling-of-the-daw";
+    using GetAwareness = HRESULT (WINAPI*) (HANDLE, int*);
+    auto* awarenessOf = (GetAwareness) (void*) GetProcAddress (LoadLibraryA ("shcore.dll"), "GetProcessDpiAwareness");
+    auto awareness = [&] { int a = -1; if (awarenessOf) awarenessOf (nullptr, &a); return a; };   // 0: Windows scales the windows
+    const int before = awareness();
+    HostWin x = makeHostWin (960, 540);
+    Inst in; if (! in.open()) return false;
+    if (! in.gui) { fail (H, "no gui"); in.close(); return false; }
+    const int loaded = awareness();
+
+    in.gui->create (in.p, api, false);
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    clap_window cw = clapWin (x);
+    in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pumpUi ({ &in }, 300);
+    const Sz plug = childSize (x);
+    const int shown = awareness();
+    printf ("  scaling (0 is Windows'): %d before the plugin, %d with it loaded, %d with its window; the panel %dx%d of %ux%u\n", before, loaded, shown, plug.w, plug.h, w, h);
+    in.gui->hide (in.p); in.gui->destroy (in.p); destroyHostWin (x); pumpUi ({ &in }, 30); in.close();
+
+    bool ok = true;
+    if (before != 0) { fail (H, "this program does not leave its scaling to Windows: nothing was tested"); ok = false; }
+    if (loaded != before || shown != before) { fail (H, "the plugin changed how the DAW's windows are scaled"); ok = false; }
+    if (! closeTo (plug.w, (int) w) || ! closeTo (plug.h, (int) h)) { fail (H, "the panel does not have its size"); ok = false; }
+    return ok;
+}
+#endif
+
 #ifndef _WIN32
 // The plugin in a window laid out as a DAW lays it out (Linux report on 0.8.2: the panel drawn far
 // from the window's top left corner, the rest grey): a top-level window placed by the window manager
@@ -1619,6 +1651,9 @@ static std::vector<HostDef> gHosts = {
     { "gui-resize", "window resized by the host's frame, the plugin's Size choice and its resize corner", hostGuiResize },
     { "gui-resize-sync", "gui-resize with a host that resizes and calls set_size inside request_resize (Bitwig-like)", [] { gSyncResize = true; return hostGuiResize(); } },
     { "gui-opening-scale", "opened four times by a host that follows every request at once (Bitwig, Windows at 150 %): the same size each time", hostGuiOpeningScale },
+#ifdef _WIN32
+    { "gui-scaling-of-the-daw", "a DAW that leaves the scaling of its windows to Windows: the plugin does not change it", hostGuiScalingOfTheDaw },
+#endif
 #ifdef __linux__   // the Mac and Windows run the plugin's message thread on the DAW's own loop
     { "first-instance-deleted", "two instances, the first deleted: the second must keep its host timer (Linux)", hostFirstInstanceDeleted },
 #endif
