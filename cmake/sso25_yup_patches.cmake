@@ -95,6 +95,7 @@ include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_sound.cmake)  # Standalone: 
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_midi.cmake)  # Standalone: MIDI button on the top bar, every controller at first, choice kept
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_linux_graphics.cmake)  # old/missing OpenGL, broken drivers, no display: say so, don't crash
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_mac_render_diag.cmake)  # Mac: panel drawing diagnostics (off unless asked for)
+include (${CMAKE_CURRENT_LIST_DIR}/sso25_mac_show_again.cmake)  # Mac: the last picture handed over again, macOS drops some
 if (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     include (${CMAKE_CURRENT_LIST_DIR}/sso25_old_macs.cmake)  # Intel Macs with macOS 10.14 and 10.15
 endif()
