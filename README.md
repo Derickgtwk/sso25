@@ -135,6 +135,9 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Libra
 ```
 
 **On Windows**, SmartScreen may warn you the first time. Just confirm.
+If your DAW does not find SSO-25, or Windows 11 says *Bad Image*, see whether **Smart App Control** is on (Windows
+Security > App & browser control): it blocks plugins that are not signed, as SSO-25 is not, in every DAW, and
+[makes no exception for a single one](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003).
 
 ## How to use it
 
@@ -147,6 +150,9 @@ SSO-25 has three divisions, each answering its own MIDI channel:
 | 1 | Upper keyboard (**Swell**) | C2 to C7 (notes 36–96) |
 | 2 | Lower keyboard (**Great**) | C2 to C7 (notes 36–96) |
 | 3 | **Pedals** | from C2 (note 36) up |
+
+The organ opens with flutes on both keyboards and nothing on the pedals: they are silent until you press one of their two
+tabs, **PEDAL BOURDON 16'** or **PEDAL STRING BASS 8'**.
 
 Notes on other channels are ignored. If your organ or keyboard sends other channels, choose the one that plays
 each division in the **SPLIT** menu > **MIDI channels** (or in the right-click menu > **Keyboard layout**). Divisions given the same
@@ -248,8 +254,9 @@ the extra outputs on in your DAW (they start off, so a DAW opens SSO-25 as a pla
 while they are off, LINE mixes everything on Main.
 **Symphonizer (Line)** takes the synthesizer, the strings and the Choir away from the keyboards that play
 them, so that they can have effects and a level of their own; while it is off, they go out with their
-keyboard. (A CLAP host has no such switch: if it opens the fourth output, they are there.) AU in Logic and GarageBand has only the main
-output. In the Standalone app the **Settings** button (top right) chooses the audio driver and
+keyboard. (A CLAP host has no such switch: if it opens the fourth output, they are there. Nor has an Audio Unit host: in
+Logic you choose the **multi-output** version of SSO-25 for the four, and the stereo one mixes everything on Main.)
+In the Standalone app the **Settings** button (top right) chooses the audio driver and
 device, and its **Organ outputs** card sends Main / Swell, Great, Pedal and Symphonizer each to a pair of outputs
 of your audio interface, to one output in mono, or nowhere, and turns that output on in the device (outputs sent to the same place are
 mixed; by default they all go to outputs 1 + 2, the Symphonizer with the keyboard that plays it). **Keyboard** shows an on-screen keyboard.
@@ -265,6 +272,36 @@ two manuals. *All of it on the Swell*, *the Great* or *the Pedal* ignores its ch
 manual each without changing their settings, and a keyboard that layers or splits its own sounds over several
 channels plays one manual, whole. Choosing one of them turns **SPLIT** off. If you use a program that joins controllers into a virtual port, play only from
 that port, or each key arrives twice.
+
+### In your DAW
+
+SSO-25 is one instrument with three keyboards, so the DAW must send it **MIDI channels 1, 2 and 3**, and on **LINE** it can
+give each division its own mixer channel. Every DAW has its own way of doing both:
+
+| DAW | Upper, lower and pedals (channels 1, 2, 3) | The separate outputs of LINE |
+|---|---|---|
+| **Ableton Live** | One MIDI track more for each other division: in **MIDI To** choose SSO-25's track, and the channel in the box below it | An audio track: in **Audio From** choose SSO-25's track, and the output in the box below it |
+| **Bitwig Studio** | Each note has a **Channel** in the Inspector: one clip can play the whole organ | The double arrow on the plugin's panel adds the **multi-out chains**, which then stand in the Mixer |
+| **Cubase, Nuendo** | One MIDI track for each division, sent to SSO-25's instrument track with its channel (or one track set to **Any**) | **Activate Outputs**, in the instrument track or the VST Instruments rack |
+| **FL Studio** | The **color** of a note in the Piano roll is its channel: colors 1, 2 and 3 | The wrapper's settings (the gear), **Processing**, **Auto map outputs** |
+| **Logic Pro** | With the track's MIDI channel on **All** each note keeps its own channel | Choose SSO-25's **multi-output** version in the Instrument slot, then press **+** on its channel strip in the Mixer, [once for each output](https://support.apple.com/guide/logicpro/use-multi-output-instruments-lgcp8e887f45/mac) |
+| **REAPER** | Each note, item or send has its channel, and SSO-25 gets them all | A track that receives from SSO-25's track, with the pair of channels (3/4, 5/6 or 7/8) as its audio |
+| **Studio One** | One more instrument track for each division, on the same instrument, with its **CH** | In the Mixer, open the arrow beside the instrument (**Expand**) and tick the outputs |
+| **Reason, MuseScore Studio** | They play every plugin on channel 1. Press **SPLIT**, or use one SSO-25 for each division, and give that division channel 1 in **SPLIT** > **MIDI channels** | |
+
+To play two keyboards and pedals **live**, on their own MIDI channels, the track has to take MIDI from **all** channels. Two
+of the DAWs tried make every channel channel 1 unless you say otherwise:
+
+- **FL Studio**: right-click SSO-25's button in the Channel rack and switch on
+  [**MIDI channel through**](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/channelrack.htm).
+- **Ableton Live**: give each division its own MIDI track, with the controller and its channel in **MIDI From**, **In** under
+  Monitor, and SSO-25's track and the channel in **MIDI To**.
+
+SSO-25 was opened, played, resized, copied, saved and closed in the real programs, on the systems named: Ableton Live 12.4
+(Windows, macOS), Bitwig Studio 6.1 (Windows, macOS, Linux), FL Studio 2026 (Windows, macOS), REAPER 7.86 (Windows, macOS,
+Linux), Ardour 9.11 and Carla 2.5 (Linux), MuseScore Studio 4.7 (Windows, Linux) and Renoise 3.5 (Windows). Logic Pro, Cubase and Studio One were not:
+if something goes wrong there, please [open an issue](https://github.com/Derickgtwk/sso25/issues). Pro Tools takes only
+AAX plugins, which SSO-25 is not.
 
 ### A complete MIDI setup
 

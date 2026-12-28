@@ -12,10 +12,12 @@
 // rules on purpose: a failure there is the host's fault, but tells how forgiving the plugin is.
 // Build it with -fsanitize=thread (or address) to see the races and memory errors behind a pass.
 #define SSO25_HOST_NO_MAIN
+#define SSO25_TEST_MOUSE
 #include "Vst3Host.cpp"
 #include "zoo_common.h"
 #include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstunits.h"
 #include <atomic>
 #include <functional>
 #include <random>
@@ -23,6 +25,7 @@
 #include <memory>
 
 namespace Steinberg { DEF_CLASS_IID (IPlugViewContentScaleSupport) }
+namespace Steinberg { namespace Vst { DEF_CLASS_IID (IProcessContextRequirements) DEF_CLASS_IID (IUnitInfo) DEF_CLASS_IID (IComponentHandler2) } }
 
 static const char* gPath = nullptr;
 
@@ -600,6 +603,20 @@ struct ResizeFrame : Frame
     { ++resizes; resizeHostWin (host, (uint32_t) std::max (1, r->getWidth()), (uint32_t) std::max (1, r->getHeight())); return v->onSize (r); }
 };
 
+// Ardour (GTK) on SIZE: it tells the view the new size, but its window does not get smaller than what the view was last
+// measured to need, so a moment later the view gets the old size back; only then is it measured anew.
+struct ArdourFrame : ResizeFrame
+{
+    int least = 0, wanted = 0, refused = 0; IPlugView* giveBack = nullptr; ViewRect old {};
+    tresult PLUGIN_API resizeView (IPlugView* v, ViewRect* r) override
+    {
+        wanted = r->getWidth();
+        if (wanted >= least) { giveBack = nullptr; return ResizeFrame::resizeView (v, r); }
+        ++resizes; ++refused; const Sz s = hostSize (host); old = { 0, 0, (int32) s.w, (int32) s.h }; giveBack = v; return v->onSize (r);
+    }
+    void later() { if (giveBack) { IPlugView* v = giveBack; giveBack = nullptr; least = wanted; v->onSize (&old); } }
+};
+
 static bool hostEditorResize()
 {
     const char* H = "editor-resize";
@@ -616,20 +633,29 @@ static bool hostEditorResize()
         return cw;
     };
     bool opensAt125 = false;   // as it does on a big screen: then the menu picks 150%
-    for (int pass = 0; pass < 2; ++pass)
+    for (int pass = 0; pass < 3; ++pass)
     {
         if (pass == 1) setenv ("SSO25_TEST_SCALE", opensAt125 ? "1.5" : "1.25", 1);   // the Size menu picks another size a moment after opening
+        if (pass == 2) setenv ("SSO25_TEST_SCALE", "0.6", 1);                         // a smaller one (it opens at 75% or more), in a host that refuses it once
         Plug p; if (! p.open (gPath)) return false;
         prepare (p);
         IPlugView* v = p.ctrl->createView (ViewType::kEditor);
         if (! v) { fail (H, "no editor"); p.close(); return false; }
         ViewRect r {}; v->getSize (&r);
         Win w (r.getWidth(), r.getHeight());
-        ResizeFrame frame; frame.host = w.w; v->setFrame (&frame);
+        ArdourFrame frame; frame.host = w.w; frame.least = pass == 2 ? r.getWidth() : 0; v->setFrame (&frame);
         v->attached ((void*) w.w, kHostView);
-        if (pass == 0)
+        if (pass == 2)
         {
-            opensAt125 = std::abs (r.getWidth() - 1600) < 10;   // the panel is 1280 wide at 100%
+            for (int k = 0; k < 300; ++k) { pumpUi (10); frame.later(); }
+            printf ("  Size menu, refused %d of %d times\n", frame.refused, frame.resizes);
+            check ("Size menu 60%, refused once", v, w.w, r.getWidth(), true);
+            if (frame.refused < 1) { fail (H, "the host never refused a size"); ok = false; }
+            unsetenv ("SSO25_TEST_SCALE");
+        }
+        else if (pass == 0)
+        {
+            opensAt125 = std::abs (r.getWidth() - 1554) < 10;   // the panel is 1243 wide at 100%
             pumpUi (300);
             int cw = check ("opened", v, w.w, 0, false);
             for (int k = 0; k < 2; ++k)
@@ -658,6 +684,57 @@ static bool hostEditorResize()
     }
     return ok;
 }
+
+#ifdef __linux__
+// A screen at 125% to 350%, as Studio One, Cubase and WaveLab run on Windows: the DAW gives the scale, asks for the size
+// again and again before and after it opens the window, and hands the same size back. At odd scales every whole number is
+// rounded, and a window that rounds twice grows, shrinks or loses its shape (Studio One 8 at 150%, 225%, 300% and 350%
+// with the SDK's own examples). SDL takes the scale of a Linux screen from the environment.
+static bool hostEditorScales()
+{
+    const char* H = "editor-scales";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    double shape = 0;
+    bool ok = true;
+    for (double scale : { 1.0, 1.25, 1.5, 1.75, 2.25, 3.0, 3.5 })
+    {
+        setenv ("SDL_VIDEO_X11_SCALING_FACTOR", std::to_string (scale).c_str(), 1);
+        Plug p; if (! p.open (gPath)) return false;
+        prepare (p);
+        IPlugView* v = p.ctrl->createView (ViewType::kEditor);
+        if (! v) { fail (H, "no editor"); p.close(); return false; }
+        IPlugViewContentScaleSupport* sc = nullptr; v->queryInterface (IPlugViewContentScaleSupport::iid, (void**) &sc);
+        if (! sc || sc->setContentScaleFactor ((float) scale) != kResultTrue) { fail (H, "the scale is refused (WaveLab 13 then does not scale the window)"); ok = false; }
+        ViewRect first {}, r {}; v->getSize (&first);
+        for (int i = 0; i < 5; ++i) { v->getSize (&r); if (r.getWidth() != first.getWidth() || r.getHeight() != first.getHeight()) { fail (H, "getSize gives another size when asked again"); ok = false; break; } }
+        Win w (first.getWidth(), first.getHeight());
+        ResizeFrame frame; frame.host = w.w; v->setFrame (&frame);
+        v->attached ((void*) w.w, kHostView);
+        if (sc) { sc->setContentScaleFactor ((float) scale); sc->release(); }
+        pumpUi (400);
+        ViewRect open {}; v->getSize (&open);
+        for (int i = 0; i < 10; ++i)   // the DAW gives back what it was told
+        {
+            v->getSize (&r); v->checkSizeConstraint (&r); resizeHostWin (w.w, (uint32_t) r.getWidth(), (uint32_t) r.getHeight()); v->onSize (&r); pumpUi (30);
+        }
+        pumpUi (400);
+        v->getSize (&r);
+        const Sz c = childSize (w.w);
+        const double now = (double) c.w / c.h;
+        if (shape == 0) shape = now;
+        printf ("  at %.0f%%: %dx%d before it opens, %dx%d open, %dx%d at the end, the plugin window %dx%d (%.3f wide to 1 high)\n",
+                scale * 100, first.getWidth(), first.getHeight(), open.getWidth(), open.getHeight(), r.getWidth(), r.getHeight(), c.w, c.h, now); fflush (stdout);
+        if (std::abs (open.getWidth() - first.getWidth()) > 2 || std::abs (open.getHeight() - first.getHeight()) > 2) { fail (H, "the window opens in another size than it told before"); ok = false; }
+        if (std::abs (r.getWidth() - open.getWidth()) > 2 || std::abs (r.getHeight() - open.getHeight()) > 2) { fail (H, "the window changes size though the DAW gives back the size it was told"); ok = false; }
+        if (std::abs (c.w - r.getWidth()) > 2 || std::abs (c.h - r.getHeight()) > 2) { fail (H, "the plugin window and getSize disagree"); ok = false; }
+        if (std::abs (now - shape) > 0.02) { fail (H, "the panel lost its shape"); ok = false; }
+        v->removed(); v->setFrame (nullptr); v->release(); pumpUi (20);
+        p.close();
+    }
+    unsetenv ("SDL_VIDEO_X11_SCALING_FACTOR");
+    return ok;
+}
+#endif
 
 // The host's window goes away before the plugin is told (removed() after the parent X window was
 // destroyed): a DAW closing a floating plugin window from the window manager. The VST3 rules want
@@ -760,6 +837,78 @@ static bool hostEditorCareless()
 #endif
 
 #ifndef _WIN32
+// A player changes something that is no parameter: a control learned from a tab's menu. The song has something to save
+// then, and a DAW knows it only from IComponentHandler2: without that call it closes the song and asks nothing, and the
+// control is gone. A song that was only opened, looked at and played has nothing to save.
+struct SaveNotice : IComponentHandler2
+{
+    std::atomic<int> dirty { 0 };
+    tresult PLUGIN_API setDirty (TBool state) override { if (state) ++dirty; return kResultOk; }
+    tresult PLUGIN_API requestOpenEditor (FIDString) override { return kNotImplemented; }
+    tresult PLUGIN_API startGroupEdit() override { return kResultOk; }
+    tresult PLUGIN_API finishGroupEdit() override { return kResultOk; }
+    tresult PLUGIN_API queryInterface (const TUID, void** obj) override { *obj = nullptr; return kNoInterface; }
+    NOREF
+};
+struct SavingHandler : Handler
+{
+    SaveNotice notice;
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (FUnknownPrivate::iidEqual (iid, IComponentHandler2::iid)) { *obj = (IComponentHandler2*) &notice; return kResultOk; }
+        return Handler::queryInterface (iid, obj);
+    }
+};
+
+static bool hostEditorLearn()
+{
+    const char* H = "editor-learn";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    SavingHandler daw;
+    Plug p; if (! p.open (gPath)) return false;
+    p.ctrl->setComponentHandler (&daw);
+    ParamID cc20 = 0; IMidiMapping* mm = nullptr; p.ctrl->queryInterface (IMidiMapping::iid, (void**) &mm);
+    if (! mm || mm->getMidiControllerAssignment (0, 0, 20, cc20) != kResultOk) { fail (H, "no parameter for CC 20"); if (mm) mm->release(); p.close(); return false; }
+    mm->release();
+    prepare (p);
+    bool ok = true;
+    Bus b;
+    auto maps = [&] { Stream s; p.comp->getState (&s); return std::string (s.d.begin(), s.d.end()).find ("<Map ") != std::string::npos; };
+    { Stream s; p.comp->getState (&s); s.pos = 0; p.comp->setState (&s); s.pos = 0; p.ctrl->setComponentState (&s); }   // the song is opened
+    for (int visit = 0; visit < 2 && ok; ++visit)
+    {
+        IPlugView* v = p.ctrl->createView (ViewType::kEditor);
+        if (! v) { fail (H, "no editor"); ok = false; break; }
+        ViewRect r {}; v->getSize (&r); const int w = r.getWidth(), h = r.getHeight();
+        Win win (w, h + 60); ResizeFrame frame; frame.host = win.w; v->setFrame (&frame);
+        v->attached ((void*) win.w, kHostView); pumpUi (800);
+        for (bool down : { true, false }) { Events e; e.note (down, 0, 60); e.note (down, 0, 64); run (p, b, 256, &e); pumpUi (60); }
+        if (visit == 0) { if (daw.notice.dirty != 0) { fail (H, "the DAW was told to save a song nobody changed"); ok = false; } }
+        else
+        {
+            const auto [rx, ry] = screenPos (win.w);
+            const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
+            auto click = [&] (int cx, int cy, int button) { mouseTo (cx, cy, false); pumpUi (150); mouseButton (cx, cy, true, button); pumpUi (80); mouseButton (cx, cy, false, button); pumpUi (400); };
+            for (double down : { 0.16, 0.15, 0.17, 0.14, 0.18, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
+            {
+                if (maps()) break;
+                click (x, y, 3);
+                click (x + 40, y + (int) std::lround (h * down), 1);
+                Changes c; c.q.emplace_back (cc20, 0.8); run (p, b, 256, nullptr, &c); pumpUi (100);
+                if (! maps()) click (rx + w / 2, ry + h + 30, 1);   // closes what is open
+            }
+            pumpUi (200);
+            printf ("  a control learned: %s; the DAW was told %d time(s) that there is something to save\n", maps() ? "yes" : "no", daw.notice.dirty.load()); fflush (stdout);
+            if (! maps()) { fail (H, "no control could be learned (has the tab's menu changed?)"); ok = false; }
+            else if (daw.notice.dirty == 0) { fail (H, "a control was learned, and the DAW does not know that there is something to save"); ok = false; }
+        }
+        v->removed(); v->setFrame (nullptr); v->release(); pumpUi (30);
+    }
+    p.close();
+    return ok;
+}
+
 // The order a DAW takes a plugin apart in. VST3 only asks that the view goes before its controller
 // is terminated, that the two halves are disconnected before either is terminated, and that each
 // is terminated before it is released; the order between the component and the controller is
@@ -911,6 +1060,294 @@ static bool hostFlLike()
     return ! bad;
 }
 
+// ---- DAWs that keep to the letter of the VST3 rules (Cubase, Nuendo, WaveLab, Studio One: not to be had without an
+// account, so what the VST3 SDK and its documentation allow them to do is done here)
+
+static std::string narrow (const String128 s) { std::string o; for (int i = 0; i < 128 && s[i]; ++i) o += s[i] < 128 ? (char) s[i] : '?'; return o; }
+
+static ParamID paramCalled (const char* name)
+{
+    for (auto& p : gParams) if (p.second == name) return p.first;
+    fail ("(setup)", std::string ("no parameter called ") + name);
+    return 0;
+}
+
+// The time from one strike to the next in seconds: where the loudness, frame by frame, is most like itself.
+static double strikeInterval (const std::vector<float>& x, double sr)
+{
+    const int frame = (int) (sr * 0.0025);
+    std::vector<double> e;
+    for (size_t i = 0; i + (size_t) frame <= x.size(); i += (size_t) frame)
+    {
+        double a = 0; for (int k = 0; k < frame; ++k) a += (double) x[i + (size_t) k] * x[i + (size_t) k];
+        e.push_back (std::sqrt (a / frame));
+    }
+    double mean = 0; for (double v : e) mean += v / (double) e.size();
+    for (auto& v : e) v -= mean;
+    auto like = [&] (int lag) { double a = 0; for (size_t i = 0; i + (size_t) lag < e.size(); ++i) a += e[i] * e[i + (size_t) lag]; return a / (double) (e.size() - (size_t) lag); };
+    int from = 40, best; double top = 0;
+    for (int lag = 40; lag < 200; ++lag) top = std::max (top, like (lag));                        // 100 ms .. 500 ms
+    while (from < 200 && like (from) < 0.8 * top) ++from;                                         // the first such time, not two of them
+    best = from;
+    for (int lag = from; lag < from * 5 / 4; ++lag) if (like (lag) > like (best)) best = lag;
+    return best * frame / sr;
+}
+
+// Since VST 3.7 a plugin says which song information it wants (IProcessContextRequirements), and a DAW may leave out
+// the rest: the tempo and the position must be on that list, or the repeats in time with the song are not.
+static bool hostSongInfoAsAsked()
+{
+    const char* H = "song-info-as-asked";
+    Plug p; if (! p.open (gPath)) return false;
+    IProcessContextRequirements* req = nullptr;
+    p.comp->queryInterface (IProcessContextRequirements::iid, (void**) &req);
+    const uint32 asked = req ? req->getProcessContextRequirements() : 0;
+    printf ("  asked for: 0x%x%s\n", asked, req ? "" : " (no IProcessContextRequirements)");
+    if (req) req->release();
+    prepare (p);
+    using R = IProcessContextRequirements;
+    double song = 0, seconds = 0;
+    for (double bpm : { 75.0, 100.0 })
+    {
+        Bus b; std::vector<float> x;
+        for (int i = 0; i < 1000; ++i, seconds += 256 / 48000.0, song += 256 / 48000.0 * bpm / 60.0)
+        {
+            ProcessContext c {}; c.sampleRate = 48000.0;
+            c.projectTimeSamples = (int64) (seconds * 48000.0);      // (always there, whatever is asked for)
+            if (asked & R::kNeedTransportState)       c.state |= ProcessContext::kPlaying;
+            if (asked & R::kNeedTempo)                { c.state |= ProcessContext::kTempoValid; c.tempo = bpm; }
+            if (asked & R::kNeedProjectTimeMusic)     { c.state |= ProcessContext::kProjectTimeMusicValid; c.projectTimeMusic = song; }
+            if (asked & R::kNeedBarPositionMusic)     { c.state |= ProcessContext::kBarPositionValid; c.barPositionMusic = std::floor (song / 4.0) * 4.0; }
+            if (asked & R::kNeedTimeSignature)        { c.state |= ProcessContext::kTimeSigValid; c.timeSigNumerator = c.timeSigDenominator = 4; }
+            if (asked & R::kNeedContinousTimeSamples) { c.state |= ProcessContext::kContTimeValid; c.continousTimeSamples = c.projectTimeSamples; }
+            Changes ch; Events ev;
+            if (i == 0)
+            {
+                ch.q.emplace_back (paramCalled ("Effect Marimba Repeat"), 1.0);
+                ch.q.emplace_back (paramCalled ("Marimba Repeat Tempo Sync"), 1.0);
+                ev.note (true, 0, 60);
+            }
+            if (i == 999) ev.note (false, 0, 60);
+            run (p, b, 256, &ev, &ch, 1, kRealtime, &c);
+            if (i >= 100) x.insert (x.end(), b.c[0].begin(), b.c[0].begin() + 256);
+        }
+        const double want = 60.0 / bpm / 2.0, got = strikeInterval (x, 48000.0);   // 1/16, as the note value starts, on every other key: 1/8 on one key
+        printf ("  at %.0f BPM the repeat strikes a key every %.1f ms (1/8 is %.1f ms)\n", bpm, got * 1000.0, want * 1000.0);
+        if (std::fabs (got - want) > 0.004) fail (H, "the repeat does not follow the song's tempo");
+    }
+    p.close();
+    return true;
+}
+
+// A MIDI program change: VST3 has no event for it. The DAW asks which unit the MIDI input's channel plays, looks up
+// that unit's program list, and sets the parameter that chooses from it (Cubase, REAPER).
+static bool hostProgramChange()
+{
+    const char* H = "program-change";
+    Plug p; if (! p.open (gPath)) return false;
+    prepare (p);
+    IUnitInfo* units = nullptr;
+    if (p.ctrl->queryInterface (IUnitInfo::iid, (void**) &units) != kResultOk || ! units) { fail (H, "no IUnitInfo"); p.close(); return false; }
+    Bus b;
+    for (int channel = 0; channel < 16; ++channel)
+    {
+        UnitID unit = -99; ProgramListID list = kNoProgramListId;
+        if (units->getUnitByBus (kEvent, kInput, 0, channel, unit) != kResultOk) { fail (H, "no unit for MIDI channel " + std::to_string (channel + 1)); break; }
+        for (int i = 0; i < units->getUnitCount(); ++i) { UnitInfo u {}; if (units->getUnitInfo (i, u) == kResultOk && u.id == unit) list = u.programListId; }
+        int programs = 0;
+        for (int i = 0; i < units->getProgramListCount(); ++i) { ProgramListInfo l {}; if (units->getProgramListInfo (i, l) == kResultOk && l.id == list) programs = l.programCount; }
+        ParameterInfo chooser {}; bool found = false;
+        for (int i = 0; i < p.ctrl->getParameterCount() && ! found; ++i)
+            found = p.ctrl->getParameterInfo (i, chooser) == kResultOk && (chooser.flags & ParameterInfo::kIsProgramChange) && chooser.unitId == unit;
+        if (! found || programs < 2 || chooser.stepCount != programs - 1) { fail (H, "no program list, or no parameter that chooses from it"); break; }
+        const int program = (channel * 7 + 3) % programs;
+        const double v = (double) program / chooser.stepCount;
+        Changes ch; ch.q.emplace_back (chooser.id, v);
+        run (p, b, 256, nullptr, &ch);
+        p.ctrl->setParamNormalized (chooser.id, v);
+        for (int k = 0; k < 5; ++k) { run (p, b, 256); pumpMessages(); }
+        String128 name {}, shown {};
+        units->getProgramName (list, program, name); p.ctrl->getParamStringByValue (chooser.id, v, shown);
+        if (narrow (name).empty() || narrow (name) != narrow (shown)) fail (H, "the list says \"" + narrow (name) + "\", the parameter \"" + narrow (shown) + "\"");
+        Stream st; p.comp->getState (&st);
+        if (std::string (st.d.data(), st.d.size()).find ("factory=\"" + std::to_string (program) + "\"") == std::string::npos)
+            fail (H, "program " + std::to_string (program) + " (" + narrow (name) + ") was not loaded");
+    }
+    for (int i = 0; i < 4; ++i) { UnitID unit = -99; if (units->getUnitByBus (kAudio, kOutput, i, 0, unit) != kResultOk) fail (H, "no unit for output " + std::to_string (i + 1)); }
+    units->release();
+    p.close();
+    return true;
+}
+
+// Cubase and Nuendo leave out of the mix, and stop processing, what is flagged as silent. The flags are the plugin's to
+// write: here they still hold what the block before left in them.
+static bool hostSilenceFlags()
+{
+    const char* H = "silence-flags";
+    Plug p; if (! p.open (gPath)) return false;
+    prepare (p);
+    for (int i = 1; i < 4; ++i) p.comp->setActive (false), p.comp->activateBus (kAudio, kOutput, i, i == 1);   // of the others, only the Great's is on
+    p.comp->setActive (true); p.proc->setProcessing (true);
+    Bus b; int wrong = 0, notClear = 0, unflagged = 0;
+    for (int i = 0; i < 400; ++i)
+    {
+        float* c[4][2]; AudioBusBuffers out[4] {};
+        for (int k = 0; k < 4; ++k)
+        {
+            for (int s = 0; s < 2; ++s) { c[k][s] = b.c[k * 2 + s].data(); std::fill (c[k][s], c[k][s] + 256, 0.5f); }
+            out[k].numChannels = 2; out[k].channelBuffers32 = c[k]; out[k].silenceFlags = 3;
+        }
+        Events ev; Changes ch;
+        if (i == 10) for (int k : { 60, 64, 67 }) { ev.note (true, 0, k); ev.note (true, 1, k - 12); }
+        ProcessData d {}; d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = 256;
+        d.numOutputs = 4; d.outputs = out; d.inputEvents = &ev; d.inputParameterChanges = &ch;
+        p.proc->process (d);
+        for (int k = 0; k < 4; ++k)
+            for (int s = 0; s < 2; ++s)
+            {
+                bool sound = false; for (int n = 0; n < 256; ++n) sound = sound || c[k][s][n] != 0.0f;
+                const bool flagged = (out[k].silenceFlags >> s) & 1;
+                if (flagged && sound) ++(k < 2 ? wrong : notClear);
+                if (k >= 2 && ! flagged) ++unflagged;
+            }
+    }
+    if (wrong) fail (H, "sound in " + std::to_string (wrong) + " channel blocks still flagged as silent");
+    if (notClear) fail (H, "an output that is switched off is flagged as silent but not cleared");
+    if (unflagged) fail (H, "an output that is switched off and cleared is not flagged as silent");
+    p.close();
+    return ! wrong && ! notClear && ! unflagged;
+}
+
+// A stream as hosts really hand them over: left at its end after writing, giving its bytes in pieces,
+// or saying "failed" on the read that reaches the end (JUCE's wrapper has notes on WaveLab and others).
+struct OddStream : Stream
+{
+    int32 piece = 1 << 30; bool badStatusAtEnd = false, badStatusAlways = false;
+    tresult PLUGIN_API read (void* b, int32 n, int32* r) override
+    {
+        int32 got = 0;
+        Stream::read (b, std::min (n, piece), &got);
+        if (r) *r = got;
+        return badStatusAlways || (badStatusAtEnd && got < n) ? kResultFalse : kResultOk;
+    }
+};
+
+static bool hostStateStreams()
+{
+    const char* H = "state-streams";
+    Plug p; if (! p.open (gPath)) return false;
+    prepare (p);
+    const ParamID tab = paramCalled ("Swell Flute 8'"), last = paramCalled ("Expression");
+    auto set = [&] (double v) { Bus b; Changes c; c.q.emplace_back (tab, v); c.q.emplace_back (last, v); run (p, b, 64, nullptr, &c); p.ctrl->setParamNormalized (tab, v); p.ctrl->setParamNormalized (last, v); };
+    set (1.0);
+    Stream saved; p.comp->getState (&saved);
+    printf ("  the state is %d bytes\n", (int) saved.d.size());
+    struct Kind { const char* what; bool atEnd; int32 piece; bool endFails, alwaysFails; };
+    for (auto& k : { Kind { "handed over at its start", false, 1 << 30, false, false }, Kind { "handed over at its end", true, 1 << 30, false, false },
+                     Kind { "that gives 1000 bytes at a time", false, 1000, false, false }, Kind { "that fails on its last piece", false, 1 << 30, true, false },
+                     Kind { "that gives its bytes but says it failed", false, 1 << 30, false, true } })
+    {
+        set (0.0);
+        OddStream s; s.d = saved.d; s.pos = k.atEnd ? (int64) saved.d.size() : 0; s.piece = k.piece; s.badStatusAtEnd = k.endFails; s.badStatusAlways = k.alwaysFails;
+        p.comp->setState (&s);
+        s.pos = k.atEnd ? (int64) saved.d.size() : 0;
+        p.ctrl->setComponentState (&s);
+        pumpMessages();
+        if (p.ctrl->getParamNormalized (tab) != 1.0 || p.ctrl->getParamNormalized (last) != 1.0) fail (H, std::string ("the state is lost from a stream ") + k.what);
+    }
+    p.close();
+    return true;
+}
+
+// Changes sent while no audio runs: calls without samples, which VST3 has for parameters, and MIDI controllers are
+// parameters there. Some DAWs send notes that way too. A key would hang and a pedal stay where it was if they were lost.
+static bool hostCallsWithoutAudio()
+{
+    const char* H = "calls-without-audio";
+    Plug p; if (! p.open (gPath)) return false;
+    ParamID expression = 0; IMidiMapping* mm = nullptr;
+    p.ctrl->queryInterface (IMidiMapping::iid, (void**) &mm);
+    if (! mm || mm->getMidiControllerAssignment (0, 0, 11, expression) != kResultOk) { fail (H, "no parameter for CC 11"); if (mm) mm->release(); p.close(); return false; }
+    mm->release();
+    prepare (p);
+    auto flush = [&] (Events* ev, IParameterChanges* ch)
+    {
+        Events none; Changes noch;
+        ProcessData d {}; d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.inputEvents = ev ? ev : &none; d.inputParameterChanges = ch ? ch : &noch;
+        p.proc->process (d);
+    };
+    auto level = [&] (int blocks = 100)   // over the last half
+    {
+        Bus b; double sum = 0;
+        for (int i = 0; i < blocks; ++i) { run (p, b, 256); if (i >= blocks / 2) for (int n = 0; n < 256; ++n) sum += (double) b.c[0][(size_t) n] * b.c[0][(size_t) n]; }
+        return std::sqrt (sum / (blocks / 2 * 256));
+    };
+    auto key = [&] (bool down) { Events e; e.note (down, 0, 60); flush (&e, nullptr); return level (down ? 100 : 800); };
+    auto pedal = [&] (double v) { Changes c; c.q.emplace_back (expression, v); flush (nullptr, &c); return level(); };
+    // sent to an organ that is ready but stopped, then started: hosts put a track's controllers right before play that way
+    auto pedalBeforeStart = [&] (double v) { p.proc->setProcessing (false); Changes c; c.q.emplace_back (expression, v); flush (nullptr, &c); p.proc->setProcessing (true); return key (true); };
+    const double rest = level(), held = key (true), closed = pedal (0.0), open = pedal (1.0), after = key (false);
+    const double closedFirst = pedalBeforeStart (0.0), openFirst = pedalBeforeStart (1.0);
+    printf ("  level at rest %.5f, a key pressed %.5f, the pedal closed %.5f and open %.5f, the key released %.5f; the pedal closed before the start %.5f and open %.5f\n", rest, held, closed, open, after, closedFirst, openFirst);
+    if (held < rest + 0.001) fail (H, "a key pressed in a call without samples is lost");
+    if (closed > 0.7 * held || open < 0.7 * held) fail (H, "a MIDI controller moved in a call without samples is lost");
+    if (after > 0.1 * held) fail (H, "a key released in a call without samples goes on sounding");
+    if (closedFirst > 0.7 * held || openFirst < 0.7 * held) fail (H, "a MIDI controller sent before the start is lost");
+    p.close();
+    return true;
+}
+
+// The softest key of a keyboard that sends more than 127 steps (MIDI 2.0) is a key all the same.
+static bool hostSoftKeys()
+{
+    const char* H = "soft-keys";
+    for (float velocity : { 1.0f / 127.0f, 1.0f / 128.0f, 1.0f / 16383.0f, 1.0f / 65535.0f })
+    {
+        Plug p; if (! p.open (gPath)) return false;
+        prepare (p);
+        Bus b; Events e; e.note (true, 0, 60); e.ev[0].noteOn.velocity = velocity;
+        run (p, b, 256, &e);
+        double top = 0;
+        for (int i = 0; i < 40; ++i) { run (p, b, 256); for (int n = 0; n < 256; ++n) top = std::max (top, (double) std::fabs (b.c[0][(size_t) n])); }
+        if (top < 0.001) fail (H, "a key pressed with a velocity of " + std::to_string (velocity) + " makes no sound");
+        p.close();
+    }
+    return true;
+}
+
+// A DAW that stops the plugin when the tail it was told is over, counted from the last key up (Cubase and Nuendo with
+// "Suspend VST3 plug-in processing", and every freeze or bounce with its tail): nothing that can be heard may be left.
+// And the organ must not claim to ring for ever either: with a plain registration it ends in a few seconds.
+static bool hostTail()
+{
+    const char* H = "tail";
+    Plug p; if (! p.open (gPath)) return false;
+    prepare (p);
+    const ParamID program = paramCalled ("Program");
+    auto set = [&] (const char* name, double v) { Changes c; c.q.emplace_back (paramCalled (name), v); Bus b; run (p, b, 64, nullptr, &c); p.ctrl->setParamNormalized (paramCalled (name), v); };
+    struct Case { const char* what; int program; std::vector<std::pair<const char*, double>> also; double most; };   // most: seconds
+    for (auto& k : { Case { "Full Solo, the first preset", 0, {}, 6.0 }, Case { "My Buddy, the organ's own longest sustain", 51, {}, 6.0 },
+                     Case { "the Freeman's strings at their longest", 101, { { "Strings Sustain Length", 1.0 }, { "Strings Reverberation", 1.0 } }, 40.0 },
+                     Case { "the H25-4's strings at their longest", 101, { { "Strings Model", 1.0 }, { "Symphonic Strings Cello 16' (H25-4)", 1.0 }, { "Symphonic Strings Viola 8' (Upper) (H25-4)", 1.0 }, { "Strings Sustain Length", 1.0 } }, 20.0 },
+                     Case { "the synthesizer's longest release", 0, { { "Symphonizers", 1.0 }, { "Synth 16'", 1.0 }, { "Synth 8'", 1.0 }, { "Synth Volume", 1.0 }, { "Synth Sustain", 1.0 }, { "Synth Release", 1.0 }, { "Synth Filter Sustain", 1.0 }, { "Synth Filter Release", 1.0 }, { "Synth Cutoff", 1.0 } }, 50.0 } })
+    {
+        p.ctrl->setParamNormalized (program, k.program / 107.0); pumpMessages(); pumpMessages();
+        for (auto& [name, v] : k.also) set (name, v);
+        Bus b;
+        auto loudest = [&] (int blocks) { double top = 0; for (int i = 0; i < blocks; ++i) { run (p, b, 256); for (int n = 0; n < 256; ++n) top = std::max ({ top, (double) std::fabs (b.c[0][(size_t) n]), (double) std::fabs (b.c[1][(size_t) n]) }); } return top; };
+        auto keys = [&] (bool down) { Events e; for (int n : { 48, 60, 64, 67, 84 }) e.note (down, 0, n); for (int n : { 48, 55, 72 }) e.note (down, 1, n); e.note (down, 2, 36); run (p, b, 256, &e); };
+        keys (true); const double held = loudest (375); keys (false);
+        const double tail = p.proc->getTailSamples() / 48000.0;
+        const double atTheEnd = loudest ((int) (tail * 48000.0 / 256.0) - 20) , left = loudest (200);
+        printf ("  %s: played at %.1f dBFS, the tail told is %.1f s, after it %.1f dBFS\n", k.what, 20 * std::log10 (held + 1e-9), tail, 20 * std::log10 (left + 1e-9)); fflush (stdout);
+        if (held < 0.001 || atTheEnd <= 0.0) fail (H, std::string (k.what) + " makes no sound");
+        if (left > 0.001 && left > held * 0.001) fail (H, std::string (k.what) + ": cut while it can still be heard");
+        if (tail > k.most) fail (H, std::string (k.what) + ": a tail far longer than what sounds");
+    }
+    p.close();
+    return true;
+}
+
 static void addHosts()
 {
     gHosts = {
@@ -927,12 +1364,21 @@ static void addHosts()
         { "suspend-resume", "setProcessing toggled while notes are held, zero-sample flushes", hostSuspendResume },
         { "ableton-like", "aux outputs switched on while playing, re-setup per transport start, host bypass", hostAbletonLike },
         { "fl-like", "a different block size every call, one sample over the max, state read constantly", hostFlLike },
+        { "song-info-as-asked", "only the song information the plugin asks for (VST 3.7): the repeats follow the tempo", hostSongInfoAsAsked },
+        { "program-change", "MIDI program changes, found through the units and program lists (Cubase, REAPER)", hostProgramChange },
+        { "silence-flags", "outputs flagged as silent before the call: sound is not left out of the mix (Cubase, Nuendo)", hostSilenceFlags },
+        { "state-streams", "states in streams left at their end, in pieces, or that fail with their last bytes (WaveLab)", hostStateStreams },
+        { "tail", "the plugin stopped when the tail it told is over (Cubase and Nuendo, freezing, bouncing)", hostTail },
+        { "calls-without-audio", "notes and MIDI controllers in calls without samples, as sent while the audio is stopped", hostCallsWithoutAudio },
+        { "soft-keys", "the softest keys of a MIDI 2.0 keyboard", hostSoftKeys },
 #ifndef _WIN32
         { "editor", "editor opened/closed/resized/scaled while playing, two editors at once", hostEditorOpened },
         { "editor-playing", "editor open while the organ plays and its tabs change: the DAW's UI thread held, memory growth", hostEditorPlaying },
         { "editor-resize", "editor resized by the host's frame and by the plugin's Size choice", hostEditorResize },
         { "teardown-orders", "every order VST3 allows for closing the plugin with its editor open, then invalid ones", hostTeardownOrders },
+        { "editor-learn", "a MIDI control learned from a tab's menu: the DAW is told there is something to save, and only then", hostEditorLearn },
 #ifdef __linux__
+        { "editor-scales", "screens at 100% to 350%, the size asked for and given back again and again (Studio One, Cubase, WaveLab)", hostEditorScales },
         { "first-instance-deleted", "two instances, the first deleted: the second keeps its run loop timer (Linux)", hostFirstInstanceDeleted },
         { "editor-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostEditorGtkSocket },
 #endif

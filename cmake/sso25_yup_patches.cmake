@@ -87,6 +87,7 @@ endif()
 
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_file_chooser.cmake) # the save window opens where SSO-25 asks, in front
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_host_fixes.cmake)  # CLAP window size, hosts that give outputs without buffers
+include (${CMAKE_CURRENT_LIST_DIR}/sso25_au_outputs.cmake)  # Audio Unit: the organ's four outputs (Logic, MainStage)
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_remote_mouse.cmake)  # Mac: clicks when Logic shows the AU remotely (macOS 26)
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_remote_layer.cmake)  # Mac: the panel redraws when Logic shows the AU remotely
 include (${CMAKE_CURRENT_LIST_DIR}/sso25_standalone_window.cmake)  # Standalone window kept its size between starts
@@ -151,3 +152,18 @@ sso25_patch ("${sso25_vst3w}" "SSO25_FIXED_PLACES"
     "            if (parameterIndex == 107) // SSO25_FIXED_PLACES\n                addProgramAndBypass();\n\n            const auto parameter = processor->getParameters()[parameterIndex];\n            auto flags = "
     "        addProgramParameter();\n\n        if (bypass.isProcessorOwned())\n            return;\n\n        // VST3 bypass parameter (always the last parameter)\n"
     "        sso25_midi_cc::addParameters (parameters);\n    }\n\n    void addProgramAndBypass()\n    {\n        addProgramParameter();\n\n        if (bypass.isProcessorOwned())\n            return;\n\n")
+
+# After SSO25_MIDI_CC, which moves the line where the MIDI of a block is cleared.
+# VST3 calls without samples: a DAW whose audio stands still sends parameter changes that way, MIDI controllers are
+# parameters there, and some send notes too. The wrapper made MIDI of them for a block that was never played, and the
+# next call threw it away: a pedal moved then stayed where it was, a key let go went on sounding (Vst3Zoo
+# calls-without-audio). They now wait for the next call with samples, unless processing is stopped before it.
+sso25_patch ("${sso25_vst3w}" "SSO25_EVENTS_WITHOUT_AUDIO"
+    "        midiBuffer.clear();\n\n        // --- Process Parameters ---\n"
+    "        // SSO25_EVENTS_WITHOUT_AUDIO: the MIDI of calls without samples waits for one with samples\n        if (! midiWaits.exchange (false))\n            midiBuffer.clear();\n\n        // --- Process Parameters ---\n"
+    "        const auto* noteExpressionBuffer = noteExpressions.apply (midiBuffer);\n\n        // --- Process Audio ---\n"
+    "        if (data.numSamples <= 0)\n        {\n            midiWaits = midiBuffer.getNumEvents() < 1024;\n            return kResultOk;\n        }\n\n        const auto* noteExpressionBuffer = noteExpressions.apply (midiBuffer);\n\n        // --- Process Audio ---\n"
+    "        if (! state)\n            processor->flush();\n\n        return kResultOk;\n"
+    "        if (! state)\n        {\n            midiWaits = false;\n            processor->flush();\n        }\n\n        return kResultOk;\n"
+    "    MidiBuffer midiBuffer;\n    ParameterChangeBuffer paramChangeBuffer;\n    std::vector<float*> outputChannelsFloat;\n"
+    "    MidiBuffer midiBuffer;\n    std::atomic<bool> midiWaits { false };\n    ParameterChangeBuffer paramChangeBuffer;\n    std::vector<float*> outputChannelsFloat;\n")

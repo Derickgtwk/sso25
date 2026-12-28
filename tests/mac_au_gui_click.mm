@@ -25,6 +25,11 @@
 // the same. The screen around the tab is captured before and after each click and compared, and
 // so is each window of Apple's hosting service on its own (what the plugin itself drew).
 // And that a right click, and Ctrl with a click, open the tab's menu ("RESULT au-menu-..."): up to 0.8.4 Ctrl did nothing.
+// And that the DAW gets the keys the panel does not use, the space bar first ("RESULT au-keys-..."): at first none of them reached it.
+// In "logic" the plugin's window sends them on to the program's main window, as Ableton Live does, and that has to stay the DAW's own.
+// And that the panel's window has the size of its view when the host gives that size while the window is being made ("RESULT au-size-..."): in
+// FL Studio 2026 the panel stood small in the corner of a large black window. A copy of this program called "FL Studio" only checks that
+// the panel opens there at its own size, and one called "REAPER" that the space bar reaches a program that takes its keys as REAPER does.
 #import <Cocoa/Cocoa.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
@@ -179,6 +184,13 @@ static void clickCG (NSPoint screen, bool right = false, CGEventFlags flags = 0)
     CGEventPost (kCGHIDEventTap, up); CFRelease (up);
 }
 
+// Presses the left button there, or lets go of it there
+static void buttonCG (NSPoint screen, bool down)
+{
+    CGEventRef e = CGEventCreateMouseEvent (nullptr, down ? kCGEventLeftMouseDown : kCGEventLeftMouseUp, toCG (screen), kCGMouseButtonLeft);
+    CGEventPost (kCGHIDEventTap, e); CFRelease (e); pump (0.3);
+}
+
 static void clickNS (NSPoint screen)
 {
     const NSInteger number = [NSWindow windowNumberAtPoint:screen belowWindowWithWindowNumber:0];
@@ -289,6 +301,39 @@ static std::vector<std::pair<int, CGRect>> serviceWindows()
 - (void)drawRect:(NSRect)r { [[NSColor colorWithCalibratedWhite:0.2 alpha:1] setFill]; NSRectFill (r); }
 @end
 
+// The host's own view that holds the plugin's. It counts the keys that reach it, as a DAW that plays on the space bar would,
+// or sends them on to the program's main window, as Ableton Live does.
+@interface SSOHostView : NSView
+{ @public int downs, ups; bool sendsOn; }
+@end
+@implementation SSOHostView
+- (BOOL)acceptsFirstResponder { return ! sendsOn; }
+- (void)keyDown:(NSEvent*)e { if (sendsOn) [[NSApp mainWindow] sendEvent:e]; else ++downs; }
+- (void)keyUp:(NSEvent*)e { if (sendsOn) [[NSApp mainWindow] sendEvent:e]; else ++ups; }
+@end
+
+// REAPER takes the keys in the program, before any window gets them, and only while a window of its own has the keyboard.
+@interface SSOReaperApp : NSApplication
+{ @public int downs, ups; }
+@end
+@implementation SSOReaperApp
+- (void)sendEvent:(NSEvent*)e
+{
+    const bool down = [e type] == NSEventTypeKeyDown;
+    if ((down || [e type] == NSEventTypeKeyUp) && [[self keyWindow] isMemberOfClass:[NSWindow class]]) { ++(down ? downs : ups); return; }
+    [super sendEvent:e];
+}
+@end
+
+static void tapKey (CGKeyCode key)
+{
+    for (bool down : { true, false })
+    {
+        CGEventRef e = CGEventCreateKeyboardEvent (nullptr, key, down);
+        CGEventPost (kCGHIDEventTap, e); CFRelease (e); pump (0.15);
+    }
+}
+
 static NSView* makePluginView (AudioUnit au)
 {
     UInt32 size = 0;
@@ -343,6 +388,7 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     const NSSize vs = [view frame].size;
 
     NSWindow* mainWindow = nil;
+    SSOHostView* arrange = nil;   // what the main window shows
     NSWindow* window = nil;
     const CGFloat header = variant == "logic" ? 64 : 0;
     const NSRect content = NSMakeRect (200, 120, vs.width, vs.height + header);
@@ -355,6 +401,9 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
                                                    backing:NSBackingStoreBuffered defer:NO];
         [mainWindow setReleasedWhenClosed:NO];
         [mainWindow setTitle:@"Arrange"];
+        arrange = [[SSOHostView alloc] initWithFrame:NSMakeRect (0, 0, 1100, 760)];
+        [mainWindow setContentView:arrange];
+        [mainWindow makeFirstResponder:arrange];
         [mainWindow makeKeyAndOrderFront:nil];
 
         NSPanel* panel = [[NSPanel alloc] initWithContentRect:content
@@ -374,7 +423,8 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     [window setReleasedWhenClosed:NO];
     [window setTitle:@"SSO-25"];
 
-    NSView* root = [[NSView alloc] initWithFrame:NSMakeRect (0, 0, vs.width, vs.height + header)];
+    SSOHostView* root = [[SSOHostView alloc] initWithFrame:NSMakeRect (0, 0, vs.width, vs.height + header)];
+    root->sendsOn = arrange != nil;
     [window setContentView:root];
     if (header > 0)
     {
@@ -474,10 +524,116 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     if (method == "cg")
         result (label, drawn == 3, std::to_string (drawn) + "/3 clicked tabs changed on screen (pixels changed around the tab: " + drawDetail + ")", "au-draw-");
 
+    // After a click on the panel the space bar (play) still reaches the DAW, press and release; the right arrow is the
+    // panel's (next preset) and stays there, and so does the left one, which goes back
+    if (method == "cg" && prefix.rfind ("out-of-process", 0) != 0)
+    {
+        clickCG (screenPoint (view, NSMakePoint (NSMidX ([view bounds]), 353 * s))); pump (0.5);   // the metal between two rows
+        SSOHostView* const daw = arrange != nil ? arrange : root;
+        const bool dawIsMain = [NSApp mainWindow] == [daw window];
+        tapKey (49);
+        const int downs = daw->downs, ups = daw->ups;
+        const auto before = read();
+        tapKey (124); pump (0.6);
+        const auto stepped = changes (nameOf, before, read());
+        tapKey (123); pump (0.6);
+        const bool kept = daw->downs == downs && daw->ups == ups;
+        result (label, downs == 1 && ups == 1 && ! stepped.empty() && kept && dawIsMain, "space bar: " + std::to_string (downs) + " down and " + std::to_string (ups) + " up in the DAW; right arrow: "
+                + (stepped.empty() ? "no next preset" : "next preset") + (kept ? "" : ", and the arrows went to the DAW too") + (dawIsMain ? "" : "; the DAW's window is not the main one"), "au-keys-");
+    }
+
     [view removeFromSuperview];
     [window close];
     if (mainWindow) [mainWindow close];
     pump (1.0);
+}
+
+// The host puts the plugin's view into its window and sizes it in an event of its own that already waits: it is delivered
+// while the plugin makes its window. The window over the view must have the view's size, whatever was asked for.
+static void runSizeWhileMade (NSView* view, const std::string& label)
+{
+    NSWindow* window = [[NSWindow alloc] initWithContentRect:NSMakeRect (120, 60, 1300, 800) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
+    [window setReleasedWhenClosed:NO];
+    [window makeKeyAndOrderFront:nil];
+    pump (0.5);
+    const NSSize first = [view frame].size;
+    dispatch_async (dispatch_get_main_queue(), ^{ [view setFrameSize:NSMakeSize (561, 561)]; });
+    [[window contentView] addSubview:view];
+    pump (1.5);
+    NSWindow* panel = [[window childWindows] firstObject];
+    const NSSize now = [view frame].size, got = panel != nil ? [panel frame].size : NSZeroSize;
+    grabScreen (CGRectMake (120, 0, 1320, 900), label);
+    result (label, panel != nil && now.width < first.width && fabs (got.width - now.width) < 1 && fabs (got.height - now.height) < 1,
+            "view " + std::to_string ((int) first.width) + "x" + std::to_string ((int) first.height) + " -> " + std::to_string ((int) now.width) + "x" + std::to_string ((int) now.height)
+                + ", the panel's window " + std::to_string ((int) got.width) + "x" + std::to_string ((int) got.height), "au-size-");
+    [view removeFromSuperview];
+    [window close];
+    pump (0.5);
+}
+
+// As FL Studio 2026 opens an Audio Unit: its window starts at 561x410 and gives that to the plugin's view in an event that
+// already waits, then takes the size it finds the view has, and from there on the view gets the window's. The view must have
+// kept the panel's own size.
+static void runOpeningSize (NSView* view, const std::string& label)
+{
+    NSWindow* window = [[NSWindow alloc] initWithContentRect:NSMakeRect (120, 60, 561, 410) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
+    [window setReleasedWhenClosed:NO];
+    [window makeKeyAndOrderFront:nil];
+    pump (0.5);
+    NSView* place = [window contentView];
+    [place setAutoresizesSubviews:NO];
+    const NSSize own = [view frame].size;
+    __block bool given = false;
+    dispatch_async (dispatch_get_main_queue(), ^{ [view setFrameSize:[place bounds].size]; given = true; });
+    [place addSubview:view];
+    const bool whileMade = given;
+    [window setContentSize:[view frame].size];
+    [view setFrameSize:[place bounds].size];
+    pump (1.5);
+    NSWindow* panel = [[window childWindows] firstObject];
+    const NSSize now = [view frame].size, got = panel != nil ? [panel frame].size : NSZeroSize;
+    grabScreen (CGRectMake (120, 0, 1320, 900), label);
+    result (label, whileMade && NSEqualSizes (own, now) && fabs (got.width - own.width) < 1 && fabs (got.height - own.height) < 1,
+            "the panel's own size " + std::to_string ((int) own.width) + "x" + std::to_string ((int) own.height) + ", the view opens with " + std::to_string ((int) now.width) + "x" + std::to_string ((int) now.height)
+                + ", the panel's window " + std::to_string ((int) got.width) + "x" + std::to_string ((int) got.height) + (whileMade ? "" : "; the host's size did not arrive while the window was made"), "au-size-");
+    [view removeFromSuperview];
+    [window close];
+    pump (0.5);
+}
+
+// The space bar twice after one click on the panel, to play and to stop, in a program like REAPER; the arrows stay the panel's.
+// And once while the mouse holds GLIDE: letting go of the mouse, GLIDE must be off.
+static void runReaperKeys (NSView* view, const std::function<Params()>& read, const NameOf& nameOf)
+{
+    NSWindow* window = [[NSWindow alloc] initWithContentRect:NSMakeRect (120, 60, NSWidth ([view bounds]), NSHeight ([view bounds])) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
+    [window setReleasedWhenClosed:NO];
+    [[window contentView] addSubview:view];
+    [window makeKeyAndOrderFront:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+    pump (2.0);
+    auto* app = (SSOReaperApp*) NSApp;
+    clickCG (screenPoint (view, NSMakePoint (NSMidX ([view bounds]), 353 * NSWidth ([view bounds]) / 1235.0))); pump (0.5);   // the metal between two rows
+    tapKey (49); tapKey (49);
+    const int downs = app->downs, ups = app->ups;
+    const auto before = read();
+    tapKey (124); pump (0.6);
+    const auto stepped = changes (nameOf, before, read());
+    const bool kept = app->downs == downs && app->ups == ups;
+    result ("reaper", downs == 2 && ups == 2 && ! stepped.empty() && kept, "space bar twice: " + std::to_string (downs) + " down and " + std::to_string (ups) + " up in the DAW; right arrow: "
+            + (stepped.empty() ? "no next preset" : "next preset") + (kept ? "" : ", and it went to the DAW too"), "au-keys-");
+
+    const NSPoint glide = screenPoint (view, NSMakePoint (0.8656 * NSWidth ([view bounds]), 0.4469 * NSWidth ([view bounds])));
+    const auto free = read();
+    buttonCG (glide, true);
+    const auto held = changes (nameOf, free, read());
+    tapKey (49);
+    buttonCG (glide, false);
+    const auto left = changes (nameOf, free, read());
+    result ("reaper-held", held.find ("Glide") != std::string::npos && left.empty() && app->downs == downs + 1,
+            "the mouse holds GLIDE: " + (held.empty() ? "nothing" : held) + "; after the space bar and the mouse's release: " + (left.empty() ? "as before" : left), "au-keys-");
+    [view removeFromSuperview];
+    [window close];
+    pump (0.5);
 }
 
 // Two copies of SSO-25.clap in one host (with the AU: three), each with its window open. Every copy
@@ -600,7 +756,8 @@ int main (int argc, char** argv)
     {
         if (argc > 1) outDir = argv[1];
         results = fopen ((outDir + "/results.txt").c_str(), "a");
-        [NSApplication sharedApplication];
+        const bool asReaper = [[[NSProcessInfo processInfo] processName] isEqualToString:@"REAPER"];
+        if (asReaper) [SSOReaperApp sharedApplication]; else [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         [NSApp finishLaunching];
 
@@ -612,12 +769,25 @@ int main (int argc, char** argv)
             result ("open", false, "SSO-25 AU not found or would not open");
             return 1;
         }
+        const bool asFLStudio = [[[NSProcessInfo processInfo] processName] isEqualToString:@"FL Studio"];
+        if (asFLStudio || asReaper)
+        {
+            NSView* view = makePluginView (au);
+            if (view == nil) result (asReaper ? "reaper" : "opening-fl-studio", false, "no plugin view", asReaper ? "au-keys-" : "au-size-");
+            else if (asReaper) runReaperKeys (view, [au] { return readParams (au); }, [au] (AudioUnitParameterID id) { return paramName (au, id); });
+            else runOpeningSize (view, "opening-fl-studio");
+            AudioUnitUninitialize (au);
+            AudioComponentInstanceDispose (au);
+            return 0;
+        }
         say ("accessibility trust (needed by cg clicks): %d", (int) AXIsProcessTrusted());
 
         for (const char* variant : { "window", "logic" })
             for (const char* method : { "cg", "ns" })
                 runVariant ([au] { return makePluginView (au); }, [au] { return readParams (au); },
                             [au] (AudioUnitParameterID id) { return paramName (au, id); }, variant, method);
+
+        if (NSView* view = makePluginView (au)) runSizeWhileMade (view, "while-made");
 
         AudioUnitUninitialize (au);
         AudioComponentInstanceDispose (au);

@@ -109,7 +109,7 @@ public:
     std::function<void (bool)> onHover;
     std::function<void()> onStale;          // what else is drawn from it (the light round a lit button)
     virtual bool isStale() const = 0;       // moved since it was painted: automation, MIDI, a preset
-    virtual void letGo() {}                 // the window closes under the mouse: what it holds ends here
+    virtual void letGo() {}                 // the mouse's release will not come: what it holds ends here
 
     void mouseEnter (const yup::MouseEvent&) override { if (onHover) onHover (true); }
     void mouseExit (const yup::MouseEvent&) override { if (onHover) onHover (false); }
@@ -228,7 +228,7 @@ public:
     // YUP sends the wheel to the component that has the keyboard focus, which is this editor once
     // anything in the panel was clicked: it goes on to the fader under the mouse from here
     bool mouseWheel (const yup::MouseEvent& e, const yup::MouseWheelData& wheel) override;
-    void focusLost() override { releaseKeyboardNotes(); } // the key-up would go to another window
+    void focusLost() override;
     void releaseKeyboardNotes();
 
     void setScale (float scale);
@@ -425,6 +425,11 @@ private:
     float plateScale = 0.0f;
     yup::uint32 plateSince = 0;
     int plateFrames = 0;
+    // SIZE: what the DAW was asked for and the size from before, until it has answered (Ardour gives the old size back once)
+    float askedScale = 0.0f;
+    yup::Size<float> askedFrom;
+    yup::uint32 askedSince = 0;
+    int askedAgain = 0;
     // In the browser the page decides the canvas size and stretches it to fill the page (owner, 2026-12-22:
     // "desativando o symphonizer, o resto estica"): a section switched there keeps the console's scale and
     // its top, and the window its size, until the page is resized

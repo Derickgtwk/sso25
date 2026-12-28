@@ -29,6 +29,7 @@
 #include <memory>
 #include <mutex>
 #include <random>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -69,8 +70,10 @@ static clap_host_params hostParams {
     [] (const clap_host*, clap_param_rescan_flags) { mainOnly ("params.rescan"); },
     [] (const clap_host*, clap_id, clap_param_clear_flags) { mainOnly ("params.clear"); },
     [] (const clap_host*) { /* request_flush: any thread */ } };
-static clap_host_state hostStateExt { [] (const clap_host*) { mainOnly ("state.mark_dirty"); } };
+static std::atomic<int> gMarkedDirty { 0 };   // "there is something to save", said by the plugin
+static clap_host_state hostStateExt { [] (const clap_host*) { mainOnly ("state.mark_dirty"); ++gMarkedDirty; } };
 static clap_host_latency hostLatency { [] (const clap_host*) { mainOnly ("latency.changed"); } };
+static clap_host_tail hostTail { [] (const clap_host*) { if (! tAudioThread) wrongThread ("tail.changed", "a thread that is not the audio thread"); } };
 static clap_host_audio_ports hostPorts { [] (const clap_host*, uint32_t) { mainOnly ("audio_ports.is_rescan_flag_supported"); return true; },
                                          [] (const clap_host*, uint32_t) { mainOnly ("audio_ports.rescan"); } };
 static clap_host_note_ports hostNotePorts { [] (const clap_host*) { mainOnly ("note_ports.supported_dialects"); return (uint32_t) (CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI); },
@@ -116,6 +119,7 @@ static const void* hostExt (const clap_host*, const char* id)
     if (! strcmp (id, CLAP_EXT_PARAMS)) return &hostParams;
     if (! strcmp (id, CLAP_EXT_STATE)) return &hostStateExt;
     if (! strcmp (id, CLAP_EXT_LATENCY)) return &hostLatency;
+    if (! strcmp (id, CLAP_EXT_TAIL)) return &hostTail;
     if (! strcmp (id, CLAP_EXT_AUDIO_PORTS)) return &hostPorts;
     if (! strcmp (id, CLAP_EXT_NOTE_PORTS)) return &hostNotePorts;
     if (! strcmp (id, CLAP_EXT_TIMER_SUPPORT)) return &hostTimers;
@@ -632,6 +636,85 @@ static bool hostGuiResize()
     return ok;
 }
 
+// A Windows laptop with its screen at 150 %, in Bitwig Studio: the panel opened too small, and smaller again at every
+// opening. A host like it: gives the scale, makes its window as large as it is told, follows every request inside the
+// call (also those made while the plugin's window is being made) and then hands over its window's size. The panel must
+// have the size it said before the window, at every opening. It shows the fault on Windows with the screen at 150 % and
+// ZOO_GUI_SCALE=1.5 (there the plugin hears of its size while its window is being made); elsewhere it is a guard.
+static bool hostGuiOpeningScale()
+{
+    const char* H = "gui-opening-scale";
+#ifdef _WIN32   // as a DAW does: otherwise Windows says that every screen is at 100 %, and enlarges the picture
+    if (auto* aware = (BOOL (WINAPI*) (HANDLE)) (void*) GetProcAddress (GetModuleHandleA ("user32.dll"), "SetProcessDpiAwarenessContext")) aware ((HANDLE) (intptr_t) -4);
+#endif
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    bool ok = true;
+    Inst in; if (! in.open()) return false;
+    if (! in.gui) { fail (H, "no gui"); in.close(); return false; }
+    uint32_t firstW = 0, firstH = 0;
+    for (int opening = 0; opening < 4; ++opening)
+    {
+        if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); ok = false; break; }
+        in.gui->set_scale (in.p, gGuiScale);
+        uint32_t w0 = 0, h0 = 0; in.gui->get_size (in.p, &w0, &h0);
+        if (opening == 0) { firstW = w0; firstH = h0; }
+        HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (x);
+        takeResizeRequests(); gResizedNow = 0;
+        gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
+        in.gui->set_parent (in.p, &cw);
+        const int whileOpening = gResizedNow.exchange (0);
+        { const Sz s = hostSize (x); in.gui->set_size (in.p, (uint32_t) s.w, (uint32_t) s.h); }
+        in.gui->show (in.p);
+        auto t0 = Clock::now(); do { followRequests (in, x); pumpUi ({ &in }, 10); } while (ms (t0, Clock::now()) < 800.0);
+        uint32_t gw = 0, gh = 0; in.gui->get_size (in.p, &gw, &gh);
+        const Sz host = hostSize (x), plug = childSize (x);
+        printf ("  opening %d: told %ux%u; then host window %dx%d, plugin window %dx%d, get_size %ux%u (%d requests while it opened)\n", opening + 1, w0, h0, host.w, host.h, plug.w, plug.h, gw, gh, whileOpening); fflush (stdout);
+        if (! closeTo (host.w, plug.w) || ! closeTo (host.h, plug.h) || ! closeTo ((int) gw, plug.w) || ! closeTo ((int) gh, plug.h))
+        { fail (H, "opening " + std::to_string (opening + 1) + ": the host window, the plugin window and get_size disagree"); ok = false; }
+        if (std::abs (plug.w - (int) firstW) > 3 || std::abs (plug.h - (int) firstH) > 3)
+        {
+            fail (H, "opening " + std::to_string (opening + 1) + ": the panel is " + std::to_string (plug.w) + "x" + std::to_string (plug.h)
+                         + " and not " + std::to_string (firstW) + "x" + std::to_string (firstH));
+            ok = false;
+        }
+        gResizeNow = nullptr; in.gui->hide (in.p); in.gui->destroy (in.p); destroyHostWin (x); pumpUi ({ &in }, 30);
+    }
+    gResizeNow = nullptr; in.close();
+    return ok;
+}
+
+#ifdef _WIN32
+// A DAW that leaves the scaling of its windows to Windows, as this program does: the plugin must not change that. Until
+// 0.8.5 it did when its window was made, and the windows the DAW made after that were drawn for another scale.
+static bool hostGuiScalingOfTheDaw()
+{
+    const char* H = "gui-scaling-of-the-daw";
+    using GetAwareness = HRESULT (WINAPI*) (HANDLE, int*);
+    auto* awarenessOf = (GetAwareness) (void*) GetProcAddress (LoadLibraryA ("shcore.dll"), "GetProcessDpiAwareness");
+    auto awareness = [&] { int a = -1; if (awarenessOf) awarenessOf (nullptr, &a); return a; };   // 0: Windows scales the windows
+    const int before = awareness();
+    HostWin x = makeHostWin (960, 540);
+    Inst in; if (! in.open()) return false;
+    if (! in.gui) { fail (H, "no gui"); in.close(); return false; }
+    const int loaded = awareness();
+
+    in.gui->create (in.p, api, false);
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    clap_window cw = clapWin (x);
+    in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pumpUi ({ &in }, 300);
+    const Sz plug = childSize (x);
+    const int shown = awareness();
+    printf ("  scaling (0 is Windows'): %d before the plugin, %d with it loaded, %d with its window; the panel %dx%d of %ux%u\n", before, loaded, shown, plug.w, plug.h, w, h);
+    in.gui->hide (in.p); in.gui->destroy (in.p); destroyHostWin (x); pumpUi ({ &in }, 30); in.close();
+
+    bool ok = true;
+    if (before != 0) { fail (H, "this program does not leave its scaling to Windows: nothing was tested"); ok = false; }
+    if (loaded != before || shown != before) { fail (H, "the plugin changed how the DAW's windows are scaled"); ok = false; }
+    if (! closeTo (plug.w, (int) w) || ! closeTo (plug.h, (int) h)) { fail (H, "the panel does not have its size"); ok = false; }
+    return ok;
+}
+#endif
+
 #ifndef _WIN32
 // The plugin in a window laid out as a DAW lays it out (Linux report on 0.8.2: the panel drawn far
 // from the window's top left corner, the rest grey): a top-level window placed by the window manager
@@ -864,6 +947,57 @@ static bool hostGuiQuickTap()
     return ok;
 }
 
+#ifdef __linux__
+// The pointer does not wait for the plugin: a hand taps a tab and is on its way to the next one, or takes a lever and pulls,
+// before the plugin hears of the press. The press counts where it was made: that tab moves and no other, and the lever comes along.
+static bool hostGuiPressAndGo()
+{
+    const char* H = "gui-press-and-go";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.params || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    bool ok = true;
+    {
+        Win win (w, h); auto cw = clapWin (win.w);
+        grabClicks (win.w);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        auto pump = [&] (double msTotal) { pumpClickToFocus (in, HostWin {}, msTotal); };
+        pump (800);
+        const auto [rx, ry] = screenPos (win.w);
+        auto at = [&, rx = rx, ry = ry] (double x, double y) { return std::pair (rx + (int) std::lround (w * x), ry + (int) std::lround (h * y)); };
+        const auto tab = at (0.256, 0.19), away = at (0.5, 0.97), lever = at (0.956, 0.625);   // Swell, Flute 8'; the keys' end; Master
+        auto moved = [&] (auto&& act) {   // which controls the hand moved
+            const auto before = paramValues (in); act(); pump (400); const auto after = paramValues (in);
+            std::vector<size_t> which;
+            for (size_t i = 0; i < before.size() && i < after.size(); ++i) if (before[i] != after[i]) which.push_back (i);
+            return which;
+        };
+        auto tap = [&] (bool waits) { mouseTo (tab.first, tab.second, false); pump (200); mouseButton (tab.first, tab.second, true); if (waits) pump (100); mouseButton (tab.first, tab.second, false); if (! waits) mouseTo (away.first, away.second, false); };
+        const auto calm = moved ([&] { tap (true); });
+        if (calm.size() != 1) { fail (H, "no tab under the pointer (has the panel's layout changed?)"); ok = false; }
+        for (int n = 0; n < 4 && ok; ++n)
+        {
+            const auto quick = moved ([&] { tap (false); });
+            printf ("  tapped on the way to another place: %d control(s) moved%s\n", (int) quick.size(), quick == calm ? "" : ", not the one tapped"); fflush (stdout);
+            if (quick != calm) { fail (H, "the tap did not count where it was made"); ok = false; }
+        }
+        for (int n = 0; n < 2 && ok; ++n)
+        {
+            mouseTo (lever.first, lever.second, false); pump (200);
+            const int down = (n == 0 ? 1 : -1) * (int) std::lround (h * 0.12);
+            const auto pulled = moved ([&] { mouseButton (lever.first, lever.second, true); mouseTo (lever.first - (int) (w * 0.08), lever.second + down, true); pump (150); mouseButton (0, 0, false); });
+            printf ("  a lever taken and pulled at once: %d control(s) moved\n", (int) pulled.size()); fflush (stdout);
+            if (pulled.size() != 1) { fail (H, "the lever stayed where it was"); ok = false; }
+        }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 30);
+    }
+    in.close();
+    return ok;
+}
+#endif
+
 // The Symphonizer plate and the presets (program changes): with the plate closed only a preset that plays one of its voices
 // opens it, and the next one closes it. Opened with the SYMPH button it stays open, whatever the preset, until the button closes it.
 static bool hostGuiSymph()
@@ -1027,6 +1161,190 @@ static bool hostGuiMenu()
     in.close();
     return ok;
 }
+
+// A MIDI control learned for a tab is no parameter, so a DAW cannot see it: unless it is told (clap.state mark_dirty) it
+// closes the song without asking, or saves again the state it had read before. Told without a reason, it asks to save a
+// song nobody touched: a state loaded, the window opened and closed and a chord played must say nothing.
+static bool hostGuiLearn()
+{
+    const char* H = "gui-learn";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.state) { fail (H, "no gui or no state"); in.close(); return false; }
+    activate (in);
+    bool ok = true;
+    auto midi = [&] (std::vector<std::array<uint8_t, 3>> messages)
+    {
+        std::thread ([&] { tAudioThread = true; in.p->start_processing (in.p); Bufs bf; EvList ev;
+                           for (auto& d : messages) { clap_event_midi m {}; m.header = { sizeof m, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0 }; for (int i = 0; i < 3; ++i) m.data[i] = d[(size_t) i]; ev.add (m); }
+                           process (in, bf, 256, &ev); in.p->stop_processing (in.p); }).join();
+        pumpUi ({ &in }, 60);
+    };
+    auto maps = [&] { Stream s; in.state->save (in.p, s.out()); const std::string xml (s.d.begin(), s.d.end()); return xml.find ("<Map ") != std::string::npos; };
+    gMarkedDirty = 0;
+    Stream before; in.state->save (in.p, before.out()); in.state->load (in.p, before.in());
+    for (int visit = 0; visit < 2 && ok; ++visit)
+    {
+        if (! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); ok = false; break; }
+        uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+        Win win ((int) w, (int) h + 60); auto cw = clapWin (win.w);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        pumpUi ({ &in }, 800);
+        midi ({ { 0x90, 60, 100 }, { 0x90, 64, 100 } }); midi ({ { 0x80, 60, 0 }, { 0x80, 64, 0 } });
+        if (visit == 0) { if (gMarkedDirty != 0) { fail (H, "the DAW was told to save a song nobody changed"); ok = false; } }
+        else
+        {
+            const auto [rx, ry] = screenPos (win.w);
+            const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
+            auto click = [&] (int cx, int cy, int button) { mouseTo (cx, cy, false); pumpUi ({ &in }, 150); mouseButton (cx, cy, true, button); pumpUi ({ &in }, 80); mouseButton (cx, cy, false, button); pumpUi ({ &in }, 400); };
+            for (double down : { 0.16, 0.15, 0.17, 0.14, 0.18, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
+            {
+                if (maps()) break;
+                click (x, y, 3);
+                click (x + 40, y + (int) std::lround (h * down), 1);
+                midi ({ { 0xb0, 20, 100 } });
+                if (! maps()) click (rx + (int) w / 2, ry + (int) h + 30, 1);   // closes what is open
+            }
+            pumpUi ({ &in }, 200);
+            if (! maps()) { fail (H, "no control could be learned (has the tab's menu changed?)"); ok = false; }
+            else if (gMarkedDirty == 0) { fail (H, "a control was learned, and the DAW does not know that there is something to save"); ok = false; }
+        }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 60);
+    }
+    in.p->deactivate (in.p); in.close();
+    return ok;
+}
+
+#ifdef __linux__
+// The DAW's own keys: the space bar plays and stops, whatever the player did last on the panel. The DAW's window has the
+// keyboard, as a window manager gives it; X then hands a key to the window under the pointer, if that one listens.
+static bool hostGuiDawKeys()
+{
+    const char* H = "gui-daw-keys";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the keys cannot be pressed from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    bool ok = true;
+    {
+        Win win ((int) w, (int) h + 60); auto cw = clapWin (win.w);
+        XWindowAttributes at {}; XGetWindowAttributes (dpy(), win.w, &at);
+        XSelectInput (dpy(), win.w, at.your_event_mask | KeyPressMask);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        int spaces = 0;
+        auto pump = [&] (double msTotal)
+        {
+            auto t0 = Clock::now();
+            do
+            {
+                in.service(); pumpTimers();
+                while (XPending (dpy())) { XEvent e; XNextEvent (dpy(), &e); if (e.type == KeyPress && XLookupKeysym (&e.xkey, 0) == XK_space) ++spaces; }
+                std::this_thread::sleep_for (std::chrono::milliseconds (3));
+            } while (ms (t0, Clock::now()) < msTotal);
+        };
+        pump (800);
+        XSetInputFocus (dpy(), win.w, RevertToPointerRoot, CurrentTime); XSync (dpy(), False); pump (100);
+        const auto [rx, ry] = screenPos (win.w);
+        auto space = [&] (const char* when)
+        {
+            spaces = 0;
+            const auto key = XKeysymToKeycode (dpy(), XK_space);
+            XTestFakeKeyEvent (dpy(), key, True, 0); XSync (dpy(), False); pump (60);
+            XTestFakeKeyEvent (dpy(), key, False, 0); XSync (dpy(), False); pump (200);
+            ::Window f = 0; int back = 0; XGetInputFocus (dpy(), &f, &back);
+            printf ("  %s: the DAW heard the space bar %d time(s), the keyboard is %s\n", when, spaces, f == win.w ? "the DAW's" : f == None ? "nobody's" : f == PointerRoot ? "the pointer's" : "another window's"); fflush (stdout);
+            if (spaces != 1) { fail (H, std::string ("the space bar does not reach the DAW ") + when); ok = false; }
+        };
+        mouseTo (rx + (int) w / 2, ry + (int) h + 30, false); pump (150); space ("with the pointer on the DAW's window");
+        mouseTo (rx + (int) std::lround (w * 0.256), ry + (int) std::lround (h * 0.19), false); pump (150); space ("with the pointer on the panel");
+        mouseButton (0, 0, true); pump (60); mouseButton (0, 0, false); pump (300); space ("after a click on a tab");
+        mouseTo (rx + (int) w / 2, ry + (int) h + 30, false); pump (150); space ("after that, with the pointer on the DAW's window");
+        focusPlugin (win.w); pump (300); space ("when it gave the panel the keyboard");   // some DAWs do
+        // a DAW that hands its keys over itself has seen them already: getting them back, it could hand them over again
+        spaces = 0;
+        for (int type : { KeyPress, KeyRelease })
+        {
+            XEvent e {}; e.xkey.type = type; e.xkey.display = dpy(); e.xkey.window = pluginWindow (win.w); e.xkey.root = DefaultRootWindow (dpy()); e.xkey.same_screen = True;
+            e.xkey.keycode = XKeysymToKeycode (dpy(), XK_space); XSendEvent (dpy(), e.xkey.window, False, type == KeyPress ? KeyPressMask : KeyReleaseMask, &e); XSync (dpy(), False); pump (150);
+        }
+        if (spaces != 0) { fail (H, "a key that the DAW handed to the panel comes back to it"); ok = false; }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pump (60);
+    }
+    in.close();
+    return ok;
+}
+
+static std::vector<uint32_t> screenPicture (int x, int y, int w, int h)
+{
+    std::vector<uint32_t> dots;
+    XImage* im = XGetImage (dpy(), DefaultRootWindow (dpy()), x, y, (unsigned) w, (unsigned) h, AllPlanes, ZPixmap);
+    if (im == nullptr) return dots;
+    for (int j = 0; j < h; ++j) for (int i = 0; i < w; ++i) dots.push_back ((uint32_t) XGetPixel (im, i, j) & 0xffffffu);
+    XDestroyImage (im); return dots;
+}
+
+// A screen at 125, 150 or 175 % (most laptops): thin dark lines stayed on the panel where the edges of a closed menu had
+// been, because the part painted again ended in the middle of the screen's pixels. The panel before any menu and after
+// four of them must be the same picture. Run with SDL_VIDEO_X11_SCALING_FACTOR and ZOO_GUI_SCALE at 1.5.
+static bool hostGuiMenuTraces()
+{
+    const char* H = "gui-menu-traces";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    in.gui->set_scale (in.p, gGuiScale);
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    const Sz screen = screenSize();
+    if ((int) w > screen.w || (int) h + 60 > screen.h) { printf ("  the panel is larger than this screen: skipped\n"); in.gui->destroy (in.p); in.close(); return true; }
+    bool ok = true;
+    {
+        Win win ((int) w, (int) h + 60); auto cw = clapWin (win.w);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
+        pumpUi ({ &in }, 1500);
+        const auto [rx, ry] = screenPos (win.w);
+        const int awayX = rx + (int) w / 2, awayY = ry + (int) h + 40;   // on the DAW's window, below the panel
+        auto picture = [&, rx = rx, ry = ry] { mouseTo (awayX, awayY, false); pumpUi ({ &in }, 900); return screenPicture (rx, ry, (int) w, (int) h); };
+        auto differing = [&] (const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) {
+            int n = 0;
+            for (size_t i = 0; i < a.size() && i < b.size(); ++i)
+            {
+                // The panel's edge ends inside its outermost dots: drawn a second time over itself it is a little lighter there
+                const int x = (int) (i % w), y = (int) (i / w);
+                if (x < 3 || y < 3 || x >= (int) w - 3 || y >= (int) h - 3) continue;
+                int most = 0; for (int s = 0; s < 24; s += 8) most = std::max (most, std::abs ((int) ((a[i] >> s) & 255) - (int) ((b[i] >> s) & 255)));
+                n += most > 6;
+            }
+            return n;
+        };
+        // Drawn with its wood (many shades along the top rail), and at rest: a machine without a graphics card needs a while
+        auto shades = [&] (const std::vector<uint32_t>& a) { const auto row = a.begin() + (std::ptrdiff_t) (w * (h / 60)); return a.size() < w * h ? (size_t) 0 : std::set<uint32_t> (row, row + (std::ptrdiff_t) w).size(); };
+        auto before = picture(); int still = (int) before.size();
+        for (int tries = 0; tries < 25 && (still > 200 || shades (before) < 60); ++tries) { auto next = picture(); still = differing (before, next); before = std::move (next); }
+        printf ("  at rest, %d shades along the top rail\n", (int) shades (before));
+        const double places[][2] = { { 0.256, 0.19 }, { 0.591, 0.43 }, { 0.042, 0.66 }, { 0.814, 0.19 } };   // tabs of the Swell, Great and Pedal
+        for (auto& at : places)
+        {
+            const int x = rx + (int) std::lround (w * at[0]), y = ry + (int) std::lround (h * at[1]);
+            mouseTo (x, y, false); pumpUi ({ &in }, 250);
+            mouseButton (x, y, true, 3); pumpUi ({ &in }, 80); mouseButton (x, y, false, 3);
+            int shown = 0;   // (drawn late on a machine without a graphics card)
+            for (int tries = 0; tries < 20 && shown < 2000; ++tries) { pumpUi ({ &in }, 250); shown = differing (before, screenPicture (rx, ry, (int) w, (int) h)); }
+            if (shown < 2000) { fail (H, "no menu came up"); ok = false; break; }
+            mouseButton (x, y, true, 1); pumpUi ({ &in }, 80); mouseButton (x, y, false, 1); pumpUi ({ &in }, 500);   // closes it, moves nothing
+            auto after = picture(); int left = differing (before, after);
+            for (int tries = 0; tries < 12; ++tries) { auto next = picture(); const int moving = differing (after, next); after = std::move (next); left = differing (before, after); if (moving <= still) break; }
+            printf ("  menu at %.3f, %.3f: %d dots changed while it was open, %d after (%d without a menu)\n", at[0], at[1], shown, left, still); fflush (stdout);
+            if (left > still + 20) { fail (H, "the closed menu left something on the panel"); ok = false; }
+        }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 60);
+    }
+    in.close();
+    return ok;
+}
+#endif
 
 // The window closed while the mouse holds GLIDE or HARP: the button's release never comes, and it must not stay on.
 static bool hostGuiHeld()
@@ -1296,6 +1614,30 @@ static bool hostTwoCopies()
     return ok;
 }
 
+// In CLAP a key pressed with a velocity of 0 is a key pressed ("should not be interpreted as a NOTE_OFF", events.h).
+static bool hostSoftKeys()
+{
+    const char* H = "soft-keys";
+    for (double velocity : { 1.0 / 127.0, 1.0 / 16383.0, 0.0 })
+    {
+        Inst in; if (! in.open()) return false;
+        activate (in);
+        double top = 0;
+        std::thread ([&] {
+            tAudioThread = true; in.p->start_processing (in.p);
+            Bufs b; EvList ev;
+            clap_event_note e {}; e.header = { sizeof e, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_ON, 0 };
+            e.note_id = -1; e.port_index = 0; e.channel = 0; e.key = 60; e.velocity = velocity; ev.add (e);
+            process (in, b, 256, &ev);
+            for (int i = 0; i < 40; ++i) { process (in, b, 256); for (int n = 0; n < 256; ++n) top = std::max (top, (double) std::fabs (b.c[0][(size_t) n])); }
+            in.p->stop_processing (in.p);
+        }).join();
+        if (top < 0.001) fail (H, "a key pressed with a velocity of " + std::to_string (velocity) + " makes no sound");
+        in.p->deactivate (in.p); in.close();
+    }
+    return true;
+}
+
 static std::vector<HostDef> gHosts = {
     { "threaded", "audio thread plays while the main thread saves/loads state, reads values, services timers", hostThreaded },
     { "worker-pool", "each block on a different worker thread, start/stop_processing there", hostWorkerPool },
@@ -1304,9 +1646,14 @@ static std::vector<HostDef> gHosts = {
     { "reactivation", "deactivate/activate with new rates and block sizes, notes held", hostReactivation },
     { "bare-host", "a host with no extensions at all", hostBare },
     { "clap-events", "note ids, expressions, chokes, MIDI 1/2, sysex, param mod, odd transports", hostClapEvents },
+    { "soft-keys", "keys pressed with the lowest velocities there are, 0 among them", hostSoftKeys },
     { "gui", "window created/shown/hidden/resized/scaled/destroyed while playing, two windows", hostGui },
     { "gui-resize", "window resized by the host's frame, the plugin's Size choice and its resize corner", hostGuiResize },
     { "gui-resize-sync", "gui-resize with a host that resizes and calls set_size inside request_resize (Bitwig-like)", [] { gSyncResize = true; return hostGuiResize(); } },
+    { "gui-opening-scale", "opened four times by a host that follows every request at once (Bitwig, Windows at 150 %): the same size each time", hostGuiOpeningScale },
+#ifdef _WIN32
+    { "gui-scaling-of-the-daw", "a DAW that leaves the scaling of its windows to Windows: the plugin does not change it", hostGuiScalingOfTheDaw },
+#endif
 #ifdef __linux__   // the Mac and Windows run the plugin's message thread on the DAW's own loop
     { "first-instance-deleted", "two instances, the first deleted: the second must keep its host timer (Linux)", hostFirstInstanceDeleted },
 #endif
@@ -1314,12 +1661,20 @@ static std::vector<HostDef> gHosts = {
     { "gui-daw-window", "window in a DAW-like layout (toolbar, WM placement), the DAW window moved, area moved and floated", hostGuiDawWindow },
     { "gui-parent-gone", "the host destroys its window before gui.destroy", hostGuiParentGone },
 #ifdef __linux__
+    { "gui-daw-keys", "the space bar plays and stops the DAW, whatever was clicked on the panel (Linux)", hostGuiDawKeys },
     { "gui-gtk-socket", "a host window that shows the plugin's only from its own event loop (Ardour, GTK)", hostGuiGtkSocket },
 #endif
     { "gui-quick-tap", "taps shorter than a window manager's click to focus: a tab moves once per tap", hostGuiQuickTap },
+#ifdef __linux__
+    { "gui-press-and-go", "a tab tapped and a lever pulled with the pointer already elsewhere when the plugin hears of it", hostGuiPressAndGo },
+#endif
     { "gui-symph", "the Symphonizer plate: opened by the player it stays open from preset to preset, opened by a preset it does not", hostGuiSymph },
     { "gui-arrows", "the presets left out of the list: the arrow goes past them, a Program Change still loads them", hostGuiArrows },
     { "gui-menu", "a tab's menu closed by the panel, by the DAW and with the window: clicks still work, also after reopening", hostGuiMenu },
+    { "gui-learn", "a MIDI control learned from a tab's menu: the DAW is told there is something to save, and only then", hostGuiLearn },
+#ifdef __linux__
+    { "gui-menu-traces", "menus opened and closed: the panel looks as before them, to the last dot (screens at 150 %)", hostGuiMenuTraces },
+#endif
     { "gui-held", "the window closed while the mouse holds GLIDE or HARP: they end with it", hostGuiHeld },
     { "gui-drag-outside", "a lever dragged by the click that gives the window the keyboard, out of the window and around it", hostGuiDragOutside },
 #endif

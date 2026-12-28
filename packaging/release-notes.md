@@ -11,7 +11,7 @@
 - **macOS 10.14 Mojave and 10.15 Catalina on Intel Macs, experimental.** The plugin used to need macOS 11. It has been tested the way those systems draw it, but not yet on a real one: reports are welcome.
 - On large windows, the longest names on the tabs (CLARINET, TRUMPET) stood a little to the left. They are centred again.
 - **A new console, in two arrangements.** The LAYOUT button at the top chooses between **Lincolnwood**, with the controls where the real organ has them, and **Performance**, with what you use while playing nearest to the keys. In both, the presets are a simple selector on the wood, the Leslie is in the lower left corner, and the lower right one has the organ's expression pedal: drag the shoe for the volume, push the levers beside it for GLIDE and HARP. The faders stand upright, together and with their names, the panel is lower than before, and the Symphonizer plate opens below everything, so nothing moves. The plugin remembers your choice.
-- **An output of their own for the Symphonizers.** With the Leslie rocker on LINE, the synthesizer, the strings and the Choir can leave together by a fourth stereo output, **Symphonizer (Line)**, for effects and a level apart from the organ's. It starts switched off: until you turn it on in the DAW (or pick a place for it in the Standalone's Settings) they go out with the keyboard that plays them, as before. In CLAP, where outputs have no switch, they use it as soon as the DAW opens it. The AU still has only its main output.
+- **An output of their own for the Symphonizers.** With the Leslie rocker on LINE, the synthesizer, the strings and the Choir can leave together by a fourth stereo output, **Symphonizer (Line)**, for effects and a level apart from the organ's. It starts switched off: until you turn it on in the DAW (or pick a place for it in the Standalone's Settings) they go out with the keyboard that plays them, as before. In CLAP, where outputs have no switch, they use it as soon as the DAW opens it.
 - **Your MIDI channels, your choice.** MIDI channels, in the SPLIT menu, says which channel plays the Swell, the Great and the Pedal (1, 2 and 3 to begin with), for organs that send others.
 - **What each controller plays, in the Standalone app.** The MIDI button can give a whole controller to the Swell, the Great or the Pedal, whatever channels it sends. Two plain keyboards make two manuals without touching their settings, and a keyboard in a layered or split mode no longer divides itself between the manuals.
 - **Organ outputs turn themselves on.** Picking an output of the audio interface in the Standalone's Settings, under Organ outputs, now also turns it on in the device.
@@ -20,6 +20,7 @@
 - Presets and projects made with the Brass Symphonizer or the Wow Wow up to 0.8.4.9 now open with those circuits again. In 0.8.5 they opened with the synthesizer's nearest settings.
 - **Four sets of strings, in a menu.** The Symphonizer plate's MODEL field chooses between the Freeman, the TGS (Symphonic Holiday), the Symphonic strings of the H25-4 and those of the D575 Cotillion. The TGS keeps one tone over the whole keyboard; the Cotillion starts from a sawtooth and is the brightest. Projects and presets keep the strings they had.
 - **A second Leslie rotor, the Rotosonic.** Right-click the wood or the panel > Leslie speaker > Rotosonic warm. Its oval speaker turns inside the drum and plays through a slot, so each turn swings the volume and the brightness much deeper than the built-in rotor does. The drum's size comes from a photo of a real one and its shadow is calculated; the speaker's own tone is a character, that of an oval paper cone, and not a measured model. The default speaker has not changed.
+- **LINE's separate outputs in the Audio Unit.** Swell, Great, pedals and Symphonizers now leave the Audio Unit by four outputs, as in the VST3 and the CLAP. A project saved on LINE in Ableton Live or REAPER with the Audio Unit needs a track for each of them; the README's **In your DAW** says how, DAW by DAW.
 
 ### Fixes
 
@@ -27,6 +28,14 @@
 - **Presets no longer switch the keyboard split.** A preset saved while the split was on divided the keyboard again each time it was loaded, even after you had switched the split off. The split and its point now change only when you change them; what older presets hold of them is skipped.
 - **A split left on by mistake is easy to see.** The SPLIT button stays lit and the split point stands beside the preset's name while the keyboard is split. SPLIT opens a menu with large rows, and the browser version starts every visit with the split off.
 - **The synthesizer's Repeat no longer clicks.** At every strike the held notes dropped to a fifth of their level all at once, which made a crackle that ran along with the Repeat, loudest on dark, sustained sounds. They now fall in about 5 milliseconds, and the strikes keep their strength and their speed.
+- **Tried in the DAWs themselves**: Ableton Live, FL Studio, Bitwig Studio and REAPER, and on Linux also Ardour. What went wrong there is corrected:
+  - Bitwig on Windows at 125 or 150 % opened the panel smaller each time.
+  - A closed menu left thin lines on the panel at 125, 150 and 175 %.
+  - On macOS and Linux, the space bar no longer started the song after a click on the panel.
+  - FL Studio on macOS showed the Audio Unit small in a large black window.
+  - SIZE could not make the panel smaller in Ardour, and on Linux a click made while the mouse moves on could land on another control.
+  - On Windows, opening the panel changed the screen scaling of a DAW that leaves it to Windows.
+- **VST3 and CLAP closer to their rules**, for Cubase, Nuendo and others: SYNC always gets the DAW's tempo, a MIDI program change finds the presets, a project never opens with the default sound because its state came in pieces, very soft keys sound, and an export keeps the whole tail of the strings.
 
 ## Downloads
 

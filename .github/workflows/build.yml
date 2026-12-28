@@ -395,6 +395,13 @@ jobs:
               ZOO_GUI_SCALE=2 SDL_VIDEO_X11_SCALING_FACTOR=2 xvfb-run -a -s "-screen 0 3840x2400x24" \
                 "$(find build -path build/_deps -prune -o -name ClapZoo -type f -print | head -1)" "$clapmod" $host 1 | grep -E '^(PASS|FAIL)|FAIL in'
             done
+            # at 150 %, as most laptops: the same size at every opening, and nothing of a closed menu left on the panel
+            # (where a pixel of the screen is not a whole point)
+            echo "== CLAP window at 150%"
+            for host in gui-opening-scale gui-resize-sync gui-menu-traces; do
+              ZOO_GUI_SCALE=1.5 SDL_VIDEO_X11_SCALING_FACTOR=1.5 xvfb-run -a -s "-screen 0 3840x2400x24" \
+                "$(find build -path build/_deps -prune -o -name ClapZoo -type f -print | head -1)" "$clapmod" $host 1 | tee at150.txt | grep -E '^(PASS|FAIL)|FAIL in|skipped'; if grep -q skipped at150.txt; then exit 1; fi
+            done
             # the plugin window in a window laid out as a DAW lays it out, the DAW window moved, its plugin
             # area moved and floated (0.8.2 report: panel drawn far from the corner; clicks landing off
             # by how far the DAW window moved), without and with a window manager, and at 200%

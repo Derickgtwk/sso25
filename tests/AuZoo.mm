@@ -527,6 +527,39 @@ static bool hostBounce()
     return true;
 }
 
+// Logic freezes, bounces in place and stops a silent track by the unit's TailTime: it must cover what still sounds, and
+// the host must be told when a lever makes it longer
+static bool hostTail()
+{
+    static const char* H = "au-tail";
+    Unit a; if (! opened (H, a)) return false;
+    auto tail = [&] { Float64 t = -1; UInt32 s = sizeof (t); AudioUnitGetProperty (a.u, kAudioUnitProperty_TailTime, kAudioUnitScope_Global, 0, &t, &s); return (double) t; };
+    int told = 0;
+    const AudioUnitPropertyListenerProc hear = [] (void* n, AudioUnit, AudioUnitPropertyID, AudioUnitScope, AudioUnitElement) { ++*(int*) n; };
+    NEED (AudioUnitAddPropertyListener (a.u, kAudioUnitProperty_TailTime, hear, &told) == noErr, "nobody may listen to the tail");
+    a.render (512); for (int i = 0; i < 20; ++i) { pumpWindows(); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
+    const double plain = tail(); told = 0;
+    const auto all = a.params();
+    for (const char* name : { "Symphonizers", "Strings Low", "Strings High", "String Volume", "Strings Sustain Length" })
+    {
+        bool there = false;
+        for (auto& p : all) if (p.title == name) { a.set (p.id, p.hi); there = true; }
+        NEED (there, std::string ("no parameter called ") + name);
+    }
+    a.render (512); for (int i = 0; i < 20; ++i) { pumpWindows(); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
+    const double longest = tail();
+    a.chord (true); const float held = a.loud (400); a.chord (false);
+    a.loud ((int) (longest * 48000 / 512) - 10);
+    const float left = a.loud (100);
+    printf ("  the tail is %.1f s, with the strings' longest sustain %.1f s (told %d times); played at %.4f, after the tail %.6f\n", plain, longest, told, held, left);
+    NEED (plain >= 4 && plain < 10, "the tail of a plain registration is wrong");
+    NEED (longest > 25, "the tail does not follow the strings' sustain");
+    NEED (told > 0, "the host was not told that the tail changed");
+    NEED (held > 0.001f && left < held * 0.001f, "cut while it can still be heard");
+    AudioUnitRemovePropertyListenerWithUserData (a.u, kAudioUnitProperty_TailTime, hear, &told);
+    return true;
+}
+
 // a mono channel strip, and channel counts nobody has
 static bool hostChannels()
 {
@@ -542,6 +575,130 @@ static bool hostChannels()
         if (ch == 2) NEED (r == noErr, "stereo does not work");
         if (ch > 2) NEED (f != noErr || i != noErr, std::to_string (ch) + " channels accepted");
     }
+    return true;
+}
+
+// The organ's four outputs. On LINE Logic takes them all with the instrument on "Multi Output", block after block, and only
+// the first one on "Stereo", as GarageBand does: the whole organ must then be there. Others ask in another order, use the
+// unit's own buffers, bring the memory themselves, begin with an output later on, or give a time that stands still.
+static bool hostOutputs()
+{
+    static const char* H = "au-outputs";
+    static const char* const names[] = { "Main / Swell", "Great (Line)", "Pedal (Line)", "Symphonizer (Line)" };
+    static constexpr UInt32 N = 512;
+
+    struct Host   // a track with the organ on LINE, one stop on each keyboard and the strings on the Swell
+    {
+        Unit a { 48000, N, false };
+        double time = 0;
+        std::vector<float> l[4], r[4];   // everything each output has given
+        OSStatus error = noErr;
+
+        OSStatus format (UInt32 output, UInt32 channels)
+        {
+            const AudioStreamBasicDescription f { 48000, kAudioFormatLinearPCM, kAudioFormatFlagsNativeFloatPacked | kAudioFormatFlagIsNonInterleaved, 4, 1, 4, channels, 32, 0 };
+            return AudioUnitSetProperty (a.u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, output, &f, sizeof (f));
+        }
+        std::string start (const std::vector<UInt32>& hostsMemory = {})   // the outputs for which the host brings the memory
+        {
+            for (UInt32 k = 0; k < 4; ++k) if (format (k, 2) != noErr) return "output " + std::to_string (k + 1) + " refuses 48 kHz in stereo";
+            const UInt32 allocate = 0;
+            for (UInt32 k : hostsMemory)
+                if (AudioUnitSetProperty (a.u, kAudioUnitProperty_ShouldAllocateBuffer, kAudioUnitScope_Output, k, &allocate, sizeof (allocate)) != noErr) return "output " + std::to_string (k + 1) + " refuses the host's memory";
+            if (a.init (48000, N) != noErr) return "it does not start";
+            const auto all = a.params();
+            for (const char* title : { "Leslie (Internal/External/Line)", "Swell Flute 8'", "Great Melodia 8'", "Pedal Bourdon 16'", "Symphonizers", "Strings High" })
+            {
+                const auto p = std::find_if (all.begin(), all.end(), [&] (const Unit::Param& x) { return x.title == title; });
+                if (p == all.end()) return std::string ("no parameter called ") + title;
+                a.set (p->id, p->hi);
+            }
+            return {};
+        }
+        void block (const std::vector<UInt32>& outputs, bool lent = false, double step = N)
+        {
+            for (UInt32 k : outputs)
+            {
+                const size_t at = l[k].size(); l[k].resize (at + N, 9.0f); r[k].resize (at + N, 9.0f);
+                struct { UInt32 count; AudioBuffer b[2]; } list { 2, { { 1, N * 4, lent ? nullptr : l[k].data() + at }, { 1, N * 4, lent ? nullptr : r[k].data() + at } } };
+                AudioTimeStamp ts {}; ts.mSampleTime = time; ts.mHostTime = mach_absolute_time(); ts.mFlags = kAudioTimeStampSampleTimeValid | kAudioTimeStampHostTimeValid;
+                AudioUnitRenderActionFlags flags = 0;
+                if (const auto e = AudioUnitRender (a.u, &flags, &ts, k, N, (AudioBufferList*) &list)) { error = e; continue; }
+                if (lent) { memcpy (l[k].data() + at, list.b[0].mData, N * 4); memcpy (r[k].data() + at, list.b[1].mData, N * 4); }
+            }
+            time += step;
+        }
+        void blocks (int n, const std::vector<UInt32>& outputs, bool lent = false) { while (n-- > 0) block (outputs, lent); }
+        float peak (int output, size_t from = 0) const { float p = 0; for (size_t i = from; i < l[output].size(); ++i) p = std::max ({ p, std::abs (l[output][i]), std::abs (r[output][i]) }); return p; }
+        // the Swell, then the Great, then the pedal, each let go before the next one
+        void phrase (const std::vector<UInt32>& outputs, bool lent = false)
+        {
+            blocks (4, outputs, lent);
+            for (int channel = 0; channel < 3; ++channel) { a.midi (0x90 | channel, channel == 2 ? 36 : 60, 100); blocks (20, outputs, lent); a.midi (0x80 | channel, channel == 2 ? 36 : 60, 0); blocks (20, outputs, lent); }
+        }
+    };
+
+    Host all; if (! opened (H, all.a)) return false;
+    UInt32 count = 0, size = sizeof (count);
+    AudioUnitGetProperty (all.a.u, kAudioUnitProperty_ElementCount, kAudioUnitScope_Output, 0, &count, &size);
+    NEED (count == 4, std::to_string (count) + " outputs instead of 4");
+    for (UInt32 k = 0; k < 4; ++k)
+    {
+        CFStringRef s = nullptr; size = sizeof (s);
+        AudioUnitGetProperty (all.a.u, kAudioUnitProperty_ElementName, kAudioUnitScope_Output, k, &s, &size);
+        const std::string name = text (s); if (s) CFRelease (s);
+        NEED (name == names[k], "output " + std::to_string (k + 1) + " is called \"" + name + "\"");
+    }
+    // "Stereo" and "Multi Output" are what Logic makes of this list with one entry and of the number of outputs
+    AUChannelInfo layouts[16] {}; size = sizeof (layouts);
+    AudioUnitGetProperty (all.a.u, kAudioUnitProperty_SupportedNumChannels, kAudioUnitScope_Global, 0, layouts, &size);
+    NEED (size == sizeof (AUChannelInfo) && layouts[0].inChannels == 0 && layouts[0].outChannels == 2, "the list of channel counts is not stereo alone");
+    NEED (all.format (1, 1) != noErr, "the Great's output became mono");
+
+    if (const auto e = all.start(); ! e.empty()) { fail (H, e); return false; }
+    all.phrase ({ 0, 1, 2, 3 });
+    // which output sounds in which part of the phrase: blocks 4..23 the Swell's key, 44..63 the Great's, 84..103 the pedal's
+    auto part = [&] (const Host& h, int output, int from) { float p = 0; for (size_t i = (size_t) (from + 2) * N; i < (size_t) (from + 20) * N; ++i) p = std::max (p, std::abs (h.l[output][i])); return p; };
+    for (int k = 0; k < 4; ++k) printf ("  %-19s Swell key %.4f, Great key %.4f, pedal key %.4f\n", names[k], part (all, k, 4), part (all, k, 44), part (all, k, 84));
+    NEED (all.error == noErr, "error " + code (all.error));
+    NEED (part (all, 0, 4) > 0.0005f && part (all, 3, 4) > 0.0005f && part (all, 1, 4) < 0.00001f && part (all, 2, 4) < 0.00001f, "the Swell's key does not play on the main and the Symphonizer's outputs alone");
+    NEED (part (all, 1, 44) > 0.0005f && part (all, 0, 44) < 0.00001f && part (all, 2, 44) < 0.00001f, "the Great's key does not play on its output");
+    NEED (part (all, 2, 84) > 0.0005f && part (all, 0, 84) < 0.00001f && part (all, 1, 84) < 0.00001f, "the pedal's key does not play on its output");
+
+    Host stereo; if (const auto e = stereo.start(); ! e.empty()) { fail (H, e); return false; }
+    stereo.phrase ({ 0 });
+    float apart = 0; for (size_t i = 0; i < stereo.l[0].size(); ++i) apart = std::max ({ apart, std::abs (stereo.l[0][i] - all.l[0][i] - all.l[1][i] - all.l[2][i] - all.l[3][i]), std::abs (stereo.r[0][i] - all.r[0][i] - all.r[1][i] - all.r[2][i] - all.r[3][i]) });
+    printf ("  a host with one output: peak %.4f, away from the sum of the four by %.6f\n", stereo.peak (0), apart);
+    NEED (stereo.error == noErr && apart < stereo.peak (0) * 0.001f, "with one output the organ is not the sum of the four");
+
+    // asked for in another order, in the unit's own buffers, and with the host's memory for all of them or for some
+    for (int way = 0; way < 5; ++way)
+    {
+        static const char* const what[] = { " depends on the order the outputs are asked for", " differs in the unit's own buffers", " differs in the host's memory", " differs in the host's memory, asked for in another order", " differs when only the Great and the pedal are in the host's memory" };
+        Host other; if (const auto e = other.start (way < 2 ? std::vector<UInt32> {} : way < 4 ? std::vector<UInt32> { 0, 1, 2, 3 } : std::vector<UInt32> { 1, 2 }); ! e.empty()) { fail (H, e); return false; }
+        other.blocks (2, { 0, 1, 2, 3 }); other.time = 0; for (auto* x : { other.l, other.r }) for (int k = 0; k < 4; ++k) x[k].clear();
+        Host same; if (const auto e = same.start(); ! e.empty()) { fail (H, e); return false; }
+        same.blocks (2, { 0, 1, 2, 3 }); same.time = 0; for (auto* x : { same.l, same.r }) for (int k = 0; k < 4; ++k) x[k].clear();
+        same.phrase ({ 0, 1, 2, 3 });
+        if (way == 0 || way == 3) other.phrase ({ 3, 1, 0, 2 }); else other.phrase ({ 0, 1, 2, 3 }, way == 1);
+        for (int k = 0; k < 4; ++k) NEED (other.error == noErr && other.l[k] == same.l[k] && other.r[k] == same.r[k], std::string (names[k]) + what[way]);
+    }
+
+    // the Great's output wanted later on: until then its keys are heard on the main one, and silent they are not left with old sound
+    Host later; if (const auto e = later.start(); ! e.empty()) { fail (H, e); return false; }
+    later.blocks (4, { 0 }); later.a.midi (0x91, 60, 100); later.blocks (20, { 0 });
+    NEED (later.peak (0) > 0.0005f, "the Great is lost while nobody takes its output");
+    later.blocks (1, { 0, 1 }); NEED (later.peak (1) == 0, "the first block of an output that was not in use is not silent");
+    later.blocks (4, { 0, 1 }); const size_t from = later.l[0].size(); later.blocks (20, { 0, 1 });
+    NEED (later.peak (1) > 0.0005f && later.peak (0, from) < 0.0001f, "the Great does not move to its output");
+    UInt32 bypass = 1; AudioUnitSetProperty (later.a.u, kAudioUnitProperty_BypassEffect, kAudioUnitScope_Global, 0, &bypass, sizeof (bypass));
+    later.blocks (4, { 0, 1 }); const size_t off = later.l[1].size(); later.blocks (10, { 0, 1 });
+    NEED (later.peak (0, off) == 0 && later.peak (1, off) == 0, "bypassed, an output still sounds");
+
+    // a time that stands still
+    Host still; if (const auto e = still.start(); ! e.empty()) { fail (H, e); return false; }
+    still.a.midi (0x90, 61, 100); for (int i = 0; i < 20; ++i) still.block ({ 0 }, false, 0);
+    NEED (std::vector<float> (still.l[0].end() - N, still.l[0].end()) != std::vector<float> (still.l[0].end() - 2 * N, still.l[0].end() - N), "with a time that stands still the organ repeats one block");
     return true;
 }
 
@@ -742,7 +899,9 @@ static const std::vector<HostDef> kHosts {
     { "au-reset", "the host's reset with keys held", hostReset },
     { "au-transport", "song positions and tempos, sane or not", hostTransport },
     { "au-bounce", "offline bounce, scheduled automation, bypass", hostBounce },
+    { "au-tail", "the tail told to the host against what still sounds (freeze, bounce in place)", hostTail },
     { "au-channels", "mono and odd channel counts", hostChannels },
+    { "au-outputs", "the organ's four outputs: all of them, the first one only, in any order", hostOutputs },
     { "au-editor", "the window opened and closed, drawn, memory", hostEditor },
     { "au-editor-playing", "the window open while the song plays and the tabs move", hostEditorPlaying },
     { "au-two-windows", "two windows of one track, two tracks", hostTwoViews },

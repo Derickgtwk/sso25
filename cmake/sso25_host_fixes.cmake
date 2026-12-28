@@ -85,10 +85,78 @@ sso25_patch ("${sso25_sdlw}" "SSO25_EMBEDDED_RESIZE_ECHO"
     "    if (auto currentSize = getSize(); currentSize != newSize)\n    {\n        YUP_MODULE_DBG (GUI_WINDOWING, \"SDL: setSize \""
     "    if (auto currentSize = getSize(); currentSize != newSize || parentAttachment != nullptr)\n    {\n        YUP_MODULE_DBG (GUI_WINDOWING, \"SDL: setSize \"")
 
+# Linux: with the pointer over the panel, the DAW's own keys did nothing (the space bar did not play) in a DAW whose
+# window has the keyboard itself: X11 gives a key to the window under the pointer, and SDL listens to all of them. What
+# nothing in the panel uses now goes on to the DAW (sso25_window_helpers.inl; ClapZoo gui-daw-keys).
+sso25_patch ("${sso25_gui}/component/yup_Component.cpp" "SSO25_X11_KEYS"
+    "bool Component::internalKeyDown (const KeyPress& keys, const Point<float>& position)\n{\n    return dispatchKey (keys, position, true);\n}"
+    "[[maybe_unused]] static bool sso25KeyTaken = false; // SSO25_X11_KEYS: something in the window used the key just pressed\n\nbool Component::internalKeyDown (const KeyPress& keys, const Point<float>& position)\n{\n    return sso25KeyTaken = dispatchKey (keys, position, true);\n}")
+sso25_patch ("${sso25_sdlw}" "SSO25_X11_KEYS"
+    "                processEvent ([this, keyPress] { handleKeyDown (keyPress, getCursorPosition()); });\n"
+    "            {\n                sso25KeyTaken = false; // SSO25_X11_KEYS\n                processEvent ([this, keyPress] { handleKeyDown (keyPress, getCursorPosition()); });\n#if YUP_LINUX\n                sso25KeyDone (event->key, sso25KeyTaken);\n#endif\n            }\n"
+    "                processEvent ([this, keyPress] { handleKeyUp (keyPress, getCursorPosition()); });\n"
+    "            {\n                processEvent ([this, keyPress] { handleKeyUp (keyPress, getCursorPosition()); });\n#if YUP_LINUX\n                sso25KeyDone (event->key, false);\n#endif\n            }\n"
+    "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n"
+    "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n#if YUP_LINUX\n        SDL_SetX11EventHook (sso25SeeX11Event, nullptr);\n#endif\n")
+
+# Mac: with the plugin's window in front, the DAW's own keys did nothing (the space bar did not play): the panel is a
+# window of its own, glued over the DAW's, so after a click on it the keys come to it, and all of them ended there. A key
+# that nothing in the panel uses now goes on to the DAW, up the views that hold the plugin, as from any plugin that is a
+# plain view in the DAW's window (tests/mac_au_gui_click.mm, au-keys). Ableton Live sends such a key to the program's main
+# window, and the click had made the panel that window: the key came back, was sent again, and Live closed. A panel over a
+# DAW's window is now never the main one, and a key the DAW gives back is left there. REAPER takes its keys in the program,
+# before any window gets them, and only while a window of its own has the keyboard: there it has it for that moment.
+sso25_patch ("${sso25_sdlutil}" "SSO25_HOST_KEYS"
+    "class NativeParentAttachment final : private Timer\n{"
+    "[[maybe_unused]] static bool sso25KeyUsed = false;   // SSO25_HOST_KEYS: the panel did something with the key just pressed\n#if YUP_MAC\nstatic char sso25HostPlace;                           // the view of the DAW that a plugin window is glued over, kept with the window\n#endif\n\nclass NativeParentAttachment final : private Timer\n{"
+    "        [hostView addSubview:placeholder];\n"
+    "        [hostView addSubview:placeholder];\n        objc_setAssociatedObject (getNSWindow(), &sso25HostPlace, placeholder, OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n"
+    "        if (NSWindow* nsWindow = getNSWindow())\n        {\n            [nsWindow orderOut:nil];\n"
+    "        if (NSWindow* nsWindow = getNSWindow())\n        {\n            objc_setAssociatedObject (nsWindow, &sso25HostPlace, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n            [nsWindow orderOut:nil];\n"
+    "        if (isKeyEvent || type == NSEventTypeFlagsChanged)\n        {\n            Cocoa_HandleKeyEvent (SDL_GetVideoDevice(), event);\n\n            if (isKeyEvent)\n                return;\n        }\n"
+    "        if (isKeyEvent || type == NSEventTypeFlagsChanged)\n        {\n            static int withTheDaw = -1;   // the key the DAW has in hand now\n            const int thisKey = isKeyEvent ? [event keyCode] * 2 + (type == NSEventTypeKeyDown ? 1 : 0) : -1;\n            if (isKeyEvent && thisKey == withTheDaw)\n                return;\n\n            sso25KeyUsed = false;\n            Cocoa_HandleKeyEvent (SDL_GetVideoDevice(), event);\n\n            if (isKeyEvent)\n            {\n                static const bool inReaper = [[[NSProcessInfo processInfo] processName] isEqualToString:@\"REAPER\"];\n                static bool passedOn[256] {};   // the keys whose press went to the DAW: letting go of them goes there too\n                NSView* place = objc_getAssociatedObject (self, &sso25HostPlace);\n                bool& passed = passedOn[[event keyCode] & 255];\n                if (place != nil && [place window] != nil && (type == NSEventTypeKeyDown ? ! sso25KeyUsed : passed))\n                {\n                    NSEvent* forHost = [NSEvent keyEventWithType:type location:[event locationInWindow] modifierFlags:[event modifierFlags] timestamp:[event timestamp]\n                                                    windowNumber:[[place window] windowNumber] context:nil characters:[event characters]\n                                     charactersIgnoringModifiers:[event charactersIgnoringModifiers] isARepeat:[event isARepeat] keyCode:[event keyCode]];\n                    const ScopedValueSetter<int> given (withTheDaw, thisKey);\n                    passed = type == NSEventTypeKeyDown;\n                    if (inReaper)\n                    {\n                        [[place window] makeKeyWindow];\n                        [NSApp sendEvent:forHost];\n                        if ([[place window] isKeyWindow])   // not when the key opened or closed a window of the DAW\n                            [self makeKeyWindow];\n                    }\n                    else if (passed)\n                        [place keyDown:forHost];\n                    else\n                        [place keyUp:forHost];\n                }\n                return;\n            }\n        }\n"
+    "    class_replaceMethod (sdlWindowClass, @selector (sendEvent:), reinterpret_cast<IMP> (sendEvent), \"v@:@\");\n"
+    "    class_replaceMethod (sdlWindowClass, @selector (sendEvent:), reinterpret_cast<IMP> (sendEvent), \"v@:@\");\n\n    // the DAW's own window stays the program's main one while the panel has the keyboard\n    using CanBecomeMainFn = BOOL (*) (id, SEL);\n    const Method mainMethod = class_getInstanceMethod (sdlWindowClass, @selector (canBecomeMainWindow));\n    static const auto originalCanBecomeMain = reinterpret_cast<CanBecomeMainFn> (method_getImplementation (mainMethod));\n    const CanBecomeMainFn canBecomeMain = [] (id self, SEL selector) -> BOOL\n    {\n        return objc_getAssociatedObject (self, &sso25HostPlace) == nil && originalCanBecomeMain (self, selector);\n    };\n    class_replaceMethod (sdlWindowClass, @selector (canBecomeMainWindow), reinterpret_cast<IMP> (canBecomeMain), method_getTypeEncoding (mainMethod));\n")
+sso25_patch ("${sso25_sdlw}" "SSO25_HOST_KEYS"
+    "    updateKeyModifiers (keys.getModifiers());\n\n    if (Desktop::hasInputFilters() && Desktop::getInstance()->filterKeyDown (component, keys, position))\n        return;\n"
+    "    updateKeyModifiers (keys.getModifiers());\n    sso25KeyUsed = true; // SSO25_HOST_KEYS\n\n    if (Desktop::hasInputFilters() && Desktop::getInstance()->filterKeyDown (component, keys, position))\n        return;\n"
+    "    if (lastComponentFocused != nullptr)\n        lastComponentFocused->internalKeyDown (keys, position); // TODO: remove position\n    else\n        component.internalKeyDown (keys, position);\n"
+    "    sso25KeyUsed = lastComponentFocused != nullptr ? lastComponentFocused->internalKeyDown (keys, position) // TODO: remove position\n                                                   : component.internalKeyDown (keys, position);\n")
+
+# Mac, FL Studio 2026, AU: the panel stood small in the corner of a large black window that covered the DAW. Making the
+# window lets the system deliver the events that wait (SDL_PumpEvents), and FL gives the plugin's view its size in one of
+# them: the view and the panel took it, the window, which was not ready yet, kept the size from before. It now takes the
+# new one as soon as it is there (tests/mac_au_gui_click.mm, au-size).
+sso25_patch ("${sso25_yup_src}/modules/yup_gui/component/yup_Component.cpp" "SSO25_SIZE_WHILE_MADE"
+    "    native = ComponentNative::createFor (*this, nativeOptions, parent);\n"
+    "    const auto sizeBefore = boundsInParent.getSize();\n    native = ComponentNative::createFor (*this, nativeOptions, parent);\n\n    // SSO25_SIZE_WHILE_MADE: the host changed the size while the window was being made (getSize() tells the window's)\n    if (parent != nullptr && native != nullptr && boundsInParent.getSize() != sizeBefore)\n        native->setSize (boundsInParent.getSize().to<int>());\n")
+
+# ... and that size was not the panel's: FL gives the view the 561x410 its own window starts with, and only when it hears
+# of the view's size again does it take that for its window, which then stayed small, with the panel shrunk in it. In FL
+# the view now keeps the panel's size while the window is being made, and FL's window follows it (au-size-opening).
+sso25_patch ("${sso25_yup_src}/modules/yup_audio_plugin_client/au/yup_audio_plugin_client_AU.mm" "SSO25_OPENING_SIZE"
+    "        if (editorComponent == nullptr)\n            return size;\n\n        const auto constrained ="
+    "        if (editorComponent == nullptr)\n            return size;\n\n        if (makingWindow) // SSO25_OPENING_SIZE\n            return [view frame].size;\n\n        const auto constrained ="
+    "        editorComponent->addToDesktop (options, (__bridge void*) view);\n"
+    "        {\n            const ScopedValueSetter<bool> scoped (makingWindow, AudioProcessor::getHostType().isFLStudio());\n            editorComponent->addToDesktop (options, (__bridge void*) view);\n        }\n\n"
+    "    bool resizingEditorToBounds = false;\n    bool resizingViewToEditor = false;\n"
+    "    bool resizingEditorToBounds = false;\n    bool resizingViewToEditor = false;\n    bool makingWindow = false;   // in FL Studio: the view keeps the panel's size until its window is there\n")
+
 # The mark SDL reads for the Linux embedded window position fix in sso25_patch_sdl() below.
 sso25_patch ("${sso25_sdlw}" "SSO25_X11_EMBEDDED_POS"
     "        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n"
     "        SDL_SetBooleanProperty (SDL_GetWindowProperties (window), \"sso25.embedded\", true); // SSO25_X11_EMBEDDED_POS\n        parentAttachment = std::make_unique<NativeParentAttachment> (parent, window);\n")
+
+# Linux: a click made while the mouse is on its way to somewhere else landed there, on another control or on none, and
+# the panel's corner stayed behind when it was dragged quickly (Ardour, MuseScore). YUP took a press for where the pointer
+# is when it hears of it, and with a busy DAW, or a window manager that holds the click for a moment, that is later. X11
+# sends the place with the press and SDL keeps it in the event: it is now taken from there (ClapZoo gui-press-and-go).
+# The Mac and Windows keep the pointer's place: there SDL hears no movements over a window that has not the keyboard.
+if (UNIX AND NOT APPLE)
+    sso25_patch ("${sso25_sdlw}" "SSO25_PRESS_PLACE"
+        "            auto cursorPosition = getCursorPosition();\n#endif\n            auto mouseButton = toMouseButton (event->button.button);\n"
+        "            // SSO25_PRESS_PLACE: where the button went down or up, not where the pointer has got to since\n            auto cursorPosition = event->button.windowID == SDL_GetWindowID (window)\n                                    ? Point<float> { event->button.x, event->button.y } / windowUnitsPerPoint + unboundedMouseOffset\n                                    : getCursorPosition();\n#endif\n            auto mouseButton = toMouseButton (event->button.button);\n")
+endif()
 
 # ... and SDL, hiding or destroying a window X11 no longer has, took the failed size query for a
 # window still on screen and waited for ever for the X server to say it was hidden.
@@ -224,3 +292,104 @@ sso25_patch ("${sso25_auw}" "SSO25_AU_STATE_CHECK"
 sso25_patch ("${sso25_auw}" "SSO25_AU_SONG_POSITION"
     "            result.setTimeInSamples (static_cast<int64_t> (currentSampleInTimeline));\n"
     "            // SSO25_AU_SONG_POSITION: a position no song has, or \"not a number\", is not turned into a whole number\n            if (std::abs (currentSampleInTimeline) < 9.0e18)\n                result.setTimeInSamples (static_cast<int64_t> (currentSampleInTimeline));\n")
+
+# VST3, a DAW that keeps to the rules of VST 3.7 (Cubase, Nuendo) may give a plugin only the song information it asks
+# for. YUP's wrapper offers the question (IProcessContextRequirements) and answers it with "nothing", so the tempo and
+# the position could be left out and the repeats would not follow the song (Vst3Zoo song-info-as-asked). The wrapper
+# now asks for all there is, as JUCE's does.
+sso25_patch ("${sso25_vst3w}" "SSO25_SONG_INFO_ASKED"
+    "        setControllerClass (YupPlugin_Controller_UID);\n"
+    "        setControllerClass (YupPlugin_Controller_UID);\n\n        // SSO25_SONG_INFO_ASKED\n        using Needs = Vst::IProcessContextRequirements;\n        processContextRequirements.flags = Needs::kNeedSystemTime | Needs::kNeedContinousTimeSamples | Needs::kNeedProjectTimeMusic\n                                         | Needs::kNeedBarPositionMusic | Needs::kNeedCycleMusic | Needs::kNeedSamplesToNextClock\n                                         | Needs::kNeedTempo | Needs::kNeedTimeSignature | Needs::kNeedChord | Needs::kNeedFrameRate\n                                         | Needs::kNeedTransportState;\n")
+
+# VST3 MIDI program changes: the format has no event for them. The DAW asks which unit (IUnitInfo) the MIDI input's
+# channel plays and moves the parameter that chooses from that unit's program list. YUP's wrapper has one unit, with the
+# presets as its list, but answered "no unit" for the MIDI input and for every output but the first
+# (Vst3Zoo program-change). Every bus and channel now belongs to that one unit, as in JUCE's wrapper.
+sso25_patch ("${sso25_vst3w}" "SSO25_UNIT_BY_BUS"
+    "        if (type == Vst::kAudio && dir == Vst::kInput && busIndex == 0)\n        {\n            unitId = Vst::kRootUnitId;\n            return kResultOk;\n        }\n\n        if (type == Vst::kAudio && dir == Vst::kOutput && busIndex == 0)\n        {\n            unitId = Vst::kRootUnitId;\n            return kResultOk;\n        }\n\n        return kResultFalse;\n"
+    "        ignoreUnused (type, dir, busIndex, channel); // SSO25_UNIT_BY_BUS: there is one unit\n        unitId = Vst::kRootUnitId;\n        return kResultOk;\n")
+
+# VST3 silence flags: a DAW may leave out of the mix, and stop processing, an output flagged as silent (Cubase and Nuendo
+# do). The flags are the plugin's to write, and YUP's wrapper left them as the DAW handed them over: still set from the
+# block before, a playing organ would be taken for silent (Vst3Zoo silence-flags). An output in use is now never flagged,
+# and one that is switched off, which the wrapper clears, always is.
+sso25_patch ("${sso25_vst3w}" "SSO25_SILENCE_FLAGS"
+    "        // --- Process Audio ---\n        if (data.numSamples > 0 && data.outputs != nullptr)\n        {\n"
+    "        // --- Process Audio ---\n        if (data.numSamples > 0 && data.outputs != nullptr)\n        {\n            // SSO25_SILENCE_FLAGS\n            for (int32 busIdx = 0; busIdx < data.numOutputs; ++busIdx)\n            {\n                const bool cleared = busIdx > 0 && busIdx < static_cast<int32> (audioOutputs.size()) && ! audioOutputs[static_cast<size_t> (busIdx)]->isActive();\n                const auto channels = jlimit (static_cast<int32> (0), static_cast<int32> (63), data.outputs[busIdx].numChannels);\n                data.outputs[busIdx].silenceFlags = cleared ? (static_cast<uint64> (1) << channels) - 1 : 0;\n            }\n\n")
+
+# VST3 states: the wrapper read a state from where the DAW had left the stream and gave up at the first read that did not
+# say "ok". A stream left at its end after writing gave nothing, and one whose reads never say "ok" (JUCE's wrapper has a
+# note on WaveLab) only its first 4 KB, a quarter of the organ's state: both opened with the default sound
+# (Vst3Zoo state-streams). A read that fills the buffer is now followed by another whatever it says, and a stream that
+# gives nothing is read once more from its start.
+sso25_patch ("${sso25_vst3w}" "SSO25_STATE_STREAMS"
+    "    // Some hosts report failure on the read that reaches the end of the stream, keep its bytes\n    for (;;)\n"
+    "    // Some hosts report failure on the read that reaches the end of the stream, keep its bytes\n    for (bool fromStart = false;;) // SSO25_STATE_STREAMS\n"
+    "        if (result != kResultOk || bytesRead <= 0)\n            break;\n    }\n\n    return data;\n"
+    "        if (bytesRead <= 0 && data.isEmpty() && ! fromStart)\n        {\n            fromStart = true;\n            if (stream.seek (0, IBStream::kIBSeekSet, nullptr) == kResultOk)\n                continue;\n        }\n\n        const bool more = result == kResultOk || (bytesRead >= static_cast<int32> (sizeof (buffer)) && data.getSize() < (1u << 24));\n        if (! more || bytesRead <= 0)\n            break;\n    }\n\n    return data;\n")
+
+# Audio Unit: what the player changes that is no parameter (a learned MIDI control, the tube, the speaker, the window's
+# size) was never told to the DAW: YUP's AU wrapper left that kind of change out, though its VST3 and CLAP wrappers pass
+# it on. The unit now says that its saved state (ClassInfo) is another, as JUCE's does.
+sso25_patch ("${sso25_auw}" "SSO25_AU_STATE_CHANGED"
+    "        notifyPreset = 1 << 4\n    };\n"
+    "        notifyPreset = 1 << 4,\n        notifyState = 1 << 5 // SSO25_AU_STATE_CHANGED\n    };\n"
+    "        flags |= details.programChanged ? notifyPreset : 0u;\n"
+    "        flags |= details.programChanged ? notifyPreset : 0u;\n        flags |= details.nonParameterStateChanged ? notifyState : 0u;\n"
+    "        if ((flags & notifyPreset) != 0)\n            updatePresentPreset();\n"
+    "        if ((flags & notifyPreset) != 0)\n            updatePresentPreset();\n\n        if ((flags & notifyState) != 0)\n            PropertyChanged (kAudioUnitProperty_ClassInfo, kAudioUnitScope_Global, 0);\n")
+
+# The softest keys. MIDI has 127 velocities and takes 0 for a key let go; VST3 and CLAP send a fraction, and both
+# wrappers cut it to a whole number: a key pressed softer than 1/127, as MIDI 2.0 keyboards can, was let go instead of
+# pressed. In CLAP even 0 is a key pressed (events.h: "should not be interpreted as a NOTE_OFF"). SSO-25 plays every
+# key at the same strength, so nothing else changes (Vst3Zoo and ClapZoo soft-keys).
+sso25_patch ("${sso25_vst3w}" "SSO25_SOFT_KEYS"
+    "                                                                  static_cast<uint8> (e.noteOn.velocity * 127.0f)),\n"
+    "                                                                  static_cast<uint8> (e.noteOn.velocity > 0.0f ? jlimit (1, 127, static_cast<int> (jmin (e.noteOn.velocity, 1.0f) * 127.0f)) : 0)), // SSO25_SOFT_KEYS\n")
+sso25_patch ("${sso25_clapw}" "SSO25_SOFT_KEYS"
+    "            return MidiMessage::noteOn (clampMidiChannel (noteEvent->channel),\n                                        noteEvent->key,\n                                        static_cast<uint8> (clampMidiValue (noteEvent->velocity * 127.0)));\n"
+    "            return MidiMessage::noteOn (clampMidiChannel (noteEvent->channel),\n                                        noteEvent->key,\n                                        static_cast<uint8> (jmax (1, clampMidiValue (noteEvent->velocity * 127.0)))); // SSO25_SOFT_KEYS\n")
+
+# Windows with its screen at 125, 150 % ... (most laptops), in Bitwig Studio, VST3 and CLAP: the panel opened too small, and
+# smaller again every time its window was opened (1864, 1244, 828, 552, 368 pixels wide at 150 %), also in the saved
+# song. While the window is being made the panel already counts as "on the desktop", but has no window to take the scale
+# from: YUP then said 1. A size asked for in that moment was 1.5 times too small, the host followed it, handed it back
+# once the window had its real scale, and the organ keeps the size of its panel. Until there is a window, the scale is
+# the one the host gave (ClapZoo gui-opening-scale).
+sso25_patch ("${sso25_wrappers}/common/yup_AudioPluginUtilities.h" "SSO25_OPENING_SCALE"
+    "        if (editor.isOnDesktop())\n            return editor.getScaleDpi();\n"
+    "        if (editor.isOnDesktop() && editor.getNativeComponent() != nullptr) // SSO25_OPENING_SCALE\n            return editor.getScaleDpi();\n")
+
+# A screen at 125, 150 or 175 % (most laptops): thin dark lines stayed on the panel where the edges of a closed menu had
+# been. The parts of the window that are painted again were rounded to whole points, which at 150 % end in the middle of a
+# pixel of the screen: such an edge is painted half over what was there before, and half of the menu's dark edge stayed.
+# They are now rounded to whole pixels of the screen (ClapZoo gui-menu-traces).
+sso25_patch ("${sso25_yup_src}/modules/yup_gui/component/yup_Component.cpp" "SSO25_SCREEN_PIXELS"
+    "/** Returns the rectangles of @a region that lie inside @a localBounds mapped through @a toTopLevel,\n"
+    "/** SSO25_SCREEN_PIXELS: the smallest area of whole pixels of the screen around one given in points. */\nRectangle<float> wholeScreenPixels (const Rectangle<float>& area, float scale)\n{\n    const auto left = std::floor (area.getX() * scale + 0.001f);\n    const auto top = std::floor (area.getY() * scale + 0.001f);\n    const auto right = std::ceil (area.getRight() * scale - 0.001f);\n    const auto bottom = std::ceil (area.getBottom() * scale - 0.001f);\n\n    return { left / scale, top / scale, (right - left) / scale, (bottom - top) / scale };\n}\n\n/** Returns the rectangles of @a region that lie inside @a localBounds mapped through @a toTopLevel,\n"
+    "RectangleList<float> intersectRepaintRegion (const RectangleList<float>& region, const Rectangle<float>& localBounds, const AffineTransform& toTopLevel)\n"
+    "RectangleList<float> intersectRepaintRegion (const RectangleList<float>& region, const Rectangle<float>& localBounds, const AffineTransform& toTopLevel, float scale)\n"
+    "        const auto clipped = clipBounds.intersection (rect).smallestIntContainer();\n"
+    "        const auto inside = clipBounds.intersection (rect);\n\n        if (inside.isEmpty())\n            continue;\n\n        const auto clipped = wholeScreenPixels (inside, scale);\n"
+    "    auto boundsToRedraw = intersectRepaintRegion (repaintRegions, getPaintBounds(), toTopLevel);\n"
+    "    auto boundsToRedraw = intersectRepaintRegion (repaintRegions, getPaintBounds(), toTopLevel, g.getContextScale());\n"
+    "        auto region = intersectRepaintRegion (repaintRegions, canvasBounds, toTopLevel);\n"
+    "        auto region = intersectRepaintRegion (repaintRegions, canvasBounds, toTopLevel, g.getContextScale());\n")
+sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_WindowingUtilities_sdl.cpp" "SSO25_SCREEN_PIXELS"
+    "static RectangleList<float> makeRepaintRegion (const RectangleList<float>& dirtyAreas,\n                                               const Rectangle<float>& contentBounds,\n                                               ComponentNative::RepaintMode mode)\n{\n"
+    "static RectangleList<float> makeRepaintRegion (const RectangleList<float>& dirtyAreas,\n                                               const Rectangle<float>& contentBounds,\n                                               ComponentNative::RepaintMode mode,\n                                               float scale) // SSO25_SCREEN_PIXELS\n{\n    const auto wholePixels = [scale] (const Rectangle<float>& area) -> Rectangle<float>\n    {\n        const auto left = std::floor (area.getX() * scale + 0.001f);\n        const auto top = std::floor (area.getY() * scale + 0.001f);\n        const auto right = std::ceil (area.getRight() * scale - 0.001f);\n        const auto bottom = std::ceil (area.getBottom() * scale - 0.001f);\n\n        return { left / scale, top / scale, (right - left) / scale, (bottom - top) / scale };\n    };\n\n"
+    "            const auto clipped = rect.intersection (contentBounds).enlarged (0.5f).smallestIntContainer();\n"
+    "            const auto clipped = wholePixels (rect.intersection (contentBounds).enlarged (0.5f));\n"
+    "    region.addWithoutMerge (dirtyAreas.getBoundingBox().enlarged (0.5f).smallestIntContainer());\n"
+    "    region.addWithoutMerge (wholePixels (dirtyAreas.getBoundingBox().enlarged (0.5f)));\n")
+sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_Windowing_sdl.cpp" "SSO25_SCREEN_PIXELS"
+    "                const auto repaintRegion = makeRepaintRegion (repaintAreas, localBounds, repaintMode);\n"
+    "                const auto repaintRegion = makeRepaintRegion (repaintAreas, localBounds, repaintMode, dpiScale); // SSO25_SCREEN_PIXELS\n")
+
+# Windows: a plugin does not say how the DAW's windows are scaled. SDL, when the plugin's window was made, told Windows
+# that the whole program scales its own windows (per monitor). In a DAW that leaves this to Windows, the windows it made
+# after that were drawn for another scale than the ones it already had. Only the Standalone, a program of its own, says it
+# now (ClapZoo gui-scaling-of-the-daw).
+sso25_patch ("${sso25_gui}/native/yup_Initialisation_sdl.cpp" "SSO25_SCALING_OF_THE_DAW"
+    "    // Initialise SDL\n    SDL_SetMainReady();\n"
+    "#if YUP_WINDOWS\n    if (! YUPApplicationBase::isStandaloneApp())\n        SDL_SetHint (\"SDL_WINDOWS_DPI_AWARENESS\", \"unchanged\"); // SSO25_SCALING_OF_THE_DAW: a word SDL does not know, so it says nothing to Windows\n#endif\n\n    // Initialise SDL\n    SDL_SetMainReady();\n")

@@ -296,7 +296,7 @@ if (sso25_vst3sdk_dir)
     elseif (UNIX)
         find_package (X11 REQUIRED)
         find_package (Threads REQUIRED)
-        target_link_libraries (Vst3Zoo PRIVATE ${CMAKE_DL_LIBS} X11::X11 Threads::Threads)
+        target_link_libraries (Vst3Zoo PRIVATE ${CMAKE_DL_LIBS} X11::X11 X11::Xtst Threads::Threads)   # XTest clicks in the panel
     endif()
 endif()
 

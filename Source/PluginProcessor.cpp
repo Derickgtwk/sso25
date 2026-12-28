@@ -399,7 +399,6 @@ LowreyAudioProcessor::LowreyAudioProcessor()
 LowreyAudioProcessor::~LowreyAudioProcessor()
 {
     stopTimer();
-    cancelPendingUpdate();
     for (size_t i = 0; i < paramList.size(); ++i)
         if (learnGestureUntil[i] != 0.0) paramList[i]->endChangeGesture();
 }
@@ -423,6 +422,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
         engine.setEnsembleOutputs (nullptr, nullptr);
         return;
     }
+    tailTold = tailSeconds();   // the DAW asks for it now
     engine.prepare (spec.sampleRate);
     tube.setOversampling (lowrey::UserSettings::ampOversamplingNow());
     tube.setPreampTube (preampTube.load());
@@ -597,6 +597,8 @@ bool LowreyAudioProcessor::applyLearned (int key, int value, bool isCc, bool not
     return true;
 }
 
+// What the audio thread leaves for the message thread. It only sets a flag: waking this thread from there would lock,
+// and may allocate.
 // A learned control changed a parameter on the audio thread, where the host cannot be told. Here,
 // on the message thread, the host gets the new value inside a gesture, as if the control on screen
 // had been moved: the DAW shows it, records it as automation, and does not send its own older value
@@ -605,6 +607,10 @@ void LowreyAudioProcessor::timerCallback()
 {
     // another process's instance may have changed the user's settings (every 2 s is enough)
     if (--settingsPoll <= 0) { settingsPoll = 60; lowrey::UserSettings::poll(); }
+
+    if (const int p = pendingProgram.exchange (-1); p >= 0) loadPreset (p);
+    if (justLearned.exchange (false)) changedByHand();
+    if (tailMoved.exchange (false)) updateHostDisplay (ChangeDetails().withTailChanged (true));
 
     const double now = yup::Time::getMillisecondCounterHiRes();
     if (anyLearnedMoved.exchange (false, std::memory_order_acquire))
@@ -659,6 +665,7 @@ void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
                 midiMap[(size_t) key] = learn | (isCc ? 0 : kToggleFlag); // a pad or a footswitch note toggles
                 lastMidiValue[(size_t) key] = (yup::uint8) value;
                 learnedKey = key;
+                justLearned = true;
                 return;
             }
             if (applyLearned (key, value, isCc, noteOn)) return;
@@ -702,8 +709,31 @@ void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
     else if (m.isProgramChange())
     {
         pendingProgram = m.getProgramChangeNumber(); // the list lives on the message thread
-        triggerAsyncUpdate();
     }
+}
+
+// How long the organ can go on after the last key is up. A DAW renders and freezes that much after the last note, and
+// may stop a plugin that has had nothing to play for as long (Cubase and Nuendo do). The organ's own sustains, the
+// percussions and the Leslie end within 4.1 s. What is slower are the Symphonizers, which fall by a time constant their
+// levers set: the Freeman's strings (StringSymphonizer), the H25-4's strings and the choir (SymphonizersH25, ChoirD575),
+// the synthesizer's release (SynthSymphonizer). Nine of them are 78 dB. Vst3Zoo's tail measures what is left.
+int LowreyAudioProcessor::tailSeconds() const noexcept
+{
+    double seconds = 4.5;
+    if (on (ap.symphOn))
+    {
+        auto falls = [&seconds] (double least, double most, const yup::AudioParameter* lever)
+        { seconds = std::max (seconds, 9.0 * least * std::pow (most / least, (double) yup::jlimit (0.0f, 1.0f, val (lever)))); };
+
+        const bool freeman = val (ap.stringsModel) < 0.5f;
+        bool slower = false;   // the H25-4's strings, the choir
+        for (auto* c : ap.choir) slower = slower || on (c);
+        if (! freeman) for (auto* v : ap.h25Strings) slower = slower || on (v);
+        if (slower) falls (0.05, 2.0, ap.strSustain);
+        if (freeman && (on (ap.strLow) || on (ap.strHigh))) falls (0.05, 4.0, ap.strSustain);
+        if (val (ap.synthF[22]) > 0.0f) falls (0.005, 5.0, ap.synthF[16]);
+    }
+    return (int) std::ceil (seconds);
 }
 
 void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& context)
@@ -715,6 +745,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     if (! turn.mine || mono.empty()) { buffer.clear(); return; } // being prepared, or not prepared yet
     if (resetAsked.exchange (false)) engine.allNotesOff();   // before this block's own notes
 
+    if (const int tail = tailSeconds(); tailTold.exchange (tail) != tail) tailMoved = true;
     Settings s; buildSettings (s);
     // The repeats in time with the DAW: the period from its tempo, the phase from its
     // position. The lever's note value is the time from one strike to the next: the Marimba Repeat's two
@@ -1464,6 +1495,7 @@ bool LowreyAudioProcessor::savePresetFile (const yup::File& target, yup::String&
     if (! file.getParentDirectory().createDirectory() || ! file.replaceWithData (data.getData(), data.getSize()))
     { error = "cannot write " + file.getFullPathName(); return false; }
     setCurrent (name, -1, file);
+    changedByHand();   // the project names the new preset
     refreshPresetList();
     return true;
 }
@@ -1485,18 +1517,12 @@ void LowreyAudioProcessor::setCurrentPreset (int index) noexcept
     const bool pickedAgain = here && getWrapperType() == yup::AudioPluginWrapperType::au && isPresetModified();
     if (index == current.factory && pendingProgram.load() < 0 && ! pickedAgain) return;
     if (here) loadPreset (index);
-    else { pendingProgram = index; triggerAsyncUpdate(); }
+    else pendingProgram = index;
 }
 
 yup::String LowreyAudioProcessor::getPresetName (int index) const
 {
     return yup::isPositiveAndBelow (index, kNumFactoryPresets) ? factory[(size_t) index].name : yup::String();
-}
-
-void LowreyAudioProcessor::handleAsyncUpdate()
-{
-    const int p = pendingProgram.exchange (-1);
-    if (p >= 0) loadPreset (p);
 }
 
 // ------------------------------------------------------------------------- state
