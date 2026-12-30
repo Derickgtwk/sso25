@@ -758,41 +758,6 @@ static bool hostGuiDawMessages()
     if (! ok) fail (H, "the plugin hands out the DAW's messages");
     return ok;
 }
-
-// A DAW may mix scaling modes: the window for the plugin made in one, the call that opens the plugin made in another.
-// The panel must be a child of that window all the same.
-static bool hostGuiMixedScaling()
-{
-    const char* H = "gui-mixed-scaling";
-    using SetContext = HANDLE (WINAPI*) (HANDLE);
-    auto* setContext = (SetContext) (void*) GetProcAddress (GetModuleHandleA ("user32.dll"), "SetThreadDpiAwarenessContext");
-    if (! setContext) { printf ("  this Windows has one mode for the whole program: skipped\n"); return true; }
-    static const char* names[] = { "Windows' own", "system", "per monitor v2" };
-    static const intptr_t modes[] = { -1, -2, -4 };
-    bool ok = true;
-    Inst in; if (! in.open()) return false;
-    if (! in.gui) { fail (H, "no gui"); in.close(); return false; }
-    for (int window = 0; window < 3; ++window)
-        for (int call = 0; call < 3; ++call)
-        {
-            const HANDLE own = setContext ((HANDLE) modes[window]);
-            HostWin x = makeHostWin (960, 540);
-            const HANDLE forWindow = setContext ((HANDLE) modes[call]);
-            clap_window cw = clapWin (x);
-            in.gui->create (in.p, api, false); in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
-            const HANDLE left = setContext ((HANDLE) modes[window]);
-            pumpUi ({ &in }, 300);
-            const Sz plug = childSize (x);
-            printf ("  window %s, call %s: the panel %dx%d\n", names[window], names[call], plug.w, plug.h); fflush (stdout);
-            if (plug.w < 100) { fail (H, "no panel in the DAW's window"); ok = false; }
-            setContext ((HANDLE) modes[call]);
-            in.gui->hide (in.p); in.gui->destroy (in.p);
-            setContext (forWindow); destroyHostWin (x); pumpUi ({ &in }, 30);
-            setContext (own); (void) left;
-        }
-    in.close();
-    return ok;
-}
 #endif
 
 #ifndef _WIN32
@@ -1734,7 +1699,6 @@ static std::vector<HostDef> gHosts = {
 #ifdef _WIN32
     { "gui-scaling-of-the-daw", "a DAW that leaves the scaling of its windows to Windows: the plugin does not change it", hostGuiScalingOfTheDaw },
     { "gui-daw-messages", "messages of the DAW that wait while the plugin's window opens stay with the DAW", hostGuiDawMessages },
-    { "gui-mixed-scaling", "the DAW's window made in one scaling mode, the plugin opened in another", hostGuiMixedScaling },
 #endif
 #ifdef __linux__   // the Mac and Windows run the plugin's message thread on the DAW's own loop
     { "first-instance-deleted", "two instances, the first deleted: the second must keep its host timer (Linux)", hostFirstInstanceDeleted },

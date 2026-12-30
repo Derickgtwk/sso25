@@ -21,6 +21,7 @@
 - **Four sets of strings, in a menu.** The Symphonizer plate's MODEL field chooses between the Freeman, the TGS (Symphonic Holiday), the Symphonic strings of the H25-4 and those of the D575 Cotillion. The TGS keeps one tone over the whole keyboard; the Cotillion starts from a sawtooth and is the brightest. Projects and presets keep the strings they had.
 - **Three Leslies, by their real names.** The Leslie's new MODE field, in the lower left corner, chooses between three built-in units: the **10L-2S**, the Leslie the plugin already had, modelled from the Heritage's drawings with an 8" speaker; the **17L-2S** of the Lincolnwood SSO-25, with a 10" speaker; and the **14L-2S** of the Lincolnwood Deluxe TSO-25, a Rotosonic, whose speaker turns inside its drum, so each turn swings the volume and the brightness much deeper. How long the last two take to change speed comes from the labels of real units. The 17L-2S's speaker is an impulse response made for it, darker than the 10L-2S's; the 14L-2S has the character of an oval paper cone. The same field has **STEREO**, the new name of External, and **LINE**. Projects and presets sound as they did.
 - **LINE's separate outputs in the Audio Unit.** Swell, Great, pedals and Symphonizers now leave the Audio Unit by four outputs, as in the VST3 and the CLAP. A project saved on LINE in Ableton Live or REAPER with the Audio Unit needs a track for each of them; the README's **In your DAW** says how, DAW by DAW.
+- **The version is on the panel.** It stands on the wood beside the plugin's name, and at the top of the menu a right-click on the wood opens.
 
 ### Fixes
 
@@ -35,6 +36,7 @@
   - FL Studio on macOS showed the Audio Unit small in a large black window.
   - SIZE could not make the panel smaller in Ardour, and on Linux a click made while the mouse moves on could land on another control.
   - On Windows, opening the panel changed the screen scaling of a DAW that leaves it to Windows.
+  - On Windows, opening the panel also made the DAW act, too early, on clicks and commands of its own that were still waiting.
 - **VST3 and CLAP closer to their rules**, for Cubase, Nuendo and others: SYNC always gets the DAW's tempo, a MIDI program change finds the presets, a project never opens with the default sound because its state came in pieces, very soft keys sound, and an export keeps the whole tail of the strings.
 
 ## Downloads
