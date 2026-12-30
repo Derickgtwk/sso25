@@ -2641,9 +2641,10 @@ int main (int argc, char** argv)
                         const int from = (int) rate / 5, to = from + (int) rate;   // one second: whole turns
                         for (int i = 0; i < to; ++i)
                         {
-                            const double t = i / rate, w = 2.0 * M_PI * turns * t;
-                            const double y = g.process ((float) std::sin (2.0 * M_PI * hz * t), (float) std::sin (w), (float) std::cos (w));
-                            if (i >= from) for (int k = 0; k < 3; ++k) line[k] += y * std::polar (2.0 / rate, -2.0 * M_PI * (hz + (k - 1) * turns) * t);
+                            const double pi = 3.14159265358979;
+                            const double t = i / rate, w = 2.0 * pi * turns * t;
+                            const double y = g.process ((float) std::sin (2.0 * pi * hz * t), (float) std::sin (w), (float) std::cos (w));
+                            if (i >= from) for (int k = 0; k < 3; ++k) line[k] += y * std::polar (2.0 / rate, -2.0 * pi * (hz + (k - 1) * turns) * t);
                         }
                         const double below = 20 * std::log10 (std::abs (line[0])), at = 20 * std::log10 (std::abs (line[1]) + 1e-9), above = 20 * std::log10 (std::abs (line[2]));
                         CHECK (std::abs (above) < 0.5 && at < -50.0 && below < -25.0, "Space Generator, %.0f Hz at %.0f: %+.1f dB sharp, %.0f dB straight, %.0f dB flat", hz, rate, above, at, below);
