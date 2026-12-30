@@ -89,6 +89,13 @@ open with the new one.
       by the buss, so new keys do not cut the sustain of others. The manual gives no times; from the
       owner's recordings, the note dies about 0.65 s (Med.) and 2.4 s (Long) after the key is
       released.
+- **Chiff** (`chiff`, `Source/dsp/Chiff.h`), from the H25R (service manual Dwg. 1, 2, 5 and 8): a puff of 20 to 30 ms at the
+  start of each Swell note from the second F up, two octaves and a fifth over the key, through the high Tibias' filters and coils.
+  - Each key's keying circuit is solved with the printed parts. It hangs on the keying line, so both repeats strike it again;
+    on the H25R that is its Repeat (the GAK's Marimba Repeat), with the plain repeat it is this plugin's choice.
+  - Not on the paper: the level (chosen by ear) and the coils' Q. The printed +6 V bias would never let the pulse through, so
+    2 V is assumed. The limits of the key groups are partly blurred in the drawing.
+  - A key's circuit sleeps 0.3 s after its last event, and the filters with the last one.
 - **Percussion** (`Source/dsp/Percussion.h`), from the GAK25H (service manual Dwg. 5), not on the
   Festival. It works on the Swell after the tabs' filters (all of it; the GAK has one modulator and a tab
   that sends it either the flutes or the reeds and strings): an FET modulator for all notes (a high-pass path), struck by every key press,

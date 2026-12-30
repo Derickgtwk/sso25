@@ -38,6 +38,7 @@
 #include "Symphonizers.h"
 #include "MultiChannelChorus.h"
 #include "Percussion.h"
+#include "Chiff.h"
 #include "EnsembleBBD.h"
 #include <algorithm>
 #include <cmath>
@@ -158,6 +159,7 @@ struct Settings
     bool repeatTogether = false;        // plain: every note at once; otherwise the Marimba's two groups in turn
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
     int percussion = 0;                 // Percussion (GAK25H, see Percussion.h): 0 Off, 1 Short, 2 Long
+    bool chiff = false;                 // the H25R's Chiff (see Chiff.h): a puff at the start of the Swell's notes
     double strikePeriod = 1.0 / 6.0;   // plain repeat: seconds between two strikes
     bool strikeSynced = false;          // the DAW places its clock: a key strikes at once but does not move it
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
@@ -287,6 +289,7 @@ public:
         cGlideAuto    = (float) std::exp (-1.0 / (0.345 * sr));
         cGlideSoft    = tauCoef (kGlideSoftTau, sr);
         perc.prepare (sr);
+        chiff.prepare (sr);
         cRepeatRise = tauCoef (kRepeatRiseTau, sr);
         cRepeatFall = (float) std::exp (-1.0 / (kRepeatFallTau * sr));
         cPedAtk    = tauCoef (0.004, sr);
@@ -312,6 +315,7 @@ public:
         std::memset (gakV, 0, sizeof (gakV));
         repeatTime = 0.0; repeatMix = 0.0f; repeatKick = 0;
         perc.reset();
+        chiff.reset();
         for (int c = 0; c < 2; ++c) { repeatKey[c] = 0.0f; repeatGain[c] = 1.0f; repeatPulse[c] = false; }
         for (auto& p : point) p = FiringPoint {};
         for (auto& a : pointAmp) a = 0.0f;
@@ -320,7 +324,7 @@ public:
         accompGain = settings.accompSoft ? kAccompSoft : 1.0f;
         pathsMoving = true;
         for (auto& c : chassis) c.reset();
-        if (gen.model() != settings.generator) { gen.setModel (settings.generator); tuneCoils(); }
+        if (gen.model() != settings.generator) { gen.setModel (settings.generator); tuneCoils(); chiff.setModel (settings.generator); }
         genFade = 1.0f;
         resetCoils();
         pedEnv = 0.0f; pedTone = -1; pedLit = false;
@@ -534,6 +538,7 @@ public:
         if (gen.model() != settings.generator && genFade == 0.0f)
         {
             gen.setModel (settings.generator);
+            chiff.setModel (settings.generator);
             tuneCoils();
             resetCoils();
             pathsMoving = true;
@@ -547,6 +552,7 @@ public:
         // the divider tones this block can read (the others are not worked out: see ToneGenerator::tick)
         uint64_t toneNeed[2] = { 0, 0 };
         computeToneNeed (footMask, toneNeed);
+        chiff.prepareBlock (settings.chiff, upperHeld, repeatKeying() || repeatMix != 0.0f, toneNeed);
         // the Symphonizers: only while lit or still fading; their keys need the organ's tones (the pedal
         // first: the synthesizer on the pedals reads the tones of its key)
         {
@@ -709,6 +715,12 @@ public:
             paths[gm].run (collector, [this] (int manual, int input, float x) { chassis[manual].in[input] += x; });
 
             float upperOut = chassis[0].process();
+            if (chiff.active())   // with the flutes: their speakers, Percussion and Ensemble
+            {
+                const float puff = chiff.process (gen.sq, repeatActive ? repeatGain : nullptr, kRepeatGroupOfKey.group);
+                chassis[0].fluteSum += puff;
+                upperOut += puff;
+            }
             if (perc.active())
             {
                 float reeds = upperOut - chassis[0].fluteSum;
@@ -1941,6 +1953,7 @@ private:
 
     bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};
     float envUpper[kNumKeys] {}, envLower[kNumKeys] {};
+    Chiff chiff;                           // on the upper manual's flutes
     Percussion perc;                       // on the upper manual's filters' output
     double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s
     float repeatMix = 0.0f;                // the Marimba Repeat tab, steady supply (0) to pulses (1), smoothed

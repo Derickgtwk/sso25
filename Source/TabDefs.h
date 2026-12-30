@@ -124,6 +124,11 @@ inline constexpr const char* kParamTibia1   = "sw_tibia1";
 inline constexpr TabDef kTibia135Tab = { kParamTibia135, "Tibia", "1 3/5'", "", "", C::Ivory, "" };
 inline constexpr TabDef kTibia1Tab   = { kParamTibia1, "Tibia", "1'", "", "", C::Ivory, "" };
 
+// Chiff (owner, 2026-12-30), the H25R's (see dsp/Chiff.h): a puff of air at the start of the Swell's notes. An Off / On rocker with
+// the Percussion and the Repeat, which strikes it too; its parameter comes after every other one.
+inline constexpr const char* kParamChiff = "chiff";
+inline constexpr TabDef kChiffTab = { kParamChiff, "Chiff", "", "Off", "On", C::Ivory, "" };
+
 // Golden Harp (owner, 2026-12-19), from the Lowrey GAK25H (service manual Dwg. 10): a footswitch that
 // sweeps the chord held on the lower manual up the Swell, and its speed (Slow .. Fast lever on the
 // brass plate, as on the GAK's panel). Both parameters come after every other one. The footswitch is momentary, like Glide:

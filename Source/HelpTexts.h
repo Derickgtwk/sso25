@@ -68,6 +68,9 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamPercussion, "Percussion: Off / Short / Long",
       "Each key you strike on the Swell rings and dies away, over a soft bass that stays, quickly on Short, slowly on Long. "
       "The rocker beside it can repeat the strikes. From the Lowrey GAK25H." },
+    { kParamChiff, "Chiff: Off / On",
+      "The little puff of air a pipe makes as it starts to speak, on every Swell note from the second F up. Best with flutes. "
+      "With a Repeat on, it puffs at every strike. From the Lowrey H25R." },
 
     // ---------------------------------------------------------------- Great
     { kParamAccompLevel, "Accomp 8': Soft / Med.",
@@ -327,7 +330,7 @@ static_assert (allHaveHelp (kGreatTabs, 1), "every Great tab needs a help text (
 static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text");
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
-static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kAccompTab, kGlideDepthTab,
+static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kChiffTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");

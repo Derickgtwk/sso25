@@ -26,7 +26,7 @@ are all its own. The others make it stronger:
 |---|---|
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
 | **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, softer key envelopes, and flutes and reeds placed apart in stereo |
-| **H25R Theater Console** (transistors) | Its two high Tibias, 1 3/5' and 1', and, if you like, its tone generator, which goes higher and has mellower flutes |
+| **H25R Theater Console** (transistors) | Its two high Tibias, 1 3/5' and 1', its Chiff, the puff of air at the start of a pipe's note, and, if you like, its tone generator, which goes higher and has mellower flutes |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
 | **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
 | **D575 Cotillion** (integrated circuits) | A third set of Symphonic Strings, from a sawtooth, and the Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |

@@ -2992,7 +2992,7 @@ void LowreyAudioProcessorEditor::buildTabs()
     };
     // two menus, as it is two parameters: MIDI Learn is for the repeat printed where it is clicked (Marimba also at Off)
     repeat->onMenu = [this, repeat] { showParamMenu (repeat->pressY() < 2.0f / 3.0f ? kParamMarimbaRepeat : kParamPlainRepeat, *repeat); };
-    stock[gPerc] = comboGroup ("PERCUSSION - REPEAT", { percussion, repeat });
+    stock[gPerc] = comboGroup ("PERCUSSION - REPEAT", { percussion, repeat, add (kChiffTab, true, false, false) });
     stock[gSustain] = group ("SUSTAIN - ATTACK", kEffectTabs, 0, kNumEffectSwitches, false, true, false);
     stock[gVoices] = group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false);
     stock[gGr8] = group ("8'", &kAccompTab, 0, 1, false, false, true);

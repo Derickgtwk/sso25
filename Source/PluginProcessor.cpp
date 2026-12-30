@@ -290,6 +290,8 @@ void LowreyAudioProcessor::addParameters()
     // the H25R's two high Tibias (owner, 2026-12-30), after every other parameter
     add (tab (kTibia135Tab, "Swell "), "Swell");
     add (tab (kTibia1Tab, "Swell "), "Swell");
+    // and its Chiff
+    add (choice (kParamChiff, "Chiff", { "Off", "On" }, 0), "Special Effects");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -354,6 +356,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.harp = P (kParamHarp);                    ap.harpSpeed = P (kParamHarpSpeed);
     ap.glideWhole = P (kParamGlideWhole);         ap.splitNote = P (kParamSplitNote);
     for (int i = 0; i < 3; ++i) ap.midiChannel[i] = P (kParamMidiChannels[i]);
+    ap.chiff = P (kParamChiff);
     ap.chorus = P (kParamChorus);          ap.chorusSpeed = P (kParamChorusSpeed);
     ap.strChorus = P (kParamStringChorus);   ap.strCancel = P (kParamStringCancel);   ap.strSustain = P (kParamStringSustain);
     ap.strAnim = P (kParamStringAnim);       ap.strVolume = P (kParamStringVolume);   ap.strBalance = P (kParamStringBalance);
@@ -479,6 +482,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.repeatTogether = on (ap.plainRepeat); s.repeatOn = s.repeatTogether || on (ap.marimbaRepeat);
     s.percussion = yup::jlimit (0, 2, (int) std::lround (val (ap.percussion)));
     s.harpSpeed = val (ap.harpSpeed);
+    s.chiff = on (ap.chiff);
     s.glideWhole = on (ap.glideWhole);
     s.gakKeying = keying.load() == 1;
     s.generator = generator.load() == 1 ? GenH25R : GenLincolnwood;
