@@ -2378,6 +2378,7 @@ void LowreyAudioProcessorEditor::showParamMenu (const yup::String& paramID, yup:
 void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
 {
     auto m = newMenu (nullptr, at);
+    m.note (yup::String ("SSO-25, version ") + YupPlugin_Version);
     m.header ("MIDI");
 
     const int layoutChoice = yup::roundToInt (proc.getPlain (kParamMidiLayout));
@@ -3799,7 +3800,10 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
 
     // the wooden top rail keeps the name engraved in it (owner: the wood stays as it was)
     skin::drawEngraved (g, "SSO-25", { woodArea.getX() + 6.0f, woodArea.getY(), 150.0f, woodArea.getHeight() }, skin::sans (20.0f), yup::Justification::centerLeft, 0.42f);
-    skin::drawEngraved (g, "derickgtwk", { woodArea.getX() + 139.0f, woodArea.getY() + 2.0f, 130.0f, woodArea.getHeight() }, skin::sans (10.0f, false), yup::Justification::centerLeft, 0.35f);
+    // the maker over the version (issue #167)
+    const R maker { woodArea.getX() + 139.0f, woodArea.getY(), 130.0f, woodArea.getHeight() };
+    skin::drawEngraved (g, "derickgtwk", maker.translated (0.0f, -5.5f), skin::sans (10.0f, false), yup::Justification::centerLeft, 0.35f);
+    skin::drawEngraved (g, yup::String ("version ") + YupPlugin_Version, maker.translated (0.0f, 6.5f), skin::sans (10.0f), yup::Justification::centerLeft, 0.12f);
 
     const auto* metal = haveTextures ? &metalImage : nullptr;
     skin::drawPanel (g, panelUpper, metal, tex);

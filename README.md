@@ -177,7 +177,8 @@ Built-in controllers, on any channel:
 
 Some settings are only reached with a **right-click** (on a Mac, Control-click works too):
 
-- **Right-click the wood or the panel**, outside the tabs (the preset's name too): the global menu.
+- **Right-click the wood or the panel**, outside the tabs (the preset's name too): the global menu, with the
+  version at the top (it is also on the wood, beside the plugin's name).
   - *MIDI*: **Keyboard layout** (three channels or one split keyboard), the list of **learned
     controls** (click one to forget it) and **Forget all learned controls**.
   - *Sound*: **Amp oversampling** (Off to 16x: smoother highs when Drive distorts, more CPU; a
