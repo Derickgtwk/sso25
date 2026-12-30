@@ -98,6 +98,12 @@ public:
     int getKeying() const noexcept { return keying.load(); }
     int getChoirVowel() const noexcept { return choirVowelNow.load (std::memory_order_relaxed); }
     void setKeying (int v) noexcept { keying = yup::jlimit (0, 1, v); }
+    // The tone generator (owner, 2026-12-30): 0 = Lincolnwood, the organ's own, 1 = the Lowrey H25R's, which goes higher
+    // (its foldback and flute groups with it: dsp/ToneGenerator.h). Saved the same way.
+    static constexpr const char* kPresetGenerator  = "generator";
+    static constexpr const char* generatorName (int v) noexcept { return v == 1 ? "H25R" : "Lincolnwood"; }
+    int getGenerator() const noexcept { return generator.load(); }
+    void setGenerator (int v) noexcept { generator = yup::jlimit (0, 1, v); }
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; bool listed = true; };   // listed: in the menu and under the arrows
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11 + 7 + 13 + 12 + 1;   // + Lucy in the Sky (0.8.0), + Harry Stoneham, + Rock Classics, New Voices, Modern Synth Layers (0.8.4.9), + Moon In June (0.8.4.9)
 
@@ -232,7 +238,7 @@ private:
         void (LowreyAudioProcessor::*set) (int) noexcept;
         int whenMissing;
     };
-    static const std::array<Choice, 3>& choices();
+    static const std::array<Choice, 4>& choices();
     static const Choice* choice (const yup::String& key);   // nullptr: not one of them
     void saveChoices (yup::XmlElement& to) const;
     void migrateLegacyStrings();
@@ -323,7 +329,7 @@ private:
     std::atomic<float> uiScale { 0.0f };
     std::atomic<int> preampTube { 0 };
     std::atomic<int> leslieSpeaker { kDefaultSpeaker }, lastCone { kDefaultSpeaker };
-    std::atomic<int> keying { 0 };
+    std::atomic<int> keying { 0 }, generator { 0 };
     std::atomic<int> choirVowelNow { 5 };
 
     static constexpr int kToggleFlag = 0x10000;

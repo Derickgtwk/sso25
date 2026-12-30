@@ -2440,6 +2440,16 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         m.addSub (yup::String ("Envelope: ") + LowreyAudioProcessor::keyingName (kc), keyMenu);
     }
 
+    // the tone generator (owner, 2026-12-30): how far the tones reach, the foldback and the flute filters' groups
+    {
+        const int gen = proc.getGenerator();
+        auto genMenu = m.sub();
+        genMenu.note ("Both manuals. Saved in presets");
+        genMenu.item ("Lincolnwood  (the organ's own: 4' and 2' fold back from the high F)", true, gen == 0, [this] { proc.setGenerator (0); proc.changedByHand(); });
+        genMenu.item ("H25R  (theatre Lowrey: the tones go higher, mellower flutes)", true, gen == 1, [this] { proc.setGenerator (1); proc.changedByHand(); });
+        m.addSub (yup::String ("Generator: ") + LowreyAudioProcessor::generatorName (gen), genMenu);
+    }
+
     // the speaker response of Leslie Internal (owner, 2026-12-11): the Festival curves from before
     // PR #76, named "Jensen legacy", or Lucy (PR #76/#78); since 2026-12-12 Jensen ideal is the default
     using lowrey::leslie::Speakers;
@@ -2960,6 +2970,9 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gSw8].tabs.push_back (add (kKinuraTab, false, false, false));
     // Nazard 2 2/3' (an addition, 2026-12-18) next to Tone Color
     stock[gSwMut].tabs.push_back (add (kNazardTab, false, false, false));
+    // the H25R's two high Tibias (additions, 2026-12-30), each at the end of its pitch's group
+    stock[gSw2].tabs.push_back (add (kTibia1Tab, false, false, false));
+    stock[gSwMut].tabs.push_back (add (kTibia135Tab, false, false, false));
     // the GAK25H's Percussion and the two repeats, which act on the Swell's keys (additions, 2026-12-17 and 12-23;
     // rockers since 12-30)
     auto* percussion = addCombo (kComboPercussion);
@@ -3083,8 +3096,8 @@ void LowreyAudioProcessorEditor::layout()
         return w + gap * ((float) list.size() - 1);
     };
     const std::vector<Group> topRow { stock[gSw16], stock[gSw8], stock[gSw4], stock[gSw2], stock[gSwMut] };
-    constexpr float rowGroups = 10.0f, metersW = 58.0f;
-    const float inner = yup::jmax (sectionWidth (topRow, rowGroups) + 16.0f + metersW,
+    constexpr float rowGroups = 10.0f;
+    const float inner = yup::jmax (sectionWidth (topRow, rowGroups),
                                    sectionWidth ({ stock[gSustain], stock[gVoices], stock[gGr8], stock[gGr4] }, rowGroups) + rowGroups);
 
     const float headH = silkH + silkGap + footH + 3 + railPadTop;
@@ -3216,12 +3229,6 @@ void LowreyAudioProcessorEditor::layout()
     float y = panelUpper.getY() + padTop;
     const float railTop = silkH + silkGap + footH + 3;
     keySlipArea = {};
-    auto meters = [&] (float x, float top, float h)
-    {
-        meterLabel = { x - 20.0f, top - footH - 3.0f, 98.0f, footH };
-        vuUpper.setBounds ({ x, top, 27.0f, h });
-        vuLower.setBounds ({ x + 31.0f, top, 27.0f, h });
-    };
     const float slipW = skin::keySlipWidth (keySlipH, "derickgtwk");
     auto playButtons = [&] (float x, float top, float w, float h)
     {
@@ -3235,9 +3242,7 @@ void LowreyAudioProcessorEditor::layout()
     };
     auto swellRow = [&] (float rowY)
     {
-        place ("SWELL", topRow, { left, rowY, inner - metersW - 16.0f, stopRow }, true);
-        sections.back().area = { left, rowY, inner, stopRow };
-        meters (left + inner - metersW, rowY + railTop - 1.0f, stopH);
+        place ("SWELL", topRow, { left, rowY, inner, stopRow }, true);
     };
     // side by side on one row, the effects before the Great as on the organ, or after it
     auto effectsAndGreat = [&] (float rowY, bool effectsFirst)
@@ -3298,7 +3303,10 @@ void LowreyAudioProcessorEditor::layout()
         loadButton.setBounds ({ woodArea.getRight() - 6.0f - 64.0f, by, 64.0f, bh });
         saveButton.setBounds ({ loadButton.getX() - 8.0f - 64.0f, by, 64.0f, bh });
         layoutButton.setBounds ({ sizeButton.getRight() + 8.0f, by, 68.0f, bh });
-        const float x0 = layoutButton.getRight() + 24.0f, x1 = saveButton.getX() - 24.0f;
+        // the two manuals' levels, one over the other
+        vuUpper.setBounds ({ layoutButton.getRight() + 16.0f, wy - 1.0f, 104.0f, 12.5f });
+        vuLower.setBounds ({ vuUpper.getX(), wy + 12.5f, 104.0f, 12.5f });
+        const float x0 = vuUpper.getRight() + 16.0f, x1 = saveButton.getX() - 24.0f;
         prevButton.setBounds ({ x0, wy - 2.0f, 28.0f, 28.0f });
         nextButton.setBounds ({ x1 - 28.0f, wy - 2.0f, 28.0f, 28.0f });
         lcdArea = skin::edges (x0 + 34.0f, wy, x1 - 34.0f, wy + h);
@@ -3843,9 +3851,6 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
         }
     }
 
-    g.setFillColor (sc::silk.withAlpha (0.9f));
-    skin::text (g, "LEVEL", skin::sans (9.2f, false), meterLabel,
-                yup::Justification::centerBottom, 0.14f, 1.0f);
 }
 
 // ------------------------------------------------------------------------------- VU meters
@@ -3878,46 +3883,39 @@ void LowreyAudioProcessorEditor::updateVu (VuMeter& m, float peak, double now, f
     if (lit != m.lit || peakSeg != m.peakSeg) { m.lit = lit; m.peakSeg = peakSeg; m.repaint(); }
 }
 
-// A small display window like the preset display: black bezel, dark glass, the manual's name in
-// the display's amber and a row of LEDs that glow when lit and show faintly when dark.
+// A dark field let into the wood like the preset display's, lying down (owner, 2026-12-30): the manual's letter and a row
+// of LEDs that glow when lit and show faintly when dark.
 void LowreyAudioProcessorEditor::paintVu (yup::Graphics& g, const VuMeter& m)
 {
     const R all (0.0f, 0.0f, m.getWidth(), m.getHeight());
-    const auto r = all.reduced (1.5f);
-    g.setFillColor (yup::Color (0xff020202));
-    g.fillRoundedRect (all, 3.5f);
-    skin::drawCrtScreen (g, r, 4.0f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff080706), all.getY(), yup::Color (0xff1b1816), all.getBottom()));
+    g.fillRoundedRect (all, 3.0f);
+    g.setStrokeColorGradient (skin::vgrad (yup::Colors::black, all.getY(), yup::Colors::white.withAlpha (0.30f), all.getBottom()));
+    g.setStrokeWidth (1.0f);
+    g.strokeRoundedRect (all.reduced (0.5f), 3.0f);
 
-    auto inner = r.reduced (4.0f, 4.0f);
-    g.setFillColor (sc::lcdDim);
-    skin::text (g, m.which == 0 ? "U" : "L", skin::mono (9.0f), inner.removeFromBottom (10.0f), yup::Justification::center, 0.0f, 1.0f);
-    inner.removeFromBottom (2.0f);
-    const float gap = 1.3f;
-    const float h = (inner.getHeight() - gap * (float) (vu::kLeds - 1)) / (float) vu::kLeds;
+    auto inner = all.reduced (4.0f, 3.0f);
+    g.setFillColor (sc::silk);
+    skin::text (g, m.which == 0 ? "U" : "L", skin::sans (8.5f), inner.removeFromLeft (8.0f).withY (0.0f).withHeight (all.getHeight()), yup::Justification::center, 0.0f, 1.0f);
+    inner.removeFromLeft (2.0f);
+    const float gap = 1.0f;
+    const float w = (inner.getWidth() - gap * (float) (vu::kLeds - 1)) / (float) vu::kLeds;
     for (int i = 0; i < vu::kLeds; ++i)
     {
-        const R led (inner.getX() + 1.0f, inner.getBottom() - (float) (i + 1) * h - (float) i * gap, inner.getWidth() - 2.0f, h);
+        const R led (inner.getX() + (float) i * (w + gap), inner.getY(), w, inner.getHeight());
         const auto c = vu::ledColour (i);
-        const bool on = i < m.lit || i == m.peakSeg;
-        if (on)
+        if (i < m.lit || i == m.peakSeg)
         {
-            for (float e : { 3.0f, 2.0f, 1.1f })                // bloom on the glass
+            for (float e : { 2.0f, 1.1f })                // bloom
             {
                 g.setFillColor (c.withAlpha (0.12f));
                 g.fillRoundedRect (led.enlarged (e), 1.0f + e);
             }
             g.setFillColorGradient (skin::vgrad (skin::brighter (c, 0.35f), led.getY(), c, led.getBottom()));
-            g.fillRoundedRect (led, 1.0f);
         }
-        else
-        {
-            g.setFillColor (skin::mix (c, yup::Colors::black, 0.82f));
-            g.fillRoundedRect (led, 1.0f);
-        }
+        else g.setFillColor (skin::mix (c, yup::Colors::black, 0.78f));
+        g.fillRoundedRect (led, 0.8f);
     }
-
-    // the same tube glass as the preset display
-    skin::drawCrtGlass (g, r, 4.0f);
 }
 
 void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)

@@ -1,6 +1,6 @@
 // A minimal VST3 host for tests: load, play, change registration, recall state, close.
 //   Vst3Host <module binary> <mode> ...   (the binary inside the .vst3 bundle)
-//   modes: params | buses | render N F [Title=v ...] | classes | load | play | change | state | savestate F | loadstate F | cycle N | stress | editor N | resize | midi | quiet | hostbuses | hostfuzz
+//   modes: params | buses | render N F [Title=v ...] | classes | load | play | change | state | savestate F | loadstate F [OUT: saved again] | cycle N | stress | editor N | resize | midi | quiet | hostbuses | hostfuzz
 #include "pluginterfaces/base/ipluginbase.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
@@ -1042,6 +1042,12 @@ int main (int argc, char** argv)
         st.pos = 0; const auto r2 = p.ctrl ? p.ctrl->setComponentState (&st) : kResultFalse;
         p.block();
         printf ("setState %d setComponentState %d\n", (int) r1, (int) r2);
+        if (argc > 4)
+        {
+            Stream again; p.comp->getState (&again);
+            FILE* o = fopen (argv[4], "wb"); if (! o) return 7;
+            fwrite (again.d.data(), 1, again.d.size(), o); fclose (o);
+        }
         for (auto& [id, title] : p.params())
             if (title.find ("MIDI CC") == std::string::npos && title != "Bypass" && title != "Program")
                 printf ("%u %.3f %s\n", id, p.ctrl->getParamNormalized (id), title.c_str());

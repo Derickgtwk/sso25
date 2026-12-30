@@ -287,6 +287,9 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamStringsSet, "Symphonic Strings Filters", { "H25-4", "TGS", "Cotillion" }, 0), "String Symphonizer");
     // the Leslie 102 and 103's (owner, 2026-12-30), after every other parameter
     add (choice (kParamLeslieCeleste, "Leslie 102/103 Multi-Rank Celeste", { "Off", "On" }, 1), "Leslie");
+    // the H25R's two high Tibias (owner, 2026-12-30), after every other parameter
+    add (tab (kTibia135Tab, "Swell "), "Swell");
+    add (tab (kTibia1Tab, "Swell "), "Swell");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -478,6 +481,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.harpSpeed = val (ap.harpSpeed);
     s.glideWhole = on (ap.glideWhole);
     s.gakKeying = keying.load() == 1;
+    s.generator = generator.load() == 1 ? GenH25R : GenLincolnwood;
     {
         auto& y = s.synth;
         float f[kNumSynthFaders];
@@ -971,17 +975,19 @@ LowreyAudioProcessor::InPreset LowreyAudioProcessor::inPreset (const yup::String
 
 // The organ's choices that are not parameters. Presets and projects hold them by name, as their numbers
 // change when a tube or speaker is added or taken out; one saved without a choice gets whenMissing.
-const std::array<LowreyAudioProcessor::Choice, 3>& LowreyAudioProcessor::choices()
+const std::array<LowreyAudioProcessor::Choice, 4>& LowreyAudioProcessor::choices()
 {
     using lowrey::tube::TubeAmp;
     using Me = LowreyAudioProcessor;
-    static const std::array<Choice, 3> all { {
+    static const std::array<Choice, 4> all { {
         { kPresetPreampTube, &TubeAmp::preampTubeName, [] (const yup::String& n) { return TubeAmp::preampTubeIndex (n.toRawUTF8()); },   // removed: the closest
           &Me::getPreampTube, &Me::setPreampTube, 0 },
         { kPresetSpeaker, &Me::speakerName, [] (const yup::String& n) { return speakerIndex (n); },
           &Me::getLeslieSpeaker, &Me::setLeslieSpeaker, kSpeakerWhenMissing },   // saved before 0.8.4: Jensen legacy
         { kPresetKeying, &Me::keyingName, [] (const yup::String& n) { return n == keyingName (0) ? 0 : n == keyingName (1) ? 1 : -1; },
           &Me::getKeying, &Me::setKeying, 0 },
+        { kPresetGenerator, &Me::generatorName, [] (const yup::String& n) { return n == generatorName (0) ? 0 : n == generatorName (1) ? 1 : -1; },
+          &Me::getGenerator, &Me::setGenerator, 0 },
     } };
     return all;
 }

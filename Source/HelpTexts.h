@@ -31,15 +31,21 @@ inline constexpr HelpText kHelpTexts[] = {
     { "sw_solo4",      "Solo 4'",       "Makes the Swell's 4' tabs louder (+9 dB). No sound of its own." },
     { "sw_flute4",     "Flute 4'",      "Clear flute, an octave above the keys." },
     { "sw_string4",    "String 4'",     "Bright string, an octave above the keys." },
-    { "sw_solo2",      "Solo 2'",       "Makes Piccolo 2' louder (+4 dB). No sound of its own." },
+    { "sw_solo2",      "Solo 2'",       "Makes Piccolo 2' and Tibia 1' louder (+4 dB). No sound of its own." },
     { "sw_piccolo2",   "Piccolo 2'",    "High flute, two octaves above the keys." },
-    { "sw_solo513",    "Solo 5 1/3'-2 2/3'", "Makes Quint, Tone Color and Nazard louder (+8.5 dB). No sound of its own." },
+    { "sw_solo513",    "Solo 5 1/3'-2 2/3'", "Makes Quint, Tone Color, Nazard and Tibia 1 3/5' louder (+8.5 dB). No sound of its own." },
     { "sw_quint513",   "Quint 5 1/3'",  "A flute a fifth above the keys. Meant to be mixed with the other flutes, not played alone." },
     { "sw_tonecolor",  "Tone Color 5 1/3'-2 2/3'",
       "Works only while Quint 5 1/3' is down, and makes it brighter. From A#5 up it sounds an octave above the Quint, a true 2 2/3'." },
     { kParamNazard,    "Nazard 2 2/3'",
       "A flute an octave and a fifth above the keys, the bright edge of a jazz registration. Unlike Tone Color, it sounds "
       "on its own. From the Lowrey GAK25H." },
+    { kParamTibia135,  "Tibia 1 3/5'",
+      "A high flute two octaves and a third above the keys. A little of it gives a theatre organ its colour: mix it with lower flutes. "
+      "From the Lowrey H25R, where its top four keys are silent: so they are with Generator on H25R (right-click the wood)." },
+    { kParamTibia1,    "Tibia 1'",
+      "The highest flute, three octaves above the keys: a silvery top for the other flutes. In the high keys it drops back an octave, "
+      "as organs do; with Generator on H25R (right-click the wood) that starts higher up. From the Lowrey H25R." },
 
     // ---------------------------------------------------------------- Special Effects
     { "fx_sust_long",   "Manual Sustain: Med. / Long",
@@ -321,7 +327,7 @@ static_assert (allHaveHelp (kGreatTabs, 1), "every Great tab needs a help text (
 static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text");
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
-static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kAccompTab, kGlideDepthTab,
+static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");

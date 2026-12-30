@@ -116,6 +116,14 @@ inline constexpr TabDef kNazardTab = { kParamNazard, "Nazard", "2 2/3'", "", "",
 inline constexpr const char* kParamKinura = "sw_kinura8";
 inline constexpr TabDef kKinuraTab = { kParamKinura, "Kinura", "8'", "", "", C::Ivory, "" };
 
+// Tibia 1 3/5' and Tibia 1' (owner, 2026-12-30), the two high flutes of the Lowrey H25R Theater Console (service manual
+// Dwg. 6; see F135 and F1 in dsp/Voicing.h): ivory tabs after Nazard and after Piccolo 2'. Engine voices kVoiceTibia135 and
+// kVoiceTibia1; their parameters come after every other one, so what was saved before opens with them Off.
+inline constexpr const char* kParamTibia135 = "sw_tibia135";
+inline constexpr const char* kParamTibia1   = "sw_tibia1";
+inline constexpr TabDef kTibia135Tab = { kParamTibia135, "Tibia", "1 3/5'", "", "", C::Ivory, "" };
+inline constexpr TabDef kTibia1Tab   = { kParamTibia1, "Tibia", "1'", "", "", C::Ivory, "" };
+
 // Golden Harp (owner, 2026-12-19), from the Lowrey GAK25H (service manual Dwg. 10): a footswitch that
 // sweeps the chord held on the lower manual up the Swell, and its speed (Slow .. Fast lever on the
 // brass plate, as on the GAK's panel). Both parameters come after every other one. The footswitch is momentary, like Glide:
@@ -469,7 +477,7 @@ constexpr int pedalLevelOfTab (const char* id) noexcept
 
 // ---------------------------------------------------------------- tab of each engine voice
 // Voice order (dsp/Voicing.h): the Swell tabs, the effect voices, the Great tabs after Accomp,
-// Accomp 8', then Nazard 2 2/3' and Kinura 8'.
+// Accomp 8', then Nazard 2 2/3', Kinura 8', Tibia 1 3/5' and Tibia 1'.
 constexpr const char* voiceTabId (int voice) noexcept
 {
     return voice < kVoiceEffectBase ? kSwellTabs[voice - kVoiceSwellBase].id
@@ -477,7 +485,9 @@ constexpr const char* voiceTabId (int voice) noexcept
          : voice < kVoiceAccomp     ? kGreatTabs[1 + voice - kVoiceGreatBase].id
          : voice == kVoiceAccomp    ? kGreatTabs[0].id
          : voice == kVoiceNazard    ? kNazardTab.id
-                                    : kKinuraTab.id;
+         : voice == kVoiceKinura    ? kKinuraTab.id
+         : voice == kVoiceTibia135  ? kTibia135Tab.id
+                                    : kTibia1Tab.id;
 }
 
 constexpr bool startsWith (const char* s, const char* prefix) noexcept
@@ -499,10 +509,12 @@ constexpr bool soloTabsMatchFamilies() noexcept
 static_assert (kNumSwellTabs == kVoiceEffectBase - kVoiceSwellBase, "one engine voice per Swell tab");
 static_assert (kNumEffectTabs - kNumEffectSwitches == kNumEffectVoices, "one engine voice per effect voice tab");
 static_assert (kNumGreatTabs - 1 == kVoiceAccomp - kVoiceGreatBase, "one engine voice per Great tab after Accomp");
-static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kVoiceKinura && kVoiceKinura + 1 == kNumVoices,
-               "Accomp 8', then Nazard 2 2/3' and Kinura 8', are the last voices");
+static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kVoiceKinura && kVoiceKinura + 1 == kVoiceTibia135
+               && kVoiceTibia135 + 1 == kVoiceTibia1 && kVoiceTibia1 + 1 == kNumVoices,
+               "Accomp 8', then Nazard 2 2/3', Kinura 8', Tibia 1 3/5' and Tibia 1', are the last voices");
 static_assert (sameId (voiceTabId (kVoiceNazard), kParamNazard), "kVoiceNazard");
 static_assert (sameId (voiceTabId (kVoiceKinura), kParamKinura), "kVoiceKinura");
+static_assert (sameId (voiceTabId (kVoiceTibia135), kParamTibia135) && sameId (voiceTabId (kVoiceTibia1), kParamTibia1), "the Tibias");
 static_assert (isOldAccomp (voiceTabId (kVoiceAccomp)), "the old Accomp 8' is the first Great parameter");
 static_assert (sameId (voiceTabId (kVoiceQuint), "sw_quint513"), "kVoiceQuint");
 static_assert (sameId (voiceTabId (kVoiceToneColor), "sw_tonecolor"), "kVoiceToneColor");

@@ -47,6 +47,24 @@ open with the new one.
   - Mutations above E7: the top keys (A#6..C7) repeat an octave down.
   - Tone Color from A#5 up: the V1 masters through the doubler coils, a true 2 2/3' (drawing 5A).
     A#5..D#6 on the 3400, E6..A6 on the 4800, A#6..C7 repeat A#5..C6 on the 3400.
+- **A second tone generator, the H25R's** (`Settings::generator`; owner, 2026-12-30), in the right-click menu, saved by name in
+  presets and projects (`generator`). From the service manual of the Lowrey H25R Theater Console (Dwg. 4, 5, 6 and the diode charts;
+  Lowrey's key names here): only how far the tones reach, the foldback and the flute groups change.
+  - 73 tones for the manuals, up to C8 (the Lincolnwood's 65 end at E7). The top is deduced from the keys where the drawings go
+    over to the coils. The waves, the flute filters' shape and the keying stay the Lincolnwood's.
+  - 8' and 4' never fold back; 16' repeats on the lowest octave, as before; 2' goes through the coils from C#5 at its own pitch.
+    The coils are 4800 and 6800 Hz here, six keys each.
+  - The flute ladder starts at 150 Hz (8' and 16') and changes filter about two keys higher. A tab that names some of the
+    Lincolnwood's groups takes the ones on the same figures (`groupsOn` in `TabPaths.h`). The Quint and Tone Color, which
+    the H25R has not, keep the Lincolnwood's groups; Tone Color's top keys play the tones themselves.
+  - Changing it fades every tone out and in over 4 ms each. With the Lincolnwood's chosen, the output is bit for bit as before.
+- **Tibia 1 3/5' and Tibia 1'** (`sw_tibia135`, `sw_tibia1`), the H25R's: the first keyed directly like the Nazard, the second with the 2'.
+  - On the H25R's generator: 1 3/5' through the coils from A4 and silent on the top four keys, which have no contacts there; 1'
+    through the coils from C#4 and an octave down from C#5.
+  - On the Lincolnwood's they fold back as its tones allow: 1 3/5' through the coils from C#4, an octave down from C#5; 1' through the
+    coils from F3, an octave down from F4 and two from F5. Every repetition takes the 3400 and the 4800 coil by turns.
+  - Levels from the feed resistors: 82K for the 1 3/5' (as for the 2 2/3'), 120K for the 1'. Not printed: the coils' Q
+    and exact tuning, which are the ones used for the others.
 - **Two keying systems**, as in the organ:
   - direct contacts: Swell 16', 5 1/3', 2 2/3' and Great 8', 4';
   - neon and capacitor "firing": Swell 8'-4'-2'. This is what gives Sustain (Med./Long), slow

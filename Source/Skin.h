@@ -39,9 +39,7 @@ inline const yup::Color engrave (0xff3b220f);
 // the display: an old computer screen in a beige case (owner, 2026-12-17), orange gas plasma or
 // green phosphor
 inline constexpr bool kOrangeDisplay = false;
-inline const yup::Color lcdBg  = kOrangeDisplay ? yup::Color (0xff140602) : yup::Color (0xff020a04);
 inline const yup::Color lcd    = kOrangeDisplay ? yup::Color (0xffff8a2a) : yup::Color (0xff5cff7f);
-inline const yup::Color lcdDim = kOrangeDisplay ? yup::Color (0xffb4521a) : yup::Color (0xff259446);
 } // namespace colours
 
 // JUCE-style colour helpers (YUP's brighter/darker add, JUCE's scale)
@@ -110,10 +108,6 @@ yup::Image makeMarble (int w, int h, float k, yup::uint32 seed);
 void drawPanel (yup::Graphics&, yup::Rectangle<float>, const yup::Image* metal, yup::Rectangle<float> console);
 void drawScrew (yup::Graphics&, yup::Point<float> centre, float radius, float angleRad);
 void drawSlot (yup::Graphics&, yup::Rectangle<float>);
-// A 1970s terminal's picture tube: the dark screen, lit a little in the middle, under the text...
-void drawCrtScreen (yup::Graphics&, yup::Rectangle<float>, float radius);
-// ...and over it the scan lines, the darker corners and the curved glass.
-void drawCrtGlass (yup::Graphics&, yup::Rectangle<float>, float radius);
 // The beige plastic case around such a screen (outer: the case, screen: the glass in it).
 void drawBeigeBezel (yup::Graphics&, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius);
 // The maker's name and emblem in gold leaf, printed on the panel between the manuals' rows.

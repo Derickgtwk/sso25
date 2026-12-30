@@ -458,7 +458,7 @@ private:
     std::vector<Control*> panelControls;   // every button, switch and fader (wire), the tabs apart
     Group stock[kNumGroups];            // every group of tabs, by name; the arrangement picks and places them
     std::vector<Section> sections;
-    yup::Rectangle<float> panelUpper, keySlipArea, pedalRail, lcdArea, brandArea, meterLabel, woodArea, brassPlate;
+    yup::Rectangle<float> panelUpper, keySlipArea, pedalRail, lcdArea, brandArea, woodArea, brassPlate;
 
     Piston prevButton   { yup::String::fromUTF8 ("\xe2\x97\x80"), Piston::Black };
     Piston nextButton   { yup::String::fromUTF8 ("\xe2\x96\xb6"), Piston::Black };

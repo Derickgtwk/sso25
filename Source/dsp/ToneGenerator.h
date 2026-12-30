@@ -51,9 +51,18 @@
 
 namespace lowrey
 {
+// Two generators (owner, 2026-12-30). The Lincolnwood's: 65 tones, C2..E7. The Lowrey H25R's (service manual, Theater
+// Console): twelve masters an octave or so higher, six dividers under each and a seventh under C, 85 tones in all, C1..C8;
+// the manuals use C2..C8, 73 of them, and the octave below is the pedals'. Its top note is read from the keys where its
+// drawings go over to the doubler coils. The waves are the Lincolnwood's in both: masters, then dividers.
+enum GeneratorModel { GenLincolnwood = 0, GenH25R, kNumGenerators };
 inline constexpr int kNumTones = 65;  // C2..E7
+inline constexpr int kMaxTones = 73;  // C2..C8, the H25R's
+inline constexpr int kSilentTone = kMaxTones;   // a tone that is always zero: a key without a contact
 inline constexpr int kBaseMidi = 36;  // MIDI note of tone 0 (C2)
 inline constexpr int kFirstMasterTone = 53; // F6: tones 53..64 are the twelve V1 masters
+constexpr int tonesOf (int model) noexcept       { return model == GenH25R ? kMaxTones : kNumTones; }
+constexpr int firstMasterOf (int model) noexcept { return tonesOf (model) - 12; }
 
 inline float polyBlep (double t, double dt) noexcept
 {
@@ -85,19 +94,29 @@ public:
 
     ToneGenerator()
     {
-        for (int fam = 0; fam < 12; ++fam)
-            masterMidi[fam] = (fam <= 4) ? 96 + fam : 84 + fam; // C7..E7, F6..B6
-        for (int i = 0; i < kNumTones; ++i)
+        for (int n = 0; n <= kMaxStage; ++n)
+            shapes[n] = dividerShape (n < 1 ? 1 : n);
+        setModel (GenLincolnwood);
+        reset();
+    }
+
+    // Which organ's generator: its masters and how far its tones reach. The engine calls it while nothing sounds.
+    void setModel (int which) noexcept
+    {
+        generator = which;
+        numTones = tonesOf (which);
+        const int first = kBaseMidi + firstMasterOf (which);   // F6 or C#7
+        for (int m = first; m < first + 12; ++m) masterMidi[m % 12] = m;
+        for (int i = 0; i < numTones; ++i)
         {
             const int midi = kBaseMidi + i;
             family[i] = midi % 12;
             octavesBelowMaster[i] = (masterMidi[family[i]] - midi) / 12;
         }
-        for (int n = 0; n <= kMaxStage; ++n)
-            shapes[n] = dividerShape (n < 1 ? 1 : n);
-        setTuneCents (0.0);
-        reset();
+        for (float& t : sq) t = 0.0f;
+        setTuneCents (tune);
     }
+    int model() const noexcept { return generator; }
 
     void prepare (double sampleRate)
     {
@@ -121,6 +140,7 @@ public:
     // The master frequencies change only with the tuning, so they are worked out here and not per sample.
     void setTuneCents (double cents)
     {
+        tune = cents;
         const double tuneMul = std::pow (2.0, cents / 1200.0);
         for (int fam = 0; fam < 12; ++fam)
             hz[fam] = 440.0 * std::pow (2.0, (masterMidi[fam] - 69) / 12.0) * tuneMul;
@@ -148,7 +168,7 @@ public:
         for (int fam = 0; fam < 12; ++fam)
             v1z[fam] = pulseAt (fam);
 
-        for (int i = 0; i < kNumTones; ++i)
+        for (int i = 0; i < numTones; ++i)
         {
             const int n = octavesBelowMaster[i];
             if (n <= 0) sq[i] = v1z[family[i]] * kV1Gain;
@@ -172,7 +192,7 @@ public:
         return n <= 0 ? v1z[fam] * kV1Gain : toneAt (fam, n);
     }
 
-    float sq[kNumTones] {}; // raw tone: the divider wave (fast fall, slow rise), the cosine-cap pulse from the V1 masters
+    float sq[kMaxTones + 1] {}; // raw tone: the divider wave (fast fall, slow rise), the cosine-cap pulse from the V1 masters
 
 private:
     // Level of the V1 tones: the same RMS as a divider wave (about 0.93). The schematic gives the
@@ -238,10 +258,12 @@ private:
     float v1z[12] {};
     double hz[12] {};
     int masterMidi[12] {};
+    int generator = GenLincolnwood, numTones = kNumTones;
+    double tune = 0.0;   // cents
     double phase[12] {};
     double incNow[12] {};
     uint32_t counter[12] {};
-    int family[kNumTones] {};
-    int octavesBelowMaster[kNumTones] {};
+    int family[kMaxTones] {};
+    int octavesBelowMaster[kMaxTones] {};
 };
 } // namespace lowrey

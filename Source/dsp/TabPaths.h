@@ -8,13 +8,14 @@
 // the same (everything between the two is linear), and each path is summed once however many of its tabs are down.
 #include "Voicing.h"
 #include "FluteGroups.h"
+#include <algorithm>
 
 namespace lowrey
 {
 // upper key contacts; upper 8'-4'-2' firing points (neons); lower key contacts
 enum KeyingSystem { KeyedDirect = 0, KeyedByNeon, KeyedLower, kNumKeyings };
 
-constexpr bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223 || f == FNazard; }
+constexpr bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223 || f == FNazard || f == F135; }
 constexpr KeyingSystem keyingOf (Manual m, Footage f) noexcept { return m == Lower ? KeyedLower : (isDirectFootage (f) ? KeyedDirect : KeyedByNeon); }
 
 inline constexpr int kCollectorSlots = 1 + kMaxFluteGroups;
@@ -30,8 +31,17 @@ constexpr int chassisInputOf (Dest d) noexcept
     return d == StrAmp ? (int) StringIn : d == KinuraCoil ? (int) KinuraIn : d == VoxCoupling ? (int) VoxIn : (int) ReedIn + ((int) d - (int) Form212);
 }
 
-// Calls link (voice, manual, collector, input, gain) for every connection of the voice table.
-template <typename F> constexpr void forEachLink (F&& link)
+// The tabs that take some of a footage's groups name the Lincolnwood's (Grps and into in Voicing.h). The H25R's 8' and 4'
+// have one more at the bottom (150 on the 8') and then the same ladder: a tab's groups there are the ones on the same
+// figures, one further up, with the extra one joining the lowest.
+constexpr unsigned groupsOn (int generator, unsigned groups) noexcept
+{
+    return generator == GenLincolnwood || groups == kAllGroups ? groups : (groups << 1) | (groups & 1u);
+}
+constexpr int groupInto (int generator, int into) noexcept { return generator == GenLincolnwood || into == 0 ? into : into + 1; }
+
+// Calls link (voice, manual, collector, input, gain) for every connection of the voice table with that generator.
+template <typename F> constexpr void forEachLink (int generator, F&& link)
 {
     for (int v = 0; v < kNumVoices; ++v)
         for (int c = 0; c < kVoices[v].numComps; ++c)
@@ -44,46 +54,49 @@ template <typename F> constexpr void forEachLink (F&& link)
                 link (v, (int) m, collectorOf (k, cp.foot, 0), chassisInputOf (cp.dest), cp.gain);
                 continue;
             }
-            const FluteGroupSet& groups = kFluteGroups[cp.foot];
+            const FluteGroupSet& groups = kFluteGroups[generator][cp.foot];
+            const unsigned chosen = groupsOn (generator, cp.groups);
+            const int into = groupInto (generator, cp.into);
             for (int g = 0; g < groups.numGroups; ++g)
             {
-                if (((cp.groups >> g) & 1u) == 0) continue;
-                const FluteGroup& fg = groups.g[cp.into > 0 ? cp.into - 1 : g];
+                if (((chosen >> g) & 1u) == 0) continue;
+                const FluteGroup& fg = groups.g[into > 0 ? into - 1 : g];
                 if (cp.dest == Flute) link (v, (int) m, collectorOf (k, cp.foot, 1 + g), (int) FluteIn + fg.filter, cp.gain * fg.gain);
                 else                  link (v, (int) m, collectorOf (k, cp.foot, 1 + g), chassisInputOf (cp.dest), cp.gain);
             }
         }
 }
 
-constexpr int countLinks()
+constexpr int countLinks (int generator)
 {
     int n = 0;
-    forEachLink ([&n] (int, int, int, int, float) { ++n; });
+    forEachLink (generator, [&n] (int, int, int, int, float) { ++n; });
     return n;
 }
 
 class TabPaths
 {
 public:
-    static constexpr int kNumLinks = countLinks();
+    static constexpr int kNumLinks = std::max (countLinks (GenLincolnwood), countLinks (GenH25R));
 
-    TabPaths()
+    explicit TabPaths (int generator)
     {
         int n = 0;
-        forEachLink ([this, &n] (int voice, int manual, int from, int to, float gain)
+        forEachLink (generator, [this, &n] (int voice, int manual, int from, int to, float gain)
         {
             int p = 0;
             while (p < numPaths && (paths[p].manual != manual || paths[p].from != from || paths[p].to != to)) ++p;
             if (p == numPaths) paths[numPaths++] = { manual, from, to, 0.0f };
             links[n++] = { voice, p, gain };
         });
+        numLinks = n;
     }
 
     // The tabs' levels have moved: works out the gain of every path again. level: 0 for a tab that is up.
     void setLevels (const float (&level)[kNumVoices]) noexcept
     {
         for (int p = 0; p < numPaths; ++p) paths[p].gain = 0.0f;
-        for (const Link& l : links) paths[l.path].gain += l.gain * level[l.voice];
+        for (int i = 0; i < numLinks; ++i) paths[links[i].path].gain += links[i].gain * level[links[i].voice];
         numOpen = 0;
         for (int p = 0; p < numPaths; ++p)
             if (paths[p].gain != 0.0f) open[numOpen++] = paths[p];
@@ -103,6 +116,6 @@ private:
     Link links[kNumLinks];
     Path paths[kNumLinks];   // at most one for each link
     Path open[kNumLinks];    // those with a tab down
-    int numPaths = 0, numOpen = 0;
+    int numLinks = 0, numPaths = 0, numOpen = 0;
 };
 } // namespace lowrey
