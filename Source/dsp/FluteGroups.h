@@ -144,10 +144,11 @@ inline constexpr FluteGroupSet kFluteGroups[kNumGenerators][kNumFootages] = {
 // Every group of the table feeds a filter that exists.
 constexpr bool fluteGroupsOnLadder() noexcept
 {
-    for (const auto& organ : kFluteGroups)
-      for (const FluteGroupSet& set : organ)
-        for (int i = 0; i < set.numGroups; ++i)
-            if (set.g[i].filter < 0) return false;
+    // by index: MSVC does not take a range-for over the rows of this table as a constant
+    for (int organ = 0; organ < kNumGenerators; ++organ)
+        for (int f = 0; f < kNumFootages; ++f)
+            for (int i = 0; i < kFluteGroups[organ][f].numGroups; ++i)
+                if (kFluteGroups[organ][f].g[i].filter < 0) return false;
     return true;
 }
 static_assert (fluteGroupsOnLadder(), "a flute group has a cut-off that is not in kToneFilterHz");
