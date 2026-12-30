@@ -1,6 +1,7 @@
 #pragma once
 // The owner's impulse response of the Lincolnwood SSO-25's 10" Leslie speaker (2026-12-30, file "10j.wav": 48 kHz, mono,
-// 32-bit float, 4240 samples, peak at sample 9), made for the 17L-2S. It is the cone; the drum filters stay. Copied sample
+// 32-bit float, 4240 samples, peak at sample 9), made for the 17L-2S. It is the cone alone, an off-axis capture mixed
+// with one aimed at the cone's edge, with no drum in it: the drum filters stay. Copied sample
 // for sample. Convolver (LeslieConvolver.h) resamples it for other sample rates.
 
 namespace lowrey::leslie

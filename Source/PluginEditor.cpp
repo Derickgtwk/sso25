@@ -27,7 +27,7 @@ constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, c
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
-constexpr float kGroupFieldW = 74;   // the Leslie's MODE field
+constexpr float kGroupFieldW = 50;   // the Leslie's MODE field, about a tab wide (owner, 2026-12-30)
 constexpr float kGroupFaderW = 36, kGroupFaderGap = 5;   // the small faders beside a group's rockers (the Wow Wow's)
 // the Symphonizer plate under the strip (owner, 2026-12-25: the strings and the Choir built into the synthesizer's
 // panel, compact and nothing small): two rows of modules on one grid, every fader with the same large cap
