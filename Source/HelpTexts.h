@@ -189,10 +189,10 @@ inline constexpr HelpText kHelpTexts[] = {
     { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
     { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. Drag it up or down; drag on sideways and the foot pushes the GLIDE or the HARP switch. MIDI CC 11 moves it too." },
     { kParamPedalWow,    "WOW: Off / On",
-      "Switches on the Wow Wow of the pedal above it, a wah played with the foot, over the Swell and the Great but not the pedals. "
+      "Puts a second pedal beside the expression pedal and switches it on: a wah played with the foot, over the Swell and the Great but not the pedals. "
       "From the Lowrey H25R; the green Wow Wow is another one, with a voice of its own." },
     { kParamPedalWowFoot, "Wow Wow pedal",
-      "The wah's pedal: up is bright, down is dark. It is heard while WOW, its name at the heel, is lit: click there. For a real pedal, right-click it and choose MIDI Learn." },
+      "The wah's pedal: up is bright, down is dark. Click WOW at its heel to switch it off and put it away. For a real pedal, right-click it and choose MIDI Learn." },
     { kParamDrive,       "Drive",
       "How hard the tube amplifier is pushed: 0 dB is the organ as it is, +24 dB is heavy distortion. It rests while the Leslie's MODE is "
       "Line, which has no amplifier." },

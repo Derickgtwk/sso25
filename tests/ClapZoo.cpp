@@ -1401,7 +1401,7 @@ static bool hostGuiHeld()
     if (! in.gui || ! in.params) { fail (H, "no gui or no parameters"); in.close(); return false; }
     bool ok = true;
     struct Held { const char* name; double across; };
-    for (auto held : { Held { "Glide Switch", 0.8113 }, Held { "Golden Harp Switch", 0.9590 } })
+    for (auto held : { Held { "Glide Switch", 0.8656 }, Held { "Golden Harp Switch", 0.9590 } })
     {
         clap_id id = CLAP_INVALID_ID;
         for (uint32_t i = 0; i < in.params->count (in.p); ++i)

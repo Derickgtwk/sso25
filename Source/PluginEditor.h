@@ -128,7 +128,7 @@ public:
     std::function<void()> onPress, onRelease;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
     int paddle = 0;       // the pedal's side switches, the plates either side of the foot: -1 left, 1 right
-    bool bare = false;    // only the place to click: what it switches draws it (the Wow Wow pedal's name)
+    bool heel = false;    // the Wow Wow pedal's switch: a lamp and a name on the metal while it is off; on, the shoe's own heel shows them
     bool lamp = false;    // a lit key with its name on it (the Symphonizer plate), in lampColor
     yup::Color lampColor;
     std::function<yup::String()> choice;   // a field that opens a menu, as the preset selector: the choice it shows
@@ -150,6 +150,7 @@ private:
     void paintRound (yup::Graphics&);
     void paintLamp (yup::Graphics&);
     void paintPaddle (yup::Graphics&);
+    void paintHeel (yup::Graphics&);
     void paintChoice (yup::Graphics&);
     yup::String lastChoice;            // as painted last
     yup::String text;
@@ -514,6 +515,7 @@ private:
     bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman
     bool symphShown() const;
     void hidePlate();
+    bool shownWow = false;                    // the Wow Wow's shoe is on the panel (while it is switched on)
     int shownPlate = -1;                      // the Symphonizer model parameter
     void applyPlateFace();
     static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's

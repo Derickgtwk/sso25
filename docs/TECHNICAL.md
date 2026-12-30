@@ -99,7 +99,8 @@ open with the new one.
 - **Pedal Wow Wow** (`pedal_wow`, `pedal_wow_foot`, `Source/dsp/PedalWow.h`), from the H25R (service manual Dwg. 9): a wah
   (500 mH coil, .012 MFD made larger by the amplifier, as in the well known pedals) over both manuals' tabs, before their volume tabs.
   - On the H25R its switch turned the one pedal from the volume to the wah, on the Main channel, and the bass had its own
-    amplifier. Here it has its own shoe on the same rail, and the pedals stay out of it.
+    amplifier. Here it has its own shoe on the same rail, on the panel only while it is
+    switched on, and the pedals stay out of it.
   - All its parts are printed. Not printed: the photocell the foot lights. Assumed: a peak from 330 to 1900 Hz in even steps of
     pitch, and 20 ms. The filter solves the circuit by the trapezoidal rule, retuned every 8 samples while the foot moves.
   - The position is played, so presets leave it alone, like the expression pedal's; the switch they keep.
