@@ -55,15 +55,13 @@ inline constexpr HelpText kHelpTexts[] = {
     { "fx_chimes",      "Chimes",
       "Church bells. From the fourth C to the top F each key also sounds three lower tones, which make the bell, so play one "
       "note at a time. It switches on the long sustain while it is down." },
-    { kParamMarimbaRepeat, "Marimba Repeat",
-      "The notes you hold on the Swell repeat like marimba mallets. The note names are in two groups that take turns, so a chord "
-      "usually splits between two hands. Speed: the REPEAT fader under SPEED, or the DAW's tempo with SYNC. From the Lowrey GAK25H." },
+    { kParamMarimbaRepeat, "Repeat: Off / Marimba / Repeat",
+      "The notes you hold on the Swell strike again and again. Marimba: two groups of note names take turns, so a chord usually "
+      "splits between two hands, from the Lowrey GAK25H. Repeat: all together, starting from each key press. Speed: the REPEAT "
+      "fader under SPEED, or the DAW's tempo with SYNC." },
     { kParamPercussion, "Percussion: Off / Short / Long",
-      "Each key you strike on the Swell rings and dies away, over a soft bass that stays. Halfway down is Short, all the way down "
-      "is Long. Click to go one step down, or drag the tab. From the Lowrey GAK25H." },
-    { kParamPlainRepeat, "Percussion Repeat",
-      "The notes you hold on the Swell strike again and again, all together, starting from each key press. It works with Percuss. "
-      "on or off. Speed: the REPEAT fader under SPEED, or the DAW's tempo with SYNC." },
+      "Each key you strike on the Swell rings and dies away, over a soft bass that stays, quickly on Short, slowly on Long. "
+      "The rocker beside it can repeat the strikes. From the Lowrey GAK25H." },
 
     // ---------------------------------------------------------------- Great
     { kParamAccompLevel, "Accomp 8': Soft / Med.",
@@ -323,10 +321,10 @@ static_assert (allHaveHelp (kGreatTabs, 1), "every Great tab needs a help text (
 static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text");
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
-static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kMarimbaRepeatTab, kPercussionTab, kPlainRepeatTab, kAccompTab, kGlideDepthTab,
+static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");
 static_assert (combosHaveHelp (kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedSust, kComboPedLevel, kComboStereoSwell,
-                               kComboStereoGreat, kComboStereoTibia, kComboStereoReed, kComboWow), "every three-position rocker needs a help text");
+                               kComboStereoGreat, kComboStereoTibia, kComboStereoReed, kComboWow, kComboPercussion, kComboRepeat), "every three-position rocker needs a help text");
 } // namespace lowrey

@@ -16,7 +16,7 @@ class TabButton : public yup::Component
 public:
     TabButton (const lowrey::TabDef& d, bool isRocker, bool isEffect, bool isGreat);
 
-    std::function<int()> getState;         // 0 = up / off, 1 = down / on, 2 = second "on" state (Percussion Long)
+    std::function<int()> getState;         // 0 = up / off, 1 = down / on, 2 = a three-way rocker's lower end
     std::function<void()> onPress;
     std::function<void (bool)> setOn;      // plain two-state tabs only: lets a sweep set them
     std::function<void (const yup::MouseEvent&)> onDrag;
@@ -46,7 +46,6 @@ public:
     const char* const* threeWords = nullptr;   // a three-way rocker's words, top/middle/bottom (null: Internal/External/Line)
     const char* threeName = nullptr;           // a three-way rocker's name, printed between its top and middle words
     float pressY() const noexcept { return lastPressY; }
-    float pressPixelY() const noexcept { return lastPressPixelY; } // where the press landed, in the tab's own pixels
     // true: drawn faded and not moved by a click (the STEREO rockers while the Leslie's MODE is on
     // LINE, which has no amplifiers); the pointer still rests on it for its help
     std::function<bool()> isDisabled;
@@ -66,7 +65,7 @@ public:
     const yup::String& activeId() const { return alt() ? altParamID : paramID; }
 
     // Touch screens (the browser version on phones and tablets): a finger acts when it lifts, or
-    // when it slides on (a sweep, the Percussion's drag), not when it lands, so that a finger which
+    // when it slides on (a sweep), not when it lands, so that a finger which
     // lands on a tab to start a pinch or a hold for the menu leaves the tab alone. The editor
     // counts those gestures here; a finger that saw one go by since it landed does nothing.
     static inline int touchGestures = 0;
@@ -91,7 +90,7 @@ private:
 
     const lowrey::TabDef& def;
     bool rocker, effect, great, menuClick = false, hover = false;
-    float age = 0.0f, lastPressY = 0.5f, lastPressPixelY = 0.0f;
+    float age = 0.0f, lastPressY = 0.5f;
     bool touchPending = false;            // a finger landed and has not acted yet (see touchGestures)
     int touchGesturesAtPress = 0;
     yup::Point<float> touchPressAt;

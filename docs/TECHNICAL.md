@@ -79,7 +79,7 @@ open with the new one.
   T2 (Dwg. 4B) has the same idea with a neon lamp and photocells; the H25-4 keys separate percussion
   voices digitally. On the GAK the lower manual's voices share the filters and are struck too; here the
   percussion is the Swell's alone.
-- **Repeat** (`Engine::tickRepeat`), two tabs, Percuss. Repeat (plain) and Marimba Repeat, one at a time, at the REPEAT SPEED lever's speed
+- **Repeat** (`Engine::tickRepeat`), one rocker, Off / Marimba / Repeat (plain), at the REPEAT SPEED lever's speed
   or once per note value with SYNC. Marimba is the GAK25H's (Dwg. 1): two pulse trains in turn, each
   keying every other group of three notes, free running. Plain keys every note together and starts again
   with each key press (with the DAW's clock running, the key sounds at once and the clock stays put).

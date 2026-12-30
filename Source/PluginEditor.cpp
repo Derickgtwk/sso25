@@ -189,7 +189,6 @@ void TabButton::mouseDown (const yup::MouseEvent& e)
     if (isDisabled && isDisabled()) { menuClick = true; return; }   // (menuClick: the release does nothing either)
     menuClick = e.isRightButtonDown();
     lastPressY = getHeight() > 0.0f ? yup::jlimit (0.0f, 1.0f, e.getPosition().getY() / getHeight()) : 0.5f;
-    lastPressPixelY = e.getPosition().getY();
     touchPending = false;
     if (menuClick) { if (onMenu) onMenu(); }
     else if (e.isTouch())
@@ -228,14 +227,12 @@ void TabButton::mouseUp (const yup::MouseEvent&)
 
 // Resting positions. Stop tablets: -1 level (off); 2 on: tipped down, the lower end swings in
 // while the top stays put; 0 upper end in, 1 lower end in (two-word tabs, which rock about the
-// middle). Rockers: 0 upper end in, 1 lower end in. The Percussion tips down from its top hinge like
-// the other stop tabs, in two steps: 3 half way (Short), 4 all the way (Long).
+// middle). Rockers: 0 upper end in, 1 lower end in.
 int TabButton::modeForState (int state) const
 {
     if (rocker && threeWay) return yup::jlimit (0, 2, state);
     if (rocker) return state > 0 ? 1 : 0;
     const bool two = *def.up != 0;
-    if (isLevelTab (def.id)) return state == 0 ? -1 : (state == 1 ? 3 : 4);
     if (two) return state > 0 ? 1 : 0;
     return state > 0 ? 2 : -1;
 }
@@ -259,8 +256,6 @@ TabButton::Pose TabButton::poseFor (int mode) const
         // tab's keeps its width, or the rail sticks out past the tabs (owner, 2026-12-23)
         case 0:  p.insetTop = rocker ? w * 0.10f : 0.0f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
-        case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Short: half way down
-        case 4:  p = poseFor (2); p.label = 2; break;                           // Long: all the way down
         default: break;
     }
     return p;
@@ -680,13 +675,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
             g.setFillColor (ink.withAlpha (engaged ? 1.0f : kWordOff));
             skin::text (g, yup::String (text).toUpperCase(), wf, at, C, 0.08f);
         };
-        if (isLevelTab (def.id))
-        {
-            // two levels of descent: Off with the tab up, then its two words, half way and all the way down
-            word ("Off", top, state == 0);
-            word (def.up, top.withY ((top.getY() + bottom.getY()) * 0.5f + face.getHeight() * 0.06f), state == 1);
-        }
-        else word (def.up, top, state == 1);
+        word (def.up, top, state == 1);
         word (def.dn, bottom, state == 2);
 
         const auto nf = skin::sans (fs);
@@ -2832,32 +2821,7 @@ void LowreyAudioProcessorEditor::buildTabs()
         t->paramID = pedalLevel >= 0 ? yup::String (kParamPedLevel) : id;
         t->onMenu = [this, raw] { showParamMenu (raw->paramID, *raw); };
 
-        if (isLevelTab (d.id))
-        {
-            t->getState = [this, id] { return (int) std::lround (proc.getPlain (id)); };
-            // Two levels of descent (owner, 2026-12-09): half way down Short, all the way down Long,
-            // up Off. A click steps one level down and from Long back up to Off; dragging the
-            // tablet down or up moves it level by level and it settles on the nearest one.
-            auto from = std::make_shared<int> (-1);
-            t->onPress  = [this, id, from]
-            {
-                *from = yup::jlimit (0, 2, (int) std::lround (proc.getPlain (id)));
-                proc.setPlain (id, (float) ((*from + 1) % 3));
-            };
-            t->onDrag = [this, id, raw, from] (const yup::MouseEvent& e)
-            {
-                if (*from < 0) return;
-                if (! e.isTouch() && ! yup::Desktop::getInstance()->isMouseButtonDown()) { *from = -1; return; }
-                const float dy = e.getPosition().getY() - raw->pressPixelY();
-                const float threshold = 5.0f, step = yup::jmax (8.0f, raw->getHeight() * 0.22f);
-                if (std::abs (dy) < threshold) return;    // still a click
-                const int levels = 1 + (int) ((std::abs (dy) - threshold) / step);
-                const int to = yup::jlimit (0, 2, *from + (dy > 0.0f ? levels : -levels));
-                if ((int) std::lround (proc.getPlain (id)) != to) proc.setPlain (id, (float) to);
-            };
-            t->onRelease = [from] { *from = -1; };
-        }
-        else if (pedalLevel >= 0)
+        if (pedalLevel >= 0)
         {
             const int idx = pedalLevel;
             t->getState = [this, idx] { return (int) std::lround (proc.getPlain (kParamPedLevel)) == idx ? 1 : 0; };
@@ -2930,25 +2894,6 @@ void LowreyAudioProcessorEditor::buildTabs()
                 };
                 t->setOn = nullptr;   // a sweep over the Great's voices passes it by
             }
-            else if (id == kParamPlainRepeat || id == kParamMarimbaRepeat)
-            {
-                const bool plain = id == kParamPlainRepeat;
-                // one repeat at a time: switching one on raises the other
-                const yup::String other (plain ? kParamMarimbaRepeat : kParamPlainRepeat);
-                auto set = [this, id, other] (bool on)
-                {
-                    if (on && proc.getPlain (other) > 0.5f) proc.setPlain (other, 0.0f);
-                    if ((proc.getPlain (id) > 0.5f) != on) proc.setPlain (id, on ? 1.0f : 0.0f);
-                };
-                t->setOn = set;
-                t->onPress = [this, id, set, rocker]
-                {
-                    const bool on = proc.getPlain (id) <= 0.5f;
-                    set (on);
-                    sweep = on ? 1 : 0;
-                    sweepRockers = rocker;
-                };
-            }
         }
         t->onHover = [this, raw, helpId = d.id] (bool in) { hoverChanged (raw, helpId, in); };
         surface.addAndMakeVisible (*t);
@@ -3015,9 +2960,26 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gSw8].tabs.push_back (add (kKinuraTab, false, false, false));
     // Nazard 2 2/3' (an addition, 2026-12-18) next to Tone Color
     stock[gSwMut].tabs.push_back (add (kNazardTab, false, false, false));
-    // the GAK25H's Percussion and the two repeats, which act on the Swell's keys (additions, 2026-12-17 and 12-23)
-    stock[gPerc] = comboGroup ("PERCUSSION - REPEAT", { add (kPercussionTab, false, true, false), add (kPlainRepeatTab, false, true, false),
-                                                        add (kMarimbaRepeatTab, false, true, false) });
+    // the GAK25H's Percussion and the two repeats, which act on the Swell's keys (additions, 2026-12-17 and 12-23;
+    // rockers since 12-30)
+    auto* percussion = addCombo (kComboPercussion);
+    auto* repeat = addCombo (kComboRepeat);
+    // one repeat at a time: Off at the top, Marimba in the middle, Repeat at the bottom (which plays if both are on)
+    repeat->getState = [this] { return proc.getPlain (kParamPlainRepeat) > 0.5f ? 2 : (proc.getPlain (kParamMarimbaRepeat) > 0.5f ? 1 : 0); };
+    repeat->onPress = [this, repeat]
+    {
+        const float y = repeat->pressY();
+        const bool plain = y >= 2.0f / 3.0f, marimba = ! plain && y >= 1.0f / 3.0f;
+        auto set = [this] (const char* id, bool on) { if ((proc.getPlain (id) > 0.5f) != on) proc.setPlain (id, on ? 1.0f : 0.0f); };
+        if (! marimba) set (kParamMarimbaRepeat, false);
+        if (! plain) set (kParamPlainRepeat, false);
+        if (marimba) set (kParamMarimbaRepeat, true);
+        if (plain) set (kParamPlainRepeat, true);
+        sweep = -1;
+    };
+    // two menus, as it is two parameters: MIDI Learn is for the repeat printed where it is clicked (Marimba also at Off)
+    repeat->onMenu = [this, repeat] { showParamMenu (repeat->pressY() < 2.0f / 3.0f ? kParamMarimbaRepeat : kParamPlainRepeat, *repeat); };
+    stock[gPerc] = comboGroup ("PERCUSSION - REPEAT", { percussion, repeat });
     stock[gSustain] = group ("SUSTAIN - ATTACK", kEffectTabs, 0, kNumEffectSwitches, false, true, false);
     stock[gVoices] = group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false);
     stock[gGr8] = group ("8'", &kAccompTab, 0, 1, false, false, true);
@@ -3052,7 +3014,7 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gGlideOnly].tabs.pop_back();
     stock[gRepeat] = stock[gPerc];
     stock[gRepeat].label = "REPEAT - PERCUSS.";
-    std::rotate (stock[gRepeat].tabs.begin(), stock[gRepeat].tabs.begin() + 1, stock[gRepeat].tabs.end());
+    std::swap (stock[gRepeat].tabs[0], stock[gRepeat].tabs[1]);
     stock[gAocVolume] = stock[gVolumes];
     stock[gAocVolume].label = "AOC - VOLUME";
     stock[gAocVolume].tabs.insert (stock[gAocVolume].tabs.begin(), aoc);
@@ -3714,7 +3676,15 @@ void LowreyAudioProcessorEditor::timerCallback()
     for (auto& t : tabs)
     {
         t->animate (dt);
-        if (t->takeShadowChange()) tabShadows.repaint (t->getBounds().enlarged (8.0f, 10.0f));
+        if (t->takeShadowChange())
+        {
+            // whole neighbours, never a part of one: where the repainted area ends between two pixels it leaves a thin
+            // dark line, which would stand across the next tablet until that one moved
+            const auto moved = t->getBounds().enlarged (8.0f, 10.0f);
+            auto area = moved;
+            for (auto& other : tabs) if (other->getBounds().intersects (moved)) area = area.unionWith (other->getBounds());
+            tabShadows.repaint (area);
+        }
     }
     // the controls follow their parameters (host automation, MIDI, presets): repainted only when they moved
     for (auto* c : panelControls)

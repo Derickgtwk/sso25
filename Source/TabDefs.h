@@ -64,8 +64,8 @@ inline constexpr TabDef kEffectTabs[] = {
 };
 
 // Marimba Repeat (owner, 2026-12-17): not on the Festival; the Lowrey GAK25H's (service manual Dwg. 1:
-// two alternating keying pulses, note names on and off the beat; see Engine::tickRepeat). An Off/On
-// stop tab at the end of the effect voices, as on the GAK; its speed is a fader (the GAK's Repeat
+// two alternating keying pulses, note names on and off the beat; see Engine::tickRepeat). On
+// the panel it shares a rocker with the plain repeat (kComboRepeat); its speed is a fader (the GAK's Repeat
 // Speed Control), free or in time with the DAW. Its parameters come after every other one, so saved
 // projects and presets open as they were (with it Off).
 inline constexpr const char* kParamMarimbaRepeat = "marimba_repeat";
@@ -94,15 +94,13 @@ inline int synthTremNote (float fader) noexcept
 }
 
 // Percussion (owner, 2026-12-23): not on the Festival; the Lowrey GAK25H's (service manual Dwg. 5, see
-// dsp/Percussion.h), a group of its own after the effect voices: Off / Short / Long is one tab with two
-// levels of descent, then its repeat. No choice of family (the GAK has a tab for it; owner:
-// not here). Percuss. Repeat strikes every note together, with the Percussion on or off, at the REPEAT SPEED
+// dsp/Percussion.h): Off / Short / Long, a rocker (kComboPercussion; until 2026-12-30 a stop tab with two
+// levels of descent). No choice of family (the GAK has a tab for it; owner:
+// not here). The plain repeat strikes every note together, with the Percussion on or off, at the REPEAT SPEED
 // lever's speed (and SYNC), like the Marimba Repeat, whose two groups take turns. One repeat at a time on the
 // panel; with both on (automation, MIDI) the plain one plays. Parameters after every other one.
 inline constexpr const char* kParamPercussion  = "percussion";    // Off / Short / Long
 inline constexpr const char* kParamPlainRepeat = "plain_repeat";
-inline constexpr TabDef kPercussionTab  = { kParamPercussion, "Percuss.", "", "Short", "Long", C::Ivory, "" };
-inline constexpr TabDef kPlainRepeatTab = { kParamPlainRepeat, "Percuss. Repeat", "", "", "", C::Ivory, "" };
 
 // Nazard 2 2/3' (owner, 2026-12-18): the true 2 2/3', which the Festival does not have; the Lowrey
 // GAK25H's Tibia 2 2/3' (see FNazard in dsp/Voicing.h). An ivory tab next to Tone Color in the
@@ -261,6 +259,12 @@ struct ComboRocker { TabDef def; const char* onId; const char* levelId; const ch
                      const char* printed = nullptr; };   // its name on the tablet, between the top and middle words
 inline constexpr ComboRocker kComboVibrato = { { "vib_on", "Vibrato", "", "Off", "On", C::Black, "" }, "vib_on", "vib_heavy",
     { "Off", "Light", "Heavy" }, "Vibrato" };
+// The Percussion and the two repeats as rockers (owner, 2026-12-30). OFF at the top, as on every other rocker (owner).
+// A repeat excludes the other: middle = marimba_repeat on, bottom = plain_repeat on (the editor wires this one itself).
+inline constexpr ComboRocker kComboPercussion = { { kParamPercussion, "Percuss.", "", "Off", "Long", C::Ivory, "" }, kParamPercussion, nullptr,
+    { "Off", "Short", "Long" }, "Percuss." };
+inline constexpr ComboRocker kComboRepeat = { { kParamMarimbaRepeat, "Repeat", "", "Off", "Repeat", C::Ivory, "" }, kParamMarimbaRepeat, kParamPlainRepeat,
+    { "Off", "Marimba", "Repeat" } };
 inline constexpr ComboRocker kComboAoc = { { "aoc_on", "Auto Orch.", "", "Off", "On", C::Bordo, "" }, "aoc_on", "aoc_full",
     { "Off", "Soft", "Full" }, "AOC" };
 inline constexpr ComboRocker kComboS2g = { { "s2g_on", "Swell to Great 8'-4'-2'", "", "Off", "On", C::Bordo, "" }, "s2g_on", "s2g_full",
@@ -456,8 +460,6 @@ constexpr bool sameId (const char* a, const char* b) noexcept
 
 // the old Accomp 8' voice: Off / Soft / Med., only a parameter now
 constexpr bool isOldAccomp (const char* id) noexcept { return sameId (id, "gr_accomp8"); }
-// stop tabs with two levels of descent (Off / half way / all the way): the Percussion
-constexpr bool isLevelTab (const char* id) noexcept { return sameId (id, kParamPercussion); }
 
 // The Pedal Volume tabs: the level each one sets (0 Soft, 1 Med., 2 Full), or -1 for any other tab.
 constexpr int pedalLevelOfTab (const char* id) noexcept
