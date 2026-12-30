@@ -1,0 +1,27 @@
+name: Issues 168 and 169, once
+on:
+  push:
+    branches: ['claude/project-thread-e6idzn']
+    paths: ['.github/workflows/issues-once.yml']
+permissions: { contents: read }
+jobs:
+  published:
+    strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: The test DAW
+        shell: bash
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release > conf.txt 2>&1 || { tail -30 conf.txt; exit 1; }
+          cmake --build build --config Release --parallel --target ClapZoo > b.txt 2>&1 || { tail -40 b.txt; exit 1; }
+      - name: The published 0.8.5 in it
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download v0.8.5 --repo "$GITHUB_REPOSITORY" --pattern '*Windows.zip'
+          mkdir rel && 7z x -orel SSO-25-0.8.5-Windows.zip > /dev/null
+          zoo=$(find build -name ClapZoo.exe -not -path '*/_deps/*' | head -1); clap=$(find rel -name SSO-25.clap | head -1)
+          for h in gui-daw-messages gui-mixed-scaling gui-scaling-of-the-daw; do timeout 120 "$zoo" "$clap" $h 1 || echo "exit $?"; done
+          cat "$LOCALAPPDATA/SSO-25/SSO-25-log.txt" | tail -30
