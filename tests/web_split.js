@@ -63,7 +63,7 @@ function readState(stored) {
   };
 
   // Which manual a key of the on-screen keyboard plays: lit points of the UPPER and the LOWER meter
-  const meters = { x: 617, y: 55, width: 22, height: 38 };
+  const meters = { x: 413, y: 32, width: 34, height: 9 };   // on the wood, the UPPER one over the LOWER (since 2026-12-30)
   const manualOf = async (x) => {
     await touch('touchStart', [[x, 336]]); await wait(450);
     const picture = (await page.screenshot({ clip: meters })).toString('base64');
@@ -73,14 +73,14 @@ function readState(stored) {
       const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
       const g = canvas.getContext('2d'); g.drawImage(image, 0, 0);
       const lit = (from, to) => {
-        const left = Math.floor(image.width * from), px = g.getImageData(left, 0, Math.floor(image.width * to) - left, image.height).data;
+        const top = Math.floor(image.height * from), px = g.getImageData(0, top, image.width, Math.floor(image.height * to) - top).data;
         let n = 0;
         for (let i = 0; i < px.length; i += 4) if (px[i + 1] > 150 && px[i] < 150) ++n;
         return n;
       };
       return [lit(0, 0.5), lit(0.5, 1)];
     }, picture);
-    return upper > 4 * lower && upper > 50 ? 'Swell' : lower > 4 * upper && lower > 50 ? 'Great' : `? (${upper}, ${lower})`;
+    return upper > 4 * lower && upper > 25 ? 'Swell' : lower > 4 * upper && lower > 25 ? 'Great' : `? (${upper}, ${lower})`;
   };
   const lowKey = 56, highKey = 719;   // C2 and D4
   const expectKeys = async (what, low, high) => {
