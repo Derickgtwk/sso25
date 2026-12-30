@@ -58,18 +58,18 @@ size() { eval "$(xdotool getwindowgeometry --shell "$win")"; }
 click() { xdotool mousemove $((X + WIDTH * $1 / 1000)) $((Y + $2)) click 1; sleep 0.8; }
 
 panel=0   # the height of the panel and the top bar, without the on-screen keyboard
-lit() {   # lit [low]: how much of the UPPER (or LOWER) meter is lit (bright green pixels)
-    local at=932; [[ "${1:-}" == low ]] && at=961
-    import -window root -crop $((WIDTH * 24 / 1000))x$((panel * 16 / 100))+$((X + WIDTH * at / 1000))+$((Y + panel * 15 / 100)) +repage "$home/m.png"
+lit() {   # lit [low]: how much of the UPPER (or LOWER) meter, on the wood, is lit (bright green pixels)
+    local up=510; [[ "${1:-}" == low ]] && up=499   # over the panel's foot, in thousandths of the width
+    import -window root -crop $((WIDTH * 45 / 1000))x$((WIDTH * 6 / 1000))+$((X + WIDTH * 465 / 1000))+$((Y + panel - WIDTH * up / 1000)) +repage "$home/m.png"
     convert "$home/m.png" -channel G -separate +channel -threshold 45% -format '%[fx:int(mean*w*h+0.5)]' info:
 }
 plays() {   # plays <yes|no> <when>: A held lights the meter, and it goes dark after
     local n got=no
     xdotool keydown a
-    for _ in $(seq 20); do n=$(lit); (( n > 60 )) && { got=yes; break; }; sleep 0.1; done
+    for _ in $(seq 20); do n=$(lit); (( n > 30 )) && { got=yes; break; }; sleep 0.1; done
     xdotool keyup a
     if [[ "$got" == "$1" ]]; then ok "A plays: $got ($2)"; else bad "A plays: $got, expected $1 ($2)"; fi
-    for _ in $(seq 40); do n=$(lit); (( n <= 60 )) && return; sleep 0.1; done
+    for _ in $(seq 40); do n=$(lit); (( n <= 30 )) && return; sleep 0.1; done
     bad "still sounding after the key was let go ($2)"
 }
 note() {   # note <client> <key> <velocity> <channel>, from a fake controller
@@ -83,8 +83,8 @@ control() {   # control <client> <controller> <value> <channel>
 meters() {   # meters <upper yes|no> <lower yes|no> <when>
     local u l
     for _ in $(seq 20); do
-        u=no; l=no; (( $(lit) > 60 )) && u=yes; (( $(lit low) > 60 )) && l=yes
-        [[ "$u$l" == "$1$2" ]] && { sleep 0.3; u=no; l=no; (( $(lit) > 60 )) && u=yes; (( $(lit low) > 60 )) && l=yes; }
+        u=no; l=no; (( $(lit) > 30 )) && u=yes; (( $(lit low) > 30 )) && l=yes
+        [[ "$u$l" == "$1$2" ]] && { sleep 0.3; u=no; l=no; (( $(lit) > 30 )) && u=yes; (( $(lit low) > 30 )) && l=yes; }
         [[ "$u$l" == "$1$2" ]] && { ok "upper $u, lower $l ($3)"; return; }
         sleep 0.1
     done
