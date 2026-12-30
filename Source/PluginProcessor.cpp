@@ -292,6 +292,9 @@ void LowreyAudioProcessor::addParameters()
     add (tab (kTibia1Tab, "Swell "), "Swell");
     // and its Chiff
     add (choice (kParamChiff, "Chiff", { "Off", "On" }, 0), "Special Effects");
+    // and the Wow Wow it plays with the foot
+    add (choice (kParamPedalWow, "Pedal Wow Wow", { "Off", "On" }, 0), "Special Effects");
+    add (plain (kParamPedalWowFoot, "Pedal Wow Wow Position", 0.0f, 1.0f, 0.0f), "Special Effects");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -357,6 +360,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.glideWhole = P (kParamGlideWhole);         ap.splitNote = P (kParamSplitNote);
     for (int i = 0; i < 3; ++i) ap.midiChannel[i] = P (kParamMidiChannels[i]);
     ap.chiff = P (kParamChiff);
+    ap.pedalWow = P (kParamPedalWow);      ap.pedalWowFoot = P (kParamPedalWowFoot);
     ap.chorus = P (kParamChorus);          ap.chorusSpeed = P (kParamChorusSpeed);
     ap.strChorus = P (kParamStringChorus);   ap.strCancel = P (kParamStringCancel);   ap.strSustain = P (kParamStringSustain);
     ap.strAnim = P (kParamStringAnim);       ap.strVolume = P (kParamStringVolume);   ap.strBalance = P (kParamStringBalance);
@@ -483,6 +487,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.percussion = yup::jlimit (0, 2, (int) std::lround (val (ap.percussion)));
     s.harpSpeed = val (ap.harpSpeed);
     s.chiff = on (ap.chiff);
+    s.pedalWow = on (ap.pedalWow);
     s.glideWhole = on (ap.glideWhole);
     s.gakKeying = keying.load() == 1;
     s.generator = generator.load() == 1 ? GenH25R : GenLincolnwood;
@@ -829,6 +834,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     auto applyControls = [&]
     {
         engine.setExpression (val (ap.expression) * ccExpression);
+        engine.setWowPedal (val (ap.pedalWowFoot));
         engine.setGlideSwitch (on (ap.glide) || ccGlide);
         engine.setHarpSwitch (on (ap.harp));
     };
@@ -968,7 +974,7 @@ LowreyAudioProcessor::InPreset LowreyAudioProcessor::inPreset (const yup::String
     // played, or the player's own room, tuning and keyboards: a preset never touches them. The keyboard split
     // was in the presets saved from 2026-12-08 to 25: one saved with it on divided the keyboard again each time
     // it was loaded, after the player had switched the split off. What those hold of it is skipped.
-    for (auto* no : { kParamGlide, kParamHarp, kParamExpression, kParamMaster, kParamTune, kParamClean, kParamMidiLayout, kParamSplitNote })
+    for (auto* no : { kParamGlide, kParamHarp, kParamExpression, kParamPedalWowFoot, kParamMaster, kParamTune, kParamClean, kParamMidiLayout, kParamSplitNote })
         if (id == no) return InPreset::no;
     for (auto* channel : kParamMidiChannels)
         if (id == channel) return InPreset::no;

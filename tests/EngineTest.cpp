@@ -2975,6 +2975,57 @@ int main (int argc, char** argv)
             }
     }
 
+    // ---- the H25R's Wow Wow, played with the foot (see dsp/PedalWow.h; 2026-12-30)
+    {
+        std::printf ("\nPedal Wow Wow (H25R)\n");
+        for (double sr : { 44100.0, 48000.0, 192000.0 })
+            for (double foot : { 0.0, 0.5, 1.0 })
+            {
+                PedalWow w; w.prepare (sr); w.set (true, (float) foot);
+                for (int i = 0; i < (int) (0.5 * sr); ++i) { w.tick(); w.process (0, 0.0f); }
+                double best = 0.0, at = 0.0;
+                for (double f = 200.0; f < 3200.0; f *= 1.03)
+                {
+                    double top = 0.0;
+                    for (int i = 0; i < (int) (0.12 * sr); ++i)
+                    {
+                        w.tick();
+                        const double y = std::fabs (w.process (0, (float) std::sin (2.0 * 3.14159265358979 * f * i / sr)));
+                        if (i > (int) (0.08 * sr)) top = std::max (top, y);
+                    }
+                    if (top > best) { best = top; at = f; }
+                }
+                CHECK (std::fabs (at / PedalWow::peakHz (foot) - 1.0) < 0.05, "%.1f kHz, foot at %.1f: the peak is at %.0f Hz (%.0f)", sr / 1000.0, foot, at, PedalWow::peakHz (foot));
+            }
+        struct Take { std::vector<float> x; };
+        auto play = [] (bool on, int division, int block, int moves)   // moves: 0 the foot stays, 1 it sweeps, 2 the switch goes on and off
+        {
+            Engine e; Settings s;
+            s.voice[kVoiceSwellBase + 6] = 1.0f; s.voice[kVoiceGreatBase + 2] = 1.0f; s.pedBourdon = true; s.pedalWow = on;
+            e.setSettings (s); e.prepare (48000.0); e.setWowPedal (0.5f);
+            e.noteOn (division, division == Engine::kPedal ? 5 : 30);
+            Take t; t.x.resize (48000);
+            for (int n = 0; n < 48000; n += block)
+            {
+                const int step = n / 480 * 480;   // the foot moves every 10 ms, whatever the block
+                if (moves == 1 && n == step) e.setWowPedal ((float) (0.5 + 0.5 * std::sin (step / 48000.0 * 12.0)));
+                if (moves == 2 && n % 4800 == 0) { s.pedalWow = (n / 4800) % 2 == 1; e.setSettings (s); }
+                e.render (t.x.data() + n, std::min (block, 48000 - n));
+            }
+            return t.x;
+        };
+        auto differ = [] (const std::vector<float>& a, const std::vector<float>& b) { float d = 0.0f; for (size_t i = 0; i < a.size(); ++i) d = std::max (d, std::fabs (a[i] - b[i])); return d; };
+        CHECK (differ (play (true, Engine::kUpper, 60, 0), play (false, Engine::kUpper, 60, 0)) > 0.01f, "it filters the Swell");
+        CHECK (differ (play (true, Engine::kLower, 60, 0), play (false, Engine::kLower, 60, 0)) > 0.01f, "and the Great");
+        CHECK (differ (play (true, Engine::kPedal, 60, 0), play (false, Engine::kPedal, 60, 0)) == 0.0f, "but not the pedals");
+        CHECK (differ (play (true, Engine::kUpper, 480, 1), play (true, Engine::kUpper, 1, 1)) < 1.0e-5f, "a moving foot sounds the same whatever the block size");
+        auto step = [] (const std::vector<float>& x) { float d = 0.0f; for (size_t i = 9600; i < x.size(); ++i) d = std::max (d, std::fabs (x[i] - x[i - 1])); return d; };
+        const float still = std::max (step (play (false, Engine::kUpper, 60, 0)), step (play (true, Engine::kUpper, 60, 0)));
+        const float switched = step (play (false, Engine::kUpper, 60, 2)), swept = step (play (true, Engine::kUpper, 60, 1));
+        CHECK (switched < 1.3f * still, "no click when it is switched under a held note (steps of %.4f, %.4f without)", switched, still);
+        CHECK (std::isfinite (swept) && swept < 2.5f * still, "nor while the foot sweeps (%.4f)", swept);
+    }
+
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;
 }

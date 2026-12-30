@@ -128,6 +128,7 @@ public:
     std::function<void()> onPress, onRelease;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
     int paddle = 0;       // the pedal's side switches, the plates either side of the foot: -1 left, 1 right
+    bool bare = false;    // only the place to click: what it switches draws it (the Wow Wow pedal's name)
     bool lamp = false;    // a lit key with its name on it (the Symphonizer plate), in lampColor
     yup::Color lampColor;
     std::function<yup::String()> choice;   // a field that opens a menu, as the preset selector: the choice it shows
@@ -180,12 +181,15 @@ public:
     yup::Color capColour { 0xfff2efe7 };          // Mini: white, or its rockers' colour
     bool scaleNumbers = false;                    // Mini: 0, 5 and 10 at the scale's left
     yup::String lastTitle;                        // as painted last
+    const char* shoeName = "EXPRESSION";         // Pedal: printed at its heel
+    std::function<bool()> isLit;                  // Pedal: its name is a lamp (the Wow Wow's switch)
+    bool lastLit = false;                         // as painted last
     std::function<void (int, bool)> onSide;       // Pedal: the drag went onto a side's switch (true) or left it
     std::function<int()> steps;                   // > 0: the value moves in that many steps (a wheel notch = one)
     bool isStale() const override
     {
         return (getValue && std::abs (getValue() - lastDrawn) > 1.0e-5f) || (isDisabled && isDisabled() != lastDisabled)
-            || (title && title() != lastTitle);
+            || (title && title() != lastTitle) || (isLit && isLit() != lastLit);
     }
 
     void paint (yup::Graphics&) override;
@@ -465,6 +469,7 @@ private:
     Piston saveButton   { "SAVE", Piston::Bordo };
     Piston loadButton   { "LOAD", Piston::Black };
     Piston glideButton  { "GLIDE", Piston::Bordo };
+    Piston wowSwitch    { "WOW", Piston::Bordo };
     Piston harpButton   { "HARP", Piston::Bordo };
     Piston splitButton  { "SPLIT", Piston::Black };
     Piston symphButton  { "SYMPH", Piston::Black };
@@ -515,7 +520,7 @@ private:
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston layoutButton { "LAYOUT", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
-    Fader masterFader, expressionFader, driveFader, repeatFader;
+    Fader masterFader, expressionFader, wowPedalFader, driveFader, repeatFader;
 
     yup::FileChooser::Ptr chooser;
     yup::String lcdMessage;
