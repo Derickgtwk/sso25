@@ -241,7 +241,7 @@ inline constexpr const char* kParamLeslieExt  = "leslie_ext";
 // leslie_ext holds three ways out: its two words (above) and a third value, LINE (2026-12-09): each manual on its own
 // output, dry (no Leslie, no Drive). STEREO was called EXTERNAL until 2026-12-28 (the code and the notes still say
 // External in places). Since that day the panel chooses it in a field, MODE, not on a rocker: there Internal is one of
-// three Leslies, by the name of the real unit (Speakers::Unit), which the Leslie's speaker holds (not a parameter).
+// four Leslies, by the name of the real unit (Speakers::Unit), which the Leslie's speaker holds (not a parameter).
 inline constexpr const char* kLeslieLineLabel = "Line";
 inline constexpr int kLeslieInternal = 0, kLeslieStereo = 1, kLeslieLine = 2;
 // leslie_trem is a three-way rocker too (2026-12-11, owner): SLOW at the top (the old Off), STOP in
@@ -309,6 +309,8 @@ inline constexpr const char* kParamStringsModel = "strings_model";
 // whose Symphonic Strings (owner, 2026-12-26): 0 the H25-4's, 1 the TGS's (Symphonic Holiday). A parameter of its own, not a
 // third value of the model: saved projects and automation of strings_model keep their meaning.
 inline constexpr const char* kParamStringsSet = "strings_set";
+// the Multi-Rank Celeste of the Leslie 102 and 103 (owner, 2026-12-30), a line in the MODE field's menu; nothing on the other Leslies
+inline constexpr const char* kParamLeslieCeleste = "leslie_celeste";
 // The Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place, SynthSymphonizer.h):
 // a strip of faders, no preset buttons. Faders 0..1; wave 0 Square 1 Saw 2 Pulse; filter 0 Low 1 Band 2 High;
 // mode 0 Poly 1 Solo; manual 0 Lower 1 Upper 2 Pedals; cancel: the organ on its manual silenced while it sounds.

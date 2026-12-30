@@ -174,7 +174,7 @@ public:
     void setLeslieUnit (int unit) noexcept
     {
         using lowrey::leslie::Speakers;
-        setLeslieSpeaker (unit == Speakers::k17L2S ? Speakers::Unit17L : unit == Speakers::k14L2S ? Speakers::Unit14L : lastCone.load());
+        setLeslieSpeaker (unit == Speakers::k17L2S ? Speakers::Unit17L : unit == Speakers::k14L2S ? Speakers::Unit14L : unit == Speakers::k102 ? Speakers::Unit102 : lastCone.load());
     }
     static const char* speakerName (int v) noexcept
     {
@@ -293,7 +293,7 @@ private:
                             *splitNote {}, *midiChannel[3] {}, *chorus {}, *chorusSpeed {}, *strChorus {}, *strCancel {}, *strSustain {},
                             *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {},
                             *symphOn {}, *choir[3] {}, *choirVolume {}, *choirVowel {}, *strLow {}, *strHigh {}, *strTouchVib {},
-                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *h25Strings[5] {},
+                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *h25Strings[5] {},
                             *synthF[lowrey::kNumSynthFaders] {}, *synthWave {}, *synthFilter {}, *synthMode {},
                             *synthManual {}, *synthCancel {}, *ensembleManual {}, *ensTibia {}, *ensReed {},
                             *percussion {}, *plainRepeat {}, *accompLevel {}, *synthMix[lowrey::kNumSynthMixFaders] {},
@@ -302,6 +302,14 @@ private:
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }
     static bool on (const yup::AudioParameter* p) noexcept   { return val (p) > 0.5f; }
     int leslieMode() const noexcept { return yup::jlimit (0, 2, (int) std::lround (val (ap.leslieExt))); }
+    // the 102 and 103: the celeste, and whether the STEREO rockers feed the two cabinets apart
+    void setLeslieFeeds() noexcept
+    {
+        leslie.setCeleste (on (ap.leslieCeleste));
+        bool apart = false;
+        for (auto* rocker : ap.stereo) apart = apart || std::lround (val (rocker)) != lowrey::kStereoBoth;
+        leslie.setApart (apart);
+    }
     int leslieSpeed() const noexcept { return yup::jlimit (0, 2, (int) std::lround (val (ap.leslieTrem))); }   // kLeslieSlow/Fast/Stop
 
     struct Factory { yup::String name, folder; Registration values; bool listed = true; };

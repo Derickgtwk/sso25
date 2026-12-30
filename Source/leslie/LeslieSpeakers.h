@@ -86,12 +86,13 @@ public:
 
     // presets and projects save the name, not the number; from here on append only
     enum Voicing { Festival = 0, Lucy = 1, JensenIdeal = 2, CelestionEight15 = 3, RadioPA50s = 4, JblLE8T = 5, Altec403A = 6,
-                   Unit14L = 7, Unit17L = 8, kNumVoicings = 9 };
+                   Unit14L = 7, Unit17L = 8, Unit102 = 9, kNumVoicings = 10 };
     // The built-in Leslie as a whole, by the name on the label of the real unit (owner, 2026-12-28). The 10L-2S has a
-    // choice of cones (every other voicing); the other two are one voicing each
-    enum Unit { k10L2S = 0, k17L2S = 1, k14L2S = 2, kNumUnits = 3 };
-    static constexpr const char* kUnitNames[kNumUnits] = { "10L-2S", "17L-2S", "14L-2S" };
-    static constexpr int unitOf (int v) noexcept { return v == Unit17L ? k17L2S : v == Unit14L ? k14L2S : k10L2S; }
+    // choice of cones (every other voicing); the others are one voicing each. The
+    // 102 and 103 are cabinets of their own, not a console's unit (MultiRank.h; owner, 2026-12-30)
+    enum Unit { k10L2S = 0, k17L2S = 1, k14L2S = 2, k102 = 3, kNumUnits = 4 };
+    static constexpr const char* kUnitNames[kNumUnits] = { "10L-2S", "17L-2S", "14L-2S", "102/103" };
+    static constexpr int unitOf (int v) noexcept { return v == Unit17L ? k17L2S : v == Unit14L ? k14L2S : v == Unit102 ? k102 : k10L2S; }
     static constexpr float kLucyTrim = 0.42657952f;  // -7.4 dB: the resonance makes full registrations louder
 
     // a rotor driver modelled against the C8R of "Jensen legacy" (see the top of this file)
@@ -139,6 +140,8 @@ public:
             // the Lincolnwood SSO-25's own unit: its 10" is the owner's impulse response made for it (2026-12-30, "10j.wav",
             // Lincolnwood10IR.h), in its own drum
             { "17L-2S", "impulse response: the Lincolnwood's 10\" speaker",             0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.1940f, kBaseIR10 },
+            // two cabinets with speakers and drums of their own: MultiRank.h plays them, nothing of this class
+            { "102/103", "Multi-Rank: two cabinets, three drums and the celeste",          0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.7700f, kBaseRotosonic },
         };
         return v >= JensenIdeal && v < kNumVoicings ? &kDrivers[v - JensenIdeal] : nullptr;
     }

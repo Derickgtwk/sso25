@@ -2464,7 +2464,7 @@ int main (int argc, char** argv)
                 // the measured Jensens differ from the legacy model by up to ~8 dB; the Rotosonic is not another cone
                 // but another drum, whose slot stopped where it faces a microphone is brighter than the Festival's baffle
                 // (so is the foam rotor computed from its shape, since 2026-12-30: the impulse responses' drum)
-                const bool drum = v == SP::Unit14L || SP::usesIR (v);
+                const bool drum = v == SP::Unit14L || v == SP::Unit102 || SP::usesIR (v);
                 const double allowed = drum ? 18.0 : 12.0;
                 CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (%s)", d->name, worst, drum ? "another drum" : "same drum, other cone");
                 for (int w = 0; w < v; ++w)
@@ -2602,10 +2602,10 @@ int main (int argc, char** argv)
                 }
                 CHECK (worst < 0.5, "foam rotor of %.0f\": the channel as an impulse response, within %.2f dB", inches, worst);
             }
-            // the three Leslies by their labels (owner, 2026-12-28): how long each takes to reach within 5 % of the other speed
+            // the Leslies by their labels, the 102 and 103 by the manual (owner, 2026-12-28 and 30): how long each takes to reach within 5 % of the other speed
             {
                 struct Times { int voicing; double up, down; };
-                for (auto want : { Times { SP::JensenIdeal, 1.5, 7.5 }, Times { SP::Unit17L, 5.0, 7.5 }, Times { SP::Unit14L, 7.0, 7.0 } })
+                for (auto want : { Times { SP::JensenIdeal, 1.5, 7.5 }, Times { SP::Unit17L, 5.0, 7.5 }, Times { SP::Unit14L, 7.0, 7.0 }, Times { SP::Unit102, 15.0, 15.0 } })
                 {
                     using LE = leslie::LeslieEngine;
                     LE e2; e2.setInternal (true); e2.setSpeed (LE::Slow); e2.setSpeakerVoicing (want.voicing); e2.prepare (SR);
@@ -2626,6 +2626,75 @@ int main (int argc, char** argv)
                 // the 17L-2S's 10" is the owner's own impulse response (2026-12-30): darker than the 8" Jensen ideal, and lower
                 const double low = toneDb (SP::Unit17L, 60.0) - toneDb (SP::JensenIdeal, 60.0), high = toneDb (SP::Unit17L, 4000.0) - toneDb (SP::JensenIdeal, 4000.0);
                 CHECK (low > 0.5 && high < -4.0 && high > -9.0, "17L-2S against the 8\" Jensen ideal: 60 Hz %+.1f dB, 4 kHz %+.1f dB", low, high);
+            }
+            // the Leslie 102 and 103 (owner, 2026-12-30)
+            {
+                using LE = leslie::LeslieEngine;
+                for (double rate : { 44100.0, 48000.0, 96000.0 })
+                {
+                    // the Space Generator: with its capacitor turning, one line above the note and almost nothing at or below it
+                    for (double hz : { 220.0, 440.0, 1760.0 })
+                    {
+                        leslie::SpaceGenerator g; g.prepare (rate);
+                        constexpr double turns = 5.0;
+                        std::complex<double> line[3] {};
+                        const int from = (int) rate / 5, to = from + (int) rate;   // one second: whole turns
+                        for (int i = 0; i < to; ++i)
+                        {
+                            const double t = i / rate, w = 2.0 * M_PI * turns * t;
+                            const double y = g.process ((float) std::sin (2.0 * M_PI * hz * t), (float) std::sin (w), (float) std::cos (w));
+                            if (i >= from) for (int k = 0; k < 3; ++k) line[k] += y * std::polar (2.0 / rate, -2.0 * M_PI * (hz + (k - 1) * turns) * t);
+                        }
+                        const double below = 20 * std::log10 (std::abs (line[0])), at = 20 * std::log10 (std::abs (line[1]) + 1e-9), above = 20 * std::log10 (std::abs (line[2]));
+                        CHECK (std::abs (above) < 0.5 && at < -50.0 && below < -25.0, "Space Generator, %.0f Hz at %.0f: %+.1f dB sharp, %.0f dB straight, %.0f dB flat", hz, rate, above, at, below);
+                    }
+                }
+                struct Heard { double level = 0, swing = 0; bool finite = true; };
+                auto play = [&] (int speed, bool celeste, bool to102, bool to103, bool apart)
+                {
+                    LE e2; e2.setInternal (true); e2.setSpeed (speed); e2.setSpeakerVoicing (SP::Unit102); e2.setCeleste (celeste); e2.setApart (apart); e2.prepare (SR);
+                    auto tone = sine (700.0, 5.0, 0.3f);
+                    std::vector<float> none (tone.size(), 0.0f), a1 (tone.size()), b1 (tone.size());
+                    e2.process ((to102 ? tone : none).data(), apart ? (to103 ? tone : none).data() : nullptr, a1.data(), b1.data(), (int) tone.size());
+                    Heard h; double least = 1e9, most = 0;
+                    for (size_t i = (size_t) SR; i + 480 <= a1.size(); i += 480)
+                    {
+                        double s2 = 0; for (size_t j = i; j < i + 480; ++j) { s2 += (double) a1[j] * a1[j]; h.finite = h.finite && std::isfinite (a1[j]) && std::isfinite (b1[j]); }
+                        least = std::min (least, s2); most = std::max (most, s2); h.level += s2;
+                    }
+                    h.level = 10 * std::log10 (h.level / 400.0 / 480.0 + 1e-20); h.swing = 10 * std::log10 (most / least);
+                    return h;
+                };
+                const auto still = play (LE::Slow, false, true, true, false), celeste = play (LE::Slow, true, true, true, false), stopped = play (LE::Stop, true, true, true, false);
+                CHECK (still.swing < 0.1, "102/103, celeste off, Slow: only the speakers that stand still (swing %.2f dB)", still.swing);
+                CHECK (celeste.swing > 3.0 && stopped.swing > 2.0, "102/103, celeste on: it beats against the straight sound, Slow %.1f dB, Stop %.1f dB", celeste.swing, stopped.swing);
+                const auto trem102 = play (LE::Fast, false, true, false, true), trem103 = play (LE::Fast, false, false, true, true);
+                CHECK (trem102.swing > 6.0 && trem103.swing > 2.0, "102/103, Fast: both tremolo drums, 102 %.1f dB, 103 %.1f dB", trem102.swing, trem103.swing);
+                const auto flutes = play (LE::Slow, true, true, false, true), flutesOff = play (LE::Slow, false, true, false, true);
+                CHECK (std::abs (flutes.level - flutesOff.level) < 0.01 && flutes.swing < 0.1, "102/103: the 102 alone has no celeste (%.2f dB)", flutes.level - flutesOff.level);
+                CHECK (still.finite && celeste.finite && trem102.finite && trem103.finite, "102/103: finite");
+                // every switch while a note plays: no step beyond the ones the same sound makes by itself
+                for (int what = 0; what < 6; ++what)
+                {
+                    LE e2; e2.setInternal (true); e2.setSpeed (what == 1 ? LE::Fast : LE::Slow); e2.setSpeakerVoicing (SP::Unit102); e2.setCeleste (what != 2); e2.prepare (SR);
+                    auto tone = sine (1000.0, 1.0, 0.3f);
+                    std::vector<float> a1 (tone.size()), b1 (tone.size());
+                    const int half = (int) tone.size() / 2;
+                    e2.process (tone.data(), nullptr, a1.data(), b1.data(), half);
+                    if (what < 2) e2.setSpeed (what == 0 ? LE::Fast : LE::Slow);
+                    else if (what < 4) e2.setCeleste (what == 2);
+                    else if (what == 4) e2.setSpeakerVoicing (SP::Unit14L);
+                    else e2.setInternal (false);
+                    e2.process (tone.data() + half, nullptr, a1.data() + half, b1.data() + half, half);
+                    float jump = 0, own = 0;
+                    for (int i = 4800; i < 2 * half; ++i)
+                    {
+                        const float d = std::abs (a1[(size_t) i] - a1[(size_t) i - 1]);
+                        if (i >= half - 10 && i < half + 1500) jump = std::max (jump, d); else own = std::max (own, d);
+                    }
+                    static const char* names[] = { "tremolo on", "tremolo off", "celeste on", "celeste off", "to the 14L-2S", "to Stereo" };
+                    CHECK (jump < 1.3f * own, "102/103, %s while playing: largest step %.4f (the sound's own %.4f)", names[what], jump, own);
+                }
             }
             auto t1 = sine (1000.0, 0.5, 0.3f);
             for (int v = SP::JensenIdeal; v < SP::kNumVoicings; ++v)

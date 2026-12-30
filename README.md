@@ -234,7 +234,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 
 ### Outputs
 
-The **MODE** field of the LESLIE (bottom left) decides where the sound goes. Three of its choices are built-in Leslies, in
+The **MODE** field of the LESLIE (bottom left) decides where the sound goes. Four of its choices are built-in Leslies, in
 stereo, after the tube amplifier, called by the names on the real units:
 
 - **10L-2S**: the one modelled from the Heritage's drawings: an 8" speaker plays into a turning drum.
@@ -242,6 +242,12 @@ stereo, after the tube amplifier, called by the names on the real units:
   takes about 5 seconds to reach full speed, as its label says.
 - **14L-2S**: the Lincolnwood Deluxe TSO-25's, a Rotosonic: the speaker itself turns inside its drum, so each turn swings the
   volume and the brightness much deeper. About 7 seconds from one speed to the other.
+- **102/103**: the Multi-Rank system, two cabinets an organ could be plugged into. Its speciality is the **Multi-Rank Celeste**, which
+  you switch in the same menu: a turning pair of speakers plays copies of the sound moved a few hertz up, and against the straight
+  sound they beat like the celeste rank of a pipe organ. On SLOW the straight sound stands still and the celeste turns slowly; on
+  FAST the tremolo drums sound at once and the celeste's takes about 15 seconds to reach full speed. The STEREO rockers feed the
+  two cabinets: Leslie is the 102, made for the flutes and without celeste, and Main the 103. For the theatre organ setup, put
+  **Tibia** on Leslie and **Reeds** on Main.
 
 The other two have no Leslie:
 

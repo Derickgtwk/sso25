@@ -1787,7 +1787,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         strModelButton.onPress = [this] { showStringsMenu(); };
         wire (strModelButton, kParamStringsModel, [] { return kParamStringsModel; });
 
-        // where the sound comes out (owner, 2026-12-28): one of the three real Leslies, by the name on its label, or none
+        // where the sound comes out (owner, 2026-12-28): one of the real Leslies, by the name on its label, or none
         outputButton.choice = [this]
         {
             const int mode = leslieMode();
@@ -2292,7 +2292,8 @@ void LowreyAudioProcessorEditor::showOutputMenu()
     const int mode = leslieMode();
     auto m = newMenu (&outputButton, {}, true);
     static constexpr const char* notes[Speakers::kNumUnits] = { "the Heritage's Leslie, 8\" speaker", "the Lincolnwood's Leslie, 10\" speaker",
-                                                                "the Lincolnwood Deluxe's Rotosonic, the speaker turns" };
+                                                                "the Lincolnwood Deluxe's Rotosonic, the speaker turns",
+                                                                "the Multi-Rank system, two cabinets with a celeste" };
     for (int u = 0; u < Speakers::kNumUnits; ++u)
         m.item (yup::String (Speakers::kUnitNames[u]) + ": " + notes[u], true, mode == kLeslieInternal && proc.getLeslieUnit() == u, [this, u]
         {
@@ -2301,6 +2302,8 @@ void LowreyAudioProcessorEditor::showOutputMenu()
             proc.changedByHand();
             timerCallback();
         });
+    const bool multiRank = mode == kLeslieInternal && proc.getLeslieUnit() == Speakers::k102, celeste = proc.getPlain (kParamLeslieCeleste) > 0.5f;
+    m.item ("Multi-Rank Celeste (102/103 only)", multiRank, celeste, [this, celeste] { proc.setPlain (kParamLeslieCeleste, celeste ? 0.0f : 1.0f); timerCallback(); });
     m.separator();
     auto way = [&] (const char* text, int value)
     {
@@ -2453,7 +2456,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     using lowrey::leslie::Speakers;
     const int spk = proc.getLeslieSpeaker();
     auto spkMenu = m.sub();
-    spkMenu.note ("The 10L-2S only: the other two have their own. Saved in presets");
+    spkMenu.note ("The 10L-2S only: the others have their own. Saved in presets");
     spkMenu.item ("Jensen legacy  (the speaker before 0.8.4)", true, spk == Speakers::Festival, [this] { proc.setLeslieSpeaker (Speakers::Festival); proc.changedByHand(); });
     // more 8" drivers (owner, 2026-12-12): only the cone changes, the drum stays
     spkMenu.note ("Other 8\" speakers (only the cone changes; \"ideal\" = a type, not a product):");
@@ -3577,6 +3580,11 @@ const char* LowreyAudioProcessorEditor::helpNow (const char* helpId)
                                         { kParamStereoTibia, kParamPanTibia }, { kParamStereoReed, kParamPanReed } };
     if (leslie != kLeslieInternal)
         for (auto& rocker : stereo) if (sameId (helpId, rocker[0])) return leslie == kLeslieLine ? "ui_stereo_line" : rocker[1];
+    else if (proc.getLeslieUnit() == lowrey::leslie::Speakers::k102)
+    {
+        if (sameId (helpId, kParamLeslieTrem)) return "ui_trem_102";
+        for (auto& rocker : stereo) if (sameId (helpId, rocker[0])) return "ui_stereo_102";
+    }
     return helpId;
 }
 

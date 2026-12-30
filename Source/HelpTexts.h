@@ -114,9 +114,17 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamLeslieTrem, "Leslie speed: Slow / Stop / Fast",
       "The motor of the built-in rotating speaker. Slow: a gentle chorus. Stop: the rotor coasts to a halt. Fast: tremolo." },
     { kParamLeslieExt, "Leslie: Mode",
-      "Three built-in Leslies, by the names of the real ones: 10L-2S (Heritage, 8\" speaker), 17L-2S (Lincolnwood, 10\") and 14L-2S "
-      "(Lincolnwood Deluxe, the speaker itself turns). Stereo: no Leslie, or your own after it. Line: no Leslie and no Drive; in the DAW "
-      "the Swell, Great, pedal and Symphonizers can each have an output." },
+      "Built-in Leslies, by their real names: 10L-2S (Heritage, 8\" speaker), 17L-2S (Lincolnwood, 10\"), 14L-2S (Lincolnwood Deluxe, "
+      "the speaker itself turns) and 102/103 (two cabinets and a celeste). Stereo: no Leslie, or your own after it. Line: no Leslie, no "
+      "Drive; in the DAW each part can have its own output." },
+    { kParamLeslieCeleste, "Multi-Rank Celeste",
+      "Adds a turning pair of speakers fed a slightly sharp copy of the sound, like the celeste rank of a pipe organ. Leslie 102/103 only." },
+    { "ui_trem_102", "Leslie speed: Slow / Stop / Fast",
+      "Slow: the straight sound stands still and the celeste turns slowly around it. Stop: the celeste's drum stops too. Fast: the "
+      "tremolo drums play at once, and the celeste's takes about 15 seconds to catch up. Celeste on or off: in the MODE menu." },
+    { "ui_stereo_102", "Main / Both / Leslie, with the 102/103",
+      "Which cabinet plays it. Leslie: the 102, made for the flutes, no celeste. Main: the 103, for everything else, with the celeste. "
+      "Both: both. For the theatre organ setup, put Tibia on Leslie and Reeds on Main." },
     { kParamStereoSwell, "Swell: Main / Both / Leslie",
       "Which speakers play the Swell. Main: the ones that stand still. Leslie: the rotating one. Both: all of them." },
     { kParamStereoGreat, "Great: Main / Both / Leslie",

@@ -391,7 +391,7 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   microphones at almost the same angle (±10°), both at the slatted grille on the side of the
   console, the only place where the rotor can be heard (owner's photo): the rotation is mostly a
   pulsing of volume and timbre, with little stereo movement.
-- Three built-in Leslies (owner, 2026-12-28), named by the labels of the real units (`Speakers::Unit`). The one above is the
+- Four built-in Leslies (owner, 2026-12-28 and 30), named by the labels of the real units (`Speakers::Unit`). The one above is the
   10L-2S and keeps its choice of cones. The panel's MODE field sets two things: `leslie_ext` (Internal, Stereo, Line; Stereo was
   called External, and still is in places here) and, on Internal, the unit, which the saved speaker's name holds, so there is
   no new parameter and old projects open as they were.
@@ -412,6 +412,22 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
     impulse responses. Facing away the drum alone loses 7 to 9 dB at 250 Hz and over 30 dB at 3 kHz; the console's walls fill in
     part of it. No measurement of such a drum was found to check against. The 10L-2S's other cones keep the drum drawn by ear described
     below, bit for bit, because their curves were matched to it.
+  - 102/103, Electro Music's Multi-Rank Speaker System: `MultiRank.h`, from its owner's manual, which has both schematics. The
+    heart is the Space Generator (V1 to V4, C15 to C29). A 12AU7 splitter gives the signal and its opposite; four RC branches of
+    166K, 1M and 500K take both, with 600, 100 and 200 pF or 2700, 450 and 900 pF. Solved from the printed values, each branch is an
+    all-pass of gain 1/3 and the two kinds stay 90 +- 5 degrees apart from 200 Hz to 3 kHz (65 degrees at 80 Hz, 78 at 5 kHz). A
+    turning capacitor picks the four up in a circle: a single-sideband frequency shift by its turns per second, not a vibrato. In
+    the tests 440 Hz comes out as one line, the opposite side 34 dB down. The filters are second-order sections made
+    from the circuit; everything is linear, so there is no oversampling. The 12AU7s' distortion is left out.
+    - Which speakers sound with the tremolo and the celeste on or off follows the manual's table, and the upper drum takes
+      the 15 s of its belt adjustment. The other drums never stop: relays switch them.
+    - Estimated: the capacitors' speeds, 0.89 and 0.62 of the lower drum's, from the pulleys in the parts drawing (which may not
+      be to scale), with +-20% for the eccentric one; that the shift goes up; the shape of the moving plate; the cones, drums and
+      microphones; the balance between the channels, which the manual leaves to the volume controls.
+    - The 102 hears the Leslie amplifier and the 103 the Main; with all STEREO rockers on Both the two get the same sound, at half each.
+      Left out: the 102's own Space Generator (pedal and piano) and the 103's separate C and C# halves.
+    - New parameter `leslie_celeste` (On by default), after every other one; it does nothing on the other units, which are bit for
+      bit as before.
 - The speakers of the 10L-2S (Internal only). Rotor: Jensen C8R 8" (published on-axis
   data, IEC baffle: fs 125 Hz, Qts 1.86, range 80 Hz to 8 kHz). The cone fires into the rotating
   drum (as in a Leslie 16) and the slanted deflector turns the beam from the axis to the window; so

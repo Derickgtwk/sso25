@@ -285,6 +285,8 @@ void LowreyAudioProcessor::addParameters()
         for (int i = 0; i < 3; ++i) add (choice (kParamMidiChannels[i], names[i], channels, i), "Global");
     }
     add (choice (kParamStringsSet, "Symphonic Strings Filters", { "H25-4", "TGS", "Cotillion" }, 0), "String Symphonizer");
+    // the Leslie 102 and 103's (owner, 2026-12-30), after every other parameter
+    add (choice (kParamLeslieCeleste, "Leslie 102/103 Multi-Rank Celeste", { "Off", "On" }, 1), "Leslie");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -358,7 +360,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pan[0] = P (kParamPanSwell); ap.pan[1] = P (kParamPanGreat);
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
     ap.ensemble = P (kParamEnsemble);
-    ap.stringsModel = P (kParamStringsModel); ap.stringsSet = P (kParamStringsSet);
+    ap.stringsModel = P (kParamStringsModel); ap.stringsSet = P (kParamStringsSet); ap.leslieCeleste = P (kParamLeslieCeleste);
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
     ap.symphOn = P (kParamSymphOn);
     for (int i = 0; i < 3; ++i) ap.choir[i] = P (kParamChoirIds[i]);
@@ -445,6 +447,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     leslie.setInternal (leslieMode() == kLeslieInternal);
     leslie.setSpeed (leslieSpeed());
     leslie.setSpeakerVoicing (leslieSpeaker.load());
+    setLeslieFeeds();
     leslie.prepare (spec.sampleRate);
     Settings s; buildSettings (s); engine.setSettings (s);
 }
@@ -800,6 +803,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
     leslie.setInternal (mode == kLeslieInternal);
     leslie.setSpeed (leslieSpeed());
     leslie.setSpeakerVoicing (leslieSpeaker.load());   // new coefficients only when it changed
+    setLeslieFeeds();
 
     const int layout = on (ap.midiLayout) ? 1 : 0;
     if (layout != lastMidiLayout) { if (lastMidiLayout >= 0) engine.allNotesOff(); lastMidiLayout = layout; }
