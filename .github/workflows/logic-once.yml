@@ -17,7 +17,7 @@ jobs:
         run: |
           sw_vers; uname -m
           C=~/Library/Audio/Plug-Ins/Components; mkdir -p $C
-          spctl --status; csrutil status; sudo spctl --global-enable; sleep 1; spctl --status; defaults read /Library/Preferences/com.apple.security.libraryvalidation.plist 2>/dev/null
+          set +e
           try() { perl -e 'alarm 90; exec @ARGV' auval -v aumu Lfst Lwry > av.txt 2>&1; echo "RESULT $1 auval exit $?: $(grep -E 'VALIDATION|FATAL|ERROR|Cannot' av.txt | head -3 | tr '\n' ' ')"; }
           for v in 0.8.5; do
             echo "##### $v"; gh release download v$v --repo "$GITHUB_REPOSITORY" --pattern '*macOS.zip' --dir z$v && unzip -q z$v/*.zip -d u$v
