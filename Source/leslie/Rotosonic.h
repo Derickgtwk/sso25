@@ -15,8 +15,12 @@
 // round the back and the Doppler all come out of that one sum. It treats the slot as endlessly tall; the way round the
 // drum loses a little more here to make up for its real height.
 //
+// The foam rotors (FoamRotor.h) use the same sum with their own drum and mouth; a little of the sound also goes through
+// their light wall, in every direction.
+//
 // Real time: the ways out of the console (LeslieEngine::kPaths) are summed into one filter per microphone, made anew
-// every kStepTime for where the slot is about to be, and the output glides from one filter to the next.
+// every kStepTime for where the slot is about to be, and the output glides from one filter to the next. From 88.2 kHz up
+// the filters keep the taps of 44.1 or 48 kHz, that many samples apart (kTopHz is as far as they go anyway).
 
 #include "LeslieFilters.h"
 #include <algorithm>
@@ -34,13 +38,24 @@ public:
     static constexpr double kRunUpTau   = 7.0 / 3.0;   // s: about 7 s either way (the label), three time constants
     static constexpr double kRunDownTau = 7.0 / 3.0;
 
+    // the drum: its radius and its mouth's width (m); the weight of its wall (kg/m2), 0: wood, which lets nothing through
+    struct Drum { double radius = kRadius, mouth = kSlotWidth, wall = 0.0; };
+    Rotosonic() = default;
+    explicit Rotosonic (Drum d) : drum (d) {}
+
     // one way out of the console: its direction, extra travel (s), level and what the wall leaves of the treble
     struct Way { double dir, extra; float gain; double wallHz; };
 
     // allocates. 'nearest': the delay of the slot's closest pass, s
     void prepare (double sampleRate, double micDistance, double nearest, const std::vector<Way>& ways, double micAngle)
     {
-        if (sampleRate != sr) { sr = sampleRate; makeTables (micDistance, ways); }
+        if (sampleRate != full)
+        {
+            full = sampleRate;
+            apart = std::max (1, (int) (sampleRate / 44100.0));
+            sr = sampleRate / apart;
+            makeTables (micDistance, ways);
+        }
         const double kPre = kPreTime * sr;
         length = taps;
         offsets.clear();
@@ -58,22 +73,24 @@ public:
             change[m].assign ((size_t) length, 0.0f);
             next[m].assign ((size_t) length, 0.0f);
         }
-        line.assign ((size_t) (2 * length), 0.0f);
-        step = std::max (8, (int) std::lround (kStepTime * sr));
+        line.assign ((size_t) (2 * length * apart), 0.0f);
+        step = std::max (8, (int) std::lround (kStepTime * full));
         reset();
     }
 
     void reset()
     {
         std::fill (line.begin(), line.end(), 0.0f);
-        pos = 0; count = 0; started = false;
+        pos = 0; row = 0; count = 0; started = false;
     }
     void rest() noexcept { started = false; }   // not played for now: starts from where the drum is when it plays again
 
-    void push (float x) noexcept   // newest first, written twice so that a read never wraps
+    // newest first, written twice so that a read never wraps; one row for each of the samples between two taps
+    void push (float x) noexcept
     {
-        pos = pos == 0 ? length - 1 : pos - 1;
-        line[(size_t) pos] = line[(size_t) (pos + length)] = x;
+        if (++row == apart) { row = 0; pos = pos == 0 ? length - 1 : pos - 1; }
+        float* to = line.data() + 2 * length * row + pos;
+        to[0] = to[length] = x;
     }
 
     // after push(): what the two microphones hear. 'angle': the slot's now (rad, 0 = the grille); 'perSample': its speed
@@ -87,7 +104,7 @@ public:
             for (int m = 0; m < 2; ++m)
                 for (int i = 0; i < length; ++i) change[m][(size_t) i] = (next[m][(size_t) i] - now[m][(size_t) i]) * s;
         }
-        const float* x = line.data() + pos;
+        const float* x = line.data() + 2 * length * row + pos;
         for (int m = 0; m < 2; ++m) out[m] = dot (now[m].data(), x) + (float) count * dot (change[m].data(), x);
         if (++count == step) { count = 0; for (int m = 0; m < 2; ++m) now[m].swap (next[m]); }
     }
@@ -135,7 +152,7 @@ private:
     void makeTables (double D, const std::vector<Way>& ways)
     {
         taps = (int) std::lround (kTapsTime * sr);
-        const double a = kRadius, d0 = D - a, half = std::asin (0.5 * kSlotWidth / a), lit = std::acos (a / D);
+        const double a = drum.radius, d0 = D - a, half = std::asin (0.5 * drum.mouth / a), lit = std::acos (a / D);
         const int bins = (int) (std::min (kTopHz, 0.49 * sr) / kGridHz);
         // the sum's terms at each frequency: relative to the same strip without a drum, straight in front
         std::vector<std::vector<C>> terms ((size_t) bins + 1);
@@ -171,7 +188,14 @@ private:
                 const auto& t = terms[(size_t) b];
                 for (size_t m = 0; m < t.size(); ++m) s += t[m] * cosines[m];
                 const double hz = b * kGridHz;
-                s = std::conj (s) * farther * 2.0 * std::min (1.0, std::max (0.0, (kTopHz - hz) / (kTopHz - kFadeHz)));
+                s = std::conj (s) * farther;
+                if (drum.wall > 0.0)
+                {
+                    // the mass law; half of the sound at most, the mouth being open
+                    const C through = 0.5 / C (1.0, kPi * hz * drum.wall / 415.0);
+                    s = s * (1.0 - through) + through * (d0 / D) * std::polar (1.0, -2.0 * kPi * hz / kSound * a);
+                }
+                s = s * 2.0 * std::min (1.0, std::max (0.0, (kTopHz - hz) / (kTopHz - kFadeHz)));
                 if (b == 1) for (auto& v : acc) v += 0.5 * std::abs (s);   // the constant term, as the lowest one
                 // the angle as a 32-bit fraction of a turn: it wraps by itself
                 uint32_t at = (uint32_t) (int64_t) (-hz * kPreTime * 4294967296.0);
@@ -229,7 +253,9 @@ private:
         return (s[0] + s[1]) + (s[2] + s[3]) + (s[4] + s[5]) + (s[6] + s[7]);
     }
 
-    double sr = 0.0;
+    Drum drum;
+    double full = 0.0, sr = 0.0;   // the sample rate, and that of the filters' taps
+    int apart = 1, row = 0;
     int taps = 0, length = 1, step = 16, pos = 0, count = 0;
     bool started = false;
     std::vector<std::vector<float>> table;   // per way out: [angle][tap]
