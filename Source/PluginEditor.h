@@ -57,6 +57,10 @@ public:
     yup::String altParamID;
     const char* const* altWords = nullptr;
     std::function<bool()> useAlt;
+    // other words for the same values (null: threeWords), asked for while useAlt() is false
+    std::function<const char* const* ()> wordsNow;
+    const char* const* lastWords = nullptr;
+    const char* const* words() const { if (alt() && altWords != nullptr) return altWords; auto* w = wordsNow ? wordsNow() : nullptr; return w != nullptr ? w : threeWords; }
     bool lastAlt = false;
     bool alt() const { return useAlt && ! altParamID.isEmpty() && useAlt(); }
     const yup::String& activeId() const { return alt() ? altParamID : paramID; }

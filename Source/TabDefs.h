@@ -405,6 +405,8 @@ inline constexpr const char* kParamPanGreat = "pan_great";
 inline constexpr const char* kParamPanTibia = "pan_tibia";
 inline constexpr const char* kParamPanReed  = "pan_reed";
 inline constexpr const char* kPanWords[3] = { "Left", "Centre", "Right" };
+// and with the Leslie 102/103 as MODE (owner, 2026-12-30): the two cabinets by their names, on the same parameters
+inline constexpr const char* kCabinetWords[3] = { "103", "Both", "102" };
 inline constexpr int kStereoMain = 0, kStereoBoth = 1, kStereoLeslie = 2;
 inline constexpr ComboRocker kComboStereoSwell = { { kParamStereoSwell, "Swell", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoSwell, nullptr,
     { "Main", "Both", "Leslie" }, "Swell" };

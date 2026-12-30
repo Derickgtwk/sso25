@@ -245,9 +245,9 @@ stereo, after the tube amplifier, called by the names on the real units:
 - **102/103**: the Multi-Rank system, two cabinets an organ could be plugged into. Its speciality is the **Multi-Rank Celeste**, which
   you switch in the same menu: a turning pair of speakers plays copies of the sound moved a few hertz up, and against the straight
   sound they beat like the celeste rank of a pipe organ. On SLOW the straight sound stands still and the celeste turns slowly; on
-  FAST the tremolo drums sound at once and the celeste's takes about 15 seconds to reach full speed. The STEREO rockers feed the
-  two cabinets: Leslie is the 102, made for the flutes and without celeste, and Main the 103. For the theatre organ setup, put
-  **Tibia** on Leslie and **Reeds** on Main.
+  FAST the tremolo drums sound at once and the celeste's takes about 15 seconds to reach full speed. The STEREO rockers read
+  103, Both and 102 here and feed the two cabinets: the 102 is made for the flutes and has no celeste. For the theatre organ
+  setup, put **Tibia** on 102 and **Reeds** on 103.
 
 The other two have no Leslie:
 

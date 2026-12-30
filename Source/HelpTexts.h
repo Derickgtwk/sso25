@@ -122,9 +122,9 @@ inline constexpr HelpText kHelpTexts[] = {
     { "ui_trem_102", "Leslie speed: Slow / Stop / Fast",
       "Slow: the straight sound stands still and the celeste turns slowly around it. Stop: the celeste's drum stops too. Fast: the "
       "tremolo drums play at once, and the celeste's takes about 15 seconds to catch up. Celeste on or off: in the MODE menu." },
-    { "ui_stereo_102", "Main / Both / Leslie, with the 102/103",
-      "Which cabinet plays it. Leslie: the 102, made for the flutes, no celeste. Main: the 103, for everything else, with the celeste. "
-      "Both: both. For the theatre organ setup, put Tibia on Leslie and Reeds on Main." },
+    { "ui_stereo_102", "103 / Both / 102",
+      "Which cabinet of the Leslie 102/103 plays it. 102: made for the flutes, no celeste. 103: for everything else, with the celeste. "
+      "Both: the two together. For the theatre organ setup, put Tibia on 102 and Reeds on 103. With another Leslie: Main and Leslie." },
     { kParamStereoSwell, "Swell: Main / Both / Leslie",
       "Which speakers play the Swell. Main: the ones that stand still. Leslie: the rotating one. Both: all of them." },
     { kParamStereoGreat, "Great: Main / Both / Leslie",

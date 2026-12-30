@@ -292,7 +292,7 @@ void TabButton::jumpToState()
 bool TabButton::animate (float dt)
 {
     if (isDisabled && isDisabled() != lastDisabled) repaint();
-    if (alt() != lastAlt) { lastAlt = alt(); repaint(); }
+    if (alt() != lastAlt || words() != lastWords) { lastAlt = alt(); lastWords = words(); repaint(); }
     const int target = modeForState (getState ? getState() : 0);
     if (shownMode == -99) { jumpToState(); return false; }
     if (target != shownMode)
@@ -650,7 +650,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const R top (area.getX(), area.getY() + face.getHeight() * 0.06f, area.getWidth(), hW);
         const R middle (area.getX(), face.getCenterY() - hW * 0.5f, area.getWidth(), hW);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.07f - hW, area.getWidth(), hW);
-        const auto* words = alt() && altWords != nullptr ? altWords : threeWords;
+        const auto* words = this->words();
         const R where[3] = { top, middle, bottom };
         for (int i = 0; i < 3; ++i)
         {
@@ -3084,6 +3084,8 @@ void LowreyAudioProcessorEditor::buildTabs()
                           : id == kParamStereoTibia ? kParamPanTibia : kParamPanReed;
             t->altWords = kPanWords;
             t->useAlt = [this] { return leslieMode() != kLeslieInternal; };
+            // the 102 and 103 are two cabinets, not still and turning speakers
+            t->wordsNow = [this]() -> const char* const* { return proc.getLeslieUnit() == lowrey::leslie::Speakers::k102 ? kCabinetWords : nullptr; };
         }
     }
 }
