@@ -393,3 +393,11 @@ sso25_patch ("${sso25_yup_src}/modules/yup_gui/native/yup_Windowing_sdl.cpp" "SS
 sso25_patch ("${sso25_gui}/native/yup_Initialisation_sdl.cpp" "SSO25_SCALING_OF_THE_DAW"
     "    // Initialise SDL\n    SDL_SetMainReady();\n"
     "#if YUP_WINDOWS\n    if (! YUPApplicationBase::isStandaloneApp())\n        SDL_SetHint (\"SDL_WINDOWS_DPI_AWARENESS\", \"unchanged\"); // SSO25_SCALING_OF_THE_DAW: a word SDL does not know, so it says nothing to Windows\n#endif\n\n    // Initialise SDL\n    SDL_SetMainReady();\n")
+
+# Windows: the messages that wait for the DAW stay with the DAW. Making the plugin's window asked SDL for its events, and
+# SDL hands out every message waiting in the thread, the DAW's own too: a click or a "show the window" that was still in
+# the queue was done in the middle of the DAW opening the plugin (issues #168 and #169, not confirmed as their cause). The
+# DAW's loop delivers the plugin window's messages as well, so in a DAW SDL takes none (ClapZoo gui-daw-messages).
+sso25_patch ("${sso25_gui}/native/yup_Initialisation_sdl.cpp" "SSO25_DAW_MESSAGES"
+    "    // Initialise SDL\n    SDL_SetMainReady();\n"
+    "#if YUP_WINDOWS\n    if (! YUPApplicationBase::isStandaloneApp())\n        SDL_SetHint (SDL_HINT_WINDOWS_ENABLE_MESSAGELOOP, \"0\"); // SSO25_DAW_MESSAGES\n#endif\n\n    // Initialise SDL\n    SDL_SetMainReady();\n")

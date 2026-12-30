@@ -715,6 +715,51 @@ static bool hostGuiScalingOfTheDaw()
 }
 #endif
 
+#ifdef _WIN32
+// Windows reports of 0.8.5 (issues #168 and #169: a second, blank window, the DAW closing). A DAW has messages of its own
+// waiting while it opens the plugin's window (a click, a timer, "show the window"). They are the DAW's to hand out, once
+// the plugin has returned: handed out from inside the plugin, the DAW does the next thing in the middle of this one.
+static bool hostGuiDawMessages()
+{
+    const char* H = "gui-daw-messages";
+    static int handedOut; handedOut = 0;
+    static WNDPROC before;
+    HostWin x = makeHostWin (960, 540);
+    before = (WNDPROC) SetWindowLongPtrA (x, GWLP_WNDPROC, (LONG_PTR) (WNDPROC) [] (HWND w, UINT m, WPARAM wp, LPARAM lp) -> LRESULT
+    { if (m == WM_APP + 77) { ++handedOut; return 0; } return CallWindowProcA (before, w, m, wp, lp); });
+    Inst in; if (! in.open()) return false;
+    if (! in.gui) { fail (H, "no gui"); in.close(); return false; }
+
+    bool ok = true;
+    for (int round = 0; round < 3; ++round)
+    {
+        clap_window cw = clapWin (x); uint32_t w = 0, h = 0;
+        auto step = [&] (const char* what, auto&& call)
+        {
+            handedOut = 0; PostMessageA (x, WM_APP + 77, 0, 0);
+            call();
+            const int inside = handedOut;
+            pumpUi ({ &in }, 30);
+            if (inside) { printf ("  round %d, %s: the DAW's message was handed out inside the plugin\n", round, what); ok = false; }
+            if (handedOut != 1) { fail (H, std::string ("the DAW's message was lost in ") + what); ok = false; }
+        };
+        step ("create", [&] { in.gui->create (in.p, api, false); });
+        step ("get_size", [&] { in.gui->get_size (in.p, &w, &h); });
+        step ("set_parent", [&] { in.gui->set_parent (in.p, &cw); });
+        step ("show", [&] { in.gui->show (in.p); });
+        step ("set_size", [&] { w = w * 3 / 4; h = h * 3 / 4; in.gui->adjust_size (in.p, &w, &h); in.gui->set_size (in.p, w, h); });
+        pumpUi ({ &in }, 200);
+        const Sz plug = childSize (x);
+        if (! closeTo (plug.w, (int) w) || ! closeTo (plug.h, (int) h)) { fail (H, "the panel does not have its size"); ok = false; }
+        step ("hide", [&] { in.gui->hide (in.p); });
+        step ("destroy", [&] { in.gui->destroy (in.p); });
+    }
+    destroyHostWin (x); pumpUi ({ &in }, 30); in.close();
+    if (! ok) fail (H, "the plugin hands out the DAW's messages");
+    return ok;
+}
+#endif
+
 #ifndef _WIN32
 // The plugin in a window laid out as a DAW lays it out (Linux report on 0.8.2: the panel drawn far
 // from the window's top left corner, the rest grey): a top-level window placed by the window manager
@@ -1653,6 +1698,7 @@ static std::vector<HostDef> gHosts = {
     { "gui-opening-scale", "opened four times by a host that follows every request at once (Bitwig, Windows at 150 %): the same size each time", hostGuiOpeningScale },
 #ifdef _WIN32
     { "gui-scaling-of-the-daw", "a DAW that leaves the scaling of its windows to Windows: the plugin does not change it", hostGuiScalingOfTheDaw },
+    { "gui-daw-messages", "messages of the DAW that wait while the plugin's window opens stay with the DAW", hostGuiDawMessages },
 #endif
 #ifdef __linux__   // the Mac and Windows run the plugin's message thread on the DAW's own loop
     { "first-instance-deleted", "two instances, the first deleted: the second must keep its host timer (Linux)", hostFirstInstanceDeleted },
