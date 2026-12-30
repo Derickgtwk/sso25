@@ -1,35 +1,34 @@
-name: Published Audio Units, once
+name: Mac installer, once
 on:
   push:
     branches: ['claude/project-thread-e6idzn']
     paths: ['.github/workflows/logic-once.yml']
 permissions: { contents: read }
 jobs:
-  published:
+  installer:
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - name: As downloaded, then allowed
+      - name: The published 0.8.5 through the installer
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          sw_vers; uname -m
-          C=~/Library/Audio/Plug-Ins/Components; mkdir -p $C
-          set +e
-          try() { perl -e 'alarm 90; exec @ARGV' auval -v aumu Lfst Lwry > av.txt 2>&1; echo "RESULT $1 auval exit $?: $(grep -E 'VALIDATION|FATAL|ERROR|Cannot' av.txt | head -3 | tr '\n' ' ')"; }
-          for v in 0.8.5; do
-            echo "##### $v"; gh release download v$v --repo "$GITHUB_REPOSITORY" --pattern '*macOS.zip' --dir z$v && unzip -q z$v/*.zip -d u$v
-            rm -rf $C/SSO-25.component; cp -R u$v/*/AU/SSO-25.component $C/
-            find $C/SSO-25.component -exec xattr -w com.apple.quarantine "0083;$(printf %x $(date +%s));Safari;" {} \;
-            killall -9 AudioComponentRegistrar 2>/dev/null; sleep 2; try "$v-as-downloaded"
-            spctl -a -vv -t install $C/SSO-25.component 2>&1 | head -3
-            xattr -dr com.apple.quarantine $C/SSO-25.component
-            killall -9 AudioComponentRegistrar 2>/dev/null; sleep 2; try "$v-allowed"
-            git show v$v:tests/mac_au_gui_click.mm > click.mm; mkdir -p r$v
-            [ -d clapsrc ] || git clone -q --depth 1 https://github.com/free-audio/clap.git clapsrc; inc=$PWD/clapsrc/include
-            clang++ -fobjc-arc -std=c++17 click.mm -I $inc -framework Cocoa -framework AudioToolbox -framework CoreAudioKit -o click$v
-            SSO25_OUT_OF_PROCESS_REPEATS=4 perl -e 'alarm 500; exec @ARGV' ./click$v r$v > r$v/log.txt 2>&1; echo "click exit $?"; cat r$v/results.txt
+          set +e; bad=0
+          gh release download v0.8.5 --repo "$GITHUB_REPOSITORY" --pattern '*macOS.zip' && unzip -q *macOS.zip -d u
+          packaging/mac/make_pkg.sh u/* 0.8.5 installer.pkg || bad=1
+          pkgutil --payload-files installer.pkg | grep -v "Contents/" | sort -u
+          xattr -w com.apple.quarantine "0083;$(printf %x $(date +%s));Safari;" installer.pkg
+          for round in 1 2; do   # the second over the first, and over a stray file and a blocked copy
+            sudo -n true; installer -pkg installer.pkg -target CurrentUserHomeDirectory || bad=1
+            for b in Library/Audio/Plug-Ins/{Components/SSO-25.component,VST3/SSO-25.vst3,CLAP/SSO-25.clap} Applications/SSO-25.app; do
+              ls -ld "$HOME/$b"; codesign --verify --strict "$HOME/$b" || bad=1
+              xattr -r "$HOME/$b" | grep quarantine && { echo "$b still marked"; bad=1; }
+            done
+            xattr -w com.apple.quarantine "0083;0;Safari;" ~/Library/Audio/Plug-Ins/Components/SSO-25.component/Contents/MacOS/SSO-25
           done
-          log show --last 20m --style compact --predicate 'eventMessage CONTAINS "SSO-25"' | grep -i "deny\|quarantine\|malware\|reject\|not valid\|library validation" | head -20
+          xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/SSO-25.component
+          auval -v aumu Lfst Lwry | grep "AU VALIDATION" || bad=1
+          find ~/Library/Audio/Plug-Ins ~/Applications /Library/Audio/Plug-Ins -maxdepth 2 -name 'SSO-25*'
+          log show --last 5m --style compact --predicate 'eventMessage CONTAINS "SSO-25"' | grep "not valid" | cut -c1-300
+          exit $bad

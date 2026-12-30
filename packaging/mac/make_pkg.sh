@@ -13,9 +13,17 @@ part() {   # part <id> <bundle> <folder it goes to, from the home folder>
   mkdir -p "$work/root-$1/$3"
   cp -R "$2" "$work/root-$1/$3/"
   pkgbuild --analyze --root "$work/root-$1" "$work/$1.plist" > /dev/null
-  # always this folder, also when macOS knows a copy somewhere else, and also over a newer version
-  /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" -c "Set :0:BundleIsVersionChecked false" "$work/$1.plist"
-  pkgbuild --root "$work/root-$1" --component-plist "$work/$1.plist" --identifier "com.derickgtwk.sso25.pkg.$1" \
+  # always this folder, also when macOS knows a copy somewhere else, and also over a newer version. What macOS does not
+  # take for a bundle is not in the list, and goes in as plain files, which is the same
+  local list=()
+  if /usr/libexec/PlistBuddy -c "Print :0" "$work/$1.plist" > /dev/null 2>&1; then
+    for key in BundleIsRelocatable BundleIsVersionChecked; do
+      /usr/libexec/PlistBuddy -c "Delete :0:$key" "$work/$1.plist" > /dev/null 2>&1 || true
+      /usr/libexec/PlistBuddy -c "Add :0:$key bool false" "$work/$1.plist"
+    done
+    list=(--component-plist "$work/$1.plist")
+  fi
+  pkgbuild --root "$work/root-$1" ${list[@]+"${list[@]}"} --identifier "com.derickgtwk.sso25.pkg.$1" \
            --version "$ver" --install-location / ${4:+--scripts "$4"} "$work/$1.pkg" > /dev/null
 }
 part au   "$src/AU/SSO-25.component"   Library/Audio/Plug-Ins/Components "$here/scripts"
