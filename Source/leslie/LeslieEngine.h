@@ -101,7 +101,7 @@ public:
         0.0009188,   // JBL LE8T
         0.0009354,   // Altec 403A
         0.0008937,   // 14L-2S
-        0.0010477,   // 17L-2S
+        0.0010680,   // 17L-2S
     };
 
     enum Speed { Slow = 0, Fast = 1, Stop = 2 };   // the LESLIE TREM parameter's values

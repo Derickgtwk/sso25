@@ -70,6 +70,7 @@
 #include "LeslieFilters.h"
 #include "LeslieConvolver.h"
 #include "JensenIdealIR.h"
+#include "Lincolnwood10IR.h"
 #include "CtsStationaryIR.h"
 
 namespace lowrey::leslie
@@ -134,9 +135,9 @@ public:
             { "Altec 403A",  "Altec alnico paging/full-range: uniform 70 Hz-11 kHz",   80.0, 1.50, 4500.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.9284f, kBaseLegacy },
             // another rotor, not another cone: the speaker turns inside its own drum (Rotosonic.h)
             { "14L-2S", "Rotosonic: a turning 6x9\", the character of a paper cone",       0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.7700f, kBaseRotosonic },
-            // the Lincolnwood SSO-25's own unit, a 10" (owner, 2026-12-28). Its maker is not known: Jensen's published C10R, the
-            // 10" of the C8R's own series (fs 96.6 Hz, Qts 1.47, 6.7 ohm and 0.53 mH, so a corner of 2.01 kHz)
-            { "17L-2S", "the Lincolnwood's 10\" speaker",                               96.6, 1.47, 2012.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.2698f, kBaseIR10 },
+            // the Lincolnwood SSO-25's own unit: its 10" is the owner's impulse response made for it (2026-12-30, "10j.wav",
+            // Lincolnwood10IR.h), with the same drum
+            { "17L-2S", "impulse response: the Lincolnwood's 10\" speaker",             0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.2020f, kBaseIR10 },
         };
         return v >= JensenIdeal && v < kNumVoicings ? &kDrivers[v - JensenIdeal] : nullptr;
     }
@@ -147,7 +148,7 @@ public:
     {
         const int nv = clampVoicing (v);
         if (nv == voicing) return;
-        if (usesIR (nv)) ir.reset();   // no stale history from the last time it was used
+        if (usesIR (nv)) cone (nv).reset();   // no stale history from the last time it was used
         voicing = nv;
         if (rate > 0.0) setCurves (rate);
     }
@@ -159,6 +160,7 @@ public:
     {
         // allocates: only here, never on a voicing change
         ir.prepare (kJensenIdealIR, kJensenIdealIRLength, kJensenIdealIRRate, sr);
+        ir10.prepare (kLincolnwood10IR, kLincolnwood10IRLength, kLincolnwood10IRRate, sr);
         rate = sr;
         setCurves (sr);
         reset();
@@ -208,14 +210,8 @@ public:
             }
             if (d->base == kBaseIR10)
             {
-                // the same cone, grown to a 10": its resonance and its coil's corner moved from the published C8R's to the
-                // C10R's (the C8R's poles taken out, the C10R's put in). What a wider cone does to the beam is not modelled
-                constexpr double tw = 2.0 * 3.14159265358979;
-                const double w8 = tw * 125.0, w10 = tw * d->fs, t8 = tw * kC8RTop, t10 = tw * d->fTop;
+                // its own impulse response, as above
                 wire (rotorEq[0]); wire (rotorEq[2]);
-                drvEq[0].setAnalog (w8 * w8, w8 / 1.86, 1.0, w10 * w10, w10 / d->qts, 1.0, 110.0, sr);
-                drvEq[1].setAnalog (1.0, 1.0 / t8, 0.0, 1.0, 1.0 / t10, 0.0, std::sqrt (kC8RTop * d->fTop), sr);
-                wire (drvEq[2]);
                 // beside it a 12" that stays still, as the Festival's manuals say of the 10" Leslie: a Jensen P12Q's
                 // published fs 90 Hz and Qts 2.03 in the open-back console
                 wooferEq.set (Biquad::HP, 90.0, 1.5, 0.0, sr);
@@ -251,7 +247,7 @@ public:
         xLP.reset(); xHP.reset();
         for (auto& b : rotorEq) b.reset();
         for (auto& b : drvEq) b.reset();
-        if (ir.irLength() > 0) ir.reset();
+        for (auto* c : { &ir, &ir10 }) if (c->irLength() > 0) c->reset();
         wooferEq.reset();
         rotorTop.reset(); wooferTop.reset();
     }
@@ -264,8 +260,8 @@ public:
         for (auto& b : rotorEq) hi = b.process (hi);
         if (voicing >= JensenIdeal)
         {
-            if (usesIR (voicing) && ir.irLength() > 0) hi = ir.process (hi);
-            if (voicing != JensenIdeal) for (auto& b : drvEq) hi = b.process (hi);
+            if (usesIR (voicing)) { auto& c = cone (voicing); if (c.irLength() > 0) hi = c.process (hi); }
+            else for (auto& b : drvEq) hi = b.process (hi);
             hi *= drvTrim;
         }
         rotor = rotorTop.lp (hi);
@@ -282,7 +278,8 @@ private:
     }
 
     Biquad xLP, xHP, rotorEq[5], wooferEq, drvEq[3];
-    Convolver ir;   // the Jensen ideal cone (kBaseIR)
+    Convolver& cone (int v) noexcept { return v == Unit17L ? ir10 : ir; }
+    Convolver ir, ir10;   // the cones that are impulse responses: Jensen ideal (kBaseIR), the 17L-2S's 10" (kBaseIR10)
     OnePole rotorTop, wooferTop;
     float wooferGain = 1.0f, drvTrim = 1.0f;
     double rate = 0.0;

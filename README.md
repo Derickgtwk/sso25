@@ -232,8 +232,8 @@ The **MODE** field of the LESLIE (bottom left) decides where the sound goes. Thr
 stereo, after the tube amplifier, called by the names on the real units:
 
 - **10L-2S**: the one modelled from the Heritage's drawings: an 8" speaker plays into a turning drum.
-- **17L-2S**: the Lincolnwood SSO-25's, the same kind with a 10" speaker. It goes a little lower and takes about 5 seconds to
-  reach full speed, as its label says.
+- **17L-2S**: the Lincolnwood SSO-25's, the same kind with a 10" speaker. It sounds darker, reaches a little lower, and
+  takes about 5 seconds to reach full speed, as its label says.
 - **14L-2S**: the Lincolnwood Deluxe TSO-25's, a Rotosonic: the speaker itself turns inside its drum, so each turn swings the
   volume and the brightness much deeper. About 7 seconds from one speed to the other.
 

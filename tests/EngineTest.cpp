@@ -2477,11 +2477,14 @@ int main (int argc, char** argv)
             CHECK (toneDb (SP::Altec403A, 6000.0) > toneDb (SP::Festival, 6000.0) + 2.0 && toneDb (SP::JblLE8T, 6000.0) > toneDb (SP::Festival, 6000.0) + 3.0,
                    "Altec 403A and JBL LE8T: wider top (6 kHz %+.1f / %+.1f dB against legacy)",
                    toneDb (SP::Altec403A, 6000.0) - toneDb (SP::Festival, 6000.0), toneDb (SP::JblLE8T, 6000.0) - toneDb (SP::Festival, 6000.0));
-            // Jensen ideal is the owner's impulse response (2026-12-12): the zero-latency partitioned
-            // convolver gives the same output as a direct convolution, and the IR resampled for
+            // Jensen ideal and the 17L-2S's 10" are the owner's impulse responses (2026-12-12, 2026-12-30): the zero-latency partitioned
+            // convolver gives the same output as a direct convolution, and each IR resampled for
             // 96 kHz has the same response as at 48 kHz
+            struct Cone { const char* name; const float* h; int n; double rate; };
+            for (auto cone : { Cone { "Jensen ideal", leslie::kJensenIdealIR, leslie::kJensenIdealIRLength, leslie::kJensenIdealIRRate },
+                               Cone { "17L-2S", leslie::kLincolnwood10IR, leslie::kLincolnwood10IRLength, leslie::kLincolnwood10IRRate } })
             {
-                leslie::Convolver cv; cv.prepare (leslie::kJensenIdealIR, leslie::kJensenIdealIRLength, leslie::kJensenIdealIRRate, 48000.0);
+                leslie::Convolver cv; cv.prepare (cone.h, cone.n, cone.rate, 48000.0);
                 std::vector<float> xin (12000), yout (12000);
                 uint32_t sd = 7;
                 for (auto& v : xin) { sd = sd * 1664525u + 1013904223u; v = (float) (sd >> 8) / 8388608.0f - 1.0f; }
@@ -2490,13 +2493,13 @@ int main (int argc, char** argv)
                 for (size_t k = 0; k < xin.size(); k += 7)
                 {
                     double ref = 0;
-                    for (int t = 0; t < leslie::kJensenIdealIRLength && t <= (int) k; ++t) ref += (double) leslie::kJensenIdealIR[t] * xin[k - (size_t) t];
+                    for (int t = 0; t < cone.n && t <= (int) k; ++t) ref += (double) cone.h[t] * xin[k - (size_t) t];
                     err = std::max (err, std::abs (ref - yout[k])); big = std::max (big, std::abs (ref));
                 }
-                CHECK (err < 1.0e-4 * big, "Jensen ideal IR: partitioned convolution = direct convolution (max error %.2g of %.2g), no latency", err, big);
-                auto gainAt = [] (double sr, double hz)
+                CHECK (err < 1.0e-4 * big, "%s IR: partitioned convolution = direct convolution (max error %.2g of %.2g), no latency", cone.name, err, big);
+                auto gainAt = [&] (double sr, double hz)
                 {
-                    leslie::Convolver c2; c2.prepare (leslie::kJensenIdealIR, leslie::kJensenIdealIRLength, leslie::kJensenIdealIRRate, sr);
+                    leslie::Convolver c2; c2.prepare (cone.h, cone.n, cone.rate, sr);
                     const int n = (int) sr;
                     double a = 0, b = 0;
                     for (int k = 0; k < n; ++k)
@@ -2509,7 +2512,7 @@ int main (int argc, char** argv)
                 for (double hz : { 200.0, 1000.0, 3000.0, 6000.0 })
                 {
                     const double d96 = gainAt (96000.0, hz) - gainAt (48000.0, hz), d44 = gainAt (44100.0, hz) - gainAt (48000.0, hz);
-                    CHECK (std::abs (d96) < 0.5 && std::abs (d44) < 0.5, "Jensen ideal IR at %.0f Hz: 96 kHz %+.2f dB, 44.1 kHz %+.2f dB against 48 kHz", hz, d96, d44);
+                    CHECK (std::abs (d96) < 0.5 && std::abs (d44) < 0.5, "%s IR at %.0f Hz: 96 kHz %+.2f dB, 44.1 kHz %+.2f dB against 48 kHz", cone.name, hz, d96, d44);
                 }
             }
             // the Rotosonic's drum: turned away it hides the treble far more than the mids, at every rate
@@ -2579,9 +2582,9 @@ int main (int argc, char** argv)
                     CHECK (std::abs (up - want.up) < 0.1 && std::abs (down - want.down) < 0.1, "%s: slow to fast in %.2f s, fast to slow in %.2f s",
                            SP::kUnitNames[SP::unitOf (want.voicing)], up, down);
                 }
-                // the 10" reaches lower than the 8" and stops a little sooner, as its published data says
-                const double low = toneDb (SP::Unit17L, 80.0) - toneDb (SP::JensenIdeal, 80.0), high = toneDb (SP::Unit17L, 6000.0) - toneDb (SP::JensenIdeal, 6000.0);
-                CHECK (low > 1.0 && high < -0.5 && high > -3.0, "17L-2S against the 8\" Jensen ideal: 80 Hz %+.1f dB, 6 kHz %+.1f dB", low, high);
+                // the 17L-2S's 10" is the owner's own impulse response (2026-12-30): darker than the 8" Jensen ideal, and lower
+                const double low = toneDb (SP::Unit17L, 60.0) - toneDb (SP::JensenIdeal, 60.0), high = toneDb (SP::Unit17L, 4000.0) - toneDb (SP::JensenIdeal, 4000.0);
+                CHECK (low > 0.5 && high < -4.0 && high > -9.0, "17L-2S against the 8\" Jensen ideal: 60 Hz %+.1f dB, 4 kHz %+.1f dB", low, high);
             }
             auto t1 = sine (1000.0, 0.5, 0.3f);
             for (int v = SP::JensenIdeal; v < SP::kNumVoicings; ++v)

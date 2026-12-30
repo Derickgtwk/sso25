@@ -397,9 +397,9 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   no new parameter and old projects open as they were.
   - 17L-2S, the Lincolnwood SSO-25's: the same rotor. Its label (owner's photo) speaks of a rotor held at the front and the back and
     of the belt bringing it "up to full speed in about 5 seconds": time constant 5/3 s. Slowing down is not on the label: the
-    10L-2S's. The 10" speaker is what the owner found in it; its maker is unknown. It is the Jensen ideal impulse response with the
-    published resonance and coil corner of the C8R (125 Hz, Qts 1.86, 2.48 kHz) exchanged for those of the C10R (96.6 Hz, 1.47,
-    6.7 ohm / 0.53 mH = 2.01 kHz): +2.1 dB at 80 Hz and -1.2 dB at 6 kHz with the rotor stopped. The stationary speaker is a 12", as the
+    10L-2S's. The 10" speaker is what the owner found in it; its maker is unknown. The cone is the
+    owner's own impulse response, made for this unit ("10j.wav", 2026-12-30; `Lincolnwood10IR.h`), in the 10L-2S's drum. Against
+    the Jensen ideal, rotor stopped: +3.1 dB at 60 Hz and -7.4 dB at 4 kHz. The stationary speaker is a 12", as the
     Festival's manuals pair with a 10" Leslie (Jensen P12Q: 90 Hz, Q 1.5, estimated in an open back). Crossover as the 10L-2S's.
   - 14L-2S, the Lincolnwood Deluxe TSO-25's: `Rotosonic.h`. Its label gives about 7 s from fast to slow or slow to fast: time
     constant 7/3 s both ways (it was an estimate, 1.3 and 3.5 s).
