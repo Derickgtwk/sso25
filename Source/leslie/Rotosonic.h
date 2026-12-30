@@ -1,13 +1,14 @@
 #pragma once
 // The Leslie "Rotosonic" drum (owner, 2026-12-26): the loudspeaker itself turns, inside a closed wooden drum, and
-// plays through a tall slot in the drum's wall. Lowrey's Lincolnwood Deluxe (TSO-25) has a drum like this one in its
-// place (read from a photo of its inside: vertical axis, belt, and the signal going in by a contact on the axis).
+// plays through a tall slot in the drum's wall. It is the Leslie of Lowrey's Lincolnwood Deluxe (TSO-25), whose label
+// reads "Tremolo Unit Model 14L-2S" (photos of a real one from the owner, 2026-12-28).
 // The Festival's rotor is the other kind: a still speaker firing into a turning baffle (LeslieEngine).
 //
 // Where the numbers come from:
 //  - written on the tag of a real drum (RD-6903, a photo from the owner): a 6x9" Jensen, the drum 14" across and 10" tall;
 //  - read off that photo: the slot, about 2.6" wide over the drum's whole height; plywood, no foam;
-//  - estimated: the speaker's curve (LeslieSpeakers.h) and the run-up. No published data was found for either.
+//  - printed on the 14L-2S's label: the belt takes the drum from fast to slow, or from slow to fast, in about 7 seconds;
+//  - estimated: the speaker's curve (LeslieSpeakers.h). No published data was found.
 //
 // What the turn does is computed, not drawn by ear: the sound of a strip vibrating in a rigid cylinder (Morse,
 // "Vibration and Sound"), at the microphone's true distance, for every degree. The drum's shadow, the treble lost
@@ -30,8 +31,8 @@ class Rotosonic
 public:
     static constexpr double kRadius    = 7.0 * 0.0254;   // m, half of 14"
     static constexpr double kSlotWidth = 2.6 * 0.0254;   // m
-    static constexpr double kRunUpTau   = 1.3;   // s: speaker, magnet and plywood weigh more than a foam baffle (estimate)
-    static constexpr double kRunDownTau = 3.5;   // s
+    static constexpr double kRunUpTau   = 7.0 / 3.0;   // s: about 7 s either way (the label), three time constants
+    static constexpr double kRunDownTau = 7.0 / 3.0;
 
     // one way out of the console: its direction, extra travel (s), level and what the wall leaves of the treble
     struct Way { double dir, extra; float gain; double wallHz; };

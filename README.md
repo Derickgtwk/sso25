@@ -183,8 +183,7 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
   - *Sound*: **Amp oversampling** (Off to 16x: smoother highs when Drive distorts, more CPU; a
     setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, the organ's,
     which dirties early and bit by bit; or 300B, clean for longer, then breaks up all at once) and the
-    **Leslie speaker** used by Leslie Internal, with the **Rotosonic warm** as another rotor: there the
-    speaker itself turns inside the drum. Tube and speaker are saved in presets.
+    **10L-2S speaker**, a choice of cones for that Leslie. Tube and speaker are saved in presets.
 - **Rest the pointer on any control**: a balloon says what it does. On a phone or tablet, hold a tab and choose
   *What it does*.
 - **Right-click a tab, a rocker, a lever, a lit key of the plate, GLIDE or HARP**: **MIDI Learn** for that control, then move a
@@ -229,26 +228,34 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 
 ### Outputs
 
-The **LESLIE** rocker (bottom left) decides where the sound goes:
+The **MODE** field of the LESLIE (bottom left) decides where the sound goes. Three of its choices are built-in Leslies, in
+stereo, after the tube amplifier, called by the names on the real units:
 
-- **INTERNAL**: the organ's own rotating speaker, in stereo, after the tube amplifier.
-- **EXTERNAL** (default): the tube amplifier without the rotor, for your own Leslie (plugin or real).
+- **10L-2S**: the one modelled from the Heritage's drawings: an 8" speaker plays into a turning drum.
+- **17L-2S**: the Lincolnwood SSO-25's, the same kind with a 10" speaker. It sounds darker, reaches a little lower, and
+  takes about 5 seconds to reach full speed, as its label says.
+- **14L-2S**: the Lincolnwood Deluxe TSO-25's, a Rotosonic: the speaker itself turns inside its drum, so each turn swings the
+  volume and the brightness much deeper. About 7 seconds from one speed to the other.
+
+The other two have no Leslie:
+
+- **STEREO** (default; EXTERNAL up to 0.8.5): the tube amplifier without the rotor, for your own Leslie (plugin or real).
 - **LINE**: the clean signal, with no amplifier, no Drive and no Leslie, and **each division on its
   own output**, with its Ensemble, strings, Choir and synthesizer.
 
 The **STEREO** rockers are the organ's two amplifiers, Main and Leslie. **Swell** and
 **Great** (the Lincolnwood's) send each manual to the Main, the Leslie or Both; **Tibia** and
 **Reeds** (from the Lowrey GAK25H) do the same for the flutes and for the reeds, strings and
-diapasons. On INTERNAL the Leslie amplifier plays the rotor and the Main the stationary speakers; on
-EXTERNAL the same rockers pan: Left, Centre or Right (LINE has no amplifiers, so they do nothing
+diapasons. With a built-in Leslie, the Leslie amplifier plays the rotor and the Main the stationary speakers; on
+STEREO the same rockers pan: Left, Centre or Right (LINE has no amplifiers, so they do nothing
 there). Left or Right keeps that side of the Multi-Channel Chorus and the Ensemble, the strings,
-Choir and synthesizer follow the keyboard that plays them, and the pedal stays in the centre. Each mode keeps its own setting, swapped in place when you change the Leslie rocker. All in
+Choir and synthesizer follow the keyboard that plays them, and the pedal stays in the centre. Each mode keeps its own setting, swapped in place when you change the MODE. All in
 the middle (Both / Centre, the default): the two amplifiers hear the same, as before. A rocker in the
 middle leaves its notes to the other rockers, so moving one alone (say Swell to Left) moves only
 what it names; a manual rocker and a family rocker that disagree send their notes to both.
 
 In a DAW SSO-25 has four stereo outputs: **Main / Swell**, **Great (Line)**, **Pedal (Line)** and
-**Symphonizer (Line)**. On INTERNAL and EXTERNAL everything comes out of Main and the others are silent. On LINE, Main
+**Symphonizer (Line)**. On the Leslies and on STEREO everything comes out of Main and the others are silent. On LINE, Main
 carries the Swell, and the Great and the pedals go to their own outputs, but only once you switch
 the extra outputs on in your DAW (they start off, so a DAW opens SSO-25 as a plain stereo plugin);
 while they are off, LINE mixes everything on Main.
@@ -334,8 +341,8 @@ organ. Learned controls are saved with your DAW project.
 - **DRIVE**: at the bottom is the organ's own tube amplifier as it is; upwards it distorts
   more and more. Presets save it (factory presets and Init set it, to 0 dB unless the preset needs
   more), so the next preset never keeps the last one's distortion; a preset saved before 0.8.4.9
-  leaves it where it is. There is no clean setting on Internal/External (the amp always drives a speaker);
-  the Leslie rocker's LINE position is the clean signal, and there DRIVE is off.
+  leaves it where it is. There is no clean setting on the Leslies or STEREO (the amp always drives a speaker);
+  the Leslie's LINE mode is the clean signal, and there DRIVE is off.
 
 ## For those who want the details
 

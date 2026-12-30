@@ -27,6 +27,7 @@ constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, c
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
+constexpr float kGroupFieldW = 50;   // the Leslie's MODE field, about a tab wide (owner, 2026-12-30)
 constexpr float kGroupFaderW = 36, kGroupFaderGap = 5;   // the small faders beside a group's rockers (the Wow Wow's)
 // the Symphonizer plate under the strip (owner, 2026-12-25: the strings and the Choir built into the synthesizer's
 // panel, compact and nothing small): two rows of modules on one grid, every fader with the same large cap
@@ -642,15 +643,14 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     if (threeWay)
     {
         // three positions: the three words, top / middle / bottom, the engaged one in full ink
-        // (state 1, 2, 3); no name, the group's engraving says LESLIE
+        // (state 1, 2, 3)
         const float fsWord = kRockWord;
         const auto wf = skin::sans (fsWord);
         const float hW = fsWord + 3.0f;
         const R top (area.getX(), area.getY() + face.getHeight() * 0.06f, area.getWidth(), hW);
         const R middle (area.getX(), face.getCenterY() - hW * 0.5f, area.getWidth(), hW);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.07f - hW, area.getWidth(), hW);
-        const char* words[3] = { def.up, def.dn, kLeslieLineLabel };
-        if (const auto* w = alt() && altWords != nullptr ? altWords : threeWords) for (int i = 0; i < 3; ++i) words[i] = w[i];
+        const auto* words = alt() && altWords != nullptr ? altWords : threeWords;
         const R where[3] = { top, middle, bottom };
         for (int i = 0; i < 3; ++i)
         {
@@ -1787,6 +1787,15 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         strModelButton.onPress = [this] { showStringsMenu(); };
         wire (strModelButton, kParamStringsModel, [] { return kParamStringsModel; });
 
+        // where the sound comes out (owner, 2026-12-28): one of the three real Leslies, by the name on its label, or none
+        outputButton.choice = [this]
+        {
+            const int mode = leslieMode();
+            return yup::String (mode == kLeslieLine ? "LINE" : mode == kLeslieStereo ? "STEREO" : lowrey::leslie::Speakers::kUnitNames[proc.getLeslieUnit()]);
+        };
+        outputButton.onPress = [this] { showOutputMenu(); };
+        wire (outputButton, kParamLeslieExt, [] { return kParamLeslieExt; });
+
         // the Symphonizer synthesizer (owner, 2026-12-22): its faders, then its lit keys
         for (int i = 0; i < kNumSynthFaders; ++i)
         {
@@ -1974,7 +1983,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     }
     setupFader (chorusSpeedFader, kParamChorusSpeed);
     setupFader (driveFader, kParamDrive);
-    // There is no CLEAN any more (owner, 2026-12-09): on Internal and External the signal goes from
+    // There is no CLEAN any more (owner, 2026-12-09): on the Leslies and on Stereo the signal goes from
     // the power amp into a speaker, so the tubes are always there; LINE is the clean signal. The
     // "clean" parameter stays registered (old projects and automation open), but does nothing.
     driveFader.onReset = [this]
@@ -1982,8 +1991,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         if (driveFader.isDisabled()) return;
         proc.setPlain (kParamDrive, 0.0f); driveFader.repaint();
     };
-    // a line output has no Drive (owner, 2026-12-09): with the Leslie rocker on LINE the fader rests
-    driveFader.isDisabled = [this] { return (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine; };
+    // a line output has no Drive (owner, 2026-12-09): with MODE on LINE the fader rests
+    driveFader.isDisabled = [this] { return leslieMode() == kLeslieLine; };
 
     // Marimba Repeat speed: strikes per second, or with SYNC on a note value at the DAW's tempo.
     // The one lever moves whichever of the two parameters is in use.
@@ -2276,6 +2285,32 @@ void LowreyAudioProcessorEditor::showStringsMenu()
     showMenu (m);
 }
 
+// The way out: a Leslie is two things, the parameter on Internal and the unit the speaker's choice holds
+void LowreyAudioProcessorEditor::showOutputMenu()
+{
+    using lowrey::leslie::Speakers;
+    const int mode = leslieMode();
+    auto m = newMenu (&outputButton, {}, true);
+    static constexpr const char* notes[Speakers::kNumUnits] = { "the Heritage's Leslie, 8\" speaker", "the Lincolnwood's Leslie, 10\" speaker",
+                                                                "the Lincolnwood Deluxe's Rotosonic, the speaker turns" };
+    for (int u = 0; u < Speakers::kNumUnits; ++u)
+        m.item (yup::String (Speakers::kUnitNames[u]) + ": " + notes[u], true, mode == kLeslieInternal && proc.getLeslieUnit() == u, [this, u]
+        {
+            proc.setLeslieUnit (u);
+            proc.setPlain (kParamLeslieExt, (float) kLeslieInternal);
+            proc.changedByHand();
+            timerCallback();
+        });
+    m.separator();
+    auto way = [&] (const char* text, int value)
+    {
+        m.item (text, true, mode == value, [this, value] { proc.setPlain (kParamLeslieExt, (float) value); timerCallback(); });
+    };
+    way ("Stereo: the amplifier, no Leslie", kLeslieStereo);
+    way ("Line: no amplifier, each keyboard on its own output", kLeslieLine);
+    showMenu (m);
+}
+
 void LowreyAudioProcessorEditor::chooseStrings (int model, int set)
 {
     if (set >= 0) proc.setPlain (kParamStringsSet, (float) set);
@@ -2383,9 +2418,9 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     for (auto c : { Choice { 1, "Off (default, ~0.2% CPU, rough highs)" }, Choice { 2, "2x (~0.7% CPU)" }, Choice { 4, "4x (~1.3% CPU)" },
                     Choice { 8, "8x (~2.2% CPU)" }, Choice { 16, "16x (~4.5% CPU)" } })
         osMenu.item (c.label, true, os == c.f, [this, f = c.f] { proc.setAmpOversampling (f); });
-    // a line output has no amplifier (owner, 2026-12-09), so with the Leslie rocker on LINE the tube,
+    // a line output has no amplifier (owner, 2026-12-09), so with MODE on LINE the tube,
     // their oversampling and the Leslie's speaker do nothing: their entries are greyed
-    const bool onLine = (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine;
+    const bool onLine = leslieMode() == kLeslieLine;
     const yup::String offLine = onLine ? "  (off on LINE)" : "";
     m.addSub ("Amp oversampling: " + (os == 1 ? yup::String ("Off") : yup::String (os) + "x") + offLine, osMenu, ! onLine);
 
@@ -2417,25 +2452,22 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     using lowrey::leslie::Speakers;
     const int spk = proc.getLeslieSpeaker();
     auto spkMenu = m.sub();
-    spkMenu.note ("Leslie Internal only. Saved in presets");
+    spkMenu.note ("The 10L-2S only: the other two have their own. Saved in presets");
     spkMenu.item ("Jensen legacy  (the speaker before 0.8.4)", true, spk == Speakers::Festival, [this] { proc.setLeslieSpeaker (Speakers::Festival); proc.changedByHand(); });
     // more 8" drivers (owner, 2026-12-12): only the cone changes, the drum stays
     spkMenu.note ("Other 8\" speakers (only the cone changes; \"ideal\" = a type, not a product):");
     for (int v = Speakers::JensenIdeal; v < Speakers::kNumVoicings; ++v)
     {
-        if (v == Speakers::RotosonicWarm) continue;   // another rotor: below
+        if (Speakers::unitOf (v) != Speakers::k10L2S) continue;   // another Leslie: the MODE field
         const auto* d = Speakers::driver (v);
         const bool isDefault = v == LowreyAudioProcessor::kDefaultSpeaker;
         spkMenu.item (yup::String (d->name) + "  (" + d->note + (isDefault ? "; default)" : ")"), true, spk == v, [this, v] { proc.setLeslieSpeaker (v); proc.changedByHand(); });
     }
     spkMenu.item ("Lucy  (bright, thin: the Lucy in the Sky record)", true, spk == Speakers::Lucy, [this] { proc.setLeslieSpeaker (Speakers::Lucy); proc.changedByHand(); });
-    // not another cone but another rotor (owner, 2026-12-26)
-    spkMenu.note ("Another rotor (the speaker turns with the drum):");
-    spkMenu.item (yup::String (Speakers::driver (Speakers::RotosonicWarm)->name) + "  (" + Speakers::driver (Speakers::RotosonicWarm)->note + ")", true,
-                  spk == Speakers::RotosonicWarm, [this] { proc.setLeslieSpeaker (Speakers::RotosonicWarm); proc.changedByHand(); });
-    // the speaker is the built-in Leslie's: External sends the amplifier's output on, with no speaker
-    const bool internal = (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieInternal;
-    m.addSub (yup::String ("Leslie speaker: ") + LowreyAudioProcessor::speakerName (spk) + (onLine ? offLine : internal ? yup::String() : yup::String ("  (Internal only)")), spkMenu, ! onLine);
+    // off while another of the Leslies plays, whose speaker is its own; Stereo sends the amplifier's output on, with no speaker
+    const bool own = proc.getLeslieUnit() == Speakers::k10L2S;
+    m.addSub (own ? yup::String ("10L-2S speaker: ") + LowreyAudioProcessor::speakerName (spk) + offLine : yup::String ("10L-2S speaker  (another Leslie is chosen)"),
+              spkMenu, own && ! onLine);
     showMenu (m);
 }
 
@@ -2862,24 +2894,10 @@ void LowreyAudioProcessorEditor::buildTabs()
                     }
             };
             t->onRelease = [this] { sweep = -1; };
-            if (id == kParamLeslieExt)
+            if (id == kParamLeslieTrem)
             {
-                // three positions (owner, 2026-12-09): the press picks one by where it lands, and a
-                // sweep across the rockers leaves this one alone
-                raw->threeWay = true;
-                t->getState = [this, id] { return yup::jlimit (0, 2, (int) std::lround (proc.getPlain (id))); };
-                t->setOn = nullptr;
-                t->onPress = [this, id, raw]
-                {
-                    const float y = raw->pressY();
-                    proc.setPlain (id, (float) (y < 1.0f / 3.0f ? kLeslieInternal : (y < 2.0f / 3.0f ? kLeslieExternal : kLeslieLine)));
-                    sweep = -1;
-                };
-            }
-
-            else if (id == kParamLeslieTrem)
-            {
-                // three positions (owner, 2026-12-11): SLOW top, STOP middle, FAST bottom. The values
+                // three positions (owner, 2026-12-11): SLOW top, STOP middle, FAST bottom; a sweep across the
+                // rockers leaves this one alone. The values
                 // are 0 Slow, 1 Fast, 2 Stop (Stop came last, for old projects), so the rocker's
                 // positions map onto them.
                 raw->threeWay = true;
@@ -3015,7 +3033,6 @@ void LowreyAudioProcessorEditor::buildTabs()
     auto* swellCancel = rocker (10);
     auto* brilliance = rocker (14);
     auto* leslieTrem = add (kLeslieTabs[0], true, false, false);
-    auto* leslieExt = add (kLeslieTabs[1], true, false, false);
     stock[gVibrato] = comboGroup ("VIBRATO", { tremVib, vibrato });
     stock[gChorus]  = comboGroup ("CHORUS - ENSEMBLE", { chorus, ensemble, ensTibia, ensReed });
     stock[gGlide]   = comboGroup ("GLIDE - AOC", { rocker (3), rocker (4), add (kGlideDepthTab, true, false, false), addCombo (kComboAoc) });
@@ -3046,9 +3063,10 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gPedal]   = comboGroup ("PEDAL", { rocker (kFirstPedalRocker), rocker (kFirstPedalRocker + 1), addCombo (kComboPedSust), addCombo (kComboPedLevel) });
     // the two amplifiers (stereo, 2026-12-20): Lincolnwood Main/Leslie Swell and Great, GAK Tibia and Reed/String
     stock[gStereo]  = comboGroup ("STEREO", { addCombo (kComboStereoSwell), addCombo (kComboStereoGreat), addCombo (kComboStereoTibia), addCombo (kComboStereoReed) });
-    stock[gLeslie]  = comboGroup ("LESLIE", { leslieTrem, leslieExt });
+    stock[gLeslie]  = comboGroup ("LESLIE", { leslieTrem });
+    stock[gLeslie].field = &outputButton;
 
-    // A line output has no amplifier and no Leslie (owner, 2026-12-09), so with the Leslie rocker on
+    // A line output has no amplifier and no Leslie (owner, 2026-12-09), so with OUTPUT on
     // LINE the two amplifiers' controls do nothing: they are drawn faded, like the DRIVE fader
     // (owner, 2026-12-20), and say so in their help.
     for (auto& t : tabs)
@@ -3056,12 +3074,12 @@ void LowreyAudioProcessorEditor::buildTabs()
         const yup::String id = t->paramID;
         if (id == kParamStereoSwell || id == kParamStereoGreat || id == kParamStereoTibia || id == kParamStereoReed)
         {
-            t->isDisabled = [this] { return (int) std::lround (proc.getPlain (kParamLeslieExt)) == kLeslieLine; };
+            t->isDisabled = [this] { return leslieMode() == kLeslieLine; };
             // outside the built-in Leslie the same rocker pans, with a setting of its own
             t->altParamID = id == kParamStereoSwell ? kParamPanSwell : id == kParamStereoGreat ? kParamPanGreat
                           : id == kParamStereoTibia ? kParamPanTibia : kParamPanReed;
             t->altWords = kPanWords;
-            t->useAlt = [this] { return (int) std::lround (proc.getPlain (kParamLeslieExt)) != kLeslieInternal; };
+            t->useAlt = [this] { return leslieMode() != kLeslieInternal; };
         }
     }
 }
@@ -3079,7 +3097,8 @@ float LowreyAudioProcessorEditor::groupAdvance (const Group& g) const
 {
     const float labelW = skin::textWidth (g.label, skin::sans (9.2f, false), 0.14f) + 8.0f;
     const float fadersW = g.faders.empty() ? 0.0f : (g.tabs.empty() ? 0.0f : dims::kGroupFaderGap) + (float) g.faders.size() * g.faderW;
-    return std::max (groupWidth (g) + fadersW, labelW);
+    const float fieldW = g.field == nullptr ? 0.0f : dims::kGroupFaderGap + dims::kGroupFieldW;
+    return std::max (groupWidth (g) + fadersW + fieldW, labelW);
 }
 
 void LowreyAudioProcessorEditor::layout()
@@ -3146,6 +3165,7 @@ void LowreyAudioProcessorEditor::layout()
             // its small faders stand after the rockers, on the bare metal
             float fx = g.tabs.empty() ? x : g.rail.getRight() + kGroupFaderGap;
             for (auto* f : g.faders) { f->setBounds ({ fx, railY - 1.0f, g.faderW, 96.0f }); fx += g.faderW; }
+            if (g.field != nullptr) g.field->setBounds ({ fx, railY, kGroupFieldW, g.rail.getHeight() });
             x += groupAdvance (g) + gap;
         }
         sections.push_back ({ silk, std::move (list), area });
@@ -3551,7 +3571,7 @@ const char* LowreyAudioProcessorEditor::helpNow (const char* helpId)
         for (int i = 0; i < 6; ++i) if (sameId (helpId, freeman[i])) return symphonic[i];
         if (sameId (helpId, kParamStringBalance)) return "ui_str_balance_symphonic";
     }
-    const int leslie = (int) std::lround (proc.getPlain (kParamLeslieExt));
+    const int leslie = leslieMode();
     static const char* stereo[4][2] = { { kParamStereoSwell, kParamPanSwell }, { kParamStereoGreat, kParamPanGreat },
                                         { kParamStereoTibia, kParamPanTibia }, { kParamStereoReed, kParamPanReed } };
     if (leslie != kLeslieInternal)

@@ -70,6 +70,7 @@
 #include "LeslieFilters.h"
 #include "LeslieConvolver.h"
 #include "JensenIdealIR.h"
+#include "Lincolnwood10IR.h"
 #include "CtsStationaryIR.h"
 
 namespace lowrey::leslie
@@ -84,7 +85,12 @@ public:
 
     // presets and projects save the name, not the number; from here on append only
     enum Voicing { Festival = 0, Lucy = 1, JensenIdeal = 2, CelestionEight15 = 3, RadioPA50s = 4, JblLE8T = 5, Altec403A = 6,
-                   RotosonicWarm = 7, kNumVoicings = 8 };
+                   Unit14L = 7, Unit17L = 8, kNumVoicings = 9 };
+    // The built-in Leslie as a whole, by the name on the label of the real unit (owner, 2026-12-28). The 10L-2S has a
+    // choice of cones (every other voicing); the other two are one voicing each
+    enum Unit { k10L2S = 0, k17L2S = 1, k14L2S = 2, kNumUnits = 3 };
+    static constexpr const char* kUnitNames[kNumUnits] = { "10L-2S", "17L-2S", "14L-2S" };
+    static constexpr int unitOf (int v) noexcept { return v == Unit17L ? k17L2S : v == Unit14L ? k14L2S : k10L2S; }
     static constexpr float kLucyTrim = 0.42657952f;  // -7.4 dB: the resonance makes full registrations louder
 
     // a rotor driver modelled against the C8R of "Jensen legacy" (see the top of this file)
@@ -100,7 +106,7 @@ public:
     };
     // Jensen ideal was first a four-filter fit of Jensen's measured C8R/P8R chart (PR #82); since
     // PR #83 it is the owner's impulse response, and that fit is gone (it is in the git history).
-    enum { kBaseLegacy = 0, kBaseIR = 1, kBaseRotosonic = 2 };
+    enum { kBaseLegacy = 0, kBaseIR = 1, kBaseRotosonic = 2, kBaseIR10 = 3 };
     static constexpr double kC8RTop = 6.7 / (2.0 * 3.14159265358979 * 0.43e-3);   // 2.48 kHz
     static const Driver* driver (int v) noexcept
     {
@@ -128,7 +134,10 @@ public:
             { "JBL LE8T",    "60s JBL full-range: published T/S, extended top",        45.0, 0.56, 7000.0,  1200.0, 0.7, -1.0,  9000.0, 1.0, 1.5,  1.0069f, kBaseLegacy },
             { "Altec 403A",  "Altec alnico paging/full-range: uniform 70 Hz-11 kHz",   80.0, 1.50, 4500.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.9284f, kBaseLegacy },
             // another rotor, not another cone: the speaker turns inside its own drum (Rotosonic.h)
-            { "Rotosonic warm", "the character of an oval paper cone, not a product", 0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.7700f, kBaseRotosonic },
+            { "14L-2S", "Rotosonic: a turning 6x9\", the character of a paper cone",       0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.7700f, kBaseRotosonic },
+            // the Lincolnwood SSO-25's own unit: its 10" is the owner's impulse response made for it (2026-12-30, "10j.wav",
+            // Lincolnwood10IR.h), with the same drum
+            { "17L-2S", "impulse response: the Lincolnwood's 10\" speaker",             0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.2020f, kBaseIR10 },
         };
         return v >= JensenIdeal && v < kNumVoicings ? &kDrivers[v - JensenIdeal] : nullptr;
     }
@@ -139,18 +148,19 @@ public:
     {
         const int nv = clampVoicing (v);
         if (nv == voicing) return;
-        if (usesIR (nv)) ir.reset();   // no stale history from the last time it was used
+        if (usesIR (nv)) cone (nv).reset();   // no stale history from the last time it was used
         voicing = nv;
         if (rate > 0.0) setCurves (rate);
     }
     int getVoicing() const noexcept  { return voicing; }
 
-    static bool usesIR (int v) noexcept { const Driver* d = driver (v); return d != nullptr && d->base == kBaseIR; }
+    static bool usesIR (int v) noexcept { const Driver* d = driver (v); return d != nullptr && (d->base == kBaseIR || d->base == kBaseIR10); }
 
     void prepare (double sr)
     {
         // allocates: only here, never on a voicing change
         ir.prepare (kJensenIdealIR, kJensenIdealIRLength, kJensenIdealIRRate, sr);
+        ir10.prepare (kLincolnwood10IR, kLincolnwood10IRLength, kLincolnwood10IRRate, sr);
         rate = sr;
         setCurves (sr);
         reset();
@@ -198,6 +208,15 @@ public:
                 wire (rotorEq[0]); wire (rotorEq[2]);
                 return;
             }
+            if (d->base == kBaseIR10)
+            {
+                // its own impulse response, as above
+                wire (rotorEq[0]); wire (rotorEq[2]);
+                // beside it a 12" that stays still, as the Festival's manuals say of the 10" Leslie: a Jensen P12Q's
+                // published fs 90 Hz and Qts 2.03 in the open-back console
+                wooferEq.set (Biquad::HP, 90.0, 1.5, 0.0, sr);
+                return;
+            }
             if (d->base == kBaseRotosonic)
             {
                 // a 6x9" paper cone in a closed plywood drum: no foam to soak up its presence. A character, not a
@@ -228,7 +247,7 @@ public:
         xLP.reset(); xHP.reset();
         for (auto& b : rotorEq) b.reset();
         for (auto& b : drvEq) b.reset();
-        if (ir.irLength() > 0) ir.reset();
+        for (auto* c : { &ir, &ir10 }) if (c->irLength() > 0) c->reset();
         wooferEq.reset();
         rotorTop.reset(); wooferTop.reset();
     }
@@ -241,7 +260,7 @@ public:
         for (auto& b : rotorEq) hi = b.process (hi);
         if (voicing >= JensenIdeal)
         {
-            if (usesIR (voicing)) { if (ir.irLength() > 0) hi = ir.process (hi); }
+            if (usesIR (voicing)) { auto& c = cone (voicing); if (c.irLength() > 0) hi = c.process (hi); }
             else for (auto& b : drvEq) hi = b.process (hi);
             hi *= drvTrim;
         }
@@ -259,7 +278,8 @@ private:
     }
 
     Biquad xLP, xHP, rotorEq[5], wooferEq, drvEq[3];
-    Convolver ir;   // the Jensen ideal cone (kBaseIR)
+    Convolver& cone (int v) noexcept { return v == Unit17L ? ir10 : ir; }
+    Convolver ir, ir10;   // the cones that are impulse responses: Jensen ideal (kBaseIR), the 17L-2S's 10" (kBaseIR10)
     OnePole rotorTop, wooferTop;
     float wooferGain = 1.0f, drvTrim = 1.0f;
     double rate = 0.0;

@@ -12,6 +12,9 @@
 //    the owner has seen carry an 8" Jensen C8R: 10" + 8" here. The Leslie 10L-2S: the 8" stays
 //    still and fires into a belt-driven rotor (curved baffle). No horn, no bass rotor: in use it
 //    behaves like a Leslie 16.
+//    Since 2026-12-28 this one is called by its own name, 10L-2S, and the owner's photos of the labels add the two
+//    Lincolnwoods' units: the SSO-25's 17L-2S, the same kind of rotor with a 10" speaker and a 12" that stays still, and the
+//    TSO-25's 14L-2S, whose speaker turns inside its drum (Rotosonic.h).
 //  - two AC motors: the slow one (chorus) and the fast one (tremolo). LESLIE TREM picks the fast.
 //    The plugin's LESLIE TREM rocker has a third position in the middle, STOP (owner, 2026-12-11):
 //    both motors off. The drum coasts down as it does from fast to slow and comes to rest with its
@@ -62,6 +65,9 @@ public:
     static constexpr double kFastHz      = 6.0;   // 360 rpm (owner, after trying the plugin)
     static constexpr double kRunUpTau    = 0.5;    // s: slow -> fast settles in about 1.5 s
     static constexpr double kRunDownTau  = 2.5;    // s: fast -> slow coasts 6-8 s
+    // The 17L-2S's label: a well set belt brings the rotor "up to full speed in about 5 seconds" (three time constants). It
+    // gives no time to slow down: the 10L-2S's
+    static constexpr double kRunUpTau17  = 5.0 / 3.0;
     static constexpr double kRadius      = 0.16;   // m, axis to the drum's window
     static constexpr double kMicDist     = 0.75;   // m, rotor axis to the microphones, about 45 cm out from the grille
     static constexpr double kBaseDelay   = 0.0010; // s, latency of the nearest approach (keeps the reads safe)
@@ -94,7 +100,8 @@ public:
         0.0009906,   // Radio/PA 50s
         0.0009188,   // JBL LE8T
         0.0009354,   // Altec 403A
-        0.0008937,   // Rotosonic warm
+        0.0008937,   // 14L-2S
+        0.0010680,   // 17L-2S
     };
 
     enum Speed { Slow = 0, Fast = 1, Stop = 2 };   // the LESLIE TREM parameter's values
@@ -142,6 +149,7 @@ public:
         }
         rotosonic.prepare (sr, kMicDist, kBaseDelay, ways, kMicAngle);
         cUp    = tauCoef (kRunUpTau, sr);
+        cUp17  = tauCoef (kRunUpTau17, sr);
         cUpHeavy   = tauCoef (Rotosonic::kRunUpTau, sr);
         cDownHeavy = tauCoef (Rotosonic::kRunDownTau, sr);
         cDown  = tauCoef (kRunDownTau, sr);
@@ -205,7 +213,7 @@ public:
         const bool stop = speed == Stop;
         const double speedTarget = speed == Fast ? kFastHz : (stop ? 0.0 : kSlowHz);
         const bool heavy = turning();   // the speaker turns with the drum (Rotosonic)
-        const double c = speedTarget > speedHz ? (heavy ? cUpHeavy : cUp) : (heavy ? cDownHeavy : cDown);
+        const double c = speedTarget > speedHz ? (heavy ? cUpHeavy : speakers.getVoicing() == Speakers::Unit17L ? cUp17 : cUp) : (heavy ? cDownHeavy : cDown);
         const float drumTarget = heavy ? 1.0f : 0.0f;
         if (! stop) parking = false;   // a motor is on again: it takes the drum from where it is
 
@@ -325,7 +333,7 @@ public:
     }
 
 private:
-    bool turning() const noexcept { return speakers.getVoicing() == Speakers::RotosonicWarm; }
+    bool turning() const noexcept { return speakers.getVoicing() == Speakers::Unit14L; }
 
     static constexpr double kPi = 3.14159265358979323846;
     static constexpr double kSoundSpeed = 343.0;
@@ -365,7 +373,7 @@ private:
     float dir[2][kNumPaths] {};
     float aNear[kNumPaths] {}, aFar[kNumPaths] {};
     double pathCos[2][kNumPaths] {}, pathSin[2][kNumPaths] {};   // each way out as each microphone hears it
-    float cUp = 1.0f, cDown = 1.0f, cMix = 1.0f, cUpHeavy = 1.0f, cDownHeavy = 1.0f;
+    float cUp = 1.0f, cUp17 = 1.0f, cDown = 1.0f, cMix = 1.0f, cUpHeavy = 1.0f, cDownHeavy = 1.0f;
     double cDrift = 1.0, drift = 0.0, driftTarget = 0.0;
     int driftEvery = 1, driftCount = 0;
     uint32_t rng = 0x2545F491u;

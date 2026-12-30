@@ -234,14 +234,16 @@ inline constexpr TabDef kRockerTabs[] = {
 // and Leslie starts on External, so saved projects and presets sound as they did.
 inline constexpr TabDef kLeslieTabs[] = {
     { "leslie_trem", "Leslie Trem", "", "Off",      "On",       C::Ivory, "" },
-    { "leslie_ext",  "Leslie",      "", "Internal", "External", C::Ivory, "" },
+    { "leslie_ext",  "Leslie",      "", "Internal", "Stereo",   C::Ivory, "" },
 };
 inline constexpr const char* kParamLeslieTrem = "leslie_trem";
 inline constexpr const char* kParamLeslieExt  = "leslie_ext";
-// leslie_ext is a three-way rocker (2026-12-09): its two printed words (above) and a third value,
-// LINE: each manual on its own output, dry (no Leslie, no Drive).
+// leslie_ext holds three ways out: its two words (above) and a third value, LINE (2026-12-09): each manual on its own
+// output, dry (no Leslie, no Drive). STEREO was called EXTERNAL until 2026-12-28 (the code and the notes still say
+// External in places). Since that day the panel chooses it in a field, MODE, not on a rocker: there Internal is one of
+// three Leslies, by the name of the real unit (Speakers::Unit), which the Leslie's speaker holds (not a parameter).
 inline constexpr const char* kLeslieLineLabel = "Line";
-inline constexpr int kLeslieInternal = 0, kLeslieExternal = 1, kLeslieLine = 2;
+inline constexpr int kLeslieInternal = 0, kLeslieStereo = 1, kLeslieLine = 2;
 // leslie_trem is a three-way rocker too (2026-12-11, owner): SLOW at the top (the old Off), STOP in
 // the middle (both motors off: the drum coasts to rest), FAST at the bottom (the old On). Its values
 // keep the old ones, 0 Slow and 1 Fast, and STOP is added after them as 2, so projects and presets

@@ -113,10 +113,10 @@ inline constexpr HelpText kHelpTexts[] = {
     // ---------------------------------------------------------------- Leslie and stereo
     { kParamLeslieTrem, "Leslie speed: Slow / Stop / Fast",
       "The motor of the built-in rotating speaker. Slow: a gentle chorus. Stop: the rotor coasts to a halt. Fast: tremolo." },
-    { kParamLeslieExt, "Leslie: Internal / External / Line",
-      "Where the sound comes out. Internal: the organ's own rotating speaker. External: no rotating speaker, for a Leslie of your own. "
-      "Line: no Leslie and no Drive, and in the DAW the Swell, the Great, the pedal and the Symphonizers can each have an "
-      "output. One left off in the DAW plays with the others." },
+    { kParamLeslieExt, "Leslie: Mode",
+      "Three built-in Leslies, by the names of the real ones: 10L-2S (Heritage, 8\" speaker), 17L-2S (Lincolnwood, 10\") and 14L-2S "
+      "(Lincolnwood Deluxe, the speaker itself turns). Stereo: no Leslie, or your own after it. Line: no Leslie and no Drive; in the DAW "
+      "the Swell, Great, pedal and Symphonizers can each have an output." },
     { kParamStereoSwell, "Swell: Main / Both / Leslie",
       "Which speakers play the Swell. Main: the ones that stand still. Leslie: the rotating one. Both: all of them." },
     { kParamStereoGreat, "Great: Main / Both / Leslie",
@@ -129,17 +129,17 @@ inline constexpr HelpText kHelpTexts[] = {
       "On Both, the Swell and Great rockers decide. From the Lowrey GAK25H." },
     { kParamPanSwell, "Swell: Left / Centre / Right",
       "Where the Swell and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Chorus and "
-      "the Ensemble. With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
+      "the Ensemble. With a Leslie as MODE, this one chooses Main or Leslie instead." },
     { kParamPanGreat, "Great: Left / Centre / Right",
       "Where the Great and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Chorus and "
-      "the Ensemble. With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
+      "the Ensemble. With a Leslie as MODE, this one chooses Main or Leslie instead." },
     { kParamPanTibia, "Flutes: Left / Centre / Right",
-      "Where the flutes of both manuals sit between your speakers. At Centre, the Swell and Great rockers decide. With the Leslie rocker "
-      "on Internal, this one chooses Main or Leslie instead." },
+      "Where the flutes of both manuals sit between your speakers. At Centre, the Swell and Great rockers decide. With a Leslie as MODE, "
+      "this one chooses Main or Leslie instead." },
     { kParamPanReed, "Reeds and strings: Left / Centre / Right",
       "Where all that is not a flute sits between your speakers, the Choir and synthesizer included. At Centre, the "
-      "Swell and Great rockers decide. With the Leslie rocker on Internal, this one chooses Main or Leslie instead." },
-    { "ui_stereo_line", "Stereo", "Does nothing while the Leslie rocker is on Line, where each manual has an output of its own." },
+      "Swell and Great rockers decide. With a Leslie as MODE, this one chooses Main or Leslie instead." },
+    { "ui_stereo_line", "Stereo", "Does nothing while the Leslie's MODE is Line, where each manual has an output of its own." },
 
     // ---------------------------------------------------------------- Swell to Great, trem, cancel, volumes, pedal
     { "s2g_on", "Swell to Great: Off / Soft / Full",
@@ -174,8 +174,8 @@ inline constexpr HelpText kHelpTexts[] = {
     { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
     { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. Drag it up or down; drag on sideways and the foot pushes the GLIDE or the HARP switch. MIDI CC 11 moves it too." },
     { kParamDrive,       "Drive",
-      "How hard the tube amplifier is pushed: 0 dB is the organ as it is, +24 dB is heavy distortion. It rests while the Leslie rocker is "
-      "on Line, which has no amplifier." },
+      "How hard the tube amplifier is pushed: 0 dB is the organ as it is, +24 dB is heavy distortion. It rests while the Leslie's MODE is "
+      "Line, which has no amplifier." },
     { kParamMaster,      "Master",     "The plugin's overall volume." },
     { kParamRepeatSpeed, "Repeat Speed",
       "The speed of Percuss. Repeat and Marimba Repeat. With SYNC on, the fader picks a note value instead, from 1/4 to 1/32." },

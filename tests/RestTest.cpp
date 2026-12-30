@@ -87,7 +87,7 @@ int main()
 
     const auto allTabs = with ([] (Settings& s) { for (int v = 0; v < kNumVoices; ++v) s.voice[v] = 0.5f; s.pedBourdon = s.pedStringBass = true; });
     check (rests ("every tab", allTabs));
-    check (rests ("every tab, Rotosonic, fast", allTabs, leslie::Speakers::RotosonicWarm, leslie::LeslieEngine::Fast));
+    check (rests ("every tab, Rotosonic, fast", allTabs, leslie::Speakers::Unit14L, leslie::LeslieEngine::Fast));
     check (rests ("every tab, Festival speaker, stop", allTabs, leslie::Speakers::Festival, leslie::LeslieEngine::Stop));
     check (rests ("sustain, vibrato, Drive", with ([&] (Settings& s) { s = allTabs; s.sustOn = s.sustLong = s.pedSustOn = s.vibOn = s.vibHeavy = true; s.driveDb = 12.0f; })));
     check (rests ("chorus, percussion, GAK keying", with ([&] (Settings& s) { s = allTabs; s.chorusOn = s.gakKeying = true; s.percussion = 2; })));

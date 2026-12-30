@@ -185,7 +185,7 @@ int main (int argc, char** argv)
             auto* prm = (const clap_plugin_params*) pl->get_extension (pl, CLAP_EXT_PARAMS);
             for (uint32_t i = 0; i < prm->count (pl); ++i)
             { clap_param_info in {}; prm->get_info (pl, i, &in); std::string n = in.name;
-              if (n.find ("Leslie") != std::string::npos && n.find ("Ext") != std::string::npos) e.param (in.id, v * in.max_value); }
+              if (n.find ("Leslie (Internal") != std::string::npos) e.param (in.id, v * in.max_value); }
         };
         auto chordEv = [] (EvList& e, bool on) { for (int k : { 60, 64, 67, 72 }) e.note (on, 0, k); for (int k : { 48, 52 }) e.note (on, 1, k); e.note (on, 2, 36); };
 
@@ -481,12 +481,12 @@ int main (int argc, char** argv)
             q.block (&w);
         }
     }
-    // Leslie rocker on Line: Swell on the main output, Great on the second, pedal on the third;
+    // The Leslie's MODE on Line: Swell on the main output, Great on the second, pedal on the third;
     // External: all on the main. Then a host that gives only two ports: the pedal on both manual lines.
     {
         printf ("output ports given to process: %u\n", q.ports);
         check (q.ports == 4, "four output ports (main / Swell, Great (Line), Pedal (Line), Symphonizer (Line))", (double) q.ports);
-        const clap_id les = q.idOf ("Leslie (Internal/External/Line)");
+        const clap_id les = q.idOf ("Leslie (Internal/Stereo/Line)");
         auto rmsOf = [&] (std::vector<float>& v) { double e = 0; for (float x : v) e += (double) x * x; return std::sqrt (e / BS); };
         auto play = [&] (int ch, double& main, double& aux, double& ped)
         {
@@ -501,7 +501,7 @@ int main (int argc, char** argv)
         EvList l; l.param (les, 2.0); l.param (q.idOf ("Swell Flute 8'"), 1.0); l.param (q.idOf ("Great Diapason 8'"), 1.0);
         l.param (q.idOf ("Pedal Bourdon 16'"), 1.0); l.param (q.idOf ("Pedal Volume"), 1.0);
         q.block (&l); q.rms (20);
-        check (std::lround (q.value (les)) == 2, "Leslie rocker takes the third value, Line", q.value (les));
+        check (std::lround (q.value (les)) == 2, "The Leslie's MODE takes the third value, Line", q.value (les));
         play (0, m, x, pd); check (m > 1e-3 && x < 1e-6 && pd < 1e-6, "Line: the Swell plays on the main output only", m, x, pd);
         play (1, m, x, pd); check (x > 1e-3 && m < 1e-6 && pd < 1e-6, "Line: the Great plays on the second output only", m, x, pd);
         play (2, m, x, pd); check (pd > 1e-3 && m < 1e-6 && x < 1e-6, "Line: the pedal plays on the third output only", m, x, pd);
@@ -523,8 +523,8 @@ int main (int argc, char** argv)
             q.block(); check (rmsOf (q.L) < 1e-5 && rmsOf (q.L2) < 1e-5, "no note is left sounding by a change of channel", rmsOf (q.L), rmsOf (q.L2));
         }
         EvList e; e.param (les, 1.0); q.block (&e); q.rms (20);
-        play (1, m, x, pd); check (m > 1e-3 && x == 0.0 && pd == 0.0, "External: the Great on the main output, the others silent", m, x, pd);
-        play (2, m, x, pd); check (m > 1e-3 && x == 0.0 && pd == 0.0, "External: the pedal on the main output, the others silent", m, x, pd);
+        play (1, m, x, pd); check (m > 1e-3 && x == 0.0 && pd == 0.0, "Stereo: the Great on the main output, the others silent", m, x, pd);
+        play (2, m, x, pd); check (m > 1e-3 && x == 0.0 && pd == 0.0, "Stereo: the pedal on the main output, the others silent", m, x, pd);
         // a host that leaves the pedal port out: the pedal goes back on the two manual lines at -3 dB
         EvList l2; l2.param (les, 2.0); q.block (&l2); q.rms (20);
         q.ports = 2;
@@ -552,11 +552,11 @@ int main (int argc, char** argv)
     }
     // a host that gives the extra ports without buffers (they are off in its routing)
     {
-        EvList l; l.param (q.idOf ("Leslie (Internal/External/Line)"), 2.0); q.block (&l);
+        EvList l; l.param (q.idOf ("Leslie (Internal/Stereo/Line)"), 2.0); q.block (&l);
         float* ch[2] = { q.L.data(), q.R.data() };
         for (int lineMode = 0; lineMode < 2; ++lineMode)
         {
-            EvList m; m.param (q.idOf ("Leslie (Internal/External/Line)"), lineMode ? 2.0 : 1.0);
+            EvList m; m.param (q.idOf ("Leslie (Internal/Stereo/Line)"), lineMode ? 2.0 : 1.0);
             for (int k : { 60, 48, 36 }) m.note (true, k == 60 ? 0 : k == 48 ? 1 : 2, k);
             clap_audio_buffer out[3] {}; out[0].data32 = ch; out[0].channel_count = 2;
             out[1].channel_count = 2; out[2].channel_count = 2;   // data32 left null
@@ -566,7 +566,7 @@ int main (int argc, char** argv)
             EvList none; pr.in_events = &none.in;
             for (int i = 0; i < 20; ++i) q.p->process (q.p, &pr);
             float pk = 0; for (float v : q.L) pk = std::max (pk, std::fabs (v));
-            check (std::isfinite (pk), lineMode ? "Line, extra ports without buffers: no crash" : "External, extra ports without buffers: no crash", pk);
+            check (std::isfinite (pk), lineMode ? "Line, extra ports without buffers: no crash" : "Stereo, extra ports without buffers: no crash", pk);
             EvList offs; for (int k : { 60, 48, 36 }) offs.note (false, k == 60 ? 0 : k == 48 ? 1 : 2, k); q.block (&offs); q.rms (300);
         }
     }

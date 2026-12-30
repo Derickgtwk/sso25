@@ -1525,7 +1525,7 @@ int main (int argc, char** argv)
     // owner, 2026-12-21: the stationary speakers in phase with the stopped Leslie (no comb). Impulse into
     // each amplifier alone, the rotor at rest facing the grille: the peak of the two responses'
     // cross-correlation within 3 samples of zero (it was 55 samples, 1.15 ms, before the alignment)
-    for (int voicing : { leslie::Speakers::JensenIdeal, leslie::Speakers::Festival, leslie::Speakers::RotosonicWarm })
+    for (int voicing : { leslie::Speakers::JensenIdeal, leslie::Speakers::Festival, leslie::Speakers::Unit14L, leslie::Speakers::Unit17L })
         for (double rate : { 44100.0, 48000.0, 96000.0 })
         {
             auto ir = [&] (bool main)
@@ -2463,7 +2463,7 @@ int main (int argc, char** argv)
                 for (double hz : { 300.0, 700.0, 1500.0, 3000.0, 6000.0 }) worst = std::max (worst, std::abs (toneDb (v, hz) - toneDb (SP::Festival, hz)));
                 // the measured Jensens differ from the legacy model by up to ~8 dB; the Rotosonic is not another cone
                 // but another drum, whose slot stopped where it faces a microphone is brighter than the Festival's baffle
-                const bool drum = v == SP::RotosonicWarm;
+                const bool drum = v == SP::Unit14L;
                 const double allowed = drum ? 18.0 : 12.0;
                 CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (%s)", d->name, worst, drum ? "another drum" : "same drum, other cone");
                 for (int w = 0; w < v; ++w)
@@ -2477,11 +2477,14 @@ int main (int argc, char** argv)
             CHECK (toneDb (SP::Altec403A, 6000.0) > toneDb (SP::Festival, 6000.0) + 2.0 && toneDb (SP::JblLE8T, 6000.0) > toneDb (SP::Festival, 6000.0) + 3.0,
                    "Altec 403A and JBL LE8T: wider top (6 kHz %+.1f / %+.1f dB against legacy)",
                    toneDb (SP::Altec403A, 6000.0) - toneDb (SP::Festival, 6000.0), toneDb (SP::JblLE8T, 6000.0) - toneDb (SP::Festival, 6000.0));
-            // Jensen ideal is the owner's impulse response (2026-12-12): the zero-latency partitioned
-            // convolver gives the same output as a direct convolution, and the IR resampled for
+            // Jensen ideal and the 17L-2S's 10" are the owner's impulse responses (2026-12-12, 2026-12-30): the zero-latency partitioned
+            // convolver gives the same output as a direct convolution, and each IR resampled for
             // 96 kHz has the same response as at 48 kHz
+            struct Cone { const char* name; const float* h; int n; double rate; };
+            for (auto cone : { Cone { "Jensen ideal", leslie::kJensenIdealIR, leslie::kJensenIdealIRLength, leslie::kJensenIdealIRRate },
+                               Cone { "17L-2S", leslie::kLincolnwood10IR, leslie::kLincolnwood10IRLength, leslie::kLincolnwood10IRRate } })
             {
-                leslie::Convolver cv; cv.prepare (leslie::kJensenIdealIR, leslie::kJensenIdealIRLength, leslie::kJensenIdealIRRate, 48000.0);
+                leslie::Convolver cv; cv.prepare (cone.h, cone.n, cone.rate, 48000.0);
                 std::vector<float> xin (12000), yout (12000);
                 uint32_t sd = 7;
                 for (auto& v : xin) { sd = sd * 1664525u + 1013904223u; v = (float) (sd >> 8) / 8388608.0f - 1.0f; }
@@ -2490,13 +2493,13 @@ int main (int argc, char** argv)
                 for (size_t k = 0; k < xin.size(); k += 7)
                 {
                     double ref = 0;
-                    for (int t = 0; t < leslie::kJensenIdealIRLength && t <= (int) k; ++t) ref += (double) leslie::kJensenIdealIR[t] * xin[k - (size_t) t];
+                    for (int t = 0; t < cone.n && t <= (int) k; ++t) ref += (double) cone.h[t] * xin[k - (size_t) t];
                     err = std::max (err, std::abs (ref - yout[k])); big = std::max (big, std::abs (ref));
                 }
-                CHECK (err < 1.0e-4 * big, "Jensen ideal IR: partitioned convolution = direct convolution (max error %.2g of %.2g), no latency", err, big);
-                auto gainAt = [] (double sr, double hz)
+                CHECK (err < 1.0e-4 * big, "%s IR: partitioned convolution = direct convolution (max error %.2g of %.2g), no latency", cone.name, err, big);
+                auto gainAt = [&] (double sr, double hz)
                 {
-                    leslie::Convolver c2; c2.prepare (leslie::kJensenIdealIR, leslie::kJensenIdealIRLength, leslie::kJensenIdealIRRate, sr);
+                    leslie::Convolver c2; c2.prepare (cone.h, cone.n, cone.rate, sr);
                     const int n = (int) sr;
                     double a = 0, b = 0;
                     for (int k = 0; k < n; ++k)
@@ -2509,7 +2512,7 @@ int main (int argc, char** argv)
                 for (double hz : { 200.0, 1000.0, 3000.0, 6000.0 })
                 {
                     const double d96 = gainAt (96000.0, hz) - gainAt (48000.0, hz), d44 = gainAt (44100.0, hz) - gainAt (48000.0, hz);
-                    CHECK (std::abs (d96) < 0.5 && std::abs (d44) < 0.5, "Jensen ideal IR at %.0f Hz: 96 kHz %+.2f dB, 44.1 kHz %+.2f dB against 48 kHz", hz, d96, d44);
+                    CHECK (std::abs (d96) < 0.5 && std::abs (d44) < 0.5, "%s IR at %.0f Hz: 96 kHz %+.2f dB, 44.1 kHz %+.2f dB against 48 kHz", cone.name, hz, d96, d44);
                 }
             }
             // the Rotosonic's drum: turned away it hides the treble far more than the mids, at every rate
@@ -2557,6 +2560,31 @@ int main (int argc, char** argv)
                     }
                 }
                 CHECK (top > 22.0 && top < 45.0 && low < -22.0 && low > -45.0, "Rotosonic: Doppler %+.0f / %+.0f cents while the slot is in sight", top, low);
+            }
+            // the three Leslies by their labels (owner, 2026-12-28): how long each takes to reach within 5 % of the other speed
+            {
+                struct Times { int voicing; double up, down; };
+                for (auto want : { Times { SP::JensenIdeal, 1.5, 7.5 }, Times { SP::Unit17L, 5.0, 7.5 }, Times { SP::Unit14L, 7.0, 7.0 } })
+                {
+                    using LE = leslie::LeslieEngine;
+                    LE e2; e2.setInternal (true); e2.setSpeed (LE::Slow); e2.setSpeakerVoicing (want.voicing); e2.prepare (SR);
+                    std::vector<float> none (480, 0.0f), a1 (480), b1 (480);
+                    auto secondsTo = [&] (int speed)
+                    {
+                        const double goal = speed == LE::Fast ? LE::kFastHz : LE::kSlowHz;
+                        e2.setSpeed (speed);
+                        int k = 0;
+                        for (; k < 2000 && std::abs (e2.rotorHz() - goal) > 0.05 * (LE::kFastHz - LE::kSlowHz); ++k) e2.process (none.data(), a1.data(), b1.data(), 480);
+                        for (int j = 0; j < 2000; ++j) e2.process (none.data(), a1.data(), b1.data(), 480);   // settled for the next
+                        return k * 480.0 / SR;
+                    };
+                    const double up = secondsTo (LE::Fast), down = secondsTo (LE::Slow);
+                    CHECK (std::abs (up - want.up) < 0.1 && std::abs (down - want.down) < 0.1, "%s: slow to fast in %.2f s, fast to slow in %.2f s",
+                           SP::kUnitNames[SP::unitOf (want.voicing)], up, down);
+                }
+                // the 17L-2S's 10" is the owner's own impulse response (2026-12-30): darker than the 8" Jensen ideal, and lower
+                const double low = toneDb (SP::Unit17L, 60.0) - toneDb (SP::JensenIdeal, 60.0), high = toneDb (SP::Unit17L, 4000.0) - toneDb (SP::JensenIdeal, 4000.0);
+                CHECK (low > 0.5 && high < -4.0 && high > -9.0, "17L-2S against the 8\" Jensen ideal: 60 Hz %+.1f dB, 4 kHz %+.1f dB", low, high);
             }
             auto t1 = sine (1000.0, 0.5, 0.3f);
             for (int v = SP::JensenIdeal; v < SP::kNumVoicings; ++v)
