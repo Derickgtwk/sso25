@@ -127,8 +127,13 @@ Copy the plugin to the folder below, then ask your DAW to scan for new plugins.
 | macOS | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` | `~/Library/Audio/Plug-Ins/Components` |
 | Linux | `~/.vst3` | `~/.clap` | |
 
-**On a Mac**, SSO-25 is not signed by Apple, so macOS may say it "is damaged". After copying,
-open Terminal and run:
+**On a Mac**, the zip also has an installer, **Install SSO-25.pkg**, which puts everything in these folders (the app in
+the Applications folder of your home folder). SSO-25 is not signed by Apple, so macOS stops the installer the first time:
+open **System Settings > Privacy & Security**, choose **Open Anyway** next to its name, and open it again. Then open your
+DAW again. If **Logic Pro** does not list SSO-25, or says it failed, choose **Logic Pro > Settings > Plug-in Manager**,
+select SSO-25 and press **Reset & Rescan Selection**.
+
+Copied by hand instead, the plugin is blocked by macOS (it may say it "is damaged") until you open Terminal and run:
 
 ```
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Library/Audio/Plug-Ins/CLAP/SSO-25.clap ~/Library/Audio/Plug-Ins/Components/SSO-25.component /Applications/SSO-25.app

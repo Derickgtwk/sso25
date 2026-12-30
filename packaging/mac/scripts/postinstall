@@ -1,0 +1,4 @@
+#!/bin/bash
+# macOS keeps a list of the Audio Units it knows: made again, so that Logic finds the new one
+killall -9 AudioComponentRegistrar 2> /dev/null || true
+exit 0

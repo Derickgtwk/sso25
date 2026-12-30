@@ -1,5 +1,16 @@
 SSO-25 @VERSION@ for macOS (Apple Silicon and Intel)
 
+The easy way: open "Install SSO-25.pkg". It puts the Audio Unit (for Logic Pro and
+GarageBand), the VST3, the CLAP and the app where they belong, for your user.
+SSO-25 is not signed by Apple, so macOS stops the installer the first time: open
+System Settings > Privacy & Security, choose "Open Anyway" next to its name, and open
+it again (on older systems, hold Ctrl, click the installer and choose Open).
+Then open Logic again. If Logic does not list SSO-25, or says it failed, choose
+Logic Pro > Settings > Plug-in Manager, select SSO-25 and press "Reset & Rescan
+Selection".
+
+By hand, instead:
+
 VST3        copy SSO-25.vst3 to       ~/Library/Audio/Plug-Ins/VST3
 CLAP        copy SSO-25.clap to       ~/Library/Audio/Plug-Ins/CLAP
 AU          copy SSO-25.component to  ~/Library/Audio/Plug-Ins/Components
@@ -9,7 +20,7 @@ Standalone  drag SSO-25.app to the Applications folder
 The Library folder is hidden: in the Finder, choose Go > Go to Folder... and paste
 the path above. After copying the plugin, ask your DAW to scan for new plugins.
 
-SSO-25 is not signed by Apple. If macOS says it "is damaged" or can't be opened,
-open Terminal after copying and run:
+Copied by hand, the plugin is blocked by macOS until you open Terminal
+and run:
 
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SSO-25.vst3 ~/Library/Audio/Plug-Ins/CLAP/SSO-25.clap ~/Library/Audio/Plug-Ins/Components/SSO-25.component /Applications/SSO-25.app

@@ -209,6 +209,8 @@ jobs:
             # ad-hoc signature for each bundle (Apple silicon will not load unsigned code)
             codesign --force --deep -s - "$dest/VST3/SSO-25.vst3" "$dest/CLAP/SSO-25.clap" \
               "$dest/AU/SSO-25.component" "$dest/Standalone/SSO-25.app"
+            # the same four in an installer: what it writes is not blocked by macOS (packaging/mac/make_pkg.sh)
+            packaging/mac/make_pkg.sh "$dest" "$ver" "$dest/Install SSO-25.pkg"
           fi
           find "$dest" -maxdepth 2 | sort
           cd pkg
@@ -273,14 +275,19 @@ jobs:
           path: old-metal/*.png
           if-no-files-found: ignore
 
-      # Logic and GarageBand only load an AU that Apple's validator passes
-      - name: AU validation
+      # Logic and GarageBand only load an AU that Apple's validator passes. It is put there by the installer, marked as a
+      # browser marks what it downloads: the four must arrive in the user's own folders, whole and without that mark
+      - name: Installer and AU validation
         if: matrix.name == 'macos'
         shell: bash
         run: |
-          mkdir -p ~/Library/Audio/Plug-Ins/Components
-          cp -R "$SSO25_DEST/AU/SSO-25.component" ~/Library/Audio/Plug-Ins/Components/
-          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          cp "$SSO25_DEST/Install SSO-25.pkg" installer.pkg
+          xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;" installer.pkg
+          installer -pkg installer.pkg -target CurrentUserHomeDirectory
+          for b in Library/Audio/Plug-Ins/{Components/SSO-25.component,VST3/SSO-25.vst3,CLAP/SSO-25.clap} Applications/SSO-25.app; do
+            codesign --verify --strict "$HOME/$b"
+            if xattr -r "$HOME/$b" | grep quarantine; then echo "$b is marked as downloaded"; exit 1; fi
+          done
           auval -a | grep -i lwry || true
           auval -v aumu Lfst Lwry
 
