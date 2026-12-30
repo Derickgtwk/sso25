@@ -84,7 +84,12 @@ public:
 
     // presets and projects save the name, not the number; from here on append only
     enum Voicing { Festival = 0, Lucy = 1, JensenIdeal = 2, CelestionEight15 = 3, RadioPA50s = 4, JblLE8T = 5, Altec403A = 6,
-                   RotosonicWarm = 7, kNumVoicings = 8 };
+                   Unit14L = 7, Unit17L = 8, kNumVoicings = 9 };
+    // The built-in Leslie as a whole, by the name on the label of the real unit (owner, 2026-12-28). The 10L-2S has a
+    // choice of cones (every other voicing); the other two are one voicing each
+    enum Unit { k10L2S = 0, k17L2S = 1, k14L2S = 2, kNumUnits = 3 };
+    static constexpr const char* kUnitNames[kNumUnits] = { "10L-2S", "17L-2S", "14L-2S" };
+    static constexpr int unitOf (int v) noexcept { return v == Unit17L ? k17L2S : v == Unit14L ? k14L2S : k10L2S; }
     static constexpr float kLucyTrim = 0.42657952f;  // -7.4 dB: the resonance makes full registrations louder
 
     // a rotor driver modelled against the C8R of "Jensen legacy" (see the top of this file)
@@ -100,7 +105,7 @@ public:
     };
     // Jensen ideal was first a four-filter fit of Jensen's measured C8R/P8R chart (PR #82); since
     // PR #83 it is the owner's impulse response, and that fit is gone (it is in the git history).
-    enum { kBaseLegacy = 0, kBaseIR = 1, kBaseRotosonic = 2 };
+    enum { kBaseLegacy = 0, kBaseIR = 1, kBaseRotosonic = 2, kBaseIR10 = 3 };
     static constexpr double kC8RTop = 6.7 / (2.0 * 3.14159265358979 * 0.43e-3);   // 2.48 kHz
     static const Driver* driver (int v) noexcept
     {
@@ -128,7 +133,10 @@ public:
             { "JBL LE8T",    "60s JBL full-range: published T/S, extended top",        45.0, 0.56, 7000.0,  1200.0, 0.7, -1.0,  9000.0, 1.0, 1.5,  1.0069f, kBaseLegacy },
             { "Altec 403A",  "Altec alnico paging/full-range: uniform 70 Hz-11 kHz",   80.0, 1.50, 4500.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.9284f, kBaseLegacy },
             // another rotor, not another cone: the speaker turns inside its own drum (Rotosonic.h)
-            { "Rotosonic warm", "the character of an oval paper cone, not a product", 0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.7700f, kBaseRotosonic },
+            { "14L-2S", "Rotosonic: a turning 6x9\", the character of a paper cone",       0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.7700f, kBaseRotosonic },
+            // the Lincolnwood SSO-25's own unit, a 10" (owner, 2026-12-28). Its maker is not known: Jensen's published C10R, the
+            // 10" of the C8R's own series (fs 96.6 Hz, Qts 1.47, 6.7 ohm and 0.53 mH, so a corner of 2.01 kHz)
+            { "17L-2S", "the Lincolnwood's 10\" speaker",                               96.6, 1.47, 2012.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.2698f, kBaseIR10 },
         };
         return v >= JensenIdeal && v < kNumVoicings ? &kDrivers[v - JensenIdeal] : nullptr;
     }
@@ -145,7 +153,7 @@ public:
     }
     int getVoicing() const noexcept  { return voicing; }
 
-    static bool usesIR (int v) noexcept { const Driver* d = driver (v); return d != nullptr && d->base == kBaseIR; }
+    static bool usesIR (int v) noexcept { const Driver* d = driver (v); return d != nullptr && (d->base == kBaseIR || d->base == kBaseIR10); }
 
     void prepare (double sr)
     {
@@ -198,6 +206,21 @@ public:
                 wire (rotorEq[0]); wire (rotorEq[2]);
                 return;
             }
+            if (d->base == kBaseIR10)
+            {
+                // the same cone, grown to a 10": its resonance and its coil's corner moved from the published C8R's to the
+                // C10R's (the C8R's poles taken out, the C10R's put in). What a wider cone does to the beam is not modelled
+                constexpr double tw = 2.0 * 3.14159265358979;
+                const double w8 = tw * 125.0, w10 = tw * d->fs, t8 = tw * kC8RTop, t10 = tw * d->fTop;
+                wire (rotorEq[0]); wire (rotorEq[2]);
+                drvEq[0].setAnalog (w8 * w8, w8 / 1.86, 1.0, w10 * w10, w10 / d->qts, 1.0, 110.0, sr);
+                drvEq[1].setAnalog (1.0, 1.0 / t8, 0.0, 1.0, 1.0 / t10, 0.0, std::sqrt (kC8RTop * d->fTop), sr);
+                wire (drvEq[2]);
+                // beside it a 12" that stays still, as the Festival's manuals say of the 10" Leslie: a Jensen P12Q's
+                // published fs 90 Hz and Qts 2.03 in the open-back console
+                wooferEq.set (Biquad::HP, 90.0, 1.5, 0.0, sr);
+                return;
+            }
             if (d->base == kBaseRotosonic)
             {
                 // a 6x9" paper cone in a closed plywood drum: no foam to soak up its presence. A character, not a
@@ -241,8 +264,8 @@ public:
         for (auto& b : rotorEq) hi = b.process (hi);
         if (voicing >= JensenIdeal)
         {
-            if (usesIR (voicing)) { if (ir.irLength() > 0) hi = ir.process (hi); }
-            else for (auto& b : drvEq) hi = b.process (hi);
+            if (usesIR (voicing) && ir.irLength() > 0) hi = ir.process (hi);
+            if (voicing != JensenIdeal) for (auto& b : drvEq) hi = b.process (hi);
             hi *= drvTrim;
         }
         rotor = rotorTop.lp (hi);

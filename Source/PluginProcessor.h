@@ -161,9 +161,21 @@ public:
     static constexpr int kSpeakerWhenMissing = lowrey::leslie::Speakers::Festival;
     int getLeslieSpeaker() const noexcept { return leslieSpeaker.load(); }
     // Since 2026-12-12 also more 8" drivers (Speakers::JensenIdeal .. Altec403A), and since
-    // 2026-12-26 another rotor (RotosonicWarm), named by
+    // 2026-12-28 the two Lincolnwoods' whole units (Speakers::Unit17L, Unit14L), named by
     // Speakers::driver (v)->name.
-    void setLeslieSpeaker (int v) noexcept { leslieSpeaker = lowrey::leslie::Speakers::clampVoicing (v); }
+    void setLeslieSpeaker (int v) noexcept
+    {
+        using lowrey::leslie::Speakers;
+        leslieSpeaker = v = Speakers::clampVoicing (v);
+        if (Speakers::unitOf (v) == Speakers::k10L2S) lastCone = v;
+    }
+    // Which built-in Leslie (Speakers::Unit). Going back to the 10L-2S finds the cone it had
+    int getLeslieUnit() const noexcept { return lowrey::leslie::Speakers::unitOf (leslieSpeaker.load()); }
+    void setLeslieUnit (int unit) noexcept
+    {
+        using lowrey::leslie::Speakers;
+        setLeslieSpeaker (unit == Speakers::k17L2S ? Speakers::Unit17L : unit == Speakers::k14L2S ? Speakers::Unit14L : lastCone.load());
+    }
     static const char* speakerName (int v) noexcept
     {
         using lowrey::leslie::Speakers;
@@ -175,6 +187,7 @@ public:
     {
         for (int v = 0; v < lowrey::leslie::Speakers::kNumVoicings; ++v)
             if (name == speakerName (v)) return v;
+        if (name == "Rotosonic warm") return lowrey::leslie::Speakers::Unit14L;   // its name for two days, in the browser version
         return -1;
     }
 
@@ -301,7 +314,7 @@ private:
     std::atomic<int> pendingProgram { -1 };
     std::atomic<float> uiScale { 0.0f };
     std::atomic<int> preampTube { 0 };
-    std::atomic<int> leslieSpeaker { kDefaultSpeaker };
+    std::atomic<int> leslieSpeaker { kDefaultSpeaker }, lastCone { kDefaultSpeaker };
     std::atomic<int> keying { 0 };
     std::atomic<int> choirVowelNow { 5 };
 

@@ -1525,7 +1525,7 @@ int main (int argc, char** argv)
     // owner, 2026-12-21: the stationary speakers in phase with the stopped Leslie (no comb). Impulse into
     // each amplifier alone, the rotor at rest facing the grille: the peak of the two responses'
     // cross-correlation within 3 samples of zero (it was 55 samples, 1.15 ms, before the alignment)
-    for (int voicing : { leslie::Speakers::JensenIdeal, leslie::Speakers::Festival, leslie::Speakers::RotosonicWarm })
+    for (int voicing : { leslie::Speakers::JensenIdeal, leslie::Speakers::Festival, leslie::Speakers::Unit14L, leslie::Speakers::Unit17L })
         for (double rate : { 44100.0, 48000.0, 96000.0 })
         {
             auto ir = [&] (bool main)
@@ -2463,7 +2463,7 @@ int main (int argc, char** argv)
                 for (double hz : { 300.0, 700.0, 1500.0, 3000.0, 6000.0 }) worst = std::max (worst, std::abs (toneDb (v, hz) - toneDb (SP::Festival, hz)));
                 // the measured Jensens differ from the legacy model by up to ~8 dB; the Rotosonic is not another cone
                 // but another drum, whose slot stopped where it faces a microphone is brighter than the Festival's baffle
-                const bool drum = v == SP::RotosonicWarm;
+                const bool drum = v == SP::Unit14L;
                 const double allowed = drum ? 18.0 : 12.0;
                 CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (%s)", d->name, worst, drum ? "another drum" : "same drum, other cone");
                 for (int w = 0; w < v; ++w)
@@ -2557,6 +2557,31 @@ int main (int argc, char** argv)
                     }
                 }
                 CHECK (top > 22.0 && top < 45.0 && low < -22.0 && low > -45.0, "Rotosonic: Doppler %+.0f / %+.0f cents while the slot is in sight", top, low);
+            }
+            // the three Leslies by their labels (owner, 2026-12-28): how long each takes to reach within 5 % of the other speed
+            {
+                struct Times { int voicing; double up, down; };
+                for (auto want : { Times { SP::JensenIdeal, 1.5, 7.5 }, Times { SP::Unit17L, 5.0, 7.5 }, Times { SP::Unit14L, 7.0, 7.0 } })
+                {
+                    using LE = leslie::LeslieEngine;
+                    LE e2; e2.setInternal (true); e2.setSpeed (LE::Slow); e2.setSpeakerVoicing (want.voicing); e2.prepare (SR);
+                    std::vector<float> none (480, 0.0f), a1 (480), b1 (480);
+                    auto secondsTo = [&] (int speed)
+                    {
+                        const double goal = speed == LE::Fast ? LE::kFastHz : LE::kSlowHz;
+                        e2.setSpeed (speed);
+                        int k = 0;
+                        for (; k < 2000 && std::abs (e2.rotorHz() - goal) > 0.05 * (LE::kFastHz - LE::kSlowHz); ++k) e2.process (none.data(), a1.data(), b1.data(), 480);
+                        for (int j = 0; j < 2000; ++j) e2.process (none.data(), a1.data(), b1.data(), 480);   // settled for the next
+                        return k * 480.0 / SR;
+                    };
+                    const double up = secondsTo (LE::Fast), down = secondsTo (LE::Slow);
+                    CHECK (std::abs (up - want.up) < 0.1 && std::abs (down - want.down) < 0.1, "%s: slow to fast in %.2f s, fast to slow in %.2f s",
+                           SP::kUnitNames[SP::unitOf (want.voicing)], up, down);
+                }
+                // the 10" reaches lower than the 8" and stops a little sooner, as its published data says
+                const double low = toneDb (SP::Unit17L, 80.0) - toneDb (SP::JensenIdeal, 80.0), high = toneDb (SP::Unit17L, 6000.0) - toneDb (SP::JensenIdeal, 6000.0);
+                CHECK (low > 1.0 && high < -0.5 && high > -3.0, "17L-2S against the 8\" Jensen ideal: 80 Hz %+.1f dB, 6 kHz %+.1f dB", low, high);
             }
             auto t1 = sine (1000.0, 0.5, 0.3f);
             for (int v = SP::JensenIdeal; v < SP::kNumVoicings; ++v)

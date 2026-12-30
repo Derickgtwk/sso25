@@ -607,7 +607,7 @@ static bool hostOutputs()
                 if (AudioUnitSetProperty (a.u, kAudioUnitProperty_ShouldAllocateBuffer, kAudioUnitScope_Output, k, &allocate, sizeof (allocate)) != noErr) return "output " + std::to_string (k + 1) + " refuses the host's memory";
             if (a.init (48000, N) != noErr) return "it does not start";
             const auto all = a.params();
-            for (const char* title : { "Leslie (Internal/External/Line)", "Swell Flute 8'", "Great Melodia 8'", "Pedal Bourdon 16'", "Symphonizers", "Strings High" })
+            for (const char* title : { "Leslie (Internal/Stereo/Line)", "Swell Flute 8'", "Great Melodia 8'", "Pedal Bourdon 16'", "Symphonizers", "Strings High" })
             {
                 const auto p = std::find_if (all.begin(), all.end(), [&] (const Unit::Param& x) { return x.title == title; });
                 if (p == all.end()) return std::string ("no parameter called ") + title;

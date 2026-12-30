@@ -19,7 +19,7 @@ yup::String prettyName (const TabDef& t)
 }
 
 // Two stereo outputs (owner, 2026-12-09): the main one carries the whole organ, as always; the
-// second one is only used when the Leslie rocker is on LINE: then the main output carries the Swell
+// second one is only used when the Leslie's MODE is on LINE: then the main output carries the Swell
 // and the second one the Great, each with the pedal (a multi-output instrument, like a drum
 // plugin's: one organ, computed once, two buses). Outside LINE the second output is silent.
 // A third stereo output (owner, 2026-12-10) carries the pedal alone in LINE; then the pedal leaves
@@ -145,9 +145,9 @@ void LowreyAudioProcessor::addParameters()
                  }),
              "Leslie");
     }
-    // Internal / External / Line (Line added 2026-12-09 as a third value after the two old ones,
-    // so a project or preset saved with Internal (0) or External (1) opens as it was)
-    add (choice (kParamLeslieExt, "Leslie (Internal/External/Line)", { kLeslieTabs[1].up, kLeslieTabs[1].dn, kLeslieLineLabel }, 1), "Leslie");
+    // Internal / Stereo (External until 0.8.5) / Line (Line added 2026-12-09 as a third value after the two old ones,
+    // so a project or preset saved with Internal (0) or Stereo (1) opens as it was)
+    add (choice (kParamLeslieExt, "Leslie (Internal/Stereo/Line)", { kLeslieTabs[1].up, kLeslieTabs[1].dn, kLeslieLineLabel }, 1), "Leslie");
     add (plain (kParamDrive, "Power Amp Drive (dB)", 0.0f, 24.0f, 0.0f), "Global");
     // added 2026-12-17, after every older parameter
     add (tab (kMarimbaRepeatTab, "Effect "), "Special Effects");

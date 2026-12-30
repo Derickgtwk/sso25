@@ -1015,7 +1015,7 @@ static bool hostAbletonLike()
     p.proc->setupProcessing (s); p.comp->setActive (true); p.proc->setProcessing (true);
     Bus b; Rng r (17); bool bad = false;
     int64 bypassId = -1, lineId = -1;
-    for (auto& [id, t] : gParams) { if (t == "Bypass") bypassId = id; if (t.find ("Leslie") != std::string::npos && t.find ("Ext") != std::string::npos) lineId = id; }
+    for (auto& [id, t] : gParams) { if (t == "Bypass") bypassId = id; if (t.find ("Leslie (Internal") != std::string::npos) lineId = id; }
     for (int i = 0; i < 1500; ++i)
     {
         if (i % 300 == 150)

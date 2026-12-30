@@ -457,7 +457,7 @@ int main (int argc, char** argv)
         auto lineChange = [&] (Plug& q, double v)
         {
             Changes c;
-            for (auto& [id, title] : q.params()) if (title.find ("Leslie") != std::string::npos && title.find ("Ext") != std::string::npos) c.q.emplace_back (id, v);
+            for (auto& [id, title] : q.params()) if (title.find ("Leslie (Internal") != std::string::npos) c.q.emplace_back (id, v);
             return c;
         };
         auto setup = [] (Plug& q, double sr, int32 maxBlock)
@@ -868,7 +868,7 @@ int main (int argc, char** argv)
         ParamID lineId = 0, bypassId = 0;
         for (auto& [id, title] : p.params())
         {
-            if (title.find ("Leslie") != std::string::npos && title.find ("Ext") != std::string::npos) lineId = id;
+            if (title.find ("Leslie (Internal") != std::string::npos) lineId = id;
             if (title == "Bypass") bypassId = id;
         }
         Events on; chord (on, true);

@@ -391,7 +391,19 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   microphones at almost the same angle (±10°), both at the slatted grille on the side of the
   console, the only place where the rotor can be heard (owner's photo): the rotation is mostly a
   pulsing of volume and timbre, with little stereo movement.
-- The speakers of the built-in Leslie (Internal only). Rotor: Jensen C8R 8" (published on-axis
+- Three built-in Leslies (owner, 2026-12-28), named by the labels of the real units (`Speakers::Unit`). The one above is the
+  10L-2S and keeps its choice of cones. The panel's MODE field sets two things: `leslie_ext` (Internal, Stereo, Line; Stereo was
+  called External, and still is in places here) and, on Internal, the unit, which the saved speaker's name holds, so there is
+  no new parameter and old projects open as they were.
+  - 17L-2S, the Lincolnwood SSO-25's: the same rotor. Its label (owner's photo) speaks of a rotor held at the front and the back and
+    of the belt bringing it "up to full speed in about 5 seconds": time constant 5/3 s. Slowing down is not on the label: the
+    10L-2S's. The 10" speaker is what the owner found in it; its maker is unknown. It is the Jensen ideal impulse response with the
+    published resonance and coil corner of the C8R (125 Hz, Qts 1.86, 2.48 kHz) exchanged for those of the C10R (96.6 Hz, 1.47,
+    6.7 ohm / 0.53 mH = 2.01 kHz): +2.1 dB at 80 Hz and -1.2 dB at 6 kHz with the rotor stopped. The stationary speaker is a 12", as the
+    Festival's manuals pair with a 10" Leslie (Jensen P12Q: 90 Hz, Q 1.5, estimated in an open back). Crossover as the 10L-2S's.
+  - 14L-2S, the Lincolnwood Deluxe TSO-25's: `Rotosonic.h`. Its label gives about 7 s from fast to slow or slow to fast: time
+    constant 7/3 s both ways (it was an estimate, 1.3 and 3.5 s).
+- The speakers of the 10L-2S (Internal only). Rotor: Jensen C8R 8" (published on-axis
   data, IEC baffle: fs 125 Hz, Qts 1.86, range 80 Hz to 8 kHz). The cone fires into the rotating
   drum (as in a Leslie 16) and the slanted deflector turns the beam from the axis to the window; so
   what rotates is the beam, and the microphone never hears the cone head-on: resonant cut at

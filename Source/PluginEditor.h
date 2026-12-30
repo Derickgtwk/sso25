@@ -47,7 +47,7 @@ public:
     const char* threeName = nullptr;           // a three-way rocker's name, printed between its top and middle words
     float pressY() const noexcept { return lastPressY; }
     float pressPixelY() const noexcept { return lastPressPixelY; } // where the press landed, in the tab's own pixels
-    // true: drawn faded and not moved by a click (the STEREO rockers while the Leslie rocker is on
+    // true: drawn faded and not moved by a click (the STEREO rockers while the Leslie's MODE is on
     // LINE, which has no amplifiers); the pointer still rests on it for its help
     std::function<bool()> isDisabled;
     yup::String paramID;                   // the parameter this tab drives
@@ -238,7 +238,8 @@ public:
 
 private:
     struct Group   { yup::String label; std::vector<TabButton*> tabs; yup::Rectangle<float> rail;
-                     std::vector<Fader*> faders; float faderW = 36.0f; };   // small faders after the tabs (the Wow Wow's)
+                     std::vector<Fader*> faders; float faderW = 36.0f;   // small faders after the tabs (the Wow Wow's)
+                     Piston* field = nullptr; };         // or a field that opens a menu (the Leslie's)
     struct Section { yup::String silk; std::vector<Group> groups; yup::Rectangle<float> area; };
     // The two arrangements of the console (owner, 2026-12-26): the Lincolnwood's places, and one for playing
     enum Arrangement { kLincolnwood, kPerformer };
@@ -477,6 +478,9 @@ private:
     Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader, strReverbFader;
     Piston strModelButton { "MODEL", Piston::Black };   // whose strings: a field that opens a menu
     void showStringsMenu();
+    Piston outputButton { "MODE", Piston::Black };   // which Leslie, STEREO or LINE: a field that opens a menu
+    void showOutputMenu();
+    int leslieMode() const { return (int) std::lround (proc.getPlain (lowrey::kParamLeslieExt)); }
     void chooseStrings (int model, int set);
     Piston strManualKeys[2] { { "", Piston::Black }, { "", Piston::Black } };   // the strings play the LOWER or the UPPER manual
     // the D575 Choir (owner, 2026-12-22): Upper Choir, Lower Choir, Solo Voice, the volume and the vowel of the moment
