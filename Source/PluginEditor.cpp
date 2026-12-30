@@ -189,7 +189,6 @@ void TabButton::mouseDown (const yup::MouseEvent& e)
     if (isDisabled && isDisabled()) { menuClick = true; return; }   // (menuClick: the release does nothing either)
     menuClick = e.isRightButtonDown();
     lastPressY = getHeight() > 0.0f ? yup::jlimit (0.0f, 1.0f, e.getPosition().getY() / getHeight()) : 0.5f;
-    lastPressPixelY = e.getPosition().getY();
     touchPending = false;
     if (menuClick) { if (onMenu) onMenu(); }
     else if (e.isTouch())
@@ -228,14 +227,12 @@ void TabButton::mouseUp (const yup::MouseEvent&)
 
 // Resting positions. Stop tablets: -1 level (off); 2 on: tipped down, the lower end swings in
 // while the top stays put; 0 upper end in, 1 lower end in (two-word tabs, which rock about the
-// middle). Rockers: 0 upper end in, 1 lower end in. The Percussion tips down from its top hinge like
-// the other stop tabs, in two steps: 3 half way (Short), 4 all the way (Long).
+// middle). Rockers: 0 upper end in, 1 lower end in.
 int TabButton::modeForState (int state) const
 {
     if (rocker && threeWay) return yup::jlimit (0, 2, state);
     if (rocker) return state > 0 ? 1 : 0;
     const bool two = *def.up != 0;
-    if (isLevelTab (def.id)) return state == 0 ? -1 : (state == 1 ? 3 : 4);
     if (two) return state > 0 ? 1 : 0;
     return state > 0 ? 2 : -1;
 }
@@ -259,8 +256,6 @@ TabButton::Pose TabButton::poseFor (int mode) const
         // tab's keeps its width, or the rail sticks out past the tabs (owner, 2026-12-23)
         case 0:  p.insetTop = rocker ? w * 0.10f : 0.0f; p.shadeTop = 0.70f; p.shadeTopTo = 0.50f;
                  p.bandCentre = 0.66f; p.topEdge = 0.4f; p.label = 1; break;
-        case 3:  p = lerp (poseFor (-1), poseFor (2), 0.5f); p.label = 1; break; // Short: half way down
-        case 4:  p = poseFor (2); p.label = 2; break;                           // Long: all the way down
         default: break;
     }
     return p;
@@ -292,7 +287,7 @@ void TabButton::jumpToState()
 bool TabButton::animate (float dt)
 {
     if (isDisabled && isDisabled() != lastDisabled) repaint();
-    if (alt() != lastAlt) { lastAlt = alt(); repaint(); }
+    if (alt() != lastAlt || words() != lastWords) { lastAlt = alt(); lastWords = words(); repaint(); }
     const int target = modeForState (getState ? getState() : 0);
     if (shownMode == -99) { jumpToState(); return false; }
     if (target != shownMode)
@@ -650,7 +645,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const R top (area.getX(), area.getY() + face.getHeight() * 0.06f, area.getWidth(), hW);
         const R middle (area.getX(), face.getCenterY() - hW * 0.5f, area.getWidth(), hW);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.07f - hW, area.getWidth(), hW);
-        const auto* words = alt() && altWords != nullptr ? altWords : threeWords;
+        const auto* words = this->words();
         const R where[3] = { top, middle, bottom };
         for (int i = 0; i < 3; ++i)
         {
@@ -680,13 +675,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
             g.setFillColor (ink.withAlpha (engaged ? 1.0f : kWordOff));
             skin::text (g, yup::String (text).toUpperCase(), wf, at, C, 0.08f);
         };
-        if (isLevelTab (def.id))
-        {
-            // two levels of descent: Off with the tab up, then its two words, half way and all the way down
-            word ("Off", top, state == 0);
-            word (def.up, top.withY ((top.getY() + bottom.getY()) * 0.5f + face.getHeight() * 0.06f), state == 1);
-        }
-        else word (def.up, top, state == 1);
+        word (def.up, top, state == 1);
         word (def.dn, bottom, state == 2);
 
         const auto nf = skin::sans (fs);
@@ -1787,7 +1776,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         strModelButton.onPress = [this] { showStringsMenu(); };
         wire (strModelButton, kParamStringsModel, [] { return kParamStringsModel; });
 
-        // where the sound comes out (owner, 2026-12-28): one of the three real Leslies, by the name on its label, or none
+        // where the sound comes out (owner, 2026-12-28): one of the real Leslies, by the name on its label, or none
         outputButton.choice = [this]
         {
             const int mode = leslieMode();
@@ -2292,7 +2281,8 @@ void LowreyAudioProcessorEditor::showOutputMenu()
     const int mode = leslieMode();
     auto m = newMenu (&outputButton, {}, true);
     static constexpr const char* notes[Speakers::kNumUnits] = { "the Heritage's Leslie, 8\" speaker", "the Lincolnwood's Leslie, 10\" speaker",
-                                                                "the Lincolnwood Deluxe's Rotosonic, the speaker turns" };
+                                                                "the Lincolnwood Deluxe's Rotosonic, the speaker turns",
+                                                                "the Multi-Rank system, two cabinets with a celeste" };
     for (int u = 0; u < Speakers::kNumUnits; ++u)
         m.item (yup::String (Speakers::kUnitNames[u]) + ": " + notes[u], true, mode == kLeslieInternal && proc.getLeslieUnit() == u, [this, u]
         {
@@ -2301,6 +2291,8 @@ void LowreyAudioProcessorEditor::showOutputMenu()
             proc.changedByHand();
             timerCallback();
         });
+    const bool multiRank = mode == kLeslieInternal && proc.getLeslieUnit() == Speakers::k102, celeste = proc.getPlain (kParamLeslieCeleste) > 0.5f;
+    m.item ("Multi-Rank Celeste (102/103 only)", multiRank, celeste, [this, celeste] { proc.setPlain (kParamLeslieCeleste, celeste ? 0.0f : 1.0f); timerCallback(); });
     m.separator();
     auto way = [&] (const char* text, int value)
     {
@@ -2448,12 +2440,22 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         m.addSub (yup::String ("Envelope: ") + LowreyAudioProcessor::keyingName (kc), keyMenu);
     }
 
+    // the tone generator (owner, 2026-12-30): how far the tones reach, the foldback and the flute filters' groups
+    {
+        const int gen = proc.getGenerator();
+        auto genMenu = m.sub();
+        genMenu.note ("Both manuals. Saved in presets");
+        genMenu.item ("Lincolnwood  (the organ's own: 4' and 2' fold back from the high F)", true, gen == 0, [this] { proc.setGenerator (0); proc.changedByHand(); });
+        genMenu.item ("H25R  (theatre Lowrey: the tones go higher, mellower flutes)", true, gen == 1, [this] { proc.setGenerator (1); proc.changedByHand(); });
+        m.addSub (yup::String ("Generator: ") + LowreyAudioProcessor::generatorName (gen), genMenu);
+    }
+
     // the speaker response of Leslie Internal (owner, 2026-12-11): the Festival curves from before
     // PR #76, named "Jensen legacy", or Lucy (PR #76/#78); since 2026-12-12 Jensen ideal is the default
     using lowrey::leslie::Speakers;
     const int spk = proc.getLeslieSpeaker();
     auto spkMenu = m.sub();
-    spkMenu.note ("The 10L-2S only: the other two have their own. Saved in presets");
+    spkMenu.note ("The 10L-2S only: the others have their own. Saved in presets");
     spkMenu.item ("Jensen legacy  (the speaker before 0.8.4)", true, spk == Speakers::Festival, [this] { proc.setLeslieSpeaker (Speakers::Festival); proc.changedByHand(); });
     // more 8" drivers (owner, 2026-12-12): only the cone changes, the drum stays
     spkMenu.note ("Other 8\" speakers (only the cone changes; \"ideal\" = a type, not a product):");
@@ -2829,32 +2831,7 @@ void LowreyAudioProcessorEditor::buildTabs()
         t->paramID = pedalLevel >= 0 ? yup::String (kParamPedLevel) : id;
         t->onMenu = [this, raw] { showParamMenu (raw->paramID, *raw); };
 
-        if (isLevelTab (d.id))
-        {
-            t->getState = [this, id] { return (int) std::lround (proc.getPlain (id)); };
-            // Two levels of descent (owner, 2026-12-09): half way down Short, all the way down Long,
-            // up Off. A click steps one level down and from Long back up to Off; dragging the
-            // tablet down or up moves it level by level and it settles on the nearest one.
-            auto from = std::make_shared<int> (-1);
-            t->onPress  = [this, id, from]
-            {
-                *from = yup::jlimit (0, 2, (int) std::lround (proc.getPlain (id)));
-                proc.setPlain (id, (float) ((*from + 1) % 3));
-            };
-            t->onDrag = [this, id, raw, from] (const yup::MouseEvent& e)
-            {
-                if (*from < 0) return;
-                if (! e.isTouch() && ! yup::Desktop::getInstance()->isMouseButtonDown()) { *from = -1; return; }
-                const float dy = e.getPosition().getY() - raw->pressPixelY();
-                const float threshold = 5.0f, step = yup::jmax (8.0f, raw->getHeight() * 0.22f);
-                if (std::abs (dy) < threshold) return;    // still a click
-                const int levels = 1 + (int) ((std::abs (dy) - threshold) / step);
-                const int to = yup::jlimit (0, 2, *from + (dy > 0.0f ? levels : -levels));
-                if ((int) std::lround (proc.getPlain (id)) != to) proc.setPlain (id, (float) to);
-            };
-            t->onRelease = [from] { *from = -1; };
-        }
-        else if (pedalLevel >= 0)
+        if (pedalLevel >= 0)
         {
             const int idx = pedalLevel;
             t->getState = [this, idx] { return (int) std::lround (proc.getPlain (kParamPedLevel)) == idx ? 1 : 0; };
@@ -2927,25 +2904,6 @@ void LowreyAudioProcessorEditor::buildTabs()
                 };
                 t->setOn = nullptr;   // a sweep over the Great's voices passes it by
             }
-            else if (id == kParamPlainRepeat || id == kParamMarimbaRepeat)
-            {
-                const bool plain = id == kParamPlainRepeat;
-                // one repeat at a time: switching one on raises the other
-                const yup::String other (plain ? kParamMarimbaRepeat : kParamPlainRepeat);
-                auto set = [this, id, other] (bool on)
-                {
-                    if (on && proc.getPlain (other) > 0.5f) proc.setPlain (other, 0.0f);
-                    if ((proc.getPlain (id) > 0.5f) != on) proc.setPlain (id, on ? 1.0f : 0.0f);
-                };
-                t->setOn = set;
-                t->onPress = [this, id, set, rocker]
-                {
-                    const bool on = proc.getPlain (id) <= 0.5f;
-                    set (on);
-                    sweep = on ? 1 : 0;
-                    sweepRockers = rocker;
-                };
-            }
         }
         t->onHover = [this, raw, helpId = d.id] (bool in) { hoverChanged (raw, helpId, in); };
         surface.addAndMakeVisible (*t);
@@ -3012,9 +2970,29 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gSw8].tabs.push_back (add (kKinuraTab, false, false, false));
     // Nazard 2 2/3' (an addition, 2026-12-18) next to Tone Color
     stock[gSwMut].tabs.push_back (add (kNazardTab, false, false, false));
-    // the GAK25H's Percussion and the two repeats, which act on the Swell's keys (additions, 2026-12-17 and 12-23)
-    stock[gPerc] = comboGroup ("PERCUSSION - REPEAT", { add (kPercussionTab, false, true, false), add (kPlainRepeatTab, false, true, false),
-                                                        add (kMarimbaRepeatTab, false, true, false) });
+    // the H25R's two high Tibias (additions, 2026-12-30), each at the end of its pitch's group
+    stock[gSw2].tabs.push_back (add (kTibia1Tab, false, false, false));
+    stock[gSwMut].tabs.push_back (add (kTibia135Tab, false, false, false));
+    // the GAK25H's Percussion and the two repeats, which act on the Swell's keys (additions, 2026-12-17 and 12-23;
+    // rockers since 12-30)
+    auto* percussion = addCombo (kComboPercussion);
+    auto* repeat = addCombo (kComboRepeat);
+    // one repeat at a time: Off at the top, Marimba in the middle, Repeat at the bottom (which plays if both are on)
+    repeat->getState = [this] { return proc.getPlain (kParamPlainRepeat) > 0.5f ? 2 : (proc.getPlain (kParamMarimbaRepeat) > 0.5f ? 1 : 0); };
+    repeat->onPress = [this, repeat]
+    {
+        const float y = repeat->pressY();
+        const bool plain = y >= 2.0f / 3.0f, marimba = ! plain && y >= 1.0f / 3.0f;
+        auto set = [this] (const char* id, bool on) { if ((proc.getPlain (id) > 0.5f) != on) proc.setPlain (id, on ? 1.0f : 0.0f); };
+        if (! marimba) set (kParamMarimbaRepeat, false);
+        if (! plain) set (kParamPlainRepeat, false);
+        if (marimba) set (kParamMarimbaRepeat, true);
+        if (plain) set (kParamPlainRepeat, true);
+        sweep = -1;
+    };
+    // two menus, as it is two parameters: MIDI Learn is for the repeat printed where it is clicked (Marimba also at Off)
+    repeat->onMenu = [this, repeat] { showParamMenu (repeat->pressY() < 2.0f / 3.0f ? kParamMarimbaRepeat : kParamPlainRepeat, *repeat); };
+    stock[gPerc] = comboGroup ("PERCUSSION - REPEAT", { percussion, repeat, add (kChiffTab, true, false, false) });
     stock[gSustain] = group ("SUSTAIN - ATTACK", kEffectTabs, 0, kNumEffectSwitches, false, true, false);
     stock[gVoices] = group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false);
     stock[gGr8] = group ("8'", &kAccompTab, 0, 1, false, false, true);
@@ -3049,7 +3027,7 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gGlideOnly].tabs.pop_back();
     stock[gRepeat] = stock[gPerc];
     stock[gRepeat].label = "REPEAT - PERCUSS.";
-    std::rotate (stock[gRepeat].tabs.begin(), stock[gRepeat].tabs.begin() + 1, stock[gRepeat].tabs.end());
+    std::swap (stock[gRepeat].tabs[0], stock[gRepeat].tabs[1]);
     stock[gAocVolume] = stock[gVolumes];
     stock[gAocVolume].label = "AOC - VOLUME";
     stock[gAocVolume].tabs.insert (stock[gAocVolume].tabs.begin(), aoc);
@@ -3081,6 +3059,8 @@ void LowreyAudioProcessorEditor::buildTabs()
                           : id == kParamStereoTibia ? kParamPanTibia : kParamPanReed;
             t->altWords = kPanWords;
             t->useAlt = [this] { return leslieMode() != kLeslieInternal; };
+            // the 102 and 103 are two cabinets, not still and turning speakers
+            t->wordsNow = [this]() -> const char* const* { return proc.getLeslieUnit() == lowrey::leslie::Speakers::k102 ? kCabinetWords : nullptr; };
         }
     }
 }
@@ -3116,8 +3096,8 @@ void LowreyAudioProcessorEditor::layout()
         return w + gap * ((float) list.size() - 1);
     };
     const std::vector<Group> topRow { stock[gSw16], stock[gSw8], stock[gSw4], stock[gSw2], stock[gSwMut] };
-    constexpr float rowGroups = 10.0f, metersW = 58.0f;
-    const float inner = yup::jmax (sectionWidth (topRow, rowGroups) + 16.0f + metersW,
+    constexpr float rowGroups = 10.0f;
+    const float inner = yup::jmax (sectionWidth (topRow, rowGroups),
                                    sectionWidth ({ stock[gSustain], stock[gVoices], stock[gGr8], stock[gGr4] }, rowGroups) + rowGroups);
 
     const float headH = silkH + silkGap + footH + 3 + railPadTop;
@@ -3249,12 +3229,6 @@ void LowreyAudioProcessorEditor::layout()
     float y = panelUpper.getY() + padTop;
     const float railTop = silkH + silkGap + footH + 3;
     keySlipArea = {};
-    auto meters = [&] (float x, float top, float h)
-    {
-        meterLabel = { x - 20.0f, top - footH - 3.0f, 98.0f, footH };
-        vuUpper.setBounds ({ x, top, 27.0f, h });
-        vuLower.setBounds ({ x + 31.0f, top, 27.0f, h });
-    };
     const float slipW = skin::keySlipWidth (keySlipH, "derickgtwk");
     auto playButtons = [&] (float x, float top, float w, float h)
     {
@@ -3268,9 +3242,7 @@ void LowreyAudioProcessorEditor::layout()
     };
     auto swellRow = [&] (float rowY)
     {
-        place ("SWELL", topRow, { left, rowY, inner - metersW - 16.0f, stopRow }, true);
-        sections.back().area = { left, rowY, inner, stopRow };
-        meters (left + inner - metersW, rowY + railTop - 1.0f, stopH);
+        place ("SWELL", topRow, { left, rowY, inner, stopRow }, true);
     };
     // side by side on one row, the effects before the Great as on the organ, or after it
     auto effectsAndGreat = [&] (float rowY, bool effectsFirst)
@@ -3331,7 +3303,10 @@ void LowreyAudioProcessorEditor::layout()
         loadButton.setBounds ({ woodArea.getRight() - 6.0f - 64.0f, by, 64.0f, bh });
         saveButton.setBounds ({ loadButton.getX() - 8.0f - 64.0f, by, 64.0f, bh });
         layoutButton.setBounds ({ sizeButton.getRight() + 8.0f, by, 68.0f, bh });
-        const float x0 = layoutButton.getRight() + 24.0f, x1 = saveButton.getX() - 24.0f;
+        // the two manuals' levels, one over the other
+        vuUpper.setBounds ({ layoutButton.getRight() + 16.0f, wy - 1.0f, 104.0f, 12.5f });
+        vuLower.setBounds ({ vuUpper.getX(), wy + 12.5f, 104.0f, 12.5f });
+        const float x0 = vuUpper.getRight() + 16.0f, x1 = saveButton.getX() - 24.0f;
         prevButton.setBounds ({ x0, wy - 2.0f, 28.0f, 28.0f });
         nextButton.setBounds ({ x1 - 28.0f, wy - 2.0f, 28.0f, 28.0f });
         lcdArea = skin::edges (x0 + 34.0f, wy, x1 - 34.0f, wy + h);
@@ -3577,6 +3552,11 @@ const char* LowreyAudioProcessorEditor::helpNow (const char* helpId)
                                         { kParamStereoTibia, kParamPanTibia }, { kParamStereoReed, kParamPanReed } };
     if (leslie != kLeslieInternal)
         for (auto& rocker : stereo) if (sameId (helpId, rocker[0])) return leslie == kLeslieLine ? "ui_stereo_line" : rocker[1];
+    else if (proc.getLeslieUnit() == lowrey::leslie::Speakers::k102)
+    {
+        if (sameId (helpId, kParamLeslieTrem)) return "ui_trem_102";
+        for (auto& rocker : stereo) if (sameId (helpId, rocker[0])) return "ui_stereo_102";
+    }
     return helpId;
 }
 
@@ -3704,7 +3684,15 @@ void LowreyAudioProcessorEditor::timerCallback()
     for (auto& t : tabs)
     {
         t->animate (dt);
-        if (t->takeShadowChange()) tabShadows.repaint (t->getBounds().enlarged (8.0f, 10.0f));
+        if (t->takeShadowChange())
+        {
+            // whole neighbours, never a part of one: where the repainted area ends between two pixels it leaves a thin
+            // dark line, which would stand across the next tablet until that one moved
+            const auto moved = t->getBounds().enlarged (8.0f, 10.0f);
+            auto area = moved;
+            for (auto& other : tabs) if (other->getBounds().intersects (moved)) area = area.unionWith (other->getBounds());
+            tabShadows.repaint (area);
+        }
     }
     // the controls follow their parameters (host automation, MIDI, presets): repainted only when they moved
     for (auto* c : panelControls)
@@ -3863,9 +3851,6 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
         }
     }
 
-    g.setFillColor (sc::silk.withAlpha (0.9f));
-    skin::text (g, "LEVEL", skin::sans (9.2f, false), meterLabel,
-                yup::Justification::centerBottom, 0.14f, 1.0f);
 }
 
 // ------------------------------------------------------------------------------- VU meters
@@ -3898,46 +3883,39 @@ void LowreyAudioProcessorEditor::updateVu (VuMeter& m, float peak, double now, f
     if (lit != m.lit || peakSeg != m.peakSeg) { m.lit = lit; m.peakSeg = peakSeg; m.repaint(); }
 }
 
-// A small display window like the preset display: black bezel, dark glass, the manual's name in
-// the display's amber and a row of LEDs that glow when lit and show faintly when dark.
+// A dark field let into the wood like the preset display's, lying down (owner, 2026-12-30): the manual's letter and a row
+// of LEDs that glow when lit and show faintly when dark.
 void LowreyAudioProcessorEditor::paintVu (yup::Graphics& g, const VuMeter& m)
 {
     const R all (0.0f, 0.0f, m.getWidth(), m.getHeight());
-    const auto r = all.reduced (1.5f);
-    g.setFillColor (yup::Color (0xff020202));
-    g.fillRoundedRect (all, 3.5f);
-    skin::drawCrtScreen (g, r, 4.0f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xff080706), all.getY(), yup::Color (0xff1b1816), all.getBottom()));
+    g.fillRoundedRect (all, 3.0f);
+    g.setStrokeColorGradient (skin::vgrad (yup::Colors::black, all.getY(), yup::Colors::white.withAlpha (0.30f), all.getBottom()));
+    g.setStrokeWidth (1.0f);
+    g.strokeRoundedRect (all.reduced (0.5f), 3.0f);
 
-    auto inner = r.reduced (4.0f, 4.0f);
-    g.setFillColor (sc::lcdDim);
-    skin::text (g, m.which == 0 ? "U" : "L", skin::mono (9.0f), inner.removeFromBottom (10.0f), yup::Justification::center, 0.0f, 1.0f);
-    inner.removeFromBottom (2.0f);
-    const float gap = 1.3f;
-    const float h = (inner.getHeight() - gap * (float) (vu::kLeds - 1)) / (float) vu::kLeds;
+    auto inner = all.reduced (4.0f, 3.0f);
+    g.setFillColor (sc::silk);
+    skin::text (g, m.which == 0 ? "U" : "L", skin::sans (8.5f), inner.removeFromLeft (8.0f).withY (0.0f).withHeight (all.getHeight()), yup::Justification::center, 0.0f, 1.0f);
+    inner.removeFromLeft (2.0f);
+    const float gap = 1.0f;
+    const float w = (inner.getWidth() - gap * (float) (vu::kLeds - 1)) / (float) vu::kLeds;
     for (int i = 0; i < vu::kLeds; ++i)
     {
-        const R led (inner.getX() + 1.0f, inner.getBottom() - (float) (i + 1) * h - (float) i * gap, inner.getWidth() - 2.0f, h);
+        const R led (inner.getX() + (float) i * (w + gap), inner.getY(), w, inner.getHeight());
         const auto c = vu::ledColour (i);
-        const bool on = i < m.lit || i == m.peakSeg;
-        if (on)
+        if (i < m.lit || i == m.peakSeg)
         {
-            for (float e : { 3.0f, 2.0f, 1.1f })                // bloom on the glass
+            for (float e : { 2.0f, 1.1f })                // bloom
             {
                 g.setFillColor (c.withAlpha (0.12f));
                 g.fillRoundedRect (led.enlarged (e), 1.0f + e);
             }
             g.setFillColorGradient (skin::vgrad (skin::brighter (c, 0.35f), led.getY(), c, led.getBottom()));
-            g.fillRoundedRect (led, 1.0f);
         }
-        else
-        {
-            g.setFillColor (skin::mix (c, yup::Colors::black, 0.82f));
-            g.fillRoundedRect (led, 1.0f);
-        }
+        else g.setFillColor (skin::mix (c, yup::Colors::black, 0.78f));
+        g.fillRoundedRect (led, 0.8f);
     }
-
-    // the same tube glass as the preset display
-    skin::drawCrtGlass (g, r, 4.0f);
 }
 
 void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)

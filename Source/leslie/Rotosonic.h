@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <complex>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace lowrey::leslie
@@ -83,6 +84,8 @@ public:
         std::fill (line.begin(), line.end(), 0.0f);
         pos = 0; row = 0; count = 0; started = false;
     }
+    // two speakers back to back in the drum, with a slot each, playing the same sound (the Leslie 103's lower drum)
+    void setTwin (bool on) noexcept { twin = on; }
     void rest() noexcept { started = false; }   // not played for now: starts from where the drum is when it plays again
 
     // newest first, written twice so that a read never wraps; one row for each of the samples between two taps
@@ -212,16 +215,17 @@ private:
                 plain[r * (size_t) taps + (size_t) n] = (float) (acc[(size_t) n] * w * kGridHz / sr);
             }
         }
-        table.assign (ways.size(), {});
+        std::vector<std::vector<float>> made (ways.size());
         for (size_t k = 0; k < ways.size(); ++k)
         {
-            table[k].resize (plain.size());
+            made[k].resize (plain.size());
             for (size_t r = 0; r < rows; ++r)
             {
                 OnePole wall; wall.setLP (ways[k].wallHz, sr);
-                for (size_t n = 0; n < (size_t) taps; ++n) table[k][r * (size_t) taps + n] = wall.lp (plain[r * (size_t) taps + n]) * ways[k].gain;
+                for (size_t n = 0; n < (size_t) taps; ++n) made[k][r * (size_t) taps + n] = wall.lp (plain[r * (size_t) taps + n]) * ways[k].gain;
             }
         }
+        table = std::make_shared<const std::vector<std::vector<float>>> (std::move (made));
     }
 
     void filters (double angle) noexcept   // into next[]
@@ -230,13 +234,14 @@ private:
         {
             float* h = next[m].data();
             std::fill (next[m].begin(), next[m].end(), 0.0f);
-            for (size_t k = 0; k < table.size(); ++k)
+            for (size_t slot = 0; slot < table->size() * (twin ? 2 : 1); ++slot)
             {
-                double p = (angle + turn[m][k]) / (2.0 * kPi);
+                const size_t k = slot % table->size();
+                double p = (angle + turn[m][k]) / (2.0 * kPi) + (slot == k ? 0.0 : 0.5);
                 p = 2.0 * std::abs (p - std::floor (p + 0.5)) * kHalfTurn;   // both sides of the drum are alike
                 const int r = std::min ((int) p, kHalfTurn - 1);
                 const float t = (float) (p - r), u = 1.0f - t;
-                const float* A = table[k].data() + (size_t) r * (size_t) taps;
+                const float* A = (*table)[k].data() + (size_t) r * (size_t) taps;
                 const float* B = A + taps;
                 float* to = h + offsets[k];
                 for (int n = 0; n < taps; ++n) to[n] += u * A[n] + t * B[n];
@@ -257,8 +262,8 @@ private:
     double full = 0.0, sr = 0.0;   // the sample rate, and that of the filters' taps
     int apart = 1, row = 0;
     int taps = 0, length = 1, step = 16, pos = 0, count = 0;
-    bool started = false;
-    std::vector<std::vector<float>> table;   // per way out: [angle][tap]
+    bool started = false, twin = false;
+    std::shared_ptr<const std::vector<std::vector<float>>> table;   // per way out: [angle][tap]; a copy of the drum shares it
     std::vector<int> offsets;
     std::vector<double> turn[2];
     std::vector<float> now[2], change[2], next[2], line;

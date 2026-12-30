@@ -222,10 +222,100 @@ int main (int argc, char** argv)
         for (int k = Bb5; k <= C7; ++k)
         {
             const int g = fluteGroupOfKey (FNazard, k);
-            const float fc = kFluteGroups[FNazard].g[g].fc;
+            const float fc = kFluteGroups[GenLincolnwood][FNazard].g[g].fc;
             if (fc != (mapFootage (k, FNazard).coil == Coil4800 ? 4800.0f : 3400.0f)) coilGroups = false;
         }
         CHECK (coilGroups && fluteGroupOfKey (FNazard, E6) == 7, "Nazard: groups 7-9 (A#5-D#6, E6-A6, A#6-C7) sit on their coil's figure (3400, 4800, 3400)");
+    }
+
+    // ------------------------------------------------ the H25R's generator and its two Tibias (2026-12-30), keys from C1 = 0
+    {
+        // the pitch a key sounds, in half steps over key 0's 8': the tone, and an octave more through a coil
+        auto sounds = [] (int g, int k, Footage f) { const auto m = mapFootage (k, f, g); return m.tone + (m.coil != NoCoil ? 12 : 0); };
+        bool range = true, whole = true, folds = true, silent = true, coils = true, linc = true;
+        for (int g = 0; g < kNumGenerators; ++g)
+            for (int f = 0; f < kNumFootages; ++f)
+                for (int k = 0; k < kNumKeys; ++k)
+                {
+                    const auto m = mapFootage (k, (Footage) f, g);
+                    if (m.tone == kSilentTone) { if (g != GenH25R || f != F135 || k < 57) range = false; continue; }
+                    if (m.tone < 0 || m.tone >= tonesOf (g) || (m.coil != NoCoil && m.tone < firstMasterOf (g))) range = false;
+                    if (fluteGroupOfKey ((Footage) f, k, g) < 0) range = false;
+                    if (f != F223 && sounds (g, k, (Footage) f) != k + kFootageOffset[f] + 12 * m.octShift) range = false;
+                }
+        CHECK (range, "Both generators: every key on a tone they have, coils on masters only, in a flute group, at the pitch its map says");
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            if (sounds (GenH25R, k, F8) != k || sounds (GenH25R, k, F4) != k + 12 || mapFootage (k, F4, GenH25R).coil != NoCoil) whole = false;
+            if (sounds (GenH25R, k, F2) != k + 24 || (mapFootage (k, F2, GenH25R).coil != NoCoil) != (k >= 49)) folds = false;
+            if (sounds (GenH25R, k, F1) != k + 36 - (k >= 49 ? 12 : 0) || (mapFootage (k, F1, GenH25R).coil != NoCoil) != (k >= 37)) folds = false;
+            if ((mapFootage (k, F135, GenH25R).tone == kSilentTone) != (k > 56)) silent = false;
+            for (Footage f : { F1, F135 })
+            {
+                const auto m = mapFootage (k, f);
+                if (m.coil != NoCoil && kFluteGroups[GenLincolnwood][f].g[fluteGroupOfKey (f, k)].fc != (m.coil == Coil3400 ? 3400.0f : 4800.0f)) coils = false;
+            }
+            for (Footage f : { F2, F1, F135 })
+            {
+                const auto m = mapFootage (k, f, GenH25R);
+                const int grp = fluteGroupOfKey (f, k, GenH25R);
+                if (m.coil != NoCoil && kFluteGroups[GenH25R][f].g[grp].fc != (m.coil == CoilLow ? 4800.0f : 6800.0f)) coils = false;
+            }
+            const int one = k + 36 - (k >= 53 ? 24 : k >= 41 ? 12 : 0), third = k + 28 - (k >= 49 ? 12 : 0);
+            if (sounds (GenLincolnwood, k, F1) != one || sounds (GenLincolnwood, k, F135) != third) linc = false;
+        }
+        CHECK (whole, "H25R: 8' and 4' never fold back and never use a coil");
+        CHECK (folds, "H25R: 2' through the coils from C#5; 1' from C#4, an octave down from C#5 (Lowrey's key names)");
+        CHECK (silent, "H25R: Tibia 1 3/5' has no contact on the top four keys");
+        CHECK (coils, "Tibia 1' and 1 3/5': the keys the coils play sit in the groups of their coil, on both generators");
+        CHECK (linc, "Lincolnwood: 1' folds back at F4 and F5, 1 3/5' at C#5, as far as its tones and coils go");
+        CHECK (fluteGroupOfKey (F16, 11, GenH25R) == 0 && mapFootage (11, F16, GenH25R).octShift == 1 && mapFootage (12, F16, GenH25R).octShift == 0, "H25R: 16' repeats on the lowest octave only");
+
+        auto goertzel = [] (const std::vector<float>& x, double f)
+        {
+            const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
+            for (float v : x) { const double s0 = v + c * s1 - s2; s2 = s1; s1 = s0; }
+            return std::sqrt (std::max (0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) / x.size();
+        };
+        for (int g = 0; g < kNumGenerators; ++g)
+            for (int v : { kVoiceTibia135, kVoiceTibia1 })
+            {
+                const Footage f = v == kVoiceTibia1 ? F1 : F135;
+                double lo = 1e9, hi = 0; bool pitch = true;
+                for (int k = 0; k < kNumKeys; k += 3)
+                {
+                    auto e = std::make_unique<Engine>(); Settings s; s.generator = g; s.voice[v] = 1.0f; s.swellVolFull = true; s.brillianceFull = true;
+                    e->setSettings (s); e->prepare (SR); e->noteOn (Engine::kUpper, k);
+                    std::vector<float> x ((size_t) (SR * 0.25)); e->render (x.data(), (int) x.size());
+                    x.erase (x.begin(), x.begin() + 4800);
+                    if (mapFootage (k, f, g).tone == kSilentTone) { for (float y : x) if (std::fabs (y) > 1.0e-5f) pitch = false; continue; }
+                    const double hz = 65.4064 * std::pow (2.0, sounds (g, k, f) / 12.0), a = goertzel (x, hz);
+                    lo = std::min (lo, a); hi = std::max (hi, a);
+                    if (a < goertzel (x, hz * 0.5) || a < goertzel (x, hz * 2.0)) pitch = false;
+                }
+                std::printf ("info: %s on generator %d: levels %.1f dB apart over the keys\n", v == kVoiceTibia1 ? "Tibia 1'" : "Tibia 1 3/5'", g, 20 * std::log10 (hi / lo));
+                CHECK (pitch && lo > 1.0e-4, "%s sounds at its written pitch on generator %d", v == kVoiceTibia1 ? "Tibia 1'" : "Tibia 1 3/5'", g);
+            }
+
+        // changed under a held chord: no click, and afterwards the same as an engine that had it from the start
+        {
+            auto run = [&] (int before, int after)
+            {
+                auto e = std::make_unique<Engine>(); Settings s; s.generator = before; s.voice[12] = 1.0f; s.swellVolFull = true;
+                e->setSettings (s); e->prepare (SR); e->noteOn (Engine::kUpper, 24);
+                std::vector<float> x ((size_t) SR);
+                for (int i = 0; i + 64 <= (int) x.size(); i += 64) { if (i >= SR / 2) s.generator = after; e->setSettings (s); e->render (x.data() + i, 64); }
+                return x;
+            };
+            auto step = [] (const std::vector<float>& x, int a, int b) { float m = 0; for (int i = a; i < b; ++i) m = std::max (m, std::fabs (x[(size_t) i + 1] - x[(size_t) i])); return m; };
+            const auto x = run (GenLincolnwood, GenH25R), y = run (GenH25R, GenH25R);
+            const int h = (int) SR / 2;
+            const float at = step (x, h, h + 2400), steady = std::max (step (x, h - 2400, h), step (y, h, h + 2400));
+            double a = 0, b = 0; for (int i = h + 9600; i < 2 * h - 64; ++i) { a += x[(size_t) i] * x[(size_t) i]; b += y[(size_t) i] * y[(size_t) i]; }
+            std::printf ("info: generator changed under a note: largest step %.4f, steady %.4f; level against the H25R from the start %.2f dB\n", at, steady, 10 * std::log10 (a / b));
+            CHECK (at < steady * 1.3f, "Generator: no click when it changes under a held note");
+            CHECK (std::fabs (10 * std::log10 (a / b)) < 0.1, "Generator: after the change the H25R plays as from the start");
+        }
     }
 
     // ------------------------------------------------ the doubler really plays the octave
@@ -1120,7 +1210,9 @@ int main (int argc, char** argv)
 
     // ------------------------------------------------ the tabs' paths: each connection once, at the sum of its tabs' gains
     {
-        auto paths = std::make_unique<TabPaths>();
+      for (int generator = 0; generator < kNumGenerators; ++generator)
+      {
+        auto paths = std::make_unique<TabPaths> (generator);
         std::mt19937 rng (3);
         std::uniform_real_distribution<float> u (-1.0f, 1.0f);
         float worst = 0.0f;
@@ -1130,15 +1222,16 @@ int main (int argc, char** argv)
             for (auto& x : level) x = rng() % 2 != 0 ? 0.5f + u (rng) * 0.5f : 0.0f;
             for (auto& x : collector) x = u (rng);
             float tabByTab[2][kNumChassisInputs] {}, byPath[2][kNumChassisInputs] {};
-            forEachLink ([&] (int voice, int manual, int from, int to, float gain) { tabByTab[manual][to] += level[voice] * gain * collector[from]; });
+            forEachLink (generator, [&] (int voice, int manual, int from, int to, float gain) { tabByTab[manual][to] += level[voice] * gain * collector[from]; });
             paths->setLevels (level);
             paths->run (collector, [&] (int manual, int input, float x) { byPath[manual][input] += x; });
             for (int m = 0; m < 2; ++m)
                 for (int i = 0; i < kNumChassisInputs; ++i) worst = std::max (worst, std::fabs (tabByTab[m][i] - byPath[m][i]));
         }
         CHECK (paths->count() < TabPaths::kNumLinks && worst < 1.0e-6f,
-               "Tabs' paths: %d connections of the voice table on %d paths, the same inputs as tab by tab (max diff %.1e)",
-               TabPaths::kNumLinks, paths->count(), (double) worst);
+               "Tabs' paths, generator %d: %d connections of the voice table on %d paths, the same inputs as tab by tab (max diff %.1e)",
+               generator, TabPaths::kNumLinks, paths->count(), (double) worst);
+      }
     }
 
     // ------------------------------------------------ the two amplifiers (2026-12-20): Main / Leslie rockers
@@ -2464,7 +2557,7 @@ int main (int argc, char** argv)
                 // the measured Jensens differ from the legacy model by up to ~8 dB; the Rotosonic is not another cone
                 // but another drum, whose slot stopped where it faces a microphone is brighter than the Festival's baffle
                 // (so is the foam rotor computed from its shape, since 2026-12-30: the impulse responses' drum)
-                const bool drum = v == SP::Unit14L || SP::usesIR (v);
+                const bool drum = v == SP::Unit14L || v == SP::Unit102 || SP::usesIR (v);
                 const double allowed = drum ? 18.0 : 12.0;
                 CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (%s)", d->name, worst, drum ? "another drum" : "same drum, other cone");
                 for (int w = 0; w < v; ++w)
@@ -2602,10 +2695,10 @@ int main (int argc, char** argv)
                 }
                 CHECK (worst < 0.5, "foam rotor of %.0f\": the channel as an impulse response, within %.2f dB", inches, worst);
             }
-            // the three Leslies by their labels (owner, 2026-12-28): how long each takes to reach within 5 % of the other speed
+            // the Leslies by their labels, the 102 and 103 by the manual (owner, 2026-12-28 and 30): how long each takes to reach within 5 % of the other speed
             {
                 struct Times { int voicing; double up, down; };
-                for (auto want : { Times { SP::JensenIdeal, 1.5, 7.5 }, Times { SP::Unit17L, 5.0, 7.5 }, Times { SP::Unit14L, 7.0, 7.0 } })
+                for (auto want : { Times { SP::JensenIdeal, 1.5, 7.5 }, Times { SP::Unit17L, 5.0, 7.5 }, Times { SP::Unit14L, 7.0, 7.0 }, Times { SP::Unit102, 15.0, 15.0 } })
                 {
                     using LE = leslie::LeslieEngine;
                     LE e2; e2.setInternal (true); e2.setSpeed (LE::Slow); e2.setSpeakerVoicing (want.voicing); e2.prepare (SR);
@@ -2626,6 +2719,76 @@ int main (int argc, char** argv)
                 // the 17L-2S's 10" is the owner's own impulse response (2026-12-30): darker than the 8" Jensen ideal, and lower
                 const double low = toneDb (SP::Unit17L, 60.0) - toneDb (SP::JensenIdeal, 60.0), high = toneDb (SP::Unit17L, 4000.0) - toneDb (SP::JensenIdeal, 4000.0);
                 CHECK (low > 0.5 && high < -4.0 && high > -9.0, "17L-2S against the 8\" Jensen ideal: 60 Hz %+.1f dB, 4 kHz %+.1f dB", low, high);
+            }
+            // the Leslie 102 and 103 (owner, 2026-12-30)
+            {
+                using LE = leslie::LeslieEngine;
+                for (double rate : { 44100.0, 48000.0, 96000.0 })
+                {
+                    // the Space Generator: with its capacitor turning, one line above the note and almost nothing at or below it
+                    for (double hz : { 220.0, 440.0, 1760.0 })
+                    {
+                        leslie::SpaceGenerator g; g.prepare (rate);
+                        constexpr double turns = 5.0;
+                        std::complex<double> line[3] {};
+                        const int from = (int) rate / 5, to = from + (int) rate;   // one second: whole turns
+                        for (int i = 0; i < to; ++i)
+                        {
+                            const double pi = 3.14159265358979;
+                            const double t = i / rate, w = 2.0 * pi * turns * t;
+                            const double y = g.process ((float) std::sin (2.0 * pi * hz * t), (float) std::sin (w), (float) std::cos (w));
+                            if (i >= from) for (int k = 0; k < 3; ++k) line[k] += y * std::polar (2.0 / rate, -2.0 * pi * (hz + (k - 1) * turns) * t);
+                        }
+                        const double below = 20 * std::log10 (std::abs (line[0])), at = 20 * std::log10 (std::abs (line[1]) + 1e-9), above = 20 * std::log10 (std::abs (line[2]));
+                        CHECK (std::abs (above) < 0.5 && at < -50.0 && below < -25.0, "Space Generator, %.0f Hz at %.0f: %+.1f dB sharp, %.0f dB straight, %.0f dB flat", hz, rate, above, at, below);
+                    }
+                }
+                struct Heard { double level = 0, swing = 0; bool finite = true; };
+                auto play = [&] (int speed, bool celeste, bool to102, bool to103, bool apart)
+                {
+                    LE e2; e2.setInternal (true); e2.setSpeed (speed); e2.setSpeakerVoicing (SP::Unit102); e2.setCeleste (celeste); e2.setApart (apart); e2.prepare (SR);
+                    auto tone = sine (700.0, 5.0, 0.3f);
+                    std::vector<float> none (tone.size(), 0.0f), a1 (tone.size()), b1 (tone.size());
+                    e2.process ((to102 ? tone : none).data(), apart ? (to103 ? tone : none).data() : nullptr, a1.data(), b1.data(), (int) tone.size());
+                    Heard h; double least = 1e9, most = 0;
+                    for (size_t i = (size_t) SR; i + 480 <= a1.size(); i += 480)
+                    {
+                        double s2 = 0; for (size_t j = i; j < i + 480; ++j) { s2 += (double) a1[j] * a1[j]; h.finite = h.finite && std::isfinite (a1[j]) && std::isfinite (b1[j]); }
+                        least = std::min (least, s2); most = std::max (most, s2); h.level += s2;
+                    }
+                    h.level = 10 * std::log10 (h.level / 400.0 / 480.0 + 1e-20); h.swing = 10 * std::log10 (most / least);
+                    return h;
+                };
+                const auto still = play (LE::Slow, false, true, true, false), celeste = play (LE::Slow, true, true, true, false), stopped = play (LE::Stop, true, true, true, false);
+                CHECK (still.swing < 0.1, "102/103, celeste off, Slow: only the speakers that stand still (swing %.2f dB)", still.swing);
+                CHECK (celeste.swing > 3.0 && stopped.swing > 2.0, "102/103, celeste on: it beats against the straight sound, Slow %.1f dB, Stop %.1f dB", celeste.swing, stopped.swing);
+                const auto trem102 = play (LE::Fast, false, true, false, true), trem103 = play (LE::Fast, false, false, true, true);
+                CHECK (trem102.swing > 6.0 && trem103.swing > 2.0, "102/103, Fast: both tremolo drums, 102 %.1f dB, 103 %.1f dB", trem102.swing, trem103.swing);
+                const auto flutes = play (LE::Slow, true, true, false, true), flutesOff = play (LE::Slow, false, true, false, true);
+                CHECK (std::abs (flutes.level - flutesOff.level) < 0.01 && flutes.swing < 0.1, "102/103: the 102 alone has no celeste (%.2f dB)", flutes.level - flutesOff.level);
+                CHECK (still.finite && celeste.finite && trem102.finite && trem103.finite, "102/103: finite");
+                // every switch while a note plays: no step beyond the ones the same sound makes by itself
+                for (int what = 0; what < 6; ++what)
+                {
+                    LE e2; e2.setInternal (true); e2.setSpeed (what == 1 ? LE::Fast : LE::Slow); e2.setSpeakerVoicing (SP::Unit102); e2.setCeleste (what != 2); e2.prepare (SR);
+                    auto tone = sine (1000.0, 1.0, 0.3f);
+                    std::vector<float> a1 (tone.size()), b1 (tone.size());
+                    const int half = (int) tone.size() / 2;
+                    e2.process (tone.data(), nullptr, a1.data(), b1.data(), half);
+                    if (what < 2) e2.setSpeed (what == 0 ? LE::Fast : LE::Slow);
+                    else if (what < 4) e2.setCeleste (what == 2);
+                    else if (what == 4) e2.setSpeakerVoicing (SP::Unit14L);
+                    else e2.setInternal (false);
+                    e2.process (tone.data() + half, nullptr, a1.data() + half, b1.data() + half, half);
+                    float jump = 0, own = 0;
+                    for (int i = 4800; i < 2 * half; ++i)
+                    {
+                        const float d = std::abs (a1[(size_t) i] - a1[(size_t) i - 1]);
+                        if (i >= half - 10 && i < half + 1500) jump = std::max (jump, d); else own = std::max (own, d);
+                    }
+                    static const char* names[] = { "tremolo on", "tremolo off", "celeste on", "celeste off", "to the 14L-2S", "to Stereo" };
+                    CHECK (jump < 1.3f * own, "102/103, %s while playing: largest step %.4f (the sound's own %.4f)", names[what], jump, own);
+                }
             }
             auto t1 = sine (1000.0, 0.5, 0.3f);
             for (int v = SP::JensenIdeal; v < SP::kNumVoicings; ++v)

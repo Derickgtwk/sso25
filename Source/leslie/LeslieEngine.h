@@ -54,6 +54,7 @@
 
 #include "LeslieSpeakers.h"
 #include "Rotosonic.h"
+#include "MultiRank.h"
 #include <algorithm>
 #include <cstdint>
 #include <vector>
@@ -104,6 +105,7 @@ public:
         0.0009354,   // Altec 403A
         0.0008937,   // 14L-2S
         0.0010540,   // 17L-2S
+        0.0008937,   // 102/103: the 14L-2S's drum
     };
 
     enum Speed { Slow = 0, Fast = 1, Stop = 2 };   // the LESLIE TREM parameter's values
@@ -150,6 +152,8 @@ public:
             }
         }
         for (auto& d : drums) d.prepare (sr, kMicDist, kBaseDelay, ways, kMicAngle);
+        multi.prepare (sr, drums[0], kMicDist, kBaseDelay, ways, kStatAlign[Speakers::Unit102]);
+        cRun102 = tauCoef (MultiRank::kRunTau, sr);
         cUp    = tauCoef (kRunUpTau, sr);
         cUp17  = tauCoef (kRunUpTau17, sr);
         cUpHeavy   = tauCoef (Rotosonic::kRunUpTau, sr);
@@ -170,6 +174,7 @@ public:
         speakers.reset();
         for (auto& d : drums) d.reset();
         drumNow = drumBefore = drumWanted(); drumMix = 1.0f;
+        multi.reset(); multiAtRest = true; multiMix = isMulti ? 1.0f : 0.0f; splitMix = split ? 1.0f : 0.0f;
         stationary.reset();
         for (int c = 0; c < 2; ++c) { std::fill (chorusLine[c].begin(), chorusLine[c].end(), 0.0f); chorus[c].reset(); }
         for (auto& m : dir) for (auto& z : m) z = 0.0f;
@@ -184,8 +189,13 @@ public:
     void setInternal (bool on) noexcept { internal = on; }
     void setSpeed (int s) noexcept      { speed = s == Fast ? Fast : (s == Stop ? Stop : Slow); }
     void setFast (bool on) noexcept     { setSpeed (on ? Fast : Slow); }
-    void setSpeakerVoicing (int v) noexcept { speakers.setVoicing (v); }   // Speakers::Festival / Lucy
-    int speakerVoicing() const noexcept     { return speakers.getVoicing(); }
+    // Speakers::Voicing. The 102 and 103 leave the speakers before as they were, so that the change fades
+    void setSpeakerVoicing (int v) noexcept { isMulti = v == Speakers::Unit102; if (! isMulti) speakers.setVoicing (v); }
+    int speakerVoicing() const noexcept     { return isMulti ? (int) Speakers::Unit102 : speakers.getVoicing(); }
+    // The 102 and 103: the Multi-Rank Celeste, and whether the organ feeds them apart (the Leslie amplifier the 102, the Main the
+    // 103; the STEREO rockers) or both with the same sound
+    void setCeleste (bool on) noexcept      { celeste = on; }
+    void setApart (bool on) noexcept        { split = on; }
     double rotorHz() const noexcept     { return speedHz; }   // the motor's speed, without the wobble
     double rotorAngle() const noexcept  { return angle; }     // rad, 0 = the window facing the grille
 
@@ -208,14 +218,11 @@ public:
         // the turning window to each microphone (or its image behind a wall), not the far-field
         // cosine. The window passing close to the grille is louder (1/distance) and sharper than it
         // is weak going round the back, and its Doppler is lopsided the same way.
-        const double toSamples = sr / kSoundSpeed;
-        const double nearest = kMicDist - kRadius;                 // m
-        const double wooferDelay = kBaseDelay * sr + kRadius * toSamples;
         const double statTarget = statAlignSamples();   // follows the rotor speaker (glides over 30 ms when it changes)
         const bool stop = speed == Stop;
         const double speedTarget = speed == Fast ? kFastHz : (stop ? 0.0 : kSlowHz);
-        const bool heavy = turning();   // the speaker turns with the drum (Rotosonic)
-        const double c = speedTarget > speedHz ? (heavy ? cUpHeavy : speakers.getVoicing() == Speakers::Unit17L ? cUp17 : cUp) : (heavy ? cDownHeavy : cDown);
+        const bool heavy = turning() && ! isMulti;   // the speaker turns with the drum (Rotosonic)
+        const double c = isMulti ? cRun102 : speedTarget > speedHz ? (heavy ? cUpHeavy : speakers.getVoicing() == Speakers::Unit17L ? cUp17 : cUp) : (heavy ? cDownHeavy : cDown);
         if (! stop) parking = false;   // a motor is on again: it takes the drum from where it is
 
         for (int i = 0; i < n; ++i)
@@ -227,7 +234,7 @@ public:
             if (chorusL != nullptr) dryL += side[0];
             if (chorusR != nullptr) dryR += side[1];
             // the Leslie amplifier plays the rotor, the Main amplifier the stationary speakers
-            const float x = xa, statIn = xb;
+            const float x = xa, statIn = isMulti ? 0.0f : xb;
             if (--driftCount <= 0) { driftCount = driftEvery; driftTarget = kDrift * (2.0 * random() - 1.0); }
             drift += (driftTarget - drift) * cDrift;
             if (stop && ! parking && speedHz <= kSlowHz)
@@ -258,11 +265,13 @@ public:
             }
             if (angle >= 2.0 * kPi) angle -= 2.0 * kPi;
 
-            float rot, woof;
-            speakers.process (x, rot, woof);
+            // the 102 and 103 once they have faded in: nothing of the built-in units runs
+            const bool onlyMulti = isMulti && multiMix == 1.0f;
+            float rot = 0.0f, woof = 0.0f;
+            if (! onlyMulti) speakers.process (x, rot, woof);
             rotorLine[(size_t) pos] = rot;
             wooferLine[(size_t) pos] = woof;
-            for (auto& d : drums) d.push (rot);
+            if (! onlyMulti) for (auto& d : drums) d.push (rot);
 
             if (mix == 0.0f && target == 0.0f)
             {
@@ -272,49 +281,25 @@ public:
                 for (auto& d : drums) d.rest();
                 drumNow = drumBefore = drumWanted(); drumMix = 1.0f;
                 stationary.rest(); chorus[0].rest(); chorus[1].rest();
+                if (! multiAtRest) { multi.reset(); multiAtRest = true; }
+                multiMix = isMulti ? 1.0f : 0.0f; splitMix = split ? 1.0f : 0.0f;
                 pos = (pos + 1) & (size - 1);
                 left[i] = dryL; right[i] = dryR;
                 continue;
             }
 
             float out[2];
-            const float lowOut = read (wooferLine, wooferDelay);
-            // the computed drums in place of the rotor drawn by ear; changing from one to another fades, one change at a time
-            if (drumMix == 1.0f && drumNow != drumWanted()) { drumBefore = drumNow; drumNow = drumWanted(); drumMix = 0.0f; }
-            float drum[2] {}, before[2] {};
-            for (int d = 0; d < kNumDrums; ++d)
+            if (! onlyMulti) builtIn (out, speedHz);
+            if (isMulti || multiMix > 0.0f)
             {
-                if (d == drumNow) drums[d].process (angle, 2.0 * kPi * speedHz / sr, drum);
-                else if (d == drumBefore && drumMix < 1.0f) drums[d].process (angle, 2.0 * kPi * speedHz / sr, before);
-                else drums[d].rest();
-            }
-            const bool byEar = drumNow == kByEar || (drumBefore == kByEar && drumMix < 1.0f);
-            drumMix += (1.0f - drumMix) * cMix;
-            if (1.0f - drumMix < 1.0e-4f) drumMix = 1.0f;
-            const double cosA = std::cos (angle), sinA = std::sin (angle);
-            for (int m = 0; m < 2; ++m)
-            {
-                float hi = 0.0f;
-                if (byEar) for (int k = 0; k < kNumPaths; ++k)
-                {
-                    const auto& p = kPaths[k];
-                    // the cosine of the window's angle to this way out (angle + mic - p.dir), from the one
-                    // sine and cosine of the rotor and the way's own, which never change
-                    const double cs = cosA * pathCos[m][k] - sinA * pathSin[m][k];
-                    const float facing = (float) (0.5 + 0.5 * cs);
-                    const double D = kMicDist + p.extra * kSoundSpeed;  // the microphone or its image
-                    const double d = std::sqrt (D * D + kRadius * kRadius - 2.0 * D * kRadius * cs);
-                    // nearer, louder and brighter while the window faces this way out
-                    float s = read (rotorLine, kBaseDelay * sr + (d - nearest) * toSamples);
-                    float& z = dir[m][k];
-                    z = atRest (z + (aFar[k] + (aNear[k] - aFar[k]) * facing) * (s - z));
-                    hi += z * p.gain * (float) (D / d) * (kAmFloor + (1.0f - kAmFloor) * facing);
-                }
-                hi *= kMakeup;
-                const float is = drumNow == kByEar ? hi : drum[m];
-                if (drumMix < 1.0f) { const float was = drumBefore == kByEar ? hi : before[m]; hi = was + (is - was) * drumMix; }
-                else hi = is;
-                out[m] = lowOut + hi;
+                splitMix = nearly (splitMix + ((split ? 1.0f : 0.0f) - splitMix) * cMix, split);
+                multiMix = nearly (multiMix + ((isMulti ? 1.0f : 0.0f) - multiMix) * cMix, isMulti);
+                float two[2];
+                multi.process (xa, xa + (xb - xa) * splitMix, splitMix, speed == Fast, celeste, angle, 2.0 * kPi * speedHz / sr, drift, two);
+                for (int m = 0; m < 2; ++m) out[m] = onlyMulti ? two[m] : out[m] + (two[m] - out[m]) * multiMix;
+                multiAtRest = multiMix == 0.0f;
+                if (multiAtRest) multi.reset();   // whichever has faded out starts from nothing the next time
+                else if (multiMix == 1.0f && ! onlyMulti) { speakers.reset(); for (auto& d : drums) d.reset(); }
             }
             // the stationary speakers, in the middle (nothing while the Main amplifier is silent), lined
             // up with the stopped rotor
@@ -348,6 +333,53 @@ private:
     {
         const int v = speakers.getVoicing();
         return turning() ? 0 : v == Speakers::JensenIdeal ? 1 : v == Speakers::Unit17L ? 2 : kByEar;
+    }
+    static float nearly (float v, bool on) noexcept { const float t = on ? 1.0f : 0.0f; return std::abs (t - v) < 1.0e-5f ? t : v; }
+
+    // one sample of the three built-in units: the rotor and the still speaker beside it
+    void builtIn (float* out, double speedHz) noexcept
+    {
+        const double toSamples = sr / kSoundSpeed;
+        const double nearest = kMicDist - kRadius;                 // m
+        const double wooferDelay = kBaseDelay * sr + kRadius * toSamples;
+        const float lowOut = read (wooferLine, wooferDelay);
+        // the computed drums in place of the rotor drawn by ear; changing from one to another fades, one change at a time
+        if (drumMix == 1.0f && drumNow != drumWanted()) { drumBefore = drumNow; drumNow = drumWanted(); drumMix = 0.0f; }
+        float drum[2] {}, before[2] {};
+        for (int d = 0; d < kNumDrums; ++d)
+        {
+            if (d == drumNow) drums[d].process (angle, 2.0 * kPi * speedHz / sr, drum);
+            else if (d == drumBefore && drumMix < 1.0f) drums[d].process (angle, 2.0 * kPi * speedHz / sr, before);
+            else drums[d].rest();
+        }
+        const bool byEar = drumNow == kByEar || (drumBefore == kByEar && drumMix < 1.0f);
+        drumMix += (1.0f - drumMix) * cMix;
+        if (1.0f - drumMix < 1.0e-4f) drumMix = 1.0f;
+        const double cosA = std::cos (angle), sinA = std::sin (angle);
+        for (int m = 0; m < 2; ++m)
+        {
+            float hi = 0.0f;
+            if (byEar) for (int k = 0; k < kNumPaths; ++k)
+            {
+                const auto& p = kPaths[k];
+                // the cosine of the window's angle to this way out (angle + mic - p.dir), from the one
+                // sine and cosine of the rotor and the way's own, which never change
+                const double cs = cosA * pathCos[m][k] - sinA * pathSin[m][k];
+                const float facing = (float) (0.5 + 0.5 * cs);
+                const double D = kMicDist + p.extra * kSoundSpeed;  // the microphone or its image
+                const double d = std::sqrt (D * D + kRadius * kRadius - 2.0 * D * kRadius * cs);
+                // nearer, louder and brighter while the window faces this way out
+                float s = read (rotorLine, kBaseDelay * sr + (d - nearest) * toSamples);
+                float& z = dir[m][k];
+                z = atRest (z + (aFar[k] + (aNear[k] - aFar[k]) * facing) * (s - z));
+                hi += z * p.gain * (float) (D / d) * (kAmFloor + (1.0f - kAmFloor) * facing);
+            }
+            hi *= kMakeup;
+            const float is = drumNow == kByEar ? hi : drum[m];
+            if (drumMix < 1.0f) { const float was = drumBefore == kByEar ? hi : before[m]; hi = was + (is - was) * drumMix; }
+            else hi = is;
+            out[m] = lowOut + hi;
+        }
     }
     static Rotosonic foam (FoamRotor r) { return Rotosonic (Rotosonic::Drum { r.radius(), r.mouth(), r.wall() }); }
 
@@ -400,7 +432,9 @@ private:
     double angle = 0.0, speedHz = kSlowHz;
     double parkLeft = 0.0, parkDecel = 0.0;   // STOP's last turn: turns to go, deceleration
     float mix = 0.0f;
+    MultiRank multi;   // the 102 and 103
+    float multiMix = 0.0f, splitMix = 0.0f, cRun102 = 1.0f;
     int speed = Slow;
-    bool internal = false, parking = false;
+    bool internal = false, parking = false, isMulti = false, multiAtRest = true, celeste = true, split = false;
 };
 } // namespace lowrey::leslie

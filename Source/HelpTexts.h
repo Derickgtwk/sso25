@@ -31,15 +31,21 @@ inline constexpr HelpText kHelpTexts[] = {
     { "sw_solo4",      "Solo 4'",       "Makes the Swell's 4' tabs louder (+9 dB). No sound of its own." },
     { "sw_flute4",     "Flute 4'",      "Clear flute, an octave above the keys." },
     { "sw_string4",    "String 4'",     "Bright string, an octave above the keys." },
-    { "sw_solo2",      "Solo 2'",       "Makes Piccolo 2' louder (+4 dB). No sound of its own." },
+    { "sw_solo2",      "Solo 2'",       "Makes Piccolo 2' and Tibia 1' louder (+4 dB). No sound of its own." },
     { "sw_piccolo2",   "Piccolo 2'",    "High flute, two octaves above the keys." },
-    { "sw_solo513",    "Solo 5 1/3'-2 2/3'", "Makes Quint, Tone Color and Nazard louder (+8.5 dB). No sound of its own." },
+    { "sw_solo513",    "Solo 5 1/3'-2 2/3'", "Makes Quint, Tone Color, Nazard and Tibia 1 3/5' louder (+8.5 dB). No sound of its own." },
     { "sw_quint513",   "Quint 5 1/3'",  "A flute a fifth above the keys. Meant to be mixed with the other flutes, not played alone." },
     { "sw_tonecolor",  "Tone Color 5 1/3'-2 2/3'",
       "Works only while Quint 5 1/3' is down, and makes it brighter. From A#5 up it sounds an octave above the Quint, a true 2 2/3'." },
     { kParamNazard,    "Nazard 2 2/3'",
       "A flute an octave and a fifth above the keys, the bright edge of a jazz registration. Unlike Tone Color, it sounds "
       "on its own. From the Lowrey GAK25H." },
+    { kParamTibia135,  "Tibia 1 3/5'",
+      "A high flute two octaves and a third above the keys. A little of it gives a theatre organ its colour: mix it with lower flutes. "
+      "From the Lowrey H25R, where its top four keys are silent: so they are with Generator on H25R (right-click the wood)." },
+    { kParamTibia1,    "Tibia 1'",
+      "The highest flute, three octaves above the keys: a silvery top for the other flutes. In the high keys it drops back an octave, "
+      "as organs do; with Generator on H25R (right-click the wood) that starts higher up. From the Lowrey H25R." },
 
     // ---------------------------------------------------------------- Special Effects
     { "fx_sust_long",   "Manual Sustain: Med. / Long",
@@ -55,15 +61,16 @@ inline constexpr HelpText kHelpTexts[] = {
     { "fx_chimes",      "Chimes",
       "Church bells. From the fourth C to the top F each key also sounds three lower tones, which make the bell, so play one "
       "note at a time. It switches on the long sustain while it is down." },
-    { kParamMarimbaRepeat, "Marimba Repeat",
-      "The notes you hold on the Swell repeat like marimba mallets. The note names are in two groups that take turns, so a chord "
-      "usually splits between two hands. Speed: the REPEAT fader under SPEED, or the DAW's tempo with SYNC. From the Lowrey GAK25H." },
+    { kParamMarimbaRepeat, "Repeat: Off / Marimba / Repeat",
+      "The notes you hold on the Swell strike again and again. Marimba: two groups of note names take turns, so a chord usually "
+      "splits between two hands, from the Lowrey GAK25H. Repeat: all together, starting from each key press. Speed: the REPEAT "
+      "fader under SPEED, or the DAW's tempo with SYNC." },
     { kParamPercussion, "Percussion: Off / Short / Long",
-      "Each key you strike on the Swell rings and dies away, over a soft bass that stays. Halfway down is Short, all the way down "
-      "is Long. Click to go one step down, or drag the tab. From the Lowrey GAK25H." },
-    { kParamPlainRepeat, "Percussion Repeat",
-      "The notes you hold on the Swell strike again and again, all together, starting from each key press. It works with Percuss. "
-      "on or off. Speed: the REPEAT fader under SPEED, or the DAW's tempo with SYNC." },
+      "Each key you strike on the Swell rings and dies away, over a soft bass that stays, quickly on Short, slowly on Long. "
+      "The rocker beside it can repeat the strikes. From the Lowrey GAK25H." },
+    { kParamChiff, "Chiff: Off / On",
+      "The little puff of air a pipe makes as it starts to speak, on every Swell note from the second F up. Best with flutes. "
+      "With a Repeat on, it puffs at every strike. From the Lowrey H25R." },
 
     // ---------------------------------------------------------------- Great
     { kParamAccompLevel, "Accomp 8': Soft / Med.",
@@ -114,9 +121,17 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamLeslieTrem, "Leslie speed: Slow / Stop / Fast",
       "The motor of the built-in rotating speaker. Slow: a gentle chorus. Stop: the rotor coasts to a halt. Fast: tremolo." },
     { kParamLeslieExt, "Leslie: Mode",
-      "Three built-in Leslies, by the names of the real ones: 10L-2S (Heritage, 8\" speaker), 17L-2S (Lincolnwood, 10\") and 14L-2S "
-      "(Lincolnwood Deluxe, the speaker itself turns). Stereo: no Leslie, or your own after it. Line: no Leslie and no Drive; in the DAW "
-      "the Swell, Great, pedal and Symphonizers can each have an output." },
+      "Built-in Leslies, by their real names: 10L-2S (Heritage, 8\" speaker), 17L-2S (Lincolnwood, 10\"), 14L-2S (Lincolnwood Deluxe, "
+      "the speaker itself turns) and 102/103 (two cabinets and a celeste). Stereo: no Leslie, or your own after it. Line: no Leslie, no "
+      "Drive; in the DAW each part can have its own output." },
+    { kParamLeslieCeleste, "Multi-Rank Celeste",
+      "Adds a turning pair of speakers fed a slightly sharp copy of the sound, like the celeste rank of a pipe organ. Leslie 102/103 only." },
+    { "ui_trem_102", "Leslie speed: Slow / Stop / Fast",
+      "Slow: the straight sound stands still and the celeste turns slowly around it. Stop: the celeste's drum stops too. Fast: the "
+      "tremolo drums play at once, and the celeste's takes about 15 seconds to catch up. Celeste on or off: in the MODE menu." },
+    { "ui_stereo_102", "103 / Both / 102",
+      "Which cabinet of the Leslie 102/103 plays it. 102: made for the flutes, no celeste. 103: for everything else, with the celeste. "
+      "Both: the two together. For the theatre organ setup, put Tibia on 102 and Reeds on 103. With another Leslie: Main and Leslie." },
     { kParamStereoSwell, "Swell: Main / Both / Leslie",
       "Which speakers play the Swell. Main: the ones that stand still. Leslie: the rotating one. Both: all of them." },
     { kParamStereoGreat, "Great: Main / Both / Leslie",
@@ -315,10 +330,10 @@ static_assert (allHaveHelp (kGreatTabs, 1), "every Great tab needs a help text (
 static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text");
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
-static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kMarimbaRepeatTab, kPercussionTab, kPlainRepeatTab, kAccompTab, kGlideDepthTab,
+static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kChiffTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");
 static_assert (combosHaveHelp (kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedSust, kComboPedLevel, kComboStereoSwell,
-                               kComboStereoGreat, kComboStereoTibia, kComboStereoReed, kComboWow), "every three-position rocker needs a help text");
+                               kComboStereoGreat, kComboStereoTibia, kComboStereoReed, kComboWow, kComboPercussion, kComboRepeat), "every three-position rocker needs a help text");
 } // namespace lowrey

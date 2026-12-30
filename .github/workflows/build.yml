@@ -363,6 +363,10 @@ jobs:
           "$host" "$mod" savestate now.vst3state > saved.txt
           "$host" "$mod" loadstate now.vst3state > loaded.txt
           "$py" tests/states/compare.py saved.txt loaded.txt
+          # the choices that are not parameters are saved by name: the other ones are kept too
+          "$py" tests/states/choices.py change now.vst3state other.vst3state
+          "$host" "$mod" loadstate other.vst3state again.vst3state > /dev/null
+          "$py" tests/states/choices.py check again.vst3state
           echo "== CLAP midi"
           claphost=$(find build -path build/_deps -prune -o \( -name ClapHost -o -name ClapHost.exe \) -type f -print | head -1)
           clapmod="$SSO25_DEST/CLAP/SSO-25.clap"

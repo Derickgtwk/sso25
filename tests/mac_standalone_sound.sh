@@ -13,10 +13,10 @@ shot() { n=$((n + 1)); screencapture -x "$out/$(printf %02d $n)-$1.png"; }
 place() { read -r id X Y W H <<< "$("$windows" $p | sort -k4 -n -r | head -1)"; }
 open_app() { open -n "$app"; sleep 9; p=$(pgrep -n -x SSO-25); place; echo "app $p window $W x $H at $X,$Y"; }
 quit_app() { osascript -e 'tell application "SSO-25" to quit' > /dev/null 2>&1; for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 $p 2>/dev/null || return; sleep 1; done; say "FAIL did not quit"; kill -9 $p; }
-# the green lights of the UPPER meter, at the right end of the Swell row, measured from the panel's foot
-lit() { "$input" green $((X + W * 932 / 1000)) $((Y + H - W * 573 / 1235)) $((W * 24 / 1000)) $((W * 105 / 1235)) "$out/part.png"; }
+# the green lights of the UPPER meter, on the wood, measured from the panel's foot (as in standalone_keys_sound.sh)
+lit() { "$input" green $((X + W * 465 / 1000)) $((Y + H - W * 510 / 1000)) $((W * 45 / 1000)) $((W * 6 / 1000)) "$out/part.png"; }
 plays() {   # plays <yes|no> <when>
-    local before now got=no need=$((W * 4 / 100)); before=$(lit);   # a smaller window has fewer lights to count
+    local before now got=no need=$((W * 2 / 100)); before=$(lit);   # a smaller window has fewer lights to count
     "$input" key 0 down
     for _ in 1 2 3 4 5 6 7 8; do now=$(lit); (( now > before + need )) && { got=yes; break; }; sleep 0.2; done
     shot "$got"; "$input" key 0 up; local after

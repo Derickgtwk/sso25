@@ -187,6 +187,44 @@ int main()
         CHECK (fin, "absurd period, 8 / 44.1 / 192 kHz: output finite");
     }
 
+    // ---- the Chiff (Lowrey H25R, see dsp/Chiff.h; 2026-12-30)
+    for (int g = 0; g < kNumGenerators; ++g)
+    {
+        Settings alone; alone.chiff = true; alone.generator = g;
+        double lo = 1.0e9, hi = 0.0, longest = 0.0;
+        for (int k = Chiff::kFirstKey; k < kNumKeys; k += 3)
+        {
+            const auto y = play (alone, { { 0.05, k, true, Engine::kUpper } }, 0.4).out;
+            const double puff = rms (y, 0.05, 0.10);
+            lo = std::min (lo, puff); hi = std::max (hi, puff);
+            longest = std::max (longest, rms (y, 0.15, 0.20) / puff);
+        }
+        std::printf ("info: Chiff, generator %d: the keys' puffs are within %.1f dB, 0.1 s later %.1f dB\n", g, dB (hi, lo), dB (longest, 1.0));
+        CHECK (lo > 1.0e-4 && longest < 0.03, "Chiff, generator %d: every key from the second F puffs, and it is over in a tenth of a second", g);
+        CHECK (rms (play (alone, { { 0.05, Chiff::kFirstKey - 1, true, Engine::kUpper }, { 0.05, 40, true, Engine::kLower } }, 0.4).out, 0.0, 0.4) == 0.0,
+               "Chiff, generator %d: none below the second F nor on the lower manual", g);
+        Settings rep = alone; rep.repeatOn = true; rep.repeatPeriod = 0.25;
+        const auto r = play (rep, { { 0.05, 41, true, Engine::kUpper } }, 1.3).out;   // F: Pulse #1
+        CHECK (rms (r, 1.0, 1.05) > 0.3 * rms (r, 0.5, 0.55) && rms (r, 0.5, 0.55) > 1.0e-4 && rms (r, 0.70, 0.74) < 0.2 * rms (r, 0.5, 0.55),
+               "Chiff, generator %d: it comes back at every strike of the Repeat (%.5f, %.5f, between them %.5f)", g, rms (r, 0.5, 0.55), rms (r, 1.0, 1.05), rms (r, 0.70, 0.74));
+    }
+    {
+        Settings with = organ; with.chiff = true;
+        const auto keys = std::vector<Key> { { 0.0, 36, true, Engine::kUpper }, { 0.3, 43, true, Engine::kUpper }, { 0.6, 36, false, Engine::kUpper } };
+        const auto a = play (with, keys, 1.0, 64).out, b = play (with, keys, 1.0, 1).out, none = play (organ, keys, 1.0).out;
+        float d = 0.0f; for (size_t i = 0; i < a.size(); ++i) d = std::max (d, std::fabs (a[i] - b[i]));
+        CHECK (d < 1.0e-5f, "Chiff: the same whatever the block size (max diff %.1e)", (double) d);
+        CHECK (rms (a, 0.0, 0.05) > 1.02 * rms (none, 0.0, 0.05), "Chiff: heard over the flute at the start of the note");
+        // switched on under a held key: nothing until the next key
+        Engine e; e.prepare (SR); e.setSettings (organ); Engine f; f.prepare (SR); f.setSettings (organ);
+        std::vector<float> x (4800), y (4800);
+        e.noteOn (Engine::kUpper, 36); f.noteOn (Engine::kUpper, 36);
+        e.render (x.data(), 4800); f.render (y.data(), 4800); e.setSettings (with);
+        float moved = 0.0f;
+        for (int n = 0; n < 4; ++n) { e.render (x.data(), 4800); f.render (y.data(), 4800); for (int i = 0; i < 4800; ++i) moved = std::max (moved, std::fabs (x[(size_t) i] - y[(size_t) i])); }
+        CHECK (moved == 0.0f, "Chiff: switched on under a held key it is silent until the next one");
+    }
+
     std::printf (failures == 0 ? "\nAll percussion checks passed.\n" : "\n%d percussion check(s) FAILED.\n", failures);
     return failures == 0 ? 0 : 1;
 }

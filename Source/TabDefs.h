@@ -64,8 +64,8 @@ inline constexpr TabDef kEffectTabs[] = {
 };
 
 // Marimba Repeat (owner, 2026-12-17): not on the Festival; the Lowrey GAK25H's (service manual Dwg. 1:
-// two alternating keying pulses, note names on and off the beat; see Engine::tickRepeat). An Off/On
-// stop tab at the end of the effect voices, as on the GAK; its speed is a fader (the GAK's Repeat
+// two alternating keying pulses, note names on and off the beat; see Engine::tickRepeat). On
+// the panel it shares a rocker with the plain repeat (kComboRepeat); its speed is a fader (the GAK's Repeat
 // Speed Control), free or in time with the DAW. Its parameters come after every other one, so saved
 // projects and presets open as they were (with it Off).
 inline constexpr const char* kParamMarimbaRepeat = "marimba_repeat";
@@ -94,15 +94,13 @@ inline int synthTremNote (float fader) noexcept
 }
 
 // Percussion (owner, 2026-12-23): not on the Festival; the Lowrey GAK25H's (service manual Dwg. 5, see
-// dsp/Percussion.h), a group of its own after the effect voices: Off / Short / Long is one tab with two
-// levels of descent, then its repeat. No choice of family (the GAK has a tab for it; owner:
-// not here). Percuss. Repeat strikes every note together, with the Percussion on or off, at the REPEAT SPEED
+// dsp/Percussion.h): Off / Short / Long, a rocker (kComboPercussion; until 2026-12-30 a stop tab with two
+// levels of descent). No choice of family (the GAK has a tab for it; owner:
+// not here). The plain repeat strikes every note together, with the Percussion on or off, at the REPEAT SPEED
 // lever's speed (and SYNC), like the Marimba Repeat, whose two groups take turns. One repeat at a time on the
 // panel; with both on (automation, MIDI) the plain one plays. Parameters after every other one.
 inline constexpr const char* kParamPercussion  = "percussion";    // Off / Short / Long
 inline constexpr const char* kParamPlainRepeat = "plain_repeat";
-inline constexpr TabDef kPercussionTab  = { kParamPercussion, "Percuss.", "", "Short", "Long", C::Ivory, "" };
-inline constexpr TabDef kPlainRepeatTab = { kParamPlainRepeat, "Percuss. Repeat", "", "", "", C::Ivory, "" };
 
 // Nazard 2 2/3' (owner, 2026-12-18): the true 2 2/3', which the Festival does not have; the Lowrey
 // GAK25H's Tibia 2 2/3' (see FNazard in dsp/Voicing.h). An ivory tab next to Tone Color in the
@@ -117,6 +115,19 @@ inline constexpr TabDef kNazardTab = { kParamNazard, "Nazard", "2 2/3'", "", "",
 // parameter comes after every other one, so saved projects and presets open as they were (with it Off).
 inline constexpr const char* kParamKinura = "sw_kinura8";
 inline constexpr TabDef kKinuraTab = { kParamKinura, "Kinura", "8'", "", "", C::Ivory, "" };
+
+// Tibia 1 3/5' and Tibia 1' (owner, 2026-12-30), the two high flutes of the Lowrey H25R Theater Console (service manual
+// Dwg. 6; see F135 and F1 in dsp/Voicing.h): ivory tabs after Nazard and after Piccolo 2'. Engine voices kVoiceTibia135 and
+// kVoiceTibia1; their parameters come after every other one, so what was saved before opens with them Off.
+inline constexpr const char* kParamTibia135 = "sw_tibia135";
+inline constexpr const char* kParamTibia1   = "sw_tibia1";
+inline constexpr TabDef kTibia135Tab = { kParamTibia135, "Tibia", "1 3/5'", "", "", C::Ivory, "" };
+inline constexpr TabDef kTibia1Tab   = { kParamTibia1, "Tibia", "1'", "", "", C::Ivory, "" };
+
+// Chiff (owner, 2026-12-30), the H25R's (see dsp/Chiff.h): a puff of air at the start of the Swell's notes. An Off / On rocker with
+// the Percussion and the Repeat, which strikes it too; its parameter comes after every other one.
+inline constexpr const char* kParamChiff = "chiff";
+inline constexpr TabDef kChiffTab = { kParamChiff, "Chiff", "", "Off", "On", C::Ivory, "" };
 
 // Golden Harp (owner, 2026-12-19), from the Lowrey GAK25H (service manual Dwg. 10): a footswitch that
 // sweeps the chord held on the lower manual up the Swell, and its speed (Slow .. Fast lever on the
@@ -241,7 +252,7 @@ inline constexpr const char* kParamLeslieExt  = "leslie_ext";
 // leslie_ext holds three ways out: its two words (above) and a third value, LINE (2026-12-09): each manual on its own
 // output, dry (no Leslie, no Drive). STEREO was called EXTERNAL until 2026-12-28 (the code and the notes still say
 // External in places). Since that day the panel chooses it in a field, MODE, not on a rocker: there Internal is one of
-// three Leslies, by the name of the real unit (Speakers::Unit), which the Leslie's speaker holds (not a parameter).
+// four Leslies, by the name of the real unit (Speakers::Unit), which the Leslie's speaker holds (not a parameter).
 inline constexpr const char* kLeslieLineLabel = "Line";
 inline constexpr int kLeslieInternal = 0, kLeslieStereo = 1, kLeslieLine = 2;
 // leslie_trem is a three-way rocker too (2026-12-11, owner): SLOW at the top (the old Off), STOP in
@@ -261,6 +272,12 @@ struct ComboRocker { TabDef def; const char* onId; const char* levelId; const ch
                      const char* printed = nullptr; };   // its name on the tablet, between the top and middle words
 inline constexpr ComboRocker kComboVibrato = { { "vib_on", "Vibrato", "", "Off", "On", C::Black, "" }, "vib_on", "vib_heavy",
     { "Off", "Light", "Heavy" }, "Vibrato" };
+// The Percussion and the two repeats as rockers (owner, 2026-12-30). OFF at the top, as on every other rocker (owner).
+// A repeat excludes the other: middle = marimba_repeat on, bottom = plain_repeat on (the editor wires this one itself).
+inline constexpr ComboRocker kComboPercussion = { { kParamPercussion, "Percuss.", "", "Off", "Long", C::Ivory, "" }, kParamPercussion, nullptr,
+    { "Off", "Short", "Long" }, "Percuss." };
+inline constexpr ComboRocker kComboRepeat = { { kParamMarimbaRepeat, "Repeat", "", "Off", "Repeat", C::Ivory, "" }, kParamMarimbaRepeat, kParamPlainRepeat,
+    { "Off", "Marimba", "Repeat" } };
 inline constexpr ComboRocker kComboAoc = { { "aoc_on", "Auto Orch.", "", "Off", "On", C::Bordo, "" }, "aoc_on", "aoc_full",
     { "Off", "Soft", "Full" }, "AOC" };
 inline constexpr ComboRocker kComboS2g = { { "s2g_on", "Swell to Great 8'-4'-2'", "", "Off", "On", C::Bordo, "" }, "s2g_on", "s2g_full",
@@ -309,6 +326,8 @@ inline constexpr const char* kParamStringsModel = "strings_model";
 // whose Symphonic Strings (owner, 2026-12-26): 0 the H25-4's, 1 the TGS's (Symphonic Holiday). A parameter of its own, not a
 // third value of the model: saved projects and automation of strings_model keep their meaning.
 inline constexpr const char* kParamStringsSet = "strings_set";
+// the Multi-Rank Celeste of the Leslie 102 and 103 (owner, 2026-12-30), a line in the MODE field's menu; nothing on the other Leslies
+inline constexpr const char* kParamLeslieCeleste = "leslie_celeste";
 // The Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place, SynthSymphonizer.h):
 // a strip of faders, no preset buttons. Faders 0..1; wave 0 Square 1 Saw 2 Pulse; filter 0 Low 1 Band 2 High;
 // mode 0 Poly 1 Solo; manual 0 Lower 1 Upper 2 Pedals; cancel: the organ on its manual silenced while it sounds.
@@ -403,6 +422,8 @@ inline constexpr const char* kParamPanGreat = "pan_great";
 inline constexpr const char* kParamPanTibia = "pan_tibia";
 inline constexpr const char* kParamPanReed  = "pan_reed";
 inline constexpr const char* kPanWords[3] = { "Left", "Centre", "Right" };
+// and with the Leslie 102/103 as MODE (owner, 2026-12-30): the two cabinets by their names, on the same parameters
+inline constexpr const char* kCabinetWords[3] = { "103", "Both", "102" };
 inline constexpr int kStereoMain = 0, kStereoBoth = 1, kStereoLeslie = 2;
 inline constexpr ComboRocker kComboStereoSwell = { { kParamStereoSwell, "Swell", "", "Main", "Leslie", C::Ivory, "" }, kParamStereoSwell, nullptr,
     { "Main", "Both", "Leslie" }, "Swell" };
@@ -452,8 +473,6 @@ constexpr bool sameId (const char* a, const char* b) noexcept
 
 // the old Accomp 8' voice: Off / Soft / Med., only a parameter now
 constexpr bool isOldAccomp (const char* id) noexcept { return sameId (id, "gr_accomp8"); }
-// stop tabs with two levels of descent (Off / half way / all the way): the Percussion
-constexpr bool isLevelTab (const char* id) noexcept { return sameId (id, kParamPercussion); }
 
 // The Pedal Volume tabs: the level each one sets (0 Soft, 1 Med., 2 Full), or -1 for any other tab.
 constexpr int pedalLevelOfTab (const char* id) noexcept
@@ -463,7 +482,7 @@ constexpr int pedalLevelOfTab (const char* id) noexcept
 
 // ---------------------------------------------------------------- tab of each engine voice
 // Voice order (dsp/Voicing.h): the Swell tabs, the effect voices, the Great tabs after Accomp,
-// Accomp 8', then Nazard 2 2/3' and Kinura 8'.
+// Accomp 8', then Nazard 2 2/3', Kinura 8', Tibia 1 3/5' and Tibia 1'.
 constexpr const char* voiceTabId (int voice) noexcept
 {
     return voice < kVoiceEffectBase ? kSwellTabs[voice - kVoiceSwellBase].id
@@ -471,7 +490,9 @@ constexpr const char* voiceTabId (int voice) noexcept
          : voice < kVoiceAccomp     ? kGreatTabs[1 + voice - kVoiceGreatBase].id
          : voice == kVoiceAccomp    ? kGreatTabs[0].id
          : voice == kVoiceNazard    ? kNazardTab.id
-                                    : kKinuraTab.id;
+         : voice == kVoiceKinura    ? kKinuraTab.id
+         : voice == kVoiceTibia135  ? kTibia135Tab.id
+                                    : kTibia1Tab.id;
 }
 
 constexpr bool startsWith (const char* s, const char* prefix) noexcept
@@ -493,10 +514,12 @@ constexpr bool soloTabsMatchFamilies() noexcept
 static_assert (kNumSwellTabs == kVoiceEffectBase - kVoiceSwellBase, "one engine voice per Swell tab");
 static_assert (kNumEffectTabs - kNumEffectSwitches == kNumEffectVoices, "one engine voice per effect voice tab");
 static_assert (kNumGreatTabs - 1 == kVoiceAccomp - kVoiceGreatBase, "one engine voice per Great tab after Accomp");
-static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kVoiceKinura && kVoiceKinura + 1 == kNumVoices,
-               "Accomp 8', then Nazard 2 2/3' and Kinura 8', are the last voices");
+static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kVoiceKinura && kVoiceKinura + 1 == kVoiceTibia135
+               && kVoiceTibia135 + 1 == kVoiceTibia1 && kVoiceTibia1 + 1 == kNumVoices,
+               "Accomp 8', then Nazard 2 2/3', Kinura 8', Tibia 1 3/5' and Tibia 1', are the last voices");
 static_assert (sameId (voiceTabId (kVoiceNazard), kParamNazard), "kVoiceNazard");
 static_assert (sameId (voiceTabId (kVoiceKinura), kParamKinura), "kVoiceKinura");
+static_assert (sameId (voiceTabId (kVoiceTibia135), kParamTibia135) && sameId (voiceTabId (kVoiceTibia1), kParamTibia1), "the Tibias");
 static_assert (isOldAccomp (voiceTabId (kVoiceAccomp)), "the old Accomp 8' is the first Great parameter");
 static_assert (sameId (voiceTabId (kVoiceQuint), "sw_quint513"), "kVoiceQuint");
 static_assert (sameId (voiceTabId (kVoiceToneColor), "sw_tonecolor"), "kVoiceToneColor");

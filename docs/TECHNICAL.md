@@ -47,6 +47,24 @@ open with the new one.
   - Mutations above E7: the top keys (A#6..C7) repeat an octave down.
   - Tone Color from A#5 up: the V1 masters through the doubler coils, a true 2 2/3' (drawing 5A).
     A#5..D#6 on the 3400, E6..A6 on the 4800, A#6..C7 repeat A#5..C6 on the 3400.
+- **A second tone generator, the H25R's** (`Settings::generator`; owner, 2026-12-30), in the right-click menu, saved by name in
+  presets and projects (`generator`). From the service manual of the Lowrey H25R Theater Console (Dwg. 4, 5, 6 and the diode charts;
+  Lowrey's key names here): only how far the tones reach, the foldback and the flute groups change.
+  - 73 tones for the manuals, up to C8 (the Lincolnwood's 65 end at E7). The top is deduced from the keys where the drawings go
+    over to the coils. The waves, the flute filters' shape and the keying stay the Lincolnwood's.
+  - 8' and 4' never fold back; 16' repeats on the lowest octave, as before; 2' goes through the coils from C#5 at its own pitch.
+    The coils are 4800 and 6800 Hz here, six keys each.
+  - The flute ladder starts at 150 Hz (8' and 16') and changes filter about two keys higher. A tab that names some of the
+    Lincolnwood's groups takes the ones on the same figures (`groupsOn` in `TabPaths.h`). The Quint and Tone Color, which
+    the H25R has not, keep the Lincolnwood's groups; Tone Color's top keys play the tones themselves.
+  - Changing it fades every tone out and in over 4 ms each. With the Lincolnwood's chosen, the output is bit for bit as before.
+- **Tibia 1 3/5' and Tibia 1'** (`sw_tibia135`, `sw_tibia1`), the H25R's: the first keyed directly like the Nazard, the second with the 2'.
+  - On the H25R's generator: 1 3/5' through the coils from A4 and silent on the top four keys, which have no contacts there; 1'
+    through the coils from C#4 and an octave down from C#5.
+  - On the Lincolnwood's they fold back as its tones allow: 1 3/5' through the coils from C#4, an octave down from C#5; 1' through the
+    coils from F3, an octave down from F4 and two from F5. Every repetition takes the 3400 and the 4800 coil by turns.
+  - Levels from the feed resistors: 82K for the 1 3/5' (as for the 2 2/3'), 120K for the 1'. Not printed: the coils' Q
+    and exact tuning, which are the ones used for the others.
 - **Two keying systems**, as in the organ:
   - direct contacts: Swell 16', 5 1/3', 2 2/3' and Great 8', 4';
   - neon and capacitor "firing": Swell 8'-4'-2'. This is what gives Sustain (Med./Long), slow
@@ -71,6 +89,13 @@ open with the new one.
       by the buss, so new keys do not cut the sustain of others. The manual gives no times; from the
       owner's recordings, the note dies about 0.65 s (Med.) and 2.4 s (Long) after the key is
       released.
+- **Chiff** (`chiff`, `Source/dsp/Chiff.h`), from the H25R (service manual Dwg. 1, 2, 5 and 8): a puff of 20 to 30 ms at the
+  start of each Swell note from the second F up, two octaves and a fifth over the key, through the high Tibias' filters and coils.
+  - Each key's keying circuit is solved with the printed parts. It hangs on the keying line, so both repeats strike it again;
+    on the H25R that is its Repeat (the GAK's Marimba Repeat), with the plain repeat it is this plugin's choice.
+  - Not on the paper: the level (chosen by ear) and the coils' Q. The printed +6 V bias would never let the pulse through, so
+    2 V is assumed. The limits of the key groups are partly blurred in the drawing.
+  - A key's circuit sleeps 0.3 s after its last event, and the filters with the last one.
 - **Percussion** (`Source/dsp/Percussion.h`), from the GAK25H (service manual Dwg. 5), not on the
   Festival. It works on the Swell after the tabs' filters (all of it; the GAK has one modulator and a tab
   that sends it either the flutes or the reeds and strings): an FET modulator for all notes (a high-pass path), struck by every key press,
@@ -79,7 +104,7 @@ open with the new one.
   T2 (Dwg. 4B) has the same idea with a neon lamp and photocells; the H25-4 keys separate percussion
   voices digitally. On the GAK the lower manual's voices share the filters and are struck too; here the
   percussion is the Swell's alone.
-- **Repeat** (`Engine::tickRepeat`), two tabs, Percuss. Repeat (plain) and Marimba Repeat, one at a time, at the REPEAT SPEED lever's speed
+- **Repeat** (`Engine::tickRepeat`), one rocker, Off / Marimba / Repeat (plain), at the REPEAT SPEED lever's speed
   or once per note value with SYNC. Marimba is the GAK25H's (Dwg. 1): two pulse trains in turn, each
   keying every other group of three notes, free running. Plain keys every note together and starts again
   with each key press (with the DAW's clock running, the key sounds at once and the clock stays put).
@@ -391,7 +416,7 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   microphones at almost the same angle (±10°), both at the slatted grille on the side of the
   console, the only place where the rotor can be heard (owner's photo): the rotation is mostly a
   pulsing of volume and timbre, with little stereo movement.
-- Three built-in Leslies (owner, 2026-12-28), named by the labels of the real units (`Speakers::Unit`). The one above is the
+- Four built-in Leslies (owner, 2026-12-28 and 30), named by the labels of the real units (`Speakers::Unit`). The one above is the
   10L-2S and keeps its choice of cones. The panel's MODE field sets two things: `leslie_ext` (Internal, Stereo, Line; Stereo was
   called External, and still is in places here) and, on Internal, the unit, which the saved speaker's name holds, so there is
   no new parameter and old projects open as they were.
@@ -412,6 +437,22 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
     impulse responses. Facing away the drum alone loses 7 to 9 dB at 250 Hz and over 30 dB at 3 kHz; the console's walls fill in
     part of it. No measurement of such a drum was found to check against. The 10L-2S's other cones keep the drum drawn by ear described
     below, bit for bit, because their curves were matched to it.
+  - 102/103, Electro Music's Multi-Rank Speaker System: `MultiRank.h`, from its owner's manual, which has both schematics. The
+    heart is the Space Generator (V1 to V4, C15 to C29). A 12AU7 splitter gives the signal and its opposite; four RC branches of
+    166K, 1M and 500K take both, with 600, 100 and 200 pF or 2700, 450 and 900 pF. Solved from the printed values, each branch is an
+    all-pass of gain 1/3 and the two kinds stay 90 +- 5 degrees apart from 200 Hz to 3 kHz (65 degrees at 80 Hz, 78 at 5 kHz). A
+    turning capacitor picks the four up in a circle: a single-sideband frequency shift by its turns per second, not a vibrato. In
+    the tests 440 Hz comes out as one line, the opposite side 34 dB down. The filters are second-order sections made
+    from the circuit; everything is linear, so there is no oversampling. The 12AU7s' distortion is left out.
+    - Which speakers sound with the tremolo and the celeste on or off follows the manual's table, and the upper drum takes
+      the 15 s of its belt adjustment. The other drums never stop: relays switch them.
+    - Estimated: the capacitors' speeds, 0.89 and 0.62 of the lower drum's, from the pulleys in the parts drawing (which may not
+      be to scale), with +-20% for the eccentric one; that the shift goes up; the shape of the moving plate; the cones, drums and
+      microphones; the balance between the channels, which the manual leaves to the volume controls.
+    - The 102 hears the Leslie amplifier and the 103 the Main; with all STEREO rockers on Both the two get the same sound, at half each.
+      Left out: the 102's own Space Generator (pedal and piano) and the 103's separate C and C# halves.
+    - New parameter `leslie_celeste` (On by default), after every other one; it does nothing on the other units, which are bit for
+      bit as before.
 - The speakers of the 10L-2S (Internal only). Rotor: Jensen C8R 8" (published on-axis
   data, IEC baffle: fs 125 Hz, Qts 1.86, range 80 Hz to 8 kHz). The cone fires into the rotating
   drum (as in a Leslie 16) and the slanted deflector turns the beam from the axis to the window; so

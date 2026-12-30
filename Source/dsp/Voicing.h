@@ -30,7 +30,7 @@
 
 namespace lowrey
 {
-enum Footage { F16 = 0, F8, F4, F2, F513, F223, FNazard, kNumFootages };
+enum Footage { F16 = 0, F8, F4, F2, F513, F223, FNazard, F135, F1, kNumFootages };
 
 // Semitone offset of each footage from the 8' pitch of the key.
 // F223 is the Tone Color collector. The tab reads 5 1/3'-2 2/3' (the Festival's lettering): it is
@@ -41,7 +41,9 @@ enum Footage { F16 = 0, F8, F4, F2, F513, F223, FNazard, kNumFootages };
 // keyswitches (service manual Dwg. 2). It is not on the Festival: added 2026-12-18 (owner). It has the
 // Tone Color's flute groups (owner: that table is the right one for it); where the generator runs
 // out it folds back through the doubler coils like the 2' (see mapFootage in LowreyEngine.h).
-inline constexpr int kFootageOffset[kNumFootages] = { -12, 0, 12, 24, 7, 7, 19 };
+// F135 and F1 are the Tibia 1 3/5' (two octaves and a third) and 1' of the Lowrey H25R (service manual Dwg. 6; owner,
+// 2026-12-30). With the Lincolnwood's generator they fold back as its 2' does.
+inline constexpr int kFootageOffset[kNumFootages] = { -12, 0, 12, 24, 7, 7, 19, 28, 36 };
 
 // Destinations inside one quality control chassis.
 enum Dest
@@ -60,8 +62,9 @@ enum Dest
 // because the Ensemble and the stereo rockers take the two families apart (ToneFilters in
 // LowreyEngine.h). RC networks, no resonance: Q 0.5 = two real poles. docs/TECHNICAL.md reads all
 // this beside the real organs.
-inline constexpr int kNumToneFilters = 10;
-inline constexpr float kToneFilterHz[kNumToneFilters] = { 212, 300, 425, 600, 850, 1200, 1700, 2400, 3400, 4800 };
+inline constexpr int kNumToneFilters = 12;
+inline constexpr float kToneFilterHz[kNumToneFilters] = { 212, 300, 425, 600, 850, 1200, 1700, 2400, 3400, 4800,
+                                                          150, 6800 };   // the H25R's two more, out of order so the others keep their places
 inline constexpr double kToneFilterQ = 0.5;
 
 // The rung of a figure, or -1 if the ladder has none.
@@ -110,7 +113,8 @@ struct VoiceDef
 };
 
 // Index order = kSwellTabs (0..18), the six effect voices (19..24), kGreatTabs[1..13] (25..37), Accomp 8' (38),
-// then the voices added later, whose parameters come after every older one: Nazard 2 2/3' (39), Kinura 8' (40).
+// then the voices added later, whose parameters come after every older one: Nazard 2 2/3' (39), Kinura 8' (40),
+// Tibia 1 3/5' (41), Tibia 1' (42).
 // TabDefs.h checks these indices against the tabs when the plugin is built.
 inline constexpr int kVoiceSwellBase  = 0;
 inline constexpr int kVoiceEffectBase = 19;
@@ -118,7 +122,9 @@ inline constexpr int kVoiceGreatBase  = 25;
 inline constexpr int kVoiceAccomp     = 38;
 inline constexpr int kVoiceNazard     = 39;
 inline constexpr int kVoiceKinura     = 40;
-inline constexpr int kNumVoices       = 41;
+inline constexpr int kVoiceTibia135   = 41;
+inline constexpr int kVoiceTibia1     = 42;
+inline constexpr int kNumVoices       = 43;
 inline constexpr int kNumEffectVoices = kVoiceGreatBase - kVoiceEffectBase;
 inline constexpr int kVoiceChimes     = kVoiceEffectBase + 5;
 inline constexpr int kVoiceQuint      = 17;
@@ -151,7 +157,8 @@ inline constexpr Family kVoiceFamily[kNumVoices] = {
     NoFamily, FamGr4, FamGr4,                                              // Great Solo 4', Flute 4', String 4'
     NoFamily,                                                              // Accomp 8'
     FamSwMut,                                                              // Nazard 2 2/3' (a mutation: Solo 5 1/3'-2 2/3' raises it)
-    FamSw8                                                                 // Kinura 8' (a Swell 8' voice: Solo 8' raises it)
+    FamSw8,                                                                // Kinura 8' (a Swell 8' voice: Solo 8' raises it)
+    FamSwMut, FamSw2                                                       // Tibia 1 3/5' (a mutation), Tibia 1' (with the 2')
 };
 
 // Keying that each special effect tab switches on while it is down, as printed on the tab
@@ -218,5 +225,9 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     // tied to it, into L2. The 2' groups reach the collector through 4K against the 8' groups' 1K
     // (each 2' group also has 1.3K to ground), so the 2' is about a quarter of the 8' (estimate).
     /* Kinura 8'     */ { Upper, 2, { { F8, KinuraCoil, .376f }, { F2, KinuraCoil, .094f } } },
+    // The H25R's two high Tibias (Dwg. 6). Each group feeds its filter through 82K on the 1 3/5', as on the 2 2/3',
+    // and through 120K on the 1': the first as loud as the Nazard, the second 82/120 of it.
+    /* Tibia 1 3/5'  */ { Upper, 1, { { F135, Flute, .09f } } },
+    /* Tibia 1'      */ { Upper, 1, { { F1, Flute, .0615f } } },
 };
 } // namespace lowrey

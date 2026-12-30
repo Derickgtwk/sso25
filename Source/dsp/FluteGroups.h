@@ -24,7 +24,7 @@
 // The gains keep each group at the level it had with the earlier 4-pole filters (owner's
 // voicing), measured as the average power of the group's keys: only the slope changed.
 // Cut-offs come from the low-pass ladder 212, 300, 425, 600, 850, 1200, 1700, 2400, 3400,
-// 4800 (there is no low-pass above 4800; do not confuse the top two with the DBLR coils, which
+// 4800 (on the Lincolnwood there is no low-pass above 4800; do not confuse the top two with the DBLR coils, which
 // share their frequencies). Owner rule (2026-12-01): a group of 4' sits one step-pair of the
 // ladder (about an octave) above the same group of 8' (212 -> 425, 300 -> 600 ...), 2' one more
 // above 4', capped at 4800; the same doubling goes from 5 1/3' to 2 2/3'. (Tone Color, the
@@ -37,6 +37,7 @@
 // The table can be regenerated from the "Flute Groups" table artifact (Copy C++ button), without its Q column.
 
 #include "Voicing.h"
+#include "ToneGenerator.h"
 
 namespace lowrey
 {
@@ -60,8 +61,9 @@ struct FluteGroupSet
     FluteGroup g[kMaxFluteGroups];
 };
 
-// Indexed by Footage: F16, F8, F4, F2, F513, F223, FNazard.
-inline constexpr FluteGroupSet kFluteGroups[kNumFootages] = {
+// Indexed by generator (ToneGenerator.h), then Footage: F16, F8, F4, F2, F513, F223, FNazard, F135, F1.
+inline constexpr FluteGroupSet kFluteGroups[kNumGenerators][kNumFootages] = {
+  { // ---- Lincolnwood
     /* 16' */ { 5, { { 36, 64,  212, 0.83f }, { 65, 70,  212, 0.54f },
                      { 71, 76,  300, 0.54f }, { 77, 82,  425, 0.54f },
                      { 83, 96,  600, 0.48f } } },
@@ -94,23 +96,69 @@ inline constexpr FluteGroupSet kFluteGroups[kNumFootages] = {
                         { 70, 75, 1700, 0.82f }, { 76, 81, 2400, 0.82f },
                         { 82, 87, 3400, 0.81f }, { 88, 93, 4800, 0.81f },
                         { 94, 96, 3400, 0.83f } } },
+    // The H25R's two Tibias on this generator: a group for every half octave, as on the H25R, up to where the tones end;
+    // then the keys the coils play sit on their coil's figure, 3400 and 4800 by turns, through every repetition.
+    /* 1 3/5' */ { 9, { { 36, 50,  600, 0.88f }, { 51, 56,  850, 0.81f }, { 57, 62, 1200, 0.81f },
+                        { 63, 68, 1700, 0.82f }, { 69, 72, 2400, 0.82f }, { 73, 78, 3400, 0.81f },
+                        { 79, 84, 4800, 0.81f }, { 85, 90, 3400, 0.81f }, { 91, 96, 4800, 0.81f } } },
+    /* 1'     */ { 9, { { 36, 54, 1200, 0.88f }, { 55, 60, 1700, 0.82f }, { 61, 64, 2400, 0.82f },
+                        { 65, 70, 3400, 0.81f }, { 71, 76, 4800, 0.81f }, { 77, 82, 3400, 0.81f },
+                        { 83, 88, 4800, 0.81f }, { 89, 94, 3400, 0.81f }, { 95, 96, 4800, 0.81f } } }
+  },
+  { // ---- H25R (Dwg. 5 and 6 of the R-1's half of the manual, checked against the R-2's): the groups and figures printed
+    // there, the gains by the rule above. Its ladder starts at 150 and its breaks lie about two notes higher.
+    // The Great's 8' (Dwg. 4) goes over to its second group two notes later: kH25RGreat8Group2. The 5 1/3' and Tone
+    // Color are not on the H25R and keep the Lincolnwood's groups.
+    /* 16'    */ { 6, { { 36, 66,  150, 0.83f }, { 67, 72,  212, 0.54f }, { 73, 78,  300, 0.54f },
+                        { 79, 84,  425, 0.54f }, { 85, 90,  600, 0.54f }, { 91, 96,  850, 0.54f } } },
+    /* 8'     */ { 8, { { 36, 52,  150, 0.78f }, { 53, 60,  212, 0.54f }, { 61, 66,  300, 0.54f },
+                        { 67, 72,  425, 0.54f }, { 73, 78,  600, 0.54f }, { 79, 84,  850, 0.54f },
+                        { 85, 90, 1200, 0.54f }, { 91, 96, 1700, 0.54f } } },
+    /* 4'     */ { 8, { { 36, 54,  300, 0.78f }, { 55, 60,  425, 0.54f }, { 61, 66,  600, 0.54f },
+                        { 67, 72,  850, 0.54f }, { 73, 78, 1200, 0.54f }, { 79, 84, 1700, 0.54f },
+                        { 85, 90, 2400, 0.54f }, { 91, 96, 3400, 0.54f } } },
+    /* 2'     */ { 8, { { 36, 54,  600, 0.78f }, { 55, 60,  850, 0.54f }, { 61, 66, 1200, 0.54f },
+                        { 67, 72, 1700, 0.54f }, { 73, 78, 2400, 0.54f }, { 79, 84, 3400, 0.54f },
+                        { 85, 90, 4800, 0.54f }, { 91, 96, 6800, 0.54f } } },
+    /* 5 1/3' */ { 8, { { 36, 51,  212, 0.70f }, { 52, 57,  300, 0.54f },
+                        { 58, 63,  425, 0.54f }, { 64, 69,  600, 0.54f },
+                        { 70, 75,  850, 0.54f }, { 76, 81, 1200, 0.54f },
+                        { 82, 87, 1700, 0.53f }, { 88, 96, 2400, 0.64f } } },
+    /* 2 2/3' */ { 9, { { 36, 51,  425, 0.88f }, { 52, 57,  600, 0.81f },
+                        { 58, 63,  850, 0.81f }, { 64, 69, 1200, 0.81f },
+                        { 70, 75, 1700, 0.82f }, { 76, 81, 2400, 0.82f },
+                        { 82, 87, 3400, 0.81f }, { 88, 93, 4800, 0.81f },
+                        { 94, 96, 3400, 0.83f } } },
+    /* Nazard */ { 8, { { 36, 53,  300, 0.88f }, { 54, 59,  600, 0.81f }, { 60, 65,  850, 0.81f },
+                        { 66, 71, 1200, 0.81f }, { 72, 77, 1700, 0.81f }, { 78, 83, 2400, 0.81f },
+                        { 84, 89, 3400, 0.81f }, { 90, 96, 4800, 0.81f } } },
+    /* 1 3/5' */ { 8, { { 36, 50,  600, 0.88f }, { 51, 56,  850, 0.81f }, { 57, 62, 1200, 0.81f },
+                        { 63, 68, 1700, 0.81f }, { 69, 74, 2400, 0.81f }, { 75, 80, 3400, 0.81f },
+                        { 81, 86, 4800, 0.81f }, { 87, 92, 6800, 0.81f } } },
+    /* 1'     */ { 8, { { 36, 54, 1200, 0.88f }, { 55, 60, 1700, 0.81f }, { 61, 66, 2400, 0.81f },
+                        { 67, 72, 3400, 0.81f }, { 73, 78, 4800, 0.81f }, { 79, 84, 6800, 0.81f },
+                        { 85, 90, 4800, 0.81f }, { 91, 96, 6800, 0.81f } } }
+  }
 };
 
 // Every group of the table feeds a filter that exists.
 constexpr bool fluteGroupsOnLadder() noexcept
 {
-    for (const FluteGroupSet& set : kFluteGroups)
-        for (int i = 0; i < set.numGroups; ++i)
-            if (set.g[i].filter < 0) return false;
+    // by index: MSVC does not take a range-for over the rows of this table as a constant
+    for (int organ = 0; organ < kNumGenerators; ++organ)
+        for (int f = 0; f < kNumFootages; ++f)
+            for (int i = 0; i < kFluteGroups[organ][f].numGroups; ++i)
+                if (kFluteGroups[organ][f].g[i].filter < 0) return false;
     return true;
 }
 static_assert (fluteGroupsOnLadder(), "a flute group has a cut-off that is not in kToneFilterHz");
 
 // Group of a key (0-based key index, key 0 = MIDI 36) for a footage; -1 if not covered.
-inline int fluteGroupOfKey (Footage f, int key) noexcept
+inline constexpr int kH25RGreat8Group2 = 19;   // G2 (Lowrey's name), key 0 = C1
+inline int fluteGroupOfKey (Footage f, int key, int generator = GenLincolnwood) noexcept
 {
     const int midi = 36 + key;
-    const FluteGroupSet& s = kFluteGroups[f];
+    const FluteGroupSet& s = kFluteGroups[generator][f];
     for (int i = 0; i < s.numGroups; ++i)
         if (midi >= s.g[i].firstMidi && midi <= s.g[i].lastMidi) return i;
     return -1;

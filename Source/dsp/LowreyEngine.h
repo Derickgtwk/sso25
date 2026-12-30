@@ -38,6 +38,7 @@
 #include "Symphonizers.h"
 #include "MultiChannelChorus.h"
 #include "Percussion.h"
+#include "Chiff.h"
 #include "EnsembleBBD.h"
 #include <algorithm>
 #include <cmath>
@@ -77,18 +78,44 @@ inline constexpr float  kManualCouplingCut = (float) (1.0 - (1.0 / (2.0 * 3.1415
 //    the generator ends 4 semitones higher and the coils are 3400 and 4800: keys A#5..D#6 take the
 //    second harmonic of the masters F6..A#6 (3400), E6..A6 that of B6..E7 (4800), and A#6..C7
 //    repeat A#5..C6 an octave down, all on 3400 (as the 2' does on F6..C7).
-enum Coil { NoCoil = 0, Coil3400 = 1, Coil4800 = 2 };
+enum Coil { NoCoil = 0, Coil3400 = 1, Coil4800 = 2,
+            CoilLow = 1, CoilHigh = 2 };   // the H25R's pair: 4800 and 6800
+inline constexpr double kCoilHz[kNumGenerators][2] = { { 3400.0, 4800.0 }, { 4800.0, 6800.0 } };
 
 struct ToneMap
 {
     int tone;      // bank tone that is keyed
     Coil coil;     // doubler coil it goes through, if any
     int octShift;  // sounding pitch minus wanted pitch, in octaves (0 = no foldback)
+    int groupLower = -1; // the same on the Great
     int group = -1; // flute collector group of this key for this footage (FluteGroups.h)
 };
 
-inline ToneMap mapFootage (int key, Footage f) noexcept
+// The H25R's generator (its Dwg. 4 to 6 and the diode charts). It ends at C8, so the 8' and 4' never fold back. Past C8 a
+// footage goes through the coils, which double a tone that is keyed an octave lower: the first six masters through 4800,
+// the last six through 6800 (the 2 2/3' has only the 4800). The 2' from C#5, the 1' from C#4; from C#5 the 1' has the
+// 2' tones again and sounds an octave low. The 1 3/5' has no contacts on the top four keys (Lowrey's key names).
+inline ToneMap mapFootageH25R (int key, Footage f) noexcept
 {
+    constexpr int first = firstMasterOf (GenH25R);
+    int w = key + kFootageOffset[f], shift = 0;
+    while (w < 0) { w += 12; ++shift; }
+    if (f == F135 && key > 56) return { kSilentTone, NoCoil, 0 };
+    // Tone Color, which the H25R has not: the Lincolnwood's doubles its tones from A#5 up, here the tones themselves are there
+    if (f == F223 && w >= kFirstMasterTone)
+    {
+        if (w + 12 < kMaxTones) return { w + 12, NoCoil, 0 };
+        return { w, w - first < 6 ? CoilLow : CoilHigh, 0 };
+    }
+    if (w < kMaxTones) return { w, NoCoil, shift };
+    int m = 0;
+    while (w >= kMaxTones) { w -= 12; ++m; }
+    return { w, w - first < 6 || f == FNazard ? CoilLow : CoilHigh, -(m - 1) };
+}
+
+inline ToneMap mapFootage (int key, Footage f, int generator = GenLincolnwood) noexcept
+{
+    if (generator == GenH25R) return mapFootageH25R (key, f);
     int w = key + kFootageOffset[f];
     int shift = 0;
     while (w < 0) { w += 12; ++shift; }
@@ -98,14 +125,17 @@ inline ToneMap mapFootage (int key, Footage f) noexcept
         return { w, NoCoil, shift };
     }
 
-    if (f == F4 || f == F2 || f == FNazard)
+    if (f == F4 || f == F2 || f == FNazard || f == F135 || f == F1)
     {
         int s = w, m = 0;
         while (s >= kNumTones) { s -= 12; ++m; }
         // 4': always 3400. 2': F..A# 3400, B..E 4800, and the second repetition (keys F6..C7,
         // flute group 7) goes back to 3400 for every key, by design (owner, 2026-12-01).
         // Nazard: the same rule (masters F..A# 3400, B..E 4800, second repetition 3400).
-        const Coil coil = (f == F4 || m >= 2 || s - kFirstMasterTone < 6) ? Coil3400 : Coil4800;
+        // The H25R's 1 3/5' and 1' (owner, 2026-12-30: with this generator's foldback) repeat over whole octaves, and
+        // the 3400 coil alone would lose the upper half of each: every repetition takes both coils there.
+        const bool bothAgain = f == F135 || f == F1;
+        const Coil coil = (f == F4 || (m >= 2 && ! bothAgain) || s - kFirstMasterTone < 6) ? Coil3400 : Coil4800;
         return { s, coil, -(m - 1) };
     }
     while (w >= kNumTones) { w -= 12; --shift; }
@@ -129,11 +159,13 @@ struct Settings
     bool repeatTogether = false;        // plain: every note at once; otherwise the Marimba's two groups in turn
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
     int percussion = 0;                 // Percussion (GAK25H, see Percussion.h): 0 Off, 1 Short, 2 Long
+    bool chiff = false;                 // the H25R's Chiff (see Chiff.h): a puff at the start of the Swell's notes
     double strikePeriod = 1.0 / 6.0;   // plain repeat: seconds between two strikes
     bool strikeSynced = false;          // the DAW places its clock: a key strikes at once but does not move it
     float harpSpeed = 0.0f;             // Golden Harp speed, 0 Slow .. 1 Fast (not on the Festival: see tickHarp)
     bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of the stock half step (kGlideDepth)
     bool accompSoft = false;            // Accomp 8' up: the Great's 8' voices softer (Solo 8' takes it off)
+    int generator = GenLincolnwood;     // whose tone generator: how far its tones reach, foldback and flute groups (ToneGenerator.h)
     bool gakKeying = false;             // upper manual keyed as on the GAK25H (diode keying) instead of the Festival's
     // the Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place: see SynthSymphonizer.h)
     SynthSymphonizer::Params synth;
@@ -218,11 +250,7 @@ public:
         // steep sides that cut the fundamental an octave below. Modelled as a stagger-tuned pair of
         // band-passes, Q 5 at 0.84 and 1.16 times the figure (owner approved after A/B, 2026-12-18;
         // was two Q 2 stages on the figure). Coil Q and coupling are not printed: estimates.
-        for (int m = 0; m < 12; ++m)
-        {
-            coilA[0][m].set (3400.0 * kCoilStaggerLo, kCoilQ, sr); coilB[0][m].set (3400.0 * kCoilStaggerHi, kCoilQ, sr);
-            coilA[1][m].set (4800.0 * kCoilStaggerLo, kCoilQ, sr); coilB[1][m].set (4800.0 * kCoilStaggerHi, kCoilQ, sr);
-        }
+        tuneCoils();
 
         pedBourdonLP1.set (150.0, 0.7, sr); pedBourdonLP2.set (150.0, 0.6, sr);
         pedStringLP.set (700.0, 0.9, sr);
@@ -261,6 +289,7 @@ public:
         cGlideAuto    = (float) std::exp (-1.0 / (0.345 * sr));
         cGlideSoft    = tauCoef (kGlideSoftTau, sr);
         perc.prepare (sr);
+        chiff.prepare (sr);
         cRepeatRise = tauCoef (kRepeatRiseTau, sr);
         cRepeatFall = (float) std::exp (-1.0 / (kRepeatFallTau * sr));
         cPedAtk    = tauCoef (0.004, sr);
@@ -286,6 +315,7 @@ public:
         std::memset (gakV, 0, sizeof (gakV));
         repeatTime = 0.0; repeatMix = 0.0f; repeatKick = 0;
         perc.reset();
+        chiff.reset();
         for (int c = 0; c < 2; ++c) { repeatKey[c] = 0.0f; repeatGain[c] = 1.0f; repeatPulse[c] = false; }
         for (auto& p : point) p = FiringPoint {};
         for (auto& a : pointAmp) a = 0.0f;
@@ -294,9 +324,9 @@ public:
         accompGain = settings.accompSoft ? kAccompSoft : 1.0f;
         pathsMoving = true;
         for (auto& c : chassis) c.reset();
-        for (auto& row : coilA) for (auto& f : row) f.reset();
-        for (auto& row : coilB) for (auto& f : row) f.reset();
-        for (auto& row : coilTone) for (auto& v : row) v = 0.0f;
+        if (gen.model() != settings.generator) { gen.setModel (settings.generator); tuneCoils(); chiff.setModel (settings.generator); }
+        genFade = 1.0f;
+        resetCoils();
         pedEnv = 0.0f; pedTone = -1; pedLit = false;
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
@@ -504,11 +534,25 @@ public:
         const float lineDecayLow = harpSus ? cHarpSusDecay : (sus ? cSusDecay : cOffDecay);
         const float lineDecayTop = harpSus ? cHarpSusDecayTop : (sus ? cSusDecayTop : cOffDecay);
 
+        // another generator: the tones have faded out (below), it changes between two blocks, they fade in again
+        if (gen.model() != settings.generator && genFade == 0.0f)
+        {
+            gen.setModel (settings.generator);
+            chiff.setModel (settings.generator);
+            tuneCoils();
+            resetCoils();
+            pathsMoving = true;
+        }
+        const int gm = gen.model();
+        const float genFadeTo = gm == settings.generator ? 1.0f : 0.0f;
+        const float genFadeStep = (float) (1.0 / (kGeneratorFade * sr));
+
         unsigned footMask[3] = { 0, 0, 0 };
         computeFootageMasks (footMask);
         // the divider tones this block can read (the others are not worked out: see ToneGenerator::tick)
         uint64_t toneNeed[2] = { 0, 0 };
         computeToneNeed (footMask, toneNeed);
+        chiff.prepareBlock (settings.chiff, upperHeld, repeatKeying() || repeatMix != 0.0f, toneNeed);
         // the Symphonizers: only while lit or still fading; their keys need the organ's tones (the pedal
         // first: the synthesizer on the pedals reads the tones of its key)
         {
@@ -577,13 +621,20 @@ public:
                                    : lastPitchMul * std::exp2 (-glideSoft * kGlideSpread[settings.glideWhole ? 1 : 0][fam] / 1200.0);
             }
             gen.tick (masterMul, toneNeed);
+            if (genFade != genFadeTo)
+                genFade = genFadeTo > genFade ? std::min (1.0f, genFade + genFadeStep) : std::max (0.0f, genFade - genFadeStep);
 
             // ---------------- doubler coils (DBLR): tuned on the V1 master tones themselves, so
             // what leaves a coil is just another tone. It is keyed and collected like any other
             // tone, and therefore also goes through the flute low-pass groups and the triode filters.
             for (int c = 0; c < 2; ++c)
                 for (int m = 0; m < 12; ++m)
-                    coilTone[c][m] = kDoublerGain * coilB[c][m].bp (coilA[c][m].bp (gen.sq[kFirstMasterTone + m]));
+                    coilTone[c][m] = kDoublerGain * coilB[c][m].bp (coilA[c][m].bp (gen.sq[firstMasterOf (gm) + m]));
+            if (genFade != 1.0f)
+            {
+                for (float& t : gen.sq) t *= genFade;
+                for (auto& row : coilTone) for (float& t : row) t *= genFade;
+            }
 
             // ---------------- keying: direct contacts
             if (! gak)
@@ -661,9 +712,15 @@ public:
             if (pathsMoving) updatePaths();
             chassis[0].clearInputs();
             chassis[1].clearInputs();
-            paths.run (collector, [this] (int manual, int input, float x) { chassis[manual].in[input] += x; });
+            paths[gm].run (collector, [this] (int manual, int input, float x) { chassis[manual].in[input] += x; });
 
             float upperOut = chassis[0].process();
+            if (chiff.active())   // with the flutes: their speakers, Percussion and Ensemble
+            {
+                const float puff = chiff.process (gen.sq, repeatActive ? repeatGain : nullptr, kRepeatGroupOfKey.group);
+                chassis[0].fluteSum += puff;
+                upperOut += puff;
+            }
             if (perc.active())
             {
                 float reeds = upperOut - chassis[0].fluteSum;
@@ -1331,7 +1388,7 @@ private:
             if (level[v] < 1.0e-5f) level[v] = 0.0f;
             else if (kVoiceFamily[v] != NoFamily) level[v] *= familyGain[kVoiceFamily[v]];
         }
-        paths.setLevels (level);
+        paths[gen.model()].setLevels (level);
     }
 
     // Sum the keyed tones of one keying system into its footage collectors.
@@ -1343,6 +1400,8 @@ private:
         int feet[kNumFootages], numFeet = 0;   // the footages in the mask, lowest first
         for (int f = 0; f < kNumFootages; ++f)
             if ((mask & (1u << f)) != 0) feet[numFeet++] = f;
+        const KeyMapTable& map = keyMap[gen.model()];
+        const int firstMaster = firstMasterOf (gen.model());
         for (int k = live.lo; k < live.hi; ++k)
         {
             const float e = groupGain != nullptr ? env[k] * groupGain[kRepeatGroupOfKey.group[k]] : env[k];
@@ -1350,13 +1409,14 @@ private:
             for (int i = 0; i < numFeet; ++i)
             {
                 const int f = feet[i];
-                const ToneMap& tm = keyMap[f][k];
+                const ToneMap& tm = map[f][k];
                 float* const c = collector + collectorOf (keying, f, 0);
                 // a coil tone takes the same path as every other tone (flute groups, triode filters, string amp)
-                const float tone = tm.coil != NoCoil ? coilTone[tm.coil - 1][tm.tone - kFirstMasterTone] : gen.sq[tm.tone];
+                const float tone = tm.coil != NoCoil ? coilTone[tm.coil - 1][tm.tone - firstMaster] : gen.sq[tm.tone];
                 const float s = tone * e;
                 c[0] += s;
-                if (tm.group >= 0) c[1 + tm.group] += s;
+                const int group = keying == KeyedLower ? tm.groupLower : tm.group;
+                if (group >= 0) c[1 + group] += s;
             }
         }
     }
@@ -1482,7 +1542,7 @@ private:
             for (int f = 0; f < kNumFootages; ++f)
                 if ((m & (1u << f)) != 0)
                 {
-                    const ToneMap& tm = keyMap[f][k];
+                    const ToneMap& tm = keyMap[gen.model()][f][k];
                     if (tm.coil == NoCoil) need[tm.tone >> 6] |= (uint64_t) 1 << (tm.tone & 63);
                 }
         };
@@ -1829,8 +1889,8 @@ private:
         // which count a generator tone further down (Dwg. 8/8A: C1-B1 take 8' from V82 and 16' from
         // V83, C2-C3 take 8' from V81 and 16' from V82), so the 16' never folds back.
         const int midi16 = 24 + pedTone;
-        const float s16 = gen.squareForMidi (midi16);
-        const float s8  = gen.squareForMidi (midi16 + 12);
+        const float s16 = gen.squareForMidi (midi16) * genFade;
+        const float s8  = gen.squareForMidi (midi16 + 12) * genFade;
 
         float y = 0.0f;
         const float bIn = settings.pedBourdon ? s16 * pedEnv : 0.0f;
@@ -1846,19 +1906,38 @@ private:
 
     struct KeyMapTable
     {
-        KeyMapTable()
+        explicit KeyMapTable (int generator)
         {
             for (int f = 0; f < kNumFootages; ++f)
                 for (int k = 0; k < kNumKeys; ++k)
                 {
-                    m[f][k] = mapFootage (k, (Footage) f);
-                    m[f][k].group = fluteGroupOfKey ((Footage) f, k);
+                    m[f][k] = mapFootage (k, (Footage) f, generator);
+                    m[f][k].group = m[f][k].groupLower = fluteGroupOfKey ((Footage) f, k, generator);
+                    if (generator == GenH25R && f == F8 && k < kH25RGreat8Group2) m[f][k].groupLower = 0;
                 }
         }
         const ToneMap* operator[] (int f) const { return m[f]; }
         ToneMap m[kNumFootages][kNumKeys] {};
     };
-    const KeyMapTable keyMap;
+    const KeyMapTable keyMap[kNumGenerators] { KeyMapTable (GenLincolnwood), KeyMapTable (GenH25R) };
+
+    void tuneCoils() noexcept
+    {
+        for (int c = 0; c < 2; ++c)
+            for (int m = 0; m < 12; ++m)
+            {
+                const double hz = kCoilHz[gen.model()][c];
+                coilA[c][m].set (hz * kCoilStaggerLo, kCoilQ, sr); coilB[c][m].set (hz * kCoilStaggerHi, kCoilQ, sr);
+            }
+    }
+    void resetCoils() noexcept
+    {
+        for (auto& row : coilA) for (auto& f : row) f.reset();
+        for (auto& row : coilB) for (auto& f : row) f.reset();
+        for (auto& row : coilTone) for (auto& v : row) v = 0.0f;
+    }
+    static constexpr double kGeneratorFade = 0.004;   // s: all the tones out, and in again, when the generator changes
+    float genFade = 1.0f;
 
     double sr = 48000.0;
     float twoPiOverSr = 0.0f;
@@ -1874,6 +1953,7 @@ private:
 
     bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};
     float envUpper[kNumKeys] {}, envLower[kNumKeys] {};
+    Chiff chiff;                           // on the upper manual's flutes
     Percussion perc;                       // on the upper manual's filters' output
     double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s
     float repeatMix = 0.0f;                // the Marimba Repeat tab, steady supply (0) to pulses (1), smoothed
@@ -1892,7 +1972,7 @@ private:
     static constexpr float kAccompSoft = 0.63f;
     float accompGain = 1.0f;
     float collector[kNumCollectors] {};
-    TabPaths paths;             // from the collectors to the chassis' inputs
+    TabPaths paths[kNumGenerators] { TabPaths (GenLincolnwood), TabPaths (GenH25R) };             // from the collectors to the chassis' inputs
     bool pathsMoving = true;    // a tab, a Solo or Accomp is on its way to its new level
     bool firingDirty = true;
 
