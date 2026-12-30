@@ -19,7 +19,8 @@
 // their light wall, in every direction.
 //
 // Real time: the ways out of the console (LeslieEngine::kPaths) are summed into one filter per microphone, made anew
-// every kStepTime for where the slot is about to be, and the output glides from one filter to the next.
+// every kStepTime for where the slot is about to be, and the output glides from one filter to the next. From 88.2 kHz up
+// the filters keep the taps of 44.1 or 48 kHz, that many samples apart (kTopHz is as far as they go anyway).
 
 #include "LeslieFilters.h"
 #include <algorithm>
@@ -48,7 +49,13 @@ public:
     // allocates. 'nearest': the delay of the slot's closest pass, s
     void prepare (double sampleRate, double micDistance, double nearest, const std::vector<Way>& ways, double micAngle)
     {
-        if (sampleRate != sr) { sr = sampleRate; makeTables (micDistance, ways); }
+        if (sampleRate != full)
+        {
+            full = sampleRate;
+            apart = std::max (1, (int) (sampleRate / 44100.0));
+            sr = sampleRate / apart;
+            makeTables (micDistance, ways);
+        }
         const double kPre = kPreTime * sr;
         length = taps;
         offsets.clear();
@@ -66,22 +73,24 @@ public:
             change[m].assign ((size_t) length, 0.0f);
             next[m].assign ((size_t) length, 0.0f);
         }
-        line.assign ((size_t) (2 * length), 0.0f);
-        step = std::max (8, (int) std::lround (kStepTime * sr));
+        line.assign ((size_t) (2 * length * apart), 0.0f);
+        step = std::max (8, (int) std::lround (kStepTime * full));
         reset();
     }
 
     void reset()
     {
         std::fill (line.begin(), line.end(), 0.0f);
-        pos = 0; count = 0; started = false;
+        pos = 0; row = 0; count = 0; started = false;
     }
     void rest() noexcept { started = false; }   // not played for now: starts from where the drum is when it plays again
 
-    void push (float x) noexcept   // newest first, written twice so that a read never wraps
+    // newest first, written twice so that a read never wraps; one row for each of the samples between two taps
+    void push (float x) noexcept
     {
-        pos = pos == 0 ? length - 1 : pos - 1;
-        line[(size_t) pos] = line[(size_t) (pos + length)] = x;
+        if (++row == apart) { row = 0; pos = pos == 0 ? length - 1 : pos - 1; }
+        float* to = line.data() + 2 * length * row + pos;
+        to[0] = to[length] = x;
     }
 
     // after push(): what the two microphones hear. 'angle': the slot's now (rad, 0 = the grille); 'perSample': its speed
@@ -95,7 +104,7 @@ public:
             for (int m = 0; m < 2; ++m)
                 for (int i = 0; i < length; ++i) change[m][(size_t) i] = (next[m][(size_t) i] - now[m][(size_t) i]) * s;
         }
-        const float* x = line.data() + pos;
+        const float* x = line.data() + 2 * length * row + pos;
         for (int m = 0; m < 2; ++m) out[m] = dot (now[m].data(), x) + (float) count * dot (change[m].data(), x);
         if (++count == step) { count = 0; for (int m = 0; m < 2; ++m) now[m].swap (next[m]); }
     }
@@ -245,7 +254,8 @@ private:
     }
 
     Drum drum;
-    double sr = 0.0;
+    double full = 0.0, sr = 0.0;   // the sample rate, and that of the filters' taps
+    int apart = 1, row = 0;
     int taps = 0, length = 1, step = 16, pos = 0, count = 0;
     bool started = false;
     std::vector<std::vector<float>> table;   // per way out: [angle][tap]
