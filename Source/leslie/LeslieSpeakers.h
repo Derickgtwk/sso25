@@ -72,6 +72,7 @@
 #include "JensenIdealIR.h"
 #include "Lincolnwood10IR.h"
 #include "CtsStationaryIR.h"
+#include "FoamRotor.h"
 
 namespace lowrey::leslie
 {
@@ -128,7 +129,7 @@ public:
         //   corner), no peaks.
         static constexpr Driver kDrivers[] = {
             //  name           note                                                   fs     qts   fTop     p1 Hz/Q/dB          p2 Hz/Q/dB          trim     base
-            { "Jensen ideal", "impulse response: the Lowrey Jensen at its best",         0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.2608f, kBaseIR },
+            { "Jensen ideal", "impulse response: the Lowrey Jensen at its best",         0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.2190f, kBaseIR },
             { "Celestion Eight 15", "British replacement: firm mids, top ends 5 kHz",  110.0, 1.00, 2200.0,  2200.0, 1.0, 2.0,   6000.0, 1.0, -2.0, 1.0262f, kBaseLegacy },
             { "Radio/PA 50s", "ideal cheap 50s radio/paging cone: narrow, nasal",     150.0, 2.50, 1500.0,  1200.0, 1.2, 4.0,   5000.0, 0.8, -3.0, 0.9157f, kBaseLegacy },
             { "JBL LE8T",    "60s JBL full-range: published T/S, extended top",        45.0, 0.56, 7000.0,  1200.0, 0.7, -1.0,  9000.0, 1.0, 1.5,  1.0069f, kBaseLegacy },
@@ -136,8 +137,8 @@ public:
             // another rotor, not another cone: the speaker turns inside its own drum (Rotosonic.h)
             { "14L-2S", "Rotosonic: a turning 6x9\", the character of a paper cone",       0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.7700f, kBaseRotosonic },
             // the Lincolnwood SSO-25's own unit: its 10" is the owner's impulse response made for it (2026-12-30, "10j.wav",
-            // Lincolnwood10IR.h), with the same drum
-            { "17L-2S", "impulse response: the Lincolnwood's 10\" speaker",             0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.2020f, kBaseIR10 },
+            // Lincolnwood10IR.h), in its own drum
+            { "17L-2S", "impulse response: the Lincolnwood's 10\" speaker",             0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.1940f, kBaseIR10 },
         };
         return v >= JensenIdeal && v < kNumVoicings ? &kDrivers[v - JensenIdeal] : nullptr;
     }
@@ -154,13 +155,16 @@ public:
     }
     int getVoicing() const noexcept  { return voicing; }
 
+    // a cone that is an impulse response plays in the computed foam rotor; the others keep the drum drawn by ear
     static bool usesIR (int v) noexcept { const Driver* d = driver (v); return d != nullptr && (d->base == kBaseIR || d->base == kBaseIR10); }
 
     void prepare (double sr)
     {
         // allocates: only here, never on a voicing change
-        ir.prepare (kJensenIdealIR, kJensenIdealIRLength, kJensenIdealIRRate, sr);
-        ir10.prepare (kLincolnwood10IR, kLincolnwood10IRLength, kLincolnwood10IRRate, sr);
+        const auto in8 = FoamRotor::eight().inChannel (kJensenIdealIR, kJensenIdealIRLength, kJensenIdealIRRate);
+        const auto in10 = FoamRotor::ten().inChannel (kLincolnwood10IR, kLincolnwood10IRLength, kLincolnwood10IRRate);
+        ir.prepare (in8.data(), (int) in8.size(), kJensenIdealIRRate, sr);
+        ir10.prepare (in10.data(), (int) in10.size(), kLincolnwood10IRRate, sr);
         rate = sr;
         setCurves (sr);
         reset();
@@ -203,15 +207,17 @@ public:
             drvTrim = d->trim;
             if (d->base == kBaseIR)
             {
-                // the cone is the impulse response (process): the legacy model's cone parts, the C8R
-                // resonance and the cone's top (rotorEq[0] and [2]), give way to it
-                wire (rotorEq[0]); wire (rotorEq[2]);
+                // the cone is the impulse response, heard through the rotor's channel (prepare). Since 2026-12-30 the drum
+                // is computed from its shape (FoamRotor.h, LeslieEngine): none of the legacy filters
+                for (auto& b : rotorEq) wire (b);
+                rotorTop.a = 1.0f;
                 return;
             }
             if (d->base == kBaseIR10)
             {
                 // its own impulse response, as above
-                wire (rotorEq[0]); wire (rotorEq[2]);
+                for (auto& b : rotorEq) wire (b);
+                rotorTop.a = 1.0f;
                 // beside it a 12" that stays still, as the Festival's manuals say of the 10" Leslie: a Jensen P12Q's
                 // published fs 90 Hz and Qts 2.03 in the open-back console
                 wooferEq.set (Biquad::HP, 90.0, 1.5, 0.0, sr);

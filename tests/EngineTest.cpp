@@ -2463,7 +2463,8 @@ int main (int argc, char** argv)
                 for (double hz : { 300.0, 700.0, 1500.0, 3000.0, 6000.0 }) worst = std::max (worst, std::abs (toneDb (v, hz) - toneDb (SP::Festival, hz)));
                 // the measured Jensens differ from the legacy model by up to ~8 dB; the Rotosonic is not another cone
                 // but another drum, whose slot stopped where it faces a microphone is brighter than the Festival's baffle
-                const bool drum = v == SP::Unit14L;
+                // (so is the foam rotor computed from its shape, since 2026-12-30: the impulse responses' drum)
+                const bool drum = v == SP::Unit14L || SP::usesIR (v);
                 const double allowed = drum ? 18.0 : 12.0;
                 CHECK (worst < allowed, "%s: within %.1f dB of Jensen legacy from 300 Hz to 6 kHz (%s)", d->name, worst, drum ? "another drum" : "same drum, other cone");
                 for (int w = 0; w < v; ++w)
@@ -2560,6 +2561,46 @@ int main (int argc, char** argv)
                     }
                 }
                 CHECK (top > 22.0 && top < 45.0 && low < -22.0 && low > -45.0, "Rotosonic: Doppler %+.0f / %+.0f cents while the slot is in sight", top, low);
+            }
+            // the foam rotors of the 10L-2S and the 17L-2S: the lows go round them, the treble hardly does, at every rate; the
+            // channel resonates near 400 Hz and passes the treble as it is
+            for (auto rotor : { leslie::FoamRotor::eight(), leslie::FoamRotor::ten() })
+            {
+                const double pi = 3.14159265358979, inches = rotor.diameter / 0.0254;
+                auto facing = [&] (double rate, double angle, double hz)
+                {
+                    leslie::Rotosonic d ({ rotor.radius(), rotor.mouth(), rotor.wall() }); d.prepare (rate, 0.75, 0.001, { { 0.0, 0.0, 1.0f, 1.0e9 } }, 0.0);
+                    double a = 0; float o[2];
+                    for (int i = 0; i < (int) (0.2 * rate); ++i)
+                    {
+                        d.push ((float) std::sin (2.0 * pi * hz * i / rate)); d.process (angle, 0.0, o);
+                        if (i >= (int) (0.1 * rate)) a += (double) o[0] * o[0];
+                    }
+                    return 10 * std::log10 (a / (0.1 * rate) * 2.0);
+                };
+                const double low = facing (SR, 0.0, 250.0) - facing (SR, pi, 250.0), high = facing (SR, 0.0, 3000.0) - facing (SR, pi, 3000.0);
+                CHECK (low > 4.0 && low < 13.0 && high > 25.0, "foam rotor of %.0f\": facing away 250 Hz loses %.1f dB, 3 kHz %.1f dB", inches, low, high);
+                for (double rate : { 44100.0, 96000.0, 192000.0 })
+                    for (double at : { 0.0, 1.0 })
+                    {
+                        const double off = facing (rate, at, 1600.0) - facing (SR, at, 1600.0);
+                        CHECK (std::abs (off) < 0.3, "foam rotor of %.0f\" at %.0f Hz, mouth at %.1f rad: %+.2f dB against 48 kHz", inches, rate, at, off);
+                    }
+                double top = -99, where = 0;
+                for (double hz = 100; hz < 900; hz += 5) { const double db = 20 * std::log10 (std::abs (rotor.channel (hz))); if (db > top) { top = db; where = hz; } }
+                const double treble = 20 * std::log10 (std::abs (rotor.channel (6000.0)));
+                CHECK (where > 320 && where < 520 && top > 4.0 && top < 11.0 && std::abs (treble) < 1.0, "foam rotor of %.0f\": the channel resonates at %.0f Hz (%+.1f dB), 6 kHz %+.1f dB", inches, where, top, treble);
+                // folded into an impulse: the same response
+                const float click = 1.0f;
+                const auto pipe = rotor.inChannel (&click, 1, SR);
+                double worst = 0;
+                for (double hz : { 150.0, 400.0, 1000.0, 3000.0, 8000.0 })
+                {
+                    std::complex<double> s;
+                    for (size_t i = 0; i < pipe.size(); ++i) s += (double) pipe[i] * std::polar (1.0, -2.0 * pi * hz * (double) i / SR);
+                    worst = std::max (worst, std::abs (20 * std::log10 (std::abs (s) / std::abs (rotor.channel (hz)))));
+                }
+                CHECK (worst < 0.5, "foam rotor of %.0f\": the channel as an impulse response, within %.2f dB", inches, worst);
             }
             // the three Leslies by their labels (owner, 2026-12-28): how long each takes to reach within 5 % of the other speed
             {

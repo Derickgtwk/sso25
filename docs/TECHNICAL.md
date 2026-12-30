@@ -398,11 +398,20 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   - 17L-2S, the Lincolnwood SSO-25's: the same rotor. Its label (owner's photo) speaks of a rotor held at the front and the back and
     of the belt bringing it "up to full speed in about 5 seconds": time constant 5/3 s. Slowing down is not on the label: the
     10L-2S's. The 10" speaker is what the owner found in it; its maker is unknown. The cone is the
-    owner's own impulse response, made for this unit ("10j.wav", 2026-12-30; `Lincolnwood10IR.h`), in the 10L-2S's drum. Against
-    the Jensen ideal, rotor stopped: +3.1 dB at 60 Hz and -7.4 dB at 4 kHz. The stationary speaker is a 12", as the
+    owner's own impulse response, made for this unit ("10j.wav", 2026-12-30; `Lincolnwood10IR.h`), in its own drum. Against
+    the Jensen ideal, rotor stopped: +2.8 dB at 60 Hz and -8.1 dB at 4 kHz. The stationary speaker is a 12", as the
     Festival's manuals pair with a 10" Leslie (Jensen P12Q: 90 Hz, Q 1.5, estimated in an open back). Crossover as the 10L-2S's.
   - 14L-2S, the Lincolnwood Deluxe TSO-25's: `Rotosonic.h`. Its label gives about 7 s from fast to slow or slow to fast: time
     constant 7/3 s both ways (it was an estimate, 1.3 and 3.5 s).
+  - The foam rotor of the 10L-2S (with its own speaker, Jensen ideal) and of the 17L-2S is computed from its shape since
+    2026-12-30 (`FoamRotor.h`). Sources: the Leslie 16, same kind and 10" speaker, has a 15" drum; US patent 3,315,760 (1967) shows
+    such a drum "in true scale" and gives the material, moulded polystyrene. From them: a mouth 0.466 of the diameter wide,
+    0.4 tall, 0.65 of it from speaker to mouth; the 8" unit's drum is taken as 12". The turn is the sum of `Rotosonic.h` (a strip in a
+    rigid cylinder) with these sizes, plus the little that goes through the foam (mass law, 22 kg/m3). The channel is a pipe
+    that loads the cone (moving masses estimated, 10 and 17 g) and resonates at about 425 Hz (12") and 345 Hz (15"), +9 dB; it is folded into the
+    impulse responses. Facing away the drum alone loses 7 to 9 dB at 250 Hz and over 30 dB at 3 kHz; the console's walls fill in
+    part of it. No measurement of such a drum was found to check against. The 10L-2S's other cones keep the drum drawn by ear described
+    below, bit for bit, because their curves were matched to it.
 - The speakers of the 10L-2S (Internal only). Rotor: Jensen C8R 8" (published on-axis
   data, IEC baffle: fs 125 Hz, Qts 1.86, range 80 Hz to 8 kHz). The cone fires into the rotating
   drum (as in a Leslie 16) and the slanted deflector turns the beam from the axis to the window; so

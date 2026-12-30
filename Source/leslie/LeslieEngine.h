@@ -14,7 +14,9 @@
 //    behaves like a Leslie 16.
 //    Since 2026-12-28 this one is called by its own name, 10L-2S, and the owner's photos of the labels add the two
 //    Lincolnwoods' units: the SSO-25's 17L-2S, the same kind of rotor with a 10" speaker and a 12" that stays still, and the
-//    TSO-25's 14L-2S, whose speaker turns inside its drum (Rotosonic.h).
+//    TSO-25's 14L-2S, whose speaker turns inside its drum (Rotosonic.h). Since 2026-12-30 the 17L-2S and the 10L-2S with its
+//    own speaker (Jensen ideal) play in a drum computed from its shape (FoamRotor.h); the drum "chosen by ear" below is what
+//    the 10L-2S's other cones keep.
 //  - two AC motors: the slow one (chorus) and the fast one (tremolo). LESLIE TREM picks the fast.
 //    The plugin's LESLIE TREM rocker has a third position in the middle, STOP (owner, 2026-12-11):
 //    both motors off. The drum coasts down as it does from fast to slow and comes to rest with its
@@ -95,13 +97,13 @@ public:
     static constexpr double kStatAlign[Speakers::kNumVoicings] = {
         0.0009510,   // Festival ("Jensen legacy")
         0.0009042,   // Lucy
-        0.0010417,   // Jensen ideal
+        0.0010257,   // Jensen ideal
         0.0009646,   // Celestion Eight 15
         0.0009906,   // Radio/PA 50s
         0.0009188,   // JBL LE8T
         0.0009354,   // Altec 403A
         0.0008937,   // 14L-2S
-        0.0010680,   // 17L-2S
+        0.0010540,   // 17L-2S
     };
 
     enum Speed { Slow = 0, Fast = 1, Stop = 2 };   // the LESLIE TREM parameter's values
@@ -147,7 +149,7 @@ public:
                 pathSin[m][k] = std::sin (mic - kPaths[k].dir);
             }
         }
-        rotosonic.prepare (sr, kMicDist, kBaseDelay, ways, kMicAngle);
+        for (auto& d : drums) d.prepare (sr, kMicDist, kBaseDelay, ways, kMicAngle);
         cUp    = tauCoef (kRunUpTau, sr);
         cUp17  = tauCoef (kRunUpTau17, sr);
         cUpHeavy   = tauCoef (Rotosonic::kRunUpTau, sr);
@@ -166,8 +168,8 @@ public:
         std::fill (statLine.begin(), statLine.end(), 0.0f);
         statDelay = statAlignSamples();
         speakers.reset();
-        rotosonic.reset();
-        drumMix = turning() ? 1.0f : 0.0f;
+        for (auto& d : drums) d.reset();
+        drumNow = drumBefore = drumWanted(); drumMix = 1.0f;
         stationary.reset();
         for (int c = 0; c < 2; ++c) { std::fill (chorusLine[c].begin(), chorusLine[c].end(), 0.0f); chorus[c].reset(); }
         for (auto& m : dir) for (auto& z : m) z = 0.0f;
@@ -214,7 +216,6 @@ public:
         const double speedTarget = speed == Fast ? kFastHz : (stop ? 0.0 : kSlowHz);
         const bool heavy = turning();   // the speaker turns with the drum (Rotosonic)
         const double c = speedTarget > speedHz ? (heavy ? cUpHeavy : speakers.getVoicing() == Speakers::Unit17L ? cUp17 : cUp) : (heavy ? cDownHeavy : cDown);
-        const float drumTarget = heavy ? 1.0f : 0.0f;
         if (! stop) parking = false;   // a motor is on again: it takes the drum from where it is
 
         for (int i = 0; i < n; ++i)
@@ -261,14 +262,15 @@ public:
             speakers.process (x, rot, woof);
             rotorLine[(size_t) pos] = rot;
             wooferLine[(size_t) pos] = woof;
-            rotosonic.push (rot);
+            for (auto& d : drums) d.push (rot);
 
             if (mix == 0.0f && target == 0.0f)
             {
                 // External: the rotor keeps turning and the lines stay filled, but nothing is heard of them
                 // (the stationary speakers are not played: nothing stale in them later)
                 statLine[(size_t) pos] = chorusLine[0][(size_t) pos] = chorusLine[1][(size_t) pos] = 0.0f;
-                rotosonic.rest(); drumMix = drumTarget;
+                for (auto& d : drums) d.rest();
+                drumNow = drumBefore = drumWanted(); drumMix = 1.0f;
                 stationary.rest(); chorus[0].rest(); chorus[1].rest();
                 pos = (pos + 1) & (size - 1);
                 left[i] = dryL; right[i] = dryR;
@@ -277,17 +279,23 @@ public:
 
             float out[2];
             const float lowOut = read (wooferLine, wooferDelay);
-            // the Rotosonic's drum in place of the Festival's rotor; changing from one to the other fades
-            float drum[2] {};
-            if (drumMix > 0.0f || heavy) rotosonic.process (angle, 2.0 * kPi * speedHz / sr, drum);
-            else rotosonic.rest();
-            drumMix += (drumTarget - drumMix) * cMix;
-            if (std::abs (drumTarget - drumMix) < 1.0e-4f) drumMix = drumTarget;
+            // the computed drums in place of the rotor drawn by ear; changing from one to another fades, one change at a time
+            if (drumMix == 1.0f && drumNow != drumWanted()) { drumBefore = drumNow; drumNow = drumWanted(); drumMix = 0.0f; }
+            float drum[2] {}, before[2] {};
+            for (int d = 0; d < kNumDrums; ++d)
+            {
+                if (d == drumNow) drums[d].process (angle, 2.0 * kPi * speedHz / sr, drum);
+                else if (d == drumBefore && drumMix < 1.0f) drums[d].process (angle, 2.0 * kPi * speedHz / sr, before);
+                else drums[d].rest();
+            }
+            const bool byEar = drumNow == kByEar || (drumBefore == kByEar && drumMix < 1.0f);
+            drumMix += (1.0f - drumMix) * cMix;
+            if (1.0f - drumMix < 1.0e-4f) drumMix = 1.0f;
             const double cosA = std::cos (angle), sinA = std::sin (angle);
             for (int m = 0; m < 2; ++m)
             {
                 float hi = 0.0f;
-                if (drumMix < 1.0f) for (int k = 0; k < kNumPaths; ++k)
+                if (byEar) for (int k = 0; k < kNumPaths; ++k)
                 {
                     const auto& p = kPaths[k];
                     // the cosine of the window's angle to this way out (angle + mic - p.dir), from the one
@@ -303,7 +311,9 @@ public:
                     hi += z * p.gain * (float) (D / d) * (kAmFloor + (1.0f - kAmFloor) * facing);
                 }
                 hi *= kMakeup;
-                if (drumMix > 0.0f) hi += (drum[m] - hi) * drumMix;
+                const float is = drumNow == kByEar ? hi : drum[m];
+                if (drumMix < 1.0f) { const float was = drumBefore == kByEar ? hi : before[m]; hi = was + (is - was) * drumMix; }
+                else hi = is;
                 out[m] = lowOut + hi;
             }
             // the stationary speakers, in the middle (nothing while the Main amplifier is silent), lined
@@ -334,6 +344,12 @@ public:
 
 private:
     bool turning() const noexcept { return speakers.getVoicing() == Speakers::Unit14L; }
+    int drumWanted() const noexcept
+    {
+        const int v = speakers.getVoicing();
+        return turning() ? 0 : v == Speakers::JensenIdeal ? 1 : v == Speakers::Unit17L ? 2 : kByEar;
+    }
+    static Rotosonic foam (FoamRotor r) { return Rotosonic (Rotosonic::Drum { r.radius(), r.mouth(), r.wall() }); }
 
     static constexpr double kPi = 3.14159265358979323846;
     static constexpr double kSoundSpeed = 343.0;
@@ -364,8 +380,12 @@ private:
 
     double sr = 48000.0;
     Speakers speakers;
-    Rotosonic rotosonic;
-    float drumMix = 0.0f;   // 0 the Festival's rotor, 1 the Rotosonic's drum
+    // the drums computed from their shape: the Rotosonic's, the 10L-2S's and the 17L-2S's; kByEar: the filters above, which
+    // the 10L-2S's other cones were matched to
+    static constexpr int kNumDrums = 3, kByEar = kNumDrums;
+    Rotosonic drums[kNumDrums] { Rotosonic(), foam (FoamRotor::eight()), foam (FoamRotor::ten()) };
+    int drumNow = kByEar, drumBefore = kByEar;
+    float drumMix = 1.0f;   // from the drum before to the one now
     StationarySpeakers stationary, chorus[2];   // the Main amplifier's and the chorus channels', left and right (Internal)
     std::vector<float> rotorLine, wooferLine, statLine, chorusLine[2];   // statLine, chorusLine: the stationary speakers (kStatAlign)
     double statDelay = 0.0;
