@@ -251,7 +251,7 @@ private:
     struct Section { yup::String silk; std::vector<Group> groups; yup::Rectangle<float> area; };
     // The two arrangements of the console (owner, 2026-12-26): the Lincolnwood's places, and one for playing
     enum Arrangement { kLincolnwood, kPerformer };
-    enum GroupName { gSw16, gSw8, gSw4, gSw2, gSwMut, gPerc, gSustain, gVoices, gGr8, gGr4, gPedal, gStereo, gLeslie, gChorus, gGlide,
+    enum GroupName { gSw16, gSw8, gSw4, gSw2, gSwMut, gPerc, gSustain, gVoices, gGr8, gGr4, gGr2, gPedal, gStereo, gLeslie, gChorus, gGlide,
                      gVolumes, gTone, gCoupler, gVibrato, gWow, gSpeed, gLevel, gGlideOnly, gAocVolume, gRepeat, kNumGroups };
     void setArrangement (int which);
     void showLayoutMenu();

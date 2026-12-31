@@ -114,7 +114,7 @@ struct VoiceDef
 
 // Index order = kSwellTabs (0..18), the six effect voices (19..24), kGreatTabs[1..13] (25..37), Accomp 8' (38),
 // then the voices added later, whose parameters come after every older one: Nazard 2 2/3' (39), Kinura 8' (40),
-// Tibia 1 3/5' (41), Tibia 1' (42).
+// Tibia 1 3/5' (41), Tibia 1' (42), and the Great's Tibia 2 2/3' (43) and Tibia 2' (44).
 // TabDefs.h checks these indices against the tabs when the plugin is built.
 inline constexpr int kVoiceSwellBase  = 0;
 inline constexpr int kVoiceEffectBase = 19;
@@ -124,7 +124,9 @@ inline constexpr int kVoiceNazard     = 39;
 inline constexpr int kVoiceKinura     = 40;
 inline constexpr int kVoiceTibia135   = 41;
 inline constexpr int kVoiceTibia1     = 42;
-inline constexpr int kNumVoices       = 43;
+inline constexpr int kVoiceGreatTibia223 = 43;
+inline constexpr int kVoiceGreatTibia2 = 44;
+inline constexpr int kNumVoices       = 45;
 inline constexpr int kNumEffectVoices = kVoiceGreatBase - kVoiceEffectBase;
 inline constexpr int kVoiceChimes     = kVoiceEffectBase + 5;
 inline constexpr int kVoiceQuint      = 17;
@@ -158,7 +160,8 @@ inline constexpr Family kVoiceFamily[kNumVoices] = {
     NoFamily,                                                              // Accomp 8'
     FamSwMut,                                                              // Nazard 2 2/3' (a mutation: Solo 5 1/3'-2 2/3' raises it)
     FamSw8,                                                                // Kinura 8' (a Swell 8' voice: Solo 8' raises it)
-    FamSwMut, FamSw2                                                       // Tibia 1 3/5' (a mutation), Tibia 1' (with the 2')
+    FamSwMut, FamSw2,                                                      // Tibia 1 3/5' (a mutation), Tibia 1' (with the 2')
+    NoFamily, NoFamily                                                     // the Great's Tibia 2 2/3' and 2': no Solo of their pitch there
 };
 
 // Keying that each special effect tab switches on while it is down, as printed on the tab
@@ -229,5 +232,9 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     // and through 120K on the 1': the first as loud as the Nazard, the second 82/120 of it.
     /* Tibia 1 3/5'  */ { Upper, 1, { { F135, Flute, .09f } } },
     /* Tibia 1'      */ { Upper, 1, { { F1, Flute, .0615f } } },
+    // The H25R's two high Tibias of the Great (Dwg. 4): every group feeds its filter through 120K, as the Tibia 8' does
+    // there (the 4' through 180K), so they come in as loud as Melodia 8'. The groups' own gains differ: .16 x .54 / .81.
+    /* Tibia 2 2/3'  */ { Lower, 1, { { FNazard, Flute, .107f } } },
+    /* Tibia 2'      */ { Lower, 1, { { F2, Flute, .16f } } },
 };
 } // namespace lowrey

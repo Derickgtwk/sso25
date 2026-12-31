@@ -295,6 +295,9 @@ void LowreyAudioProcessor::addParameters()
     // and the Wow Wow it plays with the foot
     add (choice (kParamPedalWow, "Pedal Wow Wow", { "Off", "On" }, 0), "Special Effects");
     add (plain (kParamPedalWowFoot, "Pedal Wow Wow Position", 0.0f, 1.0f, 0.0f), "Special Effects");
+    // the H25R's two high Tibias of the Great (owner, 2026-12-31), after every other parameter
+    add (tab (kGreatTibia223Tab, "Great "), "Great");
+    add (tab (kGreatTibia2Tab, "Great "), "Great");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const

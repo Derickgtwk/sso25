@@ -109,7 +109,8 @@ inline constexpr FluteGroupSet kFluteGroups[kNumGenerators][kNumFootages] = {
   },
   { // ---- H25R (Dwg. 5 and 6 of the R-1's half of the manual, checked against the R-2's): the groups and figures printed
     // there, the gains by the rule above. Its ladder starts at 150 and its breaks lie about two notes higher.
-    // The Great's 8' (Dwg. 4) goes over to its second group two notes later: kH25RGreat8Group2. The 5 1/3' and Tone
+    // The Great (Dwg. 4) has the same, but for its 8', which goes over to its second group two notes later (kH25RGreat8Group2),
+    // and its 2 2/3', whose lowest group is on 425 (kH25RGreat223Low). The 5 1/3' and Tone
     // Color are not on the H25R and keep the Lincolnwood's groups.
     /* 16'    */ { 6, { { 36, 66,  150, 0.83f }, { 67, 72,  212, 0.54f }, { 73, 78,  300, 0.54f },
                         { 79, 84,  425, 0.54f }, { 85, 90,  600, 0.54f }, { 91, 96,  850, 0.54f } } },
@@ -157,6 +158,7 @@ static_assert (fluteGroupsOnLadder(), "a flute group has a cut-off that is not i
 
 // Group of a key (0-based key index, key 0 = MIDI 36) for a footage; -1 if not covered.
 inline constexpr int kH25RGreat8Group2 = 19;   // G2 (Lowrey's name), key 0 = C1
+inline constexpr FluteGroup kH25RGreat223Low { 36, 53, 425, 0.88f };
 inline int fluteGroupOfKey (Footage f, int key, int generator = GenLincolnwood) noexcept
 {
     const int midi = 36 + key;

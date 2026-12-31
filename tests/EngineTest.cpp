@@ -286,23 +286,27 @@ int main (int argc, char** argv)
             return std::sqrt (std::max (0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) / x.size();
         };
         for (int g = 0; g < kNumGenerators; ++g)
-            for (int v : { kVoiceTibia135, kVoiceTibia1 })
+            for (int v : { kVoiceTibia135, kVoiceTibia1, kVoiceGreatTibia223, kVoiceGreatTibia2 })
             {
-                const Footage f = v == kVoiceTibia1 ? F1 : F135;
+                const Footage f = kVoices[v].comps[0].foot;
+                const bool great = kVoices[v].manual == Lower;
+                const char* name = v == kVoiceTibia1 ? "Tibia 1'" : v == kVoiceTibia135 ? "Tibia 1 3/5'" : v == kVoiceGreatTibia2 ? "Great Tibia 2'" : "Great Tibia 2 2/3'";
                 double lo = 1e9, hi = 0; bool pitch = true;
                 for (int k = 0; k < kNumKeys; k += 3)
                 {
-                    auto e = std::make_unique<Engine>(); Settings s; s.generator = g; s.voice[v] = 1.0f; s.swellVolFull = true; s.brillianceFull = true;
-                    e->setSettings (s); e->prepare (SR); e->noteOn (Engine::kUpper, k);
+                    auto e = std::make_unique<Engine>(); Settings s; s.generator = g; s.voice[v] = 1.0f; s.swellVolFull = s.greatVolFull = true; s.brillianceFull = true;
+                    e->setSettings (s); e->prepare (SR); e->noteOn (great ? Engine::kLower : Engine::kUpper, k);
                     std::vector<float> x ((size_t) (SR * 0.25)); e->render (x.data(), (int) x.size());
                     x.erase (x.begin(), x.begin() + 4800);
                     if (mapFootage (k, f, g).tone == kSilentTone) { for (float y : x) if (std::fabs (y) > 1.0e-5f) pitch = false; continue; }
                     const double hz = 65.4064 * std::pow (2.0, sounds (g, k, f) / 12.0), a = goertzel (x, hz);
                     lo = std::min (lo, a); hi = std::max (hi, a);
+                    // the 2 2/3' has only the 4800 coil there (Dwg. 4): the top keys' second harmonic lies past it, and the fundamental comes through
+                    if (g == GenH25R && f == FNazard && k > 57) continue;
                     if (a < goertzel (x, hz * 0.5) || a < goertzel (x, hz * 2.0)) pitch = false;
                 }
-                std::printf ("info: %s on generator %d: levels %.1f dB apart over the keys\n", v == kVoiceTibia1 ? "Tibia 1'" : "Tibia 1 3/5'", g, 20 * std::log10 (hi / lo));
-                CHECK (pitch && lo > 1.0e-4, "%s sounds at its written pitch on generator %d", v == kVoiceTibia1 ? "Tibia 1'" : "Tibia 1 3/5'", g);
+                std::printf ("info: %s on generator %d: levels %.1f dB apart over the keys\n", name, g, 20 * std::log10 (hi / lo));
+                CHECK (pitch && lo > 1.0e-4, "%s sounds at its written pitch on generator %d", name, g);
             }
 
         // changed under a held chord: no click, and afterwards the same as an engine that had it from the start

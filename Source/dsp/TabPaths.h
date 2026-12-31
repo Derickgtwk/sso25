@@ -60,7 +60,8 @@ template <typename F> constexpr void forEachLink (int generator, F&& link)
             for (int g = 0; g < groups.numGroups; ++g)
             {
                 if (((chosen >> g) & 1u) == 0) continue;
-                const FluteGroup& fg = groups.g[into > 0 ? into - 1 : g];
+                const bool great223Low = generator == GenH25R && m == Lower && cp.foot == FNazard && g == 0;
+                const FluteGroup& fg = great223Low ? kH25RGreat223Low : groups.g[into > 0 ? into - 1 : g];
                 if (cp.dest == Flute) link (v, (int) m, collectorOf (k, cp.foot, 1 + g), (int) FluteIn + fg.filter, cp.gain * fg.gain);
                 else                  link (v, (int) m, collectorOf (k, cp.foot, 1 + g), chassisInputOf (cp.dest), cp.gain);
             }

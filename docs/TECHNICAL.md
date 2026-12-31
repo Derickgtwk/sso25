@@ -69,6 +69,10 @@ open with the new one.
     1200, 1700, 2400, then the coils).
   - Levels from the feed resistors: 82K for the 1 3/5' (as for the 2 2/3'), 120K for the 1'. Not printed: the coils' Q
     and exact tuning, which are the ones used for the others.
+- **The Great's Tibia 2 2/3' and Tibia 2'** (`gr_tibia223`, `gr_tibia2`), the H25R's (Dwg. 4). They use the Nazard's and the
+  Piccolo's footages, so their foldback and groups follow the generator chosen; on the H25R's, the lowest group of the 2 2/3' is on
+  425 Hz here, not 300, and on its top keys, past the one coil it has, the lower octave shows. Every group feeds its filter through 120K, as the Tibia 8' there: they come in as loud as Melodia 8'.
+  No Solo tab raises them.
 - **Two keying systems**, as in the organ:
   - direct contacts: Swell 16', 5 1/3', 2 2/3' and Great 8', 4';
   - neon and capacitor "firing": Swell 8'-4'-2'. This is what gives Sustain (Med./Long), slow
