@@ -37,6 +37,7 @@
 #include "TabPaths.h"
 #include "Symphonizers.h"
 #include "MultiChannelChorus.h"
+#include "PedalH25R.h"
 #include "PedalWow.h"
 #include "Percussion.h"
 #include "Piano.h"
@@ -155,6 +156,7 @@ struct Settings
     bool s2gOn = false, s2gFull = false;
     bool swellTrem = false, swellCancel = false;
     bool swellVolFull = true, greatVolFull = true, organVolSolo = true, brillianceFull = false;
+    bool pedTrombone = false, pedBassGuitar = false;   // the H25R's (dsp/PedalH25R.h)
     bool pedBourdon = false, pedStringBass = false, pedSustOn = false, pedSustLong = false;
     int pedLevel = 1; // 0 soft, 1 med, 2 full
     bool repeatOn = false;              // Repeat (not on the Festival: see tickRepeat)
@@ -256,6 +258,7 @@ public:
         pedBourdonLP1.set (150.0, 0.7, sr); pedBourdonLP2.set (150.0, 0.6, sr);
         pedStringLP.set (700.0, 0.9, sr);
         pedHP.setLP (25.0, sr);
+        pedH25R.prepare (sr);
         for (auto& o : outputs) o.prepare (sr);
         brillianceA = outputs[OutMain].brilliance.a;
 
@@ -333,7 +336,7 @@ public:
         if (gen.model() != settings.generator) { gen.setModel (settings.generator); tuneCoils(); chiff.setModel (settings.generator); }
         genFade = 1.0f;
         resetCoils();
-        pedEnv = 0.0f; pedTone = -1; pedLit = false;
+        pedEnv = 0.0f; pedTone = -1; pedLit = false; pedStruck = false;
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
@@ -341,7 +344,7 @@ public:
         width = 0.0f; stereoTail = 0; ensPanTail = 0;
         mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f; mirrorMix = mirrorTarget = 1.0f;
         for (int i = 0; i < 4; ++i) { gainL[i] = targetL[i] = 1.0f; gainM[i] = targetM[i] = 0.0f; }
-        pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
+        pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset(); pedH25R.reset();
         for (auto& o : outputs) o.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
         ownTube.setDriveDb (settings.driveDb);
@@ -1924,6 +1927,7 @@ private:
         for (int p = 0; p < kNumPedals; ++p) if (pedalHeld[p]) { lowest = p; break; }
         if (lowest >= 0)
         {
+            if (! pedLit || lowest != pedTone) pedStruck = true;
             pedTone = lowest;
             pedEnv += (1.0f - pedEnv) * cPedAtk;
             pedLit = true;
@@ -1937,6 +1941,7 @@ private:
             // keep the filters ticking towards silence
             pedBourdonLP2.lp (pedBourdonLP1.lp (0.0f));
             pedStringLP.lp (0.0f);
+            if (! pedH25R.silent()) pedH25R.process (false, false, 0.0f, 0.0f, 0.0f, 0.0f);
             return 0.0f;
         }
 
@@ -1954,6 +1959,11 @@ private:
         // which the drawing does not have.
         const float sIn = settings.pedStringBass ? s8 * pedEnv : 0.0f;
         y += pedStringLP.lp (sIn) * 0.55f;
+        const bool more = settings.pedTrombone || settings.pedBassGuitar;
+        if (more && pedStruck) pedH25R.strike();
+        pedStruck = false;
+        if (more || ! pedH25R.silent())
+            y += pedH25R.process (settings.pedTrombone, settings.pedBassGuitar, s16, s8, gen.squareForMidi (midi16 + 24) * genFade, pedEnv);
 
         pedLevelGain += (kPedLevels[std::clamp (settings.pedLevel, 0, 2)] - pedLevelGain) * cSmooth;
         return pedHP.hp (y) * 0.5f * pedLevelGain;
@@ -2056,6 +2066,8 @@ private:
     unsigned harpMask = 0;       // harp groups pulsing now (bit g: group g, F2 + 3g)
 
     int pedTone = -1;
+    bool pedStruck = false;
+    PedalH25R pedH25R;
     float pedEnv = 0.0f;
     bool pedLit = false;
     SVF pedBourdonLP1, pedBourdonLP2, pedStringLP;

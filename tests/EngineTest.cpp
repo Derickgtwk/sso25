@@ -3120,6 +3120,45 @@ int main (int argc, char** argv)
         CHECK (std::isfinite (swept) && swept < 2.5f * still, "nor while the foot sweeps (%.4f)", swept);
     }
 
+    // ---- the H25R's Trombone 16' and Bass Guitar 8' of the pedals (see dsp/PedalH25R.h; 2026-12-31)
+    {
+        std::printf ("\nPedal Trombone 16' and Bass Guitar 8' (H25R)\n");
+        enum { Bourdon, Trombone, Guitar };
+        auto play = [] (int voice, double sr, int pedal, int block)   // held .6 s, again after .1 s of rest
+        {
+            Engine e; Settings s; s.pedLevel = 2;
+            (voice == Bourdon ? s.pedBourdon : voice == Trombone ? s.pedTrombone : s.pedBassGuitar) = true;
+            e.setSettings (s); e.prepare (sr);
+            const int n1 = (int) (sr / 100.0) * 10;   // .1 s
+            std::vector<float> x ((size_t) n1 * 13);
+            for (int n = 0; n < (int) x.size(); )
+            {
+                if (n == 0 || n == 7 * n1) e.noteOn (Engine::kPedal, pedal);
+                if (n == 6 * n1) e.noteOff (Engine::kPedal, pedal);
+                const int len = std::min ({ block, (int) x.size() - n, n1 - n % n1 });
+                e.render (x.data() + n, len);
+                n += len;
+            }
+            return x;
+        };
+        auto level = [] (const std::vector<float>& x, int tenth) { const size_t n = x.size() / 13; double e = 0.0; for (size_t i = n * (size_t) tenth; i < n * (size_t) (tenth + 1); ++i) e += (double) x[i] * x[i]; return 10.0 * std::log10 (e / (double) n + 1.0e-20); };
+        for (int pedal : { 0, 12, 24 })
+        {
+            const auto b = play (Bourdon, 48000.0, pedal, 64), t = play (Trombone, 48000.0, pedal, 64), g = play (Guitar, 48000.0, pedal, 64);
+            CHECK (std::fabs (level (t, 4) - level (b, 4)) < 8.0, "pedal %d: the Trombone is as loud as the Bourdon (%+.1f dB)", pedal, level (t, 4) - level (b, 4));
+            CHECK (std::fabs (level (t, 5) - level (t, 2)) < 1.5, "and holds (%+.1f dB)", level (t, 5) - level (t, 2));
+            CHECK (level (g, 0) - level (g, 2) > 15.0, "the Bass Guitar dies away under a held pedal (%.1f, then %.1f dB)", level (g, 0), level (g, 2));
+            CHECK (std::fabs (level (g, 7) - level (g, 0)) < 2.5, "and is struck again by the next one (%.1f dB)", level (g, 7));
+            for (int voice : { Trombone, Guitar })
+            {
+                const auto& ref = voice == Trombone ? t : g;
+                const auto one = play (voice, 48000.0, pedal, 1), fast = play (voice, 192000.0, pedal, 64);
+                float d = 0.0f; for (size_t i = 0; i < one.size(); ++i) d = std::max (d, std::fabs (one[i] - ref[i]));
+                CHECK (d < 1.0e-6f && std::fabs (level (fast, 0) - level (ref, 0)) < 1.0, "the same whatever the block (%.1e) and the sample rate (%+.2f dB at 192 kHz)", (double) d, level (fast, 0) - level (ref, 0));
+            }
+        }
+    }
+
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;
 }

@@ -3189,21 +3189,25 @@ void LowreyAudioProcessorEditor::buildTabs()
     // rockers since 12-30)
     auto* percussion = addCombo (kComboPercussion);
     auto* repeat = addCombo (kComboRepeat);
-    // one repeat at a time: Off at the top, Marimba in the middle, Repeat at the bottom (which plays if both are on)
-    repeat->getState = [this] { return proc.getPlain (kParamPlainRepeat) > 0.5f ? 2 : (proc.getPlain (kParamMarimbaRepeat) > 0.5f ? 1 : 0); };
-    repeat->onPress = [this, repeat]
+    // two parameters on one rocker, one at a time: Off at the top, the first in the middle, the second at the bottom (which
+    // shows if both are on). Two menus: MIDI Learn is for the one printed where it is clicked (the first also at Off)
+    auto oneOfTwo = [this] (TabButton* t, const char* first, const char* second)
     {
-        const float y = repeat->pressY();
-        const bool plain = y >= 2.0f / 3.0f, marimba = ! plain && y >= 1.0f / 3.0f;
-        auto set = [this] (const char* id, bool on) { if ((proc.getPlain (id) > 0.5f) != on) proc.setPlain (id, on ? 1.0f : 0.0f); };
-        if (! marimba) set (kParamMarimbaRepeat, false);
-        if (! plain) set (kParamPlainRepeat, false);
-        if (marimba) set (kParamMarimbaRepeat, true);
-        if (plain) set (kParamPlainRepeat, true);
-        sweep = -1;
+        t->getState = [this, first, second] { return proc.getPlain (second) > 0.5f ? 2 : (proc.getPlain (first) > 0.5f ? 1 : 0); };
+        t->onPress = [this, t, first, second]
+        {
+            const float y = t->pressY();
+            const bool two = y >= 2.0f / 3.0f, one = ! two && y >= 1.0f / 3.0f;
+            auto set = [this] (const char* id, bool on) { if ((proc.getPlain (id) > 0.5f) != on) proc.setPlain (id, on ? 1.0f : 0.0f); };
+            if (! one) set (first, false);
+            if (! two) set (second, false);
+            if (one) set (first, true);
+            if (two) set (second, true);
+            sweep = -1;
+        };
+        t->onMenu = [this, t, first, second] { showParamMenu (t->pressY() < 2.0f / 3.0f ? first : second, *t); };
     };
-    // two menus, as it is two parameters: MIDI Learn is for the repeat printed where it is clicked (Marimba also at Off)
-    repeat->onMenu = [this, repeat] { showParamMenu (repeat->pressY() < 2.0f / 3.0f ? kParamMarimbaRepeat : kParamPlainRepeat, *repeat); };
+    oneOfTwo (repeat, kParamMarimbaRepeat, kParamPlainRepeat);   // the plain Repeat plays if both are on
     stock[gPerc] = comboGroup ("PERCUSSION - REPEAT", { percussion, repeat, add (kChiffTab, true, false, false) });
     // rockers among the others (2026-12-31): their room went to the Great's two Tibias. Clicked with the right button on Long,
     // MIDI Learn is for Med. / Long, elsewhere for Off / On
@@ -3259,7 +3263,10 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gLevel].faderW = 47.0f;
     stock[gCoupler] = comboGroup ("SWELL - TONE", { toGreat, swellTrem, swellCancel, brilliance });
     stock[gTone]    = comboGroup ("TONE - SWELL", { brilliance, toGreat, swellTrem, swellCancel });
-    stock[gPedal]   = comboGroup ("PEDAL", { rocker (kFirstPedalRocker), rocker (kFirstPedalRocker + 1), addCombo (kComboPedSust), addCombo (kComboPedLevel) });
+    auto* pedBourdon = rocker (kFirstPedalRocker);
+    auto* pedBass = addCombo (kComboPedBass);
+    oneOfTwo (pedBass, "ped_stringbass8", kParamPedGuitar);
+    stock[gPedal]   = comboGroup ("PEDAL", { pedBourdon, add (kPedTromboneTab, true, false, false), pedBass, addCombo (kComboPedSust), addCombo (kComboPedLevel) });
     // the two amplifiers (stereo, 2026-12-20): Lincolnwood Main/Leslie Swell and Great, GAK Tibia and Reed/String
     stock[gStereo]  = comboGroup ("STEREO", { addCombo (kComboStereoSwell), addCombo (kComboStereoGreat), addCombo (kComboStereoTibia), addCombo (kComboStereoReed) });
     stock[gLeslie]  = comboGroup ("LESLIE", { leslieTrem });

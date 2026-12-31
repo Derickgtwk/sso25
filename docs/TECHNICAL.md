@@ -180,6 +180,14 @@ open with the new one.
   same routing as String 8' (8' and 4' collectors into the string amp); what changes is that keying.
 - **Pedal**: 25 pedals, monophonic with lowest-note priority, its own dividers (V81..V83) from the
   generator, 150 Hz filter, Bourdon 16' and String Bass 8'.
+- **Pedal Trombone 16' and Bass Guitar 8'** (`ped_trombone16`, `ped_bassguitar8`, `Source/dsp/PedalH25R.h`), from the H25R
+  (service manual Dwg. 7, the R-2's sheet). They work with either Organ, off the plugin's pedal dividers and keying.
+  - Trombone: 16', 8' and 4' at 1 : .53 : .30, a 1.4 kHz low-pass, then the 150 and 850 filters. Its level is set by the network's,
+    about 1 dB under the Bourdon.
+  - Bass Guitar: a charge given by the pedal's switch, chopped into a ramp by the 8' tone, through the 850 filter. It falls 20 dB
+    in about .15 s, held or not. The rocker plays it or the String Bass; a host can have both.
+  - The filters are the nodal solution of the twin-T network, as poles and zeros. Not printed: the resistor that tunes each one, the
+    transistors' gain, the length of the switch's pulse (12 ms assumed).
 - **Vibrato and Glide** modulate only the master oscillators; everything derived from them follows.
 - Glide follows drawing 6: the switch pulls the vibrato line. In CONT mode the pitch returns with a
   0.25 s time constant if vibrato is on (the vibrato's 10 µF capacitor stays on the line) and almost

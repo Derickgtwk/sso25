@@ -299,7 +299,7 @@ private:
         yup::AudioParameter *sustOn {}, *sustLong {}, *attackSlow {}, *vibOn {}, *vibHeavy {}, *vibFast {},
                             *glideVibrato {}, *glideAuto {}, *aocOn {}, *aocFull {}, *s2gOn {}, *s2gFull {},
                             *swellTrem {}, *swellCancel {}, *swellVolFull {}, *greatVolFull {}, *organVolSolo {},
-                            *brillianceFull {}, *pedBourdon {}, *pedStringBass {}, *pedSustOn {}, *pedSustLong {},
+                            *brillianceFull {}, *pedBourdon {}, *pedStringBass {}, *pedTrombone {}, *pedBassGuitar {}, *pedSustOn {}, *pedSustLong {},
                             *pedLevel {}, *glide {}, *expression {}, *master {}, *tune {}, *midiLayout {},
                             *leslieTrem {}, *leslieExt {}, *drive {}, *marimbaRepeat {}, *stereo[4] {}, *pan[4] {},
                             *repeatSpeed {}, *repeatSync {}, *repeatNote {}, *harp {}, *harpSpeed {}, *glideWhole {}, *chiff {}, *pedalWow {}, *pedalWowFoot {},

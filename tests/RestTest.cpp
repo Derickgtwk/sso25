@@ -85,7 +85,7 @@ int main()
     auto check = [&failures] (bool ok) { if (! ok) ++failures; };
     auto with = [] (const std::function<void (Settings&)>& f) { Settings s; f (s); return s; };
 
-    const auto allTabs = with ([] (Settings& s) { for (int v = 0; v < kNumVoices; ++v) s.voice[v] = 0.5f; s.pedBourdon = s.pedStringBass = true; });
+    const auto allTabs = with ([] (Settings& s) { for (int v = 0; v < kNumVoices; ++v) s.voice[v] = 0.5f; s.pedBourdon = s.pedStringBass = s.pedTrombone = s.pedBassGuitar = true; });
     check (rests ("every tab", allTabs));
     check (rests ("every tab, Rotosonic, fast", allTabs, leslie::Speakers::Unit14L, leslie::LeslieEngine::Fast));
     check (rests ("every tab, 17L-2S, fast", allTabs, leslie::Speakers::Unit17L, leslie::LeslieEngine::Fast));

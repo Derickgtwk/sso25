@@ -192,6 +192,8 @@ inline constexpr HelpText kHelpTexts[] = {
     { "brilliance_full", "Brilliance: Normal / Full",   "Full lets all the treble through. Normal rounds it off." },
     { "ped_bourdon16",   "Pedal Bourdon 16'",           "Deep, round bass. The pedal plays one note at a time, the lowest." },
     { "ped_stringbass8", "Pedal String Bass 8'",        "Brighter bass, an octave above the Bourdon." },
+    { kParamPedTrombone, "Pedal Trombone 16'",         "A reed for the bass, the pitch of the Bourdon with its 8' and 4' on top. From the Lowrey H25R." },
+    { kParamPedGuitar,   "Pedal Bass Guitar 8'",       "A plucked bass: each pedal strikes it and it dies away at once, held or not. One at a time with the String Bass. From the Lowrey H25R." },
     { "ped_sust_on",     "Pedal Sustain: Off / Med. / Long", "The bass note rings on after you let go of the pedal." },
     { kParamPedLevel,    "Pedal Volume: Soft / Med. / Full", "How loud the pedal is." },
 
@@ -362,11 +364,11 @@ static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
 static_assert (allHaveHelp (kDrawbars), "every drawbar needs a help text");
-static_assert (haveHelp (kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
+static_assert (haveHelp (kPedTromboneTab, kPedGuitarTab, kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");
-static_assert (combosHaveHelp (kComboManualSust, kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedSust, kComboPedLevel, kComboStereoSwell,
+static_assert (combosHaveHelp (kComboManualSust, kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedBass, kComboPedSust, kComboPedLevel, kComboStereoSwell,
                                kComboStereoGreat, kComboStereoTibia, kComboStereoReed, kComboWow, kComboPercussion, kComboRepeat), "every three-position rocker needs a help text");
 static_assert (helpText (kParamPedalWow) != nullptr && helpText (kParamPedalWowFoot) != nullptr, "the Wow Wow pedal needs its help texts");
 } // namespace lowrey

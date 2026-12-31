@@ -159,6 +159,13 @@ inline constexpr TabDef kGreatTibia2Tab   = { kParamGreatTibia2, "Tibia", "2'", 
 inline constexpr const char* kParamPiano = "fx_piano";
 inline constexpr TabDef kPianoTab = { kParamPiano, "Piano", "", "", "", C::Ivory, "Sust. L" };
 
+// Trombone 16' and Bass Guitar 8' of the pedals (owner, 2026-12-31), the H25R's (see dsp/PedalH25R.h). The Trombone has a rocker of its
+// own, the Bass Guitar shares the String Bass's (kComboPedBass). Their parameters come after every other one.
+inline constexpr const char* kParamPedTrombone = "ped_trombone16";
+inline constexpr const char* kParamPedGuitar   = "ped_bassguitar8";
+inline constexpr TabDef kPedTromboneTab = { kParamPedTrombone, "Pedal Trombone 16'", "", "", "", C::Ivory, "" };
+inline constexpr TabDef kPedGuitarTab   = { kParamPedGuitar, "Pedal Bass Guitar 8'", "", "", "", C::Ivory, "" };
+
 // Chiff (owner, 2026-12-30), the H25R's (see dsp/Chiff.h): a puff of air at the start of the Swell's notes. An Off / On rocker with
 // the Percussion and the Repeat, which strikes it too; its parameter comes after every other one.
 inline constexpr const char* kParamChiff = "chiff";
@@ -317,6 +324,9 @@ inline constexpr ComboRocker kComboAoc = { { "aoc_on", "Auto Orch.", "", "Off", 
     { "Off", "Soft", "Full" }, "AOC" };
 inline constexpr ComboRocker kComboS2g = { { "s2g_on", "Swell to Great 8'-4'-2'", "", "Off", "On", C::Bordo, "" }, "s2g_on", "s2g_full",
     { "Off", "Soft", "Full" }, "To Great" };
+// The pedals' two 8' basses, one at a time: middle = String Bass, bottom = Bass Guitar (the editor wires this one itself)
+inline constexpr ComboRocker kComboPedBass = { { "ped_stringbass8", "Pedal Bass 8'", "", "Off", "On", C::Ivory, "" }, "ped_stringbass8", kParamPedGuitar,
+    { "Off", "String", "Guitar" }, "Bass 8'" };
 inline constexpr ComboRocker kComboPedSust = { { "ped_sust_on", "Pedal Sust.", "", "Off", "On", C::Black, "" }, "ped_sust_on", "ped_sust_long",
     { "Off", "Med.", "Long" }, "Sustain" };
 // The Manual Sustain, two stop tabs until the Great's two Tibias needed their room (2026-12-31)

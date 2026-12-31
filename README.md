@@ -26,7 +26,7 @@ are all its own. The others make it stronger:
 |---|---|
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
 | **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, and flutes and reeds placed apart in stereo |
-| **H25R Theater Console** (transistors) | Its high Tibias, 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, its Piano, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, hands it the pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
+| **H25R Theater Console** (transistors) | Its high Tibias, 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, its Piano, the Trombone 16' and Bass Guitar 8' of its pedals, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, hands it the pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
 | **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
 | **D575 Cotillion** (integrated circuits) | A third set of Symphonic Strings, from a sawtooth, and the Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
@@ -157,8 +157,8 @@ SSO-25 has three divisions, each answering its own MIDI channel:
 | 2 | Lower keyboard (**Great**) | C2 to C7 (notes 36–96) |
 | 3 | **Pedals** | from C2 (note 36) up |
 
-The organ opens with flutes on both keyboards and nothing on the pedals: they are silent until you press one of their two
-tabs, **PEDAL BOURDON 16'** or **PEDAL STRING BASS 8'**.
+The organ opens with flutes on both keyboards and nothing on the pedals: they are silent until you press one of their
+rockers: **PEDAL BOURDON 16'**, **PEDAL TROMBONE 16'** or **BASS 8'** (String or Guitar).
 
 Notes on other channels are ignored. If your organ or keyboard sends other channels, choose the one that plays
 each division in the **SPLIT** menu > **MIDI channels** (or in the right-click menu > **Keyboard layout**). Divisions given the same
@@ -222,7 +222,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **Rockers** have two or three positions: click the top, middle or bottom. The three-position
   ones are Vibrato (Off / Light / Heavy), AOC (Off / Soft / Full), Swell to Great (Off / Soft /
   Full), Pedal Sustain (Off / Medium / Long), Pedal volume (Soft / Medium / Full), LESLIE TREM,
-  Percussion (Off / Short / Long) and Repeat (Off / Marimba / Repeat).
+  Pedal Bass 8' (Off / String / Guitar), Percussion (Off / Short / Long) and Repeat (Off / Marimba / Repeat).
 - **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
   until you close it, and a preset that uses it opens it for itself), below everything else, so nothing moves: the
   synthesizer on the left, the strings and the Choir on the right, under gold titles. Its keys light up when on, and
