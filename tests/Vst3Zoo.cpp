@@ -655,7 +655,7 @@ static bool hostEditorResize()
         }
         else if (pass == 0)
         {
-            opensAt125 = std::abs (r.getWidth() - 1554) < 10;   // the panel is 1243 wide at 100%
+            opensAt125 = std::abs (r.getWidth() - 1682) < 10;   // the panel is 1346 wide at 100%
             pumpUi (300);
             int cw = check ("opened", v, w.w, 0, false);
             for (int k = 0; k < 2; ++k)
@@ -888,7 +888,7 @@ static bool hostEditorLearn()
         else
         {
             const auto [rx, ry] = screenPos (win.w);
-            const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
+            const int x = rx + (int) std::lround (w * 0.2335), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
             auto click = [&] (int cx, int cy, int button) { mouseTo (cx, cy, false); pumpUi (150); mouseButton (cx, cy, true, button); pumpUi (80); mouseButton (cx, cy, false, button); pumpUi (400); };
             for (double down : { 0.16, 0.15, 0.17, 0.14, 0.18, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
             {

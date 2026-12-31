@@ -157,6 +157,8 @@ struct Settings
     bool swellTrem = false, swellCancel = false;
     bool swellVolFull = true, greatVolFull = true, organVolSolo = true, brillianceFull = false;
     bool pedTrombone = false, pedBassGuitar = false;   // the H25R's (dsp/PedalH25R.h)
+    bool pedFlute = false;      // the H25R's Flute 8', with the Bourdon
+    bool accompSust = false;    // the H25R's Accomp. Sustain: the Great rings on
     bool pedBourdon = false, pedStringBass = false, pedSustOn = false, pedSustLong = false;
     int pedLevel = 1; // 0 soft, 1 med, 2 full
     bool repeatOn = false;              // Repeat (not on the Festival: see tickRepeat)
@@ -257,6 +259,7 @@ public:
 
         pedBourdonLP1.set (150.0, 0.7, sr); pedBourdonLP2.set (150.0, 0.6, sr);
         pedStringLP.set (700.0, 0.9, sr);
+        pedFluteLP1.set (300.0, 0.7, sr); pedFluteLP2.set (300.0, 0.6, sr);   // the Bourdon's, an octave up with the tone
         pedHP.setLP (25.0, sr);
         pedH25R.prepare (sr);
         for (auto& o : outputs) o.prepare (sr);
@@ -344,7 +347,7 @@ public:
         width = 0.0f; stereoTail = 0; ensPanTail = 0;
         mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f; mirrorMix = mirrorTarget = 1.0f;
         for (int i = 0; i < 4; ++i) { gainL[i] = targetL[i] = 1.0f; gainM[i] = targetM[i] = 0.0f; }
-        pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset(); pedH25R.reset();
+        pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedFluteLP1.reset(); pedFluteLP2.reset(); pedHP.reset(); pedH25R.reset();
         for (auto& o : outputs) o.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
         ownTube.setDriveDb (settings.driveDb);
@@ -662,7 +665,7 @@ public:
             if (diode) tickGreatKeying (lowerLive);
             else
                 for (int k = lowerLive.lo; k < lowerLive.hi; ++k)
-                    envLower[k] = keyEnvelope (envLower[k], lowerHeld[k]);
+                    envLower[k] = settings.accompSust && ! lowerHeld[k] ? ringOn (envLower[k], k) : keyEnvelope (envLower[k], lowerHeld[k]);
             if (repeatActive) tickRepeat (repeatPeriod);
 
             // Golden Harp: a group of keyers starts or ends its pulse: new drives for the firing points
@@ -1510,7 +1513,7 @@ private:
     //   note then falls 20 dB in 0.85 s (Long: 1.5 s, the organ's own keying 1.7 s).
     //   Manual Attack Slow puts 180 ohm in each of the four feeds of the key busses (a buss is three neighbouring keys,
     //   the first two; every fourth buss is on the same feed).
-    //   Great: 100 ohm, 40 MFD, four gates, 1K and a diode to ground (its Accomp. Sustain tab would open that way).
+    //   Great: 100 ohm, 40 MFD, four gates, 1K and a diode to ground (its Accomp. Sustain tab opens that way: 20 dB in 0.9 s).
     static constexpr float kKeyingSupply = 22.0f, kGateDiode = 0.6f, kGateG = 1.0f / 61.0e3f, kBiasG = 1.0f / 56.0e3f;
     static constexpr float kBiasLine = -27.0f, kBiasLong = -7.0f, kBiasGreat = -7.0f;
     static constexpr float kControlOff = -27.0f, kControlMed = 10.0f, kControlOpen = 1.0e9f;
@@ -1579,7 +1582,7 @@ private:
         for (int k = live.lo; k < live.hi; ++k)
         {
             if (! lowerHeld[k] && greatCap[k] == 0.0f) { envLower[k] = 0.0f; continue; }
-            greatCap[k] = greatKeyer.step (greatCap[k], lowerHeld[k], kKeyingSupply, kBiasGreat, 0.0f);
+            greatCap[k] = greatKeyer.step (greatCap[k], lowerHeld[k], kKeyingSupply, kBiasGreat, settings.accompSust ? kControlOpen : 0.0f);
             envLower[k] = greatKeyer.level (greatCap[k]);
         }
     }
@@ -1594,6 +1597,13 @@ private:
         }
     }
 
+    // The Great's Sustain on the Lincolnwood, which has none: its Swell's Sustain Med., the line running down on the key's
+    // capacitor to where the neon goes out
+    float ringOn (float env, int k) const noexcept
+    {
+        const float line = (env / kNeonScale + kNeonOffset) * (k >= kTopKeysFirst ? cHarpSusDecayTop : cHarpSusDecay);
+        return env > 0.0f ? std::max (0.0f, (line - kNeonOffset) * kNeonScale) : 0.0f;
+    }
     float keyEnvelope (float env, bool held) const noexcept
     {
         if (held) return env + (1.0f - env) * cDirectAtk;
@@ -1965,6 +1975,7 @@ private:
             // keep the filters ticking towards silence
             pedBourdonLP2.lp (pedBourdonLP1.lp (0.0f));
             pedStringLP.lp (0.0f);
+            pedFluteLP2.lp (pedFluteLP1.lp (0.0f));
             if (! pedH25R.silent()) pedH25R.process (false, false, 0.0f, 0.0f, 0.0f, 0.0f);
             return 0.0f;
         }
@@ -1983,6 +1994,9 @@ private:
         // which the drawing does not have.
         const float sIn = settings.pedStringBass ? s8 * pedEnv : 0.0f;
         y += pedStringLP.lp (sIn) * 0.55f;
+        // the H25R's Flute 8' (Dwg. 7): 270K where the Bourdon has 180K, so 2/3 as loud. Its rocker has it only with the Bourdon.
+        const float fIn = settings.pedBourdon && settings.pedFlute ? s8 * pedEnv : 0.0f;
+        y += pedFluteLP2.lp (pedFluteLP1.lp (fIn)) * 1.4f * (180.0f / 270.0f);
         const bool more = settings.pedTrombone || settings.pedBassGuitar;
         if (more && pedStruck) pedH25R.strike();
         pedStruck = false;
@@ -2094,7 +2108,7 @@ private:
     PedalH25R pedH25R;
     float pedEnv = 0.0f;
     bool pedLit = false;
-    SVF pedBourdonLP1, pedBourdonLP2, pedStringLP;
+    SVF pedBourdonLP1, pedBourdonLP2, pedStringLP, pedFluteLP1, pedFluteLP2;
     OnePole pedHP;
 
     OutputChain outputs[kNumOutputs];

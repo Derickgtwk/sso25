@@ -972,7 +972,7 @@ static bool hostGuiQuickTap()
         auto pump = [&] (double msTotal) { pumpClickToFocus (in, HostWin {}, msTotal); };
         pump (800);
         const auto [rx, ry] = screenPos (win.w);
-        const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
+        const int x = rx + (int) std::lround (w * 0.2335), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
         mouseTo (x, y, false); pump (200);
         for (int held : { 100, 0, 0, 0, 0, 10, 10 })
         {
@@ -1012,7 +1012,7 @@ static bool hostGuiPressAndGo()
         pump (800);
         const auto [rx, ry] = screenPos (win.w);
         auto at = [&, rx = rx, ry = ry] (double x, double y) { return std::pair (rx + (int) std::lround (w * x), ry + (int) std::lround (h * y)); };
-        const auto tab = at (0.256, 0.19), away = at (0.5, 0.97), lever = at (0.956, 0.625);   // Swell, Flute 8'; the keys' end; Master
+        const auto tab = at (0.2335, 0.19), away = at (0.5, 0.97), lever = at (0.9595, 0.625);   // Swell, Flute 8'; the keys' end; Master
         auto moved = [&] (auto&& act) {   // which controls the hand moved
             const auto before = paramValues (in); act(); pump (400); const auto after = paramValues (in);
             std::vector<size_t> which;
@@ -1077,7 +1077,7 @@ static bool hostGuiSymph()
         };
         const auto [rx, ry] = screenPos (win.w);
         const double down = 0.0358 * h / w;   // the plate makes the window taller, or on a small screen the panel narrower
-        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.300), y = ry + (int) std::lround (nw * down);
+        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.289), y = ry + (int) std::lround (nw * down);
                             mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (500); return open(); };
         pump (800);
         std::vector<int> with, without;
@@ -1135,7 +1135,7 @@ static bool hostGuiArrows()
             return current();
         };
         const auto [rx, ry] = screenPos (win.w);
-        auto arrow = [&, rx = rx, ry = ry] { const int x = rx + (int) std::lround (w * 0.845), y = ry + (int) std::lround (h * 0.0358);
+        auto arrow = [&, rx = rx, ry = ry] { const int x = rx + (int) std::lround (w * 0.8555), y = ry + (int) std::lround (h * 0.0358);
                                              mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (400); return current(); };
         auto need = [&] (int got, int want, const char* what) { if (got != want) { printf ("  preset %d, not %d\n", got, want); fail (H, what); ok = false; } };
         pump (800);
@@ -1176,7 +1176,7 @@ static bool hostGuiMenu()
                 pumpUi ({ &in }, 800);
                 const auto [rx, ry] = screenPos (win.w);
                 // Swell, Flute 8': clicks on it say how many controls they moved
-                const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);
+                const int x = rx + (int) std::lround (w * 0.2335), y = ry + (int) std::lround (h * 0.19);
                 auto click = [&, rx = rx, ry = ry] (int cx, int cy, int button) {
                     const auto before = paramValues (in);
                     mouseTo (cx, cy, false); pumpUi ({ &in }, 150);
@@ -1241,7 +1241,7 @@ static bool hostGuiLearn()
         else
         {
             const auto [rx, ry] = screenPos (win.w);
-            const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
+            const int x = rx + (int) std::lround (w * 0.2335), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
             auto click = [&] (int cx, int cy, int button) { mouseTo (cx, cy, false); pumpUi ({ &in }, 150); mouseButton (cx, cy, true, button); pumpUi ({ &in }, 80); mouseButton (cx, cy, false, button); pumpUi ({ &in }, 400); };
             for (double down : { 0.16, 0.15, 0.17, 0.14, 0.18, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
             {
@@ -1303,7 +1303,7 @@ static bool hostGuiDawKeys()
             if (spaces != 1) { fail (H, std::string ("the space bar does not reach the DAW ") + when); ok = false; }
         };
         mouseTo (rx + (int) w / 2, ry + (int) h + 30, false); pump (150); space ("with the pointer on the DAW's window");
-        mouseTo (rx + (int) std::lround (w * 0.256), ry + (int) std::lround (h * 0.19), false); pump (150); space ("with the pointer on the panel");
+        mouseTo (rx + (int) std::lround (w * 0.2335), ry + (int) std::lround (h * 0.19), false); pump (150); space ("with the pointer on the panel");
         mouseButton (0, 0, true); pump (60); mouseButton (0, 0, false); pump (300); space ("after a click on a tab");
         mouseTo (rx + (int) w / 2, ry + (int) h + 30, false); pump (150); space ("after that, with the pointer on the DAW's window");
         focusPlugin (win.w); pump (300); space ("when it gave the panel the keyboard");   // some DAWs do
@@ -1369,7 +1369,7 @@ static bool hostGuiMenuTraces()
         auto before = picture(); int still = (int) before.size();
         for (int tries = 0; tries < 25 && (still > 200 || shades (before) < 60); ++tries) { auto next = picture(); still = differing (before, next); before = std::move (next); }
         printf ("  at rest, %d shades along the top rail\n", (int) shades (before));
-        const double places[][2] = { { 0.256, 0.19 }, { 0.591, 0.43 }, { 0.042, 0.66 }, { 0.814, 0.19 } };   // tabs of the Swell, Great and Pedal
+        const double places[][2] = { { 0.2335, 0.19 }, { 0.61, 0.43 }, { 0.042, 0.66 }, { 0.814, 0.19 } };   // tabs of the Swell, Great and Pedal
         for (auto& at : places)
         {
             const int x = rx + (int) std::lround (w * at[0]), y = ry + (int) std::lround (h * at[1]);
@@ -1404,7 +1404,7 @@ static bool hostGuiHeld()
     if (! in.gui || ! in.params) { fail (H, "no gui or no parameters"); in.close(); return false; }
     bool ok = true;
     struct Held { const char* name; double across; };
-    for (auto held : { Held { "Glide Switch", 0.8707 }, Held { "Golden Harp Switch", 0.9605 } })
+    for (auto held : { Held { "Glide Switch", 0.8850 }, Held { "Golden Harp Switch", 0.9535 } })
     {
         clap_id id = CLAP_INVALID_ID;
         for (uint32_t i = 0; i < in.params->count (in.p); ++i)
@@ -1418,7 +1418,7 @@ static bool hostGuiHeld()
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
         pumpUi ({ &in }, 800);
         const auto [rx, ry] = screenPos (win.w);
-        const int x = rx + (int) std::lround (w * held.across), y = ry + (int) std::lround (w * 0.4300);
+        const int x = rx + (int) std::lround (w * held.across), y = ry + (int) std::lround (w * 0.4140);
         mouseTo (x, y, false); pumpUi ({ &in }, 200);
         mouseButton (x, y, true); pumpUi ({ &in }, 200);
         if (! on())   // SDL missed the release that went to the closed window, and takes one press for a repeat of that one
@@ -1464,7 +1464,7 @@ static bool hostGuiDragOutside()
             // the plugin has the keyboard, then the host takes it back
             focusPlugin (win.w); pump (150);
             focusHost (win.w); pump (300);
-            int px = rx + (int) std::lround (w * 0.956), py = ry + (int) std::lround (h * 0.625);   // Master
+            int px = rx + (int) std::lround (w * 0.9595), py = ry + (int) std::lround (h * 0.625);   // Master
             bool held = false;
             auto moveTo = [&] (int tx, int ty) {
                 for (int i = 1; i <= 12; ++i) { mouseTo (px + (tx - px) * i / 12, py + (ty - py) * i / 12, held); pump (15); }

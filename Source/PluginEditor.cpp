@@ -3172,6 +3172,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gSwMut] = group ("MUTATIONS", kSwellTabs, 16, kNumSwellTabs, false, false, false);
     // Kinura 8' (an addition, 2026-12-19) after Oboe, at the end of the 8' group
     stock[gSw8].tabs.push_back (add (kKinuraTab, false, false, false));
+    // the H25R's Diapason (an addition, 2026-12-31) after the String, as on the Great
+    stock[gSw8].tabs.insert (stock[gSw8].tabs.begin() + 2, add (kSwellDiapasonTab, false, false, false));
     // Nazard 2 2/3' (an addition, 2026-12-18) next to Tone Color
     stock[gSwMut].tabs.push_back (add (kNazardTab, false, false, false));
     // the H25R's two high Tibias (additions, 2026-12-30), each at the end of its pitch's group
@@ -3213,13 +3215,16 @@ void LowreyAudioProcessorEditor::buildTabs()
     // MIDI Learn is for Med. / Long, elsewhere for Off / On
     auto* manualSust = addCombo (kComboManualSust);
     manualSust->onMenu = [this, manualSust] { showParamMenu (manualSust->pressY() < 2.0f / 3.0f ? "fx_sust_on" : "fx_sust_long", *manualSust); };
-    stock[gSustain] = comboGroup ("SUST. - ATTACK", { manualSust, add (kEffectTabs[2], true, true, false) });
+    stock[gSustain] = comboGroup ("SUST. - ATTACK", { manualSust, add (kAccompSustTab, true, false, true), add (kEffectTabs[2], true, true, false) });
     stock[gVoices] = group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false);
     // the H25R's Piano (an addition, 2026-12-31) after Harpsichord
     stock[gVoices].tabs.insert (stock[gVoices].tabs.begin() + 2, add (kPianoTab, false, true, false));
+    // and its Xylophone, before the Vibra-Harp
+    stock[gVoices].tabs.insert (stock[gVoices].tabs.begin() + 3, add (kXylophoneTab, false, true, false));
     stock[gGr8] = group ("8'", &kAccompTab, 0, 1, false, false, true);
     for (int i = 1; i < 11; ++i) stock[gGr8].tabs.push_back (add (kGreatTabs[i], false, false, true));
     stock[gGr4] = group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true);
+    stock[gGr4].tabs.push_back (add (kOctaveTab, false, false, true));   // the H25R's (2026-12-31)
     // the H25R's two high Tibias of the Great (additions, 2026-12-31)
     stock[gGr2] = comboGroup ("2⅔' - 2'", { add (kGreatTibia223Tab, false, false, true), add (kGreatTibia2Tab, false, false, true) });
 
@@ -3263,7 +3268,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gLevel].faderW = 47.0f;
     stock[gCoupler] = comboGroup ("SWELL - TONE", { toGreat, swellTrem, swellCancel, brilliance });
     stock[gTone]    = comboGroup ("TONE - SWELL", { brilliance, toGreat, swellTrem, swellCancel });
-    auto* pedBourdon = rocker (kFirstPedalRocker);
+    auto* pedBourdon = addCombo (kComboPedFlute);
+    pedBourdon->onMenu = [this, pedBourdon] { showParamMenu (pedBourdon->pressY() < 2.0f / 3.0f ? "ped_bourdon16" : kParamPedFlute, *pedBourdon); };
     auto* pedBass = addCombo (kComboPedBass);
     oneOfTwo (pedBass, "ped_stringbass8", kParamPedGuitar);
     stock[gPedal]   = comboGroup ("PEDAL", { pedBourdon, add (kPedTromboneTab, true, false, false), pedBass, addCombo (kComboPedSust), addCombo (kComboPedLevel) });

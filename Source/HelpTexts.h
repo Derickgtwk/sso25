@@ -112,6 +112,15 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamGreatTibia2, "Tibia 2'",
       "A high, clear flute, two octaves above the keys. In the high keys it drops back an octave, as organs do. From the Lowrey H25R." },
 
+    { kParamOctave,      "Octave 4'",
+      "A fuller and brighter sound an octave above the keys, to crown the Diapason. From the Lowrey H25R." },
+    { kParamSwellDiapason, "Diapason 8'", "The solid, plain sound of a church organ, now for the melody. From the Lowrey H25R." },
+    { kParamXylophone,   "Xylophone",
+      "Two flutes together, at the pitch of the keys and an octave above. Turn on Repeat, and each key you hold rolls like a xylophone. "
+      "From the Lowrey H25R." },
+    { kParamAccompSust,  "Great Sustain: Off / On",
+      "The Great's tabs ring on after you let go of the keys, so the left hand's chords run into each other. From the Lowrey H25R." },
+
     // ---------------------------------------------------------------- Vibrato, chorus, ensemble
     { "vib_fast", "Tremolo and Vibrato speed", "Slow or Fast, for the Vibrato and for Swell Trem together." },
     { "vib_on",   "Vibrato: Off / Light / Heavy", "The pitch wavers, like a singer's. The rocker on its left sets the speed." },
@@ -190,7 +199,9 @@ inline constexpr HelpText kHelpTexts[] = {
     { "great_vol_full",  "Great Volume: Soft / Full",   "Soft lowers the whole Great by about 4 dB." },
     { "organ_vol_solo",  "Organ Volume: Normal / Solo", "Normal lowers both manuals by 3 dB and leaves the pedal as it is. Solo is full volume." },
     { "brilliance_full", "Brilliance: Normal / Full",   "Full lets all the treble through. Normal rounds it off." },
-    { "ped_bourdon16",   "Pedal Bourdon 16'",           "Deep, round bass. The pedal plays one note at a time, the lowest." },
+    { "ped_bourdon16",   "Pedal Bourdon: Off / 16' / 16'+8'",
+      "Deep, round bass. The pedal plays one note at a time, the lowest. 16'+8' adds the Lowrey H25R's Flute 8', which makes the note clearer." },
+    { kParamPedFlute,    "Pedal Flute 8'",             "A soft flute an octave above the Bourdon, which it needs to sound. From the Lowrey H25R." },
     { "ped_stringbass8", "Pedal String Bass 8'",        "Brighter bass, an octave above the Bourdon." },
     { kParamPedTrombone, "Pedal Trombone 16'",         "A reed for the bass, the pitch of the Bourdon with its 8' and 4' on top. From the Lowrey H25R." },
     { kParamPedGuitar,   "Pedal Bass Guitar 8'",       "A plucked bass: each pedal strikes it and it dies away at once, held or not. One at a time with the String Bass. From the Lowrey H25R." },
@@ -364,11 +375,11 @@ static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
 static_assert (allHaveHelp (kDrawbars), "every drawbar needs a help text");
-static_assert (haveHelp (kPedTromboneTab, kPedGuitarTab, kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
+static_assert (haveHelp (kSwellDiapasonTab, kOctaveTab, kXylophoneTab, kAccompSustTab, kPedFluteTab, kPedTromboneTab, kPedGuitarTab, kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");
-static_assert (combosHaveHelp (kComboManualSust, kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedBass, kComboPedSust, kComboPedLevel, kComboStereoSwell,
+static_assert (combosHaveHelp (kComboManualSust, kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedFlute, kComboPedBass, kComboPedSust, kComboPedLevel, kComboStereoSwell,
                                kComboStereoGreat, kComboStereoTibia, kComboStereoReed, kComboWow, kComboPercussion, kComboRepeat), "every three-position rocker needs a help text");
 static_assert (helpText (kParamPedalWow) != nullptr && helpText (kParamPedalWowFoot) != nullptr, "the Wow Wow pedal needs its help texts");
 } // namespace lowrey

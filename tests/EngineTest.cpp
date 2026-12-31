@@ -3191,6 +3191,39 @@ int main (int argc, char** argv)
                part (str, 1046.5) - part (str, 261.6), part (cla, 1046.5) - part (cla, 261.6));
     }
 
+    // ---- the H25R's last tabs: Diapason 8', Octave 4', Xylophone, the Great's Sustain, the pedals' Flute 8' (2026-12-31)
+    {
+        std::printf ("\nDiapason, Octave, Xylophone, Great Sustain, Pedal Flute (H25R)\n");
+        const int G = kVoiceGreatBase;
+        auto play = [] (int organ, int division, int key, float held, float all, auto&& set)
+        {
+            Engine e; Settings s; s.generator = organ; s.diodeKeying = organ == GenH25R; s.swellVolFull = s.greatVolFull = true; set (s);
+            e.setSettings (s); e.prepare (48000.0); e.noteOn (division, key);
+            std::vector<float> x ((size_t) (all * 48000.0f)); const int n = (int) (held * 48000.0f);
+            e.render (x.data(), n); e.noteOff (division, key); e.render (x.data() + n, (int) x.size() - n);
+            return x;
+        };
+        auto level = [] (const std::vector<float>& x, double from) { double e = 0.0; const size_t i0 = (size_t) (from * 48000.0); for (size_t i = i0; i < i0 + 2400; ++i) e += (double) x[i] * x[i]; return 10.0 * std::log10 (e / 2400.0 + 1.0e-20); };
+        for (int organ : { GenLincolnwood, GenH25R })
+        {
+            const char* name = organ == GenH25R ? "H25R" : "Lincolnwood";
+            auto tab = [&] (int voice, int key) { return level (play (organ, kVoices[voice].manual == Lower ? Engine::kLower : Engine::kUpper, key, 0.3f, 0.3f, [voice] (Settings& s) { s.voice[voice] = 1.0f; }), 0.2); };
+            double worst = 0.0;
+            for (int k = 0; k < kNumKeys; k += 12) worst = std::max (worst, std::fabs (tab (kVoiceSwellDiapason, k) - tab (G + 2, k)));
+            CHECK (worst < 2.0, "%s: the Swell's Diapason is as loud as the Great's (%.1f dB apart at most)", name, worst);
+            CHECK (std::fabs (tab (kVoiceOctave, 24) - tab (G + 12, 24)) < 8.0, "%s: Octave 4' beside String 4' (%+.1f dB)", name, tab (kVoiceOctave, 24) - tab (G + 12, 24));
+            CHECK (std::fabs (tab (kVoiceXylophone, 24) - tab (5, 24)) < 4.0, "%s: Xylophone beside Flute 8' (%+.1f dB)", name, tab (kVoiceXylophone, 24) - tab (5, 24));
+            auto great = [&] (bool rings) { return play (organ, Engine::kLower, 24, 0.4f, 2.4f, [&] (Settings& s) { s.voice[G + 1] = 1.0f; s.accompSust = rings; }); };
+            const auto off = great (false), on = great (true);
+            const double fall = level (on, 0.3) - level (on, 0.6);
+            CHECK (level (off, 0.3) - level (off, 0.7) > 60.0 && fall > 3.0 && fall < 15.0 && level (on, 2.3) < -150.0, "%s: Great Sustain rings (%.1f dB down 0.2 s after the key), then ends", name, fall);
+            float d = 0.0f; for (size_t i = 0; i < 19200; ++i) d = std::max (d, std::fabs (on[i] - off[i]));
+            CHECK (d == 0.0f, "%s: and changes nothing under a held key", name);
+        }
+        auto pedal = [&] (bool bourdon, bool flute) { return level (play (GenH25R, Engine::kPedal, 5, 0.3f, 0.3f, [&] (Settings& s) { s.pedBourdon = bourdon; s.pedFlute = flute; }), 0.2); };
+        CHECK (pedal (true, true) - pedal (true, false) > 0.5 && pedal (false, true) < -150.0, "Pedal Flute 8' joins the Bourdon (%+.1f dB), and is silent without it", pedal (true, true) - pedal (true, false));
+    }
+
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;
 }

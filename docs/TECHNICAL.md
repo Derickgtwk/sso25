@@ -198,6 +198,18 @@ open with the new one.
     in about .15 s, held or not. The rocker plays it or the String Bass; a host can have both.
   - The filters are the nodal solution of the twin-T network, as poles and zeros. Not printed: the resistor that tunes each one, the
     transistors' gain, the length of the switch's pulse (12 ms assumed).
+- **The H25R's last tabs** (`sw_diapason8`, `gr_octave4`, `fx_xylophone`, `accomp_sust`, `ped_flute8`). Each works with either Organ, and
+  where the Lincolnwood has a circuit of the same kind it uses that one when chosen.
+  - Swell Diapason 8': the Great Diapason's wiring, on the Lincolnwood its own (chart, Dwg. 1), on the H25R Dwg. 5 (100K, 270K and 330K for
+    8', 4' and 2', each group on its filter from 300 to 2400).
+  - Great Octave 4' (the H25R's list says 8', its Dwg. 4 has the 4' collectors): into 1200 and 1700, equally; on the H25R with the 2' mixed in.
+    The level is the plugin's.
+  - Xylophone (Dwg. 5): the 8' and the 4' through the flutes' filters, at equal gain. The drawing has no striking of its own; the Repeat does it.
+  - Great Sustain (the H25R's Accomp. Sustain, Dwg. 2): the tab opens the 1K that empties each key's 40 MFD, and the note falls 20 dB in
+    0.87 s. The Lincolnwood's Great has no such circuit: it takes the curve of its Swell's Sustain Med. (0.44 s).
+  - Pedal Flute 8' (Dwg. 7): with the Bourdon, on its rocker, 180/270 of its level, through the Bourdon's filter an octave up. The H25R's
+    filters by note (90 to 212) are not modelled, for the Bourdon either.
+  - Left out: the pedals' Tibia 16' and 8', the same tones through the same filters as the Bourdon and the Flute, a little louder.
 - **Vibrato and Glide** modulate only the master oscillators; everything derived from them follows.
 - Glide follows drawing 6: the switch pulls the vibrato line. In CONT mode the pitch returns with a
   0.25 s time constant if vibrato is on (the vibrato's 10 µF capacitor stays on the line) and almost
