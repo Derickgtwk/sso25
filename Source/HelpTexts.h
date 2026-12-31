@@ -209,7 +209,7 @@ inline constexpr HelpText kHelpTexts[] = {
       "Opens the plate with the strings, the choir and the synthesizer. While it is closed none of them plays. Opened here, it "
       "stays open until you close it; a preset that uses one of them opens it for itself." },
     { "ui_organ",        "Organ",
-      "Which organ's circuits play: the Lincolnwood's tubes, or the transistors of the Lowrey H25R, with softer keys and mellower flutes. "
+      "Which organ's circuits play: the Lincolnwood's tubes, or the transistors of the Lowrey H25R, with softer keys, mellower flutes and hollower low notes. "
       "The panel changes with it: metal or wood. Click to change. Presets keep it." },
     { "ui_layout",       "LAYOUT",     "Where the controls stand. Lincolnwood: as on the real organ. Performance: what is used while playing nearest to the keys. Average Organist: the Swell's flutes on nine drawbars. The sound is the same." },
     { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
