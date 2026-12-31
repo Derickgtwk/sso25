@@ -87,7 +87,7 @@ private:
     // the gain is set where the filter's name is
     void tune (Pack& p, Peak hp, Peak peak, double p1, double p2, double z1, double z2, double z3, double at, double gain) const noexcept
     {
-        constexpr double w = 6.283185307179586;
+        static constexpr double w = 6.283185307179586;   // static: MSVC will not have it in the lambda otherwise
         const double K = w * at / std::tan (w * at * 0.5 / sr) / (2.0 * sr);   // exact at that frequency
         const double fs = K * sr;
         auto sq = [] (double f) { return w * w * f * f; };
