@@ -91,17 +91,21 @@ public:
     // The Leslie Internal speaker voicing, saved by name. A preset or project without it gets Jensen
     // legacy (kSpeakerWhenMissing); new instances, Init and the factory presets Jensen ideal.
     static constexpr const char* kPresetSpeaker    = "leslieSpeaker";
-    // The keying (owner, 2026-12-22): 0 = Festival/Lincolnwood (neons, the organ's own), 1 = GAK25H
-    // (diode keying). Saved in presets and projects; one saved without it gets the Festival's.
+    // Which organ's circuits (owner, 2026-12-31): 0 = Lincolnwood, the organ's own, 1 = the Lowrey H25R's, chosen as one in the
+    // menu. Two parts of it are saved, by name, as they were two choices until then, and a preset may mix them (-1):
+    // the keying (neons and contacts, or the H25R's diodes; "GAK25H" in a preset from before is the H25R's now) and
+    // the tone generator with its foldback and flute groups (dsp/ToneGenerator.h). One saved without them gets the Lincolnwood's.
+    static constexpr const char* organName (int v) noexcept { return v == 1 ? "H25R" : v == 0 ? "Lincolnwood" : "Mixed"; }
+    int getOrgan() const noexcept { const int k = keying.load(); return k == generator.load() ? k : -1; }
+    void setOrgan (int v) noexcept { setKeying (v); setGenerator (v); }
     static constexpr const char* kPresetKeying     = "keying";
-    static constexpr const char* keyingName (int v) noexcept { return v == 1 ? "GAK25H" : "Lincolnwood"; }
+    static constexpr const char* keyingName (int v) noexcept { return organName (v == 1 ? 1 : 0); }
+    static int keyingIndex (const yup::String& n) { return n == keyingName (0) ? 0 : n == keyingName (1) || n == "GAK25H" ? 1 : -1; }
     int getKeying() const noexcept { return keying.load(); }
     int getChoirVowel() const noexcept { return choirVowelNow.load (std::memory_order_relaxed); }
     void setKeying (int v) noexcept { keying = yup::jlimit (0, 1, v); }
-    // The tone generator (owner, 2026-12-30): 0 = Lincolnwood, the organ's own, 1 = the Lowrey H25R's, which goes higher
-    // (its foldback and flute groups with it: dsp/ToneGenerator.h). Saved the same way.
     static constexpr const char* kPresetGenerator  = "generator";
-    static constexpr const char* generatorName (int v) noexcept { return v == 1 ? "H25R" : "Lincolnwood"; }
+    static constexpr const char* generatorName (int v) noexcept { return organName (v == 1 ? 1 : 0); }
     int getGenerator() const noexcept { return generator.load(); }
     void setGenerator (int v) noexcept { generator = yup::jlimit (0, 1, v); }
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; bool listed = true; };   // listed: in the menu and under the arrows

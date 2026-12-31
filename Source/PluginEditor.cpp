@@ -2464,24 +2464,17 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         preMenu.item (yup::String (TubeAmp::preampTubeName (i)) + "  (" + tubeNotes[i] + ")", true, pre == i, [this, i] { proc.setPreampTube (i); proc.changedByHand(); });
     m.addSub (yup::String ("Pre-amp tube: ") + TubeAmp::preampTubeName (pre) + offLine, preMenu, ! onLine);
 
-    // the keying of the upper manual (owner, 2026-12-22): the Festival's neons or the GAK25H's diodes
+    // whose circuits (owner, 2026-12-31): the tone generator with its foldback and flute filters, and the key envelopes, as one
     {
-        const int kc = proc.getKeying();
-        auto keyMenu = m.sub();
-        keyMenu.note ("Upper manual. Saved in presets");
-        keyMenu.item ("Lincolnwood  (neon keying: crisp, the organ's own)", true, kc == 0, [this] { proc.setKeying (0); proc.changedByHand(); });
-        keyMenu.item ("GAK25H  (diode keying: soft release, every note fades on its own)", true, kc == 1, [this] { proc.setKeying (1); proc.changedByHand(); });
-        m.addSub (yup::String ("Envelope: ") + LowreyAudioProcessor::keyingName (kc), keyMenu);
-    }
-
-    // the tone generator (owner, 2026-12-30): how far the tones reach, the foldback and the flute filters' groups
-    {
-        const int gen = proc.getGenerator();
-        auto genMenu = m.sub();
-        genMenu.note ("Both manuals. Saved in presets");
-        genMenu.item ("Lincolnwood  (the organ's own: 4' and 2' fold back from the high F)", true, gen == 0, [this] { proc.setGenerator (0); proc.changedByHand(); });
-        genMenu.item ("H25R  (theatre Lowrey: the tones go higher, mellower flutes)", true, gen == 1, [this] { proc.setGenerator (1); proc.changedByHand(); });
-        m.addSub (yup::String ("Generator: ") + LowreyAudioProcessor::generatorName (gen), genMenu);
+        const int organ = proc.getOrgan();
+        auto organMenu = m.sub();
+        organMenu.note ("Tone generator, flute filters and key envelopes. Saved in presets");
+        organMenu.item ("Lincolnwood  (tubes: crisp keys, 4' and 2' fold back from the high F)", true, organ == 0, [this] { proc.setOrgan (0); proc.changedByHand(); });
+        organMenu.item ("H25R  (transistors: softer keys, mellower flutes, tones that go higher)", true, organ == 1, [this] { proc.setOrgan (1); proc.changedByHand(); });
+        if (organ < 0)   // a preset from when they were two choices
+            organMenu.note (yup::String ("This preset mixes them: tones ") + LowreyAudioProcessor::generatorName (proc.getGenerator())
+                            + ", keys " + LowreyAudioProcessor::keyingName (proc.getKeying()));
+        m.addSub (yup::String ("Organ: ") + LowreyAudioProcessor::organName (organ), organMenu);
     }
 
     // the speaker response of Leslie Internal (owner, 2026-12-11): the Festival curves from before
@@ -3027,11 +3020,19 @@ void LowreyAudioProcessorEditor::buildTabs()
     // two menus, as it is two parameters: MIDI Learn is for the repeat printed where it is clicked (Marimba also at Off)
     repeat->onMenu = [this, repeat] { showParamMenu (repeat->pressY() < 2.0f / 3.0f ? kParamMarimbaRepeat : kParamPlainRepeat, *repeat); };
     stock[gPerc] = comboGroup ("PERCUSSION - REPEAT", { percussion, repeat, add (kChiffTab, true, false, false) });
-    stock[gSustain] = group ("SUSTAIN - ATTACK", kEffectTabs, 0, kNumEffectSwitches, false, true, false);
+    // rockers among the others (2026-12-31): their room went to the Great's two Tibias. Clicked with the right button on Long,
+    // MIDI Learn is for Med. / Long, elsewhere for Off / On
+    auto* manualSust = addCombo (kComboManualSust);
+    manualSust->onMenu = [this, manualSust] { showParamMenu (manualSust->pressY() < 2.0f / 3.0f ? "fx_sust_on" : "fx_sust_long", *manualSust); };
+    stock[gSustain] = comboGroup ("SUST. - ATTACK", { manualSust, add (kEffectTabs[2], true, true, false) });
     stock[gVoices] = group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false);
+    // the H25R's Piano (an addition, 2026-12-31) after Harpsichord
+    stock[gVoices].tabs.insert (stock[gVoices].tabs.begin() + 2, add (kPianoTab, false, true, false));
     stock[gGr8] = group ("8'", &kAccompTab, 0, 1, false, false, true);
     for (int i = 1; i < 11; ++i) stock[gGr8].tabs.push_back (add (kGreatTabs[i], false, false, true));
     stock[gGr4] = group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true);
+    // the H25R's two high Tibias of the Great (additions, 2026-12-31)
+    stock[gGr2] = comboGroup ("2⅔' - 2'", { add (kGreatTibia223Tab, false, false, true), add (kGreatTibia2Tab, false, false, true) });
 
     // the rockers, three positions where the organ had a pair (owner, 2026-12-19)
     auto rocker = [&] (int i) { return add (kRockerTabs[i], true, false, false); };
@@ -3135,7 +3136,7 @@ void LowreyAudioProcessorEditor::layout()
     const std::vector<Group> topRow { stock[gSw16], stock[gSw8], stock[gSw4], stock[gSw2], stock[gSwMut] };
     constexpr float rowGroups = 10.0f;
     const float inner = yup::jmax (sectionWidth (topRow, rowGroups),
-                                   sectionWidth ({ stock[gSustain], stock[gVoices], stock[gGr8], stock[gGr4] }, rowGroups) + rowGroups);
+                                   sectionWidth ({ stock[gVoices], stock[gGr8], stock[gGr4], stock[gGr2] }, rowGroups) + rowGroups);
 
     const float headH = silkH + silkGap + footH + 3 + railPadTop;
     const float stopRow = headH + stopH + railPadBottom, rockRow = headH + rockH + railPadBottom;
@@ -3290,7 +3291,7 @@ void LowreyAudioProcessorEditor::layout()
     // side by side on one row, the effects before the Great as on the organ, or after it
     auto effectsAndGreat = [&] (float rowY, bool effectsFirst)
     {
-        const std::vector<Group> fx { stock[gSustain], stock[gVoices] }, gr { stock[gGr8], stock[gGr4] };
+        const std::vector<Group> fx { stock[gVoices] }, gr { stock[gGr8], stock[gGr4], stock[gGr2] };
         const float fxW = sectionWidth (fx, rowGroups), grW = sectionWidth (gr, rowGroups);
         place ("SPECIAL EFFECTS", fx, { effectsFirst ? left : left + inner - fxW, rowY, fxW, stopRow }, true);
         place ("GREAT", gr, { effectsFirst ? left + inner - grW : left, rowY, grW, stopRow }, true);
@@ -3307,7 +3308,7 @@ void LowreyAudioProcessorEditor::layout()
         y += stopRow + rowGap;
         effectsAndGreat (y, true);
         y += stopRow + rowGap;
-        place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gWow], stock[gSpeed], stock[gLevel] }, { left, y, inner, rockRow }, true);
+        place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gSustain], stock[gChorus], stock[gWow], stock[gSpeed], stock[gLevel] }, { left, y, inner, rockRow }, true);
         y += rockRow + rowGap;
         place ("", { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gTone] },
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
@@ -3320,7 +3321,7 @@ void LowreyAudioProcessorEditor::layout()
         // For playing: the nearer to the keys the more often it is used. At the top what is set once, then the two manuals one
         // above the other as the hands are, what changes the sound of the notes held along the
         // lower edge.
-        place ("SET-UP", { stock[gPedal], stock[gStereo], stock[gGlide], stock[gCoupler], stock[gVolumes], stock[gLevel] }, { left, y, inner, rockRow }, true);
+        place ("SET-UP", { stock[gPedal], stock[gStereo], stock[gSustain], stock[gGlide], stock[gCoupler], stock[gVolumes], stock[gLevel] }, { left, y, inner, rockRow }, true);
         y += rockRow + rowGap;
         swellRow (y);
         y += stopRow + rowGap;

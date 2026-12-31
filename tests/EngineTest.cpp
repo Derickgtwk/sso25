@@ -268,6 +268,14 @@ int main (int argc, char** argv)
         CHECK (folds, "H25R: 2' through the coils from C#5; 1' from C#4, an octave down from C#5 (Lowrey's key names)");
         CHECK (silent, "H25R: Tibia 1 3/5' has no contact on the top four keys");
         CHECK (coils, "Tibia 1' and 1 3/5': the keys the coils play sit in the groups of their coil, on both generators");
+        bool logic = true;
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            auto rung = [] (Footage f, int key) { return kFluteGroups[GenLincolnwood][f].g[fluteGroupOfKey (f, key)].filter; };
+            if (mapFootage (k, F1).coil == NoCoil && rung (F1, k) != rung (F2, k) + 2) logic = false;
+            if (mapFootage (k, F135).coil == NoCoil && rung (F135, k) != rung (F2, k + 4)) logic = false;
+        }
+        CHECK (logic, "Lincolnwood: 1' in the 2's groups a step-pair up, 1 3/5' on the 2's figure for the same pitch");
         CHECK (linc, "Lincolnwood: 1' folds back at F4 and F5, 1 3/5' at C#5, as far as its tones and coils go");
         CHECK (fluteGroupOfKey (F16, 11, GenH25R) == 0 && mapFootage (11, F16, GenH25R).octShift == 1 && mapFootage (12, F16, GenH25R).octShift == 0, "H25R: 16' repeats on the lowest octave only");
 
@@ -278,24 +286,67 @@ int main (int argc, char** argv)
             return std::sqrt (std::max (0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) / x.size();
         };
         for (int g = 0; g < kNumGenerators; ++g)
-            for (int v : { kVoiceTibia135, kVoiceTibia1 })
+            for (int v : { kVoiceTibia135, kVoiceTibia1, kVoiceGreatTibia223, kVoiceGreatTibia2 })
             {
-                const Footage f = v == kVoiceTibia1 ? F1 : F135;
+                const Footage f = kVoices[v].comps[0].foot;
+                const bool great = kVoices[v].manual == Lower;
+                const char* name = v == kVoiceTibia1 ? "Tibia 1'" : v == kVoiceTibia135 ? "Tibia 1 3/5'" : v == kVoiceGreatTibia2 ? "Great Tibia 2'" : "Great Tibia 2 2/3'";
                 double lo = 1e9, hi = 0; bool pitch = true;
                 for (int k = 0; k < kNumKeys; k += 3)
                 {
-                    auto e = std::make_unique<Engine>(); Settings s; s.generator = g; s.voice[v] = 1.0f; s.swellVolFull = true; s.brillianceFull = true;
-                    e->setSettings (s); e->prepare (SR); e->noteOn (Engine::kUpper, k);
+                    auto e = std::make_unique<Engine>(); Settings s; s.generator = g; s.voice[v] = 1.0f; s.swellVolFull = s.greatVolFull = true; s.brillianceFull = true;
+                    e->setSettings (s); e->prepare (SR); e->noteOn (great ? Engine::kLower : Engine::kUpper, k);
                     std::vector<float> x ((size_t) (SR * 0.25)); e->render (x.data(), (int) x.size());
                     x.erase (x.begin(), x.begin() + 4800);
                     if (mapFootage (k, f, g).tone == kSilentTone) { for (float y : x) if (std::fabs (y) > 1.0e-5f) pitch = false; continue; }
                     const double hz = 65.4064 * std::pow (2.0, sounds (g, k, f) / 12.0), a = goertzel (x, hz);
                     lo = std::min (lo, a); hi = std::max (hi, a);
+                    // the 2 2/3' has only the 4800 coil there (Dwg. 4): the top keys' second harmonic lies past it, and the fundamental comes through
+                    if (g == GenH25R && f == FNazard && k > 57) continue;
                     if (a < goertzel (x, hz * 0.5) || a < goertzel (x, hz * 2.0)) pitch = false;
                 }
-                std::printf ("info: %s on generator %d: levels %.1f dB apart over the keys\n", v == kVoiceTibia1 ? "Tibia 1'" : "Tibia 1 3/5'", g, 20 * std::log10 (hi / lo));
-                CHECK (pitch && lo > 1.0e-4, "%s sounds at its written pitch on generator %d", v == kVoiceTibia1 ? "Tibia 1'" : "Tibia 1 3/5'", g);
+                std::printf ("info: %s on generator %d: levels %.1f dB apart over the keys\n", name, g, 20 * std::log10 (hi / lo));
+                CHECK (pitch && lo > 1.0e-4, "%s sounds at its written pitch on generator %d", name, g);
             }
+
+        // Piano (H25R Dwg. 2): the three filters against the network solved by hand at a few frequencies (dB against 60 Hz),
+        // then its decay, a new strike by another key, the ring after the key and the silence with the tab up
+        {
+            const double want[][2] = { { 100, -1.6 }, { 400, -9.8 }, { 800, -12.5 }, { 1200, -7.3 }, { 1500, -23.8 }, { 2000, -16.0 } };
+            auto gainAt = [] (double hz)
+            {
+                Piano p; p.prepare (SR); double a = 0, b = 0;
+                for (int i = 0; i < (int) SR; ++i)
+                {
+                    if (i % 800 == 0) p.strike();   // held fully open
+                    const double w = 2 * 3.141592653589793 * hz * i / SR, y = p.process ((float) std::sin (w));
+                    if (i >= (int) SR / 2) { a += y * std::cos (w); b += y * std::sin (w); }
+                }
+                return 10 * std::log10 (a * a + b * b);
+            };
+            const double low = gainAt (60); bool shape = true;
+            for (auto& w : want) if (std::fabs (gainAt (w[0]) - low - w[1]) > 0.6) shape = false;
+            CHECK (shape, "Piano: its three filters as the drawing's network");
+
+            auto e = std::make_unique<Engine>(); Settings s; s.voice[kVoicePiano] = 1.0f;
+            e->setSettings (s); e->prepare (SR);
+            auto rms = [&] (double secs)
+            {
+                std::vector<float> x ((size_t) (SR * secs)); e->render (x.data(), (int) x.size());
+                double q = 0; const size_t from = x.size() - (size_t) (SR * 0.05);
+                for (size_t i = from; i < x.size(); ++i) q += x[i] * x[i];
+                return std::sqrt (q / (SR * 0.05));
+            };
+            e->noteOn (Engine::kUpper, 24);
+            const double struck = rms (0.1), after1 = rms (0.9), after3 = rms (2.0);
+            e->noteOn (Engine::kUpper, 31);
+            const double again = rms (0.1);
+            e->noteOff (Engine::kUpper, 24); e->noteOff (Engine::kUpper, 31);
+            const double rings = rms (0.2);
+            std::printf ("info: Piano: struck %.4f, 1 s %.4f, 3 s %.6f, struck again %.4f, 0.2 s after the keys %.4f\n", struck, after1, after3, again, rings);
+            CHECK (struck > 0.01 && after1 < 0.6 * struck && after1 > 0.1 * struck && after3 < 0.01 * struck, "Piano dies away under a held key, in under 3 s");
+            CHECK (again > 0.7 * struck && rings > 0.1 * struck, "Piano: a new key strikes the whole chord again, and the notes ring on after the keys");
+        }
 
         // changed under a held chord: no click, and afterwards the same as an engine that had it from the start
         {

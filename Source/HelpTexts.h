@@ -42,19 +42,22 @@ inline constexpr HelpText kHelpTexts[] = {
       "on its own. From the Lowrey GAK25H." },
     { kParamTibia135,  "Tibia 1 3/5'",
       "A high flute two octaves and a third above the keys. A little of it gives a theatre organ its colour: mix it with lower flutes. "
-      "From the Lowrey H25R, where its top four keys are silent: so they are with Generator on H25R (right-click the wood)." },
+      "From the Lowrey H25R, where its top four keys are silent: so they are with Organ on H25R (right-click the wood)." },
     { kParamTibia1,    "Tibia 1'",
       "The highest flute, three octaves above the keys: a silvery top for the other flutes. In the high keys it drops back an octave, "
-      "as organs do; with Generator on H25R (right-click the wood) that starts higher up. From the Lowrey H25R." },
+      "as organs do; with Organ on H25R (right-click the wood) that starts higher up. From the Lowrey H25R." },
 
     // ---------------------------------------------------------------- Special Effects
     { "fx_sust_long",   "Manual Sustain: Med. / Long",
-      "How long the notes ring on: Med. about 0.7 seconds, Long about 2.4. Works only while the Manual Sust. tab next to it is On." },
-    { "fx_sust_on",     "Manual Sustain: Off / On",
-      "The Swell's 8', 4' and 2' tabs ring on after you let go of the key, like a struck bell. The tab next to it sets how long." },
+      "How long the notes ring on: Med. about 0.7 seconds, Long about 2.4. It is the Sustain rocker's Med. and Long." },
+    { "fx_sust_on",     "Manual Sustain: Off / Med. / Long",
+      "The Swell's 8', 4' and 2' tabs ring on after you let go of the key, like a struck bell: Med. about 0.7 seconds, Long about 2.4." },
     { "fx_attack_slow", "Manual Attack: Normal / Slow", "Slow: the Swell's 8', 4' and 2' tabs start softly instead of at once." },
     { "fx_accordion",   "Accordion",    "Reedy accordion. Its notes start softly: it sets Manual Attack to Slow while it is down." },
     { "fx_harpsichord", "Harpsichord",  "Bright and wiry. Its notes ring on: it switches on the medium sustain while it is down." },
+    { kParamPiano,      "Piano",
+      "A simple electric piano made from the Swell's reeds and strings. Every key you press strikes the whole chord again, and it dies "
+      "away in under three seconds. It switches on the long sustain while it is down. From the Lowrey H25R." },
     { "fx_vibraharp",   "Vibra-Harp",   "Mellow, like a vibraphone. While it is down it also switches on the long sustain and a slow, heavy vibrato." },
     { "fx_guitar",      "Guitar",       "Hawaiian guitar. While it is down it also switches on the long sustain and a slow, heavy vibrato." },
     { "fx_musicbox",    "Music Box",    "Small, high and tinkling. It switches on the long sustain while it is down." },
@@ -88,6 +91,11 @@ inline constexpr HelpText kHelpTexts[] = {
     { "gr_solo4",        "Solo 4'",         "Makes the Great's 4' tabs louder (+8 dB). No sound of its own." },
     { "gr_flute4",       "Flute 4'",        "Clear flute, an octave above the keys." },
     { "gr_string4",      "String 4'",       "Bright string, an octave above the keys." },
+    { kParamGreatTibia223, "Tibia 2 2/3'",
+      "A flute an octave and a fifth above the keys: it adds colour to the left hand's chords. Mix it with Melodia and Flute 4'. "
+      "From the Lowrey H25R." },
+    { kParamGreatTibia2, "Tibia 2'",
+      "A high, clear flute, two octaves above the keys. In the high keys it drops back an octave, as organs do. From the Lowrey H25R." },
 
     // ---------------------------------------------------------------- Vibrato, chorus, ensemble
     { "vib_fast", "Tremolo and Vibrato speed", "Slow or Fast, for the Vibrato and for Swell Trem together." },
@@ -335,11 +343,11 @@ static_assert (allHaveHelp (kGreatTabs, 1), "every Great tab needs a help text (
 static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text");
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
-static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kChiffTab, kAccompTab, kGlideDepthTab,
+static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");
-static_assert (combosHaveHelp (kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedSust, kComboPedLevel, kComboStereoSwell,
+static_assert (combosHaveHelp (kComboManualSust, kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedSust, kComboPedLevel, kComboStereoSwell,
                                kComboStereoGreat, kComboStereoTibia, kComboStereoReed, kComboWow, kComboPercussion, kComboRepeat), "every three-position rocker needs a help text");
 static_assert (helpText (kParamPedalWow) != nullptr && helpText (kParamPedalWowFoot) != nullptr, "the Wow Wow pedal needs its help texts");
 } // namespace lowrey

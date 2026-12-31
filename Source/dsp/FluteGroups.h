@@ -96,18 +96,21 @@ inline constexpr FluteGroupSet kFluteGroups[kNumGenerators][kNumFootages] = {
                         { 70, 75, 1700, 0.82f }, { 76, 81, 2400, 0.82f },
                         { 82, 87, 3400, 0.81f }, { 88, 93, 4800, 0.81f },
                         { 94, 96, 3400, 0.83f } } },
-    // The H25R's two Tibias on this generator: a group for every half octave, as on the H25R, up to where the tones end;
-    // then the keys the coils play sit on their coil's figure, 3400 and 4800 by turns, through every repetition.
-    /* 1 3/5' */ { 9, { { 36, 50,  600, 0.88f }, { 51, 56,  850, 0.81f }, { 57, 62, 1200, 0.81f },
-                        { 63, 68, 1700, 0.82f }, { 69, 72, 2400, 0.82f }, { 73, 78, 3400, 0.81f },
-                        { 79, 84, 4800, 0.81f }, { 85, 90, 3400, 0.81f }, { 91, 96, 4800, 0.81f } } },
-    /* 1'     */ { 9, { { 36, 54, 1200, 0.88f }, { 55, 60, 1700, 0.82f }, { 61, 64, 2400, 0.82f },
-                        { 65, 70, 3400, 0.81f }, { 71, 76, 4800, 0.81f }, { 77, 82, 3400, 0.81f },
-                        { 83, 88, 4800, 0.81f }, { 89, 94, 3400, 0.81f }, { 95, 96, 4800, 0.81f } } }
+    // The H25R's two Tibias on this generator go by the Lincolnwood's own logic, not by the H25R's groups (owner, 2026-12-31):
+    // the 1' has the 2's key ranges a step-pair up, as the 2' has the 4's; the 1 3/5' has the figure the 2' has for the same
+    // sounding pitch, four keys further up. Then the keys the coils play sit on their coil's figure, 3400 and 4800 by turns,
+    // through every repetition.
+    /* 1 3/5' */ { 8, { { 36, 54,  850, 0.88f }, { 55, 60, 1200, 0.81f }, { 61, 66, 1700, 0.82f },
+                        { 67, 72, 2400, 0.82f }, { 73, 78, 3400, 0.81f }, { 79, 84, 4800, 0.81f },
+                        { 85, 90, 3400, 0.81f }, { 91, 96, 4800, 0.81f } } },
+    /* 1'     */ { 8, { { 36, 58, 1700, 0.88f }, { 59, 64, 2400, 0.82f }, { 65, 70, 3400, 0.81f },
+                        { 71, 76, 4800, 0.81f }, { 77, 82, 3400, 0.81f }, { 83, 88, 4800, 0.81f },
+                        { 89, 94, 3400, 0.81f }, { 95, 96, 4800, 0.81f } } }
   },
   { // ---- H25R (Dwg. 5 and 6 of the R-1's half of the manual, checked against the R-2's): the groups and figures printed
     // there, the gains by the rule above. Its ladder starts at 150 and its breaks lie about two notes higher.
-    // The Great's 8' (Dwg. 4) goes over to its second group two notes later: kH25RGreat8Group2. The 5 1/3' and Tone
+    // The Great (Dwg. 4) has the same, but for its 8', which goes over to its second group two notes later (kH25RGreat8Group2),
+    // and its 2 2/3', whose lowest group is on 425 (kH25RGreat223Low). The 5 1/3' and Tone
     // Color are not on the H25R and keep the Lincolnwood's groups.
     /* 16'    */ { 6, { { 36, 66,  150, 0.83f }, { 67, 72,  212, 0.54f }, { 73, 78,  300, 0.54f },
                         { 79, 84,  425, 0.54f }, { 85, 90,  600, 0.54f }, { 91, 96,  850, 0.54f } } },
@@ -155,6 +158,7 @@ static_assert (fluteGroupsOnLadder(), "a flute group has a cut-off that is not i
 
 // Group of a key (0-based key index, key 0 = MIDI 36) for a footage; -1 if not covered.
 inline constexpr int kH25RGreat8Group2 = 19;   // G2 (Lowrey's name), key 0 = C1
+inline constexpr FluteGroup kH25RGreat223Low { 36, 53, 425, 0.88f };
 inline int fluteGroupOfKey (Footage f, int key, int generator = GenLincolnwood) noexcept
 {
     const int midi = 36 + key;

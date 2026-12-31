@@ -295,6 +295,11 @@ void LowreyAudioProcessor::addParameters()
     // and the Wow Wow it plays with the foot
     add (choice (kParamPedalWow, "Pedal Wow Wow", { "Off", "On" }, 0), "Special Effects");
     add (plain (kParamPedalWowFoot, "Pedal Wow Wow Position", 0.0f, 1.0f, 0.0f), "Special Effects");
+    // the H25R's two high Tibias of the Great (owner, 2026-12-31), after every other parameter
+    add (tab (kGreatTibia223Tab, "Great "), "Great");
+    add (tab (kGreatTibia2Tab, "Great "), "Great");
+    // and its Piano
+    add (tab (kPianoTab, "Effect "), "Special Effects");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -489,7 +494,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chiff = on (ap.chiff);
     s.pedalWow = on (ap.pedalWow);
     s.glideWhole = on (ap.glideWhole);
-    s.gakKeying = keying.load() == 1;
+    s.diodeKeying = keying.load() == 1;
     s.generator = generator.load() == 1 ? GenH25R : GenLincolnwood;
     {
         auto& y = s.synth;
@@ -994,7 +999,7 @@ const std::array<LowreyAudioProcessor::Choice, 4>& LowreyAudioProcessor::choices
           &Me::getPreampTube, &Me::setPreampTube, 0 },
         { kPresetSpeaker, &Me::speakerName, [] (const yup::String& n) { return speakerIndex (n); },
           &Me::getLeslieSpeaker, &Me::setLeslieSpeaker, kSpeakerWhenMissing },   // saved before 0.8.4: Jensen legacy
-        { kPresetKeying, &Me::keyingName, [] (const yup::String& n) { return n == keyingName (0) ? 0 : n == keyingName (1) ? 1 : -1; },
+        { kPresetKeying, &Me::keyingName, [] (const yup::String& n) { return keyingIndex (n); },
           &Me::getKeying, &Me::setKeying, 0 },
         { kPresetGenerator, &Me::generatorName, [] (const yup::String& n) { return n == generatorName (0) ? 0 : n == generatorName (1) ? 1 : -1; },
           &Me::getGenerator, &Me::setGenerator, 0 },

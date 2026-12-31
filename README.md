@@ -25,8 +25,8 @@ are all its own. The others make it stronger:
 | From the family | What it adds to the Lincolnwood |
 |---|---|
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
-| **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, softer key envelopes, and flutes and reeds placed apart in stereo |
-| **H25R Theater Console** (transistors) | Its two high Tibias, 1 3/5' and 1', its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, brings its pedal), and, if you like, its tone generator, which goes higher and has mellower flutes |
+| **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, and flutes and reeds placed apart in stereo |
+| **H25R Theater Console** (transistors) | Its high Tibias, 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, its Piano, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, brings its pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
 | **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
 | **D575 Cotillion** (integrated circuits) | A third set of Symphonic Strings, from a sawtooth, and the Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
@@ -189,9 +189,9 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
     controls** (click one to forget it) and **Forget all learned controls**.
   - *Sound*: **Amp oversampling** (Off to 16x: smoother highs when Drive distorts, more CPU; a
     setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, the organ's,
-    which dirties early and bit by bit; or 300B, clean for longer, then breaks up all at once), **Envelope** (how the Swell's notes start and
-    die away: the Lincolnwood's or the GAK25H's), **Generator** (the Lincolnwood's, or the H25R's, whose 4' never folds back
-    and whose 2' does so later) and the **10L-2S speaker**, a choice of cones for that Leslie. All but the
+    which dirties early and bit by bit; or 300B, clean for longer, then breaks up all at once), **Organ** (whose tone
+    generator, flute filters and key envelopes play: the Lincolnwood's, or the H25R's, whose notes start and end more softly,
+    whose 4' never folds back and whose 2' does so later) and the **10L-2S speaker**, a choice of cones for that Leslie. All but the
     oversampling are saved in presets.
 - **Rest the pointer on any control**: a balloon says what it does. On a phone or tablet, hold a tab and choose
   *What it does*.

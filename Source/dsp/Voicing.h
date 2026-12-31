@@ -52,6 +52,7 @@ enum Dest
     Form212, Form300, Form425, Form600, Form850, Form1200, Form1700, Form2400, // a rung of the reeds' ladder, in the order of kToneFilterHz
     StrAmp,                  // string doubler amplifier (broadband)
     KinuraCoil,              // Kinura 8' (GAK25H): a fixed coil band-pass, then the string amp (see Chassis)
+    PianoIn,                 // Piano (H25R): out of the chassis, to its keyer and filters (Piano.h)
     VoxCoupling              // Vox Humana 8': its own coupling network into the 1700 filter (Heritage Dwg. 5C)
 };
 
@@ -114,7 +115,8 @@ struct VoiceDef
 
 // Index order = kSwellTabs (0..18), the six effect voices (19..24), kGreatTabs[1..13] (25..37), Accomp 8' (38),
 // then the voices added later, whose parameters come after every older one: Nazard 2 2/3' (39), Kinura 8' (40),
-// Tibia 1 3/5' (41), Tibia 1' (42).
+// Tibia 1 3/5' (41), Tibia 1' (42), and the Great's Tibia 2 2/3' (43) and Tibia 2' (44),
+// and the Piano (45), an effect voice.
 // TabDefs.h checks these indices against the tabs when the plugin is built.
 inline constexpr int kVoiceSwellBase  = 0;
 inline constexpr int kVoiceEffectBase = 19;
@@ -124,7 +126,10 @@ inline constexpr int kVoiceNazard     = 39;
 inline constexpr int kVoiceKinura     = 40;
 inline constexpr int kVoiceTibia135   = 41;
 inline constexpr int kVoiceTibia1     = 42;
-inline constexpr int kNumVoices       = 43;
+inline constexpr int kVoiceGreatTibia223 = 43;
+inline constexpr int kVoiceGreatTibia2 = 44;
+inline constexpr int kVoicePiano      = 45;
+inline constexpr int kNumVoices       = 46;
 inline constexpr int kNumEffectVoices = kVoiceGreatBase - kVoiceEffectBase;
 inline constexpr int kVoiceChimes     = kVoiceEffectBase + 5;
 inline constexpr int kVoiceQuint      = 17;
@@ -158,7 +163,9 @@ inline constexpr Family kVoiceFamily[kNumVoices] = {
     NoFamily,                                                              // Accomp 8'
     FamSwMut,                                                              // Nazard 2 2/3' (a mutation: Solo 5 1/3'-2 2/3' raises it)
     FamSw8,                                                                // Kinura 8' (a Swell 8' voice: Solo 8' raises it)
-    FamSwMut, FamSw2                                                       // Tibia 1 3/5' (a mutation), Tibia 1' (with the 2')
+    FamSwMut, FamSw2,                                                      // Tibia 1 3/5' (a mutation), Tibia 1' (with the 2')
+    NoFamily, NoFamily,                                                    // the Great's Tibia 2 2/3' and 2': no Solo of their pitch there
+    NoFamily                                                               // Piano
 };
 
 // Keying that each special effect tab switches on while it is down, as printed on the tab
@@ -172,6 +179,8 @@ inline constexpr EffectKeying kEffectKeying[kNumEffectVoices] = {
     { false, 2, false },  // Music Box:   Sust. L
     { false, 2, false },  // Chimes:      Sust. L
 };
+
+inline constexpr EffectKeying kPianoKeying { false, 2, false };  // Piano: Sust. L (it opens the sustain line, Dwg. 2)
 
 inline constexpr VoiceDef kVoices[kNumVoices] = {
     // ------------------------------------------------ Swell
@@ -229,5 +238,11 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     // and through 120K on the 1': the first as loud as the Nazard, the second 82/120 of it.
     /* Tibia 1 3/5'  */ { Upper, 1, { { F135, Flute, .09f } } },
     /* Tibia 1'      */ { Upper, 1, { { F1, Flute, .0615f } } },
+    // The H25R's two high Tibias of the Great (Dwg. 4): every group feeds its filter through 120K, as the Tibia 8' does
+    // there (the 4' through 180K), so they come in as loud as Melodia 8'. The groups' own gains differ: .16 x .54 / .81.
+    /* Tibia 2 2/3'  */ { Lower, 1, { { FNazard, Flute, .107f } } },
+    /* Tibia 2'      */ { Lower, 1, { { F2, Flute, .16f } } },
+    // The H25R's Piano: the upper reed and string collectors as its preamps mix them (Dwg. 6), into Piano.h
+    /* Piano         */ { Upper, 3, { { F8, PianoIn, 1.0f }, { F4, PianoIn, .82f }, { F2, PianoIn, .37f } } },
 };
 } // namespace lowrey
