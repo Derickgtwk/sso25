@@ -39,6 +39,7 @@
 #include "MultiChannelChorus.h"
 #include "PedalWow.h"
 #include "Percussion.h"
+#include "Piano.h"
 #include "Chiff.h"
 #include "EnsembleBBD.h"
 #include <algorithm>
@@ -290,6 +291,7 @@ public:
         cGlideSoft    = tauCoef (kGlideSoftTau, sr);
         perc.prepare (sr);
         chiff.prepare (sr);
+        piano.prepare (sr);
         pedalWow.prepare (sr);
         cRepeatRise = tauCoef (kRepeatRiseTau, sr);
         cRepeatFall = (float) std::exp (-1.0 / (kRepeatFallTau * sr));
@@ -318,6 +320,7 @@ public:
         repeatTime = 0.0; repeatMix = 0.0f; repeatKick = 0;
         perc.reset();
         chiff.reset();
+        piano.reset();
         pedalWow.reset();
         for (int c = 0; c < 2; ++c) { repeatKey[c] = 0.0f; repeatGain[c] = 1.0f; repeatPulse[c] = false; }
         for (auto& p : point) p = FiringPoint {};
@@ -375,10 +378,11 @@ public:
     // while they are down. The panel's own rockers still work; the longer sustain wins.
     static Settings withEffectKeying (Settings s) noexcept
     {
-        for (int e = 0; e < kNumEffectVoices; ++e)
+        for (int e = 0; e <= kNumEffectVoices; ++e)
         {
-            if (s.voice[kVoiceEffectBase + e] <= 0.0f) continue;
-            const EffectKeying& k = kEffectKeying[e];
+            const bool isPiano = e == kNumEffectVoices;
+            if (s.voice[isPiano ? kVoicePiano : kVoiceEffectBase + e] <= 0.0f) continue;
+            const EffectKeying& k = isPiano ? kPianoKeying : kEffectKeying[e];
             if (k.slowAttack) s.attackSlow = true;
             if (k.sustain > 0)
             {
@@ -397,6 +401,7 @@ public:
         if (key >= 0 && key < kNumKeys && (division == kUpper || (division == kLower && settings.s2gOn)))
         {
             perc.strike();
+            piano.strike();
             if (repeatKeying() && settings.repeatTogether)   // so does the plain repeat
             {
                 if (settings.strikeSynced) repeatKick = (int) (std::min (kRepeatPulse, 0.5 * repeatClock()) * sr);
@@ -740,6 +745,7 @@ public:
                 perc.process (chassis[0].fluteSum, reeds);
                 upperOut = chassis[0].fluteSum + reeds;
             }
+            upperOut += piano.process (chassis[0].in[PianoOut]);   // with the reeds and strings, past the Percussion: it has its own
             if (upperCancelGain != 1.0f || upperCancelTarget != 1.0f)
             {
                 upperCancelGain += (upperCancelTarget - upperCancelGain) * cSmooth;
@@ -2005,6 +2011,7 @@ private:
     PedalWow pedalWow;                     // on both manuals, before their volume tabs
     float wowPedal = 0.0f;
     Chiff chiff;                           // on the upper manual's flutes
+    Piano piano;                           // on the upper manual's reed and string collectors
     Percussion perc;                       // on the upper manual's filters' output
     double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s
     float repeatMix = 0.0f;                // the Marimba Repeat tab, steady supply (0) to pulses (1), smoothed

@@ -131,6 +131,11 @@ inline constexpr const char* kParamGreatTibia2   = "gr_tibia2";
 inline constexpr TabDef kGreatTibia223Tab = { kParamGreatTibia223, "Tibia", "2 2/3'", "", "", C::Ivory, "" };
 inline constexpr TabDef kGreatTibia2Tab   = { kParamGreatTibia2, "Tibia", "2'", "", "", C::Ivory, "" };
 
+// Piano (owner, 2026-12-31), the H25R's (see dsp/Piano.h): an effect voice, among the Special Effects after Harpsichord. Engine
+// voice kVoicePiano; its parameter comes after every other one.
+inline constexpr const char* kParamPiano = "fx_piano";
+inline constexpr TabDef kPianoTab = { kParamPiano, "Piano", "", "", "", C::Ivory, "Sust. L" };
+
 // Chiff (owner, 2026-12-30), the H25R's (see dsp/Chiff.h): a puff of air at the start of the Swell's notes. An Off / On rocker with
 // the Percussion and the Repeat, which strikes it too; its parameter comes after every other one.
 inline constexpr const char* kParamChiff = "chiff";
@@ -495,7 +500,7 @@ constexpr int pedalLevelOfTab (const char* id) noexcept
 
 // ---------------------------------------------------------------- tab of each engine voice
 // Voice order (dsp/Voicing.h): the Swell tabs, the effect voices, the Great tabs after Accomp,
-// Accomp 8', then Nazard 2 2/3', Kinura 8', Tibia 1 3/5' and Tibia 1', the Great's Tibia 2 2/3' and 2'.
+// Accomp 8', then Nazard 2 2/3', Kinura 8', Tibia 1 3/5' and Tibia 1', the Great's Tibia 2 2/3' and 2', Piano.
 constexpr const char* voiceTabId (int voice) noexcept
 {
     return voice < kVoiceEffectBase ? kSwellTabs[voice - kVoiceSwellBase].id
@@ -507,7 +512,8 @@ constexpr const char* voiceTabId (int voice) noexcept
          : voice == kVoiceTibia135  ? kTibia135Tab.id
          : voice == kVoiceTibia1    ? kTibia1Tab.id
          : voice == kVoiceGreatTibia223 ? kGreatTibia223Tab.id
-                                    : kGreatTibia2Tab.id;
+         : voice == kVoiceGreatTibia2 ? kGreatTibia2Tab.id
+                                    : kPianoTab.id;
 }
 
 constexpr bool startsWith (const char* s, const char* prefix) noexcept
@@ -531,12 +537,13 @@ static_assert (kNumEffectTabs - kNumEffectSwitches == kNumEffectVoices, "one eng
 static_assert (kNumGreatTabs - 1 == kVoiceAccomp - kVoiceGreatBase, "one engine voice per Great tab after Accomp");
 static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kVoiceKinura && kVoiceKinura + 1 == kVoiceTibia135
                && kVoiceTibia135 + 1 == kVoiceTibia1 && kVoiceTibia1 + 1 == kVoiceGreatTibia223
-               && kVoiceGreatTibia223 + 1 == kVoiceGreatTibia2 && kVoiceGreatTibia2 + 1 == kNumVoices,
-               "Accomp 8', then Nazard 2 2/3', Kinura 8', the Swell's two Tibias and the Great's two, are the last voices");
+               && kVoiceGreatTibia223 + 1 == kVoiceGreatTibia2 && kVoiceGreatTibia2 + 1 == kVoicePiano && kVoicePiano + 1 == kNumVoices,
+               "Accomp 8', then Nazard 2 2/3', Kinura 8', the Swell's two Tibias, the Great's two and Piano are the last voices");
 static_assert (sameId (voiceTabId (kVoiceNazard), kParamNazard), "kVoiceNazard");
 static_assert (sameId (voiceTabId (kVoiceKinura), kParamKinura), "kVoiceKinura");
 static_assert (sameId (voiceTabId (kVoiceTibia135), kParamTibia135) && sameId (voiceTabId (kVoiceTibia1), kParamTibia1), "the Tibias");
 static_assert (sameId (voiceTabId (kVoiceGreatTibia223), kParamGreatTibia223) && sameId (voiceTabId (kVoiceGreatTibia2), kParamGreatTibia2), "the Great's Tibias");
+static_assert (sameId (voiceTabId (kVoicePiano), kParamPiano), "kVoicePiano");
 static_assert (isOldAccomp (voiceTabId (kVoiceAccomp)), "the old Accomp 8' is the first Great parameter");
 static_assert (sameId (voiceTabId (kVoiceQuint), "sw_quint513"), "kVoiceQuint");
 static_assert (sameId (voiceTabId (kVoiceToneColor), "sw_tonecolor"), "kVoiceToneColor");

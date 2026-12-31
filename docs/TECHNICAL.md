@@ -73,6 +73,11 @@ open with the new one.
   Piccolo's footages, so their foldback and groups follow the generator chosen; on the H25R's, the lowest group of the 2 2/3' is on
   425 Hz here, not 300, and on its top keys, past the one coil it has, the lower octave shows. Every group feeds its filter through 120K, as the Tibia 8' there: they come in as loud as Melodia 8'.
   No Solo tab raises them.
+- **Piano** (`fx_piano`, `Source/dsp/Piano.h`), the H25R's (Dwg. 2 and 6): an effect voice without a sound source of its own. The
+  Swell's 8', 4' and 2' reed and string collectors (1 : .82 : .37, from the mixing preamps) go through one keyer for all the notes,
+  the same circuit as the GAK25H's Percussion, and three LC filters side by side, solved as drawn. Any upper key strikes it
+  again; it dies in 2.75 s, and holds Sustain Long meanwhile. Assumed: the FET, the coils' resistance, the impedances at the
+  filters' ends, and its level (a struck chord as loud as the Harpsichord). It goes with the reeds and strings, past the Percussion.
 - **Two keying systems**, as in the organ:
   - direct contacts: Swell 16', 5 1/3', 2 2/3' and Great 8', 4';
   - neon and capacitor "firing": Swell 8'-4'-2'. This is what gives Sustain (Med./Long), slow

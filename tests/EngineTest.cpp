@@ -309,6 +309,45 @@ int main (int argc, char** argv)
                 CHECK (pitch && lo > 1.0e-4, "%s sounds at its written pitch on generator %d", name, g);
             }
 
+        // Piano (H25R Dwg. 2): the three filters against the network solved by hand at a few frequencies (dB against 60 Hz),
+        // then its decay, a new strike by another key, the ring after the key and the silence with the tab up
+        {
+            const double want[][2] = { { 100, -1.6 }, { 400, -9.8 }, { 800, -12.5 }, { 1200, -7.3 }, { 1500, -23.8 }, { 2000, -16.0 } };
+            auto gainAt = [] (double hz)
+            {
+                Piano p; p.prepare (SR); double a = 0, b = 0;
+                for (int i = 0; i < (int) SR; ++i)
+                {
+                    if (i % 800 == 0) p.strike();   // held fully open
+                    const double w = 2 * 3.141592653589793 * hz * i / SR, y = p.process ((float) std::sin (w));
+                    if (i >= (int) SR / 2) { a += y * std::cos (w); b += y * std::sin (w); }
+                }
+                return 10 * std::log10 (a * a + b * b);
+            };
+            const double low = gainAt (60); bool shape = true;
+            for (auto& w : want) if (std::fabs (gainAt (w[0]) - low - w[1]) > 0.6) shape = false;
+            CHECK (shape, "Piano: its three filters as the drawing's network");
+
+            auto e = std::make_unique<Engine>(); Settings s; s.voice[kVoicePiano] = 1.0f;
+            e->setSettings (s); e->prepare (SR);
+            auto rms = [&] (double secs)
+            {
+                std::vector<float> x ((size_t) (SR * secs)); e->render (x.data(), (int) x.size());
+                double q = 0; const size_t from = x.size() - (size_t) (SR * 0.05);
+                for (size_t i = from; i < x.size(); ++i) q += x[i] * x[i];
+                return std::sqrt (q / (SR * 0.05));
+            };
+            e->noteOn (Engine::kUpper, 24);
+            const double struck = rms (0.1), after1 = rms (0.9), after3 = rms (2.0);
+            e->noteOn (Engine::kUpper, 31);
+            const double again = rms (0.1);
+            e->noteOff (Engine::kUpper, 24); e->noteOff (Engine::kUpper, 31);
+            const double rings = rms (0.2);
+            std::printf ("info: Piano: struck %.4f, 1 s %.4f, 3 s %.6f, struck again %.4f, 0.2 s after the keys %.4f\n", struck, after1, after3, again, rings);
+            CHECK (struck > 0.01 && after1 < 0.6 * struck && after1 > 0.1 * struck && after3 < 0.01 * struck, "Piano dies away under a held key, in under 3 s");
+            CHECK (again > 0.7 * struck && rings > 0.1 * struck, "Piano: a new key strikes the whole chord again, and the notes ring on after the keys");
+        }
+
         // changed under a held chord: no click, and afterwards the same as an engine that had it from the start
         {
             auto run = [&] (int before, int after)

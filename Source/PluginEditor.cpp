@@ -3026,6 +3026,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     manualSust->onMenu = [this, manualSust] { showParamMenu (manualSust->pressY() < 2.0f / 3.0f ? "fx_sust_on" : "fx_sust_long", *manualSust); };
     stock[gSustain] = comboGroup ("SUST. - ATTACK", { manualSust, add (kEffectTabs[2], true, true, false) });
     stock[gVoices] = group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false);
+    // the H25R's Piano (an addition, 2026-12-31) after Harpsichord
+    stock[gVoices].tabs.insert (stock[gVoices].tabs.begin() + 2, add (kPianoTab, false, true, false));
     stock[gGr8] = group ("8'", &kAccompTab, 0, 1, false, false, true);
     for (int i = 1; i < 11; ++i) stock[gGr8].tabs.push_back (add (kGreatTabs[i], false, false, true));
     stock[gGr4] = group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true);

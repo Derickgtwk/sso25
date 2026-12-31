@@ -298,6 +298,8 @@ void LowreyAudioProcessor::addParameters()
     // the H25R's two high Tibias of the Great (owner, 2026-12-31), after every other parameter
     add (tab (kGreatTibia223Tab, "Great "), "Great");
     add (tab (kGreatTibia2Tab, "Great "), "Great");
+    // and its Piano
+    add (tab (kPianoTab, "Effect "), "Special Effects");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const

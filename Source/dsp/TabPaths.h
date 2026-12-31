@@ -24,11 +24,11 @@ constexpr int collectorOf (KeyingSystem k, int footage, int slot) noexcept { ret
 
 // inputs of one manual's chassis: the flutes' ladder, the reeds' ladder, the string amp, and the two networks of
 // single tabs (Kinura's coil, Vox Humana's coupling)
-enum ChassisInput { FluteIn = 0, ReedIn = kNumToneFilters, StringIn = 2 * kNumToneFilters, KinuraIn, VoxIn, kNumChassisInputs };
+enum ChassisInput { FluteIn = 0, ReedIn = kNumToneFilters, StringIn = 2 * kNumToneFilters, KinuraIn, VoxIn, PianoOut, kNumChassisInputs };
 
 constexpr int chassisInputOf (Dest d) noexcept
 {
-    return d == StrAmp ? (int) StringIn : d == KinuraCoil ? (int) KinuraIn : d == VoxCoupling ? (int) VoxIn : (int) ReedIn + ((int) d - (int) Form212);
+    return d == StrAmp ? (int) StringIn : d == KinuraCoil ? (int) KinuraIn : d == PianoIn ? (int) PianoOut : d == VoxCoupling ? (int) VoxIn : (int) ReedIn + ((int) d - (int) Form212);
 }
 
 // The tabs that take some of a footage's groups name the Lincolnwood's (Grps and into in Voicing.h). The H25R's 8' and 4'
