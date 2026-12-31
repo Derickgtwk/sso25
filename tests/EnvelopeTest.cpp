@@ -269,11 +269,11 @@ int main()
 #endif
     }
 
-    // GAK25H keying (owner, 2026-12-22): per-key 40 MFD capacitor and diode gates (Schematic 1)
+    // H25R keying (owner, 2026-12-31): each key's capacitor and diode gates, on both manuals (Dwg. 2)
     {
         auto trace = [] (double sr, bool sus, bool lng, bool slow, int keys)
         {
-            Settings s = flute8(); s.gakKeying = true; s.sustOn = sus; s.sustLong = lng; s.attackSlow = slow;
+            Settings s = flute8(); s.diodeKeying = true; s.sustOn = sus; s.sustLong = lng; s.attackSlow = slow;
             Engine e; e.prepare (sr); e.setSettings (s);
             const int total = (int) (3.5 * sr);
             std::vector<float> tr ((size_t) total), out (1);
@@ -295,18 +295,18 @@ int main()
             const double atkS4 = crossing (slow4, sr, 0.1, 0.9 * slow4[(size_t) (0.55 * sr)], true);
             const double rel = crossing (off, sr, 0.6, 0.01 * held, false);
             const double tMed = crossing (med, sr, 0.6, 0.01 * held, false), tLong = crossing (lng, sr, 0.6, 0.01 * held, false);
-            std::printf ("info: GAK25H keying at %.0f Hz: held %.3f, attack %.1f ms (Slow %.0f ms, chord %.0f ms), release to -40 dB %.0f ms, Medium %.2f s, Long %.2f s\n",
+            std::printf ("info: H25R keying at %.0f Hz: held %.3f, attack %.1f ms (Slow %.0f ms, chord %.0f ms), release to -40 dB %.0f ms, Medium %.2f s, Long %.2f s\n",
                          sr, held, atk * 1000, atkS * 1000, atkS4 * 1000, rel * 1000, tMed, tLong);
-            CHECK (held > 0.95f && held < 1.05f, "GAK keying %.0f Hz: a held key passes the full tone (%.3f)", sr, held);
-            CHECK (atk > 0.001 && atk < 0.008, "GAK keying %.0f Hz: attack 50 ohm x 40 MFD, a few ms", sr);
-            CHECK (atkS > 0.025 && atkS < 0.08 && atkS4 > atkS, "GAK keying %.0f Hz: Attack Slow (390 ohm shared) slower, a chord slower than one note", sr);
-            CHECK (rel > 0.06 && rel < 0.2, "GAK keying %.0f Hz: no sustain, released through 820 ohm in about a tenth of a second", sr);
-            CHECK (tMed > 0.5 && tMed < 0.9, "GAK keying %.0f Hz: Sustain Medium near the Festival's 0.65 s", sr);
-            CHECK (tLong > 1.8 && tLong < 2.2, "GAK keying %.0f Hz: Sustain Long about 2 s (owner)", sr);
-            CHECK (maxStep (lng, sr) < 0.05f && maxStep (slow4, sr) < 0.05f, "GAK keying %.0f Hz: no steps", sr);
+            CHECK (held > 0.95f && held < 1.05f, "H25R keying %.0f Hz: a held key passes the full tone (%.3f)", sr, held);
+            CHECK (atk > 0.009 && atk < 0.018, "H25R keying %.0f Hz: attack 56 ohm x 99 MFD, about 13 ms", sr);
+            CHECK (atkS > 0.035 && atkS < 0.09 && atkS4 > atkS, "H25R keying %.0f Hz: Attack Slow (180 ohm a feed) slower, two notes on one feed slower than one", sr);
+            CHECK (rel > 0.045 && rel < 0.09, "H25R keying %.0f Hz: no sustain, released through 1.2K to -27 V in 65 ms", sr);
+            CHECK (tMed > 0.9 && tMed < 1.3, "H25R keying %.0f Hz: Sustain Medium about 1.1 s to -40 dB (zener assumed 10 V)", sr);
+            CHECK (tLong > 1.9 && tLong < 2.4, "H25R keying %.0f Hz: Sustain Long about 2.2 s", sr);
+            CHECK (maxStep (lng, sr) < 0.05f && maxStep (slow4, sr) < 0.05f, "H25R keying %.0f Hz: no steps", sr);
         }
         // every key comes to rest after its tail
-        Settings s = flute8(); s.gakKeying = true; s.sustOn = true; s.sustLong = true;
+        Settings s = flute8(); s.diodeKeying = true; s.sustOn = true; s.sustLong = true;
         Engine e; e.prepare (48000.0); e.setSettings (s);
         std::vector<float> out (256);
         for (int k = 0; k < kNumKeys; ++k) e.noteOn (Engine::kUpper, k);
@@ -314,8 +314,45 @@ int main()
         for (int k = 0; k < kNumKeys; ++k) e.noteOff (Engine::kUpper, k);
         for (int b = 0; b < 1500; ++b) e.render (out.data(), 256);   // 8 s
         int awake = 0;
-        for (int k = 0; k < kNumKeys; ++k) awake += e.gakKeyAwake (k);
-        CHECK (awake == 0 && e.envelopesAwake() == 0, "GAK keying: 8 s after a Long release every key is at rest (%d awake)", awake);
+        for (int k = 0; k < kNumKeys; ++k) awake += e.diodeKeyAwake (k);
+        CHECK (awake == 0 && e.envelopesAwake() == 0, "H25R keying: 8 s after a Long release every key is at rest (%d awake)", awake);
+
+        // the Great has its own, smaller keyers; and the organ can be changed while keys sound, without a jump
+        Settings g = flute8(); g.diodeKeying = true;
+        Engine lower; lower.prepare (48000.0); lower.setSettings (g);
+        std::vector<float> tr, one (1);
+        for (int n = 0; n < 48000; ++n)
+        {
+            if (n == 4800) lower.noteOn (Engine::kLower, 24);
+            if (n == 28800) lower.noteOff (Engine::kLower, 24);
+            lower.render (one.data(), 1);
+            tr.push_back (lower.lowerKeyLevel (24));
+        }
+        const float full = tr[28000];
+        const double up = crossing (tr, 48000.0, 0.1, 0.9 * full, true), down = crossing (tr, 48000.0, 0.6, 0.01 * full, false);
+        std::printf ("info: H25R keying, Great: held %.3f, attack %.1f ms, release to -40 dB %.0f ms\n", full, up * 1000, down * 1000);
+        CHECK (full > 0.98f && full < 1.02f && up > 0.006 && up < 0.013 && down > 0.1 && down < 0.2, "H25R keying: the Great's keys through 100 ohm and 40 MFD, released through 1K");
+        CHECK (tr.back() == 0.0f, "H25R keying: the Great's keys come to rest");
+
+        Settings neon = flute8(); neon.sustOn = true;
+        Settings diodes = neon; diodes.diodeKeying = true;
+        Engine sw; sw.prepare (48000.0); sw.setSettings (neon);
+        std::vector<float> block (64);
+        auto run = [&] (int blocks) { for (int b = 0; b < blocks; ++b) sw.render (block.data(), 64); };
+        sw.noteOn (Engine::kUpper, 30); sw.noteOn (Engine::kLower, 20);
+        run (300);
+        bool steady = true;
+        for (int turn = 0; turn < 6; ++turn)
+        {
+            sw.setSettings (turn % 2 == 0 ? diodes : neon);
+            sw.render (one.data(), 1);
+            if (sw.upperKeyLevel (30) < 0.9f || sw.lowerKeyLevel (20) < 0.9f) steady = false;
+            run (100);
+        }
+        CHECK (steady, "The organ changed under held keys: both manuals sound on at their level");
+        sw.noteOff (Engine::kUpper, 30); sw.noteOff (Engine::kLower, 20);
+        sw.setSettings (diodes); run (3000); sw.setSettings (neon); run (3000);
+        CHECK (sw.envelopesAwake() == 0 && ! sw.diodeKeyAwake (30) && ! sw.diodeKeyAwake (20), "The organ changed under dying keys: nothing stays awake");
     }
 
     std::printf ("\n%s (%d failures)\n", failures == 0 ? "ALL ENVELOPE TESTS PASSED" : "ENVELOPE TESTS FAILED", failures);

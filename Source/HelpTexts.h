@@ -42,10 +42,10 @@ inline constexpr HelpText kHelpTexts[] = {
       "on its own. From the Lowrey GAK25H." },
     { kParamTibia135,  "Tibia 1 3/5'",
       "A high flute two octaves and a third above the keys. A little of it gives a theatre organ its colour: mix it with lower flutes. "
-      "From the Lowrey H25R, where its top four keys are silent: so they are with Generator on H25R (right-click the wood)." },
+      "From the Lowrey H25R, where its top four keys are silent: so they are with Organ on H25R (right-click the wood)." },
     { kParamTibia1,    "Tibia 1'",
       "The highest flute, three octaves above the keys: a silvery top for the other flutes. In the high keys it drops back an octave, "
-      "as organs do; with Generator on H25R (right-click the wood) that starts higher up. From the Lowrey H25R." },
+      "as organs do; with Organ on H25R (right-click the wood) that starts higher up. From the Lowrey H25R." },
 
     // ---------------------------------------------------------------- Special Effects
     { "fx_sust_long",   "Manual Sustain: Med. / Long",

@@ -47,11 +47,12 @@ open with the new one.
   - Mutations above E7: the top keys (A#6..C7) repeat an octave down.
   - Tone Color from A#5 up: the V1 masters through the doubler coils, a true 2 2/3' (drawing 5A).
     A#5..D#6 on the 3400, E6..A6 on the 4800, A#6..C7 repeat A#5..C6 on the 3400.
-- **A second tone generator, the H25R's** (`Settings::generator`; owner, 2026-12-30), in the right-click menu, saved by name in
-  presets and projects (`generator`). From the service manual of the Lowrey H25R Theater Console (Dwg. 4, 5, 6 and the diode charts;
+- **A second organ's circuits, the H25R's** (owner, 2026-12-30 and 31): Organ in the right-click menu sets its tone generator
+  (`Settings::generator`) and its keying (`Settings::diodeKeying`, below) together. They are saved apart, by name, in presets
+  and projects (`generator`, `keying`), because they were two choices at first and a preset may mix them. From the service manual of the Lowrey H25R Theater Console (Dwg. 4, 5, 6 and the diode charts;
   Lowrey's key names here): only how far the tones reach, the foldback and the flute groups change.
   - 73 tones for the manuals, up to C8 (the Lincolnwood's 65 end at E7). The top is deduced from the keys where the drawings go
-    over to the coils. The waves, the flute filters' shape and the keying stay the Lincolnwood's.
+    over to the coils. The waves and the flute filters' shape stay the Lincolnwood's.
   - 8' and 4' never fold back; 16' repeats on the lowest octave, as before; 2' goes through the coils from C#5 at its own pitch.
     The coils are 4800 and 6800 Hz here, six keys each.
   - The flute ladder starts at 150 Hz (8' and 16') and changes filter about two keys higher. A tab that names some of the
@@ -92,6 +93,15 @@ open with the new one.
       by the buss, so new keys do not cut the sustain of others. The manual gives no times; from the
       owner's recordings, the note dies about 0.65 s (Med.) and 2.4 s (Long) after the key is
       released.
+- **The H25R's keying** (`DiodeKeyer` in `LowreyEngine.h`; service manual Dwg. 2), instead of both systems above with Organ on
+  H25R. Each key has a capacitor whose voltage opens diode gates, one per footage, so every note starts and dies on its own.
+  - Swell: 56 ohm, 99 MFD, seven gates. 13 ms to 90%; released, 65 ms through 1.2K to -27 V. Sustain Med. stops that path at a
+    zener, Long opens it and takes the bias line from -27 to -7 V: 0.85 and 1.5 s to -20 dB. Attack Slow: 180 ohm in each of
+    the four feeds, shared by the closed keys on it.
+  - Great: 100 ohm, 40 MFD, four gates, 1K to ground: 9 ms to 90%, 150 ms to -40 dB.
+  - Not printed: the zener's voltage (10 V assumed). Left out, for want of tabs: its Sustain Short, Accomp. Sustain and Staccato.
+  - Up to 0.8.5 the menu had the GAK25H's circuit here, on the Swell only (50 ohm, 40 MFD, four gates, 820 ohm). Its name in a
+    preset or project (`keying="GAK25H"`) is read as the H25R's.
 - **Chiff** (`chiff`, `Source/dsp/Chiff.h`), from the H25R (service manual Dwg. 1, 2, 5 and 8): a puff of 20 to 30 ms at the
   start of each Swell note from the second F up, two octaves and a fifth over the key, through the high Tibias' filters and coils.
   - Each key's keying circuit is solved with the printed parts. It hangs on the keying line, so both repeats strike it again;

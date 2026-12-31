@@ -489,7 +489,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chiff = on (ap.chiff);
     s.pedalWow = on (ap.pedalWow);
     s.glideWhole = on (ap.glideWhole);
-    s.gakKeying = keying.load() == 1;
+    s.diodeKeying = keying.load() == 1;
     s.generator = generator.load() == 1 ? GenH25R : GenLincolnwood;
     {
         auto& y = s.synth;
@@ -994,7 +994,7 @@ const std::array<LowreyAudioProcessor::Choice, 4>& LowreyAudioProcessor::choices
           &Me::getPreampTube, &Me::setPreampTube, 0 },
         { kPresetSpeaker, &Me::speakerName, [] (const yup::String& n) { return speakerIndex (n); },
           &Me::getLeslieSpeaker, &Me::setLeslieSpeaker, kSpeakerWhenMissing },   // saved before 0.8.4: Jensen legacy
-        { kPresetKeying, &Me::keyingName, [] (const yup::String& n) { return n == keyingName (0) ? 0 : n == keyingName (1) ? 1 : -1; },
+        { kPresetKeying, &Me::keyingName, [] (const yup::String& n) { return keyingIndex (n); },
           &Me::getKeying, &Me::setKeying, 0 },
         { kPresetGenerator, &Me::generatorName, [] (const yup::String& n) { return n == generatorName (0) ? 0 : n == generatorName (1) ? 1 : -1; },
           &Me::getGenerator, &Me::setGenerator, 0 },

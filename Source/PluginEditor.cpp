@@ -2464,24 +2464,17 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         preMenu.item (yup::String (TubeAmp::preampTubeName (i)) + "  (" + tubeNotes[i] + ")", true, pre == i, [this, i] { proc.setPreampTube (i); proc.changedByHand(); });
     m.addSub (yup::String ("Pre-amp tube: ") + TubeAmp::preampTubeName (pre) + offLine, preMenu, ! onLine);
 
-    // the keying of the upper manual (owner, 2026-12-22): the Festival's neons or the GAK25H's diodes
+    // whose circuits (owner, 2026-12-31): the tone generator with its foldback and flute filters, and the key envelopes, as one
     {
-        const int kc = proc.getKeying();
-        auto keyMenu = m.sub();
-        keyMenu.note ("Upper manual. Saved in presets");
-        keyMenu.item ("Lincolnwood  (neon keying: crisp, the organ's own)", true, kc == 0, [this] { proc.setKeying (0); proc.changedByHand(); });
-        keyMenu.item ("GAK25H  (diode keying: soft release, every note fades on its own)", true, kc == 1, [this] { proc.setKeying (1); proc.changedByHand(); });
-        m.addSub (yup::String ("Envelope: ") + LowreyAudioProcessor::keyingName (kc), keyMenu);
-    }
-
-    // the tone generator (owner, 2026-12-30): how far the tones reach, the foldback and the flute filters' groups
-    {
-        const int gen = proc.getGenerator();
-        auto genMenu = m.sub();
-        genMenu.note ("Both manuals. Saved in presets");
-        genMenu.item ("Lincolnwood  (the organ's own: 4' and 2' fold back from the high F)", true, gen == 0, [this] { proc.setGenerator (0); proc.changedByHand(); });
-        genMenu.item ("H25R  (theatre Lowrey: the tones go higher, mellower flutes)", true, gen == 1, [this] { proc.setGenerator (1); proc.changedByHand(); });
-        m.addSub (yup::String ("Generator: ") + LowreyAudioProcessor::generatorName (gen), genMenu);
+        const int organ = proc.getOrgan();
+        auto organMenu = m.sub();
+        organMenu.note ("Tone generator, flute filters and key envelopes. Saved in presets");
+        organMenu.item ("Lincolnwood  (tubes: crisp keys, 4' and 2' fold back from the high F)", true, organ == 0, [this] { proc.setOrgan (0); proc.changedByHand(); });
+        organMenu.item ("H25R  (transistors: softer keys, mellower flutes, tones that go higher)", true, organ == 1, [this] { proc.setOrgan (1); proc.changedByHand(); });
+        if (organ < 0)   // a preset from when they were two choices
+            organMenu.note (yup::String ("This preset mixes them: tones ") + LowreyAudioProcessor::generatorName (proc.getGenerator())
+                            + ", keys " + LowreyAudioProcessor::keyingName (proc.getKeying()));
+        m.addSub (yup::String ("Organ: ") + LowreyAudioProcessor::organName (organ), organMenu);
     }
 
     // the speaker response of Leslie Internal (owner, 2026-12-11): the Festival curves from before
