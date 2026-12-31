@@ -337,6 +337,48 @@ int main (int argc, char** argv)
     { EvList c; c.midi (0xB0, 11, 0); q.block (&c); } const double soft = q.rms (100);
     check (soft < loud * 0.3, "CC 11 = 0 (expression)", loud, soft);
     { EvList c; c.midi (0xB0, 11, 127); q.block (&c); }
+    {
+        // the one pedal (CC 11) with WOW on: it plays the wah, the volume holds, and is taken up again where it was left
+        clap_id wow = CLAP_INVALID_ID, foot = CLAP_INVALID_ID;
+        for (uint32_t i = 0; i < q.params->count (q.p); ++i)
+        {
+            clap_param_info info {}; if (! q.params->get_info (q.p, i, &info)) continue;
+            if (std::string (info.name) == "Pedal Wow Wow") wow = info.id;
+            if (std::string (info.name) == "Pedal Wow Wow Position") foot = info.id;
+        }
+        auto set = [&] (double v) { EvList c; c.param (wow, v); q.block (&c); };
+        auto cc = [&] (int n, int v) { EvList c; c.midi (0xB0, (uint8_t) n, (uint8_t) v); q.block (&c); };
+        auto footAt = [&] { double v = -1; q.params->get_value (q.p, foot, &v); return v; };
+        auto level = [&] { q.rms (40); return q.rms (100); };
+        const double open = level();
+        cc (11, 80); const double part = level();
+        set (1); q.block(); check (std::fabs (footAt() - 80 / 127.0) < 1e-3, "WOW on: the wah starts where the pedal stands", footAt());
+        cc (11, 0); check (footAt() < 1e-3, "WOW on: CC 11 plays the wah", footAt());
+        set (0); const double held = level();
+        check (std::fabs (held / part - 1.0) < 0.1 && part < 0.9 * open, "WOW off: the volume is where it was left", held, part, open);
+        cc (11, 40); check (std::fabs (level() / part - 1.0) < 0.1, "... and waits for the pedal", part);
+        cc (11, 100); cc (11, 0); const double down = level();
+        check (down < loud * 0.3, "... which takes it up when it passes that place", down, loud);
+        cc (11, 127);
+        std::string was;   // the project as it stands, and the same with CC 20 learned for the wah
+        clap_ostream os { &was, [] (const clap_ostream* st, const void* b, uint64_t n) -> int64_t { ((std::string*) st->ctx)->append ((const char*) b, n); return (int64_t) n; } };
+        q.state->save (q.p, &os);
+        const auto from = was.find ("<LowreyState"), to = was.rfind ("</LowreyState>");   // the text, without what the CLAP wrapper puts round it
+        std::string xml = from < to && to != std::string::npos ? was.substr (from, to + 14 - from) : std::string(); const std::string none = "<MidiMap/>"; const auto at0 = xml.find (none);
+        check (at0 != std::string::npos, "the saved project, nothing learned");
+        if (at0 != std::string::npos) xml.replace (at0, none.size(), "<MidiMap><Map key=\"20\" param=\"pedal_wow_foot\" toggle=\"0\"/></MidiMap>");
+        auto load = [&] (std::string& s)
+        {
+            struct In { std::string* s; size_t pos = 0; } in { &s };
+            clap_istream is { &in, [] (const clap_istream* st, void* b, uint64_t n) -> int64_t
+                { auto* i = (In*) st->ctx; n = std::min<uint64_t> (n, i->s->size() - i->pos); memcpy (b, i->s->data() + i->pos, n); i->pos += n; return (int64_t) n; } };
+            q.p->stop_processing (q.p); q.state->load (q.p, &is); q.p->start_processing (q.p);
+        };
+        load (xml); set (1); q.block (&on); cc (20, 64);
+        const double at = footAt(), before = level(); cc (11, 0); const double after = level();
+        check (std::fabs (at - 64 / 127.0) < 1e-3 && footAt() == at && before > 1e-3 && after < before * 0.3, "a second pedal learned for the wah: CC 11 stays with the volume", at, before, after);
+        cc (11, 127); set (0); load (was); q.block (&off); q.rms (190); q.block (&on);
+    }
     { EvList c; c.midi (0xB0, 123, 0); c.midi (0xB1, 123, 0); q.block (&c); q.rms (190); float pk = 0; for (int b = 0; b < 20; ++b) pk = std::max (pk, q.block()); check (pk < 1e-3f, "CC 123 all notes off", pk); }
     {
         // from one manual only, as keyboards send it when their last key goes up: the other manual goes on

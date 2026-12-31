@@ -26,7 +26,7 @@ are all its own. The others make it stronger:
 |---|---|
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
 | **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, and flutes and reeds placed apart in stereo |
-| **H25R Theater Console** (transistors) | Its high Tibias, 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, its Piano, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, brings its pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
+| **H25R Theater Console** (transistors) | Its high Tibias, 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, its Piano, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, hands it the pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
 | **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
 | **D575 Cotillion** (integrated circuits) | A third set of Symphonic Strings, from a sawtooth, and the Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
@@ -173,7 +173,7 @@ Built-in controllers, on any channel:
 
 | Message | Does |
 |---|---|
-| CC 11 | Expression (swell shoe) |
+| CC 11 | Expression (swell shoe), or the wah while **WOW** is on |
 | CC 64 (sustain pedal) | Glide, like the toe switch or the GLIDE button |
 | Program Change | 0 to 107 load the factory presets by their fixed numbers (the order of your DAW's program list, which keeps 12 presets the menu no longer shows), 108 to 127 your own, in the menu's order |
 | CC 120 / 123 | All sound off / all notes off |
@@ -209,6 +209,8 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 
 ### Tabs, rockers and the plate
 
+- **LINCOLNWOOD** / **H25R**, beside the plugin's name, shows which organ's circuits play and changes them with a click
+  (the same choice as **Organ** in the right-click menu).
 - **LAYOUT**, at the top, chooses where the controls stand. **Lincolnwood** (the default) places them as on the real
   organ; **Performance** puts what you use while playing nearest to the keys; **Average Organist** has the Swell's nine
   flutes on nine wide drawbars in the colours of the tabs, from 16' to 1': pull one towards you to make it louder,
@@ -233,6 +235,9 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   SYMPH; its attack, decay and volume faders stand beside the rockers.
 - **The expression pedal** works as on the organ: drag the shoe up or down for the volume, and on to one side to push
   a lever, **GLIDE** on the left or **HARP** on the right. You can also click the levers.
+  **WOW**, beside it, turns the same pedal into the H25R's wah, on the screen and on CC 11. The volume stays where it was, and
+  back on the volume the pedal takes over when it passes that place, so nothing jumps. A pad or a footswitch can learn
+  WOW. If you have a second pedal, learn it on the wah (right-click the shoe while WOW is on): CC 11 then stays with the volume.
 - **The black faders** are the organ's: under SPEED the CHORUS, the HARP and the REPEAT, under OUTPUT the DRIVE and the
   MASTER. Every fader moves with a drag or the mouse wheel;
   on a drawbar the wheel only changes the level of a flute that is on, one step at a time.

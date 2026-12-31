@@ -129,7 +129,7 @@ public:
     std::function<void()> onPress, onRelease;
     bool round = false;   // a small round preset button, as on 70s/80s home organs
     int paddle = 0;       // the pedal's side switches, the plates either side of the foot: -1 left, 1 right
-    bool heel = false;    // the Wow Wow pedal's switch: a lamp and a name on the metal while it is off; on, the shoe's own heel shows them
+    bool heel = false;    // the Wow Wow pedal's switch: a lamp and a name on the metal
     bool lamp = false;    // a lit key with its name on it (the Symphonizer plate), in lampColor
     yup::Color lampColor;
     std::function<yup::String()> choice;   // a field that opens a menu, as the preset selector: the choice it shows
@@ -184,14 +184,12 @@ public:
     bool scaleNumbers = false;                    // Mini: 0, 5 and 10 at the scale's left
     yup::String lastTitle;                        // as painted last
     const char* shoeName = "EXPRESSION";         // Pedal: printed at its heel
-    std::function<bool()> isLit;                  // Pedal: its name is a lamp (the Wow Wow's switch)
-    bool lastLit = false;                         // as painted last
     std::function<void (int, bool)> onSide;       // Pedal: the drag went onto a side's switch (true) or left it
     std::function<int()> steps;                   // > 0: the value moves in that many steps (a wheel notch = one)
     bool isStale() const override
     {
         return (getValue && std::abs (getValue() - lastDrawn) > 1.0e-5f) || (isDisabled && isDisabled() != lastDisabled)
-            || (title && title() != lastTitle) || (isLit && isLit() != lastLit);
+            || (title && title() != lastTitle);
     }
 
     void paint (yup::Graphics&) override;
@@ -549,12 +547,14 @@ private:
     bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman
     bool symphShown() const;
     void hidePlate();
-    bool shownWow = false;                    // the Wow Wow's shoe is on the panel (while it is switched on)
+    bool shownWow = false;                    // the pedal plays the wah (while WOW is on)
     int shownPlate = -1;                      // the Symphonizer model parameter
     void applyPlateFace();
     static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston layoutButton { "LAYOUT", Piston::Black };
+    Piston organButton  { "LINCOLNWOOD", Piston::Black };
+    yup::String organName() const;
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, wowPedalFader, driveFader, repeatFader;
 

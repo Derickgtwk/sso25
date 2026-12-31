@@ -20,7 +20,7 @@ using R = yup::Rectangle<float>;
 namespace dims
 {
 // Same console as the JUCE version: tabs and rails keep their size, everything is in base units.
-constexpr float kShoeW = 64, kShoeGap = 3;             // a pedal's shoe, and between the two on their rail
+constexpr float kShoeW = 64;                           // the pedal's shoe
 constexpr float kPedalW = 162, kPaddleW = 46, kPaddleNameH = 17;   // the expression pedal with its side switches
 constexpr float stopW = 46, stopH = 108, rockW = 46, rockH = 86;
 constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
@@ -1324,7 +1324,7 @@ static void paintLampName (yup::Graphics& g, const char* name, R area, bool lit)
 void Piston::paintHeel (yup::Graphics& g)
 {
     lastLatched = isLatched && isLatched();
-    if (! lastLatched) paintLampName (g, "WOW", getLocalBounds(), false);
+    paintLampName (g, "WOW", getLocalBounds(), lastLatched);
 }
 
 // The Lowrey's expression pedal (owner's photos, 2026-12-26): a long black shoe, its rubber ribbed lengthwise in a raised
@@ -1405,12 +1405,7 @@ void Fader::paintPedal (yup::Graphics& g)
     const auto n0 = at (-1, 0.89f, 4.5f), n1 = at (1, 1.0f);
     g.setFillColor (sc::inkLight);
     const R nameArea = skin::edges (left - 4.0f, n0.getY() + 0.5f, right + 4.0f, n1.getY() - 0.5f);
-    if (isLit)
-    {
-        lastLit = isLit();
-        paintLampName (g, shoeName, nameArea, lastLit);
-    }
-    else skin::text (g, shoeName, skin::sans (8.8f), nameArea, yup::Justification::center, 0.02f);
+    skin::text (g, shoeName, skin::sans (8.8f), nameArea, yup::Justification::center, 0.02f);
 
     // how far it is open: a scale on the frame's left side, its marker over the rubber
     g.setStrokeColor (yup::Color (0xffe6dcc0).withAlpha (0.85f));
@@ -2022,6 +2017,14 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         bar.onGesture = [this, &d] (bool begin) { auto* p = proc.param (d.id); if (begin) p->beginChangeGesture(); else p->endChangeGesture(); };
         wire (bar, d.id, [&d] { return d.id; });
     }
+    organButton.setText (organName());
+    organButton.onPress = [this]
+    {
+        proc.setOrgan (proc.getOrgan() == 0 ? 1 : 0);   // a preset that mixes them goes to the Lincolnwood
+        proc.changedByHand();
+        organButton.setText (organName());
+    };
+    wire (organButton, "ui_organ");
     layoutButton.onPress = [this] { showLayoutMenu(); };
     wire (layoutButton, "ui_layout");
 
@@ -2042,11 +2045,10 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     };
     // the expression pedal with its two side switches, as on the organs: Glide at its left, the Golden Harp at its right
     // (owner, 2026-12-26; D575 description, H25-4 and GAK25H manuals)
-    // the Wow Wow's shoe beside it on the same rail, there only while it is switched on; its name at the heel is the
-    // switch, and stays at that place on the metal without the shoe (owner, 2026-12-30)
+    // one shoe, as on the H25R: with WOW, the switch on the metal beside its heel, it plays the wah instead of the volume
+    // (owner, 2026-12-31: a second pedal is rare). Two faders in one place, each with its own parameter; one is shown
     expressionFader.kind = wowPedalFader.kind = Fader::Pedal;
     wowPedalFader.shoeName = "WOW";
-    wowPedalFader.isLit = [this] { return proc.getPlain (kParamPedalWow) >= 0.5f; };
     glideButton.paddle = -1;
     harpButton.paddle = 1;
     expressionFader.onSide = wowPedalFader.onSide = [this] (int side, bool on) { proc.setPlain (side < 0 ? kParamGlide : kParamHarp, on ? 1.0f : 0.0f); (side < 0 ? glideButton : harpButton).repaint(); };
@@ -2497,6 +2499,11 @@ void LowreyAudioProcessorEditor::chooseStrings (int model, int set)
     if (set >= 0) proc.setPlain (kParamStringsSet, (float) set);
     proc.setPlain (kParamStringsModel, (float) model);
     timerCallback();
+}
+
+yup::String LowreyAudioProcessorEditor::organName() const
+{
+    return yup::String (LowreyAudioProcessor::organName (proc.getOrgan())).toUpperCase();
 }
 
 void LowreyAudioProcessorEditor::showLayoutMenu()
@@ -3292,9 +3299,8 @@ void LowreyAudioProcessorEditor::layout()
         for (auto& d : kDrawbars) if (t->paramID == d.tab) t->setVisible (! bars);
     for (auto& d : drawbars) { if (! bars) d.letGo(); d.setVisible (bars); }
     drawbarWell = {};
-    // the Wow Wow's shoe makes the pedals' rail wider, and the row before them stands closer
     shownWow = proc.getPlain (kParamPedalWow) >= 0.5f;
-    const float pedalsW = kPedalW + (shownWow ? kShoeW + kShoeGap : 0.0f), beforePedals = shownWow ? 8.0f : 20.0f;
+    const float pedalsW = kPedalW, beforePedals = 20.0f;
     auto sectionWidth = [this] (const std::vector<Group>& list, float gap)
     {
         float w = 0;
@@ -3445,12 +3451,13 @@ void LowreyAudioProcessorEditor::layout()
         glideButton.setBounds ({ x, py, kPaddleW, ph });
         harpButton.setBounds ({ x + w - kPaddleW, py, kPaddleW, ph });
         const float sy = pedalRail.getY() + 4.0f, sh = pedalRail.getHeight() - 8.0f;
-        if (! shownWow) wowPedalFader.letGo();   // put away under the mouse
+        const R shoe (pedalRail.getX() + 12.0f, sy, kShoeW, sh);
+        (shownWow ? expressionFader : wowPedalFader).letGo();   // changed over under the mouse
+        expressionFader.setVisible (! shownWow);
         wowPedalFader.setVisible (shownWow);
-        wowPedalFader.setBounds ({ pedalRail.getX() + 12.0f, sy, kShoeW, sh });
-        expressionFader.setBounds ({ pedalRail.getRight() - 12.0f - kShoeW, sy, kShoeW, sh });
-        // at the same place with the shoe and without it: one click puts it there, another takes it away
-        wowSwitch.setBounds ({ pedalRail.getRight() - 12.0f - 2.0f * kShoeW - kShoeGap + 2.0f, sy + sh - 27.0f, 46.0f, 23.0f });
+        expressionFader.setBounds (shoe);
+        wowPedalFader.setBounds (shoe);
+        wowSwitch.setBounds ({ shoe.getX() - 65.0f, sy + sh - 27.0f, 46.0f, 23.0f });
     };
     auto swellRow = [&] (float rowY)
     {
@@ -3519,7 +3526,9 @@ void LowreyAudioProcessorEditor::layout()
     // opens the list), SAVE and LOAD
     {
         const float h = 24.0f, wy = woodArea.getCenterY() - h * 0.5f, by = wy + 1.0f, bh = 22.0f;
-        symphButton.setBounds ({ woodArea.getX() + 270.0f, by, 72.0f, bh });
+        // which organ plays, beside the plugin's name (owner, 2026-12-31)
+        organButton.setBounds ({ woodArea.getX() + 224.0f, by, 94.0f, bh });
+        symphButton.setBounds ({ organButton.getRight() + 8.0f, by, 72.0f, bh });
         splitButton.setBounds ({ symphButton.getRight() + 8.0f, by, 54.0f, bh });
         sizeButton.setBounds ({ splitButton.getRight() + 8.0f, by, 48.0f, bh });
         loadButton.setBounds ({ woodArea.getRight() - 6.0f - 64.0f, by, 64.0f, bh });
@@ -3882,6 +3891,7 @@ void LowreyAudioProcessorEditor::timerCallback()
     }
 
     // MIDI learn feedback on the display
+    organButton.setText (organName());   // the menu, a preset or a project may have changed it
     const int learned = proc.takeLearnedKey();
     const int learning = proc.getMidiLearnParam();
     if (learned >= 0)
@@ -3929,7 +3939,7 @@ void LowreyAudioProcessorEditor::timerCallback()
     if (choirVowels.isVisible() && proc.getChoirVowel() != choirVowelShown) choirVowels.repaint();
     // the Symphonizer section on/off: the plate leaves or joins the panel and the window follows
     ++plateFrames;
-    // the Wow Wow switched on or off, here, by a preset or by the DAW: its shoe comes or goes, the window stays as it is
+    // the Wow Wow switched on or off, here, by a preset or by the DAW: the pedal changes over
     if (shownPlate >= 0 && shownPlate == (symphShown() ? 1 : 0) && shownWow != (proc.getPlain (kParamPedalWow) >= 0.5f))
     {
         layout();

@@ -11,7 +11,7 @@ namespace lowrey
 // Q86 with a 500 mH coil and .012 MFD in its feedback: the well known wah circuit. Q87 returns part of the output to the far end
 // of the capacitor, which makes it look up to (1 + k * gain) times as large; the part, k, is what 68K and the photocell P5
 // leave, and the foot lights P5: more light, less of it, a higher peak.
-//  - On the H25R the same pedal did this instead of the volume, which a control on the console then set; here it has a shoe of its own.
+//  - On the H25R the same pedal did this instead of the volume, which a control on the console then set; so it does here.
 //  - It stood on the Main channel; the bass had an amplifier of its own. Here: on both manuals, not on the pedals.
 // Printed: all the parts. Not printed: the photocell's range (the peak goes from 330 to 1900 Hz, in even steps of pitch), its
 // speed (20 ms) and the transistor (its gain of 59 follows from the resistors, for a usual one). kGain makes up for
