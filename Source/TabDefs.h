@@ -132,18 +132,18 @@ inline constexpr TabDef kTibia113Tab = { kParamTibia113, "Tibia", "1 1/3'", "", 
 // The drawbars (owner, 2026-12-31): the Swell's nine flutes with a level each, 1 to 8, 3 dB a step; 8 is the level the tab always
 // had. A bar pushed in (0) is its tab Off, so the tab and the bar are one stop in every arrangement of the panel and nothing
 // saved before sounds otherwise. In the order of a drawbar organ. Parameters after every other one.
-struct Drawbar { const char* id; const char* tab; const char* pitch; const char* name; int voice; int colour; };   // 0 brown, 1 white, 2 black
+struct Drawbar { const char* id; const char* tab; const char* pitch; const char* name; int voice; TabColour colour; };   // the tabs' colours: black below the keys' pitch, ivory its octaves, bordeaux the mutations
 inline constexpr int kDrawbarSteps = 8;
 inline constexpr Drawbar kDrawbars[] = {
-    { "bar_16",  "sw_flute16",   "16'",    "Swell Drawbar 16'",     1,              0 },
-    { "bar_513", "sw_quint513",  "5 1/3'", "Swell Drawbar 5 1/3'",  kVoiceQuint,    0 },
-    { "bar_8",   "sw_flute8",    "8'",     "Swell Drawbar 8'",      5,              1 },
-    { "bar_4",   "sw_flute4",    "4'",     "Swell Drawbar 4'",      12,             1 },
-    { "bar_223", "sw_nazard223", "2 2/3'", "Swell Drawbar 2 2/3'",  kVoiceNazard,   2 },
-    { "bar_2",   "sw_piccolo2",  "2'",     "Swell Drawbar 2'",      15,             1 },
-    { "bar_135", "sw_tibia135",  "1 3/5'", "Swell Drawbar 1 3/5'",  kVoiceTibia135, 2 },
-    { "bar_113", "sw_tibia113",  "1 1/3'", "Swell Drawbar 1 1/3'",  kVoiceTibia113, 2 },
-    { "bar_1",   "sw_tibia1",    "1'",     "Swell Drawbar 1'",      kVoiceTibia1,   1 },
+    { "bar_16",  "sw_flute16",   "16'",    "Swell Drawbar 16'",     1,              C::Black },
+    { "bar_513", "sw_quint513",  "5 1/3'", "Swell Drawbar 5 1/3'",  kVoiceQuint,    C::Black },
+    { "bar_8",   "sw_flute8",    "8'",     "Swell Drawbar 8'",      5,              C::Ivory },
+    { "bar_4",   "sw_flute4",    "4'",     "Swell Drawbar 4'",      12,             C::Ivory },
+    { "bar_223", "sw_nazard223", "2 2/3'", "Swell Drawbar 2 2/3'",  kVoiceNazard,   C::Bordo },
+    { "bar_2",   "sw_piccolo2",  "2'",     "Swell Drawbar 2'",      15,             C::Ivory },
+    { "bar_135", "sw_tibia135",  "1 3/5'", "Swell Drawbar 1 3/5'",  kVoiceTibia135, C::Bordo },
+    { "bar_113", "sw_tibia113",  "1 1/3'", "Swell Drawbar 1 1/3'",  kVoiceTibia113, C::Bordo },
+    { "bar_1",   "sw_tibia1",    "1'",     "Swell Drawbar 1'",      kVoiceTibia1,   C::Ivory },
 };
 inline constexpr int kNumDrawbars = (int) (sizeof (kDrawbars) / sizeof (Drawbar));
 

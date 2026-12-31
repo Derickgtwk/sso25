@@ -216,7 +216,7 @@ private:
 class DrawbarControl : public Control
 {
 public:
-    int colour = 1;                         // 0 brown, 1 white, 2 black
+    lowrey::TabColour colour = lowrey::TabColour::Ivory;
     yup::String pitch;
     std::function<int()> getPlace;          // 0..8
     std::function<void (int)> setPlace;

@@ -1178,7 +1178,7 @@ void Fader::pushSide (int to)
 }
 
 // ---------------------------------------------------------------- drawbars
-static constexpr float kBarLip = 5.0f, kBarGrip = 35.0f, kBarFoot = 4.0f;   // the slot's edge at the top, the grip, the room under it drawn out
+static constexpr float kBarLip = 16.0f, kBarGrip = 21.0f, kBarFoot = 3.5f;   // the strip with the pitches at the top, the finger lip, the room under it drawn out
 
 float DrawbarControl::travel() const { return (getHeight() - kBarLip - kBarGrip - kBarFoot) / (float) kDrawbarSteps; }
 
@@ -1216,86 +1216,90 @@ bool DrawbarControl::mouseWheel (const yup::MouseEvent&, const yup::MouseWheelDa
     return true;
 }
 
-// Seen from above, as the player sees them: the flat metal stem with its numbers, and the grip, moulded plastic with a hollow for
-// the finger across its middle and a rounded front edge.
+// After the wide drawbars of a 1970s portable (owner's photos, 2026-12-31): a flat plastic slide the whole width of the bar with its
+// scale printed on it, turned up at the end into a lip for the finger. In the plastics of the console's own tabs. Seen from above
+// and a little from the front; the pitch is on the strip the slide comes out from under.
 void DrawbarControl::paint (yup::Graphics& g)
 {
     using Stop = yup::ColorGradient::ColorStop;
     const auto b = getLocalBounds();
     lastPlace = getPlace ? getPlace() : 0;
-    const float cx = b.getCenterX(), top = kBarLip + travel() * (float) lastPlace, low = top + kBarGrip;
-    const float half = 0.5f * b.getWidth() - 1.6f, stem = 9.5f;
-    const yup::Color plastic = colour == 0 ? yup::Color (0xff6b3b22) : colour == 1 ? yup::Color (0xfff0ece0) : yup::Color (0xff2b2b2f);
-    const yup::Color ink = colour == 1 ? yup::Color (0xff2a1a16) : sc::inkLight;
+    const float step = travel(), cx = b.getCenterX(), top = kBarLip + step * (float) lastPlace, low = top + kBarGrip;
+    const float half = 0.5f * b.getWidth() - 2.2f, flat = half - 1.2f;
+    const bool ivory = colour == lowrey::TabColour::Ivory;
+    const auto look = lookFor ({ "", "", "", "", "", colour, "" }, false, true, false, 0.0f);
+    const auto plastic = colour == lowrey::TabColour::Black ? skin::brighter (look.base, 0.07f) : look.base;   // black still has to show its shape on the black tray
+    const bool lit = hover || dragging;
 
-    // the slot it slides in, seen below the grip
-    g.setFillColor (yup::Colors::black.withAlpha (0.65f));
-    g.fillRoundedRect (R (cx - 3.0f, kBarLip, 6.0f, b.getHeight() - kBarLip - 5.0f), 3.0f);
-
-    // the stem
-    const R bar = skin::edges (cx - stem, 0.0f, cx + stem, top + 8.0f);
-    g.setFillColor (yup::Colors::black.withAlpha (0.55f));
-    g.fillRect (bar.translated (1.5f, 0.0f).withWidth (bar.getWidth() + 1.5f));
-    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        Stop (yup::Color (0xff77746c), bar.getX(), 0.0f, 0.0f), Stop (yup::Color (0xffe9e5d8), bar.getX() + 2.2f, 0.0f, 0.12f), Stop (yup::Color (0xffd6d1c2), cx, 0.0f, 0.5f),
-        Stop (yup::Color (0xffc4bfb0), bar.getRight() - 2.0f, 0.0f, 0.9f), Stop (yup::Color (0xff615e57), bar.getRight(), 0.0f, 1.0f) }));
-    g.fillRect (bar);
-    for (int n = 1; n <= lastPlace; ++n)
+    // the slide
+    if (lastPlace > 0)
     {
-        const float y = top - travel() * ((float) n - 0.5f);
-        g.setFillColor (yup::Color (0xff1d1714));
-        skin::text (g, yup::String (n), skin::sans (9.0f), R (cx - stem, y - 5.0f, 2.0f * stem, 10.0f), yup::Justification::center, 0.0f, 1.0f);
-        g.setFillColor (yup::Colors::black.withAlpha (0.22f));
-        g.fillRect (R (bar.getX() + 1.0f, y - 0.5f * travel(), bar.getWidth() - 2.0f, 0.5f));
+        const R slide = skin::edges (cx - flat, kBarLip, cx + flat, top + 5.0f);
+        yup::Path outline;
+        outline.addRectangle (slide);
+        skin::softShadow (g, outline, 1.5f, 3.0f, 4.0f, 0.8f);
+        g.setFillColorGradient (skin::vgrad (skin::darker (plastic, 0.10f), kBarLip, skin::brighter (plastic, ivory ? 0.0f : 0.06f), top + 5.0f));
+        g.fillRect (slide);
+        // its two long edges: light on the left, its side in shade on the right
+        g.setFillColor (yup::Colors::white.withAlpha (ivory ? 0.75f : 0.28f));
+        g.fillRect (slide.withWidth (0.9f));
+        g.setFillColor (yup::Colors::black.withAlpha (ivory ? 0.30f : 0.50f));
+        g.fillRect (R (slide.getRight() - 1.8f, slide.getY(), 1.8f, slide.getHeight()));
+        // the scale: the number at the strip is the level
+        const auto ink = ivory ? yup::Color (0xff2a1a16) : colour == lowrey::TabColour::Black ? yup::Color (0xffe0cf9c) : sc::inkLight;
+        for (int n = 1; n <= lastPlace; ++n)
+        {
+            const float y = top - step * ((float) n - 0.5f);
+            g.setFillColor (ink.withAlpha (ivory ? 0.55f : 0.6f));
+            g.fillRect (R (cx - flat + 5.0f, y + 0.5f * step - 0.3f, 2.0f * flat - 11.0f, 0.6f));
+            g.setFillColor (ink);
+            skin::text (g, yup::String (n), skin::sans (8.8f), R (cx - flat, y - 0.5f * step, 2.0f * flat, step), yup::Justification::center, 0.0f, 1.0f);
+        }
+        // in the strip's shade where it comes out
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (ivory ? 0.5f : 0.7f), kBarLip, yup::Colors::black.withAlpha (0.0f), kBarLip + 5.0f));
+        g.fillRect (slide.withHeight (std::min (5.0f, slide.getHeight())));
     }
-    // in shade where it leaves the panel
-    g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.75f), kBarLip - 3.0f, yup::Colors::black.withAlpha (0.0f), kBarLip + 7.0f));
-    g.fillRect (R (bar.getX(), 0.0f, bar.getWidth(), std::min (top + 2.0f, kBarLip + 7.0f)));
 
-    // the grip: narrow at the stem, then its full width
-    auto shape = [&] (float in, float dy)
+    // the lip: its rim a little wider than the slide, the front hollowed for the finger, the lower edge coming forward again
+    const float l = cx - half, r = cx + half, h = kBarGrip;
+    yup::Path lip;
+    lip.moveTo (l, top + 1.5f);
+    lip.quadTo (l + 2.0f, top, l, top);
+    lip.lineTo (r - 2.0f, top);
+    lip.quadTo (r, top + 1.5f, r, top);
+    lip.cubicTo (r - 1.4f, top + h * 0.35f, r - 1.4f, top + h * 0.6f, r - 0.4f, low - 3.0f);
+    lip.quadTo (r - 3.4f, low, r - 0.4f, low);
+    lip.lineTo (l + 3.4f, low);
+    lip.quadTo (l + 0.4f, low - 3.0f, l + 0.4f, low);
+    lip.cubicTo (l + 1.4f, top + h * 0.6f, l + 1.4f, top + h * 0.35f, l, top + 1.5f);
+    lip.close();
+    // the crease where the slide turns up
+    if (lastPlace > 0)
     {
-        const float l = cx - half + in, r = cx + half - in, t = top + in + dy, d = low - in + dy, neck = 13.0f - in;
-        yup::Path p;
-        p.moveTo (cx - neck, t);
-        p.lineTo (cx + neck, t);
-        p.cubicTo (cx + neck + 4.0f, t, r - 1.0f, t + 2.0f, r, t + 9.0f);
-        p.lineTo (r, d - 7.0f);
-        p.quadTo (r - 7.0f, d, r, d);
-        p.lineTo (l + 7.0f, d);
-        p.quadTo (l, d - 7.0f, l, d);
-        p.lineTo (l, t + 9.0f);
-        p.cubicTo (l + 1.0f, t + 2.0f, cx - neck - 4.0f, t, cx - neck, t);
-        p.close();
-        return p;
-    };
-    const auto grip = shape (0.0f, 0.0f);
-    skin::softShadow (g, grip, 1.0f, 4.0f, 5.0f, 0.9f);
-    g.setFillColor (skin::darker (plastic, 0.55f));   // its front, under the edge
-    g.fillPath (shape (0.4f, 2.4f));
-    const float h = kBarGrip;
-    const bool dark = colour != 1;
-    const auto lit = skin::brighter (plastic, dark ? (hover || dragging ? 0.30f : 0.22f) : 0.5f);
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.0f), top - 4.5f, yup::Colors::black.withAlpha (ivory ? 0.32f : 0.55f), top));
+        g.fillRect (R (cx - flat, top - 4.5f, 2.0f * flat, 4.5f));
+    }
+    skin::softShadow (g, lip, 1.5f, 5.0f, 5.0f, 0.95f);
+    const auto bright = skin::brighter (plastic, ivory ? 0.6f : lit ? 0.34f : 0.24f);
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        Stop (skin::darker (plastic, 0.12f), 0.0f, top, 0.0f), Stop (lit, 0.0f, top + h * 0.12f, 0.12f), Stop (skin::darker (plastic, 0.20f), 0.0f, top + h * 0.26f, 0.26f),
-        Stop (skin::darker (plastic, 0.06f), 0.0f, top + h * 0.52f, 0.52f), Stop (lit, 0.0f, top + h * 0.76f, 0.76f), Stop (skin::darker (plastic, 0.05f), 0.0f, top + h * 0.88f, 0.88f),
-        Stop (skin::darker (plastic, 0.32f), 0.0f, low, 1.0f) }));
-    g.fillPath (grip);
+        Stop (bright, 0.0f, top, 0.0f), Stop (bright, 0.0f, top + h * 0.12f, 0.12f), Stop (skin::darker (plastic, ivory ? 0.20f : 0.34f), 0.0f, top + h * 0.24f, 0.24f),
+        Stop (skin::darker (plastic, ivory ? 0.10f : 0.14f), 0.0f, top + h * 0.5f, 0.5f), Stop (skin::brighter (plastic, ivory ? 0.2f : 0.12f), 0.0f, top + h * 0.8f, 0.8f),
+        Stop (skin::darker (plastic, ivory ? 0.22f : 0.36f), 0.0f, low, 1.0f) }));
+    g.fillPath (lip);
     // rounded off at both sides
     g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-        Stop (yup::Colors::black.withAlpha (0.34f), cx - half, 0.0f, 0.0f), Stop (yup::Colors::black.withAlpha (0.0f), cx - half + 5.0f, 0.0f, 0.12f),
-        Stop (yup::Colors::black.withAlpha (0.0f), cx + half - 5.0f, 0.0f, 0.88f), Stop (yup::Colors::black.withAlpha (0.40f), cx + half, 0.0f, 1.0f) }));
-    g.fillPath (grip);
-    // the window's light along the front edge and on the shoulder
-    g.setFillColor (yup::Colors::white.withAlpha (dark ? 0.42f : 0.85f));
-    g.fillRoundedRect (R (cx - half + 5.0f, top + h * 0.735f, 2.0f * half - 13.0f, 1.5f), 0.75f);
-    g.setFillColor (yup::Colors::white.withAlpha (dark ? 0.25f : 0.7f));
-    g.fillRoundedRect (R (cx - 10.0f, top + 2.2f, 20.0f, 1.0f), 0.5f);
-    g.setStrokeColor (yup::Colors::black.withAlpha (0.75f));
-    g.setStrokeWidth (0.7f);
-    g.strokePath (grip);
-    g.setFillColor (ink);
-    skin::text (g, pitch, skin::sans (pitch.length() > 5 ? 11.0f : 13.0f), R (cx - half, top + h * 0.28f, 2.0f * half, h * 0.42f), yup::Justification::center, 0.0f, 0.8f);
+        Stop (yup::Colors::black.withAlpha (0.22f), l, 0.0f, 0.0f), Stop (yup::Colors::black.withAlpha (0.0f), l + 4.0f, 0.0f, 0.1f),
+        Stop (yup::Colors::black.withAlpha (0.0f), r - 5.0f, 0.0f, 0.88f), Stop (yup::Colors::black.withAlpha (0.36f), r, 0.0f, 1.0f) }));
+    g.fillPath (lip);
+    // the window's light along the rim
+    g.setFillColor (yup::Colors::white.withAlpha (ivory ? 0.95f : 0.5f));
+    g.fillRoundedRect (R (l + 2.5f, top + 0.7f, 2.0f * half - 6.0f, 1.0f), 0.5f);
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.6f));
+    g.setStrokeWidth (0.6f);
+    g.strokePath (lip);
+
+    g.setFillColor (sc::inkLight);
+    skin::text (g, pitch, skin::sans (11.0f), R (b.getX(), 0.5f, b.getWidth(), kBarLip - 2.0f), yup::Justification::center, 0.0f, 0.9f);
 }
 
 // A name that is a switch: a small lamp before it (the Wow Wow pedal's)
@@ -4025,15 +4029,20 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
 
     if (! drawbarWell.isEmpty())
     {
-        // the drawbars' well: a black tray in a thin metal frame, its upper edge the slot the stems come out of
+        // the drawbars' well: a black tray in a thin metal frame, across its upper end the strip with the pitches that the slides come out from under
         const auto w = drawbarWell;
         g.setFillColorGradient (skin::vgrad (yup::Color (0xffb9bbbd), w.getY(), yup::Color (0xff5d5f62), w.getBottom()));
         g.fillRoundedRect (w, 4.0f);
         const auto in = w.reduced (1.6f);
-        g.setFillColorGradient (skin::vgrad (yup::Color (0xff050505), in.getY(), yup::Color (0xff1b1b1d), in.getBottom()));
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xff101012), in.getY(), yup::Color (0xff232427), in.getBottom()));
         g.fillRoundedRect (in, 3.0f);
-        g.setFillColorGradient (skin::vgrad (yup::Colors::black, in.getY(), yup::Colors::black.withAlpha (0.0f), in.getY() + 14.0f));
-        g.fillRect (in.withHeight (14.0f));
+        const float edge = w.getY() + 1.0f + kBarLip;
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black, edge, yup::Colors::black.withAlpha (0.0f), edge + 9.0f));
+        g.fillRect (in.withY (edge).withHeight (9.0f));
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xff3a3b3f), in.getY(), yup::Color (0xff1c1d20), edge));
+        g.fillRoundedRect (in.withHeight (edge - in.getY()), 3.0f);
+        g.setFillColor (yup::Colors::white.withAlpha (0.30f));
+        g.fillRect (R (in.getX(), edge - 0.9f, in.getWidth(), 0.9f));
     }
 
     for (auto& section : sections)
