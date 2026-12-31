@@ -3336,8 +3336,11 @@ void LowreyAudioProcessorEditor::layout()
     };
     const std::vector<Group> topRow { stock[gSw16], stock[gSw8], stock[gSw4], stock[gSw2], stock[gSwMut] };
     constexpr float rowGroups = 10.0f;
-    const float inner = yup::jmax (sectionWidth (topRow, rowGroups),
-                                   sectionWidth ({ stock[gVoices], stock[gGr8], stock[gGr4], stock[gGr2] }, rowGroups) + rowGroups);
+    const float widest = yup::jmax (sectionWidth (topRow, rowGroups),
+                                    sectionWidth ({ stock[gVoices], stock[gGr8], stock[gGr4], stock[gGr2] }, rowGroups) + rowGroups);
+    // The console's width in whole fours: at 75% or 125% a half point would be left, and the window that opened one point wider
+    // than after the first change of its height
+    const float around = 2.0f * (panelPadX + frameX), inner = 4.0f * std::ceil ((widest + around) / 4.0f) - around;
 
     const float headH = silkH + silkGap + footH + 3 + railPadTop;
     const float stopRow = headH + stopH + railPadBottom, rockRow = headH + rockH + railPadBottom;

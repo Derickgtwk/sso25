@@ -32,15 +32,15 @@ open_app; shot open
 [[ -n $W ]] && r=PASS || r=FAIL; say "$r opens without asking for the microphone"
 plays yes "as soon as the app opens"
 "$input" click $((X + W / 2)) $((Y + H - 8)); plays yes "after a click on the wood"
-bar=$((Y + H - W * 679 / 1346 + 14)); "$input" click $((X + W * 966 / 1000)) $bar; sleep 2; shot settings; "$input" key 53 tap; sleep 1; plays yes "after the Settings"
+bar=$((Y + H - W * 679 / 1348 + 14)); "$input" click $((X + W * 966 / 1000)) $bar; sleep 2; shot settings; "$input" key 53 tap; sleep 1; plays yes "after the Settings"
 w0=$W; "$input" key 27 tap cmd; sleep 2; place; w1=$W; "$input" key 24 tap cmd; sleep 2; place; (( w1 < w0 && W > w1 )) && r=PASS || r=FAIL; say "$r Cmd - and +: $w0, $w1, $W wide"
 for _ in 1 2 3; do "$input" key 27 tap cmd; sleep 1; done; sizes=""; place; first="${W}x$H"   # below 100 %, where the window used to lose size
 for i in 0 1 2 3 4 5 6; do place; sizes="$sizes ${W}x$H"; (( i < 6 )) && { "$input" click $((X + W - 145)) $((Y + 28 + 14)); sleep 2; }; done
 [[ "${W}x$H" == "$first" && $(tr ' ' '\n' <<< "$sizes" | grep . | sort -u | wc -l) -eq 2 ]] && r=PASS || r=FAIL; say "$r keeps its size with the on-screen keyboard opened and closed:$sizes"
 for _ in 1 2 3; do "$input" key 24 tap cmd; sleep 1; done; place
 # the menu opens under the tab, as large in a small window as in a large one: how much of the picture there changes
-under() { screencapture -x -R$((X + W * 81 / 1346 + 10)),$((Y + H - W * 465 / 1346 + 2)),235,40 "$out/under-$1.png"; }
-under before; "$input" click $((X + W * 103 / 1346)) $((Y + H - W * 526 / 1346)) ctrl; sleep 2; under open; shot ctrl-click; "$input" click $((X + W / 2)) $((Y + 8)); sleep 1; under closed
+under() { screencapture -x -R$((X + W * 81 / 1348 + 10)),$((Y + H - W * 465 / 1348 + 2)),235,40 "$out/under-$1.png"; }
+under before; "$input" click $((X + W * 103 / 1348)) $((Y + H - W * 526 / 1348)) ctrl; sleep 2; under open; shot ctrl-click; "$input" click $((X + W / 2)) $((Y + 8)); sleep 1; under closed
 o=$("$input" differ "$out/under-before.png" "$out/under-open.png"); c=$("$input" differ "$out/under-before.png" "$out/under-closed.png"); (( o >= 40 && c >= 0 && c < 10 )) && r=PASS || r=FAIL; say "$r Ctrl and click opens the menu, a click on the title closes it: $o, then $c of 1000 pixels under the tab changed"
 
 # the system's output changes: the app follows it (nothing was chosen in Settings)
