@@ -155,6 +155,46 @@ int main (int argc, char** argv)
         CHECK (std::fabs (bmean) < 0.002, "C2 divider wave has no DC (mean %.4f)", bmean);
     }
 
+    // ------------------------------------------------ the H25R's dividers (its service manual, Dwg. 1, simulated): the rise takes the same time at any pitch
+    {
+        auto even = [&] (int model, int tone, double& third, double& mean, double& level)
+        {
+            ToneGenerator g; g.setModel (model); g.prepare (SR);
+            const double f = 65.406391 * std::pow (2.0, tone / 12.0);
+            std::complex<double> h[4] {}; mean = level = 0.0;
+            const int len = (int) SR;
+            for (int i = 0; i < len; ++i)
+            {
+                g.tick (1.0);
+                const double x = g.sq[tone], w = 1.0 - std::cos (2.0 * 3.141592653589793 * i / len);
+                mean += x * w / len; level += x * x / len;
+                for (int k = 1; k < 4; ++k) h[k] += x * w * std::polar (1.0, -2.0 * 3.141592653589793 * f * k * i / SR);
+            }
+            level = std::sqrt (level);
+            third = 20.0 * std::log10 (std::abs (h[3]) / std::abs (h[1]));
+            return 20.0 * std::log10 (std::abs (h[2]) / std::abs (h[1]));
+        };
+        const double simulated[6] = { -48, -38, -31, -26, -19, -14 };   // second harmonic, C2 (6th divider) to C7 (1st)
+        double last = -100.0; bool fits = true, falls = true, odd = true, noDc = true, sameLevel = true;
+        for (int c = 0; c < 6; ++c)
+        {
+            double h3, mean, level, lh3, lmean, llevel;
+            const double h2 = even (GenH25R, 12 * c, h3, mean, level);
+            even (GenLincolnwood, 12 * std::min (c, 4), lh3, lmean, llevel);   // C7 is a master there
+            std::printf ("info: H25R divider C%d: h2 %.1f dB, h3 %.1f dB, mean %+.4f, level %.3f (Lincolnwood %.3f)\n", c + 2, h2, h3, mean, level, llevel);
+            if (std::fabs (h2 - simulated[c]) > 5.0) fits = false;
+            if (h2 <= last) falls = false;
+            if (h3 < -14.0 || h3 > -9.0) odd = false;
+            if (std::fabs (mean) > 0.003) noDc = false;
+            if (std::fabs (20.0 * std::log10 (level / llevel)) > 0.7) sameLevel = false;
+            last = h2;
+        }
+        CHECK (fits, "H25R dividers: the second harmonic is within 5 dB of the simulated circuit's on every C");
+        CHECK (falls, "H25R dividers: the lower the tone, the weaker its second harmonic");
+        CHECK (odd, "H25R dividers: the third harmonic stays about 10 dB down");
+        CHECK (noDc && sameLevel, "H25R dividers: no DC, and as loud as the Lincolnwood's");
+    }
+
     // ------------------------------------------------ foldback and doubler coils
     {
         auto mf = [] (int key, Footage f) { return mapFootage (key, f); };

@@ -54,7 +54,12 @@ namespace lowrey
 // Two generators (owner, 2026-12-30). The Lincolnwood's: 65 tones, C2..E7. The Lowrey H25R's (service manual, Theater
 // Console): twelve masters an octave or so higher, six dividers under each and a seventh under C, 85 tones in all, C1..C8;
 // the manuals use C2..C8, 73 of them, and the octave below is the pedals'. Its top note is read from the keys where its
-// drawings go over to the doubler coils. The waves are the Lincolnwood's in both: masters, then dividers.
+// drawings go over to the doubler coils. The masters' wave is the Lincolnwood's in both: the manual does not give what the
+// H25R's depends on (transistor gain, coil tap). The dividers are its own (owner, 2026-12-31, after hearing both): transistor
+// flip-flops (service manual Dwg. 1), simulated from the printed values. They fall at once, stay low for exactly half the
+// cycle and rise as the .0058 coupling capacitor charges through the 2.2K collector resistor and the 700 ohm common one.
+// That takes the same time at any pitch, so the high tones are rounded and the low ones almost perfect squares: the second
+// harmonic is 16 dB down at the 1st divider and 44 dB down at the 6th; the odd ones stay close to the Lincolnwood's.
 enum GeneratorModel { GenLincolnwood = 0, GenH25R, kNumGenerators };
 inline constexpr int kNumTones = 65;  // C2..E7
 inline constexpr int kMaxTones = 73;  // C2..C8, the H25R's
@@ -91,6 +96,9 @@ public:
     // low until riseStart, then a quarter-sine rise over riseWidth to a top that lasts to the next fall.
     static constexpr double kStage1Start = 0.380, kStage1Width = 0.22;  // 1st divider: h2 -18, h3 -12, h4 -18 dB
     static constexpr double kStage3Start = 0.455, kStage3Width = 0.02;  // 3rd and below: h2 -19, h3 -10, h4 -19 dB
+
+    // H25R dividers: time constant of the rise, in seconds, fitted to the simulation. The last flip-flop of a chain drives no other.
+    static constexpr double kH25RiseTau = 33.0e-6, kH25LastRiseTau = 19.4e-6;
 
     ToneGenerator()
     {
@@ -240,6 +248,7 @@ private:
     // slope steps up by riseSlope (PolyBLAMP); the top of the quarter sine is smooth.
     float toneAt (int fam, int n) const noexcept
     {
+        if (generator == GenH25R) return h25ToneAt (fam, n);
         const DividerShape& sh = shapes[n < kMaxStage ? n : kMaxStage];
         const uint32_t mask = (1u << n) - 1u;
         const double div = (double) (1u << n);
@@ -252,6 +261,21 @@ private:
         double pr = ph - sh.riseStart; if (pr < 0.0) pr += 1.0;
         v += sh.riseSlope * dt * polyBlamp (pr, dt);
         return (float) (v - sh.mean);
+    }
+
+    // The same for the H25R: a jump down at phase 0, a corner at half the cycle, then an exponential rise.
+    float h25ToneAt (int fam, int n) const noexcept
+    {
+        const double div = (double) (1u << n);
+        const double ph = ((double) (counter[fam] & ((1u << n) - 1u)) + phase[fam]) / div;
+        const double dt = incNow[fam] / div;
+        const double tau = (n >= (fam == 0 ? 7 : 6) ? kH25LastRiseTau : kH25RiseTau) * sr * dt;   // in parts of the cycle; C has a seventh divider
+        const auto left = [tau] (double t) noexcept { return t > 16.0 * tau ? 0.0 : std::exp (-t / tau); };   // below 1e-7: risen
+        double v = ph < 0.5 ? -1.0 : 1.0 - 2.0 * left (ph - 0.5);
+        v -= polyBlep (ph, dt);
+        const double pr = ph < 0.5 ? ph + 0.5 : ph - 0.5;
+        v += 2.0 / tau * dt * polyBlamp (pr, dt);
+        return (float) (v + 2.0 * tau * (1.0 - left (0.5)) - dt * dt / (6.0 * tau));   // zero mean; the last term is the PolyBLAMP's own
     }
 
     // cosine cap constants: threshold, 1/(1 - threshold) for a peak of 1, corner slope step, mean

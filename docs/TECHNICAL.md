@@ -50,9 +50,15 @@ open with the new one.
 - **A second organ's circuits, the H25R's** (owner, 2026-12-30 and 31): the button beside the plugin's name, or Organ in the right-click menu, sets its tone generator
   (`Settings::generator`) and its keying (`Settings::diodeKeying`, below) together. They are saved apart, by name, in presets
   and projects (`generator`, `keying`), because they were two choices at first and a preset may mix them. From the service manual of the Lowrey H25R Theater Console (Dwg. 4, 5, 6 and the diode charts;
-  Lowrey's key names here): only how far the tones reach, the foldback and the flute groups change.
+  Lowrey's key names here): only the dividers' wave, how far the tones reach, the foldback and the flute groups change.
   - 73 tones for the manuals, up to C8 (the Lincolnwood's 65 end at E7). The top is deduced from the keys where the drawings go
-    over to the coils. The waves and the flute filters' shape stay the Lincolnwood's.
+    over to the coils. The masters' wave and the flute filters' shape stay the Lincolnwood's.
+  - The dividers' wave is its own (owner, 2026-12-31, by ear): transistor flip-flops (Dwg. 1), simulated in ngspice from the
+    printed values. They fall at once, stay low for exactly half the cycle and rise exponentially with 33 us (19 us in the last
+    divider of a chain, which drives no other), the .0058 coupling capacitor through 2.2K + 700 ohm. The rise takes the same time
+    at any pitch, so the 2nd harmonic goes from -16 dB at C7 to -44 dB at C2, where the Lincolnwood's stays at -18; the 3rd is
+    about -10 dB on both. The masters keep the Lincolnwood's wave because the drawing does not give the transistors' gain nor the
+    coil's tap, and the simulated wave depends on them. No recording of a real H25R was measured.
   - 8' and 4' never fold back; 16' repeats on the lowest octave, as before; 2' goes through the coils from C#5 at its own pitch.
     The coils are 4800 and 6800 Hz here, six keys each.
   - The flute ladder starts at 150 Hz (8' and 16') and changes filter about two keys higher. A tab that names some of the
