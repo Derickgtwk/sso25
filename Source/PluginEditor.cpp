@@ -24,12 +24,12 @@ constexpr float kShoeW = 64;                           // the pedal's shoe
 constexpr float kPedalW = 162, kPaddleW = 46, kPaddleNameH = 17;   // the expression pedal with its side switches
 constexpr float stopW = 46, stopH = 108, rockW = 46, rockH = 86;
 constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
-constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
+constexpr float groupGap = 8, rowGap = 6, stopGap = 3, rockGap = 12, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
 constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
 constexpr float kGroupFieldW = 50;   // the Leslie's MODE field, about a tab wide (owner, 2026-12-30)
-constexpr float kGroupFaderW = 36, kGroupFaderGap = 5;   // the small faders beside a group's rockers (the Wow Wow's)
+constexpr float kGroupFaderGap = 5;   // the small faders beside a group's rockers (the Wow Wow's)
 // the Symphonizer plate under the strip (owner, 2026-12-25: the strings and the Choir built into the synthesizer's
 // panel, compact and nothing small): two rows of modules on one grid, every fader with the same large cap
 constexpr float kSynthRowH = 98, kSynthTop = 3, kSynthH = kSynthTop + 2 * kSynthRowH;
@@ -1006,7 +1006,7 @@ void Piston::paintChoice (yup::Graphics& g)
     g.setFillColor (ink());
     skin::text (g, text, skin::sans (6.8f * ts), R (b.getX(), b.getBottom() - 11.0f * ts, b.getWidth(), 10.0f * ts), yup::Justification::center, 0.03f, 1.0f);
     b.removeFromBottom (11.0f * ts);
-    const auto field = b.reduced (2.0f, 0.0f).withTrimmedTop (b.getHeight() * 0.20f).withTrimmedBottom (b.getHeight() * 0.20f);
+    const auto field = b.reduced (2.0f, 0.0f).withTrimmedTop (b.getHeight() * fieldInset).withTrimmedBottom (b.getHeight() * fieldInset);
     g.setFillColorGradient (skin::vgrad (yup::Color (0xff080706), field.getY(), yup::Color (0xff1b1816), field.getBottom()));
     g.fillRoundedRect (field, 4.0f);
     g.setStrokeColorGradient (skin::vgrad (yup::Colors::black, field.getY(), yup::Colors::white.withAlpha (hover ? 0.60f : 0.34f), field.getBottom()));
@@ -1486,7 +1486,7 @@ void Piston::paintPaddle (yup::Graphics& g)
     g.strokeLine (a.getX(), a.getY(), c.getX(), c.getY());
     g.strokeLine (c.getX(), c.getY(), d.getX(), d.getY());
     g.setFillColor (onWood ? sc::inkWood : lastLatched ? sc::lcd : sc::inkLight);
-    skin::text (g, text, skin::sans (11.0f), b.withHeight (dims::kPaddleNameH - 3.0f), dir < 0.0f ? yup::Justification::centerLeft : yup::Justification::centerRight, 0.04f);
+    skin::text (g, text, skin::sans (11.0f), b.withHeight (dims::kPaddleNameH + 1.0f), dir < 0.0f ? yup::Justification::centerLeft : yup::Justification::centerRight, 0.04f);
 }
 
 bool Fader::mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel)
@@ -3281,8 +3281,6 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gSpeed].faders = { &chorusSpeedFader, &harpSpeedFader, &repeatFader };
     stock[gLevel].label = "OUTPUT";
     stock[gLevel].faders = { &driveFader, &masterFader };
-    stock[gSpeed].faderW = 42.0f;
-    stock[gLevel].faderW = 47.0f;
     stock[gCoupler] = comboGroup ("SWELL - TONE", { toGreat, swellTrem, swellCancel, brilliance });
     stock[gTone]    = comboGroup ("TONE - SWELL", { brilliance, toGreat, swellTrem, swellCancel });
     auto* pedBourdon = addCombo (kComboPedFlute);
@@ -3294,6 +3292,7 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gStereo]  = comboGroup ("STEREO", { addCombo (kComboStereoSwell), addCombo (kComboStereoGreat), addCombo (kComboStereoTibia), addCombo (kComboStereoReed) });
     stock[gLeslie]  = comboGroup ("LESLIE", { leslieTrem });
     stock[gLeslie].field = &outputButton;
+    outputButton.fieldInset = 0.055f;   // as tall as the rocker beside it
 
     // A line output has no amplifier and no Leslie (owner, 2026-12-09), so with OUTPUT on
     // LINE the two amplifiers' controls do nothing: they are drawn faded, like the DRIVE fader
@@ -3391,11 +3390,13 @@ void LowreyAudioProcessorEditor::layout()
     auto place = [&] (const char* silk, std::vector<Group> list, R area, bool spread)
     {
         const float total = sectionWidth (list, groupGap);
-        const float gap = spread && list.size() > 1 ? groupGap + std::floor ((area.getWidth() - total) / ((float) list.size() - 1)) : groupGap;
+        // the room left is shared out exactly, each group on a whole point: the last one ends where the row does
+        const float gap = spread && list.size() > 1 ? groupGap + (area.getWidth() - total) / ((float) list.size() - 1) : groupGap;
         const float railY = area.getY() + silkH + silkGap + footH + 3;
-        float x = area.getX();
+        float x = area.getX(), next = x;
         for (auto& g : list)
         {
+            x = std::round (x);
             const float th = g.tabs.empty() ? rockH : g.tabs.front()->getHeight();
             g.rail = { x, railY, groupWidth (g), railPadTop + th + railPadBottom };
             float tx = x + railPadX;
@@ -3406,7 +3407,8 @@ void LowreyAudioProcessorEditor::layout()
             float fx = g.tabs.empty() ? x : g.rail.getRight() + kGroupFaderGap;
             for (auto* f : g.faders) { f->setBounds ({ fx, railY - 1.0f, g.faderW, 96.0f }); fx += g.faderW; }
             if (g.field != nullptr) g.field->setBounds ({ fx, railY, kGroupFieldW, g.rail.getHeight() });
-            x += groupAdvance (g) + gap;
+            next += groupAdvance (g) + gap;
+            x = next;
         }
         sections.push_back ({ silk, std::move (list), area });
     };
@@ -3485,6 +3487,7 @@ void LowreyAudioProcessorEditor::layout()
         applyPlateFace();
         if (! plateShown) hidePlate();
     }
+    // the two gaps look the same: a row of stop tabs has empty room under it, where the longest ones are pressed (3 rowGap in all)
     float y = panelUpper.getY() + padTop;
     const float railTop = silkH + silkGap + footH + 3;
     keySlipArea = {};
@@ -3504,7 +3507,7 @@ void LowreyAudioProcessorEditor::layout()
         wowPedalFader.setVisible (shownWow);
         expressionFader.setBounds (shoe);
         wowPedalFader.setBounds (shoe);
-        wowSwitch.setBounds ({ shoe.getX() - 65.0f, sy + sh - 27.0f, 46.0f, 23.0f });
+        wowSwitch.setBounds ({ shoe.getX() - 65.0f, sy + sh - 25.0f, 46.0f, 23.0f });
     };
     auto swellRow = [&] (float rowY)
     {
@@ -3512,12 +3515,13 @@ void LowreyAudioProcessorEditor::layout()
         // the nine drawbars in one well at the left, the tabs that are left beside them
         const std::vector<Group> rest { stock[gBar16], stock[gBar8], stock[gBar4], stock[gBarHigh] };
         const float wellW = yup::jmin (9.0f * 47.0f + 10.0f, inner - sectionWidth (rest, groupGap) - 12.0f);
-        drawbarWell = { left, rowY + railTop - 1.0f, wellW, railPadTop + stopH + railPadBottom };
-        const float w = (wellW - 10.0f) / (float) kNumDrawbars;
-        for (int i = 0; i < kNumDrawbars; ++i) drawbars[i].setBounds ({ left + 5.0f + w * (float) i, drawbarWell.getY() + 1.0f, w, drawbarWell.getHeight() - 2.0f });
+        // from the edge where the other rows begin, and down to where the tabs beside it end
+        drawbarWell = { left + 2.0f, rowY + railTop - 1.0f, wellW - 2.0f, railPadTop + stopH };
+        const float w = (drawbarWell.getWidth() - 10.0f) / (float) kNumDrawbars;
+        for (int i = 0; i < kNumDrawbars; ++i) drawbars[i].setBounds ({ drawbarWell.getX() + 5.0f + w * (float) i, drawbarWell.getY() + 1.0f, w, drawbarWell.getHeight() - 2.0f });
         place ("SWELL", rest, { left + wellW + 12.0f, rowY, inner - wellW - 12.0f, stopRow }, true);
         sections.back().area = { left, rowY, inner, stopRow };
-        Group name; name.label = "DRAWBARS"; name.rail = drawbarWell.withY (rowY + railTop);
+        Group name; name.label = "DRAWBARS"; name.rail = drawbarWell.withX (left).withY (rowY + railTop);
         sections.back().groups.push_back (name);
     };
     // side by side on one row, the effects before the Great as on the organ, or after it
@@ -3527,7 +3531,6 @@ void LowreyAudioProcessorEditor::layout()
         const float fxW = sectionWidth (fx, rowGroups), grW = sectionWidth (gr, rowGroups);
         place ("SPECIAL EFFECTS", fx, { effectsFirst ? left : left + inner - fxW, rowY, fxW, stopRow }, true);
         place ("GREAT", gr, { effectsFirst ? left + inner - grW : left, rowY, grW, stopRow }, true);
-        return grW;
     };
     if (organ)
     {
@@ -3537,11 +3540,11 @@ void LowreyAudioProcessorEditor::layout()
         // middle. What that organ had not, the Wow Wow, the levers, stands at the right; its expression
         // pedal in the corner, as under its keys.
         swellRow (y);
-        y += stopRow + rowGap;
+        y += stopRow + stopGap;
         effectsAndGreat (y, true);
-        y += stopRow + rowGap;
+        y += stopRow + stopGap;
         place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gSustain], stock[gChorus], stock[gWow], stock[gSpeed], stock[gLevel] }, { left, y, inner, rockRow }, true);
-        y += rockRow + rowGap;
+        y += rockRow + rockGap;
         place ("", { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gTone] },
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
         sections.back().area = { left, y, inner, stopRow };
@@ -3554,12 +3557,12 @@ void LowreyAudioProcessorEditor::layout()
         // above the other as the hands are, what changes the sound of the notes held along the
         // lower edge.
         place ("SET-UP", { stock[gPedal], stock[gStereo], stock[gSustain], stock[gGlide], stock[gCoupler], stock[gVolumes], stock[gLevel] }, { left, y, inner, rockRow }, true);
-        y += rockRow + rowGap;
+        y += rockRow + rockGap;
         swellRow (y);
-        y += stopRow + rowGap;
-        const float grW = effectsAndGreat (y, false);
-        keySlipArea = { left + grW * 0.77f - slipW * 0.5f, y + silkH * 0.5f - keySlipH * 0.5f, slipW, keySlipH };
-        y += stopRow + rowGap;
+        y += stopRow + stopGap;
+        effectsAndGreat (y, false);
+        keySlipArea = { left + 0.5f * (inner - slipW), y + silkH * 0.5f - keySlipH * 0.5f, slipW, keySlipH };
+        y += stopRow + stopGap;
         // the Leslie in one corner, found without looking, the expression pedal in the other, as on the organ (owner, 2026-12-26)
         place ("PERFORMANCE", { stock[gLeslie], stock[gChorus], stock[gVibrato], stock[gWow], stock[gPerc], stock[gSpeed] },
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
@@ -3567,7 +3570,7 @@ void LowreyAudioProcessorEditor::layout()
         playButtons (left + inner - pedalsW, y + railTop, pedalsW, 106.0f);
     }
     // SYNC over the speed it changes, on the line of the group's name
-    syncButton.setBounds ({ repeatFader.getBounds().getCenterX() - 21.0f, repeatFader.getBounds().getY() - 18.0f, 42.0f, 18.0f });
+    syncButton.setBounds ({ repeatFader.getBounds().getCenterX() - 21.0f, repeatFader.getBounds().getY() - 15.0f, 42.0f, 18.0f });
 
     // the wooden rail: the name, the buttons that open something, the preset selector (the arrows, the name whose click
     // opens the list), SAVE and LOAD
@@ -3584,7 +3587,7 @@ void LowreyAudioProcessorEditor::layout()
         // the two manuals' levels, one over the other
         vuUpper.setBounds ({ layoutButton.getRight() + 16.0f, wy - 1.0f, 104.0f, 12.5f });
         vuLower.setBounds ({ vuUpper.getX(), wy + 12.5f, 104.0f, 12.5f });
-        const float x0 = vuUpper.getRight() + 16.0f, x1 = saveButton.getX() - 24.0f;
+        const float x0 = vuUpper.getRight() + 16.0f, x1 = saveButton.getX() - 16.0f;
         prevButton.setBounds ({ x0, wy - 2.0f, 28.0f, 28.0f });
         nextButton.setBounds ({ x1 - 28.0f, wy - 2.0f, 28.0f, 28.0f });
         lcdArea = skin::edges (x0 + 34.0f, wy, x1 - 34.0f, wy + h);

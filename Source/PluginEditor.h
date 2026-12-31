@@ -137,6 +137,7 @@ public:
     bool heel = false;    // the Wow Wow pedal's switch: a lamp and a name on the metal
     bool lamp = false;    // a lit key with its name on it (the Symphonizer plate), in lampColor
     yup::Color lampColor;
+    float fieldInset = 0.20f;              // of its height, above and below that field
     std::function<yup::String()> choice;   // a field that opens a menu, as the preset selector: the choice it shows
     bool additive = false; // the last press came with Shift (or Cmd): add to the lit ones
     std::function<bool()> isLatched;   // a latching button (SYNC): drawn pushed in and lit while true
@@ -280,7 +281,7 @@ public:
 
 private:
     struct Group   { yup::String label; std::vector<TabButton*> tabs; yup::Rectangle<float> rail;
-                     std::vector<Fader*> faders; float faderW = 36.0f;   // small faders after the tabs (the Wow Wow's)
+                     std::vector<Fader*> faders; float faderW = 40.0f;   // small faders after the tabs (the Wow Wow's)
                      Piston* field = nullptr; };         // or a field that opens a menu (the Leslie's)
     struct Section { yup::String silk; std::vector<Group> groups; yup::Rectangle<float> area; };
     // The arrangements of the console (owner, 2026-12-26): the Lincolnwood's places, and one for playing; since 2026-12-31 a
