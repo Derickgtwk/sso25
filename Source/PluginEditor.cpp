@@ -2232,6 +2232,12 @@ yup::Size<int> LowreyAudioProcessorEditor::getPreferredSize() const
 yup::Size<int> LowreyAudioProcessorEditor::getInitialSize() const
 {
     const float s = proc.getUiScale() > 0.0f ? proc.getUiScale() : defaultScale();
+    return sizeAt (s);
+}
+
+// Whole points, rounded the same way wherever the window is given its size
+yup::Size<int> LowreyAudioProcessorEditor::sizeAt (float s) const
+{
     return { yup::roundToInt ((float) baseW * s), yup::roundToInt ((float) baseH * s) };
 }
 
@@ -2269,7 +2275,7 @@ void LowreyAudioProcessorEditor::setScale (float s)
     askedFrom = getSize();
     askedSince = nowMs();
     askedAgain = 0;
-    setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
+    setSize (sizeAt (s).to<float>());
 #endif
 }
 
@@ -3930,7 +3936,10 @@ void LowreyAudioProcessorEditor::timerCallback()
         // The scale from before the plate came or went, not the one that fits now: a window that could not
         // take the exact size (a small screen, the Standalone's bar) got smaller at every change, and
         // presets open and close the plate too (2026-12-23)
-        const float s = plateScale > 0.0f ? plateScale : fitScale();
+        // The width gives it, where the window has the panel's shape: from the height, half as many points, a rounded window
+        // came out a point narrower
+        const float byWidth = getWidth() / (float) baseW;
+        const float s = plateScale > 0.0f ? plateScale : sizeAt (byWidth) == getSize().to<int>() ? byWidth : fitScale();
         layout();   // the textures already cover the tallest console (texH): no new ones
 #if YUP_EMSCRIPTEN
         if (heldScale <= 0.0f) heldTop = viewOrigin.getY();
@@ -3940,7 +3949,7 @@ void LowreyAudioProcessorEditor::timerCallback()
         plateScale = s;
         plateSince = nowMs();
         plateFrames = 0;
-        setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
+        setSize (sizeAt (s).to<float>());
 #endif
         resized();
         background.repaint();
@@ -3954,7 +3963,7 @@ void LowreyAudioProcessorEditor::timerCallback()
         if (getSize() == askedFrom && std::abs (getScale() - askedScale) > 0.005f && askedAgain++ < 3)
         {
             askedSince = nowMs();
-            setSize (yup::Size<float> ((float) baseW * askedScale, (float) baseH * askedScale));
+            setSize (sizeAt (askedScale).to<float>());
         }
         else
             askedScale = 0.0f;

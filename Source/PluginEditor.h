@@ -248,6 +248,7 @@ public:
     bool isResizable() const override { return true; }
     yup::Size<int> getPreferredSize() const override;
     yup::Size<int> getInitialSize() const override;
+    yup::Size<int> sizeAt (float scale) const;   // of the window
     // In the browser the page decides the window's shape (a phone held sideways is far wider than
     // the console): the console is centred in it and a touch screen can zoom into it.
 #if YUP_EMSCRIPTEN
