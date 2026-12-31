@@ -634,8 +634,12 @@ public:
             // what leaves a coil is just another tone. It is keyed and collected like any other
             // tone, and therefore also goes through the flute low-pass groups and the triode filters.
             for (int c = 0; c < 2; ++c)
-                for (int m = 0; m < 12; ++m)
-                    coilTone[c][m] = kDoublerGain * coilB[c][m].bp (coilA[c][m].bp (gen.sq[firstMasterOf (gm) + m]));
+            {
+                float first[12], second[12];
+                coilA[c].bp (gen.sq + firstMasterOf (gm), first);
+                coilB[c].bp (first, second);
+                for (int m = 0; m < 12; ++m) coilTone[c][m] = kDoublerGain * second[m];
+            }
             if (genFade != 1.0f)
             {
                 for (float& t : gen.sq) t *= genFade;
@@ -1286,21 +1290,11 @@ private:
     // figure adds into the same one. They are linear, so this is the same sound as a filter for each group.
     struct ToneFilters
     {
-        void prepare (double sr) { for (int i = 0; i < kNumToneFilters; ++i) lp[i].set (kToneFilterHz[i], kToneFilterQ, sr); }
-        void reset() { for (auto& f : lp) f.reset(); }
-        float process (const float* in) noexcept   // in: one input per figure
-        {
-            float y = 0.0f;
-            for (int i = 0; i < kNumToneFilters; ++i)
-            {
-                SVF& f = lp[i];
-                if (std::fabs (in[i]) < kSilent && std::fabs (f.ic1) + std::fabs (f.ic2) < 1.0e-7f) { f.reset(); continue; }
-                y += f.lp (in[i]);
-            }
-            return y;
-        }
+        void prepare (double sr) { for (int i = 0; i < kNumToneFilters; ++i) lp.set (i, kToneFilterHz[i], kToneFilterQ, sr); }
+        void reset() { lp.reset(); }
+        float process (const float* in) noexcept { return lp.lpSum (in, kSilent); }   // in: one input per figure
         static constexpr float kSilent = 1.0e-12f; // below this a collector carries no key
-        SVF lp[kNumToneFilters];
+        SVFBank<kNumToneFilters> lp;
     };
 
     struct Chassis
@@ -1939,13 +1933,13 @@ private:
             for (int m = 0; m < 12; ++m)
             {
                 const double hz = kCoilHz[gen.model()][c];
-                coilA[c][m].set (hz * kCoilStaggerLo, kCoilQ, sr); coilB[c][m].set (hz * kCoilStaggerHi, kCoilQ, sr);
+                coilA[c].set (m, hz * kCoilStaggerLo, kCoilQ, sr); coilB[c].set (m, hz * kCoilStaggerHi, kCoilQ, sr);
             }
     }
     void resetCoils() noexcept
     {
-        for (auto& row : coilA) for (auto& f : row) f.reset();
-        for (auto& row : coilB) for (auto& f : row) f.reset();
+        for (auto& row : coilA) row.reset();
+        for (auto& row : coilB) row.reset();
         for (auto& row : coilTone) for (auto& v : row) v = 0.0f;
     }
     static constexpr double kGeneratorFade = 0.004;   // s: all the tones out, and in again, when the generator changes
@@ -1960,7 +1954,7 @@ private:
     // harmonics each coil passes (the coupled pair's peak gain is higher)
     static constexpr float kDoublerGain = 0.55f * 0.4765f;
     static constexpr double kCoilQ = 5.0, kCoilStaggerLo = 0.84, kCoilStaggerHi = 1.16;
-    SVF coilA[2][12], coilB[2][12];
+    SVFBank<12> coilA[2], coilB[2];
     float coilTone[2][12] {};
 
     bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};

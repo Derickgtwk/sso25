@@ -18,11 +18,15 @@
 // The foam rotors (FoamRotor.h) use the same sum with their own drum and mouth; a little of the sound also goes through
 // their light wall, in every direction.
 //
-// Real time: the ways out of the console (LeslieEngine::kPaths) are summed into one filter per microphone, made anew
-// every kStepTime for where the slot is about to be, and the output glides from one filter to the next. From 88.2 kHz up
-// the filters keep the taps of 44.1 or 48 kHz, that many samples apart (kTopHz is as far as they go anyway).
+// Real time: the ways out of the console (LeslieEngine::kPaths) are summed into one filter per microphone for every degree of
+// the turn. Every kStep taps the filters are made anew for where the slot is about to be, and the output glides from one filter
+// to the next. From 88.2 kHz up the filters keep the taps of 44.1 or 48 kHz, that many samples apart (kTopHz is as far as they go
+// anyway). No sound reaches a microphone sooner than about 40 taps, so the output of a whole step can be worked out as it
+// begins, through FFTs of kStep points (LeslieFft.h), with nothing delayed: a third of the work of the plain sums. The
+// filters are kept as spectra.
 
 #include "LeslieFilters.h"
+#include "LeslieFft.h"
 #include <algorithm>
 #include <complex>
 #include <cstdint>
@@ -50,73 +54,62 @@ public:
     // allocates. 'nearest': the delay of the slot's closest pass, s
     void prepare (double sampleRate, double micDistance, double nearest, const std::vector<Way>& ways, double micAngle)
     {
-        if (sampleRate != full)
+        const bool other = sampleRate != full;
+        if (other)
         {
             full = sampleRate;
             apart = std::max (1, (int) (sampleRate / 44100.0));
             sr = sampleRate / apart;
-            makeTables (micDistance, ways);
+            makeTable (micDistance);
         }
-        const double kPre = kPreTime * sr;
-        length = taps;
-        offsets.clear();
-        for (auto& w : ways)
-        {
-            const int o = (int) std::lround (std::max (0.0, (nearest + w.extra) * sr - kPre));
-            offsets.push_back (o);
-            length = std::max (length, o + taps);
-        }
-        for (int m = 0; m < 2; ++m)
-        {
-            turn[m].clear();
-            for (auto& w : ways) turn[m].push_back ((m == 0 ? -micAngle : micAngle) - w.dir);
-            now[m].assign ((size_t) length, 0.0f);
-            change[m].assign ((size_t) length, 0.0f);
-            next[m].assign ((size_t) length, 0.0f);
-        }
-        line.assign ((size_t) (2 * length * apart), 0.0f);
-        step = std::max (8, (int) std::lround (kStepTime * full));
+        if (other || micAngle != mics) { mics = micAngle; makeFilters (nearest, ways); }
+        size_t size = 1;
+        while (size < (size_t) (apart * (first + (parts + 1) * N))) size <<= 1;
+        line.assign (size, 0.0f);
+        past.assign ((size_t) (apart * parts * 2 * N), 0.0f);
+        for (auto* v : { &now, &next }) v->assign ((size_t) (2 * parts * 2 * N), 0.0f);
+        sound.assign ((size_t) (4 * step), 0.0f);
         reset();
     }
 
     void reset()
     {
         std::fill (line.begin(), line.end(), 0.0f);
-        pos = 0; row = 0; count = 0; started = false;
+        pos = 0; newest = 0; count = 0; started = false;
     }
     // two speakers back to back in the drum, with a slot each, playing the same sound (the Leslie 103's lower drum)
     void setTwin (bool on) noexcept { twin = on; }
     void rest() noexcept { started = false; }   // not played for now: starts from where the drum is when it plays again
 
-    // newest first, written twice so that a read never wraps; one row for each of the samples between two taps
-    void push (float x) noexcept
-    {
-        if (++row == apart) { row = 0; pos = pos == 0 ? length - 1 : pos - 1; }
-        float* to = line.data() + 2 * length * row + pos;
-        to[0] = to[length] = x;
-    }
+    void push (float x) noexcept { pos = (pos + 1) & (line.size() - 1); line[pos] = x; }
 
     // after push(): what the two microphones hear. 'angle': the slot's now (rad, 0 = the grille); 'perSample': its speed
     void process (double angle, double perSample, float* out) noexcept
     {
-        if (! started) { filters (angle); for (int m = 0; m < 2; ++m) now[m].swap (next[m]); count = 0; started = true; }
+        if (! started)
+        {
+            filters (angle); now.swap (next);
+            for (int p = parts - 1; p > 0; --p) listen (p);
+            count = 0; started = true;
+        }
         if (count == 0)
         {
             filters (angle + perSample * step);
-            const float s = 1.0f / (float) step;
-            for (int m = 0; m < 2; ++m)
-                for (int i = 0; i < length; ++i) change[m][(size_t) i] = (next[m][(size_t) i] - now[m][(size_t) i]) * s;
+            listen (0);
+            play();
         }
-        const float* x = line.data() + 2 * length * row + pos;
-        for (int m = 0; m < 2; ++m) out[m] = dot (now[m].data(), x) + (float) count * dot (change[m].data(), x);
-        if (++count == step) { count = 0; for (int m = 0; m < 2; ++m) now[m].swap (next[m]); }
+        const float* s = sound.data() + 4 * count;
+        const float there = (float) count / (float) step;
+        for (int m = 0; m < 2; ++m) out[m] = s[m] + (s[2 + m] - s[m]) * there;
+        if (++count == step) { count = 0; now.swap (next); }
     }
 
 private:
     using C = std::complex<double>;
     static constexpr double kPi = 3.14159265358979323846, kSound = 343.0;
-    static constexpr int kHalfTurn = 180;             // table rows from facing the microphone to facing away
-    static constexpr double kPreTime = 8.0 / 48000.0, kTapsTime = 160.0 / 48000.0, kStepTime = 16.0 / 48000.0;
+    static constexpr int kHalfTurn = 180, kTurn = 360;   // table rows from facing the microphone to facing away, and all round
+    static constexpr double kPreTime = 8.0 / 48000.0, kTapsTime = 160.0 / 48000.0;
+    static constexpr int kStep = 16;                  // taps
     static constexpr double kGridHz = 93.75, kTopHz = 21000.0, kFadeHz = 17000.0;
 
     // Bessel functions of the first and second kind, orders 0..M, as J + iY (not every standard library has them)
@@ -152,7 +145,8 @@ private:
         return h;
     }
 
-    void makeTables (double D, const std::vector<Way>& ways)
+    // what the microphone hears of the slot at each angle, alone in the open
+    void makeTable (double D)
     {
         taps = (int) std::lround (kTapsTime * sr);
         const double a = drum.radius, d0 = D - a, half = std::asin (0.5 * drum.mouth / a), lit = std::acos (a / D);
@@ -171,14 +165,14 @@ private:
                 terms[(size_t) b].push_back (f * (m == 0 ? 1.0 : 2.0 * std::sin (m * half) / (m * half)) * atMic[(size_t) m] / slope);
             }
         }
-        const size_t rows = (size_t) kHalfTurn + 1;
-        std::vector<float> plain (rows * (size_t) taps);
+        const size_t angles = (size_t) kHalfTurn + 1;
+        table.assign (angles * (size_t) taps, 0.0f);
         std::vector<double> cosines (200);
         // the grid's cosines and sines, one period
         constexpr int bits = 14, period = 1 << bits;
         std::vector<double> wave ((size_t) period);
         for (int i = 0; i < period; ++i) wave[(size_t) i] = std::cos (2.0 * kPi * i / period);
-        for (size_t r = 0; r < rows; ++r)
+        for (size_t r = 0; r < angles; ++r)
         {
             const double phi = kPi * (double) r / kHalfTurn;
             const double way = phi <= lit ? std::sqrt (D * D + a * a - 2.0 * D * a * std::cos (phi)) : std::sqrt (D * D - a * a) + a * (phi - lit);
@@ -212,60 +206,141 @@ private:
             {
                 const int left = taps - n;
                 const double w = left < tail ? 0.5 - 0.5 * std::cos (kPi * left / tail) : 1.0;
-                plain[r * (size_t) taps + (size_t) n] = (float) (acc[(size_t) n] * w * kGridHz / sr);
-            }
-        }
-        std::vector<std::vector<float>> made (ways.size());
-        for (size_t k = 0; k < ways.size(); ++k)
-        {
-            made[k].resize (plain.size());
-            for (size_t r = 0; r < rows; ++r)
-            {
-                OnePole wall; wall.setLP (ways[k].wallHz, sr);
-                for (size_t n = 0; n < (size_t) taps; ++n) made[k][r * (size_t) taps + n] = wall.lp (plain[r * (size_t) taps + n]) * ways[k].gain;
-            }
-        }
-        table = std::make_shared<const std::vector<std::vector<float>>> (std::move (made));
-    }
-
-    void filters (double angle) noexcept   // into next[]
-    {
-        for (int m = 0; m < 2; ++m)
-        {
-            float* h = next[m].data();
-            std::fill (next[m].begin(), next[m].end(), 0.0f);
-            for (size_t slot = 0; slot < table->size() * (twin ? 2 : 1); ++slot)
-            {
-                const size_t k = slot % table->size();
-                double p = (angle + turn[m][k]) / (2.0 * kPi) + (slot == k ? 0.0 : 0.5);
-                p = 2.0 * std::abs (p - std::floor (p + 0.5)) * kHalfTurn;   // both sides of the drum are alike
-                const int r = std::min ((int) p, kHalfTurn - 1);
-                const float t = (float) (p - r), u = 1.0f - t;
-                const float* A = (*table)[k].data() + (size_t) r * (size_t) taps;
-                const float* B = A + taps;
-                float* to = h + offsets[k];
-                for (int n = 0; n < taps; ++n) to[n] += u * A[n] + t * B[n];
+                table[r * (size_t) taps + (size_t) n] = (float) (acc[(size_t) n] * w * kGridHz / sr);
             }
         }
     }
 
-    float dot (const float* h, const float* x) const noexcept   // eight sums side by side, for the compiler's vectors
+    // both microphones' filters at every degree of the turn, each way out in its place, as spectra
+    void makeFilters (double nearest, const std::vector<Way>& ways)
     {
-        float s[8] {};
-        int i = 0;
-        for (; i + 8 <= length; i += 8) for (int j = 0; j < 8; ++j) s[j] += h[i + j] * x[i + j];
-        for (; i < length; ++i) s[0] += h[i] * x[i];
-        return (s[0] + s[1]) + (s[2] + s[3]) + (s[4] + s[5]) + (s[6] + s[7]);
+        std::vector<int> offsets;
+        int last = 0;
+        first = 1 << 20;
+        for (auto& w : ways)
+        {
+            const int o = (int) std::lround (std::max (0.0, (nearest + w.extra - kPreTime) * sr));
+            offsets.push_back (o);
+            first = std::min (first, o); last = std::max (last, o + taps);
+        }
+        N = kStep;
+        while (N > first && N > 4) N /= 2;   // (sample rates under 20 kHz)
+        step = N * apart;
+        parts = (last - first + N - 1) / N;
+        fft.prepare (N);
+        std::vector<float> made ((size_t) ((kTurn + 1) * 2 * parts * 2 * N)), h ((size_t) (parts * N)), one ((size_t) taps);
+        for (int r = 0; r <= kTurn; ++r)
+            for (int m = 0; m < 2; ++m)
+            {
+                std::fill (h.begin(), h.end(), 0.0f);
+                for (size_t k = 0; k < ways.size(); ++k)
+                {
+                    at ((double) r / kTurn + ((m == 0 ? -mics : mics) - ways[k].dir) / (2.0 * kPi), one);
+                    OnePole wall; wall.setLP (ways[k].wallHz, sr);
+                    for (int n = 0; n < taps; ++n) h[(size_t) (offsets[k] - first + n)] += wall.lp (one[(size_t) n]) * ways[k].gain;
+                }
+                for (auto& v : h) v /= (float) N;
+                for (int p = 0; p < parts; ++p) fft.forward (h.data() + p * N, nullptr, made.data() + ((r * 2 + m) * parts + p) * 2 * N);
+            }
+        rows = std::make_shared<const std::vector<float>> (std::move (made));
+    }
+
+    // the table at any angle (in turns), by a cubic through the four nearest rows; both sides of the drum are alike
+    void at (double turns, std::vector<float>& to) const
+    {
+        const double p = 2.0 * std::abs (turns - std::floor (turns + 0.5)) * kHalfTurn, fl = std::floor (p), t = p - fl;
+        const double w[4] = { ((-0.5 * t + 1.0) * t - 0.5) * t, (1.5 * t - 2.5) * t * t + 1.0, ((-1.5 * t + 2.0) * t + 0.5) * t, (0.5 * t - 0.5) * t * t };
+        for (int n = 0; n < taps; ++n)
+        {
+            double s = 0.0;
+            for (int k = 0; k < 4; ++k)
+            {
+                int r = std::abs ((int) fl - 1 + k);
+                if (r > kHalfTurn) r = 2 * kHalfTurn - r;
+                s += w[k] * table[(size_t) (r * taps + n)];
+            }
+            to[(size_t) n] = (float) s;
+        }
+    }
+
+    void filters (double angle) noexcept   // into next
+    {
+        const int length = 2 * parts * 2 * N;
+        for (int slot = 0; slot < (twin ? 2 : 1); ++slot)
+        {
+            double p = angle / (2.0 * kPi) + 0.5 * slot;
+            p = (p - std::floor (p)) * kTurn;
+            const int r = std::min ((int) p, kTurn - 1);
+            const Four t = Four::all ((float) (p - r)), u = Four::all (1.0f - (float) (p - r));
+            const float *A = rows->data() + (size_t) r * (size_t) length, *B = A + length;
+            float* to = next.data();
+            for (int i = 0; i < length; i += 4)
+            {
+                Four h = u * Four::load (A + i) + t * Four::load (B + i);
+                if (slot == 1) h = h + Four::load (to + i);
+                h.store (to + i);
+            }
+        }
+    }
+
+    // the spectra of the input that partition 'back' of the filters meets in the step that begins now, one for each of the
+    // samples between two taps
+    void listen (int back) noexcept
+    {
+        newest = newest == 0 ? parts - 1 : newest - 1;
+        const size_t mask = line.size() - 1;
+        for (int q = 0; q < apart; ++q)
+        {
+            float x[2 * kStep];
+            for (int i = 0; i < 2 * N; ++i) x[i] = line[(pos + (size_t) (q + apart * (i - N - first - back * N))) & mask];
+            fft.forward (x, x + N, past.data() + (q * parts + newest) * 2 * N);
+        }
+    }
+
+    // the whole step's sound: for each microphone through the filter now, and through the next one
+    void play() noexcept
+    {
+        const size_t mic = (size_t) (parts * 2 * N);
+        const float* const h[4] = { now.data(), now.data() + mic, next.data(), next.data() + mic };
+        for (int q = 0; q < apart; ++q)
+        {
+            float re[4 * kStep], im[4 * kStep];
+            for (int k = 0; k < 4; ++k)
+            {
+                float real[kStep] {}, imag[kStep] {};
+                for (int i = 0; i < N; i += 4)
+                {
+                    Four rr = Four::all (0.0f), ii = rr, ri = rr, ir = rr;   // four sums, so that none waits for another
+                    const float* H = h[k] + i;
+                    for (int p = 0, from = newest; p < parts; ++p, H += 2 * N)
+                    {
+                        const float* X = past.data() + (q * parts + from) * 2 * N + i;
+                        const Four xr = Four::load (X), xi = Four::load (X + N), hr = Four::load (H), hi = Four::load (H + N);
+                        rr = rr + xr * hr; ii = ii + xi * hi;
+                        ri = ri + xr * hi; ir = ir + xi * hr;
+                        if (++from == parts) from = 0;
+                    }
+                    (rr - ii).store (real + i); (ri + ir).store (imag + i);
+                }
+                for (int i = 0; i < N; ++i) { re[4 * i + k] = real[i]; im[4 * i + k] = imag[i]; }
+            }
+            fft.inverseLate (re, im);
+            for (int i = 0; i < N; ++i) Four::load (im + 4 * i).store (sound.data() + 4 * (q + apart * i));
+        }
     }
 
     Drum drum;
     double full = 0.0, sr = 0.0;   // the sample rate, and that of the filters' taps
-    int apart = 1, row = 0;
-    int taps = 0, length = 1, step = 16, pos = 0, count = 0;
+    double mics = -1.0;            // the microphones' angle
+    int apart = 1, taps = 0, N = kStep, step = kStep;   // step: in samples
+    int first = 0, parts = 1;      // the filters' first tap that is not nothing, and their partitions of N taps
+    int newest = 0, count = 0;
+    size_t pos = 0;
     bool started = false, twin = false;
-    std::shared_ptr<const std::vector<std::vector<float>>> table;   // per way out: [angle][tap]; a copy of the drum shares it
-    std::vector<int> offsets;
-    std::vector<double> turn[2];
-    std::vector<float> now[2], change[2], next[2], line;
+    RightAngleFft fft;
+    std::vector<float> table;                         // [angle][tap]
+    std::shared_ptr<const std::vector<float>> rows;   // [degree][microphone][partition]: spectra; a copy of the drum shares them
+    std::vector<float> now, next;                     // [microphone][partition]
+    std::vector<float> line, past, sound;             // the input, its spectra, and the step's sound
 };
 } // namespace lowrey::leslie

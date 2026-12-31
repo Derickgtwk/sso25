@@ -2736,7 +2736,7 @@ int main (int argc, char** argv)
                         {
                             const double pi = 3.14159265358979;
                             const double t = i / rate, w = 2.0 * pi * turns * t;
-                            const double y = g.process ((float) std::sin (2.0 * pi * hz * t), (float) std::sin (w), (float) std::cos (w));
+                            const double y = g.process ((float) std::sin (2.0 * pi * hz * t), w, true);
                             if (i >= from) for (int k = 0; k < 3; ++k) line[k] += y * std::polar (2.0 / rate, -2.0 * pi * (hz + (k - 1) * turns) * t);
                         }
                         const double below = 20 * std::log10 (std::abs (line[0])), at = 20 * std::log10 (std::abs (line[1]) + 1e-9), above = 20 * std::log10 (std::abs (line[2]));

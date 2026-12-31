@@ -1,6 +1,7 @@
 #pragma once
 #include <cmath>
 #include "../AtRest.h"
+#include "../Vectors.h"
 
 namespace lowrey
 {
@@ -39,6 +40,68 @@ struct StateVariable
 };
 using SVF = StateVariable<float>;
 using SVFd = StateVariable<double>;
+
+// N of those float filters (N a multiple of four) side by side, worked out four at a time: the same steps as SVF's, so the
+// same bits.
+template <int N>
+struct SVFBank
+{
+    static_assert (N % 4 == 0, "four at a time");
+    void set (int i, double fc, double q, double sr) noexcept
+    {
+        SVF f; f.set (fc, q, sr);
+        a1[i] = f.a1; a2[i] = f.a2; a3[i] = f.a3;
+    }
+    void reset() noexcept { for (int i = 0; i < N; ++i) ic1[i] = ic2[i] = 0.0f; }
+
+    // each its own input and its own band-pass output
+    void bp (const float* in, float* out) noexcept
+    {
+        for (int i = 0; i < N; i += 4)
+        {
+            Four low, band = step (i, Four::load (in + i), Four::load (ic1 + i), Four::load (ic2 + i), low);
+            band.store (out + i);
+        }
+    }
+    // the sum of the low-passes. One whose input is below 'silent' and that has rung out rests at exactly zero
+    float lpSum (const float* in, float silent) noexcept
+    {
+        float y = 0.0f;
+        for (int i = 0; i < N; i += 4)
+        {
+            const Four x = Four::load (in + i), s1 = Four::load (ic1 + i), s2 = Four::load (ic2 + i);
+            const Four rest = (x.magnitude() < Four::all (silent)) & (s1.magnitude() + s2.magnitude() < Four::all (1.0e-7f));
+            if (rest.everywhere()) { Four::all (0.0f).store (ic1 + i); Four::all (0.0f).store (ic2 + i); continue; }
+            Four low;
+            step (i, x, s1, s2, low);
+            Four::load (ic1 + i).zeroWhere (rest).store (ic1 + i);
+            Four::load (ic2 + i).zeroWhere (rest).store (ic2 + i);
+            float v[4];
+            low.zeroWhere (rest).store (v);
+            y = y + v[0] + v[1] + v[2] + v[3];
+        }
+        return y;
+    }
+
+    float a1[N] {}, a2[N] {}, a3[N] {}, ic1[N] {}, ic2[N] {};
+
+private:
+    Four step (int i, Four v0, Four s1, Four s2, Four& low) noexcept   // returns the band
+    {
+        const Four A2 = Four::load (a2 + i), v3 = v0 - s2;
+        const Four v1 = Four::load (a1 + i) * s1 + A2 * v3;
+        const Four v2 = s2 + A2 * s1 + Four::load (a3 + i) * v3;
+        s1 = Four::all (2.0f) * v1 - s1;
+        s2 = Four::all (2.0f) * v2 - s2;
+       #if LOWREY_NO_FLUSH_TO_ZERO
+        const Four tiny = Four::all (1.0e-20f), both = (s1.magnitude() < tiny) & (s2.magnitude() < tiny);   // atRest (ic1, ic2)
+        s1 = s1.zeroWhere (both); s2 = s2.zeroWhere (both);
+       #endif
+        s1.store (ic1 + i); s2.store (ic2 + i);
+        low = v2;
+        return v1;
+    }
+};
 
 struct OnePole
 {

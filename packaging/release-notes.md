@@ -29,6 +29,7 @@
 - **LINE's separate outputs in the Audio Unit.** Swell, Great, pedals and Symphonizers now leave the Audio Unit by four outputs, as in the VST3 and the CLAP. A project saved on LINE in Ableton Live or REAPER with the Audio Unit needs a track for each of them; the README's **In your DAW** says how, DAW by DAW.
 - **The version is on the panel.** It stands on the wood beside the plugin's name, and at the top of the menu a right-click on the wood opens.
 - **An installer for the Mac.** The macOS zip now has **Install SSO-25.pkg**, which puts the Audio Unit, the VST3, the CLAP and the app in place, without the Terminal. SSO-25 is not signed by Apple, so the installer has to be allowed once: System Settings > Privacy & Security > Open Anyway. The folders to copy by hand are still there.
+- **Lighter on the processor.** The built-in Leslies take from half to about a third of the CPU they took, the Leslie 102/103 with its celeste above all, and the organ itself a little less. They sound the same.
 
 ### Fixes
 

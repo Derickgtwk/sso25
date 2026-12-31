@@ -379,11 +379,20 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   (6L6GC about -2 dB, KT88 about -5 dB). The power amplifier is the organ's own pair of 7591s, and a
   saved power tube is ignored. The 12AX7 and the 300B, with the 7591s, were compared before and after
   the removal: 24 of 24 renders bit for bit identical.
+- CPU, 2026-12-31 (no change in the sound was wanted). `Source/Vectors.h` works out floats four at a time. The organ's tone
+  filters and doubler coils go through it (`SVFBank`), and only the dividers in use are visited: bit for bit the same output. The
+  Leslie's cones (`LeslieConvolver.h`) and turning drums (`Rotosonic.h`) go through small FFTs (`LeslieFft.h`); a drum's sound
+  reaches the microphones over 30 samples late, so a step of 16 samples is worked out as it begins, with nothing delayed. The rotor drawn
+  by ear works out its geometry every sixth of a millisecond and glides in between. Against the version before, on chords
+  with noise, changing speed and unit on the way: at 48 and 96 kHz the difference is 95 to 110 dB under the sound (82 to 90
+  for the rotor by ear), at 44.1 kHz 78 to 94, because a step there is now 16 samples and was 15. One core at 48 kHz, 2.6 GHz
+  Xeon, the Leslie alone, before and after, on Fast: 10L-2S Festival 1.6 and 0.9 %, Jensen ideal 2.9 and 1.1, 14L-2S 1.8 and
+  0.9, 17L-2S 2.9 and 1.1, 102/103 with the celeste 6.4 and 2.3. The organ: 5.3 and 4.8 % with flutes, 6.4 and 5.5 with every tab.
 - Built-in Leslie (Leslie Trem and Leslie Int./Ext.). It is an engine separate from the organ, in
   the `Source/leslie/` folder (owner's request): `LeslieEngine.h` (rotor, console, microphones),
   `LeslieSpeakers.h` (C8R, stationary 10", crossover) and `LeslieFilters.h` (its own filters). It
   reads the organ's mono output and writes left/right; it uses nothing from `Source/dsp` and the
-  organ uses nothing from it. In External the output is the organ's, bit for bit. From the service
+  organ uses nothing from it (both use `Source/AtRest.h` and `Source/Vectors.h`, tools with no sound in them). In External the output is the organ's, bit for bit. From the service
   manual (pp. 318-324, Dwg. 7/7A/7B) and the owner's manual: the Leslie amplifier feeds a stationary
   speaker and a rotating mid speaker through a crossover. The Festival manual nearly always says
   12" stationary + 10" Leslie, but the Heritage (DSO, Dwg. 7B and the text), one passage of the
