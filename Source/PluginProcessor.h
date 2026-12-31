@@ -258,6 +258,8 @@ private:
     bool registrationFromProgram (const fxp::Program&, Registration&, yup::String& error) const;
     void setCurrent (const yup::String& name, int factoryIndex, const yup::File& file, bool holdsDrive = true);
     bool applyLearned (int key, int value, bool isCc, bool noteOn); // audio thread
+    bool applyLearnedBar (int bar, int key, int value, bool isCc, bool noteOn);
+    int barParam[lowrey::kNumDrawbars] {}, barTab[lowrey::kNumDrawbars] {};   // each drawbar's own parameter and its tab's
     void timerCallback() override; // what the audio thread leaves for the message thread: presets to load, news for the host
 
     lowrey::Engine engine;                 // the organ
@@ -293,6 +295,7 @@ private:
     struct AudioParams
     {
         yup::AudioParameter* voice[lowrey::kNumVoices] {};
+        yup::AudioParameter* bar[lowrey::kNumDrawbars] {};
         yup::AudioParameter *sustOn {}, *sustLong {}, *attackSlow {}, *vibOn {}, *vibHeavy {}, *vibFast {},
                             *glideVibrato {}, *glideAuto {}, *aocOn {}, *aocFull {}, *s2gOn {}, *s2gFull {},
                             *swellTrem {}, *swellCancel {}, *swellVolFull {}, *greatVolFull {}, *organVolSolo {},

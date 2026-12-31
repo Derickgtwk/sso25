@@ -232,7 +232,7 @@ int main (int argc, char** argv)
     {
         // the pitch a key sounds, in half steps over key 0's 8': the tone, and an octave more through a coil
         auto sounds = [] (int g, int k, Footage f) { const auto m = mapFootage (k, f, g); return m.tone + (m.coil != NoCoil ? 12 : 0); };
-        bool range = true, whole = true, folds = true, silent = true, coils = true, linc = true;
+        bool range = true, whole = true, folds = true, silent = true, coils = true, linc = true, ninth = true;
         for (int g = 0; g < kNumGenerators; ++g)
             for (int f = 0; f < kNumFootages; ++f)
                 for (int k = 0; k < kNumKeys; ++k)
@@ -250,7 +250,7 @@ int main (int argc, char** argv)
             if (sounds (GenH25R, k, F2) != k + 24 || (mapFootage (k, F2, GenH25R).coil != NoCoil) != (k >= 49)) folds = false;
             if (sounds (GenH25R, k, F1) != k + 36 - (k >= 49 ? 12 : 0) || (mapFootage (k, F1, GenH25R).coil != NoCoil) != (k >= 37)) folds = false;
             if ((mapFootage (k, F135, GenH25R).tone == kSilentTone) != (k > 56)) silent = false;
-            for (Footage f : { F1, F135 })
+            for (Footage f : { F1, F135, F113 })
             {
                 const auto m = mapFootage (k, f);
                 if (m.coil != NoCoil && kFluteGroups[GenLincolnwood][f].g[fluteGroupOfKey (f, k)].fc != (m.coil == Coil3400 ? 3400.0f : 4800.0f)) coils = false;
@@ -263,6 +263,7 @@ int main (int argc, char** argv)
             }
             const int one = k + 36 - (k >= 53 ? 24 : k >= 41 ? 12 : 0), third = k + 28 - (k >= 49 ? 12 : 0);
             if (sounds (GenLincolnwood, k, F1) != one || sounds (GenLincolnwood, k, F135) != third) linc = false;
+            if (sounds (GenLincolnwood, k, F113) != k + 31 - (k >= 58 ? 24 : k >= 46 ? 12 : 0) || sounds (GenH25R, k, F113) != k + 31 - (k >= 54 ? 12 : 0)) ninth = false;
         }
         CHECK (whole, "H25R: 8' and 4' never fold back and never use a coil");
         CHECK (folds, "H25R: 2' through the coils from C#5; 1' from C#4, an octave down from C#5 (Lowrey's key names)");
@@ -274,8 +275,10 @@ int main (int argc, char** argv)
             auto rung = [] (Footage f, int key) { return kFluteGroups[GenLincolnwood][f].g[fluteGroupOfKey (f, key)].filter; };
             if (mapFootage (k, F1).coil == NoCoil && rung (F1, k) != rung (F2, k) + 2) logic = false;
             if (mapFootage (k, F135).coil == NoCoil && rung (F135, k) != rung (F2, k + 4)) logic = false;
+            if (mapFootage (k, F113).coil == NoCoil && rung (F113, k) != rung (FNazard, k) + 2) logic = false;
         }
-        CHECK (logic, "Lincolnwood: 1' in the 2's groups a step-pair up, 1 3/5' on the 2's figure for the same pitch");
+        CHECK (logic, "Lincolnwood: 1' in the 2's groups a step-pair up, 1 3/5' on the 2's figure for the same pitch, 1 1/3' in the Nazard's groups a step-pair up");
+        CHECK (ninth, "Tibia 1 1/3': two octaves and a fifth up, folding back where each generator and its coils end");
         CHECK (linc, "Lincolnwood: 1' folds back at F4 and F5, 1 3/5' at C#5, as far as its tones and coils go");
         CHECK (fluteGroupOfKey (F16, 11, GenH25R) == 0 && mapFootage (11, F16, GenH25R).octShift == 1 && mapFootage (12, F16, GenH25R).octShift == 0, "H25R: 16' repeats on the lowest octave only");
 
@@ -286,11 +289,11 @@ int main (int argc, char** argv)
             return std::sqrt (std::max (0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) / x.size();
         };
         for (int g = 0; g < kNumGenerators; ++g)
-            for (int v : { kVoiceTibia135, kVoiceTibia1, kVoiceGreatTibia223, kVoiceGreatTibia2 })
+            for (int v : { kVoiceTibia135, kVoiceTibia1, kVoiceTibia113, kVoiceGreatTibia223, kVoiceGreatTibia2 })
             {
                 const Footage f = kVoices[v].comps[0].foot;
                 const bool great = kVoices[v].manual == Lower;
-                const char* name = v == kVoiceTibia1 ? "Tibia 1'" : v == kVoiceTibia135 ? "Tibia 1 3/5'" : v == kVoiceGreatTibia2 ? "Great Tibia 2'" : "Great Tibia 2 2/3'";
+                const char* name = v == kVoiceTibia1 ? "Tibia 1'" : v == kVoiceTibia135 ? "Tibia 1 3/5'" : v == kVoiceTibia113 ? "Tibia 1 1/3'" : v == kVoiceGreatTibia2 ? "Great Tibia 2'" : "Great Tibia 2 2/3'";
                 double lo = 1e9, hi = 0; bool pitch = true;
                 for (int k = 0; k < kNumKeys; k += 3)
                 {

@@ -61,7 +61,7 @@ struct FluteGroupSet
     FluteGroup g[kMaxFluteGroups];
 };
 
-// Indexed by generator (ToneGenerator.h), then Footage: F16, F8, F4, F2, F513, F223, FNazard, F135, F1.
+// Indexed by generator (ToneGenerator.h), then Footage: F16, F8, F4, F2, F513, F223, FNazard, F135, F1, F113.
 inline constexpr FluteGroupSet kFluteGroups[kNumGenerators][kNumFootages] = {
   { // ---- Lincolnwood
     /* 16' */ { 5, { { 36, 64,  212, 0.83f }, { 65, 70,  212, 0.54f },
@@ -105,7 +105,11 @@ inline constexpr FluteGroupSet kFluteGroups[kNumGenerators][kNumFootages] = {
                         { 85, 90, 3400, 0.81f }, { 91, 96, 4800, 0.81f } } },
     /* 1'     */ { 8, { { 36, 58, 1700, 0.88f }, { 59, 64, 2400, 0.82f }, { 65, 70, 3400, 0.81f },
                         { 71, 76, 4800, 0.81f }, { 77, 82, 3400, 0.81f }, { 83, 88, 4800, 0.81f },
-                        { 89, 94, 3400, 0.81f }, { 95, 96, 4800, 0.81f } } }
+                        { 89, 94, 3400, 0.81f }, { 95, 96, 4800, 0.81f } } },
+    // The plugin's own 1 1/3': the Nazard's key ranges a step-pair up, then its coils' figures by turns
+    /* 1 1/3' */ { 9, { { 36, 51,  850, 0.88f }, { 52, 57, 1200, 0.81f }, { 58, 63, 1700, 0.82f }, { 64, 69, 2400, 0.82f },
+                        { 70, 75, 3400, 0.81f }, { 76, 81, 4800, 0.81f }, { 82, 87, 3400, 0.81f }, { 88, 93, 4800, 0.81f },
+                        { 94, 96, 3400, 0.81f } } }
   },
   { // ---- H25R (Dwg. 5 and 6 of the R-1's half of the manual, checked against the R-2's): the groups and figures printed
     // there, the gains by the rule above. Its ladder starts at 150 and its breaks lie about two notes higher.
@@ -140,7 +144,11 @@ inline constexpr FluteGroupSet kFluteGroups[kNumGenerators][kNumFootages] = {
                         { 81, 86, 4800, 0.81f }, { 87, 92, 6800, 0.81f } } },
     /* 1'     */ { 8, { { 36, 54, 1200, 0.88f }, { 55, 60, 1700, 0.81f }, { 61, 66, 2400, 0.81f },
                         { 67, 72, 3400, 0.81f }, { 73, 78, 4800, 0.81f }, { 79, 84, 6800, 0.81f },
-                        { 85, 90, 4800, 0.81f }, { 91, 96, 6800, 0.81f } } }
+                        { 85, 90, 4800, 0.81f }, { 91, 96, 6800, 0.81f } } },
+    // The 1 1/3' is not on the H25R: the figures its other Tibias have for the same tones
+    /* 1 1/3' */ { 9, { { 36, 47,  600, 0.88f }, { 48, 53,  850, 0.81f }, { 54, 59, 1200, 0.81f }, { 60, 65, 1700, 0.81f },
+                        { 66, 71, 2400, 0.81f }, { 72, 77, 3400, 0.81f }, { 78, 83, 4800, 0.81f }, { 84, 89, 6800, 0.81f },
+                        { 90, 96, 4800, 0.81f } } }
   }
 };
 
