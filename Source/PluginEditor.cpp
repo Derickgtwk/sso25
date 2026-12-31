@@ -185,6 +185,15 @@ TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGrea
     age = 0.0f;
 }
 
+void TabButton::setFluteNames (bool h25r)
+{
+    const auto* now = fluteNameOn (h25r, paramID.toRawUTF8());
+    if (now == otherName) return;
+    otherName = now;
+    setTitle (withFluteNames (tabName (def), h25r));
+    repaint();
+}
+
 void TabButton::mouseDown (const yup::MouseEvent& e)
 {
     if (isDisabled && isDisabled()) { menuClick = true; return; }   // (menuClick: the release does nothing either)
@@ -659,7 +668,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
             const float fs = kTabName - 0.4f;
             const R nameR (area.getX(), (top.getBottom() + middle.getY()) * 0.5f - (fs + 1.4f) * 0.5f, area.getWidth(), fs + 1.4f);
             g.setFillColor (ink);
-            skin::text (g, yup::String (unhyphenated (threeName)).toUpperCase(), skin::sans (fs), nameR, C, 0.05f, 0.7f);
+            skin::text (g, yup::String (unhyphenated (name())).toUpperCase(), skin::sans (fs), nameR, C, 0.05f, 0.7f);
         }
         return;
     }
@@ -681,7 +690,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
 
         const auto nf = skin::sans (fs);
         yup::StringArray lines;
-        lines.addTokens (unhyphenated (def.name), " ", "");
+        lines.addTokens (unhyphenated (name()), " ", "");
         if (*def.foot != 0) lines.add (printedFeet (def.foot));
         float y = area.getY() + face.getHeight() * 0.20f;
         g.setFillColor (ink);
@@ -708,13 +717,13 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const float fs = kRockName;
         const auto nf = skin::sans (fs);
         yup::StringArray lines;
-        const auto name = printedFeet (unhyphenated (def.name).toUpperCase());
+        const auto printed = printedFeet (unhyphenated (name()).toUpperCase());
         // like JUCE's drawFittedText: a name a little too wide stays on one line, squeezed
-        if (skin::textWidth (name, nf, 0.04f) <= area.getWidth() * kSqueezeBeforeWrap) lines.add (name);
-        else if (! name.contains (" ") && unhyphenated (def.name) != yup::String (def.name))
+        if (skin::textWidth (printed, nf, 0.04f) <= area.getWidth() * kSqueezeBeforeWrap) lines.add (printed);
+        else if (! printed.contains (" ") && unhyphenated (name()) != yup::String (name()))
         {
             // one long word with a hyphenation mark ("Brill-iance"): split there, as the console does
-            const auto marked = yup::String (def.name).toUpperCase();
+            const auto marked = yup::String (name()).toUpperCase();
             lines.add (marked.upToFirstOccurrenceOf ("-", true, false));
             lines.add (marked.fromFirstOccurrenceOf ("-", false, false));
         }
@@ -722,7 +731,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         {
             // word wrap: as many words on a line as fit
             yup::StringArray words;
-            words.addTokens (name, " ", "");
+            words.addTokens (printed, " ", "");
             for (auto& wd : words)
             {
                 if (! lines.isEmpty() && skin::textWidth (lines[lines.size() - 1] + " " + wd, nf, 0.04f) <= area.getWidth())
@@ -745,7 +754,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     // stop tablet: small, widely spaced capitals in the upper part; effect keying lower down
     const float fs = kTabName, lineH = fs + 1.2f;
     const auto nf = skin::sans (fs);
-    const auto lines = nameLines (def.name, nf, 0.05f, area.getWidth());
+    const auto lines = nameLines (name(), nf, 0.05f, area.getWidth());
     float y = area.getY() + face.getHeight() * 0.12f;
     // as on the console's tabs, the footage line sits at the same height on every tab of a row:
     // a name on fewer lines starts lower (owner, 2026-12-17)
@@ -2503,8 +2512,16 @@ void LowreyAudioProcessorEditor::chooseStrings (int model, int set)
 }
 
 // The panel is the chosen organ's: black metal for the Lincolnwood, wood for the H25R. The plate below keeps its own look.
+void LowreyAudioProcessorEditor::nameFlutes()
+{
+    for (auto& t : tabs) t->setFluteNames (proc.getOrgan() == 1);
+}
+
+yup::String LowreyAudioProcessorEditor::shownName (const yup::AudioParameter& p) const { return withFluteNames (p.getName(), proc.getOrgan() == 1); }
+
 void LowreyAudioProcessorEditor::dressPanel()
 {
+    nameFlutes();
     const bool wood = proc.getOrgan() == 1;
     if (wood == woodPanel) return;
     woodPanel = wood;
@@ -2538,7 +2555,7 @@ void LowreyAudioProcessorEditor::showParamMenu (const yup::String& paramID, yup:
     if (prm == nullptr || idx < 0) return;
 
     auto m = newMenu (&from);
-    m.header (prm->getName());
+    m.header (shownName (*prm));
     if (lastTouched == &from)   // a finger has no balloon of its own
         m.item ("What it does", true, false, [this, &from, helpId = hoveredHelp] { showHelp (from, helpId, true); });
 
@@ -2601,7 +2618,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     maps.note ("Click one to forget it");
     for (int key : keys)
         if (auto* prm = proc.paramAt (proc.getMidiMapParam (key)))
-            maps.item (LowreyAudioProcessor::midiKeyName (key) + "  >  " + prm->getName() + (proc.isMidiToggle (key) ? "  (toggle)" : ""),
+            maps.item (LowreyAudioProcessor::midiKeyName (key) + "  >  " + shownName (*prm) + (proc.isMidiToggle (key) ? "  (toggle)" : ""),
                        true, false, [this, key] { proc.forgetMidiKey (key); proc.changedByHand(); });
     m.addSub ("Learned controls (" + yup::String ((int) keys.size()) + ")", maps, ! keys.empty());
     m.item ("Forget all learned controls", ! keys.empty(), false, [this] { proc.clearMidiMap(); proc.changedByHand(); showLcdMessage ("MIDI - all learned controls forgotten", 3000); });
@@ -3838,8 +3855,10 @@ void LowreyAudioProcessorEditor::showHelp (const yup::Component& control, const 
         else if (tab != nullptr
                  || (button != nullptr && button->onMenu && ! lowrey::sameId (helpId, "ui_str_off"))) foot = "Right-click: MIDI Learn.";
     }
-    const auto text = yup::String::fromUTF8 (help->body);
-    bubble.setTexts (yup::String::fromUTF8 (help->title), text, foot);
+    // the flutes as the chosen organ calls them (the pedals have a Flute of their own)
+    const bool h25r = proc.getOrgan() == 1 && ! startsWith (helpId, "ped_");
+    const auto text = withFluteNames (yup::String::fromUTF8 (help->body), h25r);
+    bubble.setTexts (withFluteNames (yup::String::fromUTF8 (help->title), h25r), text, foot);
     noticeShown = false;
     touchHelpUntil = byTouch ? nowMs() + 3000u + 60u * (yup::uint32) text.length() : 0;   // time to read it
     placeBubble (control);
@@ -3928,13 +3947,13 @@ void LowreyAudioProcessorEditor::timerCallback()
     if (learned >= 0)
     {
         yup::String name;
-        if (auto* prm = proc.paramAt (proc.getMidiMapParam (learned))) name = prm->getName();
+        if (auto* prm = proc.paramAt (proc.getMidiMapParam (learned))) name = shownName (*prm);
         showLcdMessage ("LEARNED " + LowreyAudioProcessor::midiKeyName (learned) + " > " + name, 4000);
         showingLearn = false;
     }
     else if (learning >= 0)
     {
-        if (auto* prm = proc.paramAt (learning)) lcdMessage = "MIDI LEARN " + prm->getName() + ": move a control";
+        if (auto* prm = proc.paramAt (learning)) lcdMessage = "MIDI LEARN " + shownName (*prm) + ": move a control";
         lcdMessageUntil = 0;
         showingLearn = true;
     }

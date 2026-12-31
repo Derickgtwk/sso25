@@ -26,7 +26,7 @@ are all its own. The others make it stronger:
 |---|---|
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
 | **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, and flutes and reeds placed apart in stereo |
-| **H25R Theater Console** (transistors) | Its high Tibias, 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, the Swell's Diapason 8', the Great's Octave 4' and its own Sustain, its Piano and Xylophone, the Trombone 16', Bass Guitar 8' and Flute 8' of its pedals, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, hands it the pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
+| **H25R Theater Console** (transistors) | Its high Tibias (theatre organ flutes), 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, the Swell's Diapason 8', the Great's Octave 4' and its own Sustain, its Piano and Xylophone, the Trombone 16', Bass Guitar 8' and Flute 8' of its pedals, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, hands it the pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
 | **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
 | **D575 Cotillion** (integrated circuits) | A third set of Symphonic Strings, from a sawtooth, and the Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
@@ -259,7 +259,7 @@ stereo, after the tube amplifier, called by the names on the real units:
   sound they beat like the celeste rank of a pipe organ. On SLOW the straight sound stands still and the celeste turns slowly; on
   FAST the tremolo drums sound at once and the celeste's takes about 15 seconds to reach full speed. The STEREO rockers read
   103, Both and 102 here and feed the two cabinets: the 102 is made for the flutes and has no celeste. For the theatre organ
-  setup, put **Tibia** on 102 and **Reeds** on 103.
+  setup, put the flutes on 102 and the **Reeds** on 103.
 
 The other two have no Leslie:
 
@@ -268,9 +268,9 @@ The other two have no Leslie:
   own output**, with its Ensemble, strings, Choir and synthesizer.
 
 The **STEREO** rockers are the organ's two amplifiers, Main and Leslie. **Swell** and
-**Great** (the Lincolnwood's) send each manual to the Main, the Leslie or Both; **Tibia** and
+**Great** (the Lincolnwood's) send each manual to the Main, the Leslie or Both; **Flutes** and
 **Reeds** (from the Lowrey GAK25H) do the same for the flutes and for the reeds, strings and
-diapasons. With a built-in Leslie, the Leslie amplifier plays the rotor and the Main the stationary speakers; on
+diapasons. (With the H25R chosen every flute is lettered Tibia, this rocker too; in the DAW the names stay the same.) With a built-in Leslie, the Leslie amplifier plays the rotor and the Main the stationary speakers; on
 STEREO the same rockers pan: Left, Centre or Right (LINE has no amplifiers, so they do nothing
 there). Left or Right keeps that side of the Multi-Channel Chorus and the Ensemble, the strings,
 Choir and synthesizer follow the keyboard that plays them, and the pedal stays in the centre. Each mode keeps its own setting, swapped in place when you change the MODE. All in

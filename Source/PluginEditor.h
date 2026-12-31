@@ -45,6 +45,9 @@ public:
     // lower third of the tablet); pressY() is that place, 0 top .. 1 bottom.
     bool threeWay = false;
     const char* const* threeWords = nullptr;   // a three-way rocker's words, top/middle/bottom (null: Internal/External/Line)
+    void setFluteNames (bool h25r);
+    const char* otherName = nullptr;           // what the chosen organ calls it (null: the tab's own name), see fluteNameOn
+    const char* name() const { return otherName != nullptr ? otherName : threeName != nullptr ? threeName : def.name; }
     const char* threeName = nullptr;           // a three-way rocker's name, printed between its top and middle words
     float pressY() const noexcept { return lastPressY; }
     // true: drawn faded and not moved by a click (the STEREO rockers while the Leslie's MODE is on
@@ -552,6 +555,8 @@ private:
     bool shownWow = false;                    // the pedal plays the wah (while WOW is on)
     bool woodPanel = false;                   // the H25R plays: its panel is of wood (owner, 2026-12-31)
     void dressPanel();
+    void nameFlutes();
+    yup::String shownName (const yup::AudioParameter&) const;   // a parameter's, in the chosen organ's words
     int shownPlate = -1;                      // the Symphonizer model parameter
     void applyPlateFace();
     static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's

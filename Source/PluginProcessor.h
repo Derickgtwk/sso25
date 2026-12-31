@@ -21,6 +21,16 @@ inline yup::String tabName (const TabDef& t)
     if (*t.foot != 0) n << " " << t.foot;
     return n;
 }
+
+// A text written with the Lincolnwood's names for the flutes, or a parameter's name, as the chosen organ calls them (see kFluteTabs).
+inline yup::String withFluteNames (yup::String text, bool h25r)
+{
+    if (! h25r) return text.replace ("Tibia Main/Leslie", "Flutes Main/Leslie").replace ("Pan Tibia", "Pan Flutes").replace ("Ensemble Tibia", "Ensemble Flutes");
+    if (text.startsWith ("Pedal")) return text;   // the pedals' own Flute
+    for (auto* foot : { "16'", "8'", "4'" }) text = text.replace (yup::String ("Flute ") + foot, yup::String ("Tibia ") + foot);
+    for (auto* name : { "Piccolo 2'", "Quint 5 1/3'", "Nazard 2 2/3'", "Tierce 1 3/5'", "Larigot 1 1/3'", "Fife 1'", "Melodia 8'" }) text = text.replace (name, "Tibia " + yup::String (name).fromFirstOccurrenceOf (" ", false, false));
+    return text.replace ("Flutes: ", "Tibias: ");
+}
 } // namespace lowrey
 
 // The SSO-25 processor, ported from JUCE to YUP. The engine (Source/dsp) is the same code; this

@@ -65,6 +65,8 @@ open with the new one.
     Lincolnwood's groups takes the ones on the same figures (`groupsOn` in `TabPaths.h`). The Quint and Tone Color, which
     the H25R has not, keep the Lincolnwood's groups; Tone Color's top keys play the tones themselves.
   - Changing it fades every tone out and in over 4 ms each. With the Lincolnwood's chosen, the output is bit for bit as before.
+- **Names of the flutes** (owner, 2026-12-31): the lettering follows the Organ, the parameters do not. On the Lincolnwood they are Flute, and by the pipe organ's names
+  Quint, Nazard, Piccolo, Tierce (1 3/5'), Larigot (1 1/3') and Fife (1'); on the H25R all are Tibia. `fluteNameOn` in `TabDefs.h`, `withFluteNames` in `PluginProcessor.h`.
 - **Tibia 1 3/5' and Tibia 1'** (`sw_tibia135`, `sw_tibia1`), the H25R's: the first keyed directly like the Nazard, the second with the 2'.
 - **Tibia 1 1/3'** (`sw_tibia113`), the plugin's own (owner, 2026-12-31): none of the Lowreys read here has the stop but the later H25-4. Its
   tones are the generator's, those the 2 2/3' plays an octave higher up, so it is one more set of contacts and no new sound source. On the

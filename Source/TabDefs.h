@@ -121,13 +121,13 @@ inline constexpr TabDef kKinuraTab = { kParamKinura, "Kinura", "8'", "", "", C::
 // kVoiceTibia1; their parameters come after every other one, so what was saved before opens with them Off.
 inline constexpr const char* kParamTibia135 = "sw_tibia135";
 inline constexpr const char* kParamTibia1   = "sw_tibia1";
-inline constexpr TabDef kTibia135Tab = { kParamTibia135, "Tibia", "1 3/5'", "", "", C::Ivory, "" };
-inline constexpr TabDef kTibia1Tab   = { kParamTibia1, "Tibia", "1'", "", "", C::Ivory, "" };
+inline constexpr TabDef kTibia135Tab = { kParamTibia135, "Tierce", "1 3/5'", "", "", C::Ivory, "" };
+inline constexpr TabDef kTibia1Tab   = { kParamTibia1, "Fife", "1'", "", "", C::Ivory, "" };
 
 // Tibia 1 1/3' (owner, 2026-12-31): the plugin's own, the ninth of the flutes' pitches (see F113 in dsp/Voicing.h). An ivory tab
 // after Tibia 1 3/5'. Engine voice kVoiceTibia113; its parameter comes after every other one.
 inline constexpr const char* kParamTibia113 = "sw_tibia113";
-inline constexpr TabDef kTibia113Tab = { kParamTibia113, "Tibia", "1 1/3'", "", "", C::Ivory, "" };
+inline constexpr TabDef kTibia113Tab = { kParamTibia113, "Larigot", "1 1/3'", "", "", C::Ivory, "" };
 
 // The drawbars (owner, 2026-12-31): the Swell's nine flutes with a level each, 1 to 8, 3 dB a step; 8 is the level the tab always
 // had. A bar pushed in (0) is its tab Off, so the tab and the bar are one stop in every arrangement of the panel and nothing
@@ -151,8 +151,8 @@ inline constexpr int kNumDrawbars = (int) (sizeof (kDrawbars) / sizeof (Drawbar)
 // voices kVoiceGreatTibia223 and kVoiceGreatTibia2; their parameters come after every other one.
 inline constexpr const char* kParamGreatTibia223 = "gr_tibia223";
 inline constexpr const char* kParamGreatTibia2   = "gr_tibia2";
-inline constexpr TabDef kGreatTibia223Tab = { kParamGreatTibia223, "Tibia", "2 2/3'", "", "", C::Ivory, "" };
-inline constexpr TabDef kGreatTibia2Tab   = { kParamGreatTibia2, "Tibia", "2'", "", "", C::Ivory, "" };
+inline constexpr TabDef kGreatTibia223Tab = { kParamGreatTibia223, "Nazard", "2 2/3'", "", "", C::Ivory, "" };
+inline constexpr TabDef kGreatTibia2Tab   = { kParamGreatTibia2, "Piccolo", "2'", "", "", C::Ivory, "" };
 
 // Piano (owner, 2026-12-31), the H25R's (see dsp/Piano.h): an effect voice, among the Special Effects after Harpsichord. Engine
 // voice kVoicePiano; its parameter comes after every other one.
@@ -547,6 +547,20 @@ constexpr bool isOldAccomp (const char* id) noexcept { return sameId (id, "gr_ac
 constexpr int pedalLevelOfTab (const char* id) noexcept
 {
     return sameId (id, "ped_soft") ? 0 : sameId (id, "ped_med") ? 1 : sameId (id, "ped_full") ? 2 : -1;
+}
+
+// ---------------------------------------------------------------- what the flutes are called
+// Each organ has its own words for them (owner, 2026-12-31). On the Lincolnwood Flute, and the pipe organ's names for the high ones: Quint
+// 5 1/3', Nazard 2 2/3', Piccolo 2', Tierce 1 3/5', Larigot 1 1/3', Fife 1'. On the H25R every one of them is a Tibia, the Melodia too. Only the lettering changes: a tab keeps its parameter, whose name in the
+// DAW stays the one it has with the Lincolnwood. The Ensemble's and the stereo's rockers for the flutes follow.
+inline constexpr const char* kFluteTabs[] = { "sw_flute16", "sw_flute8", "sw_flute4", "sw_piccolo2", "sw_quint513", kParamNazard, kParamTibia135,
+                                              kParamTibia113, kParamTibia1, "gr_melodia8", "gr_flute4", kParamGreatTibia223, kParamGreatTibia2 };
+inline constexpr const char* kFluteRockers[] = { kParamEnsTibia, kParamStereoTibia };
+constexpr const char* fluteNameOn (bool h25r, const char* id) noexcept   // null: not a flute, or its own name
+{
+    for (auto* t : kFluteTabs) if (sameId (t, id)) return h25r ? "Tibia" : nullptr;
+    for (auto* t : kFluteRockers) if (sameId (t, id)) return h25r ? "Tibias" : "Flutes";
+    return nullptr;
 }
 
 // ---------------------------------------------------------------- tab of each engine voice
