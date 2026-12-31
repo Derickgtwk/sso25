@@ -210,7 +210,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 ### Tabs, rockers and the plate
 
 - **LINCOLNWOOD** / **H25R**, beside the plugin's name, shows which organ's circuits play and changes them with a click
-  (the same choice as **Organ** in the right-click menu). With the H25R the panel is of wood, as on that organ.
+  (the same choice as **Organ** in the right-click menu). With the H25R the panel is of wood, with a black strip across it, as on that organ.
 - **LAYOUT**, at the top, chooses where the controls stand. **Lincolnwood** (the default) places them as on the real
   organ; **Performance** puts what you use while playing nearest to the keys; **Average Organist** has the Swell's nine
   flutes on nine wide drawbars in the colours of the tabs, from 16' to 1': pull one towards you to make it louder,

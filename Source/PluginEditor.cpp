@@ -4058,12 +4058,10 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     if (shownPlate == 1) paintBrassPlate (g);
     if (woodPanel)
     {
-        // across the panel where nothing else is printed on that line, else only behind the name
+        // the black strip between the H25R's keyboards, from one side of the panel to the other: the maker's name and the
+        // names of the sections on that line stand on it together
         const float mid = keySlipArea.getCenterY();
-        auto strip = skin::edges (keySlipArea.getX() - 12.0f, mid - 9.8f, keySlipArea.getRight() + 12.0f, mid + 7.0f);   // clear of the names under it
-        for (auto& s : sections)
-            if (s.silk.isEmpty() && std::abs (s.area.getY() + dims::silkH * 0.5f - keySlipArea.getCenterY()) < 1.0f)
-                strip = R (s.area.getX(), strip.getY(), s.area.getWidth(), strip.getHeight());
+        const auto strip = skin::edges (panelUpper.getX(), mid - 9.8f, panelUpper.getRight(), mid + 7.0f);   // clear of the names under it
         skin::drawBlackStrip (g, strip);
     }
     skin::drawKeySlip (g, keySlipArea.translated (0.0f, woodPanel ? -1.4f : 0.0f), "derickgtwk");
@@ -4103,7 +4101,13 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
         const auto line = s->area.withHeight (dims::silkH);
         const bool named = keySlipArea.getCenterY() > line.getY() && keySlipArea.getCenterY() < line.getBottom()
                         && keySlipArea.getX() >= line.getX() && keySlipArea.getRight() <= line.getRight();
-        if (! woodPanel || s->silk.isNotEmpty()) skin::drawSilk (g, s->silk, line, named ? keySlipArea : R(), woodPanel);
+        const bool onStrip = woodPanel && std::abs (line.getCenterY() - keySlipArea.getCenterY()) < 1.0f;
+        if (onStrip)
+        {
+            g.setFillColor (sc::silk);
+            for (float dx : { 0.0f, 0.3f }) skin::text (g, s->silk, skin::sans (9.0f, false), line.translated (dx, -1.4f), yup::Justification::center, 0.45f, 1.0f);
+        }
+        else if (! woodPanel || s->silk.isNotEmpty()) skin::drawSilk (g, s->silk, line, named ? keySlipArea : R(), woodPanel);
         for (auto& grp : s->groups)
         {
             g.setFillColor (woodPanel ? sc::inkWood : sc::silk.withAlpha (0.9f));
