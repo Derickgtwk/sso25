@@ -300,6 +300,9 @@ void LowreyAudioProcessor::addParameters()
     add (tab (kGreatTibia2Tab, "Great "), "Great");
     // and its Piano
     add (tab (kPianoTab, "Effect "), "Special Effects");
+    // the ninth flute and the nine drawbars (owner, 2026-12-31), after every other parameter
+    add (tab (kTibia113Tab, "Swell "), "Swell");
+    for (auto& d : kDrawbars) add (choice (d.id, d.name, { "1", "2", "3", "4", "5", "6", "7", "8" }, kDrawbarSteps - 1), "Swell");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -346,6 +349,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
         return v;
     };
     for (int v = 0; v < kNumVoices; ++v) ap.voice[v] = P (voiceTabId (v));
+    for (int i = 0; i < kNumDrawbars; ++i) { ap.bar[i] = P (kDrawbars[i].id); barParam[i] = paramIndex (kDrawbars[i].id); barTab[i] = paramIndex (kDrawbars[i].tab); }
     ap.sustOn = P ("fx_sust_on");          ap.sustLong = P ("fx_sust_long");     ap.attackSlow = P ("fx_attack_slow");
     ap.vibOn = P ("vib_on");               ap.vibHeavy = P ("vib_heavy");        ap.vibFast = P ("vib_fast");
     ap.glideVibrato = P ("glide_vibrato"); ap.glideAuto = P ("glide_auto");
@@ -470,6 +474,8 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
 void LowreyAudioProcessor::buildSettings (Settings& s) const
 {
     for (int v = 0; v < kNumVoices; ++v) s.voice[v] = on (ap.voice[v]) ? 1.0f : 0.0f;
+    static constexpr float barGain[kDrawbarSteps] = { .0891251f, .1258925f, .1778279f, .2511886f, .3548134f, .5011872f, .7079458f, 1.0f };   // 3 dB a step
+    for (int i = 0; i < kNumDrawbars; ++i) s.voice[kDrawbars[i].voice] *= barGain[yup::jlimit (0, kDrawbarSteps - 1, (int) std::lround (val (ap.bar[i])))];
     const int accomp = (int) std::lround (val (ap.voice[kVoiceAccomp])); // the old voice: Off / Soft / Med.
     s.voice[kVoiceAccomp] = accomp == 0 ? 0.0f : (accomp == 1 ? 0.6f : 1.0f);
     s.accompSoft = ap.accompLevel != nullptr && ! on (ap.accompLevel);
@@ -588,6 +594,7 @@ bool LowreyAudioProcessor::applyLearned (int key, int value, bool isCc, bool not
     if (map < 0) return false;
     auto* p = paramAt (map & 0xffff);
     if (p == nullptr) return true;
+    for (int i = 0; i < kNumDrawbars; ++i) if ((map & 0xffff) == barParam[i]) return applyLearnedBar (i, key, value, isCc, noteOn);
 
     const bool toggle = (map & kToggleFlag) != 0;
     const int prev = lastMidiValue[(size_t) key];
@@ -615,6 +622,36 @@ bool LowreyAudioProcessor::applyLearned (int key, int value, bool isCc, bool not
     if (p == ap.symphOn) symphByHand = norm >= 0.5f;
     learnedMoved[(size_t) (map & 0xffff)].store (true, std::memory_order_relaxed);
     anyLearnedMoved.store (true, std::memory_order_release);   // the message thread tells the host
+    return true;
+}
+
+// A learned control on a drawbar moves it over its nine places, pushed in to 8: pushed in is its tab Off, the others the tab On
+// at a level. A pad or a footswitch pushes it in and draws it out again to where it stood.
+bool LowreyAudioProcessor::applyLearnedBar (int bar, int key, int value, bool isCc, bool noteOn)
+{
+    const bool toggle = (midiMap[(size_t) key].load() & kToggleFlag) != 0;
+    const int prev = lastMidiValue[(size_t) key];
+    lastMidiValue[(size_t) key] = (yup::uint8) value;
+    auto move = [this] (int index, float plain)
+    {
+        auto* p = paramAt (index);
+        if (p->getValue() == plain) return;
+        p->setValue (plain);
+        learnedMoved[(size_t) index].store (true, std::memory_order_relaxed);
+    };
+    if (toggle)
+    {
+        if (! (isCc ? (value >= 64 && prev < 64) : noteOn)) return true;
+        move (barTab[bar], on (paramAt (barTab[bar])) ? 0.0f : 1.0f);
+    }
+    else if (! isCc) move (barTab[bar], noteOn ? 1.0f : 0.0f);
+    else
+    {
+        const int place = (value * kDrawbarSteps + 63) / 127;
+        if (place > 0) move (barParam[bar], (float) (place - 1));
+        move (barTab[bar], place > 0 ? 1.0f : 0.0f);
+    }
+    anyLearnedMoved.store (true, std::memory_order_release);
     return true;
 }
 

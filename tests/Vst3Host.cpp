@@ -1147,6 +1147,24 @@ int main (int argc, char** argv)
             }
         }
 
+        // a learned drawbar goes over nine places: pushed in, its tab is off; the others put it on, at a level (3 dB a step)
+        {
+            const char* xml = "<LowreyState><MidiMap><Map key=\"22\" param=\"bar_223\" toggle=\"0\"/></MidiMap></LowreyState>";
+            Stream st; st.d.assign (xml, xml + strlen (xml));
+            p.comp->setState (&st);
+            if (p.ctrl) { st.pos = 0; p.ctrl->setComponentState (&st); }
+            const int64 bar = idOf ("Swell Drawbar 2 2/3'"), tab = idOf ("Swell Nazard 2 2/3'");
+            auto valueNow = [&] (int64 id) { return id >= 0 && p.ctrl ? p.ctrl->getParamNormalized ((ParamID) id) : -1.0; };
+            bool places = true;
+            for (int place = 0; place <= 8; ++place)
+            {
+                sendCc (0, 22, (int) std::lround (place * 127.0 / 8.0));
+                if ((valueNow (tab) > 0.5) != (place > 0)) places = false;
+                if (place > 0 && std::fabs (valueNow (bar) - (place - 1) / 7.0) > 0.01) places = false;
+            }
+            check (places, "a MIDI-learned drawbar takes its nine places (level, tab)", valueNow (bar), valueNow (tab));
+        }
+
         // panic: CC 123 releases held notes
         {
             p.block (&on);

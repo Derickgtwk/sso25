@@ -124,6 +124,29 @@ inline constexpr const char* kParamTibia1   = "sw_tibia1";
 inline constexpr TabDef kTibia135Tab = { kParamTibia135, "Tibia", "1 3/5'", "", "", C::Ivory, "" };
 inline constexpr TabDef kTibia1Tab   = { kParamTibia1, "Tibia", "1'", "", "", C::Ivory, "" };
 
+// Tibia 1 1/3' (owner, 2026-12-31): the plugin's own, the ninth of the flutes' pitches (see F113 in dsp/Voicing.h). An ivory tab
+// after Tibia 1 3/5'. Engine voice kVoiceTibia113; its parameter comes after every other one.
+inline constexpr const char* kParamTibia113 = "sw_tibia113";
+inline constexpr TabDef kTibia113Tab = { kParamTibia113, "Tibia", "1 1/3'", "", "", C::Ivory, "" };
+
+// The drawbars (owner, 2026-12-31): the Swell's nine flutes with a level each, 1 to 8, 3 dB a step; 8 is the level the tab always
+// had. A bar pushed in (0) is its tab Off, so the tab and the bar are one stop in every arrangement of the panel and nothing
+// saved before sounds otherwise. In the order of a drawbar organ. Parameters after every other one.
+struct Drawbar { const char* id; const char* tab; const char* pitch; const char* name; int voice; TabColour colour; };   // the tabs' colours: black below the keys' pitch, ivory its octaves, bordeaux the mutations
+inline constexpr int kDrawbarSteps = 8;
+inline constexpr Drawbar kDrawbars[] = {
+    { "bar_16",  "sw_flute16",   "16'",    "Swell Drawbar 16'",     1,              C::Black },
+    { "bar_513", "sw_quint513",  "5 1/3'", "Swell Drawbar 5 1/3'",  kVoiceQuint,    C::Black },
+    { "bar_8",   "sw_flute8",    "8'",     "Swell Drawbar 8'",      5,              C::Ivory },
+    { "bar_4",   "sw_flute4",    "4'",     "Swell Drawbar 4'",      12,             C::Ivory },
+    { "bar_223", "sw_nazard223", "2 2/3'", "Swell Drawbar 2 2/3'",  kVoiceNazard,   C::Bordo },
+    { "bar_2",   "sw_piccolo2",  "2'",     "Swell Drawbar 2'",      15,             C::Ivory },
+    { "bar_135", "sw_tibia135",  "1 3/5'", "Swell Drawbar 1 3/5'",  kVoiceTibia135, C::Bordo },
+    { "bar_113", "sw_tibia113",  "1 1/3'", "Swell Drawbar 1 1/3'",  kVoiceTibia113, C::Bordo },
+    { "bar_1",   "sw_tibia1",    "1'",     "Swell Drawbar 1'",      kVoiceTibia1,   C::Ivory },
+};
+inline constexpr int kNumDrawbars = (int) (sizeof (kDrawbars) / sizeof (Drawbar));
+
 // Tibia 2 2/3' and Tibia 2' of the Great (owner, 2026-12-31), the H25R's too (Dwg. 4): ivory tabs after its 4' group. Engine
 // voices kVoiceGreatTibia223 and kVoiceGreatTibia2; their parameters come after every other one.
 inline constexpr const char* kParamGreatTibia223 = "gr_tibia223";
@@ -500,7 +523,7 @@ constexpr int pedalLevelOfTab (const char* id) noexcept
 
 // ---------------------------------------------------------------- tab of each engine voice
 // Voice order (dsp/Voicing.h): the Swell tabs, the effect voices, the Great tabs after Accomp,
-// Accomp 8', then Nazard 2 2/3', Kinura 8', Tibia 1 3/5' and Tibia 1', the Great's Tibia 2 2/3' and 2', Piano.
+// Accomp 8', then Nazard 2 2/3', Kinura 8', Tibia 1 3/5' and Tibia 1', the Great's Tibia 2 2/3' and 2', Piano, Tibia 1 1/3'.
 constexpr const char* voiceTabId (int voice) noexcept
 {
     return voice < kVoiceEffectBase ? kSwellTabs[voice - kVoiceSwellBase].id
@@ -513,7 +536,8 @@ constexpr const char* voiceTabId (int voice) noexcept
          : voice == kVoiceTibia1    ? kTibia1Tab.id
          : voice == kVoiceGreatTibia223 ? kGreatTibia223Tab.id
          : voice == kVoiceGreatTibia2 ? kGreatTibia2Tab.id
-                                    : kPianoTab.id;
+         : voice == kVoicePiano     ? kPianoTab.id
+                                    : kTibia113Tab.id;
 }
 
 constexpr bool startsWith (const char* s, const char* prefix) noexcept
@@ -537,13 +561,21 @@ static_assert (kNumEffectTabs - kNumEffectSwitches == kNumEffectVoices, "one eng
 static_assert (kNumGreatTabs - 1 == kVoiceAccomp - kVoiceGreatBase, "one engine voice per Great tab after Accomp");
 static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kVoiceKinura && kVoiceKinura + 1 == kVoiceTibia135
                && kVoiceTibia135 + 1 == kVoiceTibia1 && kVoiceTibia1 + 1 == kVoiceGreatTibia223
-               && kVoiceGreatTibia223 + 1 == kVoiceGreatTibia2 && kVoiceGreatTibia2 + 1 == kVoicePiano && kVoicePiano + 1 == kNumVoices,
-               "Accomp 8', then Nazard 2 2/3', Kinura 8', the Swell's two Tibias, the Great's two and Piano are the last voices");
+               && kVoiceGreatTibia223 + 1 == kVoiceGreatTibia2 && kVoiceGreatTibia2 + 1 == kVoicePiano
+               && kVoicePiano + 1 == kVoiceTibia113 && kVoiceTibia113 + 1 == kNumVoices,
+               "Accomp 8', then Nazard 2 2/3', Kinura 8', the Swell's two Tibias, the Great's two, Piano and Tibia 1 1/3' are the last voices");
 static_assert (sameId (voiceTabId (kVoiceNazard), kParamNazard), "kVoiceNazard");
 static_assert (sameId (voiceTabId (kVoiceKinura), kParamKinura), "kVoiceKinura");
 static_assert (sameId (voiceTabId (kVoiceTibia135), kParamTibia135) && sameId (voiceTabId (kVoiceTibia1), kParamTibia1), "the Tibias");
 static_assert (sameId (voiceTabId (kVoiceGreatTibia223), kParamGreatTibia223) && sameId (voiceTabId (kVoiceGreatTibia2), kParamGreatTibia2), "the Great's Tibias");
 static_assert (sameId (voiceTabId (kVoicePiano), kParamPiano), "kVoicePiano");
+static_assert (sameId (voiceTabId (kVoiceTibia113), kParamTibia113), "kVoiceTibia113");
+constexpr bool drawbarsMatchTabs() noexcept
+{
+    for (const auto& d : kDrawbars) if (! sameId (voiceTabId (d.voice), d.tab)) return false;
+    return true;
+}
+static_assert (drawbarsMatchTabs(), "each drawbar is the level of its own tab");
 static_assert (isOldAccomp (voiceTabId (kVoiceAccomp)), "the old Accomp 8' is the first Great parameter");
 static_assert (sameId (voiceTabId (kVoiceQuint), "sw_quint513"), "kVoiceQuint");
 static_assert (sameId (voiceTabId (kVoiceToneColor), "sw_tonecolor"), "kVoiceToneColor");

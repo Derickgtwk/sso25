@@ -30,7 +30,7 @@
 
 namespace lowrey
 {
-enum Footage { F16 = 0, F8, F4, F2, F513, F223, FNazard, F135, F1, kNumFootages };
+enum Footage { F16 = 0, F8, F4, F2, F513, F223, FNazard, F135, F1, F113, kNumFootages };
 
 // Semitone offset of each footage from the 8' pitch of the key.
 // F223 is the Tone Color collector. The tab reads 5 1/3'-2 2/3' (the Festival's lettering): it is
@@ -43,7 +43,9 @@ enum Footage { F16 = 0, F8, F4, F2, F513, F223, FNazard, F135, F1, kNumFootages 
 // out it folds back through the doubler coils like the 2' (see mapFootage in LowreyEngine.h).
 // F135 and F1 are the Tibia 1 3/5' (two octaves and a third) and 1' of the Lowrey H25R (service manual Dwg. 6; owner,
 // 2026-12-30). With the Lincolnwood's generator they fold back as its 2' does.
-inline constexpr int kFootageOffset[kNumFootages] = { -12, 0, 12, 24, 7, 7, 19, 28, 36 };
+// F113 is a true 1 1/3' (two octaves and a fifth), the plugin's own (owner, 2026-12-31): no Lowrey here has the stop, but the
+// tones are the generator's, those the 2 2/3' plays an octave higher up, and the H25R's Chiff sounds at this pitch.
+inline constexpr int kFootageOffset[kNumFootages] = { -12, 0, 12, 24, 7, 7, 19, 28, 36, 31 };
 
 // Destinations inside one quality control chassis.
 enum Dest
@@ -116,7 +118,7 @@ struct VoiceDef
 // Index order = kSwellTabs (0..18), the six effect voices (19..24), kGreatTabs[1..13] (25..37), Accomp 8' (38),
 // then the voices added later, whose parameters come after every older one: Nazard 2 2/3' (39), Kinura 8' (40),
 // Tibia 1 3/5' (41), Tibia 1' (42), and the Great's Tibia 2 2/3' (43) and Tibia 2' (44),
-// and the Piano (45), an effect voice.
+// the Piano (45), an effect voice, and the Swell's Tibia 1 1/3' (46).
 // TabDefs.h checks these indices against the tabs when the plugin is built.
 inline constexpr int kVoiceSwellBase  = 0;
 inline constexpr int kVoiceEffectBase = 19;
@@ -129,7 +131,8 @@ inline constexpr int kVoiceTibia1     = 42;
 inline constexpr int kVoiceGreatTibia223 = 43;
 inline constexpr int kVoiceGreatTibia2 = 44;
 inline constexpr int kVoicePiano      = 45;
-inline constexpr int kNumVoices       = 46;
+inline constexpr int kVoiceTibia113   = 46;
+inline constexpr int kNumVoices       = 47;
 inline constexpr int kNumEffectVoices = kVoiceGreatBase - kVoiceEffectBase;
 inline constexpr int kVoiceChimes     = kVoiceEffectBase + 5;
 inline constexpr int kVoiceQuint      = 17;
@@ -165,7 +168,8 @@ inline constexpr Family kVoiceFamily[kNumVoices] = {
     FamSw8,                                                                // Kinura 8' (a Swell 8' voice: Solo 8' raises it)
     FamSwMut, FamSw2,                                                      // Tibia 1 3/5' (a mutation), Tibia 1' (with the 2')
     NoFamily, NoFamily,                                                    // the Great's Tibia 2 2/3' and 2': no Solo of their pitch there
-    NoFamily                                                               // Piano
+    NoFamily,                                                              // Piano
+    FamSwMut                                                               // Tibia 1 1/3' (a mutation)
 };
 
 // Keying that each special effect tab switches on while it is down, as printed on the tab
@@ -244,5 +248,7 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     /* Tibia 2'      */ { Lower, 1, { { F2, Flute, .16f } } },
     // The H25R's Piano: the upper reed and string collectors as its preamps mix them (Dwg. 6), into Piano.h
     /* Piano         */ { Upper, 3, { { F8, PianoIn, 1.0f }, { F4, PianoIn, .82f }, { F2, PianoIn, .37f } } },
+    // The plugin's own (owner, 2026-12-31), wired as the two Tibias beside it; between them in level, which no drawing gives
+    /* Tibia 1 1/3'  */ { Upper, 1, { { F113, Flute, .075f } } },
 };
 } // namespace lowrey

@@ -33,7 +33,7 @@ inline constexpr HelpText kHelpTexts[] = {
     { "sw_string4",    "String 4'",     "Bright string, an octave above the keys." },
     { "sw_solo2",      "Solo 2'",       "Makes Piccolo 2' and Tibia 1' louder (+4 dB). No sound of its own." },
     { "sw_piccolo2",   "Piccolo 2'",    "High flute, two octaves above the keys." },
-    { "sw_solo513",    "Solo 5 1/3'-2 2/3'", "Makes Quint, Tone Color, Nazard and Tibia 1 3/5' louder (+8.5 dB). No sound of its own." },
+    { "sw_solo513",    "Solo 5 1/3'-2 2/3'", "Makes Quint, Tone Color, Nazard and the Tibias 1 3/5' and 1 1/3' louder (+8.5 dB). No sound of its own." },
     { "sw_quint513",   "Quint 5 1/3'",  "A flute a fifth above the keys. Meant to be mixed with the other flutes, not played alone." },
     { "sw_tonecolor",  "Tone Color 5 1/3'-2 2/3'",
       "Works only while Quint 5 1/3' is down, and makes it brighter. From A#5 up it sounds an octave above the Quint, a true 2 2/3'." },
@@ -46,6 +46,21 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamTibia1,    "Tibia 1'",
       "The highest flute, three octaves above the keys: a silvery top for the other flutes. In the high keys it drops back an octave, "
       "as organs do; with Organ on H25R (right-click the wood) that starts higher up. From the Lowrey H25R." },
+
+    { kParamTibia113,  "Tibia 1 1/3'",
+      "A high flute two octaves and a fifth above the keys: a bright, whistling edge over the 8' and 4' flutes. The plugin's own, made as "
+      "the Tibias beside it. In the high keys it drops back an octave, as organs do." },
+
+    // ---------------------------------------------------------------- the drawbars (the Average Organist's panel)
+    { "bar_16",  "Drawbar 16'",    "Flute 16', an octave below the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off. Each step is 3 dB." },
+    { "bar_513", "Drawbar 5 1/3'", "Quint 5 1/3', a fifth above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off. Tone Color needs it out." },
+    { "bar_8",   "Drawbar 8'",     "Flute 8', at the pitch of the keys: the ground the others stand on. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
+    { "bar_4",   "Drawbar 4'",     "Flute 4', an octave above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
+    { "bar_223", "Drawbar 2 2/3'", "Nazard 2 2/3', an octave and a fifth above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
+    { "bar_2",   "Drawbar 2'",     "Piccolo 2', two octaves above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
+    { "bar_135", "Drawbar 1 3/5'", "Tibia 1 3/5', two octaves and a third above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
+    { "bar_113", "Drawbar 1 1/3'", "Tibia 1 1/3', two octaves and a fifth above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
+    { "bar_1",   "Drawbar 1'",     "Tibia 1', three octaves above the keys, the highest. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
 
     // ---------------------------------------------------------------- Special Effects
     { "fx_sust_long",   "Manual Sustain: Med. / Long",
@@ -193,7 +208,7 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamSymphOn, "SYMPH",
       "Opens the plate with the strings, the choir and the synthesizer. While it is closed none of them plays. Opened here, it "
       "stays open until you close it; a preset that uses one of them opens it for itself." },
-    { "ui_layout",       "LAYOUT",     "Where the controls stand. Lincolnwood: as on the real organ. Performance: what is used while playing nearest to the keys. The sound is the same." },
+    { "ui_layout",       "LAYOUT",     "Where the controls stand. Lincolnwood: as on the real organ. Performance: what is used while playing nearest to the keys. Average Organist: the Swell's flutes on nine drawbars. The sound is the same." },
     { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
     { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. Drag it up or down; drag on sideways and the foot pushes the GLIDE or the HARP switch. MIDI CC 11 moves it too." },
     { kParamPedalWow,    "WOW: Off / On",
@@ -343,7 +358,8 @@ static_assert (allHaveHelp (kGreatTabs, 1), "every Great tab needs a help text (
 static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text");
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
-static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
+static_assert (allHaveHelp (kDrawbars), "every drawbar needs a help text");
+static_assert (haveHelp (kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");

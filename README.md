@@ -210,7 +210,9 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 ### Tabs, rockers and the plate
 
 - **LAYOUT**, at the top, chooses where the controls stand. **Lincolnwood** (the default) places them as on the real
-  organ; **Performance** puts what you use while playing nearest to the keys. The Leslie is always in the lower left
+  organ; **Performance** puts what you use while playing nearest to the keys; **Average Organist** has the Swell's nine
+  flutes on nine wide drawbars in the colours of the tabs, from 16' to 1': pull one towards you to make it louder,
+  from 1 to 8, push it in to turn it off. A MIDI controller learned on a drawbar moves it over its whole travel. The Leslie is always in the lower left
   corner and the expression pedal in the lower right one. The sound does not change, and the plugin remembers your choice.
 - **Tabs** tip down when on. The words on a tab stand where it does: at the top
   what it does when up, at the bottom when down. The Great's Accomp 8' has no sound of its own: it sets the level of
@@ -232,7 +234,8 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **The expression pedal** works as on the organ: drag the shoe up or down for the volume, and on to one side to push
   a lever, **GLIDE** on the left or **HARP** on the right. You can also click the levers.
 - **The black faders** are the organ's: under SPEED the CHORUS, the HARP and the REPEAT, under OUTPUT the DRIVE and the
-  MASTER. Every fader moves with a drag or the mouse wheel.
+  MASTER. Every fader moves with a drag or the mouse wheel;
+  on a drawbar the wheel only changes the level of a flute that is on, one step at a time.
 - **REPEAT** speed with **SYNC** on picks a note value (1/4 to 1/32) and follows the DAW's tempo.
   SYNC also puts the synthesizer's REPEAT and tremolo SPEED in time: their faders then pick note values, shown under them.
 

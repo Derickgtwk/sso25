@@ -1177,6 +1177,137 @@ void Fader::pushSide (int to)
     if (onSide && side != 0) onSide (side, true);
 }
 
+// ---------------------------------------------------------------- drawbars
+static constexpr float kBarLip = 16.0f, kBarGrip = 21.0f, kBarFoot = 3.5f;   // the strip with the pitches at the top, the finger lip, the room under it drawn out
+
+float DrawbarControl::travel() const { return (getHeight() - kBarLip - kBarGrip - kBarFoot) / (float) kDrawbarSteps; }
+
+void DrawbarControl::mouseDown (const yup::MouseEvent& e)
+{
+    if (e.isRightButtonDown()) { if (onMenu) onMenu(); return; }
+    if (! getPlace || ! setPlace) return;
+    dragging = true;
+    if (onGesture) onGesture (true);
+    dragY = e.getPosition().getY();
+    dragPlace = getPlace();
+    // on the grip it is taken where it stands; beside it the bar comes to the mouse
+    const float top = kBarLip + travel() * (float) dragPlace;
+    if (dragY < top || dragY > top + kBarGrip)
+    {
+        dragPlace = yup::jlimit (0, kDrawbarSteps, (int) std::lround ((dragY - kBarLip - 0.5f * kBarGrip) / travel()));
+        setPlace (dragPlace);
+    }
+    repaint();
+}
+
+void DrawbarControl::mouseDrag (const yup::MouseEvent& e)
+{
+    if (! dragging) return;
+    setPlace (yup::jlimit (0, kDrawbarSteps, dragPlace + (int) std::lround ((e.getPosition().getY() - dragY) / travel())));
+    if (isStale()) repaint();
+}
+
+// The wheel only turns a sounding flute up and down (owner, 2026-12-31): it never puts one on or off, and goes one place at a
+// time, however many steps a touchpad sends in one stroke. So brushing against it does little.
+bool DrawbarControl::mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel)
+{
+    const float d = wheel.getDeltaY() != 0.0f ? wheel.getDeltaY() : wheel.getDeltaX();
+    if (! getPlace || ! setPlace) return false;
+    const auto now = std::chrono::steady_clock::now();
+    const int place = getPlace();
+    if (d == 0.0f || dragging || place == 0 || now - lastWheel < std::chrono::milliseconds (120)) return true;
+    lastWheel = now;
+    setPlace (yup::jlimit (1, kDrawbarSteps, place + (d > 0.0f ? 1 : -1)));
+    repaint();
+    return true;
+}
+
+// After the wide drawbars of a 1970s portable (owner's photos, 2026-12-31): a flat plastic slide the whole width of the bar with its
+// scale printed on it, turned up at the end into a lip for the finger. In the plastics of the console's own tabs. Seen from above
+// and a little from the front; the pitch is on the strip the slide comes out from under.
+void DrawbarControl::paint (yup::Graphics& g)
+{
+    using Stop = yup::ColorGradient::ColorStop;
+    const auto b = getLocalBounds();
+    lastPlace = getPlace ? getPlace() : 0;
+    const float step = travel(), cx = b.getCenterX(), top = kBarLip + step * (float) lastPlace, low = top + kBarGrip;
+    const float half = 0.5f * b.getWidth() - 2.2f, flat = half - 1.2f;
+    const bool ivory = colour == lowrey::TabColour::Ivory;
+    const auto look = lookFor ({ "", "", "", "", "", colour, "" }, false, true, false, 0.0f);
+    const auto plastic = colour == lowrey::TabColour::Black ? skin::brighter (look.base, 0.07f) : look.base;   // black still has to show its shape on the black tray
+    const bool lit = hover || dragging;
+
+    // the slide
+    if (lastPlace > 0)
+    {
+        const R slide = skin::edges (cx - flat, kBarLip, cx + flat, top + 5.0f);
+        yup::Path outline;
+        outline.addRectangle (slide);
+        skin::softShadow (g, outline, 1.5f, 3.0f, 4.0f, 0.8f);
+        g.setFillColorGradient (skin::vgrad (skin::darker (plastic, 0.10f), kBarLip, skin::brighter (plastic, ivory ? 0.0f : 0.06f), top + 5.0f));
+        g.fillRect (slide);
+        // its two long edges: light on the left, its side in shade on the right
+        g.setFillColor (yup::Colors::white.withAlpha (ivory ? 0.75f : 0.28f));
+        g.fillRect (slide.withWidth (0.9f));
+        g.setFillColor (yup::Colors::black.withAlpha (ivory ? 0.30f : 0.50f));
+        g.fillRect (R (slide.getRight() - 1.8f, slide.getY(), 1.8f, slide.getHeight()));
+        // the scale: the number at the strip is the level
+        const auto ink = ivory ? yup::Color (0xff2a1a16) : colour == lowrey::TabColour::Black ? yup::Color (0xffe0cf9c) : sc::inkLight;
+        for (int n = 1; n <= lastPlace; ++n)
+        {
+            const float y = top - step * ((float) n - 0.5f);
+            g.setFillColor (ink.withAlpha (ivory ? 0.55f : 0.6f));
+            g.fillRect (R (cx - flat + 5.0f, y + 0.5f * step - 0.3f, 2.0f * flat - 11.0f, 0.6f));
+            g.setFillColor (ink);
+            skin::text (g, yup::String (n), skin::sans (8.8f), R (cx - flat, y - 0.5f * step, 2.0f * flat, step), yup::Justification::center, 0.0f, 1.0f);
+        }
+        // in the strip's shade where it comes out
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (ivory ? 0.5f : 0.7f), kBarLip, yup::Colors::black.withAlpha (0.0f), kBarLip + 5.0f));
+        g.fillRect (slide.withHeight (std::min (5.0f, slide.getHeight())));
+    }
+
+    // the lip: its rim a little wider than the slide, the front hollowed for the finger, the lower edge coming forward again
+    const float l = cx - half, r = cx + half, h = kBarGrip;
+    yup::Path lip;
+    lip.moveTo (l, top + 1.5f);
+    lip.quadTo (l + 2.0f, top, l, top);
+    lip.lineTo (r - 2.0f, top);
+    lip.quadTo (r, top + 1.5f, r, top);
+    lip.cubicTo (r - 1.4f, top + h * 0.35f, r - 1.4f, top + h * 0.6f, r - 0.4f, low - 3.0f);
+    lip.quadTo (r - 3.4f, low, r - 0.4f, low);
+    lip.lineTo (l + 3.4f, low);
+    lip.quadTo (l + 0.4f, low - 3.0f, l + 0.4f, low);
+    lip.cubicTo (l + 1.4f, top + h * 0.6f, l + 1.4f, top + h * 0.35f, l, top + 1.5f);
+    lip.close();
+    // the crease where the slide turns up
+    if (lastPlace > 0)
+    {
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.0f), top - 4.5f, yup::Colors::black.withAlpha (ivory ? 0.32f : 0.55f), top));
+        g.fillRect (R (cx - flat, top - 4.5f, 2.0f * flat, 4.5f));
+    }
+    skin::softShadow (g, lip, 1.5f, 5.0f, 5.0f, 0.95f);
+    const auto bright = skin::brighter (plastic, ivory ? 0.6f : lit ? 0.34f : 0.24f);
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        Stop (bright, 0.0f, top, 0.0f), Stop (bright, 0.0f, top + h * 0.12f, 0.12f), Stop (skin::darker (plastic, ivory ? 0.20f : 0.34f), 0.0f, top + h * 0.24f, 0.24f),
+        Stop (skin::darker (plastic, ivory ? 0.10f : 0.14f), 0.0f, top + h * 0.5f, 0.5f), Stop (skin::brighter (plastic, ivory ? 0.2f : 0.12f), 0.0f, top + h * 0.8f, 0.8f),
+        Stop (skin::darker (plastic, ivory ? 0.22f : 0.36f), 0.0f, low, 1.0f) }));
+    g.fillPath (lip);
+    // rounded off at both sides
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        Stop (yup::Colors::black.withAlpha (0.22f), l, 0.0f, 0.0f), Stop (yup::Colors::black.withAlpha (0.0f), l + 4.0f, 0.0f, 0.1f),
+        Stop (yup::Colors::black.withAlpha (0.0f), r - 5.0f, 0.0f, 0.88f), Stop (yup::Colors::black.withAlpha (0.36f), r, 0.0f, 1.0f) }));
+    g.fillPath (lip);
+    // the window's light along the rim
+    g.setFillColor (yup::Colors::white.withAlpha (ivory ? 0.95f : 0.5f));
+    g.fillRoundedRect (R (l + 2.5f, top + 0.7f, 2.0f * half - 6.0f, 1.0f), 0.5f);
+    g.setStrokeColor (yup::Colors::black.withAlpha (0.6f));
+    g.setStrokeWidth (0.6f);
+    g.strokePath (lip);
+
+    g.setFillColor (sc::inkLight);
+    skin::text (g, pitch, skin::sans (11.0f), R (b.getX(), 0.5f, b.getWidth(), kBarLip - 2.0f), yup::Justification::center, 0.0f, 0.9f);
+}
+
 // A name that is a switch: a small lamp before it (the Wow Wow pedal's)
 static void paintLampName (yup::Graphics& g, const char* name, R area, bool lit)
 {
@@ -1640,6 +1771,8 @@ bool LowreyAudioProcessorEditor::mouseWheel (const yup::MouseEvent& e, const yup
     {
         if (auto* f = dynamic_cast<Fader*> (c))
             return f->mouseWheel (e.withPosition (f->getLocalPoint (this, e.getPosition())).withSourceComponent (f), wheel);
+        if (auto* d = dynamic_cast<DrawbarControl*> (c))
+            return d->mouseWheel (e.withPosition (d->getLocalPoint (this, e.getPosition())).withSourceComponent (d), wheel);
     }
     return false;
 }
@@ -1753,7 +1886,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     wireToggle (symphButton, kParamSymphOn, [] { return kParamSymphOn; }, [this] { proc.symphByHand = symphShown(); timerCallback(); });
     {
         // the stop tabs' shadows on the metal, behind every tab (they follow each tablet as it moves)
-        tabShadows.fn = [this] (yup::Graphics& g) { for (auto& t : tabs) t->paintShadow (g); };
+        tabShadows.fn = [this] (yup::Graphics& g) { for (auto& t : tabs) if (t->isVisible()) t->paintShadow (g); };
         surface.addAndMakeVisible (tabShadows);
         tabShadows.toBack();
         plateNames.fn = [this] (yup::Graphics& g) { paintPlateNames (g); };
@@ -1874,6 +2007,21 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
 
     sizeButton.onPress = [this] { showSizeMenu(); };
     wire (sizeButton, "ui_size");
+    for (int i = 0; i < kNumDrawbars; ++i)
+    {
+        auto& bar = drawbars[i];
+        const auto& d = kDrawbars[i];
+        bar.colour = d.colour;
+        bar.pitch = printedFeet (d.pitch);
+        bar.getPlace = [this, &d] { return proc.getPlain (d.tab) > 0.5f ? 1 + (int) std::lround (proc.getPlain (d.id)) : 0; };
+        bar.setPlace = [this, &d] (int place)
+        {
+            if (auto* p = proc.param (d.id); place > 0 && p->getValue() != (float) (place - 1)) p->setValueNotifyingHost ((float) (place - 1));
+            proc.setPlain (d.tab, place > 0 ? 1.0f : 0.0f);
+        };
+        bar.onGesture = [this, &d] (bool begin) { auto* p = proc.param (d.id); if (begin) p->beginChangeGesture(); else p->endChangeGesture(); };
+        wire (bar, d.id, [&d] { return d.id; });
+    }
     layoutButton.onPress = [this] { showLayoutMenu(); };
     wire (layoutButton, "ui_layout");
 
@@ -2050,15 +2198,16 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     bubble.setVisible (false);
     addChildComponent (bubble);
 
-    arrangement = lowrey::UserSettings::getPanel() == 1 ? kPerformer : kLincolnwood;
+    arrangement = lowrey::UserSettings::getPanel();
 #if YUP_EMSCRIPTEN
-    // the page keeps no settings file: the browser remembers the choice, and a link can make it (?panel=1 or 2)
+    // the page keeps no settings file: the browser remembers the choice, and a link can make it (?panel=1 to 3)
     arrangement = EM_ASM_INT ({
-        const asked = /[?&]panel=([12])/.exec (location.search);
+        const asked = /[?&]panel=([123])/.exec (location.search);
         let kept = null;
         try { kept = localStorage.getItem ("sso25.panel"); } catch (e) {}
-        return (asked ? asked[1] : kept) === "2" ? 1 : 0;
-    }) == 1 ? kPerformer : kLincolnwood;
+        const n = asked ? asked[1] : kept;
+        return n === "2" ? 1 : n === "3" ? 2 : 0;
+    });
 #endif
     layout();
     for (auto& t : tabs) t->jumpToState();
@@ -2089,6 +2238,12 @@ yup::Size<int> LowreyAudioProcessorEditor::getPreferredSize() const
 yup::Size<int> LowreyAudioProcessorEditor::getInitialSize() const
 {
     const float s = proc.getUiScale() > 0.0f ? proc.getUiScale() : defaultScale();
+    return sizeAt (s);
+}
+
+// Whole points, rounded the same way wherever the window is given its size
+yup::Size<int> LowreyAudioProcessorEditor::sizeAt (float s) const
+{
     return { yup::roundToInt ((float) baseW * s), yup::roundToInt ((float) baseH * s) };
 }
 
@@ -2126,7 +2281,7 @@ void LowreyAudioProcessorEditor::setScale (float s)
     askedFrom = getSize();
     askedSince = nowMs();
     askedAgain = 0;
-    setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
+    setSize (sizeAt (s).to<float>());
 #endif
 }
 
@@ -2263,7 +2418,7 @@ yup::AudioParameter::Ptr LowreyAudioProcessorEditor::getParameterAt (yup::Point<
         const int i = proc.paramIndex (id);
         return i >= 0 ? proc.getParameters()[(size_t) i] : nullptr;
     };
-    for (auto& t : tabs) if (t->getBounds().contains (p)) return ptr (t->activeId());
+    for (auto& t : tabs) if (t->isVisible() && t->getBounds().contains (p)) return ptr (t->activeId());
     for (auto it = panelControls.rbegin(); it != panelControls.rend(); ++it)   // the last added lies on top
         if (auto* c = *it; c->isVisible() && c->paramID && c->getBounds().contains (p))
         {
@@ -2349,6 +2504,7 @@ void LowreyAudioProcessorEditor::showLayoutMenu()
     auto m = newMenu (&layoutButton);
     m.item ("Lincolnwood: placed as on the real organ", true, arrangement == kLincolnwood, [this] { setArrangement (kLincolnwood); });
     m.item ("Performance: what you play with, near the keys", true, arrangement == kPerformer, [this] { setArrangement (kPerformer); });
+    m.item ("Average Organist: the Swell's flutes on drawbars", true, arrangement == kDrawbarPanel, [this] { setArrangement (kDrawbarPanel); });
     showMenu (m);
 }
 
@@ -2892,7 +3048,7 @@ void LowreyAudioProcessorEditor::buildTabs()
                 // the surface, so their position is the whole conversion.
                 const auto pos = raw->getPosition() + e.getPosition();
                 for (auto& other : tabs)
-                    if (other->getBounds().contains (pos))
+                    if (other->isVisible() && other->getBounds().contains (pos))
                     {
                         if (other->setOn && other->isRocker() == sweepRockers) other->setOn (sweep == 1);
                         break;
@@ -3000,6 +3156,14 @@ void LowreyAudioProcessorEditor::buildTabs()
     // the H25R's two high Tibias (additions, 2026-12-30), each at the end of its pitch's group
     stock[gSw2].tabs.push_back (add (kTibia1Tab, false, false, false));
     stock[gSwMut].tabs.push_back (add (kTibia135Tab, false, false, false));
+    stock[gSwMut].tabs.push_back (add (kTibia113Tab, false, false, false));
+    // with the flutes on drawbars the rest of the Swell stands together: what is no bar
+    for (auto [to, label, from] : { std::tuple { gBar16, "16'", gSw16 }, { gBar8, "8'", gSw8 }, { gBar4, "4'", gSw4 }, { gBarHigh, "2' - MUTATIONS", gSw2 }, { gBarHigh, "2' - MUTATIONS", gSwMut } })
+    {
+        stock[to].label = label;
+        for (auto* t : stock[from].tabs)
+            if (std::none_of (std::begin (kDrawbars), std::end (kDrawbars), [t] (const Drawbar& d) { return t->paramID == d.tab; })) stock[to].tabs.push_back (t);
+    }
     // the GAK25H's Percussion and the two repeats, which act on the Swell's keys (additions, 2026-12-17 and 12-23;
     // rockers since 12-30)
     auto* percussion = addCombo (kComboPercussion);
@@ -3123,7 +3287,11 @@ void LowreyAudioProcessorEditor::layout()
 
     for (auto& t : tabs) t->setSize (t->isRocker() ? yup::Size<float> (rockW, rockH) : yup::Size<float> (stopW, stopH));
 
-    const bool organ = arrangement == kLincolnwood;
+    const bool organ = arrangement != kPerformer, bars = arrangement == kDrawbarPanel;
+    for (auto& t : tabs)
+        for (auto& d : kDrawbars) if (t->paramID == d.tab) t->setVisible (! bars);
+    for (auto& d : drawbars) { if (! bars) d.letGo(); d.setVisible (bars); }
+    drawbarWell = {};
     // the Wow Wow's shoe makes the pedals' rail wider, and the row before them stands closer
     shownWow = proc.getPlain (kParamPedalWow) >= 0.5f;
     const float pedalsW = kPedalW + (shownWow ? kShoeW + kShoeGap : 0.0f), beforePedals = shownWow ? 8.0f : 20.0f;
@@ -3286,7 +3454,17 @@ void LowreyAudioProcessorEditor::layout()
     };
     auto swellRow = [&] (float rowY)
     {
-        place ("SWELL", topRow, { left, rowY, inner, stopRow }, true);
+        if (! bars) { place ("SWELL", topRow, { left, rowY, inner, stopRow }, true); return; }
+        // the nine drawbars in one well at the left, the tabs that are left beside them
+        const std::vector<Group> rest { stock[gBar16], stock[gBar8], stock[gBar4], stock[gBarHigh] };
+        const float wellW = yup::jmin (9.0f * 47.0f + 10.0f, inner - sectionWidth (rest, groupGap) - 12.0f);
+        drawbarWell = { left, rowY + railTop - 1.0f, wellW, railPadTop + stopH + railPadBottom };
+        const float w = (wellW - 10.0f) / (float) kNumDrawbars;
+        for (int i = 0; i < kNumDrawbars; ++i) drawbars[i].setBounds ({ left + 5.0f + w * (float) i, drawbarWell.getY() + 1.0f, w, drawbarWell.getHeight() - 2.0f });
+        place ("SWELL", rest, { left + wellW + 12.0f, rowY, inner - wellW - 12.0f, stopRow }, true);
+        sections.back().area = { left, rowY, inner, stopRow };
+        Group name; name.label = "DRAWBARS"; name.rail = drawbarWell.withY (rowY + railTop);
+        sections.back().groups.push_back (name);
     };
     // side by side on one row, the effects before the Great as on the organ, or after it
     auto effectsAndGreat = [&] (float rowY, bool effectsFirst)
@@ -3364,9 +3542,9 @@ void LowreyAudioProcessorEditor::setArrangement (int which)
     if (which == arrangement) return;
     arrangement = which;
 #if YUP_EMSCRIPTEN
-    EM_ASM ({ try { localStorage.setItem ("sso25.panel", $0 ? "2" : "1"); } catch (e) {} }, which == kPerformer ? 1 : 0);
+    EM_ASM ({ try { localStorage.setItem ("sso25.panel", String ($0 + 1)); } catch (e) {} }, which);
 #else
-    lowrey::UserSettings::setPanel (which == kPerformer ? 1 : 0);
+    lowrey::UserSettings::setPanel (which);
 #endif
     shownPlate = 2;   // the timer's own way of changing the console's height does the rest
     timerCallback();
@@ -3764,7 +3942,10 @@ void LowreyAudioProcessorEditor::timerCallback()
         // The scale from before the plate came or went, not the one that fits now: a window that could not
         // take the exact size (a small screen, the Standalone's bar) got smaller at every change, and
         // presets open and close the plate too (2026-12-23)
-        const float s = plateScale > 0.0f ? plateScale : fitScale();
+        // The width gives it, where the window has the panel's shape: from the height, half as many points, a rounded window
+        // came out a point narrower
+        const float byWidth = getWidth() / (float) baseW;
+        const float s = plateScale > 0.0f ? plateScale : sizeAt (byWidth) == getSize().to<int>() ? byWidth : fitScale();
         layout();   // the textures already cover the tallest console (texH): no new ones
 #if YUP_EMSCRIPTEN
         if (heldScale <= 0.0f) heldTop = viewOrigin.getY();
@@ -3774,7 +3955,7 @@ void LowreyAudioProcessorEditor::timerCallback()
         plateScale = s;
         plateSince = nowMs();
         plateFrames = 0;
-        setSize (yup::Size<float> ((float) baseW * s, (float) baseH * s));
+        setSize (sizeAt (s).to<float>());
 #endif
         resized();
         background.repaint();
@@ -3788,7 +3969,7 @@ void LowreyAudioProcessorEditor::timerCallback()
         if (getSize() == askedFrom && std::abs (getScale() - askedScale) > 0.005f && askedAgain++ < 3)
         {
             askedSince = nowMs();
-            setSize (yup::Size<float> ((float) baseW * askedScale, (float) baseH * askedScale));
+            setSize (sizeAt (askedScale).to<float>());
         }
         else
             askedScale = 0.0f;
@@ -3859,6 +4040,24 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
         g.strokeRoundedRect (pedalRail, 5.0f);
         g.setFillColorGradient (skin::vgrad (yup::Color (0xff020202), well.getY(), yup::Color (0xff141517), well.getBottom()));
         g.fillRoundedRect (well, 3.0f);
+    }
+
+    if (! drawbarWell.isEmpty())
+    {
+        // the drawbars' well: a black tray in a thin metal frame, across its upper end the strip with the pitches that the slides come out from under
+        const auto w = drawbarWell;
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xffb9bbbd), w.getY(), yup::Color (0xff5d5f62), w.getBottom()));
+        g.fillRoundedRect (w, 4.0f);
+        const auto in = w.reduced (1.6f);
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xff101012), in.getY(), yup::Color (0xff232427), in.getBottom()));
+        g.fillRoundedRect (in, 3.0f);
+        const float edge = w.getY() + 1.0f + kBarLip;
+        g.setFillColorGradient (skin::vgrad (yup::Colors::black, edge, yup::Colors::black.withAlpha (0.0f), edge + 9.0f));
+        g.fillRect (in.withY (edge).withHeight (9.0f));
+        g.setFillColorGradient (skin::vgrad (yup::Color (0xff3a3b3f), in.getY(), yup::Color (0xff1c1d20), edge));
+        g.fillRoundedRect (in.withHeight (edge - in.getY()), 3.0f);
+        g.setFillColor (yup::Colors::white.withAlpha (0.30f));
+        g.fillRect (R (in.getX(), edge - 0.9f, in.getWidth(), 0.9f));
     }
 
     for (auto& section : sections)

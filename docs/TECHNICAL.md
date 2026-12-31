@@ -60,6 +60,13 @@ open with the new one.
     the H25R has not, keep the Lincolnwood's groups; Tone Color's top keys play the tones themselves.
   - Changing it fades every tone out and in over 4 ms each. With the Lincolnwood's chosen, the output is bit for bit as before.
 - **Tibia 1 3/5' and Tibia 1'** (`sw_tibia135`, `sw_tibia1`), the H25R's: the first keyed directly like the Nazard, the second with the 2'.
+- **Tibia 1 1/3'** (`sw_tibia113`), the plugin's own (owner, 2026-12-31): none of the Lowreys read here has the stop but the later H25-4. Its
+  tones are the generator's, those the 2 2/3' plays an octave higher up, so it is one more set of contacts and no new sound source. On the
+  Lincolnwood's generator its groups are the Nazard's a step-pair up and it repeats through the 3400 and 4800 coils by turns; on the H25R's it
+  has the figures of the other Tibias for the same tones. Its level is an estimate, between the 1 3/5' and the 1'.
+- **Drawbars** (`bar_16` ... `bar_1`, `kDrawbars` in `Source/TabDefs.h`): a level from 1 to 8 for each of the Swell's nine flutes, 3 dB a step, 8 being
+  the level the tab always had. Pushed in (0) is the tab Off, so tab and bar are one stop in every layout and older projects sound the same. A
+  learned MIDI controller on a bar takes all nine places. They are seen in the **Average Organist** layout only.
   - On the H25R's generator: 1 3/5' through the coils from A4 and silent on the top four keys, which have no contacts there; 1'
     through the coils from C#4 and an octave down from C#5.
   - On the Lincolnwood's they fold back as its tones allow: 1 3/5' through the coils from C#4, an octave down from C#5; 1' through the

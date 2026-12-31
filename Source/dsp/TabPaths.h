@@ -15,7 +15,7 @@ namespace lowrey
 // upper key contacts; upper 8'-4'-2' firing points (neons); lower key contacts
 enum KeyingSystem { KeyedDirect = 0, KeyedByNeon, KeyedLower, kNumKeyings };
 
-constexpr bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223 || f == FNazard || f == F135; }
+constexpr bool isDirectFootage (Footage f) noexcept { return f == F16 || f == F513 || f == F223 || f == FNazard || f == F135 || f == F113; }
 constexpr KeyingSystem keyingOf (Manual m, Footage f) noexcept { return m == Lower ? KeyedLower : (isDirectFootage (f) ? KeyedDirect : KeyedByNeon); }
 
 inline constexpr int kCollectorSlots = 1 + kMaxFluteGroups;

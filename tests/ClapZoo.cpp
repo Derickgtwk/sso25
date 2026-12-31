@@ -1404,7 +1404,7 @@ static bool hostGuiHeld()
     if (! in.gui || ! in.params) { fail (H, "no gui or no parameters"); in.close(); return false; }
     bool ok = true;
     struct Held { const char* name; double across; };
-    for (auto held : { Held { "Glide Switch", 0.8656 }, Held { "Golden Harp Switch", 0.9590 } })
+    for (auto held : { Held { "Glide Switch", 0.8707 }, Held { "Golden Harp Switch", 0.9605 } })
     {
         clap_id id = CLAP_INVALID_ID;
         for (uint32_t i = 0; i < in.params->count (in.p); ++i)
@@ -1418,7 +1418,7 @@ static bool hostGuiHeld()
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
         pumpUi ({ &in }, 800);
         const auto [rx, ry] = screenPos (win.w);
-        const int x = rx + (int) std::lround (w * held.across), y = ry + (int) std::lround (w * 0.4469);
+        const int x = rx + (int) std::lround (w * held.across), y = ry + (int) std::lround (w * 0.4300);
         mouseTo (x, y, false); pumpUi ({ &in }, 200);
         mouseButton (x, y, true); pumpUi ({ &in }, 200);
         if (! on())   // SDL missed the release that went to the closed window, and takes one press for a repeat of that one

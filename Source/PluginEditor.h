@@ -1,4 +1,5 @@
 #pragma once
+#include <chrono>
 #include <yup_gui/yup_gui.h>
 #include <yup_gui_dialogs/yup_gui_dialogs.h>
 #include <yup_audio_processors/yup_audio_processors.h>
@@ -211,6 +212,35 @@ private:
     float dragStartValue = 0.0f, dragStartY = 0.0f;
 };
 
+// A drawbar: a stem that comes out of the panel towards the player with its numbers on it, the one at the slot being where it
+// stands, and a moulded grip at its end. Nine places, 0 pushed in to 8 drawn right out.
+class DrawbarControl : public Control
+{
+public:
+    lowrey::TabColour colour = lowrey::TabColour::Ivory;
+    yup::String pitch;
+    std::function<int()> getPlace;          // 0..8
+    std::function<void (int)> setPlace;
+    std::function<void (bool)> onGesture;   // begin / end of a drag
+    bool isStale() const override { return getPlace && getPlace() != lastPlace; }
+    void letGo() override { if (std::exchange (dragging, false)) { if (onGesture) onGesture (false); repaint(); } }
+
+    void paint (yup::Graphics&) override;
+    void mouseDown (const yup::MouseEvent& e) override;
+    void mouseDrag (const yup::MouseEvent& e) override;
+    void mouseUp (const yup::MouseEvent&) override { letGo(); }
+    void mouseEnter (const yup::MouseEvent& e) override { hover = true; repaint(); Control::mouseEnter (e); }
+    void mouseExit (const yup::MouseEvent& e) override { hover = false; repaint(); Control::mouseExit (e); }
+    bool mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel) override;
+
+private:
+    float travel() const;
+    int lastPlace = -1;                     // as painted last
+    bool dragging = false, hover = false;
+    float dragY = 0.0f; int dragPlace = 0;
+    std::chrono::steady_clock::time_point lastWheel {};
+};
+
 class LowreyAudioProcessorEditor : public yup::AudioProcessorEditor, private yup::Timer
 {
 public:
@@ -220,6 +250,7 @@ public:
     bool isResizable() const override { return true; }
     yup::Size<int> getPreferredSize() const override;
     yup::Size<int> getInitialSize() const override;
+    yup::Size<int> sizeAt (float scale) const;   // of the window
     // In the browser the page decides the window's shape (a phone held sideways is far wider than
     // the console): the console is centred in it and a touch screen can zoom into it.
 #if YUP_EMSCRIPTEN
@@ -249,10 +280,11 @@ private:
                      std::vector<Fader*> faders; float faderW = 36.0f;   // small faders after the tabs (the Wow Wow's)
                      Piston* field = nullptr; };         // or a field that opens a menu (the Leslie's)
     struct Section { yup::String silk; std::vector<Group> groups; yup::Rectangle<float> area; };
-    // The two arrangements of the console (owner, 2026-12-26): the Lincolnwood's places, and one for playing
-    enum Arrangement { kLincolnwood, kPerformer };
+    // The arrangements of the console (owner, 2026-12-26): the Lincolnwood's places, and one for playing; since 2026-12-31 a
+    // third, the Lincolnwood's with the Swell's flutes on drawbars. The numbers are saved (UserSettings::setPanel)
+    enum Arrangement { kLincolnwood, kPerformer, kDrawbarPanel, kNumArrangements };
     enum GroupName { gSw16, gSw8, gSw4, gSw2, gSwMut, gPerc, gSustain, gVoices, gGr8, gGr4, gGr2, gPedal, gStereo, gLeslie, gChorus, gGlide,
-                     gVolumes, gTone, gCoupler, gVibrato, gWow, gSpeed, gLevel, gGlideOnly, gAocVolume, gRepeat, kNumGroups };
+                     gVolumes, gTone, gCoupler, gVibrato, gWow, gSpeed, gLevel, gGlideOnly, gAocVolume, gRepeat, gBar16, gBar8, gBar4, gBarHigh, kNumGroups };
     void setArrangement (int which);
     void showLayoutMenu();
     int arrangement = kLincolnwood;
@@ -460,6 +492,8 @@ private:
     yup::Image woodImage, metalImage;
 
     std::vector<std::unique_ptr<TabButton>> tabs;
+    DrawbarControl drawbars[lowrey::kNumDrawbars];
+    yup::Rectangle<float> drawbarWell;     // empty where the flutes are tabs
     std::vector<Control*> panelControls;   // every button, switch and fader (wire), the tabs apart
     Group stock[kNumGroups];            // every group of tabs, by name; the arrangement picks and places them
     std::vector<Section> sections;

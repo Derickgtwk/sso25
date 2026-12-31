@@ -63,7 +63,7 @@ function readState(stored) {
   };
 
   // Which manual a key of the on-screen keyboard plays: lit points of the UPPER and the LOWER meter
-  const meters = { x: 413, y: 32, width: 34, height: 9 };   // on the wood, the UPPER one over the LOWER (since 2026-12-30)
+  const meters = { x: 400, y: 32, width: 34, height: 9 };   // on the wood, the UPPER one over the LOWER (since 2026-12-30)
   const manualOf = async (x) => {
     await touch('touchStart', [[x, 336]]); await wait(450);
     const picture = (await page.screenshot({ clip: meters })).toString('base64');

@@ -70,15 +70,17 @@ public:
         if (t != s.fileTime) read (t);
     }
 
-    // Where the controls stand on the panel: 0 the Lincolnwood's places, 1 for playing (message thread). A window
+    // Where the controls stand on the panel: 0 the Lincolnwood's places, 1 for playing, 2 with drawbars (message thread). A window
     // that is open keeps its own until it is opened again.
     static int getPanel() { poll(); return state().panel; }
     static void setPanel (int p)
     {
         poll();
-        state().panel = p == 1 ? 1 : 0;
+        state().panel = validPanel (p);
         save();
     }
+
+    static int validPanel (int p) noexcept { return p == 1 || p == 2 ? p : 0; }
 
     static int validOversampling (int f) noexcept
     {
@@ -114,7 +116,7 @@ private:
         {
             s.oversamplingChosen = xml->hasAttribute ("ampOversampling");
             s.oversampling = validOversampling (xml->getIntAttribute ("ampOversampling", kDefaultAmpOversampling));
-            s.panel = xml->getIntAttribute ("panel", 0) == 1 ? 1 : 0;
+            s.panel = validPanel (xml->getIntAttribute ("panel", 0));
         }
     }
 

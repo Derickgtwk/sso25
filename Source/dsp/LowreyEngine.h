@@ -127,16 +127,16 @@ inline ToneMap mapFootage (int key, Footage f, int generator = GenLincolnwood) n
         return { w, NoCoil, shift };
     }
 
-    if (f == F4 || f == F2 || f == FNazard || f == F135 || f == F1)
+    if (f == F4 || f == F2 || f == FNazard || f == F135 || f == F1 || f == F113)
     {
         int s = w, m = 0;
         while (s >= kNumTones) { s -= 12; ++m; }
         // 4': always 3400. 2': F..A# 3400, B..E 4800, and the second repetition (keys F6..C7,
         // flute group 7) goes back to 3400 for every key, by design (owner, 2026-12-01).
         // Nazard: the same rule (masters F..A# 3400, B..E 4800, second repetition 3400).
-        // The H25R's 1 3/5' and 1' (owner, 2026-12-30: with this generator's foldback) repeat over whole octaves, and
+        // The H25R's 1 3/5' and 1', and the 1 1/3' (owner, 2026-12-30: with this generator's foldback) repeat over whole octaves, and
         // the 3400 coil alone would lose the upper half of each: every repetition takes both coils there.
-        const bool bothAgain = f == F135 || f == F1;
+        const bool bothAgain = f == F135 || f == F1 || f == F113;
         const Coil coil = (f == F4 || (m >= 2 && ! bothAgain) || s - kFirstMasterTone < 6) ? Coil3400 : Coil4800;
         return { s, coil, -(m - 1) };
     }

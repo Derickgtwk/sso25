@@ -440,9 +440,9 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     pump (3.0);
     dumpWindows ("after open");
 
-    // the first three Swell tabs at 100% (the panel is 1235 points wide there): the Lincolnwood's arrangement has
+    // the first three Swell tabs at 100% (the panel is 1297 points wide there): the Lincolnwood's arrangement has
     // them in its first row, and the plate opens below everything
-    const CGFloat s = NSWidth ([view bounds]) / 1235.0;
+    const CGFloat s = NSWidth ([view bounds]) / 1297.0;
     const CGFloat tabY = 125 * s;
     const NSPoint tabs[] = { { 55 * s, tabY }, { 103 * s, tabY }, { 151 * s, tabY } };
 
@@ -573,32 +573,41 @@ static void runSizeWhileMade (NSView* view, const std::string& label)
 
 // As FL Studio 2026 opens an Audio Unit: its window starts at 561x410 and gives that to the plugin's view in an event that
 // already waits, then takes the size it finds the view has, and from there on the view gets the window's. The view must have
-// kept the panel's own size.
+// kept the panel's own size. Whether the event is delivered while the plugin makes its window is up to the system: on macOS 26
+// it sometimes comes only after that, which is not the case to be tested. So it is opened again until it was, five times at
+// most, and the sizes must be right every time.
 static void runOpeningSize (NSView* view, const std::string& label)
 {
-    NSWindow* window = [[NSWindow alloc] initWithContentRect:NSMakeRect (120, 60, 561, 410) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
-    [window setReleasedWhenClosed:NO];
-    [window makeKeyAndOrderFront:nil];
-    pump (0.5);
-    NSView* place = [window contentView];
-    [place setAutoresizesSubviews:NO];
     const NSSize own = [view frame].size;
-    __block bool given = false;
-    dispatch_async (dispatch_get_main_queue(), ^{ [view setFrameSize:[place bounds].size]; given = true; });
-    [place addSubview:view];
-    const bool whileMade = given;
-    [window setContentSize:[view frame].size];
-    [view setFrameSize:[place bounds].size];
-    pump (1.5);
-    NSWindow* panel = [[window childWindows] firstObject];
-    const NSSize now = [view frame].size, got = panel != nil ? [panel frame].size : NSZeroSize;
-    grabScreen (CGRectMake (120, 0, 1320, 900), label);
-    result (label, whileMade && NSEqualSizes (own, now) && fabs (got.width - own.width) < 1 && fabs (got.height - own.height) < 1,
+    NSSize now = NSZeroSize, got = NSZeroSize;
+    bool whileMade = false, right = true;
+    for (int opened = 0; opened < 5 && right && ! whileMade; ++opened)
+    {
+        NSWindow* window = [[NSWindow alloc] initWithContentRect:NSMakeRect (120, 60, 561, 410) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
+        [window setReleasedWhenClosed:NO];
+        [window makeKeyAndOrderFront:nil];
+        pump (0.5);
+        NSView* place = [window contentView];
+        [place setAutoresizesSubviews:NO];
+        __block bool given = false;
+        dispatch_async (dispatch_get_main_queue(), ^{ [view setFrameSize:[place bounds].size]; given = true; });
+        [place addSubview:view];
+        whileMade = given;
+        [window setContentSize:[view frame].size];
+        [view setFrameSize:[place bounds].size];
+        pump (1.5);
+        NSWindow* panel = [[window childWindows] firstObject];
+        now = [view frame].size;
+        got = panel != nil ? [panel frame].size : NSZeroSize;
+        right = NSEqualSizes (own, now) && fabs (got.width - own.width) < 1 && fabs (got.height - own.height) < 1;
+        grabScreen (CGRectMake (120, 0, 1320, 900), label);
+        [view removeFromSuperview];
+        [window close];
+        pump (0.5);
+    }
+    result (label, whileMade && right,
             "the panel's own size " + std::to_string ((int) own.width) + "x" + std::to_string ((int) own.height) + ", the view opens with " + std::to_string ((int) now.width) + "x" + std::to_string ((int) now.height)
                 + ", the panel's window " + std::to_string ((int) got.width) + "x" + std::to_string ((int) got.height) + (whileMade ? "" : "; the host's size did not arrive while the window was made"), "au-size-");
-    [view removeFromSuperview];
-    [window close];
-    pump (0.5);
 }
 
 // The space bar twice after one click on the panel, to play and to stop, in a program like REAPER; the arrows stay the panel's.
@@ -612,7 +621,7 @@ static void runReaperKeys (NSView* view, const std::function<Params()>& read, co
     [NSApp activateIgnoringOtherApps:YES];
     pump (2.0);
     auto* app = (SSOReaperApp*) NSApp;
-    clickCG (screenPoint (view, NSMakePoint (NSMidX ([view bounds]), 353 * NSWidth ([view bounds]) / 1235.0))); pump (0.5);   // the metal between two rows
+    clickCG (screenPoint (view, NSMakePoint (NSMidX ([view bounds]), 353 * NSWidth ([view bounds]) / 1297.0))); pump (0.5);   // the metal between two rows
     tapKey (49); tapKey (49);
     const int downs = app->downs, ups = app->ups;
     const auto before = read();
@@ -622,7 +631,7 @@ static void runReaperKeys (NSView* view, const std::function<Params()>& read, co
     result ("reaper", downs == 2 && ups == 2 && ! stepped.empty() && kept, "space bar twice: " + std::to_string (downs) + " down and " + std::to_string (ups) + " up in the DAW; right arrow: "
             + (stepped.empty() ? "no next preset" : "next preset") + (kept ? "" : ", and it went to the DAW too"), "au-keys-");
 
-    const NSPoint glide = screenPoint (view, NSMakePoint (0.8656 * NSWidth ([view bounds]), 0.4469 * NSWidth ([view bounds])));
+    const NSPoint glide = screenPoint (view, NSMakePoint (0.8707 * NSWidth ([view bounds]), 0.4300 * NSWidth ([view bounds])));
     const auto free = read();
     buttonCG (glide, true);
     const auto held = changes (nameOf, free, read());
