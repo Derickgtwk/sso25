@@ -451,6 +451,9 @@ inline constexpr int kNumLeslieTabs = (int) (sizeof (kLeslieTabs) / sizeof (TabD
 // Other parameter IDs
 inline constexpr const char* kParamPedLevel   = "ped_level";   // choice Soft / Med. / Full
 inline constexpr const char* kParamGlide      = "glide";       // momentary glide switch (also CC64)
+// The H25R's foot-played Wow Wow (owner, 2026-12-30; see dsp/PedalWow.h): On or Off, and its own shoe beside the expression pedal.
+inline constexpr const char* kParamPedalWow = "pedal_wow";
+inline constexpr const char* kParamPedalWowFoot = "pedal_wow_foot";
 inline constexpr const char* kParamExpression = "expression";  // swell shoe (also CC11)
 inline constexpr const char* kParamMaster     = "master";
 inline constexpr const char* kParamTune       = "tune";        // cents

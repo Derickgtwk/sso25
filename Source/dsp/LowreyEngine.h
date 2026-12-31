@@ -37,6 +37,7 @@
 #include "TabPaths.h"
 #include "Symphonizers.h"
 #include "MultiChannelChorus.h"
+#include "PedalWow.h"
 #include "Percussion.h"
 #include "Chiff.h"
 #include "EnsembleBBD.h"
@@ -159,6 +160,7 @@ struct Settings
     bool repeatTogether = false;        // plain: every note at once; otherwise the Marimba's two groups in turn
     double repeatPeriod = 1.0 / 6.0;   // seconds between two strikes of one bus (Pulse #1 or #2)
     int percussion = 0;                 // Percussion (GAK25H, see Percussion.h): 0 Off, 1 Short, 2 Long
+    bool pedalWow = false;              // the H25R's Wow Wow on both manuals, its peak set with setWowPedal (see PedalWow.h)
     bool chiff = false;                 // the H25R's Chiff (see Chiff.h): a puff at the start of the Swell's notes
     double strikePeriod = 1.0 / 6.0;   // plain repeat: seconds between two strikes
     bool strikeSynced = false;          // the DAW places its clock: a key strikes at once but does not move it
@@ -290,6 +292,7 @@ public:
         cGlideSoft    = tauCoef (kGlideSoftTau, sr);
         perc.prepare (sr);
         chiff.prepare (sr);
+        pedalWow.prepare (sr);
         cRepeatRise = tauCoef (kRepeatRiseTau, sr);
         cRepeatFall = (float) std::exp (-1.0 / (kRepeatFallTau * sr));
         cPedAtk    = tauCoef (0.004, sr);
@@ -316,6 +319,7 @@ public:
         repeatTime = 0.0; repeatMix = 0.0f; repeatKick = 0;
         perc.reset();
         chiff.reset();
+        pedalWow.reset();
         for (int c = 0; c < 2; ++c) { repeatKey[c] = 0.0f; repeatGain[c] = 1.0f; repeatPulse[c] = false; }
         for (auto& p : point) p = FiringPoint {};
         for (auto& a : pointAmp) a = 0.0f;
@@ -452,6 +456,7 @@ public:
     void setAmpOversampling (int factor) noexcept { ownTube.setOversampling (factor); }
     void setPreampTube (int index) noexcept { ownTube.setPreampTube (index); }
 
+    void setWowPedal (float p) { wowPedal = p; }   // 0..1, heard while settings.pedalWow is on
     void setExpression (float e) { expressionTarget = std::clamp (e, 0.0f, 1.0f); }
 
     // Mono render; the caller copies to as many channels as it likes.
@@ -552,6 +557,7 @@ public:
         // the divider tones this block can read (the others are not worked out: see ToneGenerator::tick)
         uint64_t toneNeed[2] = { 0, 0 };
         computeToneNeed (footMask, toneNeed);
+        pedalWow.set (settings.pedalWow, wowPedal);
         chiff.prepareBlock (settings.chiff, upperHeld, repeatKeying() || repeatMix != 0.0f, toneNeed);
         // the Symphonizers: only while lit or still fading; their keys need the organ's tones (the pedal
         // first: the synthesizer on the pedals reads the tones of its key)
@@ -746,7 +752,7 @@ public:
                 }
             }
             const bool st = stereoOk && lineGreat != nullptr && stereoStep (chorusActive, tube);
-            const float upperFlute = chassis[0].fluteSum * (upperCancelGain != 1.0f || upperCancelTarget != 1.0f ? upperCancelGain : 1.0f);
+            float upperFlute = chassis[0].fluteSum * (upperCancelGain != 1.0f || upperCancelTarget != 1.0f ? upperCancelGain : 1.0f);
             float lowerOut = chassis[1].process();
             if (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f)
             {
@@ -754,7 +760,13 @@ public:
                 if (std::fabs (lowerCancelGain - lowerCancelTarget) < 1.0e-6f) lowerCancelGain = lowerCancelTarget;
                 lowerOut *= lowerCancelGain;
             }
-            const float lowerFlute = chassis[1].fluteSum * (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f ? lowerCancelGain : 1.0f);
+            float lowerFlute = chassis[1].fluteSum * (lowerCancelGain != 1.0f || lowerCancelTarget != 1.0f ? lowerCancelGain : 1.0f);
+            if (pedalWow.active())
+            {
+                pedalWow.tick();
+                upperOut = pedalWow.process (0, upperOut); upperFlute = pedalWow.process (1, upperFlute);
+                lowerOut = pedalWow.process (2, lowerOut); lowerFlute = pedalWow.process (3, lowerFlute);
+            }
             sym.setOrganPitch (lastPitchMul);
             const auto ex = sym.process (upperHeld, lowerHeld, gen.sq, ensApart || ensPanned);
             // without the speaker channels (no right outputs), what goes only through the Ensemble joins the brass
@@ -1953,6 +1965,8 @@ private:
 
     bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};
     float envUpper[kNumKeys] {}, envLower[kNumKeys] {};
+    PedalWow pedalWow;                     // on both manuals, before their volume tabs
+    float wowPedal = 0.0f;
     Chiff chiff;                           // on the upper manual's flutes
     Percussion perc;                       // on the upper manual's filters' output
     double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s

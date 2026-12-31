@@ -1375,9 +1375,12 @@ static bool hostGuiMenuTraces()
             const int x = rx + (int) std::lround (w * at[0]), y = ry + (int) std::lround (h * at[1]);
             mouseTo (x, y, false); pumpUi ({ &in }, 250);
             mouseButton (x, y, true, 3); pumpUi ({ &in }, 80); mouseButton (x, y, false, 3);
-            int shown = 0;   // (drawn late on a machine without a graphics card)
-            for (int tries = 0; tries < 20 && shown < 2000; ++tries) { pumpUi ({ &in }, 250); shown = differing (before, screenPicture (rx, ry, (int) w, (int) h)); }
-            if (shown < 2000) { fail (H, "no menu came up"); ok = false; break; }
+            // Drawn late on a machine without a graphics card. A menu covers over a hundredth of the panel; the tab lighting up
+            // under the mouse is less, and is not yet the menu: a click then would come before it, and leave it open
+            const int menu = (int) (w * h / 100);
+            int shown = 0;
+            for (int tries = 0; tries < 20 && shown < menu; ++tries) { pumpUi ({ &in }, 250); shown = differing (before, screenPicture (rx, ry, (int) w, (int) h)); }
+            if (shown < menu) { fail (H, "no menu came up"); ok = false; break; }
             mouseButton (x, y, true, 1); pumpUi ({ &in }, 80); mouseButton (x, y, false, 1); pumpUi ({ &in }, 500);   // closes it, moves nothing
             auto after = picture(); int left = differing (before, after);
             for (int tries = 0; tries < 12; ++tries) { auto next = picture(); const int moving = differing (after, next); after = std::move (next); left = differing (before, after); if (moving <= still) break; }

@@ -96,6 +96,14 @@ open with the new one.
   - Not on the paper: the level (chosen by ear) and the coils' Q. The printed +6 V bias would never let the pulse through, so
     2 V is assumed. The limits of the key groups are partly blurred in the drawing.
   - A key's circuit sleeps 0.3 s after its last event, and the filters with the last one.
+- **Pedal Wow Wow** (`pedal_wow`, `pedal_wow_foot`, `Source/dsp/PedalWow.h`), from the H25R (service manual Dwg. 9): a wah
+  (500 mH coil, .012 MFD made larger by the amplifier, as in the well known pedals) over both manuals' tabs, before their volume tabs.
+  - On the H25R its switch turned the one pedal from the volume to the wah, on the Main channel, and the bass had its own
+    amplifier. Here it has its own shoe on the same rail, on the panel only while it is
+    switched on, and the pedals stay out of it.
+  - All its parts are printed. Not printed: the photocell the foot lights. Assumed: a peak from 330 to 1900 Hz in even steps of
+    pitch, and 20 ms. The filter solves the circuit by the trapezoidal rule, retuned every 8 samples while the foot moves.
+  - The position is played, so presets leave it alone, like the expression pedal's; the switch they keep.
 - **Percussion** (`Source/dsp/Percussion.h`), from the GAK25H (service manual Dwg. 5), not on the
   Festival. It works on the Swell after the tabs' filters (all of it; the GAK has one modulator and a tab
   that sends it either the flutes or the reeds and strings): an FET modulator for all notes (a high-pass path), struck by every key press,

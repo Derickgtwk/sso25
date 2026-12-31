@@ -174,11 +174,11 @@ inline constexpr HelpText kHelpTexts[] = {
 
     // ---------------------------------------------------------------- top strip
     { kParamGlide, "GLIDE",
-      "The switch at the left of the expression pedal: hold it to bend the pitch, let go and it comes back. The sustain pedal of a MIDI keyboard (CC 64) does the same. The three Glide "
+      "The switch at the left of the pedals: hold it to bend the pitch, let go and it comes back. The sustain pedal of a MIDI keyboard (CC 64) does the same. The three Glide "
       "rockers choose how it bends." },
     { kParamHarp, "HARP (Golden Harp)",
       "Hold a chord on the Great, then hold this button: the chord sweeps up the Swell like a harp, once for each press. Needs an 8', "
-      "4' or 2' tab on the Swell. Its speed is the HARP fader under SPEED. It is the switch at the right of the expression pedal. From the Lowrey GAK25H." },
+      "4' or 2' tab on the Swell. Its speed is the HARP fader under SPEED. It is the switch at the right of the pedals. From the Lowrey GAK25H." },
     { "ui_split", "SPLIT",
       "For playing with a single MIDI keyboard: its menu splits it into pedal, Great and Swell, and sets where the "
       "Swell starts. The button stays lit while the split is on." },
@@ -188,6 +188,11 @@ inline constexpr HelpText kHelpTexts[] = {
     { "ui_layout",       "LAYOUT",     "Where the controls stand. Lincolnwood: as on the real organ. Performance: what is used while playing nearest to the keys. The sound is the same." },
     { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
     { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. Drag it up or down; drag on sideways and the foot pushes the GLIDE or the HARP switch. MIDI CC 11 moves it too." },
+    { kParamPedalWow,    "WOW: Off / On",
+      "Puts a second pedal beside the expression pedal and switches it on: a wah played with the foot, over the Swell and the Great but not the pedals. "
+      "From the Lowrey H25R; the green Wow Wow is another one, with a voice of its own." },
+    { kParamPedalWowFoot, "Wow Wow pedal",
+      "The wah's pedal: up is bright, down is dark. Click WOW at its heel to switch it off and put it away. For a real pedal, right-click it and choose MIDI Learn." },
     { kParamDrive,       "Drive",
       "How hard the tube amplifier is pushed: 0 dB is the organ as it is, +24 dB is heavy distortion. It rests while the Leslie's MODE is "
       "Line, which has no amplifier." },
@@ -336,4 +341,5 @@ static_assert (haveHelp (kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTi
                          kRockerTabs[16]), "every rocker on the panel needs a help text");
 static_assert (combosHaveHelp (kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedSust, kComboPedLevel, kComboStereoSwell,
                                kComboStereoGreat, kComboStereoTibia, kComboStereoReed, kComboWow, kComboPercussion, kComboRepeat), "every three-position rocker needs a help text");
+static_assert (helpText (kParamPedalWow) != nullptr && helpText (kParamPedalWowFoot) != nullptr, "the Wow Wow pedal needs its help texts");
 } // namespace lowrey
