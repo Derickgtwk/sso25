@@ -359,7 +359,15 @@ private:
     // notes from the editor: a lock-free single-producer queue, read on the audio thread
     lowrey::UiNoteQueue uiNotes;
 
-    float ccExpression = 1.0f;
+    // the expression pedal (CC 11): the volume it set, where it stands (-1: not heard of yet), and who has it
+    float ccExpression = 1.0f, pedalAt = -1.0f;
+    bool wowHasPedal = false;   // WOW is on, as seen last
+    int pickUpFrom = 0;         // back from the wah, the pedal stands above (1) or below (-1) the volume it left, which waits for it
+    int wowFootIndex = -1;
+    void pedalMoved (float to) noexcept;
+    void followWowSwitch() noexcept;
+    bool wowHasOwnControl() const noexcept;
+    void moveWowFoot (float to) noexcept;
     bool ccGlide = false;
     int lastMidiLayout = -1;
     int lastSplitNote = -1, lastChannels = -1;

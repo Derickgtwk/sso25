@@ -14,7 +14,7 @@ place() { read -r id X Y W H <<< "$("$windows" $p | sort -k4 -n -r | head -1)"; 
 open_app() { open -n "$app"; sleep 9; p=$(pgrep -n -x SSO-25); place; echo "app $p window $W x $H at $X,$Y"; }
 quit_app() { osascript -e 'tell application "SSO-25" to quit' > /dev/null 2>&1; for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 $p 2>/dev/null || return; sleep 1; done; say "FAIL did not quit"; kill -9 $p; }
 # the green lights of the UPPER meter, on the wood, measured from the panel's foot (as in standalone_keys_sound.sh)
-lit() { "$input" green $((X + W * 447 / 1000)) $((Y + H - W * 491 / 1000)) $((W * 45 / 1000)) $((W * 6 / 1000)) "$out/part.png"; }
+lit() { "$input" green $((X + W * 490 / 1000)) $((Y + H - W * 491 / 1000)) $((W * 45 / 1000)) $((W * 6 / 1000)) "$out/part.png"; }
 plays() {   # plays <yes|no> <when>
     local before now got=no need=$((W * 2 / 100)); before=$(lit);   # a smaller window has fewer lights to count
     "$input" key 0 down

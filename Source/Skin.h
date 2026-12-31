@@ -36,6 +36,7 @@ inline const yup::Color keyWhite (0xfff1efe6), keyRed (0xff9a1c2c), keyBlue (0xf
 inline const yup::Color ivory (0xffeee6d2), ivoryAged (0xffe3d1a6), ivoryNew (0xfff2efe7), bordo (0xff7a1a26), black (0xff1d1c1b), slate (0xff3b4550), green (0xff12a05a);
 inline const yup::Color inkSwell (0xff6a3a34), inkGreat (0xff15120f), inkEffect (0xff7a3a30), inkLight (0xfff1ebdf);
 inline const yup::Color engrave (0xff3b220f);
+inline const yup::Color inkWood (0xff24120a);   // what is printed on the panel while it is of wood (the H25R)
 // the display: an old computer screen in a beige case (owner, 2026-12-17), orange gas plasma or
 // green phosphor
 inline constexpr bool kOrangeDisplay = false;
@@ -105,16 +106,18 @@ void drawLacquer (yup::Graphics&, yup::Rectangle<float>);
 // pearlescent green marbled plastic, w x h pixels at k pixels per unit
 yup::Image makeMarble (int w, int h, float k, yup::uint32 seed);
 
-void drawPanel (yup::Graphics&, yup::Rectangle<float>, const yup::Image* metal, yup::Rectangle<float> console);
+void drawPanel (yup::Graphics&, yup::Rectangle<float>, const yup::Image* metal, yup::Rectangle<float> console, bool ofWood = false);
 void drawScrew (yup::Graphics&, yup::Point<float> centre, float radius, float angleRad);
 void drawSlot (yup::Graphics&, yup::Rectangle<float>);
 // The beige plastic case around such a screen (outer: the case, screen: the glass in it).
 void drawBeigeBezel (yup::Graphics&, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius);
+// The black lacquered strip between the manuals, on the H25R's wood: the gold name stands on it
+void drawBlackStrip (yup::Graphics&, yup::Rectangle<float>);
 // The maker's name and emblem in gold leaf, printed on the panel between the manuals' rows.
 void drawKeySlip (yup::Graphics&, yup::Rectangle<float>, const yup::String& name);
 float keySlipWidth (float height, const yup::String& name);   // emblem + name, for a row of that height
 void drawEngraved (yup::Graphics&, const yup::String&, yup::Rectangle<float>, const yup::Font&, yup::Justification, float spacing);
-void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>, yup::Rectangle<float> gapInLine = {});
+void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>, yup::Rectangle<float> gapInLine = {}, bool onWood = false);
 // a soft shadow under a shape: the GPU renderer feathers its edge
 void softShadow (yup::Graphics&, const yup::Path& shape, float dx, float dy, float feather, float alpha);
 } // namespace skin

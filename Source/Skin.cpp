@@ -729,7 +729,7 @@ void drawScrew (yup::Graphics& g, yup::Point<float> c, float rad, float angle)
     g.strokeEllipse ({ c.getX() - rad + 0.5f, c.getY() - rad + 0.5f, 2.0f * rad - 1.0f, 2.0f * rad - 1.0f });
 }
 
-void drawPanel (yup::Graphics& g, yup::Rectangle<float> r, const yup::Image* metal, yup::Rectangle<float> console)
+void drawPanel (yup::Graphics& g, yup::Rectangle<float> r, const yup::Image* metal, yup::Rectangle<float> console, bool ofWood)
 {
     // the waxed wood around the opening: its rounded edge catches the light above
     {
@@ -763,7 +763,14 @@ void drawPanel (yup::Graphics& g, yup::Rectangle<float> r, const yup::Image* met
             g.drawImage (*metal, console);
         else
         {
-            g.setFillColorGradient (vgrad (colours::panelTop, r.getY(), colours::panelBottom, r.getBottom()));
+            g.setFillColorGradient (ofWood ? vgrad (yup::Color (0xffb97f47), r.getY(), yup::Color (0xff96602f), r.getBottom()) : vgrad (colours::panelTop, r.getY(), colours::panelBottom, r.getBottom()));
+            g.fillRect (r);
+        }
+
+        if (ofWood)
+        {
+            // walnut, a deeper stain than the cabinet's, so that the panel still stands apart from its frame
+            g.setFillColor (yup::Color (0xff7c3f12).withAlpha (0.30f));
             g.fillRect (r);
         }
 
@@ -885,6 +892,17 @@ void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& 
     text (g, word, font, moved (tr, 0.35f, 0.0f), yup::Justification::centerLeft, spacing, 1.0f);
 }
 
+void drawBlackStrip (yup::Graphics& g, yup::Rectangle<float> r)
+{
+    yup::Path p;
+    p.addRoundedRectangle (r, 1.5f);
+    softShadow (g, p, 0.0f, 1.2f, 2.0f, 0.7f);
+    g.setFillColorGradient (vgrad (yup::Color (0xff2a2826), r.getY(), yup::Color (0xff0a0909), r.getBottom()));
+    g.fillPath (p);
+    g.setFillColor (yup::Colors::white.withAlpha (0.25f));
+    g.fillRect (edges (r.getX() + 1.5f, r.getY(), r.getRight() - 1.5f, r.getY() + 0.7f));
+}
+
 void drawBeigeBezel (yup::Graphics& g, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius)
 {
     // moulded beige plastic, lit from above, with the screen sunk in it
@@ -914,12 +932,12 @@ void drawEngraved (yup::Graphics& g, const yup::String& s, yup::Rectangle<float>
     text (g, s, f, r, j, spacing, 1.0f);
 }
 
-void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, yup::Rectangle<float> gapInLine)
+void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, yup::Rectangle<float> gapInLine, bool onWood)
 {
     const auto f = sans (9.0f, false);
     const float tw = textWidth (s, f, 0.45f) + 4.0f;
     const float cx = r.getCenterX(), lineY = std::floor (r.getCenterY()) + 0.5f;
-    g.setStrokeColor (colours::silkLine);
+    g.setStrokeColor (onWood ? colours::inkWood.withAlpha (0.55f) : colours::silkLine);
     g.setStrokeWidth (1.0f);
     // the rule either side of the name, broken where something else is printed on it
     auto rule = [&g, lineY, gapInLine] (float x0, float x1)
@@ -933,7 +951,17 @@ void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, 
     };
     rule (r.getX(), cx - tw * 0.5f - 8.0f);
     rule (cx + tw * 0.5f + 8.0f, r.getRight());
-    g.setFillColor (colours::silk);
+    if (onWood && s.isNotEmpty())
+    {
+        // the H25R's names stand on small ivory plates fixed to the wood (owner's photo, 2026-12-31)
+        const yup::Rectangle<float> plate (cx - tw * 0.5f - 7.0f, r.getCenterY() - 6.0f, tw + 14.0f, 12.0f);
+        yup::Path p;
+        p.addRoundedRectangle (plate, 1.5f);
+        softShadow (g, p, 0.0f, 1.0f, 1.5f, 0.6f);
+        g.setFillColorGradient (vgrad (yup::Color (0xfffbf7ec), plate.getY(), yup::Color (0xffe2d9c4), plate.getBottom()));
+        g.fillPath (p);
+    }
+    g.setFillColor (onWood ? colours::inkWood : colours::silk);
     text (g, s, f, r, yup::Justification::center, 0.45f, 1.0f);
     text (g, s, f, moved (r, 0.3f, 0.0f), yup::Justification::center, 0.45f, 1.0f);   // a touch heavier, crisper on the grain
 }

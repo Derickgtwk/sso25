@@ -47,7 +47,7 @@ open with the new one.
   - Mutations above E7: the top keys (A#6..C7) repeat an octave down.
   - Tone Color from A#5 up: the V1 masters through the doubler coils, a true 2 2/3' (drawing 5A).
     A#5..D#6 on the 3400, E6..A6 on the 4800, A#6..C7 repeat A#5..C6 on the 3400.
-- **A second organ's circuits, the H25R's** (owner, 2026-12-30 and 31): Organ in the right-click menu sets its tone generator
+- **A second organ's circuits, the H25R's** (owner, 2026-12-30 and 31): the button beside the plugin's name, or Organ in the right-click menu, sets its tone generator
   (`Settings::generator`) and its keying (`Settings::diodeKeying`, below) together. They are saved apart, by name, in presets
   and projects (`generator`, `keying`), because they were two choices at first and a preset may mix them. From the service manual of the Lowrey H25R Theater Console (Dwg. 4, 5, 6 and the diode charts;
   Lowrey's key names here): only how far the tones reach, the foldback and the flute groups change.
@@ -128,8 +128,9 @@ open with the new one.
 - **Pedal Wow Wow** (`pedal_wow`, `pedal_wow_foot`, `Source/dsp/PedalWow.h`), from the H25R (service manual Dwg. 9): a wah
   (500 mH coil, .012 MFD made larger by the amplifier, as in the well known pedals) over both manuals' tabs, before their volume tabs.
   - On the H25R its switch turned the one pedal from the volume to the wah, on the Main channel, and the bass had its own
-    amplifier. Here it has its own shoe on the same rail, on the panel only while it is
-    switched on, and the pedals stay out of it.
+    amplifier. Here too: while it is on, the shoe on the panel and CC 11 play the wah, the volume holds, and the pedals stay
+    out of it. Switched off, CC 11 is ignored until it reaches the volume it left (`pedalMoved` in `PluginProcessor.cpp`).
+    With another control learned on `pedal_wow_foot`, CC 11 stays with the volume all the time.
   - All its parts are printed. Not printed: the photocell the foot lights. Assumed: a peak from 330 to 1900 Hz in even steps of
     pitch, and 20 ms. The filter solves the circuit by the trapezoidal rule, retuned every 8 samples while the foot moves.
   - The position is played, so presets leave it alone, like the expression pedal's; the switch they keep.

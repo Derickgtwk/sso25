@@ -369,6 +369,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.glideWhole = P (kParamGlideWhole);         ap.splitNote = P (kParamSplitNote);
     for (int i = 0; i < 3; ++i) ap.midiChannel[i] = P (kParamMidiChannels[i]);
     ap.chiff = P (kParamChiff);
+    wowFootIndex = paramIndex (kParamPedalWowFoot);
     ap.pedalWow = P (kParamPedalWow);      ap.pedalWowFoot = P (kParamPedalWowFoot);
     ap.chorus = P (kParamChorus);          ap.chorusSpeed = P (kParamChorusSpeed);
     ap.strChorus = P (kParamStringChorus);   ap.strCancel = P (kParamStringCancel);   ap.strSustain = P (kParamStringSustain);
@@ -703,6 +704,44 @@ int LowreyAudioProcessor::midiChannel (int part) const
     return yup::jlimit (1, 16, 1 + (int) std::lround (val (ap.midiChannel[part])));
 }
 
+// The player's expression pedal (CC 11) is one pedal with two uses, as on the H25R (owner, 2026-12-31): with WOW on it plays the
+// wah and the volume stays where it was. Back on the volume it waits until the foot passes that place, so nothing jumps.
+// A player with a second pedal learns it for the wah, and CC 11 then stays with the volume. Audio thread.
+void LowreyAudioProcessor::pedalMoved (float to) noexcept
+{
+    followWowSwitch();
+    pedalAt = to;
+    if (wowHasPedal && ! wowHasOwnControl()) { moveWowFoot (to); return; }
+    if (pickUpFrom != 0 && (to - ccExpression) * (float) pickUpFrom > 0.0f) return;
+    pickUpFrom = 0;
+    ccExpression = to;
+}
+
+void LowreyAudioProcessor::followWowSwitch() noexcept
+{
+    const bool now = on (ap.pedalWow);
+    if (now == wowHasPedal) return;
+    wowHasPedal = now;
+    if (pedalAt < 0.0f) return;   // no pedal so far
+    if (! now) pickUpFrom = pedalAt > ccExpression ? 1 : pedalAt < ccExpression ? -1 : 0;
+    else if (! wowHasOwnControl()) moveWowFoot (pedalAt);
+}
+
+bool LowreyAudioProcessor::wowHasOwnControl() const noexcept
+{
+    for (auto& m : midiMap)
+        if (const int v = m.load (std::memory_order_relaxed); v >= 0 && (v & 0xffff) == wowFootIndex) return true;
+    return false;
+}
+
+void LowreyAudioProcessor::moveWowFoot (float to) noexcept
+{
+    if (ap.pedalWowFoot == nullptr || ap.pedalWowFoot->getValue() == to) return;
+    ap.pedalWowFoot->setValue (to);
+    learnedMoved[(size_t) wowFootIndex].store (true, std::memory_order_relaxed);
+    anyLearnedMoved.store (true, std::memory_order_release);   // the message thread tells the host
+}
+
 void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
 {
     const bool split = on (ap.midiLayout);
@@ -751,9 +790,9 @@ void LowreyAudioProcessor::handleMidi (const yup::MidiMessage& m)
     }
     else if (m.isController())
     {
-        if (m.getControllerNumber() == 11) ccExpression = (float) m.getControllerValue() / 127.0f;
+        if (m.getControllerNumber() == 11) pedalMoved ((float) m.getControllerValue() / 127.0f);
         else if (m.getControllerNumber() == 64) ccGlide = m.getControllerValue() >= 64;
-        else if (m.getControllerNumber() == 121) { ccExpression = 1.0f; ccGlide = false; } // reset all controllers
+        else if (m.getControllerNumber() == 121) { ccExpression = 1.0f; pickUpFrom = 0; ccGlide = false; } // reset all controllers
         // All Sound Off is a panic button and stops the whole organ. All Notes Off is about its own channel: some keyboards
         // send it each time their last key goes up, and it cut what the other manual was holding.
         else if (m.getControllerNumber() == 120 || (m.getControllerNumber() == 123 && split)) engine.allNotesOff();
@@ -875,6 +914,7 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
 
     auto applyControls = [&]
     {
+        followWowSwitch();
         engine.setExpression (val (ap.expression) * ccExpression);
         engine.setWowPedal (val (ap.pedalWowFoot));
         engine.setGlideSwitch (on (ap.glide) || ccGlide);

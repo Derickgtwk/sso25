@@ -208,14 +208,17 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamSymphOn, "SYMPH",
       "Opens the plate with the strings, the choir and the synthesizer. While it is closed none of them plays. Opened here, it "
       "stays open until you close it; a preset that uses one of them opens it for itself." },
+    { "ui_organ",        "Organ",
+      "Which organ's circuits play: the Lincolnwood's tubes, or the transistors of the Lowrey H25R, with softer keys and mellower flutes. "
+      "The panel changes with it: metal or wood. Click to change. Presets keep it." },
     { "ui_layout",       "LAYOUT",     "Where the controls stand. Lincolnwood: as on the real organ. Performance: what is used while playing nearest to the keys. Average Organist: the Swell's flutes on nine drawbars. The sound is the same." },
     { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
-    { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. Drag it up or down; drag on sideways and the foot pushes the GLIDE or the HARP switch. MIDI CC 11 moves it too." },
+    { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. Drag it up or down; drag on sideways and the foot pushes the GLIDE or the HARP switch. MIDI CC 11 moves it too, unless WOW is on." },
     { kParamPedalWow,    "WOW: Off / On",
-      "Puts a second pedal beside the expression pedal and switches it on: a wah played with the foot, over the Swell and the Great but not the pedals. "
+      "Turns the expression pedal, and CC 11, into a wah over the Swell and the Great. The volume stays where it was; MASTER still sets the level. "
       "From the Lowrey H25R; the green Wow Wow is another one, with a voice of its own." },
     { kParamPedalWowFoot, "Wow Wow pedal",
-      "The wah's pedal: up is bright, down is dark. Click WOW at its heel to switch it off and put it away. For a real pedal, right-click it and choose MIDI Learn." },
+      "The expression pedal playing the wah: up is bright, down is dark. Click WOW beside it to go back to the volume. CC 11 moves it. If you have a second pedal, right-click for MIDI Learn: CC 11 then stays with the volume." },
     { kParamDrive,       "Drive",
       "How hard the tube amplifier is pushed: 0 dB is the organ as it is, +24 dB is heavy distortion. It rests while the Leslie's MODE is "
       "Line, which has no amplifier." },
