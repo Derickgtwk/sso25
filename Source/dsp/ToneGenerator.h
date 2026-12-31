@@ -54,12 +54,16 @@ namespace lowrey
 // Two generators (owner, 2026-12-30). The Lincolnwood's: 65 tones, C2..E7. The Lowrey H25R's (service manual, Theater
 // Console): twelve masters an octave or so higher, six dividers under each and a seventh under C, 85 tones in all, C1..C8;
 // the manuals use C2..C8, 73 of them, and the octave below is the pedals'. Its top note is read from the keys where its
-// drawings go over to the doubler coils. The masters' wave is the Lincolnwood's in both: the manual does not give what the
-// H25R's depends on (transistor gain, coil tap). The dividers are its own (owner, 2026-12-31, after hearing both): transistor
-// flip-flops (service manual Dwg. 1), simulated from the printed values. They fall at once, stay low for exactly half the
-// cycle and rise as the .0058 coupling capacitor charges through the 2.2K collector resistor and the 700 ohm common one.
-// That takes the same time at any pitch, so the high tones are rounded and the low ones almost perfect squares: the second
-// harmonic is 16 dB down at the 1st divider and 44 dB down at the 6th; the odd ones stay close to the Lincolnwood's.
+// drawings go over to the doubler coils. Its waves are its own (owner, 2026-12-31), simulated from the printed values (service
+// manual Dwg. 1 and 2; the trigger capacitors and the oscillator transistor from the Lowrey T2 and the Gibson G101, which share the
+// circuit) and read behind the diode gate of a held key: the gate passes the tone's low part and cuts its top at about 7 V, so
+// every tone reaches the filters with the same swing.
+//  - Dividers: transistor flip-flops. They fall at once, stay low for half the cycle and rise as the .0058 coupling capacitor
+//    charges, until the gate cuts the rise. That takes the same time at any pitch, so the high tones are a little rounded and the
+//    low ones almost perfect squares: the second harmonic is 19 dB down at the 1st divider and 52 dB down at the 6th; the odd ones
+//    stay close to the Lincolnwood's.
+//  - Masters: one-transistor Hartley oscillators, squared by a buffer: high for 28.5 % of the cycle. The buffer's rise is what
+//    triggers the 1st divider's fall.
 enum GeneratorModel { GenLincolnwood = 0, GenH25R, kNumGenerators };
 inline constexpr int kNumTones = 65;  // C2..E7
 inline constexpr int kMaxTones = 73;  // C2..C8, the H25R's
@@ -97,8 +101,12 @@ public:
     static constexpr double kStage1Start = 0.380, kStage1Width = 0.22;  // 1st divider: h2 -18, h3 -12, h4 -18 dB
     static constexpr double kStage3Start = 0.455, kStage3Width = 0.02;  // 3rd and below: h2 -19, h3 -10, h4 -19 dB
 
-    // H25R dividers: time constant of the rise, in seconds, fitted to the simulation. The last flip-flop of a chain drives no other.
-    static constexpr double kH25RiseTau = 33.0e-6, kH25LastRiseTau = 19.4e-6;
+    // H25R dividers, fitted to the simulation: the rise heads for 'aim' times the swing with this time constant (seconds), and the
+    // gate cuts it at the full swing: after 51 us in the 1st divider, 31 in the others, 17 in the last of a chain, which drives no other.
+    static constexpr double kH25RiseTau = 37.0e-6;
+    static constexpr double kH25Aim1 = 1.34, kH25Aim = 1.78, kH25AimLast = 2.7;
+    // H25R masters: part of the cycle the pulse is high (to half height), and the length of its fall
+    static constexpr double kH25High = 0.285, kH25Fall = 0.036;
 
     ToneGenerator()
     {
@@ -173,11 +181,11 @@ public:
             if (phase[fam] >= 1.0) { phase[fam] -= 1.0; ++counter[fam]; }
         }
 
-        // V1: class-C plate current pulse
+        // the masters: the V1's class-C plate current pulse, or the H25R's
         for (int fam = 0; fam < 12; ++fam)
-            v1z[fam] = pulseAt (fam);
+            v1z[fam] = generator == GenH25R ? h25PulseAt (fam) : pulseAt (fam) * kV1Gain;
 
-        for (int i = numTones - 12; i < numTones; ++i) sq[i] = v1z[family[i]] * kV1Gain;   // the masters are the top twelve
+        for (int i = numTones - 12; i < numTones; ++i) sq[i] = v1z[family[i]];   // the masters are the top twelve
 
         // the dividers read this sample: the list is made again only when it changes
         const uint64_t wanted[2] = { need != nullptr ? need[0] : ~(uint64_t) 0, need != nullptr ? need[1] : ~(uint64_t) 0 };
@@ -204,7 +212,7 @@ public:
     {
         const int fam = ((midi % 12) + 12) % 12;
         const int n = (masterMidi[fam] - midi) / 12;
-        return n <= 0 ? v1z[fam] * kV1Gain : toneAt (fam, n);
+        return n <= 0 ? v1z[fam] : toneAt (fam, n);
     }
 
     float sq[kMaxTones + 1] {}; // raw tone: the divider wave (fast fall, slow rise), the cosine-cap pulse from the V1 masters
@@ -227,6 +235,18 @@ private:
         double ph2 = ph - kD; if (ph2 < 0.0) ph2 += 1.0;
         v += capSlope * dt * (polyBlamp (ph, dt) + polyBlamp (ph2, dt));
         return (float) (v - capMean);
+    }
+
+    // The H25R's master: a jump up at phase 0, high, then a short straight fall. The dividers' swing (-1 to 1), zero mean.
+    float h25PulseAt (int fam) const noexcept
+    {
+        constexpr double top = kH25High - 0.5 * kH25Fall, bottom = kH25High + 0.5 * kH25Fall;
+        const double ph = phase[fam], dt = incNow[fam];
+        double v = ph < top ? 1.0 : ph < bottom ? (bottom - ph) / kH25Fall : 0.0;
+        v += 0.5 * polyBlep (ph, dt);
+        const double p1 = ph < top ? ph + 1.0 - top : ph - top, p2 = ph < bottom ? ph + 1.0 - bottom : ph - bottom;
+        v += dt / kH25Fall * (polyBlamp (p2, dt) - polyBlamp (p1, dt));
+        return (float) (2.0 * (v - kH25High));
     }
 
     // Shape of divider stage n (1 = first divider): see the header. Stage 2 lies halfway between
@@ -263,20 +283,23 @@ private:
         return (float) (v - sh.mean);
     }
 
-    // The same for the H25R: a jump down at phase 0, a corner at half the cycle, then an exponential rise.
+    // The same for the H25R: a jump down at phase 0, a corner at half the cycle, an exponential rise and the corner where the gate cuts it.
     float h25ToneAt (int fam, int n) const noexcept
     {
         const double div = (double) (1u << n);
         const double ph = ((double) (counter[fam] & ((1u << n) - 1u)) + phase[fam]) / div;
         const double dt = incNow[fam] / div;
-        const double tau = (n >= (fam == 0 ? 7 : 6) ? kH25LastRiseTau : kH25RiseTau) * sr * dt;   // in parts of the cycle; C has a seventh divider
-        const auto left = [tau] (double t) noexcept { return t > 16.0 * tau ? 0.0 : std::exp (-t / tau); };   // below 1e-7: risen
-        double v = ph < 0.5 ? -1.0 : 1.0 - 2.0 * left (ph - 0.5);
+        const H25Rise& r = h25Rise[n == 1 ? 0 : n >= (fam == 0 ? 7 : 6) ? 2 : 1];   // C has a seventh divider
+        const double tau = kH25RiseTau * sr * dt, end = 0.5 + r.length * tau;        // in parts of the cycle
+        double v = ph < 0.5 ? -1.0 : ph < end ? 2.0 * r.aim * (1.0 - std::exp ((0.5 - ph) / tau)) - 1.0 : 1.0;
         v -= polyBlep (ph, dt);
-        const double pr = ph < 0.5 ? ph + 0.5 : ph - 0.5;
-        v += 2.0 / tau * dt * polyBlamp (pr, dt);
-        return (float) (v + 2.0 * tau * (1.0 - left (0.5)) - dt * dt / (6.0 * tau));   // zero mean; the last term is the PolyBLAMP's own
+        const double p1 = ph < 0.5 ? ph + 0.5 : ph - 0.5, p2 = ph < end ? ph + 1.0 - end : ph - end;
+        v += 2.0 / tau * dt * (r.aim * polyBlamp (p1, dt) - (r.aim - 1.0) * polyBlamp (p2, dt));
+        return (float) (v - 2.0 * tau * ((r.aim - 1.0) * r.length - 1.0) - dt * dt / (6.0 * tau));   // zero mean; the last term is the PolyBLAMP's own
     }
+    struct H25Rise { double aim, length; };   // length: until the gate cuts it, in time constants
+    static H25Rise riseTo (double aim) { return { aim, -std::log (1.0 - 1.0 / aim) }; }
+    static inline const H25Rise h25Rise[3] = { riseTo (kH25Aim1), riseTo (kH25Aim), riseTo (kH25AimLast) };
 
     // cosine cap constants: threshold, 1/(1 - threshold) for a peak of 1, corner slope step, mean
     static inline const double capCos   = std::cos (kPi * kD);

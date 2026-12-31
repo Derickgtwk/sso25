@@ -50,15 +50,23 @@ open with the new one.
 - **A second organ's circuits, the H25R's** (owner, 2026-12-30 and 31): the button beside the plugin's name, or Organ in the right-click menu, sets its tone generator
   (`Settings::generator`) and its keying (`Settings::diodeKeying`, below) together. They are saved apart, by name, in presets
   and projects (`generator`, `keying`), because they were two choices at first and a preset may mix them. From the service manual of the Lowrey H25R Theater Console (Dwg. 4, 5, 6 and the diode charts;
-  Lowrey's key names here): only the dividers' wave, how far the tones reach, the foldback and the flute groups change.
+  Lowrey's key names here): only the generator's waves, how far the tones reach, the foldback and the flute groups change.
   - 73 tones for the manuals, up to C8 (the Lincolnwood's 65 end at E7). The top is deduced from the keys where the drawings go
-    over to the coils. The masters' wave and the flute filters' shape stay the Lincolnwood's.
-  - The dividers' wave is its own (owner, 2026-12-31, by ear): transistor flip-flops (Dwg. 1), simulated in ngspice from the
-    printed values. They fall at once, stay low for exactly half the cycle and rise exponentially with 33 us (19 us in the last
-    divider of a chain, which drives no other), the .0058 coupling capacitor through 2.2K + 700 ohm. The rise takes the same time
-    at any pitch, so the 2nd harmonic goes from -16 dB at C7 to -44 dB at C2, where the Lincolnwood's stays at -18; the 3rd is
-    about -10 dB on both. The masters keep the Lincolnwood's wave because the drawing does not give the transistors' gain nor the
-    coil's tap, and the simulated wave depends on them. No recording of a real H25R was measured.
+    over to the coils. The flute filters' shape stays the Lincolnwood's.
+  - The waves are its own (owner, 2026-12-31): simulated in ngspice from the printed values, Dwg. 1 and 2. What the H25R's sheet
+    leaves out comes from two organs with the same circuit: the 1st divider's trigger capacitor from the Lowrey T2 and the Gibson
+    G101 (it equals the tuning capacitor C1), the oscillator transistor's number, P-8393, from both and the T1. They are read
+    behind the diode gate of a held key (39K, two diodes, 22K): the gate passes the low part of the tone and cuts its top at about
+    7 V, below every collector's swing, so all the tones reach the filters with the same swing.
+    - Dividers: transistor flip-flops. They fall at once, stay low for half the cycle and rise as the .0058 coupling capacitor
+      charges, cut by the gate after 51 us (1st divider), 31 us (the others) or 17 us (the last of a chain, which drives no other).
+      The time is the same at any pitch, so the 2nd harmonic goes from -19 dB at C7 to -52 dB at C2, where the Lincolnwood's stays
+      at -18; the 3rd is about -10 dB on both.
+    - Masters: one-transistor Hartley oscillators and a buffer: a pulse high for 28.5 % of the cycle, with a fall of 3.6 %; 2nd to
+      6th harmonics at -4, -15, -18, -12 and -16 dB. Same swing as the dividers, so about 1 dB less RMS.
+    - Not modelled: as a released key's capacitor empties, the gate cuts lower and the wave gets squarer. The coil's Q and tap and
+      the transistors' gain are assumed; within their usual range they move the masters' duty from 28 to 31 %. No recording of a
+      real H25R was measured.
   - 8' and 4' never fold back; 16' repeats on the lowest octave, as before; 2' goes through the coils from C#5 at its own pitch.
     The coils are 4800 and 6800 Hz here, six keys each.
   - The flute ladder starts at 150 Hz (8' and 16') and changes filter about two keys higher. A tab that names some of the

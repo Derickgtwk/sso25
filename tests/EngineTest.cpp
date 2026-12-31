@@ -155,7 +155,7 @@ int main (int argc, char** argv)
         CHECK (std::fabs (bmean) < 0.002, "C2 divider wave has no DC (mean %.4f)", bmean);
     }
 
-    // ------------------------------------------------ the H25R's dividers (its service manual, Dwg. 1, simulated): the rise takes the same time at any pitch
+    // ------------------------------------------------ the H25R's dividers (its service manual, Dwg. 1 and 2, simulated): the rise takes the same time at any pitch
     {
         auto even = [&] (int model, int tone, double& third, double& mean, double& level)
         {
@@ -174,7 +174,7 @@ int main (int argc, char** argv)
             third = 20.0 * std::log10 (std::abs (h[3]) / std::abs (h[1]));
             return 20.0 * std::log10 (std::abs (h[2]) / std::abs (h[1]));
         };
-        const double simulated[6] = { -48, -38, -31, -26, -19, -14 };   // second harmonic, C2 (6th divider) to C7 (1st)
+        const double simulated[6] = { -53.7, -47.7, -41.6, -35.5, -29.8, -20.1 };   // second harmonic behind the key's gate, C2 (6th divider) to C7 (1st)
         double last = -100.0; bool fits = true, falls = true, odd = true, noDc = true, sameLevel = true;
         for (int c = 0; c < 6; ++c)
         {
@@ -193,6 +193,19 @@ int main (int argc, char** argv)
         CHECK (falls, "H25R dividers: the lower the tone, the weaker its second harmonic");
         CHECK (odd, "H25R dividers: the third harmonic stays about 10 dB down");
         CHECK (noDc && sameLevel, "H25R dividers: no DC, and as loud as the Lincolnwood's");
+
+        // its masters: high for 28.5 % of the cycle, and the same swing as the dividers
+        bool wave = true, level = true;
+        for (int tone : { 61, 72 })   // C#7, C8
+        {
+            double h3, mean, loud;
+            const double h2 = even (GenH25R, tone, h3, mean, loud);
+            std::printf ("info: H25R master %d: h2 %.1f dB, h3 %.1f dB, mean %+.4f, level %.3f\n", tone, h2, h3, mean, loud);
+            if (std::fabs (h2 + 4.2) > 1.0 || std::fabs (h3 + 14.7) > 2.5) wave = false;
+            if (std::fabs (mean) > 0.003 || loud < 0.78 || loud > 0.92) level = false;
+        }
+        CHECK (wave, "H25R masters: second and third harmonics of the simulated oscillator");
+        CHECK (level, "H25R masters: no DC, and the level of a pulse with the dividers' swing");
     }
 
     // ------------------------------------------------ foldback and doubler coils
