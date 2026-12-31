@@ -114,6 +114,7 @@ public:
             octavesBelowMaster[i] = (masterMidi[family[i]] - midi) / 12;
         }
         for (float& t : sq) t = 0.0f;
+        listed[0] = listed[1] = 0; numListed = 0;
         setTuneCents (tune);
     }
     int model() const noexcept { return generator; }
@@ -168,12 +169,18 @@ public:
         for (int fam = 0; fam < 12; ++fam)
             v1z[fam] = pulseAt (fam);
 
-        for (int i = 0; i < numTones; ++i)
+        for (int i = numTones - 12; i < numTones; ++i) sq[i] = v1z[family[i]] * kV1Gain;   // the masters are the top twelve
+
+        // the dividers read this sample: the list is made again only when it changes
+        const uint64_t wanted[2] = { need != nullptr ? need[0] : ~(uint64_t) 0, need != nullptr ? need[1] : ~(uint64_t) 0 };
+        if (wanted[0] != listed[0] || wanted[1] != listed[1])
         {
-            const int n = octavesBelowMaster[i];
-            if (n <= 0) sq[i] = v1z[family[i]] * kV1Gain;
-            else if (need == nullptr || ((need[i >> 6] >> (i & 63)) & 1u) != 0) sq[i] = toneAt (family[i], n);
+            listed[0] = wanted[0]; listed[1] = wanted[1];
+            numListed = 0;
+            for (int i = 0; i < numTones - 12; ++i)
+                if (((wanted[i >> 6] >> (i & 63)) & 1u) != 0) list[numListed++] = i;
         }
+        for (int j = 0; j < numListed; ++j) sq[list[j]] = toneAt (family[list[j]], octavesBelowMaster[list[j]]);
     }
 
     // The same ratio for all twelve.
@@ -265,5 +272,7 @@ private:
     uint32_t counter[12] {};
     int family[kMaxTones] {};
     int octavesBelowMaster[kMaxTones] {};
+    uint64_t listed[2] {};   // the tones in 'list' (tick)
+    int list[kMaxTones] {}, numListed = 0;
 };
 } // namespace lowrey

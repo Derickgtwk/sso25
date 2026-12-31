@@ -52,6 +52,23 @@ struct OnePole
     float a = 1, z = 0;
 };
 
+// sine and cosine together, of an angle of a few turns at most (rad): right to 1e-9, a fraction of the library's cost
+inline void sineCosine (double x, double& sine, double& cosine) noexcept
+{
+    const double quarter = x * 0.63661977236758134308;
+    const int q = (int) (quarter + 1024.5) - 1024;
+    const double r = x - q * 1.57079632679489661923, z = r * r;
+    const double s = r * (1.0 + z * (-1.0 / 6.0 + z * (1.0 / 120.0 + z * (-1.0 / 5040.0 + z * (1.0 / 362880.0 - z / 39916800.0)))));
+    const double c = 1.0 + z * (-0.5 + z * (1.0 / 24.0 + z * (-1.0 / 720.0 + z * (1.0 / 40320.0 + z * (-1.0 / 3628800.0 + z / 479001600.0)))));
+    switch (q & 3)
+    {
+        case 0:  sine = s;  cosine = c;  break;
+        case 1:  sine = c;  cosine = -s; break;
+        case 2:  sine = -s; cosine = -c; break;
+        default: sine = -c; cosine = s;  break;
+    }
+}
+
 // one-pole smoother with time constant tau (seconds)
 inline float tauCoef (double tauSeconds, double sr)
 {

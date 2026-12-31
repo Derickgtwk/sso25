@@ -162,6 +162,7 @@ public:
         cMix   = tauCoef (0.030, sr);
         cDrift = tauCoef (0.15, sr);
         driftEvery = (int) (0.25 * sr);
+        earStep = std::max (1, (int) (sr / 6000.0));
         reset();
     }
 
@@ -173,7 +174,7 @@ public:
         statDelay = statAlignSamples();
         speakers.reset();
         for (auto& d : drums) d.reset();
-        drumNow = drumBefore = drumWanted(); drumMix = 1.0f;
+        drumNow = drumBefore = drumWanted(); drumMix = 1.0f; earCount = -1;
         multi.reset(); multiAtRest = true; multiMix = isMulti ? 1.0f : 0.0f; splitMix = split ? 1.0f : 0.0f;
         stationary.reset();
         for (int c = 0; c < 2; ++c) { std::fill (chorusLine[c].begin(), chorusLine[c].end(), 0.0f); chorus[c].reset(); }
@@ -261,7 +262,7 @@ public:
             else
             {
                 speedHz += (speedTarget - speedHz) * c;
-                angle += 2.0 * kPi * speedHz * (1.0 + kWobble * std::sin (angle) + drift) / sr;
+                angle += 2.0 * kPi * speedHz * (1.0 + kWobble * wobble (angle) + drift) / sr;
             }
             if (angle >= 2.0 * kPi) angle -= 2.0 * kPi;
 
@@ -279,7 +280,7 @@ public:
                 // (the stationary speakers are not played: nothing stale in them later)
                 statLine[(size_t) pos] = chorusLine[0][(size_t) pos] = chorusLine[1][(size_t) pos] = 0.0f;
                 for (auto& d : drums) d.rest();
-                drumNow = drumBefore = drumWanted(); drumMix = 1.0f;
+                drumNow = drumBefore = drumWanted(); drumMix = 1.0f; earCount = -1;
                 stationary.rest(); chorus[0].rest(); chorus[1].rest();
                 if (! multiAtRest) { multi.reset(); multiAtRest = true; }
                 multiMix = isMulti ? 1.0f : 0.0f; splitMix = split ? 1.0f : 0.0f;
@@ -339,9 +340,7 @@ private:
     // one sample of the three built-in units: the rotor and the still speaker beside it
     void builtIn (float* out, double speedHz) noexcept
     {
-        const double toSamples = sr / kSoundSpeed;
-        const double nearest = kMicDist - kRadius;                 // m
-        const double wooferDelay = kBaseDelay * sr + kRadius * toSamples;
+        const double wooferDelay = kBaseDelay * sr + kRadius * sr / kSoundSpeed;
         const float lowOut = read (wooferLine, wooferDelay);
         // the computed drums in place of the rotor drawn by ear; changing from one to another fades, one change at a time
         if (drumMix == 1.0f && drumNow != drumWanted()) { drumBefore = drumNow; drumNow = drumWanted(); drumMix = 0.0f; }
@@ -355,24 +354,18 @@ private:
         const bool byEar = drumNow == kByEar || (drumBefore == kByEar && drumMix < 1.0f);
         drumMix += (1.0f - drumMix) * cMix;
         if (1.0f - drumMix < 1.0e-4f) drumMix = 1.0f;
-        const double cosA = std::cos (angle), sinA = std::sin (angle);
+        if (byEar) turnEar (speedHz); else earCount = -1;
         for (int m = 0; m < 2; ++m)
         {
             float hi = 0.0f;
             if (byEar) for (int k = 0; k < kNumPaths; ++k)
             {
-                const auto& p = kPaths[k];
-                // the cosine of the window's angle to this way out (angle + mic - p.dir), from the one
-                // sine and cosine of the rotor and the way's own, which never change
-                const double cs = cosA * pathCos[m][k] - sinA * pathSin[m][k];
-                const float facing = (float) (0.5 + 0.5 * cs);
-                const double D = kMicDist + p.extra * kSoundSpeed;  // the microphone or its image
-                const double d = std::sqrt (D * D + kRadius * kRadius - 2.0 * D * kRadius * cs);
-                // nearer, louder and brighter while the window faces this way out
-                float s = read (rotorLine, kBaseDelay * sr + (d - nearest) * toSamples);
+                auto& w = ear[m][k];
+                const float x = read (rotorLine, w.delay);
                 float& z = dir[m][k];
-                z = atRest (z + (aFar[k] + (aNear[k] - aFar[k]) * facing) * (s - z));
-                hi += z * p.gain * (float) (D / d) * (kAmFloor + (1.0f - kAmFloor) * facing);
+                z = atRest (z + w.pole * (x - z));
+                hi += z * w.gain;
+                w.delay += w.byDelay; w.pole += w.byPole; w.gain += w.byGain;
             }
             hi *= kMakeup;
             const float is = drumNow == kByEar ? hi : drum[m];
@@ -381,6 +374,39 @@ private:
             out[m] = lowOut + hi;
         }
     }
+    // the rotor drawn by ear, as each microphone hears it by each way out: how late, how bright, how loud. Worked out every
+    // earStep samples (a sixth of a millisecond, under half a degree) for where the window is about to be; they glide in between
+    struct Ear { double delay, byDelay; float pole, byPole, gain, byGain; };
+    void turnEar (double speedHz) noexcept
+    {
+        if (earCount < 0) { aim (angle, 0.0f); earCount = 0; }   // begins to be heard: at once where it is
+        if (earCount == 0) { aim (angle + 2.0 * kPi * speedHz / sr * earStep, 1.0f / (float) earStep); earCount = earStep; }
+        --earCount;
+    }
+    // 'part': how much of the way there each sample goes (0: gets ready to jump there)
+    void aim (double a, float part) noexcept
+    {
+        const double toSamples = sr / kSoundSpeed, nearest = kMicDist - kRadius;   // m
+        double sinA, cosA;
+        sineCosine (a, sinA, cosA);
+        for (int m = 0; m < 2; ++m) for (int k = 0; k < kNumPaths; ++k)
+        {
+            const auto& p = kPaths[k];
+            // the cosine of the window's angle to this way out (angle + mic - p.dir), from the one
+            // sine and cosine of the rotor and the way's own, which never change
+            const double cs = cosA * pathCos[m][k] - sinA * pathSin[m][k];
+            const float facing = (float) (0.5 + 0.5 * cs);
+            const double D = kMicDist + p.extra * kSoundSpeed;  // the microphone or its image
+            const double d = std::sqrt (D * D + kRadius * kRadius - 2.0 * D * kRadius * cs);
+            // nearer, louder and brighter while the window faces this way out
+            const double delay = kBaseDelay * sr + (d - nearest) * toSamples;
+            const float pole = aFar[k] + (aNear[k] - aFar[k]) * facing, gain = p.gain * (float) (D / d) * (kAmFloor + (1.0f - kAmFloor) * facing);
+            auto& w = ear[m][k];
+            if (part == 0.0f) w = { delay, 0.0, pole, 0.0f, gain, 0.0f };
+            else { w.byDelay = (delay - w.delay) * part; w.byPole = (pole - w.pole) * part; w.byGain = (gain - w.gain) * part; }
+        }
+    }
+    static double wobble (double a) noexcept { double s, c; sineCosine (a, s, c); return s; }
     static Rotosonic foam (FoamRotor r) { return Rotosonic (Rotosonic::Drum { r.radius(), r.mouth(), r.wall() }); }
 
     static constexpr double kPi = 3.14159265358979323846;
@@ -397,10 +423,9 @@ private:
     // 4-point Hermite read 'delay' samples behind the sample just written
     float read (const std::vector<float>& buf, double delay) const noexcept
     {
-        const double p = (double) pos - delay;
-        const double fl = std::floor (p);
-        const float t = (float) (p - fl);
-        const int i = (int) fl;
+        const double p = (double) (pos + size) - delay;   // never below nothing: no floor() needed
+        const int i = (int) p;
+        const float t = (float) (p - i);
         const int mask = size - 1;
         const float y0 = buf[(size_t) ((i - 1) & mask)], y1 = buf[(size_t) (i & mask)];
         const float y2 = buf[(size_t) ((i + 1) & mask)], y3 = buf[(size_t) ((i + 2) & mask)];
@@ -423,6 +448,8 @@ private:
     double statDelay = 0.0;
     int size = 1, pos = 0;
     float dir[2][kNumPaths] {};
+    Ear ear[2][kNumPaths] {};
+    int earStep = 8, earCount = -1;   // -1: not heard
     float aNear[kNumPaths] {}, aFar[kNumPaths] {};
     double pathCos[2][kNumPaths] {}, pathSin[2][kNumPaths] {};   // each way out as each microphone hears it
     float cUp = 1.0f, cUp17 = 1.0f, cDown = 1.0f, cMix = 1.0f, cUpHeavy = 1.0f, cDownHeavy = 1.0f;

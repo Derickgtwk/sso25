@@ -47,8 +47,15 @@ public:
         reset();
     }
     void reset() noexcept { a.reset(); b.reset(); }
-    // 'turn': where the capacitor is, as its sine and cosine
-    float process (float x, float sine, float cosine) noexcept { return a.process (x) * cosine - b.process (x) * sine; }
+    // 'turn': where the capacitor is, rad; 'heard': its speakers play
+    float process (float x, double turn, bool heard) noexcept
+    {
+        const float p = a.process (x), q = b.process (x);
+        if (! heard) return 0.0f;
+        double sine, cosine;
+        sineCosine (turn, sine, cosine);
+        return p * (float) cosine - q * (float) sine;
+    }
 
 private:
     // (yp - ys) / (ys + yp + yg), times 3: yp = 1/Rp + s Cp, ys = s Cs / (1 + s Rs Cs), yg = 1/Rg + s Cg
@@ -74,7 +81,9 @@ public:
     // 'like': a drum already made for this sample rate and these ways out, whose tables these share
     void prepare (double sr, const Rotosonic& like, double micDistance, double nearest, const std::vector<Rotosonic::Way>& ways, double still)
     {
-        for (auto& d : drums) { d = like; d.setTwin (false); d.prepare (sr, micDistance, nearest, ways, kMicAngle); }
+        drums[0] = like;
+        drums[0].prepare (sr, micDistance, nearest, ways, kMicAngle);
+        for (int i = 1; i < kNumDrums; ++i) drums[i] = drums[0];
         drums[Lower].setTwin (true);
         for (auto& g : generators) g.prepare (sr);
         for (auto& c : cones)
@@ -119,7 +128,9 @@ public:
 
         const double stepLower = 2.0 * kPi * kFast103 * (1.0 + drift) / rate;
         advance (tibia, 2.0 * kPi * kFast102 * (1.0 - 0.7 * drift) / rate);
-        const double belt = stepLower * (1.0 + kEccentric * std::sin (lower));
+        double wheel, across;
+        sineCosine (lower, wheel, across);
+        const double belt = stepLower * (1.0 + kEccentric * wheel);
         advance (lower, stepLower);
 
         float flutes = x102, rest = x103;
@@ -138,7 +149,7 @@ public:
         {
             advance (turn[g], belt * kRatio[g]);
             // the speakers are back to back: the second one's drum is half a turn on
-            const float moved = generators[g].process (rest, (float) std::sin (turn[g]), (float) std::cos (turn[g]));
+            const float moved = generators[g].process (rest, turn[g], relay[2] != 0.0f);
             play (drums[Upper + g], moved, relay[2] * kUpperGain, angle + g * kPi, perSample, out);
         }
         line[(size_t) pos] = bass * kBassGain + (flutes + rest) * same * kStillGain * relay[3];
