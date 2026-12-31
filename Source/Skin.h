@@ -111,10 +111,8 @@ void drawScrew (yup::Graphics&, yup::Point<float> centre, float radius, float an
 void drawSlot (yup::Graphics&, yup::Rectangle<float>);
 // The beige plastic case around such a screen (outer: the case, screen: the glass in it).
 void drawBeigeBezel (yup::Graphics&, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius);
-// The black lacquered strip between the manuals, on the H25R's wood: the gold name stands on it
-void drawBlackStrip (yup::Graphics&, yup::Rectangle<float>);
-// The maker's name and emblem in gold leaf, printed on the panel between the manuals' rows.
-void drawKeySlip (yup::Graphics&, yup::Rectangle<float>, const yup::String& name);
+// The maker's name and emblem in gold leaf, printed on the panel between the manuals' rows; on the wood, dark on an ivory plate.
+void drawKeySlip (yup::Graphics&, yup::Rectangle<float>, const yup::String& name, bool onWood = false);
 float keySlipWidth (float height, const yup::String& name);   // emblem + name, for a row of that height
 void drawEngraved (yup::Graphics&, const yup::String&, yup::Rectangle<float>, const yup::Font&, yup::Justification, float spacing);
 void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>, yup::Rectangle<float> gapInLine = {}, bool onWood = false);

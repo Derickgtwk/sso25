@@ -837,6 +837,16 @@ void drawSlot (yup::Graphics& g, yup::Rectangle<float> r)
 // 2026-12-17: no rail laid on top), wide-spaced serif capitals, and an emblem of our own (owner, 2026-12-17: the name is derickgtwk,
 // and the emblem is not the organ maker's crest): three organ pipes standing in a ring, with a
 // small diamond above.
+// (On the H25R's wood it is a small ivory plate with dark lettering, as the names of the manuals: owner, 2026-12-31.)
+static void ivoryPlate (yup::Graphics& g, yup::Rectangle<float> plate)
+{
+    yup::Path p;
+    p.addRoundedRectangle (plate, 1.5f);
+    softShadow (g, p, 0.0f, 1.0f, 1.5f, 0.6f);
+    g.setFillColorGradient (vgrad (yup::Color (0xfffbf7ec), plate.getY(), yup::Color (0xffe2d9c4), plate.getBottom()));
+    g.fillPath (p);
+}
+
 float keySlipWidth (float h, const yup::String& name)
 {
     const auto font = serif (h * 0.64f);
@@ -844,10 +854,11 @@ float keySlipWidth (float h, const yup::String& name)
     return h * 0.92f + h * 0.50f + textWidth (name.toUpperCase(), font, spacing) - spacing * font.getHeight();
 }
 
-void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name)
+void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name, bool onWood)
 {
+    if (onWood) ivoryPlate (g, r.enlarged (7.0f, 0.5f));
     // gold leaf: warm, printed flat in one crisp layer (owner: it looked blurrier than the tabs)
-    const auto gold = yup::Color (0xffdcb468), goldLight = yup::Color (0xfff0d48c);
+    const auto gold = onWood ? colours::inkWood : yup::Color (0xffdcb468), goldLight = onWood ? colours::inkWood : yup::Color (0xfff0d48c);
     const float h = r.getHeight();
     const auto font = serif (h * 0.64f);
     const float spacing = 0.30f;
@@ -910,17 +921,6 @@ void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& 
     text (g, word, font, moved (tr, 0.35f, 0.0f), yup::Justification::centerLeft, spacing, 1.0f);
 }
 
-void drawBlackStrip (yup::Graphics& g, yup::Rectangle<float> r)
-{
-    yup::Path p;
-    p.addRoundedRectangle (r, 1.5f);
-    softShadow (g, p, 0.0f, 1.2f, 2.0f, 0.7f);
-    g.setFillColorGradient (vgrad (yup::Color (0xff2a2826), r.getY(), yup::Color (0xff0a0909), r.getBottom()));
-    g.fillPath (p);
-    g.setFillColor (yup::Colors::white.withAlpha (0.25f));
-    g.fillRect (edges (r.getX() + 1.5f, r.getY(), r.getRight() - 1.5f, r.getY() + 0.7f));
-}
-
 void drawBeigeBezel (yup::Graphics& g, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius)
 {
     // moulded beige plastic, lit from above, with the screen sunk in it
@@ -981,11 +981,7 @@ void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, 
     {
         // the H25R's names stand on small ivory plates fixed to the wood (owner's photo, 2026-12-31)
         const yup::Rectangle<float> plate (cx - tw * 0.5f - 7.0f, r.getCenterY() - 6.0f, tw + 14.0f, 12.0f);
-        yup::Path p;
-        p.addRoundedRectangle (plate, 1.5f);
-        softShadow (g, p, 0.0f, 1.0f, 1.5f, 0.6f);
-        g.setFillColorGradient (vgrad (yup::Color (0xfffbf7ec), plate.getY(), yup::Color (0xffe2d9c4), plate.getBottom()));
-        g.fillPath (p);
+        ivoryPlate (g, plate);
     }
     g.setFillColor (onWood ? colours::inkWood : colours::silk);
     text (g, s, f, r, yup::Justification::center, 0.45f, 1.0f);
