@@ -180,6 +180,16 @@ open with the new one.
   same routing as String 8' (8' and 4' collectors into the string amp); what changes is that keying.
 - **Pedal**: 25 pedals, monophonic with lowest-note priority, its own dividers (V81..V83) from the
   generator, 150 Hz filter, Bourdon 16' and String Bass 8'.
+- **Strings and reeds with the Organ on H25R** (`kH25RComps` in `Source/dsp/Voicing.h`), from the R-1's Dwg. 4, 6 and 8: Trombone 16',
+  Cello 16', String 8' (its Salicional), Clarinet 8', Trumpet 8', Oboe 8' and String 4' (Violina) of the Swell; Diapason 8', Viola 8'
+  (Dulciana), Cornet 8', French Horn 8', Vox Humana 8' and String 4' of the Great. The Lincolnwood's wiring does not change.
+  - The preamps chain the collectors, so an 8' tab has the 4', the 2' and, on the Swell, a little 1' in it. The Clarinet has 8' alone.
+  - Cello, Clarinet, Oboe and Vox Humana each have a small network before their filter (`h25rNet`).
+  - The ratios within a tab are the drawings'; its level as a whole is the one its Lincolnwood wiring has on average. The filters keep
+    the shape they have for the Lincolnwood (two poles, no resonance).
+  - Doubtful in the drawings: the Great Diapason's third group is on 1700 between 425 and 600, here the groups go up in order, as on
+    the Swell's Diapason; the Trumpet's resistor to 1200 has no value, 680K assumed.
+  - As on the Lincolnwood, for want of a stop or of values: Saxophone, Kinura, the Great's Clarinet, Trombone and English Horn, the effect voices.
 - **Pedal Trombone 16' and Bass Guitar 8'** (`ped_trombone16`, `ped_bassguitar8`, `Source/dsp/PedalH25R.h`), from the H25R
   (service manual Dwg. 7, the R-2's sheet). They work with either Organ, off the plugin's pedal dividers and keying.
   - Trombone: 16', 8' and 4' at 1 : .53 : .30, a 1.4 kHz low-pass, then the 150 and 850 filters. Its level is set by the network's,

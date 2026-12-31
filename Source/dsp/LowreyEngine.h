@@ -1323,6 +1323,7 @@ private:
             // Vox Humana coupling relative to the English Horn's (see kVox* below): 0.5 (s + w0) / (s + wm)
             const double w0 = 6.283185307179586 * kVoxZeroHz, wm = 6.283185307179586 * kVoxFloorHz;
             voxNet.setAnalog (0.0, kVoxHfRatio, kVoxHfRatio * w0, 0.0, 1.0, wm, sr);
+            for (int i = 0; i < 4; ++i) h25rNet[i].setLP (kH25RNetHz[i], sr);
         }
         void reset()
         {
@@ -1330,6 +1331,7 @@ private:
             strHP.reset(); strLP.reset();
             kinHP.reset(); kinBP.reset();
             voxNet.z1 = voxNet.z2 = 0.0;
+            for (auto& n : h25rNet) n.reset();
             clearInputs();
         }
         void clearInputs() { for (auto& x : in) x = 0.0f; }
@@ -1341,6 +1343,13 @@ private:
             if (std::fabs (vox) >= kSilent || std::fabs (voxNet.z1) + std::fabs (voxNet.z2) >= 1.0e-9)
                 in[ReedIn + Form1700 - Form212] += (float) voxNet.process ((double) vox);
             else voxNet.z1 = voxNet.z2 = 0.0;
+            // the H25R's networks: Cello and Clarinet lose treble in theirs, Oboe and Vox Humana bass
+            for (int i = 0; i < 4; ++i)
+            {
+                const float x = in[H25RNetIn + i];
+                if (std::fabs (x) < kSilent && std::fabs (h25rNet[i].z) < 1.0e-9f) { h25rNet[i].reset(); continue; }
+                in[kH25RNetTo[i]] += i < 2 ? h25rNet[i].lp (x) : h25rNet[i].hp (x);
+            }
             float y = fluteSum + reeds.process (in + ReedIn);
             // Kinura 8' (GAK25H Dwg. 2): its coil network feeds the string preamp, like Cello and Violin
             float s = in[StringIn];
@@ -1371,6 +1380,14 @@ private:
         static constexpr double kVoxZeroHz  = 677.0;
         static constexpr double kVoxFloorHz = 150.0;
 
+        // The H25R's networks (Dwg. 6, 4 and 8), in the order CelloNet .. VoxNetH25R:
+        //  - Cello: Q41's 27K || 120K with .0033 MFD to ground.
+        //  - Clarinet: 27K || 470K + 68K against the filter's 150K, with .0033 MFD to ground.
+        //  - Oboe: 800 MMF into the 1200 filter's 47K || 180K with .0015 MFD: a cut below 1870 Hz.
+        //  - Vox Humana: 300 MMF into 1M || 1M.
+        static constexpr double kH25RNetHz[4] = { 2190.0, 837.0, 1870.0, 1061.0 };
+        static constexpr int kH25RNetTo[4] = { StringIn, ReedIn + Form1700 - Form212, ReedIn + Form1200 - Form212, ReedIn + Form1700 - Form212 };
+
         static constexpr float kSilent = ToneFilters::kSilent;
         ToneFilters flutes, reeds;
         float in[kNumChassisInputs] {};   // what the tabs' paths feed (ChassisInput)
@@ -1378,6 +1395,7 @@ private:
         SVF kinBP;
         OnePole strHP, strLP, kinHP;
         Biquad voxNet;
+        OnePole h25rNet[4];
     };
 
     // One sample of the tabs' levels (4 ms glides, no click), and the gain of every path. Once no level moves any
@@ -1619,6 +1637,12 @@ private:
         {
             if (settings.voice[v] <= 0.0f && voiceLevel[v] < 1.0e-5f) continue;
             const VoiceDef& vd = kVoices[v];
+            if (rewiredOn (gen.model(), v))
+            {
+                for (const auto& c : kH25RComps)
+                    if (c.voice == v) mask[vd.manual == Lower ? 2 : (isDirectFootage (c.foot) ? 0 : 1)] |= 1u << c.foot;
+                continue;
+            }
             for (int c = 0; c < vd.numComps; ++c)
             {
                 const Footage f = vd.comps[c].foot;

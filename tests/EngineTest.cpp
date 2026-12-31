@@ -3159,6 +3159,38 @@ int main (int argc, char** argv)
         }
     }
 
+    // ---- the H25R's own strings, reeds and diapason (kH25RComps; 2026-12-31)
+    {
+        std::printf ("\nStrings and reeds with the Organ on H25R\n");
+        const int G = kVoiceGreatBase;
+        const struct { int voice; const char* name; } tabs[] = { { 2, "Trombone 16'" }, { 3, "Cello 16'" }, { 6, "String 8'" }, { 7, "Clarinet 8'" }, { 8, "Trumpet 8'" },
+            { 10, "Oboe 8'" }, { 13, "String 4'" }, { G + 2, "Great Diapason 8'" }, { G + 3, "Viola 8'" }, { G + 5, "Cornet 8'" }, { G + 7, "French Horn 8'" }, { G + 9, "Vox Humana 8'" }, { G + 12, "Great String 4'" } };
+        auto play = [] (int voice, int organ, int key)
+        {
+            Engine e; Settings s; s.voice[voice] = 1.0f; s.generator = organ; s.diodeKeying = organ == GenH25R; s.swellVolFull = s.greatVolFull = s.brillianceFull = true;
+            e.setSettings (s); e.prepare (48000.0); e.noteOn (kVoices[voice].manual == Lower ? Engine::kLower : Engine::kUpper, key);
+            std::vector<float> x (14400); e.render (x.data(), (int) x.size()); x.erase (x.begin(), x.begin() + 4800);
+            return x;
+        };
+        auto rms = [] (const std::vector<float>& x) { double e = 0.0; for (float v : x) e += (double) v * v; return 10.0 * std::log10 (e / (double) x.size() + 1.0e-20); };
+        auto part = [] (const std::vector<float>& x, double hz)   // one partial, in dB
+        {
+            double a = 0.0, b = 0.0; const double w = 2.0 * 3.14159265358979 * hz / 48000.0;
+            for (size_t i = 0; i < x.size(); ++i) { const double h = 0.5 - 0.5 * std::cos (2.0 * 3.14159265358979 * (double) i / (double) x.size()); a += h * x[i] * std::cos (w * (double) i); b += h * x[i] * std::sin (w * (double) i); }
+            return 10.0 * std::log10 (a * a + b * b + 1.0e-20);
+        };
+        for (const auto& t : tabs)
+        {
+            double sum = 0.0; int n = 0;
+            for (int k = 0; k < kNumKeys; k += 10, ++n) sum += rms (play (t.voice, GenH25R, k)) - rms (play (t.voice, GenLincolnwood, k));
+            CHECK (rewiredOn (GenH25R, t.voice) && ! rewiredOn (GenLincolnwood, t.voice) && std::fabs (sum / n) < 3.0, "%s: wired as on the H25R, as loud as before on average (%+.1f dB)", t.name, sum / n);
+        }
+        // key C3 (Lowrey's), 8' at 261.6 Hz: the 4' and 2' collectors bring the even partials, which the dividers' waves hardly have
+        const auto str = play (6, GenH25R, 24), cla = play (7, GenH25R, 24);
+        CHECK (part (str, 1046.5) - part (str, 261.6) > part (cla, 1046.5) - part (cla, 261.6) + 6.0, "String 8' has the 2' in it (4th partial %.1f dB), the Clarinet has not (%.1f dB)",
+               part (str, 1046.5) - part (str, 261.6), part (cla, 1046.5) - part (cla, 261.6));
+    }
+
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;
 }
