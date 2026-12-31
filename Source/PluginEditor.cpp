@@ -994,7 +994,7 @@ void Piston::paintChoice (yup::Graphics& g)
     lastChoice = choice();
     auto b = getLocalBounds();
     const float ts = dims::kSynthText;
-    g.setFillColor (sc::silk);
+    g.setFillColor (ink());
     skin::text (g, text, skin::sans (6.8f * ts), R (b.getX(), b.getBottom() - 11.0f * ts, b.getWidth(), 10.0f * ts), yup::Justification::center, 0.03f, 1.0f);
     b.removeFromBottom (11.0f * ts);
     const auto field = b.reduced (2.0f, 0.0f).withTrimmedTop (b.getHeight() * 0.20f).withTrimmedBottom (b.getHeight() * 0.20f);
@@ -1309,7 +1309,7 @@ void DrawbarControl::paint (yup::Graphics& g)
 }
 
 // A name that is a switch: a small lamp before it (the Wow Wow pedal's)
-static void paintLampName (yup::Graphics& g, const char* name, R area, bool lit)
+static void paintLampName (yup::Graphics& g, const char* name, R area, bool lit, bool onWood)
 {
     const R lamp (area.getCenterX() - 19.0f, area.getCenterY() - 2.5f, 5.0f, 5.0f);
     g.setFillColor (lit ? sc::lcd : yup::Color (0xff16240f));
@@ -1317,14 +1317,14 @@ static void paintLampName (yup::Graphics& g, const char* name, R area, bool lit)
     g.setStrokeColor (lit ? yup::Colors::black.withAlpha (0.7f) : yup::Colors::white.withAlpha (0.35f));
     g.setStrokeWidth (0.6f);
     g.strokeEllipse (lamp);
-    g.setFillColor (lit ? sc::lcd : sc::inkLight);
+    g.setFillColor (onWood ? sc::inkWood : lit ? sc::lcd : sc::inkLight);
     skin::text (g, name, skin::sans (10.0f), area.translated (4.0f, 0.0f), yup::Justification::center, 0.06f);
 }
 
 void Piston::paintHeel (yup::Graphics& g)
 {
     lastLatched = isLatched && isLatched();
-    paintLampName (g, "WOW", getLocalBounds(), lastLatched);
+    paintLampName (g, "WOW", getLocalBounds(), lastLatched, onWood);
 }
 
 // The Lowrey's expression pedal (owner's photos, 2026-12-26): a long black shoe, its rubber ribbed lengthwise in a raised
@@ -1476,7 +1476,7 @@ void Piston::paintPaddle (yup::Graphics& g)
     g.setStrokeColor (yup::Colors::white.withAlpha (0.40f));
     g.strokeLine (a.getX(), a.getY(), c.getX(), c.getY());
     g.strokeLine (c.getX(), c.getY(), d.getX(), d.getY());
-    g.setFillColor (lastLatched ? sc::lcd : sc::inkLight);
+    g.setFillColor (onWood ? sc::inkWood : lastLatched ? sc::lcd : sc::inkLight);
     skin::text (g, text, skin::sans (11.0f), b.withHeight (dims::kPaddleNameH - 3.0f), dir < 0.0f ? yup::Justification::centerLeft : yup::Justification::centerRight, 0.04f);
 }
 
@@ -1572,7 +1572,7 @@ void Fader::paintMini (yup::Graphics& g)
     if (lastDisabled) g.setOpacity (0.3f);
     const float cx = std::floor (b.getCenterX()) + 0.5f;
     const float k = capScale, y0 = miniTop (k), y1 = b.getHeight() - miniFoot (k, textScale);
-    const yup::Color ink = sc::silk;   // printed on the organ's dark panel metal (owner, 2026-12-22)
+    const yup::Color ink = this->ink();   // printed on the organ's dark panel metal (owner, 2026-12-22), or on the H25R's wood
     // the scale: eleven marks at each side of the slot, the ends and the middle longer
     const float reach = b.getWidth() * 0.5f - 1.5f;
     for (int i = 0; i <= 10; ++i)
@@ -2023,6 +2023,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         proc.setOrgan (proc.getOrgan() == 0 ? 1 : 0);   // a preset that mixes them goes to the Lincolnwood
         proc.changedByHand();
         organButton.setText (organName());
+        dressPanel();
     };
     wire (organButton, "ui_organ");
     layoutButton.onPress = [this] { showLayoutMenu(); };
@@ -2499,6 +2500,19 @@ void LowreyAudioProcessorEditor::chooseStrings (int model, int set)
     if (set >= 0) proc.setPlain (kParamStringsSet, (float) set);
     proc.setPlain (kParamStringsModel, (float) model);
     timerCallback();
+}
+
+// The panel is the chosen organ's: black metal for the Lincolnwood, wood for the H25R. The plate below keeps its own look.
+void LowreyAudioProcessorEditor::dressPanel()
+{
+    const bool wood = proc.getOrgan() == 1;
+    if (wood == woodPanel) return;
+    woodPanel = wood;
+    for (auto* c : panelControls) c->onWood = wood;
+    for (auto* p : plateControls())
+        if (auto* c = dynamic_cast<Control*> (p)) c->onWood = false;
+    background.repaint();
+    for (auto* c : panelControls) c->repaint();
 }
 
 yup::String LowreyAudioProcessorEditor::organName() const
@@ -3891,6 +3905,7 @@ void LowreyAudioProcessorEditor::timerCallback()
     }
 
     // MIDI learn feedback on the display
+    dressPanel();
     organButton.setText (organName());   // the menu, a preset or a project may have changed it
     const int learned = proc.takeLearnedKey();
     const int learning = proc.getMidiLearnParam();
@@ -4036,10 +4051,22 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     skin::drawEngraved (g, yup::String ("version ") + YupPlugin_Version, maker.translated (0.0f, 6.5f), skin::sans (10.0f), yup::Justification::centerLeft, 0.12f);
 
     const auto* metal = haveTextures ? &metalImage : nullptr;
-    skin::drawPanel (g, panelUpper, metal, tex);
+    // the H25R's panel is of the cabinet's wood; another part of the plank, so its grain does not run on from the frame's
+    if (woodPanel) skin::drawPanel (g, panelUpper, haveTextures ? &woodImage : nullptr, { -0.22f * tex.getWidth(), -0.30f * tex.getHeight(), 1.4f * tex.getWidth(), 1.4f * tex.getHeight() }, true);
+    else skin::drawPanel (g, panelUpper, metal, tex);
 
     if (shownPlate == 1) paintBrassPlate (g);
-    skin::drawKeySlip (g, keySlipArea, "derickgtwk");
+    if (woodPanel)
+    {
+        // across the panel where nothing else is printed on that line, else only behind the name
+        const float mid = keySlipArea.getCenterY();
+        auto strip = skin::edges (keySlipArea.getX() - 12.0f, mid - 9.8f, keySlipArea.getRight() + 12.0f, mid + 7.0f);   // clear of the names under it
+        for (auto& s : sections)
+            if (s.silk.isEmpty() && std::abs (s.area.getY() + dims::silkH * 0.5f - keySlipArea.getCenterY()) < 1.0f)
+                strip = R (s.area.getX(), strip.getY(), s.area.getWidth(), strip.getHeight());
+        skin::drawBlackStrip (g, strip);
+    }
+    skin::drawKeySlip (g, keySlipArea.translated (0.0f, woodPanel ? -1.4f : 0.0f), "derickgtwk");
     // the expression pedal's rail: an aluminium frame round the dark well in which the shoe rocks and the levers stand
     {
         const auto well = pedalRail.reduced (3.0f);
@@ -4076,11 +4103,11 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
         const auto line = s->area.withHeight (dims::silkH);
         const bool named = keySlipArea.getCenterY() > line.getY() && keySlipArea.getCenterY() < line.getBottom()
                         && keySlipArea.getX() >= line.getX() && keySlipArea.getRight() <= line.getRight();
-        skin::drawSilk (g, s->silk, line, named ? keySlipArea : R());
+        if (! woodPanel || s->silk.isNotEmpty()) skin::drawSilk (g, s->silk, line, named ? keySlipArea : R(), woodPanel);
         for (auto& grp : s->groups)
         {
-            g.setFillColor (sc::silk.withAlpha (0.9f));
-            skin::text (g, grp.label, skin::sans (9.2f, false), { grp.rail.getX() + 3.0f, grp.rail.getY() - dims::footH - 3.0f, grp.rail.getWidth() + 200.0f, dims::footH },
+            g.setFillColor (woodPanel ? sc::inkWood : sc::silk.withAlpha (0.9f));
+            skin::text (g, grp.label, skin::sans (9.2f, woodPanel), { grp.rail.getX() + 3.0f, grp.rail.getY() - dims::footH - 3.0f, grp.rail.getWidth() + 200.0f, dims::footH },
                         yup::Justification::bottomLeft, 0.14f, 1.0f);
             // The dark slot round the tabs (owner, 2026-12-21): none round the stop tabs, which
             // stand straight on the metal and cast their own shadow on it; round the rockers it

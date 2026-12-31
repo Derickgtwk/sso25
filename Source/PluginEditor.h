@@ -112,6 +112,8 @@ public:
     std::function<void()> onMenu;
     std::function<void (bool)> onHover;
     std::function<void()> onStale;          // what else is drawn from it (the light round a lit button)
+    bool onWood = false;                    // it stands on the H25R's wood: its lettering is dark
+    yup::Color ink() const { return onWood ? skin::colours::inkWood : skin::colours::silk; }
     virtual bool isStale() const = 0;       // moved since it was painted: automation, MIDI, a preset
     virtual void letGo() {}                 // the mouse's release will not come: what it holds ends here
 
@@ -548,6 +550,8 @@ private:
     bool symphShown() const;
     void hidePlate();
     bool shownWow = false;                    // the pedal plays the wah (while WOW is on)
+    bool woodPanel = false;                   // the H25R plays: its panel is of wood (owner, 2026-12-31)
+    void dressPanel();
     int shownPlate = -1;                      // the Symphonizer model parameter
     void applyPlateFace();
     static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's
