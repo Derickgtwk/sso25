@@ -63,6 +63,9 @@ open with the new one.
     through the coils from C#4 and an octave down from C#5.
   - On the Lincolnwood's they fold back as its tones allow: 1 3/5' through the coils from C#4, an octave down from C#5; 1' through the
     coils from F3, an octave down from F4 and two from F5. Every repetition takes the 3400 and the 4800 coil by turns.
+  - Their filter groups on the Lincolnwood's generator follow its own logic, not the H25R's drawing: the 1' has the 2's key ranges
+    one octave of the ladder up (1700, 2400, then the coils), the 1 3/5' the figure the 2' has for the same sounding pitch (850,
+    1200, 1700, 2400, then the coils).
   - Levels from the feed resistors: 82K for the 1 3/5' (as for the 2 2/3'), 120K for the 1'. Not printed: the coils' Q
     and exact tuning, which are the ones used for the others.
 - **Two keying systems**, as in the organ:

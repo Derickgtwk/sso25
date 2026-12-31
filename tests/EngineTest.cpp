@@ -268,6 +268,14 @@ int main (int argc, char** argv)
         CHECK (folds, "H25R: 2' through the coils from C#5; 1' from C#4, an octave down from C#5 (Lowrey's key names)");
         CHECK (silent, "H25R: Tibia 1 3/5' has no contact on the top four keys");
         CHECK (coils, "Tibia 1' and 1 3/5': the keys the coils play sit in the groups of their coil, on both generators");
+        bool logic = true;
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            auto rung = [] (Footage f, int key) { return kFluteGroups[GenLincolnwood][f].g[fluteGroupOfKey (f, key)].filter; };
+            if (mapFootage (k, F1).coil == NoCoil && rung (F1, k) != rung (F2, k) + 2) logic = false;
+            if (mapFootage (k, F135).coil == NoCoil && rung (F135, k) != rung (F2, k + 4)) logic = false;
+        }
+        CHECK (logic, "Lincolnwood: 1' in the 2's groups a step-pair up, 1 3/5' on the 2's figure for the same pitch");
         CHECK (linc, "Lincolnwood: 1' folds back at F4 and F5, 1 3/5' at C#5, as far as its tones and coils go");
         CHECK (fluteGroupOfKey (F16, 11, GenH25R) == 0 && mapFootage (11, F16, GenH25R).octShift == 1 && mapFootage (12, F16, GenH25R).octShift == 0, "H25R: 16' repeats on the lowest octave only");
 
