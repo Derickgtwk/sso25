@@ -1,4 +1,5 @@
 #pragma once
+#include <chrono>
 #include <yup_gui/yup_gui.h>
 #include <yup_gui_dialogs/yup_gui_dialogs.h>
 #include <yup_audio_processors/yup_audio_processors.h>
@@ -237,6 +238,7 @@ private:
     int lastPlace = -1;                     // as painted last
     bool dragging = false, hover = false;
     float dragY = 0.0f; int dragPlace = 0;
+    std::chrono::steady_clock::time_point lastWheel {};
 };
 
 class LowreyAudioProcessorEditor : public yup::AudioProcessorEditor, private yup::Timer

@@ -234,7 +234,8 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **The expression pedal** works as on the organ: drag the shoe up or down for the volume, and on to one side to push
   a lever, **GLIDE** on the left or **HARP** on the right. You can also click the levers.
 - **The black faders** are the organ's: under SPEED the CHORUS, the HARP and the REPEAT, under OUTPUT the DRIVE and the
-  MASTER. Every fader moves with a drag or the mouse wheel.
+  MASTER. Every fader moves with a drag or the mouse wheel;
+  on a drawbar the wheel only changes the level of a flute that is on, one step at a time.
 - **REPEAT** speed with **SYNC** on picks a note value (1/4 to 1/32) and follows the DAW's tempo.
   SYNC also puts the synthesizer's REPEAT and tremolo SPEED in time: their faders then pick note values, shown under them.
 

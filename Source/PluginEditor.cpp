@@ -1207,11 +1207,17 @@ void DrawbarControl::mouseDrag (const yup::MouseEvent& e)
     if (isStale()) repaint();
 }
 
+// The wheel only turns a sounding flute up and down (owner, 2026-12-31): it never puts one on or off, and goes one place at a
+// time, however many steps a touchpad sends in one stroke. So brushing against it does little.
 bool DrawbarControl::mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel)
 {
     const float d = wheel.getDeltaY() != 0.0f ? wheel.getDeltaY() : wheel.getDeltaX();
     if (! getPlace || ! setPlace) return false;
-    if (d != 0.0f) setPlace (yup::jlimit (0, kDrawbarSteps, getPlace() + (d > 0.0f ? 1 : -1)));
+    const auto now = std::chrono::steady_clock::now();
+    const int place = getPlace();
+    if (d == 0.0f || dragging || place == 0 || now - lastWheel < std::chrono::milliseconds (120)) return true;
+    lastWheel = now;
+    setPlace (yup::jlimit (1, kDrawbarSteps, place + (d > 0.0f ? 1 : -1)));
     repaint();
     return true;
 }
