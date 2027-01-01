@@ -1235,9 +1235,12 @@ void Fader::pushSide (int to)
 }
 
 // ---------------------------------------------------------------- drawbars
-static constexpr float kBarLip = 16.0f, kBarGrip = 21.0f, kBarFoot = 3.5f;   // the strip with the pitches at the top, the finger lip, the room under it drawn out
+// In the proportions of the owner's photo (2027-01-01), measured there: the bar 0.83 of the distance from one to the next, its lip about as high as it
+// is wide, and the whole bar drawn out about 2.8 times as long as it is wide.
+static constexpr float kBarLip = 16.0f, kBarGrip = 27.0f, kBarFoot = 3.5f;   // the strip with the pitches at the top, the finger lip, the room under it drawn out
+static constexpr float kBarIn = 4.0f, kBarWidth = 0.83f;                     // the slide still seen when it is pushed in, and its width in its place
 
-float DrawbarControl::travel() const { return (getHeight() - kBarLip - kBarGrip - kBarFoot) / (float) kDrawbarSteps; }
+float DrawbarControl::travel() const { return (getHeight() - kBarLip - kBarIn - kBarGrip - kBarFoot) / (float) kDrawbarSteps; }
 
 void DrawbarControl::mouseDown (const yup::MouseEvent& e)
 {
@@ -1248,10 +1251,10 @@ void DrawbarControl::mouseDown (const yup::MouseEvent& e)
     dragY = e.getPosition().getY();
     dragPlace = getPlace();
     // on the grip it is taken where it stands; beside it the bar comes to the mouse
-    const float top = kBarLip + travel() * (float) dragPlace;
+    const float top = kBarLip + kBarIn + travel() * (float) dragPlace;
     if (dragY < top || dragY > top + kBarGrip)
     {
-        dragPlace = yup::jlimit (0, kDrawbarSteps, (int) std::lround ((dragY - kBarLip - 0.5f * kBarGrip) / travel()));
+        dragPlace = yup::jlimit (0, kDrawbarSteps, (int) std::lround ((dragY - kBarLip - kBarIn - 0.5f * kBarGrip) / travel()));
         setPlace (dragPlace);
     }
     repaint();
@@ -1287,15 +1290,14 @@ void DrawbarControl::paint (yup::Graphics& g)
     using Stop = yup::ColorGradient::ColorStop;
     const auto b = getLocalBounds();
     lastPlace = getPlace ? getPlace() : 0;
-    const float step = travel(), cx = b.getCenterX(), top = kBarLip + step * (float) lastPlace, low = top + kBarGrip;
-    const float half = 0.5f * b.getWidth() - 2.2f, flat = half - 1.2f;
+    const float step = travel(), cx = b.getCenterX(), top = kBarLip + kBarIn + step * (float) lastPlace, low = top + kBarGrip;
+    const float half = 0.5f * kBarWidth * b.getWidth(), flat = half - 0.9f;
     const bool ivory = colour == lowrey::TabColour::Ivory;
     const auto look = lookFor ({ "", "", "", "", "", colour, "" }, false, true, false, 0.0f);
     const auto plastic = colour == lowrey::TabColour::Black ? skin::brighter (look.base, 0.07f) : look.base;   // black still has to show its shape on the black tray
     const bool lit = hover || dragging;
 
     // the slide
-    if (lastPlace > 0)
     {
         const R slide = skin::edges (cx - flat, kBarLip, cx + flat, top + 5.0f);
         yup::Path outline;
@@ -1314,7 +1316,7 @@ void DrawbarControl::paint (yup::Graphics& g)
         {
             const float y = top - step * ((float) n - 0.5f);
             g.setFillColor (ink.withAlpha (ivory ? 0.55f : 0.6f));
-            g.fillRect (R (cx - flat + 5.0f, y + 0.5f * step - 0.3f, 2.0f * flat - 11.0f, 0.6f));
+            g.fillRect (R (cx - flat + 3.5f, y + 0.5f * step - 0.3f, 2.0f * flat - 8.0f, 0.6f));
             g.setFillColor (ink);
             skin::text (g, yup::String (n), skin::sans (std::min (8.8f, step * 1.02f)), R (cx - flat, y - 0.5f * step, 2.0f * flat, step), yup::Justification::center, 0.0f, 1.0f);
         }
@@ -1337,7 +1339,6 @@ void DrawbarControl::paint (yup::Graphics& g)
     lip.cubicTo (l + 1.4f, top + h * 0.6f, l + 1.4f, top + h * 0.35f, l, top + 1.5f);
     lip.close();
     // the crease where the slide turns up
-    if (lastPlace > 0)
     {
         g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.0f), top - 4.5f, yup::Colors::black.withAlpha (ivory ? 0.32f : 0.55f), top));
         g.fillRect (R (cx - flat, top - 4.5f, 2.0f * flat, 4.5f));
@@ -3632,13 +3633,19 @@ void LowreyAudioProcessorEditor::layout()
             for (size_t n = 0; n < g.tabs.size(); ++n, x += pitch) grX.push_back (x);
             x += between;
         }
-        // one tab less than the Great has: the drawbars reach over its first
-        drawbarWell = { left + 2.0f, rowY + railTop - 1.0f, grX[0] + pitch - railGap - 10.0f - left, railPadTop + stopH };
+        // one tab less than the Great has: what stands over the effects reaches over its first. The Percussion and Repeat, which play on the Swell, beside
+        // the drawbars, as on the portable of the photo: so the bars keep that one's proportions
+        Group perc = stock[gRepeat];
+        const float percW = groupWidth (perc), percX = grX[0] + pitch - railGap - 8.0f - percW;
+        drawbarWell = { left + 2.0f, rowY + railTop - 1.0f, percX - 12.0f - left - 2.0f, railPadTop + stopH };
         const float w = (drawbarWell.getWidth() - 10.0f) / (float) kNumDrawbars;
         for (int i = 0; i < kNumDrawbars; ++i) drawbars[i].setBounds ({ drawbarWell.getX() + 5.0f + w * (float) i, drawbarWell.getY() + 1.0f, w, drawbarWell.getHeight() - 2.0f });
         auto upper = columns (swell, { grX.begin() + 1, grX.end() }, rowY);
         Group name; name.label = "DRAWBARS"; name.rail = drawbarWell.withX (left).withY (rowY + railTop);
         upper.push_back (name);
+        std::vector<float> percAt;
+        for (size_t n = 0; n < perc.tabs.size(); ++n) percAt.push_back (percX + railPadX + (rockW + railGap) * (float) n);
+        upper.push_back (columns ({ perc }, percAt, rowY).front());
         sections.push_back ({ "SWELL", std::move (upper), { left, rowY, inner, stopRow } });
         const float fxEnd = fxX.back() + pitch - railGap + railPadX, grStart = grX[0] - railPadX;
         sections.push_back ({ "SPECIAL EFFECTS", columns ({ fx }, fxX, lowerY), { left, lowerY, fxEnd - left, stopRow } });
@@ -3675,7 +3682,9 @@ void LowreyAudioProcessorEditor::layout()
         y += stopRow + stopGap;
         place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gSpeed], stock[gLevel], stock[gTone] }, { left, y, inner, rockRow }, true);
         y += rockRow + rockGap;
-        place ("", { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gWow] },
+        std::vector<Group> low { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gWow] };
+        if (bars) low.erase (low.begin() + 2);   // beside the drawbars
+        place ("", low,
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
         sections.back().area = { left, y, inner, stopRow };
         playButtons (left + inner - pedalsW, y + railTop, pedalsW, 96.0f);
