@@ -3555,15 +3555,15 @@ void LowreyAudioProcessorEditor::layout()
         // The Lincolnwood (its photos): the stop tabs in one line above the keys, Swell, Special Effects, Great, here
         // in two rows. At the left of the upper manual the pedal and the stereo; beside the lower one Glide, Repeat,
         // Auto Orch. and the volumes. The Leslie takes the corner, where it is found without looking (owner, 2026-12-26); the maker's name between the two manuals, in the
-        // middle. Its expression pedal stands in the corner, as under its keys, and over it rockers used while playing: the place
-        // is found without looking, too good for the Wow Wow, seldom used (owner, 2027-01-01).
+        // middle. Its expression pedal stands in the corner, as under its keys, which makes two places found without
+        // looking: over it the rockers used while playing, beside it the Wow Wow (owner, 2027-01-01).
         swellRow (y);
         y += stopRow + stopGap;
         effectsAndGreat (y, true);
         y += stopRow + stopGap;
-        place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gWow], stock[gLevel], stock[gSpeed], stock[gChorus] }, { left, y, inner, rockRow }, true);
+        place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gSpeed], stock[gLevel], stock[gTone] }, { left, y, inner, rockRow }, true);
         y += rockRow + rockGap;
-        place ("", { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gTone] },
+        place ("", { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gWow] },
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
         sections.back().area = { left, y, inner, stopRow };
         playButtons (left + inner - pedalsW, y + railTop, pedalsW, 106.0f);
