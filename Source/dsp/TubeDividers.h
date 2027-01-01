@@ -15,7 +15,7 @@
 //
 // Tubes (SSO/25 Dwg. 2A to 2C): 6FH8 in the 1st and 2nd dividers, and in the 3rd of C to E; 6X8 below.
 // Values: those drawings, and Dwg. 8 of the older Lincolnwood SS-25, which draws the inside of the divider networks (P-8647). Simulated in
-// ngspice with the tubes' curves from their data sheets (RCA 6FH8, GE 6X8); the 6X8's tetrode is taken as the 6FH8's. Estimates: the
+// ngspice with the tubes' curves from their data sheets (RCA 6FH8; GE, RCA and Tung-Sol 6X8). Estimates: the
 // oscillator's drive, the strays (12 pF on a plate), which plate of a pair feeds the 8' and which the 2' (taken as the main one).
 #include <algorithm>
 #include <cmath>

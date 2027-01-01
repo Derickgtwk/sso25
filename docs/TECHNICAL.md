@@ -56,7 +56,7 @@ open with the new one.
     mutations, and the whole lower manual.
   - The values inside the divider networks (P-8647) are in Dwg. 8 of the older Lincolnwood SS-25; the SSO/25 tells which network
     each stage has: A1, 2, 3, 3, 3 on C to E; A1, 2, 3, 3 on B; A1, 1, 2, 3 on F to A#. Simulated in ngspice with the curves of the
-    tubes' data sheets (RCA 6FH8, GE 6X8); every family of notes was run.
+    tubes' data sheets (RCA 6FH8; GE, RCA and Tung-Sol 6X8); every family of notes was run.
   - The firing pacs put a capacitor on the 4' plates only: 30 pF on the 1st divider (P-8699-1), 60 on the 2nd, 120 on those below (P-7719).
     A 6FH8 feeds the 4' from plate 3, which takes 2 % of the current: both edges slow, a mellow tone. A 6X8 feeds it from the main plate:
     only the rise is slow, with more even harmonics.
@@ -68,7 +68,7 @@ open with the new one.
   - Each tone keeps the level (RMS) it has without them. The twelve masters, the coils and the pedals do not change: the
     pedals have dividers of their own, which were not simulated.
   - Estimated: the oscillator's drive, the strays (12 pF on a plate), which of a tube's plates feeds the 8' and which the 2' (taken as the main
-    one), and the 6X8's pentode, taken as the 6FH8's tetrode.
+    one), and the current the 6X8's suppressor takes as a plate, which no data sheet gives: between 5 and 30 % of it the wave stays the same.
 - **A second organ's circuits, the H25R's** (owner, 2026-12-30 and 31): the button beside the plugin's name, or Organ in the right-click menu, sets its tone generator
   (`Settings::generator`) and its keying (`Settings::diodeKeying`, below) together. They are saved apart, by name, in presets
   and projects (`generator`, `keying`), because they were two choices at first and a preset may mix them. From the service manual of the Lowrey H25R Theater Console (Dwg. 4, 5, 6 and the diode charts;
