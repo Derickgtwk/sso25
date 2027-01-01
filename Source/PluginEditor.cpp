@@ -3514,20 +3514,71 @@ void LowreyAudioProcessorEditor::layout()
         wowPedalFader.setBounds (shoe);
         wowSwitch.setBounds ({ shoe.getX() - 65.0f, sy + sh - 25.0f, 46.0f, 23.0f });
     };
-    auto swellRow = [&] (float rowY)
+    auto swellRow = [&] (float rowY) { place ("SWELL", topRow, { left, rowY, inner, stopRow }, true); };
+    // the tabs of the Great with these ids, in this order
+    auto great = [&] (const char* label, std::initializer_list<const char*> ids)
     {
-        if (! bars) { place ("SWELL", topRow, { left, rowY, inner, stopRow }, true); return; }
-        // the nine drawbars in one well at the left, the tabs that are left beside them
-        const std::vector<Group> rest { stock[gBar16], stock[gBar8], stock[gBar4], stock[gBarHigh] };
-        const float wellW = yup::jmin (9.0f * 47.0f + 10.0f, inner - sectionWidth (rest, groupGap) - 12.0f);
-        // from the edge where the other rows begin, and down to where the tabs beside it end
-        drawbarWell = { left + 2.0f, rowY + railTop - 1.0f, wellW - 2.0f, railPadTop + stopH };
+        Group g;
+        g.label = yup::String::fromUTF8 (label);
+        for (auto* id : ids)
+            for (auto from : { gGr8, gGr4, gGr2 })
+                for (auto* t : stock[from].tabs) if (t->paramID == id) g.tabs.push_back (t);
+        return g;
+    };
+    // a row of groups whose tabs stand at these places, one after the other: how two rows make columns
+    auto columns = [&] (std::vector<Group> list, const std::vector<float>& xs, float rowY)
+    {
+        const float railY = rowY + railTop;
+        size_t n = 0;
+        for (auto& g : list)
+        {
+            const bool rockers = g.tabs.front()->isRocker();
+            for (auto* t : g.tabs) t->setTopLeft ({ xs[n++], railY + railPadTop - (rockers ? 0.0f : 4.0f) });
+            const auto first = g.tabs.front()->getBounds();
+            g.rail = { first.getX() - railPadX, railY, g.tabs.back()->getBounds().getRight() - first.getX() + 2.0f * railPadX, railPadTop + first.getHeight() + railPadBottom };
+        }
+        return list;
+    };
+    // The Average Organist's two upper rows: the Lincolnwood's (the effects with the sustain and attack at their head, then the Great),
+    // the drawbars standing over the effects, and each tab left on the Swell over its like on the Great (owner, 2027-01-01)
+    auto barRows = [&] (float rowY)
+    {
+        const float lowerY = rowY + stopRow + stopGap;
+        std::vector<Group> swell { stock[gBar16], stock[gBar8], stock[gBar4], stock[gBarHigh] };
+        Group fx = stock[gVoices];
+        fx.label = "";
+        fx.tabs.insert (fx.tabs.begin(), stock[gSustain].tabs.begin(), stock[gSustain].tabs.end());
+        // two of the Great's flutes by the drawbars, which are the Swell's; then the order of the Swell
+        const std::vector<Group> gr { great ("8' - 4'", { "gr_melodia8", "gr_flute4", "gr_trombone8", kParamAccompLevel }),
+                                      great ("8'", { "gr_solo8", "gr_diapason8", "gr_viola8", "gr_clarinet8", "gr_cornet8", "gr_frenchhorn8", "gr_englishhorn8", "gr_voxhumana8" }),
+                                      great ("4'", { "gr_solo4", "gr_string4" }), great ("4' - 2' - 2⅔'", { kOctaveTab.id, kGreatTibia2Tab.id, kGreatTibia223Tab.id }) };
+        constexpr float between = rowGroups + 2.0f * railPadX - railGap, parted = between + 10.0f;   // from one group's last tab to the next one's first, above the tabs' own gap
+        size_t count = fx.tabs.size();
+        for (auto& g : gr) count += g.tabs.size();
+        const float pitch = (inner - 2.0f * railPadX + railGap - 3.0f * between - parted) / (float) count;
+        for (auto* t : fx.tabs) t->setSize ({ pitch - railGap, stopH });
+        for (auto* list : { &gr, static_cast<const std::vector<Group>*> (&swell) })
+            for (auto& g : *list) for (auto* t : g.tabs) t->setSize ({ pitch - railGap, stopH });
+        std::vector<float> fxX, grX;
+        float x = left + railPadX;
+        for (size_t n = 0; n < fx.tabs.size(); ++n, x += pitch) fxX.push_back (x);
+        x += parted;
+        for (auto& g : gr)
+        {
+            for (size_t n = 0; n < g.tabs.size(); ++n, x += pitch) grX.push_back (x);
+            x += between;
+        }
+        // one tab less than the Great has: the drawbars reach over its first
+        drawbarWell = { left + 2.0f, rowY + railTop - 1.0f, grX[0] + pitch - railGap - 10.0f - left, railPadTop + stopH };
         const float w = (drawbarWell.getWidth() - 10.0f) / (float) kNumDrawbars;
         for (int i = 0; i < kNumDrawbars; ++i) drawbars[i].setBounds ({ drawbarWell.getX() + 5.0f + w * (float) i, drawbarWell.getY() + 1.0f, w, drawbarWell.getHeight() - 2.0f });
-        place ("SWELL", rest, { left + wellW + 12.0f, rowY, inner - wellW - 12.0f, stopRow }, true);
-        sections.back().area = { left, rowY, inner, stopRow };
+        auto upper = columns (swell, { grX.begin() + 1, grX.end() }, rowY);
         Group name; name.label = "DRAWBARS"; name.rail = drawbarWell.withX (left).withY (rowY + railTop);
-        sections.back().groups.push_back (name);
+        upper.push_back (name);
+        sections.push_back ({ "SWELL", std::move (upper), { left, rowY, inner, stopRow } });
+        const float fxEnd = fxX.back() + pitch - railGap + railPadX, grStart = grX[0] - railPadX;
+        sections.push_back ({ "SPECIAL EFFECTS", columns ({ fx }, fxX, lowerY), { left, lowerY, fxEnd - left, stopRow } });
+        sections.push_back ({ "GREAT", columns (gr, grX, lowerY), { grStart, lowerY, left + inner - grStart, stopRow } });
     };
     // side by side on one row, the effects before the Great as on the organ, the sustain and attack tabs at their head
     auto effectsAndGreat = [&] (float rowY)
@@ -3554,9 +3605,9 @@ void LowreyAudioProcessorEditor::layout()
         // Auto Orch. and the volumes. The Leslie takes the corner, where it is found without looking (owner, 2026-12-26); the maker's name between the two manuals, in the
         // middle. Its expression pedal stands in the corner, as under its keys, which makes two places found without
         // looking: over it the rockers used while playing, beside it the Wow Wow (owner, 2027-01-01).
-        swellRow (y);
+        if (bars) barRows (y);
+        else { swellRow (y); effectsAndGreat (y + stopRow + stopGap); }
         y += stopRow + stopGap;
-        effectsAndGreat (y);
         y += stopRow + stopGap;
         place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gSpeed], stock[gLevel], stock[gTone] }, { left, y, inner, rockRow }, true);
         y += rockRow + rockGap;
@@ -3582,35 +3633,15 @@ void LowreyAudioProcessorEditor::layout()
         y += rockRow + rockGap;
         swellRow (y);
         y += stopRow + stopGap;
-        std::vector<TabButton*> swell, great;
-        for (auto& g : sections.back().groups) swell.insert (swell.end(), g.tabs.begin(), g.tabs.end());
-        for (auto g : { gGr8, gGr4, gGr2 }) great.insert (great.end(), stock[g].tabs.begin(), stock[g].tabs.end());
-        const float top = y + railTop + railPadTop;
-        // groups whose tabs stand straight under the Swell's, from its tab number `column` on
-        auto columns = [&] (std::vector<Group> list, size_t column)
-        {
-            for (auto& g : list)
-            {
-                const float x0 = swell[column]->getX(), tabY = g.tabs.front()->isRocker() ? top : top - 4.0f;
-                for (auto* t : g.tabs) t->setTopLeft ({ swell[column++]->getX(), tabY });
-                g.rail = skin::edges (x0 - railPadX, top - railPadTop, g.tabs.back()->getBounds().getRight() + railPadX, top + g.tabs.front()->getHeight() + railPadBottom);
-            }
-            return list;
-        };
+        std::vector<float> xs;
+        for (auto& g : sections.back().groups) for (auto* t : g.tabs) xs.push_back (t->getX());
         // the Great in the order of the Swell above it, from the Trombone under the Trombone 16'; the Accomp beside its Solo
-        auto named = [&] (std::initializer_list<const char*> ids)
-        {
-            Group g;
-            for (auto* id : ids)
-                for (auto* t : great) if (t->paramID == id) g.tabs.push_back (t);
-            return g;
-        };
-        Group low = named ({ "gr_trombone8", kParamAccompLevel }), eight = named ({ "gr_solo8", "gr_melodia8", "gr_diapason8", "gr_viola8", "gr_clarinet8", "gr_cornet8", "gr_frenchhorn8", "gr_englishhorn8", "gr_voxhumana8" }),
-              four = named ({ "gr_solo4", "gr_flute4", "gr_string4" }), high = named ({ kOctaveTab.id, kGreatTibia2Tab.id, kGreatTibia223Tab.id });
-        low.label = "8'"; four.label = "4'"; high.label = yup::String::fromUTF8 ("4' - 2' - 2⅔'");
+        const auto low = great ("8'", { "gr_trombone8", kParamAccompLevel }),
+                   eight = great ("", { "gr_solo8", "gr_melodia8", "gr_diapason8", "gr_viola8", "gr_clarinet8", "gr_cornet8", "gr_frenchhorn8", "gr_englishhorn8", "gr_voxhumana8" }),
+                   four = great ("4'", { "gr_solo4", "gr_flute4", "gr_string4" }), high = great ("4' - 2' - 2⅔'", { kOctaveTab.id, kGreatTibia2Tab.id, kGreatTibia223Tab.id });
         // the two rockers stand under two tabs of the Swell with the Great's first one close by: a little narrower, for their slot
         for (auto* t : stock[gVibrato].tabs) t->setSize ({ rockW - 2.0f, rockH });
-        sections.push_back ({ "GREAT", columns ({ stock[gVibrato], low, eight, four, high, sound }, 0), { left, y, inner, stopRow } });
+        sections.push_back ({ "GREAT", columns ({ stock[gVibrato], low, eight, four, high, sound }, xs, y), { left, y, inner, stopRow } });
         y += stopRow + stopGap;
         // the Leslie in one corner, found without looking, the expression pedal in the other, as on the organ (owner, 2026-12-26)
         keySlipArea = { left + 0.5f * (inner - slipW), y + silkH * 0.5f - keySlipH * 0.5f, slipW, keySlipH };
@@ -3620,7 +3651,7 @@ void LowreyAudioProcessorEditor::layout()
         {
             // the effects' first tab straight under the Diapasons, in the line of the columns above
             auto& g = sections.back().groups[2];
-            const float by = swell[6]->getX() - g.tabs.front()->getX();
+            const float by = xs[6] - g.tabs.front()->getX();
             for (auto* t : g.tabs) t->setTopLeft ({ t->getX() + by, t->getY() });
             g.rail = skin::moved (g.rail, by, 0.0f);
         }
