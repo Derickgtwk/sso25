@@ -177,7 +177,7 @@ yup::uint32 nowMs() { return yup::Time::getMillisecondCounter(); }
 // ===================================================================================== TabButton
 
 TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGreat)
-    : def (d), rocker (isRocker), effect (isEffect), great (isGreat)
+    : sweepsWithRockers (isRocker), def (d), rocker (isRocker), effect (isEffect), great (isGreat)
 {
     setTitle (tabName (d));
     setPaintMargin (3.0f, 3.0f, 3.0f, 6.0f); // room for the soft shadows
@@ -242,6 +242,7 @@ int TabButton::modeForState (int state) const
 {
     if (rocker && threeWay) return yup::jlimit (0, 2, state);
     if (rocker) return state > 0 ? 1 : 0;
+    if (threeWay) return state <= 0 ? 0 : (state == 1 ? -1 : 1);   // a stop tab of three positions: level in the middle
     const bool two = *def.up != 0;
     if (two) return state > 0 ? 1 : 0;
     return state > 0 ? 2 : -1;
@@ -478,7 +479,8 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
     const float sx = (face.getWidth() - 1.6f * p.insetTop) / face.getWidth();
     const float anchorY = p.dropTop > p.liftBottom ? face.getBottom() : face.getY();
     skin::transformInside (g, yup::AffineTransform::scaling (sx, sy, face.getCenterX(), anchorY));
-    paintLabel (g, full, (int) p.label);
+    // three positions: the word of the one it rests in (level has the middle one)
+    paintLabel (g, full, threeWay ? (shownMode == -1 ? 2 : (shownMode == 1 ? 3 : 1)) : (int) p.label);
 }
 
 // A rocker tab: it pivots about its middle and always has one end pressed in. pos 0: upper end
@@ -3088,7 +3090,7 @@ void LowreyAudioProcessorEditor::buildTabs()
                 for (auto& other : tabs)
                     if (other->isVisible() && other->getBounds().contains (pos))
                     {
-                        if (other->setOn && other->isRocker() == sweepRockers) other->setOn (sweep == 1);
+                        if (other->setOn && other->sweepsWithRockers == sweepRockers) other->setOn (sweep == 1);
                         break;
                     }
             };
@@ -3335,6 +3337,9 @@ void LowreyAudioProcessorEditor::layout()
 {
     using namespace dims;
 
+    // The Lincolnwood has its sustain and attack tabs at the head of the Special Effects, in one line with them (photo;
+    // owner, 2027-01-01); for playing they are rockers in the set-up row
+    for (auto* t : stock[gSustain].tabs) t->setRocker (arrangement == kPerformer);
     for (auto& t : tabs) t->setSize (t->isRocker() ? yup::Size<float> (rockW, rockH) : yup::Size<float> (stopW, stopH));
 
     const bool organ = arrangement != kPerformer, bars = arrangement == kDrawbarPanel;
@@ -3527,7 +3532,20 @@ void LowreyAudioProcessorEditor::layout()
     // side by side on one row, the effects before the Great as on the organ, or after it
     auto effectsAndGreat = [&] (float rowY, bool effectsFirst)
     {
-        const std::vector<Group> fx { stock[gVoices] }, gr { stock[gGr8], stock[gGr4], stock[gGr2] };
+        std::vector<Group> fx { stock[gVoices] }, gr { stock[gGr8], stock[gGr4], stock[gGr2] };
+        if (organ)
+        {
+            auto& voices = fx.front();
+            voices.label = "";
+            voices.tabs.insert (voices.tabs.begin(), stock[gSustain].tabs.begin(), stock[gSustain].tabs.end());
+            // three tabs more than the row has room for: every tab of it a little narrower, as high as ever
+            size_t count = voices.tabs.size();
+            for (auto& g : gr) count += g.tabs.size();
+            const float pads = 4.0f * 2.0f * railPadX + 4.0f * rowGroups, tabW = (inner - pads + 4.0f * railGap) / (float) count - railGap;
+            for (auto* list : { &fx, &gr })
+                for (auto& g : *list)
+                    for (auto* t : g.tabs) t->setSize ({ tabW, stopH });
+        }
         const float fxW = sectionWidth (fx, rowGroups), grW = sectionWidth (gr, rowGroups);
         place ("SPECIAL EFFECTS", fx, { effectsFirst ? left : left + inner - fxW, rowY, fxW, stopRow }, true);
         place ("GREAT", gr, { effectsFirst ? left + inner - grW : left, rowY, grW, stopRow }, true);
@@ -3543,7 +3561,7 @@ void LowreyAudioProcessorEditor::layout()
         y += stopRow + stopGap;
         effectsAndGreat (y, true);
         y += stopRow + stopGap;
-        place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gSustain], stock[gChorus], stock[gWow], stock[gSpeed], stock[gLevel] }, { left, y, inner, rockRow }, true);
+        place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gWow], stock[gSpeed], stock[gLevel] }, { left, y, inner, rockRow }, true);
         y += rockRow + rockGap;
         place ("", { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gTone] },
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);

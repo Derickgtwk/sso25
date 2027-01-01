@@ -40,6 +40,9 @@ public:
     bool takeShadowChange();               // true once each time the drawn position (and so the shadow) changed
 
     bool isRocker() const noexcept { return rocker; }
+    // the same switch as a rocker or as a stop tab, where an arrangement has it among those (see layout())
+    void setRocker (bool shouldBeRocker) { if (rocker != shouldBeRocker) { rocker = shouldBeRocker; jumpToState(); } }
+    const bool sweepsWithRockers;          // what a drag over the tabs takes along, whatever it looks like
     // A three-position rocker (LESLIE: Internal / External / Line): states 0, 1, 2 rest upper end
     // in, level, lower end in. A press picks the position by where it lands (upper, middle or
     // lower third of the tablet); pressY() is that place, 0 top .. 1 bottom.
