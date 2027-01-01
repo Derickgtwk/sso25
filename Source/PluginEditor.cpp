@@ -3555,13 +3555,13 @@ void LowreyAudioProcessorEditor::layout()
         // The Lincolnwood (its photos): the stop tabs in one line above the keys, Swell, Special Effects, Great, here
         // in two rows. At the left of the upper manual the pedal and the stereo; beside the lower one Glide, Repeat,
         // Auto Orch. and the volumes. The Leslie takes the corner, where it is found without looking (owner, 2026-12-26); the maker's name between the two manuals, in the
-        // middle. What that organ had not, the Wow Wow, the levers, stands at the right; its expression
-        // pedal in the corner, as under its keys.
+        // middle. Its expression pedal stands in the corner, as under its keys, and over it rockers used while playing: the place
+        // is found without looking, too good for the Wow Wow, seldom used (owner, 2027-01-01).
         swellRow (y);
         y += stopRow + stopGap;
         effectsAndGreat (y, true);
         y += stopRow + stopGap;
-        place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gWow], stock[gSpeed], stock[gLevel] }, { left, y, inner, rockRow }, true);
+        place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gWow], stock[gLevel], stock[gSpeed], stock[gChorus] }, { left, y, inner, rockRow }, true);
         y += rockRow + rockGap;
         place ("", { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gTone] },
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
