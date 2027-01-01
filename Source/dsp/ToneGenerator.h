@@ -39,10 +39,12 @@
 //    h3 10 dB, h4 19 dB, with sharp edges: its plate goes up early, almost in one step. Each
 //    stage's shape is fitted to those numbers: stage 1 a slow rise (starts at 0.38 of the cycle,
 //    lasts 0.22), stage 3 and below an early, almost sharp one (0.455, 0.02), stage 2 halfway.
-//    The 4th and 5th dividers were not measured: they take the 3rd's shape. (Until 2026-12-06
+//    The 4th and 5th dividers were not measured: they take the 3rd's shape. Since 2027-01-01 only
+//    the pedals' dividers, whose own circuit was not simulated, play these shapes: for the manuals
+//    see the next point. (Until 2026-12-06
 //    half of the first stage's asymmetry was inherited and halved per stage, so C2 had h2 30 dB
 //    down; the captures show no such fading.)
-//  - Optional (owner, 2027-01-01): the dividers from their circuit, with a wave for the neons and another for the contacts: TubeDividers.h.
+//  - The manuals' dividers, from their circuit (owner, 2027-01-01), with a wave for the neons, one for those of the 4' and one for the contacts: TubeDividers.h.
 //
 // All 65 tones run all the time; keys and tabs only switch and filter them. Every voice is made
 // from these raw tones and the filters: there is no other waveform (owner, 2026-12-02).
@@ -139,11 +141,8 @@ public:
     }
     int model() const noexcept { return generator; }
 
-    // The Lincolnwood's dividers from their circuit (TubeDividers.h), with outputs of their own for the neons: lamp, and lamp4 for the 4'. Without it, or on
-    // the H25R's generator, every key reads sq. The engine calls it while nothing sounds.
-    void setTubeDividers (bool on) noexcept { tubeDividers = on; forgetLists(); }
-    bool tubeDividersChosen() const noexcept { return tubeDividers; }
-    bool hasLamps() const noexcept { return tubeDividers && generator == GenLincolnwood; }
+    // The Lincolnwood's dividers (TubeDividers.h) have outputs of their own for the neons: lamp, and lamp4 for the 4'. On the H25R's generator every key reads sq.
+    bool hasLamps() const noexcept { return generator == GenLincolnwood; }
 
     void prepare (double sampleRate)
     {
@@ -232,7 +231,7 @@ public:
 
     float lamp[kMaxTones + 1] {}; // the same tones as the neons pass them (hasLamps() only)
     float lamp4[kMaxTones + 1] {}; // and as those of the 4' pass them
-    float sq[kMaxTones + 1] {}; // raw tone: the divider wave (fast fall, slow rise), the cosine-cap pulse from the V1 masters
+    float sq[kMaxTones + 1] {}; // raw tone: the divider wave at the key contacts, the cosine-cap pulse from the V1 masters
 
 private:
     // Level of the V1 tones: the same RMS as a divider wave (about 0.93). The schematic gives the
@@ -334,7 +333,7 @@ private:
     }
     static constexpr double oneOver[kMaxStage + 1] = { 1.0, 0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625, 0.0078125, 0.00390625 };
 
-    // Every Lincolnwood divider's three waves, at the level of the wave it has without them. Made once, by the first generator.
+    // Every Lincolnwood divider's three waves, at the level of the shape above for its stage. Made once, by the first generator.
     struct TubeWaves
     {
         tubes::Wave lamp[kFirstMasterTone], lamp4[kFirstMasterTone], contact[kFirstMasterTone];
@@ -416,7 +415,6 @@ private:
     int lampList[kMaxTones] {}, numLamps = 0;
     uint64_t lamp4Listed[2] {};   // and for lamp4
     int lamp4List[kMaxTones] {}, numLamps4 = 0;
-    bool tubeDividers = false;
     const TubeWaves* tubeWaves = &allTubeWaves();
 };
 } // namespace lowrey

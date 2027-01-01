@@ -514,7 +514,6 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.pedalWow = on (ap.pedalWow);
     s.glideWhole = on (ap.glideWhole);
     s.diodeKeying = keying.load() == 1;
-    s.tubeDividers = tubeDividers.load();
     s.generator = generator.load() == 1 ? GenH25R : GenLincolnwood;
     {
         auto& y = s.synth;
@@ -1661,7 +1660,6 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
         if (auto* c = choice (id)) e->setAttribute ("name", c->nameOf ((int) std::lround (v)));
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
-    state.setAttribute ("tubeDividers", tubeDividers.load() ? 1 : 0);
     saveChoices (state);
 
     auto* map = state.createNewChildElement ("MidiMap");
@@ -1724,7 +1722,6 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
             if (yup::isPositiveAndBelow (key, kMidiKeys) && idx >= 0)
                 midiMap[(size_t) key] = idx | (t->getBoolAttribute ("toggle") ? kToggleFlag : 0);
         }
-    tubeDividers = state->getBoolAttribute ("tubeDividers");   // a project from before them keeps the sound it was made with
     if (state->hasAttribute ("uiScale"))
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
     // The oversampling is the user's now, not the project's (UserSettings). A project saved before

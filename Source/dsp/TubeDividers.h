@@ -1,6 +1,6 @@
 #pragma once
-// The Lincolnwood's tube dividers from their circuit (owner, 2027-01-01): what it plays, unless the waves of ToneGenerator.h that were
-// fitted to scope captures of a Heritage are chosen instead.
+// The Lincolnwood's tube dividers from their circuit (owner, 2027-01-01): what both manuals play. They replaced the waves of ToneGenerator.h that
+// were fitted to scope captures of a Heritage; the pedals still have those.
 //
 // Each divider is a triode and a multi-plate tetrode wired as a flip-flop: the triode and the tetrode's screen grid hold each other, and
 // the tetrode's plates only listen in. So it has several outputs, and they do not sound alike:

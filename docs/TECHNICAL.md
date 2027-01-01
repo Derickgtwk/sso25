@@ -47,10 +47,9 @@ open with the new one.
   - Mutations above E7: the top keys (A#6..C7) repeat an octave down.
   - Tone Color from A#5 up: the V1 masters through the doubler coils, a true 2 2/3' (drawing 5A).
     A#5..D#6 on the 3400, E6..A6 on the 4800, A#6..C7 repeat A#5..C6 on the 3400.
-- **The Lincolnwood's dividers from their circuit** (owner, 2027-01-01, the default since the same day; `Settings::tubeDividers`,
-  `Source/dsp/TubeDividers.h`; right-click menu, Organ). Saved with the project (`tubeDividers`), not in presets; a project without it opens
-  with them off. Off, every key reads one wave per divider, the one above, fitted to scope captures of a Heritage, and the sound is bit for
-  bit what it was.
+- **The Lincolnwood's dividers from their circuit** (owner, 2027-01-01; `Source/dsp/TubeDividers.h`). Until then every key read one wave per divider,
+  the one above, fitted to scope captures of a Heritage; the owner had it taken out, so older projects open with the new waves too. Only
+  the pedals still play it.
   - Tubes (SSO/25 Dwg. 2A to 2C): 6FH8 in the 1st and 2nd dividers, and in the 3rd of C to E; 6X8 below.
   - The tetrode's plates feed the neons of the upper 8', 4' and 2'; its screen grid, through .01, feeds the key contacts: the upper 16' and
     mutations, and the whole lower manual.
@@ -64,8 +63,8 @@ open with the new one.
     4' -20, -36, -33, -20; contacts -13, -20, -19, -25, -29. The Heritage's captures (-17 at the 1st, -17 and -19 at the 3rd) agree with the contacts.
   - A demonstration of a Festival, a sister model, with each tab alone: the Swell's Clarinet 8' has its second harmonic at -40 dB on C3 and C4.
     Its Flute 4' has more than this on its lowest notes, which the circuit does not explain.
-  - A stage switches on the rise of the one above it, so the octaves stand in another phase than without them.
-  - Each tone keeps the level (RMS) it has without them. The twelve masters, the coils and the pedals do not change: the
+  - A stage switches on the rise of the one above it, so the octaves stand in another phase than before.
+  - Each tone keeps the level (RMS) it had. The twelve masters, the coils and the pedals do not change: the
     pedals have dividers of their own, which were not simulated.
   - Estimated: the oscillator's drive, the strays (12 pF on a plate), which of a tube's plates feeds the 8' and which the 2' (taken as the main
     one), and the current the 6X8's suppressor takes as a plate, which no data sheet gives: between 5 and 30 % of it the wave stays the same.

@@ -95,20 +95,32 @@ int main (int argc, char** argv)
     // ------------------------------------------------ generator: tuning and locking
     {
         ToneGenerator g; g.prepare (SR);
-        std::vector<float> t0, t12, t60;
-        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); t0.push_back (g.sq[0]); t12.push_back (g.sq[12]); t60.push_back (g.sq[60]); }
+        std::vector<float> t0, t12, t60, l0, l12, p0, p12;
+        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); l0.push_back (g.lamp[0]); l12.push_back (g.lamp[12]); p0.push_back (g.squareForMidi (36)); p12.push_back (g.squareForMidi (48)); t0.push_back (g.sq[0]); t12.push_back (g.sq[12]); t60.push_back (g.sq[60]); }
         const double f0 = measureFreq (t0), f60 = measureFreq (t60), f12 = measureFreq (t12);
         CHECK (std::fabs (f0 - 65.406) < 0.05, "tone 0 (C2) = %.3f Hz (65.406 expected)", f0);
         CHECK (std::fabs (f12 - 130.81) < 0.1, "tone 12 (C3) = %.3f Hz (130.81 expected)", f12);
         CHECK (std::fabs (f60 - 2093.0) < 0.5, "tone 60 (C7) = %.2f Hz (2093.0 expected)", f60);
 
-        // locking: C2 is the next flip-flop down from C3 and toggles on its falls, so every fall
-        // of C2 must coincide (within one sample) with a fall of C3
-        int mismatched = 0, falls = 0;
-        auto fall = [] (const std::vector<float>& v, size_t i) { return i > 0 && i < v.size() && v[i - 1] > 0 && v[i] <= 0; };
-        for (size_t i = 2; i + 2 < t0.size(); ++i)
-            if (fall (t0, i)) { ++falls; if (! (fall (t12, i - 1) || fall (t12, i) || fall (t12, i + 1))) ++mismatched; }
-        CHECK (falls > 60 && mismatched == 0, "C2 falls coincide with C3 falls (octave-locked dividers), %d of %d mismatched", mismatched, falls);
+        // locking: C2 is the next flip-flop down from C3, so every fall of C2 must coincide with an edge of C3. The pedals' stages switch on a
+        // fall; those of the manuals when the plates of the one above rise, read on the lamps because the contacts round that rise
+        auto crossings = [] (const std::vector<float>& low, const std::vector<float>& high, bool highRises)
+        {
+            auto fall = [] (const std::vector<float>& v, size_t i) { return v[i - 1] > 0 && v[i] <= 0; };
+            auto rise = [] (const std::vector<float>& v, size_t i) { return v[i - 1] <= 0 && v[i] > 0; };
+            std::pair<int, int> r { 0, 0 };   // falls of the low tone, and those with no edge of the high one within two samples
+            for (size_t i = 4; i + 4 < low.size(); ++i)
+                if (fall (low, i))
+                {
+                    bool met = false;
+                    for (size_t j = i - 2; j <= i + 2; ++j) met = met || (highRises ? rise (high, j) : fall (high, j));
+                    ++r.first; r.second += met ? 0 : 1;
+                }
+            return r;
+        };
+        const auto manuals = crossings (l0, l12, true), pedals = crossings (p0, p12, false);
+        CHECK (manuals.first > 60 && manuals.second == 0, "C2 falls on the rises of C3 (octave-locked dividers), %d of %d mismatched", manuals.second, manuals.first);
+        CHECK (pedals.first > 60 && pedals.second == 0, "the pedals' C2 falls on the falls of C3, %d of %d mismatched", pedals.second, pedals.first);
     }
 
     // ------------------------------------------------ waveforms: V1 cosine-cap pulse, slow-rise divider wave
@@ -116,7 +128,7 @@ int main (int argc, char** argv)
         ToneGenerator g; g.prepare (SR);
         std::vector<float> v1, dv; v1.reserve ((size_t) SR); dv.reserve ((size_t) SR);
         std::vector<float> bass; bass.reserve ((size_t) SR);
-        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); v1.push_back (g.sq[60]); dv.push_back (g.sq[48]); bass.push_back (g.sq[0]); }
+        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); v1.push_back (g.sq[60]); dv.push_back (g.squareForMidi (84)); bass.push_back (g.squareForMidi (36)); }   // the pedals' divider waves
         auto amp = [] (const std::vector<float>& x, double f)
         {
             const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
@@ -158,16 +170,16 @@ int main (int argc, char** argv)
     // ------------------------------------------------ the Lincolnwood's dividers from their circuit (TubeDividers.h)
     {
         struct Tone { double h2, h3, mean, level; };
-        auto measure = [&] (bool tubes, int output, int tone)   // output: 0 the contacts, 1 the lamps, 2 the lamps of the 4'
+        auto measure = [&] (int output, int tone)   // output: 0 the contacts, 1 the lamps, 2 the lamps of the 4', 3 the pedals' wave, from the Heritage
         {
-            ToneGenerator g; g.setTubeDividers (tubes); g.prepare (SR);
+            ToneGenerator g; g.prepare (SR);
             const double f = 65.406391 * std::pow (2.0, tone / 12.0);
             std::complex<double> h[4] {}; double mean = 0.0, level = 0.0;
             const int len = (int) SR;
             for (int i = 0; i < len; ++i)
             {
                 g.tick (1.0);
-                const double x = output == 2 ? g.lamp4[tone] : output == 1 ? g.lamp[tone] : g.sq[tone], w = 1.0 - std::cos (2.0 * 3.141592653589793 * i / len);
+                const double x = output == 3 ? g.squareForMidi (36 + tone) : output == 2 ? g.lamp4[tone] : output == 1 ? g.lamp[tone] : g.sq[tone], w = 1.0 - std::cos (2.0 * 3.141592653589793 * i / len);
                 mean += x * w / len; level += x * x / len;
                 for (int k = 1; k < 4; ++k) h[k] += x * w * std::polar (1.0, -2.0 * 3.141592653589793 * f * k * i / SR);
             }
@@ -182,7 +194,7 @@ int main (int argc, char** argv)
         bool fits = true, same = true, noDc = true;
         for (const auto& s : simulated)
         {
-            const Tone was = measure (false, 0, s.tone), contact = measure (true, 0, s.tone), lamp = measure (true, 1, s.tone), lamp4 = measure (true, 2, s.tone);
+            const Tone was = measure (3, s.tone), contact = measure (0, s.tone), lamp = measure (1, s.tone), lamp4 = measure (2, s.tone);
             std::printf ("info: tube divider, tone %d: h2 on the lamps %.1f dB (simulated %.0f), on the 4' lamps %.1f (%.0f), on the contacts %.1f (%.0f), from the Heritage %.1f\n",
                          s.tone, lamp.h2, s.lamp, lamp4.h2, s.lamp4, contact.h2, s.contact, was.h2);
             if (! near (lamp.h2, s.lamp) || ! near (lamp4.h2, s.lamp4) || ! near (contact.h2, s.contact)) fits = false;
@@ -194,31 +206,10 @@ int main (int argc, char** argv)
             }
         }
         CHECK (fits, "Tube dividers: the second and third harmonics of the simulation, on the lamps, on those of the 4' and on the contacts");
-        CHECK (same && noDc, "Tube dividers: each tone at the level it has without them, no DC");
+        CHECK (same && noDc, "Tube dividers: each tone at the level of the pedals' wave, no DC");
         double worst = 0.0;
         for (double x = 0.0; x <= 30.0; x += 0.0137) worst = std::max (worst, std::fabs ((double) tubes::decay ((float) x) - std::exp (-x)));
         CHECK (worst < 3.0e-6, "Tube dividers: the quick exponential (off by %.1e)", worst);
-
-        // changed under a held chord on both manuals: no click, then as from the start, and back again to the bit; nothing on the H25R's generator
-        auto run = [&] (bool before, bool after, int generator)
-        {
-            auto e = std::make_unique<Engine>(); Settings s; s.generator = generator; s.tubeDividers = before;
-            s.voice[kVoiceSwellBase + 7] = s.voice[kVoiceGreatBase + 4] = 1.0f; s.swellVolFull = s.greatVolFull = true;
-            e->setSettings (s); e->prepare (SR); e->noteOn (Engine::kUpper, 12); e->noteOn (Engine::kUpper, 19); e->noteOn (Engine::kLower, 4);
-            std::vector<float> x ((size_t) SR);
-            for (int i = 0; i + 64 <= (int) x.size(); i += 64) { if (i >= SR / 2) s.tubeDividers = after; e->setSettings (s); e->render (x.data() + i, 64); }
-            return x;
-        };
-        auto step = [] (const std::vector<float>& x, int a, int b) { float m = 0; for (int i = a; i < b; ++i) m = std::max (m, std::fabs (x[(size_t) i + 1] - x[(size_t) i])); return m; };
-        auto apart = [&] (const std::vector<float>& x, const std::vector<float>& y) { float m = 0; for (size_t i = (size_t) (0.8 * SR); i < x.size(); ++i) m = std::max (m, std::fabs (x[i] - y[i])); return m; };
-        const auto off = run (false, false, GenLincolnwood), on = run (true, true, GenLincolnwood), turnedOn = run (false, true, GenLincolnwood), turnedOff = run (true, false, GenLincolnwood);
-        const int h = (int) SR / 2;
-        const float steady = std::max (step (off, h, h + 2400), step (on, h, h + 2400)), at = std::max (step (turnedOn, h, h + 2400), step (turnedOff, h, h + 2400));
-        std::printf ("info: tube dividers changed under a chord: largest step %.4f, steady %.4f; on and off %.4f apart, changed and from the start %.1e and %.1e\n",
-                     at, steady, apart (on, off), apart (turnedOn, on), apart (turnedOff, off));
-        CHECK (at < steady * 1.3f, "Tube dividers: no click when they change under held notes");
-        CHECK (apart (on, off) > 0.01f && apart (turnedOn, on) < 1.0e-4f && apart (turnedOff, off) < 1.0e-4f, "Tube dividers: after the change they play as from the start");
-        CHECK (run (true, true, GenH25R) == run (false, false, GenH25R), "Tube dividers: nothing changes on the H25R's generator");
     }
 
     // ------------------------------------------------ the H25R's dividers (its service manual, Dwg. 1 and 2, simulated): the rise takes the same time at any pitch
