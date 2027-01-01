@@ -345,6 +345,7 @@ public:
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
         sym.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
         width = 0.0f; stereoTail = 0; ensPanTail = 0;
+        stillRun = false; stillMix = 0.0f; stillTail = 0;
         mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f; mirrorMix = mirrorTarget = 1.0f;
         for (int i = 0; i < 4; ++i) { gainL[i] = targetL[i] = 1.0f; gainM[i] = targetM[i] = 0.0f; }
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedFluteLP1.reset(); pedFluteLP2.reset(); pedHP.reset(); pedH25R.reset();
@@ -530,6 +531,7 @@ public:
         ensApart = ensWrote && lineGreat != nullptr && ensOut[1][0] != nullptr && ensOut[2][0] != nullptr
                    && (lineSymph == nullptr || ensOut[3][0] != nullptr);
         if (stereoTail > 0 || mainRun) tubeR.followSettings (tube);
+        stillBlock (lineGreat == nullptr, tube, numSamples);
         symphApart = lineGreat != nullptr && lineSymph != nullptr;
         // the two amplifiers (whole organ only): where each source goes, and whether the Main
         // amplifier's chain runs this block (see ampBlock)
@@ -963,6 +965,15 @@ public:
                     extraR = d * (pedalOut + brass + strM);
                 }
             }
+            float still = 0.0f;
+            if (stillRun)
+            {
+                // the pedal leaves the Leslie amplifier for one of its own (setStillPedal)
+                stillMix += (stillTarget - stillMix) * cWidth;
+                if (std::fabs (stillTarget - stillMix) < 1.0e-5f) stillMix = stillTarget;
+                still = pedalOut * stillMix;
+                extra -= still;
+            }
             x = outputs[OutMain].couple (x) + tube.pedal (extra);
 
             expression = atRest (expression + (expressionTarget - expression) * cSlow);
@@ -978,6 +989,8 @@ public:
             // power amp: the 7591 push-pull with its feedback; the output comes down by half the Drive
             x = tube.power (x);
             out[n] = x * masterGain;
+            if (stillRun)
+                stillOut[n] = tubeStill.power (outputs[OutStill].process (tubeStill.pedal (still), lastBrillianceA, brillianceMix, expression, eGain)) * masterGain;
 
             if (mainRun)
             {
@@ -1010,6 +1023,13 @@ public:
     // The Main amplifier's chain runs this block (whole organ): its output is in outR. Otherwise
     // outR is a copy of out and the Main amplifier is silent.
     bool mainAmpRunning() const noexcept { return mainRun; }
+
+    // The pedal on an amplifier of its own, for speakers that stand still beside a Leslie that turns the whole sound (the
+    // 14L-2S; H25R-1 Dwg. 8: pedal -> Bass amplifier -> two 12"). While 'apart' (and until it has faded) render writes that
+    // amplifier's sound into 'buffer' and stillPedalWrote() says so; the Leslie amplifier then has the rest. The Main
+    // amplifier keeps its own pedal. Not in Line.
+    void setStillPedal (float* buffer, bool apart) noexcept { stillOut = buffer; stillTarget = buffer != nullptr && apart ? 1.0f : 0.0f; }
+    bool stillPedalWrote() const noexcept { return stillRun; }
     bool chorusStereoRunning() const noexcept { return stereoTail > 0 || mainRun; }   // tests
 
     // Marimba Repeat speed: the GAK's range per bus (VR3), and the periods tempo sync may ask for
@@ -1229,6 +1249,19 @@ private:
         if (! gainsAtDefault() || mainMix != 0.0f || mainRun) ampDefault = false;
     }
 
+    void stillBlock (bool whole, tube::TubeAmp& tube, int numSamples) noexcept
+    {
+        if (! whole || stillOut == nullptr) { stillRun = false; stillMix = 0.0f; stillTail = 0; return; }
+        if (stillTarget != 0.0f || stillMix != 0.0f)
+        {
+            if (! stillRun) { tubeStill = tube; tubeStill.reset(); outputs[OutStill].reset(); }   // a plain copy: nothing is allocated
+            stillRun = true;
+            stillTail = stereoTailLen;
+        }
+        else if (stillRun && (stillTail -= numSamples) <= 0) stillRun = false;
+        if (stillRun) tubeStill.followSettings (tube);
+    }
+
     // External: how much of a source goes to the left (gainL: to the right)
     float leftShare (int source) const noexcept { return gainM[source] + mirrorMix * gainL[source]; }
 
@@ -1289,7 +1322,7 @@ private:
         OnePole coupling, brilliance, bass, dc;
     };
     // OutMain: the Leslie amplifier, or the Swell's line; OutMainR: the Main amplifier, or that line's right side
-    enum Output { OutMain, OutMainR, OutGreat, OutGreatR, OutPedal, OutSymph, kNumOutputs };
+    enum Output { OutMain, OutMainR, OutGreat, OutGreatR, OutPedal, OutSymph, OutStill, kNumOutputs };
 
     struct KeyRange { int lo = 0, hi = 0; };   // keys lo .. hi - 1
 
@@ -2143,6 +2176,12 @@ private:
     tube::TubeAmp ownTube;
     // the Main amplifier, or the stereo chorus's right channel (its filters: OutMainR, OutGreatR)
     tube::TubeAmp tubeR;
+    // the still pedal's amplifier (setStillPedal)
+    tube::TubeAmp tubeStill;
+    float* stillOut = nullptr;
+    float stillMix = 0.0f, stillTarget = 0.0f;
+    int stillTail = 0;
+    bool stillRun = false;
     float width = 0.0f, cWidth = 0.0f;
     int stereoTail = 0, stereoTailLen = 96000;
     // the two amplifiers: each source's gain into the Leslie (L) and Main (M) amplifier, their

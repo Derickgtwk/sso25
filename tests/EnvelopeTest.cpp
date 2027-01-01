@@ -406,6 +406,63 @@ int main()
         CHECK (p < 1.0e-6f, "%s: %.2g left", leslie::Speakers::driver (speaker)->name, p);
     }
 
+    std::printf ("\n== the 14L-2S turns the whole sound, and its pedal stands still\n");
+    {
+        // how much a tone swings with the turn (dB, loudest against softest 20 ms), and its level
+        auto swing = [] (int unit, double hz, bool pedal, int speed, double& level)
+        {
+            leslie::LeslieEngine l; l.setInternal (true); l.setSpeed (speed); l.setSpeakerVoicing (unit); l.prepare (48000.0);
+            std::vector<float> x (96000), none (96000), left (96000), right (96000);
+            for (size_t i = 0; i < x.size(); ++i) x[i] = 0.1f * (float) std::sin (2.0 * 3.14159265358979 * hz * (double) i / 48000.0);
+            for (int i = 0; i < 2; ++i)   // the first two seconds to settle
+                l.process (pedal ? none.data() : x.data(), nullptr, left.data(), right.data(), 96000, nullptr, nullptr, pedal ? x.data() : nullptr);
+            double lo = 1.0e9, hi = 0.0, all = 0.0;
+            for (size_t at = 0; at + 960 <= left.size(); at += 960)
+            {
+                double e = 0.0; for (size_t i = at; i < at + 960; ++i) e += (double) left[i] * left[i];
+                lo = std::min (lo, e); hi = std::max (hi, e); all += e;
+            }
+            level = 10.0 * std::log10 (all / 96000.0 / 0.005);
+            return 10.0 * std::log10 (hi / lo);
+        };
+        using L = leslie::LeslieEngine; using Sp = leslie::Speakers;
+        double level = 0.0, at100 = 0.0, unused = 0.0;
+        swing (Sp::Unit14L, 300.0, false, L::Stop, level); swing (Sp::Unit14L, 100.0, false, L::Stop, at100);
+        CHECK (std::fabs (level - at100) < 4.0, "stopped: 300 Hz %.1f dB, 100 Hz %.1f dB (no hole where a crossover would be)", level, at100);
+        const double turns = swing (Sp::Unit14L, 500.0, false, L::Fast, unused);
+        CHECK (turns > 12.0, "a 500 Hz tone swings %.1f dB", turns);
+        const double still = swing (Sp::Unit14L, 100.0, true, L::Fast, level);
+        CHECK (still < 0.5 && level > -12.0, "the pedal swings %.2f dB, at %.1f dB", still, level);
+
+        // any other unit plays a pedal given apart with the rest
+        for (int unit : { (int) Sp::Festival, (int) Sp::JensenIdeal, (int) Sp::Unit17L, (int) Sp::Unit102 })
+        {
+            std::vector<float> a (9600), b (9600), sum (9600), l1 (9600), r1 (9600), l2 (9600), r2 (9600);
+            for (size_t i = 0; i < a.size(); ++i) { a[i] = 0.1f * (float) std::sin (0.05 * (double) i); b[i] = 0.1f * (float) std::sin (0.01 * (double) i); sum[i] = a[i] + b[i]; }
+            leslie::LeslieEngine one, two;
+            for (auto* l : { &one, &two }) { l->setInternal (true); l->setSpeed (L::Fast); l->setSpeakerVoicing (unit); l->prepare (48000.0); }
+            one.process (sum.data(), nullptr, l1.data(), r1.data(), 9600);
+            two.process (a.data(), nullptr, l2.data(), r2.data(), 9600, nullptr, nullptr, b.data());
+            CHECK (l1 == l2 && r1 == r2, "unit %d: the same sound", unit);
+        }
+
+        // the engine: the pedal leaves the Leslie amplifier, and comes back without a step
+        Settings s; s.pedBourdon = true;
+        Engine e; e.setSettings (s); e.prepare (48000.0);
+        std::vector<float> out (48000), ped (48000);
+        auto peak = [] (const std::vector<float>& v) { float p = 0.0f; for (float x : v) p = std::max (p, std::fabs (x)); return p; };
+        e.noteOn (Engine::kPedal, 12);
+        e.render (out.data(), 48000); const float before = peak (out);
+        e.setStillPedal (ped.data(), true); e.render (out.data(), 48000); e.render (out.data(), 48000);
+        CHECK (e.stillPedalWrote() && peak (out) < 0.001f * before && std::fabs (peak (ped) / before - 1.0f) < 0.1f,
+               "apart: %.4f left of %.4f, %.4f on its own amplifier", peak (out), before, peak (ped));
+        e.setStillPedal (ped.data(), false); e.render (out.data(), 48000);
+        float step = 0.0f; for (size_t i = 1; i < out.size(); ++i) step = std::max (step, std::fabs ((out[i] + ped[i]) - (out[i - 1] + ped[i - 1])));
+        for (int i = 0; i < 3; ++i) e.render (out.data(), 48000);
+        float normal = 0.0f; for (size_t i = 1; i < out.size(); ++i) normal = std::max (normal, std::fabs (out[i] - out[i - 1]));
+        CHECK (! e.stillPedalWrote() && std::fabs (peak (out) / before - 1.0f) < 0.02f && step < 1.5f * normal, "back: largest step %.5f, in a steady note %.5f", step, normal);
+    }
+
     std::printf ("\n== Bass Guitar: the same pedal again\n");
     for (int c = 0; c < 2; ++c)
     {

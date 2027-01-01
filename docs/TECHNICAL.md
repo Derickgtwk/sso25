@@ -520,7 +520,13 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
     the Jensen ideal, rotor stopped: +2.8 dB at 60 Hz and -8.1 dB at 4 kHz. The stationary speaker is a 12", as the
     Festival's manuals pair with a 10" Leslie (Jensen P12Q: 90 Hz, Q 1.5, estimated in an open back). Crossover as the 10L-2S's.
   - 14L-2S, the Lincolnwood Deluxe TSO-25's: `Rotosonic.h`. Its label gives about 7 s from fast to slow or slow to fast: time
-    constant 7/3 s both ways (it was an estimate, 1.3 and 3.5 s).
+    constant 7/3 s both ways (it was an estimate, 1.3 and 3.5 s). Since 2027-01-01 the whole sound turns (owner). Until then it
+    had the 10L-2S's crossover, which left most of the sound below 640 Hz on a speaker that stood still, with a hole of 12 dB
+    near 280 Hz with the drum stopped. The TSO-25's own drawings were not found; the H25R-1, an organ of the same years with a turning
+    6x9", sends its Leslie amplifier straight to it (Dwg. 10), and its two 12" have an amplifier of their own with the pedal and the
+    bottom of the manuals, through 47K - .056 - 47K - .056 - 47K (Dwg. 8; about 40 Hz, 18 dB down at 200 Hz). The pedal plays those
+    still speakers only, through a third amplifier (`LowreyEngine::setStillPedal`). The 12"'s gain, polarity and resonance (60 Hz)
+    are estimates.
   - The foam rotor of the 10L-2S (with its own speaker, Jensen ideal) and of the 17L-2S is computed from its shape since
     2026-12-30 (`FoamRotor.h`). Sources: the Leslie 16, same kind and 10" speaker, has a 15" drum; US patent 3,315,760 (1967) shows
     such a drum "in true scale" and gives the material, moulded polystyrene. From them: a mouth 0.466 of the diameter wide,

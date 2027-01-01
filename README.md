@@ -253,7 +253,8 @@ stereo, after the tube amplifier, called by the names on the real units:
 - **17L-2S**: the Lincolnwood SSO-25's, the same kind with a 10" speaker. It sounds darker, reaches a little lower, and
   takes about 5 seconds to reach full speed, as its label says.
 - **14L-2S**: the Lincolnwood Deluxe TSO-25's, a Rotosonic: the speaker itself turns inside its drum, so each turn swings the
-  volume and the brightness much deeper. About 7 seconds from one speed to the other.
+  volume and the brightness much deeper. The whole sound turns; the pedal plays from big speakers that stand still. About 7
+  seconds from one speed to the other.
 - **102/103**: the Multi-Rank system, two cabinets an organ could be plugged into. Its speciality is the **Multi-Rank Celeste**, which
   you switch in the same menu: a turning pair of speakers plays copies of the sound moved a few hertz up, and against the straight
   sound they beat like the celeste rank of a pipe organ. On SLOW the straight sound stands still and the celeste turns slowly; on

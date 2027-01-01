@@ -449,7 +449,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     // lines computed for such a rate read outside their memory and crashed the DAW.
     if (! (spec.sampleRate >= kMinSampleRate && spec.sampleRate <= kMaxSampleRate))
     {
-        mono.clear(); monoR.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear(); linePedalR.clear(); lineSymph.clear(); lineSymphR.clear();
+        mono.clear(); monoR.clear(); stillPedal.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear(); linePedalR.clear(); lineSymph.clear(); lineSymphR.clear();
         for (auto* c : { &ensL, &ensR, &ensGreatL, &ensGreatR, &ensPedalL, &ensPedalR, &ensSymphL, &ensSymphR }) c->clear();
         engine.setEnsembleOutputs (nullptr, nullptr);
         return;
@@ -466,6 +466,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     left.assign (mono.size(), 0.0f);
     right.assign (mono.size(), 0.0f);
     monoR.assign (mono.size(), 0.0f);
+    stillPedal.assign (mono.size(), 0.0f);
     lineGreat.assign (mono.size(), 0.0f);
     lineGreatR.assign (mono.size(), 0.0f);
     linePedal.assign (mono.size(), 0.0f);
@@ -961,13 +962,15 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
             {
                 // the organ, with the tube stages at their places: the Leslie amplifier in mono, the
                 // Main amplifier in monoR when it runs (stereo rockers, stereo chorus)
+                // (the 14L-2S: the pedal apart, on an amplifier of its own, for the speakers that stand still)
+                engine.setStillPedal (stillPedal.data(), leslie.pedalStandsStill());
                 engine.render (mono.data(), n, tube, nullptr, nullptr, monoR.data());
                 // the built-in rotating speaker (Leslie Int.) and the Main's stationary speakers; on
                 // External the amplifiers pass through, Main left and Leslie right. The Ensemble's channels
                 // play stationary speakers beside the Leslie (H25-4), or are added as they are on External
                 const bool ens = engine.ensembleWrote();
                 leslie.process (mono.data(), engine.mainAmpRunning() ? monoR.data() : nullptr, left.data(), right.data(), n,
-                                ens ? ensL.data() : nullptr, ens ? ensR.data() : nullptr);
+                                ens ? ensL.data() : nullptr, ens ? ensR.data() : nullptr, engine.stillPedalWrote() ? stillPedal.data() : nullptr);
                 if (haveBuses)
                 {
                     writeBus (mainBus, pos, left.data(), right.data(), n);
