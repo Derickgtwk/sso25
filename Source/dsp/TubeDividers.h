@@ -46,10 +46,11 @@ constexpr const Network& networkOf (int family, int n) noexcept
 }
 
 // exp (-x) for x from 0 up, within 3e-6 of it: a power of two and a short series, without a branch, so that a loop of them can go four at a
-// time. Past 40 it stays at exp (-40), which is nothing. Every tone asks for two a sample.
-inline float decay (float x) noexcept
+// time. Past 40 it stays at exp (-40), which is nothing. Every tone asks for two a sample. The limit is a step of its own, because a
+// compiler (GCC) makes a branch of it inside the series and then does one at a time.
+inline float decayEnd (float x) noexcept { return x < 40.0f ? x : 40.0f; }
+inline float decayTo (float x) noexcept   // x: 0 to 40
 {
-    x = x < 40.0f ? x : 40.0f;
     const float y = x * 1.44269504f;
     const int32_t whole = (int32_t) y;
     const float z = (0.5f - (y - (float) whole)) * 0.693147181f;   // -0.35 to 0.35
@@ -59,6 +60,7 @@ inline float decay (float x) noexcept
     std::memcpy (&power, &bits, sizeof (power));
     return series * 0.707106781f * power;
 }
+inline float decay (float x) noexcept { return decayTo (decayEnd (x)); }
 
 // One cycle: low from phase 0, high from 0.5, each half a level and two exponentials; zero mean. The times are parts of the cycle at the
 // tone's written pitch, so vibrato and glide keep the shape. jump and corner: the steps in level and in slope at 0 and at 0.5.

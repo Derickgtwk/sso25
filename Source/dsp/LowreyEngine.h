@@ -1478,29 +1478,37 @@ private:
     void project (const float* env, unsigned mask, KeyingSystem keying, KeyRange live, const float* groupGain = nullptr) noexcept
     {
         if (mask == 0) return;
-        int feet[kNumFootages], numFeet = 0;   // the footages in the mask, lowest first
-        for (int f = 0; f < kNumFootages; ++f)
-            if ((mask & (1u << f)) != 0) feet[numFeet++] = f;
         const KeyMapTable& map = keyMap[gen.model()];
         const int firstMaster = firstMasterOf (gen.model());
         const bool lamps = keying == KeyedByNeon && gen.hasLamps();
+        int keys[kNumKeys], numKeys = 0;   // the keys that sound, and how far each is open
+        float open[kNumKeys];
         for (int k = live.lo; k < live.hi; ++k)
         {
             const float e = groupGain != nullptr ? env[k] * groupGain[kRepeatGroupOfKey.group[k]] : env[k];
-            if (e < 1.0e-5f) continue;
-            for (int i = 0; i < numFeet; ++i)
+            if (! (e < 1.0e-5f)) { keys[numKeys] = k; open[numKeys++] = e; }
+        }
+        // one footage at a time, its sums at hand until the last key: with a full organ this is most of the engine's work
+        for (int f = 0; f < kNumFootages; ++f)
+        {
+            if ((mask & (1u << f)) == 0) continue;
+            const ToneMap* const row = map[f];
+            const float* const tones = ! lamps ? gen.sq : f == F4 ? gen.lamp4 : gen.lamp;
+            float* const c = collector + collectorOf (keying, f, 0);
+            float all = c[0], group[kCollectorSlots];   // group[0]: the keys without a flute group, not used
+            for (int g = 1; g < kCollectorSlots; ++g) group[g] = c[g];
+            group[0] = 0.0f;
+            for (int i = 0; i < numKeys; ++i)
             {
-                const int f = feet[i];
-                const ToneMap& tm = map[f][k];
-                const float* const tones = ! lamps ? gen.sq : f == F4 ? gen.lamp4 : gen.lamp;
-                float* const c = collector + collectorOf (keying, f, 0);
+                const ToneMap& tm = row[keys[i]];
                 // a coil tone takes the same path as every other tone (flute groups, triode filters, string amp)
                 const float tone = tm.coil != NoCoil ? coilTone[tm.coil - 1][tm.tone - firstMaster] : tones[tm.tone];
-                const float s = tone * e;
-                c[0] += s;
-                const int group = keying == KeyedLower ? tm.groupLower : tm.group;
-                if (group >= 0) c[1 + group] += s;
+                const float s = tone * open[i];
+                all += s;
+                group[1 + (keying == KeyedLower ? tm.groupLower : tm.group)] += s;
             }
+            c[0] = all;
+            for (int g = 1; g < kCollectorSlots; ++g) c[g] = group[g];
         }
     }
 
