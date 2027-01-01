@@ -631,7 +631,7 @@ static void runReaperKeys (NSView* view, const std::function<Params()>& read, co
     result ("reaper", downs == 2 && ups == 2 && ! stepped.empty() && kept, "space bar twice: " + std::to_string (downs) + " down and " + std::to_string (ups) + " up in the DAW; right arrow: "
             + (stepped.empty() ? "no next preset" : "next preset") + (kept ? "" : ", and it went to the DAW too"), "au-keys-");
 
-    const NSPoint glide = screenPoint (view, NSMakePoint (0.8850 * NSWidth ([view bounds]), 0.4140 * NSWidth ([view bounds])));
+    const NSPoint glide = screenPoint (view, NSMakePoint (0.8710 * NSWidth ([view bounds]), 0.4200 * NSWidth ([view bounds])));
     const auto free = read();
     buttonCG (glide, true);
     const auto held = changes (nameOf, free, read());
