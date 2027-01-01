@@ -879,34 +879,45 @@ static bool hostEditorLearn()
     Bus b;
     auto maps = [&] { Stream s; p.comp->getState (&s); return std::string (s.d.begin(), s.d.end()).find ("<Map ") != std::string::npos; };
     { Stream s; p.comp->getState (&s); s.pos = 0; p.comp->setState (&s); s.pos = 0; p.ctrl->setComponentState (&s); }   // the song is opened
-    for (int visit = 0; visit < 2 && ok; ++visit)
+    // The menu opens under the tab and its first entry, under the title, is MIDI Learn: how far down depends on the panel's
+    // size, which depends on the screen. One try per window: a try that misses can leave its menu open (a click outside the
+    // plugin does not close it on every system), and the next right click would only close that one.
+    const double tries[] = { 0.0, 0.17, 0.16, 0.18, 0.15, 0.19, 0.14, 0.2, 0.13, 0.22, 0.12 };
+    std::string seen;
+    for (double down : tries)
     {
+        const bool looking = down == 0.0;   // the first visit changes nothing
+        if (! ok || maps()) break;
         IPlugView* v = p.ctrl->createView (ViewType::kEditor);
         if (! v) { fail (H, "no editor"); ok = false; break; }
-        ViewRect r {}; v->getSize (&r); const int w = r.getWidth(), h = r.getHeight();
-        Win win (w, h + 60); ResizeFrame frame; frame.host = win.w; v->setFrame (&frame);
+        ViewRect r {}; v->getSize (&r);
+        Win win (r.getWidth(), r.getHeight() + 60); ResizeFrame frame; frame.host = win.w; v->setFrame (&frame);
         v->attached ((void*) win.w, kHostView); pumpUi (800);
-        for (bool down : { true, false }) { Events e; e.note (down, 0, 60); e.note (down, 0, 64); run (p, b, 256, &e); pumpUi (60); }
-        if (visit == 0) { if (daw.notice.dirty != 0) { fail (H, "the DAW was told to save a song nobody changed"); ok = false; } }
+        for (bool on : { true, false }) { Events e; e.note (on, 0, 60); e.note (on, 0, 64); run (p, b, 256, &e); pumpUi (60); }
+        if (looking) { if (daw.notice.dirty != 0) { fail (H, "the DAW was told to save a song nobody changed"); ok = false; } }
         else
         {
+            const ViewRect asked = r; v->getSize (&r); const int w = r.getWidth(), h = r.getHeight();   // as it is now
             const auto [rx, ry] = screenPos (win.w);
             const int x = rx + (int) std::lround (w * 0.2335), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
             auto click = [&] (int cx, int cy, int button) { mouseTo (cx, cy, false); pumpUi (150); mouseButton (cx, cy, true, button); pumpUi (80); mouseButton (cx, cy, false, button); pumpUi (400); };
-            for (double down : { 0.16, 0.17, 0.15, 0.175, 0.165, 0.18, 0.155, 0.185, 0.14, 0.19, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
-            {
-                if (maps()) break;
-                click (x, y, 3);
-                click (x + 40, y + (int) std::lround (h * down), 1);
-                Changes c; c.q.emplace_back (cc20, 0.8); run (p, b, 256, nullptr, &c); pumpUi (100);
-                if (! maps()) click (rx + w / 2, ry + h + 30, 1);   // closes what is open
-            }
-            pumpUi (200);
-            printf ("  a control learned: %s; the DAW was told %d time(s) that there is something to save\n", maps() ? "yes" : "no", daw.notice.dirty.load()); fflush (stdout);
-            if (! maps()) { fail (H, "no control could be learned (has the tab's menu changed?)"); ok = false; }
-            else if (daw.notice.dirty == 0) { fail (H, "a control was learned, and the DAW does not know that there is something to save"); ok = false; }
+            auto values = [&] { std::vector<double> all; for (auto& pr : p.params()) all.push_back (p.ctrl->getParamNormalized (pr.first)); return all; };
+            const auto before = values();
+            click (x, y, 3);
+            click (x + 40, y + (int) std::lround (h * down), 1);
+            Changes c; c.q.emplace_back (cc20, 0.8); run (p, b, 256, nullptr, &c); pumpUi (300);
+            const auto after = values();
+            int moved = 0; for (size_t k = 0; k < before.size() && k < after.size(); ++k) moved += std::abs (after[k] - before[k]) > 1e-6;
+            char line[200]; snprintf (line, sizeof line, "  tried %.3f down a panel of %dx%d (%dx%d before it opened) at %d,%d: %d parameters moved\n", down, w, h, asked.getWidth(), asked.getHeight(), rx, ry, moved);
+            seen += line;
         }
         v->removed(); v->setFrame (nullptr); v->release(); pumpUi (30);
+    }
+    if (ok)
+    {
+        printf ("  a control learned: %s; the DAW was told %d time(s) that there is something to save\n%s", maps() ? "yes" : "no", daw.notice.dirty.load(), seen.c_str()); fflush (stdout);
+        if (! maps()) { fail (H, "no control could be learned (has the tab's menu changed?)"); ok = false; }
+        else if (daw.notice.dirty == 0) { fail (H, "a control was learned, and the DAW does not know that there is something to save"); ok = false; }
     }
     p.close();
     return ok;
