@@ -655,7 +655,7 @@ static bool hostEditorResize()
         }
         else if (pass == 0)
         {
-            opensAt125 = std::abs (r.getWidth() - 1685) < 10;   // the panel is 1348 wide at 100%
+            opensAt125 = std::abs (r.getWidth() - 1520) < 10;   // the panel is 1216 wide at 100%
             pumpUi (300);
             int cw = check ("opened", v, w.w, 0, false);
             for (int k = 0; k < 2; ++k)

@@ -284,7 +284,7 @@ public:
 
 private:
     struct Group   { yup::String label; std::vector<TabButton*> tabs; yup::Rectangle<float> rail;
-                     std::vector<Fader*> faders; float faderW = 40.0f;   // small faders after the tabs (the Wow Wow's)
+                     std::vector<Fader*> faders; float faderW = 37.0f;   // small faders after the tabs (the Wow Wow's)
                      Piston* field = nullptr; };         // or a field that opens a menu (the Leslie's)
     struct Section { yup::String silk; std::vector<Group> groups; yup::Rectangle<float> area; };
     // The arrangements of the console (owner, 2026-12-26): the Lincolnwood's places, and one for playing; since 2026-12-31 a

@@ -1076,8 +1076,8 @@ static bool hostGuiSymph()
             return open();
         };
         const auto [rx, ry] = screenPos (win.w);
-        const double down = 0.0358 * h / w;   // the plate makes the window taller, or on a small screen the panel narrower
-        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.289), y = ry + (int) std::lround (nw * down);
+        const double down = 0.0394 * h / w;   // the plate makes the window taller, or on a small screen the panel narrower
+        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.309), y = ry + (int) std::lround (nw * down);
                             mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (500); return open(); };
         pump (800);
         std::vector<int> with, without;
@@ -1135,7 +1135,7 @@ static bool hostGuiArrows()
             return current();
         };
         const auto [rx, ry] = screenPos (win.w);
-        auto arrow = [&, rx = rx, ry = ry] { const int x = rx + (int) std::lround (w * 0.8555), y = ry + (int) std::lround (h * 0.0358);
+        auto arrow = [&, rx = rx, ry = ry] { const int x = rx + (int) std::lround (w * 0.8463), y = ry + (int) std::lround (h * 0.0394);
                                              mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (400); return current(); };
         auto need = [&] (int got, int want, const char* what) { if (got != want) { printf ("  preset %d, not %d\n", got, want); fail (H, what); ok = false; } };
         pump (800);
@@ -1404,7 +1404,7 @@ static bool hostGuiHeld()
     if (! in.gui || ! in.params) { fail (H, "no gui or no parameters"); in.close(); return false; }
     bool ok = true;
     struct Held { const char* name; double across; };
-    for (auto held : { Held { "Glide Switch", 0.8850 }, Held { "Golden Harp Switch", 0.9535 } })
+    for (auto held : { Held { "Glide Switch", 0.8710 }, Held { "Golden Harp Switch", 0.9470 } })
     {
         clap_id id = CLAP_INVALID_ID;
         for (uint32_t i = 0; i < in.params->count (in.p); ++i)
@@ -1418,7 +1418,7 @@ static bool hostGuiHeld()
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
         pumpUi ({ &in }, 800);
         const auto [rx, ry] = screenPos (win.w);
-        const int x = rx + (int) std::lround (w * held.across), y = ry + (int) std::lround (w * 0.4140);
+        const int x = rx + (int) std::lround (w * held.across), y = ry + (int) std::lround (w * 0.4200);
         mouseTo (x, y, false); pumpUi ({ &in }, 200);
         mouseButton (x, y, true); pumpUi ({ &in }, 200);
         if (! on())   // SDL missed the release that went to the closed window, and takes one press for a repeat of that one

@@ -22,10 +22,10 @@ namespace dims
 // Same console as the JUCE version: tabs and rails keep their size, everything is in base units.
 constexpr float kShoeW = 64;                           // the pedal's shoe
 constexpr float kPedalW = 162, kPaddleW = 46, kPaddleNameH = 17;   // the expression pedal with its side switches
-constexpr float stopW = 46, stopH = 108, rockW = 46, rockH = 86;
-constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
-constexpr float groupGap = 8, rowGap = 6, stopGap = 3, rockGap = 12, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
-constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
+constexpr float stopW = 42, stopH = 98, rockW = 42, rockH = 80;
+constexpr float railGap = 2, railPadX = 3, railPadTop = 3, railPadBottom = 4;
+constexpr float groupGap = 8, rowGap = 4, stopGap = 2, rockGap = 8, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
+constexpr float panelPadX = 14, panelPadTop = 5, panelPadBottom = 7;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
 constexpr float kGroupFieldW = 50;   // the Leslie's MODE field, about a tab wide (owner, 2026-12-30)
@@ -1270,7 +1270,7 @@ void DrawbarControl::paint (yup::Graphics& g)
             g.setFillColor (ink.withAlpha (ivory ? 0.55f : 0.6f));
             g.fillRect (R (cx - flat + 5.0f, y + 0.5f * step - 0.3f, 2.0f * flat - 11.0f, 0.6f));
             g.setFillColor (ink);
-            skin::text (g, yup::String (n), skin::sans (8.8f), R (cx - flat, y - 0.5f * step, 2.0f * flat, step), yup::Justification::center, 0.0f, 1.0f);
+            skin::text (g, yup::String (n), skin::sans (std::min (8.8f, step * 1.02f)), R (cx - flat, y - 0.5f * step, 2.0f * flat, step), yup::Justification::center, 0.0f, 1.0f);
         }
         // in the strip's shade where it comes out
         g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (ivory ? 0.5f : 0.7f), kBarLip, yup::Colors::black.withAlpha (0.0f), kBarLip + 5.0f));
@@ -3348,7 +3348,7 @@ void LowreyAudioProcessorEditor::layout()
     for (auto& d : drawbars) { if (! bars) d.letGo(); d.setVisible (bars); }
     drawbarWell = {};
     shownWow = proc.getPlain (kParamPedalWow) >= 0.5f;
-    const float pedalsW = kPedalW, beforePedals = 20.0f;
+    const float pedalsW = kPedalW, beforePedals = 12.0f;
     auto sectionWidth = [this] (const std::vector<Group>& list, float gap)
     {
         float w = 0;
@@ -3410,7 +3410,7 @@ void LowreyAudioProcessorEditor::layout()
             for (auto* t : g.tabs) { t->setTopLeft ({ tx, ty }); tx += t->getWidth() + railGap; }
             // its small faders stand after the rockers, on the bare metal
             float fx = g.tabs.empty() ? x : g.rail.getRight() + kGroupFaderGap;
-            for (auto* f : g.faders) { f->setBounds ({ fx, railY - 1.0f, g.faderW, 96.0f }); fx += g.faderW; }
+            for (auto* f : g.faders) { f->setBounds ({ fx, railY - 1.0f, g.faderW, rockH + 9.0f }); fx += g.faderW; }
             if (g.field != nullptr) g.field->setBounds ({ fx, railY, kGroupFieldW, g.rail.getHeight() });
             next += groupAdvance (g) + gap;
             x = next;
@@ -3614,7 +3614,7 @@ void LowreyAudioProcessorEditor::layout()
         place ("", { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gWow] },
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
         sections.back().area = { left, y, inner, stopRow };
-        playButtons (left + inner - pedalsW, y + railTop, pedalsW, 106.0f);
+        playButtons (left + inner - pedalsW, y + railTop, pedalsW, 96.0f);
         keySlipArea = { left + 0.5f * (inner - slipW), y + silkH * 0.5f - keySlipH * 0.5f, slipW, keySlipH };
     }
     else
@@ -3641,6 +3641,7 @@ void LowreyAudioProcessorEditor::layout()
                    four = great ("4'", { "gr_solo4", "gr_flute4", "gr_string4" }), high = great ("4' - 2' - 2⅔'", { kOctaveTab.id, kGreatTibia2Tab.id, kGreatTibia223Tab.id });
         // the two rockers stand under two tabs of the Swell with the Great's first one close by: a little narrower, for their slot
         for (auto* t : stock[gVibrato].tabs) t->setSize ({ rockW - 2.0f, rockH });
+        for (auto* t : effects.tabs) t->setSize ({ 38.0f, stopH });
         sections.push_back ({ "GREAT", columns ({ stock[gVibrato], low, eight, four, high, sound }, xs, y), { left, y, inner, stopRow } });
         y += stopRow + stopGap;
         // the Leslie in one corner, found without looking, the expression pedal in the other, as on the organ (owner, 2026-12-26)
@@ -3655,7 +3656,7 @@ void LowreyAudioProcessorEditor::layout()
             for (auto* t : g.tabs) t->setTopLeft ({ t->getX() + by, t->getY() });
             g.rail = skin::moved (g.rail, by, 0.0f);
         }
-        playButtons (left + inner - pedalsW, y + railTop, pedalsW, 106.0f);
+        playButtons (left + inner - pedalsW, y + railTop, pedalsW, 96.0f);
     }
     // SYNC over the speed it changes, on the line of the group's name
     syncButton.setBounds ({ repeatFader.getBounds().getCenterX() - 21.0f, repeatFader.getBounds().getY() - 15.0f, 42.0f, 18.0f });

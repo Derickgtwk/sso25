@@ -10,16 +10,16 @@ mkdir -p "$out"; : > "$out/results.txt"
 say() { echo "$@" | tee -a "$out/results.txt"; }
 n=0
 shot() { n=$((n + 1)); screencapture -x "$out/$(printf %02d $n)-$1.png"; }
-# X Y W H: the window; PX PW: the panel in it (1348 x 651, below the title and the top bar, 28 each). On a small screen the
+# X Y W H: the window; PX PW: the panel in it (1216 x 591, below the title and the top bar, 28 each). On a small screen the
 # system stops the window at the screen's width, wider than the panel, which then has a margin on each side.
 place() {
     read -r id X Y W H <<< "$("$windows" $p | sort -k4 -n -r | head -1)"
-    PW=$(( (H - 56) * 1348 / 651 )); (( PW > W )) && PW=$W; PX=$((X + (W - PW) / 2))
+    PW=$(( (H - 56) * 1216 / 591 )); (( PW > W )) && PW=$W; PX=$((X + (W - PW) / 2))
 }
 open_app() { open -n "$app"; sleep 9; p=$(pgrep -n -x SSO-25); place; echo "app $p window $W x $H at $X,$Y"; }
 quit_app() { osascript -e 'tell application "SSO-25" to quit' > /dev/null 2>&1; for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 $p 2>/dev/null || return; sleep 1; done; say "FAIL did not quit"; kill -9 $p; }
 # the green lights of the UPPER meter, on the wood, measured from the panel's foot (as in standalone_keys_sound.sh)
-lit() { "$input" green $((PX + PW * 472 / 1000)) $((Y + H - PW * 473 / 1000)) $((PW * 43 / 1000)) $((PW * 6 / 1000)) "$out/part.png"; }
+lit() { "$input" green $((PX + PW * 523 / 1000)) $((Y + H - PW * 475 / 1000)) $((PW * 48 / 1000)) $((PW * 6 / 1000)) "$out/part.png"; }
 plays() {   # plays <yes|no> <when>
     local before now got=no need=$((W * 2 / 100)); before=$(lit);   # a smaller window has fewer lights to count
     "$input" key 0 down
@@ -37,15 +37,15 @@ open_app; shot open
 [[ -n $W ]] && r=PASS || r=FAIL; say "$r opens without asking for the microphone"
 plays yes "as soon as the app opens"
 "$input" click $((X + W / 2)) $((Y + H - 8)); plays yes "after a click on the wood"
-bar=$((Y + H - W * 679 / 1348 + 14)); "$input" click $((X + W * 966 / 1000)) $bar; sleep 2; shot settings; "$input" key 53 tap; sleep 1; plays yes "after the Settings"
+bar=$((Y + H - W * 619 / 1216 + 14)); "$input" click $((X + W * 966 / 1000)) $bar; sleep 2; shot settings; "$input" key 53 tap; sleep 1; plays yes "after the Settings"
 w0=$W; "$input" key 27 tap cmd; sleep 2; place; w1=$W; "$input" key 24 tap cmd; sleep 2; place; (( w1 < w0 && W > w1 )) && r=PASS || r=FAIL; say "$r Cmd - and +: $w0, $w1, $W wide"
 for _ in 1 2 3; do "$input" key 27 tap cmd; sleep 1; done; sizes=""; place; first="${W}x$H"   # below 100 %, where the window used to lose size
 for i in 0 1 2 3 4 5 6; do place; sizes="$sizes ${W}x$H"; (( i < 6 )) && { "$input" click $((X + W - 145)) $((Y + 28 + 14)); sleep 2; }; done
 [[ "${W}x$H" == "$first" && $(tr ' ' '\n' <<< "$sizes" | grep . | sort -u | wc -l) -eq 2 ]] && r=PASS || r=FAIL; say "$r keeps its size with the on-screen keyboard opened and closed:$sizes"
 for _ in 1 2 3; do "$input" key 24 tap cmd; sleep 1; done; place
 # the menu opens under the tab, as large in a small window as in a large one: how much of the picture there changes
-under() { screencapture -x -R$((PX + PW * 81 / 1348 + 10)),$((Y + H - PW * 465 / 1348 + 2)),235,40 "$out/under-$1.png"; }
-under before; "$input" click $((PX + PW * 103 / 1348)) $((Y + H - PW * 526 / 1348)) ctrl; sleep 2; under open; shot ctrl-click; "$input" click $((X + W / 2)) $((Y + 8)); sleep 1; under closed
+under() { screencapture -x -R$((PX + PW * 74 / 1216 + 10)),$((Y + H - PW * 410 / 1216 + 2)),235,40 "$out/under-$1.png"; }
+under before; "$input" click $((PX + PW * 96 / 1216)) $((Y + H - PW * 471 / 1216)) ctrl; sleep 2; under open; shot ctrl-click; "$input" click $((X + W / 2)) $((Y + 8)); sleep 1; under closed
 o=$("$input" differ "$out/under-before.png" "$out/under-open.png"); c=$("$input" differ "$out/under-before.png" "$out/under-closed.png"); (( o >= 40 && c >= 0 && c < 10 )) && r=PASS || r=FAIL; say "$r Ctrl and click opens the menu, a click on the title closes it: $o, then $c of 1000 pixels under the tab changed"
 
 # the system's output changes: the app follows it (nothing was chosen in Settings)

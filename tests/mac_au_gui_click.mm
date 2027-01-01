@@ -440,11 +440,11 @@ static void runVariant (const std::function<NSView*()>& makeView, const std::fun
     pump (3.0);
     dumpWindows ("after open");
 
-    // the first three Swell tabs at 100% (the panel is 1348 points wide there): the Lincolnwood's arrangement has
+    // the first three Swell tabs at 100% (the panel is 1216 points wide there): the Lincolnwood's arrangement has
     // them in its first row, and the plate opens below everything
-    const CGFloat s = NSWidth ([view bounds]) / 1348.0;
-    const CGFloat tabY = 125 * s;
-    const NSPoint tabs[] = { { 55 * s, tabY }, { 103 * s, tabY }, { 151 * s, tabY } };
+    const CGFloat s = NSWidth ([view bounds]) / 1216.0;
+    const CGFloat tabY = 115 * s;
+    const NSPoint tabs[] = { { 52 * s, tabY }, { 96 * s, tabY }, { 140 * s, tabY } };
 
     // the windows of the hosting service, each captured on its own (out of process only)
     const auto services = prefix == "out-of-process-" ? serviceWindows() : std::vector<std::pair<int, CGRect>> {};
@@ -621,7 +621,7 @@ static void runReaperKeys (NSView* view, const std::function<Params()>& read, co
     [NSApp activateIgnoringOtherApps:YES];
     pump (2.0);
     auto* app = (SSOReaperApp*) NSApp;
-    clickCG (screenPoint (view, NSMakePoint (NSMidX ([view bounds]), 353 * NSWidth ([view bounds]) / 1348.0))); pump (0.5);   // the metal between two rows
+    clickCG (screenPoint (view, NSMakePoint (NSMidX ([view bounds]), 314 * NSWidth ([view bounds]) / 1216.0))); pump (0.5);   // the metal between two rows
     tapKey (49); tapKey (49);
     const int downs = app->downs, ups = app->ups;
     const auto before = read();
