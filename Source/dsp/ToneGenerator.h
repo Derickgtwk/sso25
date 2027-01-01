@@ -133,14 +133,15 @@ public:
         }
         for (float& t : sq) t = 0.0f;
         for (float& t : lamp) t = 0.0f;
-        listed[0] = listed[1] = lampListed[0] = lampListed[1] = 0; numListed = numLamps = 0;
+        for (float& t : lamp4) t = 0.0f;
+        forgetLists();
         setTuneCents (tune);
     }
     int model() const noexcept { return generator; }
 
-    // The Lincolnwood's dividers from their circuit (TubeDividers.h), with an output of their own for the neons: lamp. Without it, or on
+    // The Lincolnwood's dividers from their circuit (TubeDividers.h), with outputs of their own for the neons: lamp, and lamp4 for the 4'. Without it, or on
     // the H25R's generator, every key reads sq. The engine calls it while nothing sounds.
-    void setTubeDividers (bool on) noexcept { tubeDividers = on; listed[0] = listed[1] = lampListed[0] = lampListed[1] = 0; numListed = numLamps = 0; }
+    void setTubeDividers (bool on) noexcept { tubeDividers = on; forgetLists(); }
     bool tubeDividersChosen() const noexcept { return tubeDividers; }
     bool hasLamps() const noexcept { return tubeDividers && generator == GenLincolnwood; }
 
@@ -161,6 +162,7 @@ public:
         }
         for (auto& s : sq) s = 0.0f;
         for (auto& s : lamp) s = 0.0f;
+        for (auto& s : lamp4) s = 0.0f;
         for (auto& s : v1z) s = 0.0f;
     }
 
@@ -180,8 +182,8 @@ public:
     // need (optional): bit i of need[i / 64] set = tone i is read this sample. The other divider
     // tones are not worked out (sq[i] keeps an old value): a tone is a pure function of the
     // masters' phase and count, so the ones that are worked out come out exactly the same.
-    // The V1 tones (masters) are always worked out. needLamp: the same for lamp, read only with hasLamps().
-    void tick (const double (&pitchMul)[12], const uint64_t* need = nullptr, const uint64_t* needLamp = nullptr) noexcept
+    // The V1 tones (masters) are always worked out. needLamp and needLamp4: the same for lamp and lamp4, read only with hasLamps().
+    void tick (const double (&pitchMul)[12], const uint64_t* need = nullptr, const uint64_t* needLamp = nullptr, const uint64_t* needLamp4 = nullptr) noexcept
     {
         for (int fam = 0; fam < 12; ++fam)
         {
@@ -204,18 +206,12 @@ public:
             for (int j = 0; j < numListed; ++j) sq[list[j]] = toneAt (family[list[j]], octavesBelowMaster[list[j]]);
             return;
         }
-        for (int j = 0; j < numListed; ++j)
-        {
-            const int i = list[j], n = octavesBelowMaster[i];
-            sq[i] = n == 1 ? toneAt (family[i], 1) : tubeToneAt (tubeWaves->contact[i], family[i], n);
-        }
+        tubeTones (tubeWaves->contact, list, numListed, sq);
         listTones (needLamp, lampListed, lampList, numLamps);
-        for (int i = numTones - 12; i < numTones; ++i) lamp[i] = v1z[family[i]];
-        for (int j = 0; j < numLamps; ++j)
-        {
-            const int i = lampList[j];
-            lamp[i] = tubeToneAt (tubeWaves->lamp[i], family[i], octavesBelowMaster[i]);
-        }
+        for (int i = numTones - 12; i < numTones; ++i) lamp[i] = lamp4[i] = v1z[family[i]];
+        tubeTones (tubeWaves->lamp, lampList, numLamps, lamp);
+        listTones (needLamp4, lamp4Listed, lamp4List, numLamps4);
+        tubeTones (tubeWaves->lamp4, lamp4List, numLamps4, lamp4);
     }
 
     // The same ratio for all twelve.
@@ -235,6 +231,7 @@ public:
     }
 
     float lamp[kMaxTones + 1] {}; // the same tones as the neons pass them (hasLamps() only)
+    float lamp4[kMaxTones + 1] {}; // and as those of the 4' pass them
     float sq[kMaxTones + 1] {}; // raw tone: the divider wave (fast fall, slow rise), the cosine-cap pulse from the V1 masters
 
 private:
@@ -305,23 +302,42 @@ private:
 
     // The same from the circuit. Here a stage switches when the plates of the one above it rise (its triode's plate falls then), not when
     // they fall: 2^(n-1) - 1 cycles of the master later.
-    float tubeToneAt (const tubes::Wave& w, int fam, int n) const noexcept
+    // All the tones of a list at once, in three passes, so that the exponentials, the costly part, go four or more at a time.
+    void tubeTones (const tubes::Wave* waves, const int* tones, int count, float* out) const noexcept
     {
-        const uint32_t cycles = 1u << n;
-        const double div = (double) cycles;
-        const double ph = ((double) ((counter[fam] + 1u - (cycles >> 1)) & (cycles - 1u)) + phase[fam]) / div;
-        const double dt = incNow[fam] / div;
-        const double p1 = ph < 0.5 ? ph + 0.5 : ph - 0.5;
-        double v = w.at (ph);
-        v += 0.5 * (w.jump[0] * polyBlep (ph, dt) + w.jump[1] * polyBlep (p1, dt));
-        v += dt * (w.corner[0] * (polyBlamp (ph, dt) - dt / 12.0) + w.corner[1] * (polyBlamp (p1, dt) - dt / 12.0));   // less the PolyBLAMP's own mean
-        return (float) v;
+        float level[kMaxTones], a[kMaxTones], b[kMaxTones], ta[kMaxTones], tb[kMaxTones];
+        for (int j = 0; j < count; ++j)
+        {
+            const int i = tones[j], fam = family[i];
+            const uint32_t cycles = 1u << octavesBelowMaster[i];
+            const double div = oneOver[octavesBelowMaster[i]];
+            const double ph = ((double) ((counter[fam] + 1u - (cycles >> 1)) & (cycles - 1u)) + phase[fam]) * div;
+            const double dt = incNow[fam] * div;
+            const tubes::Wave& w = waves[i];
+            const int high = ph < 0.5 ? 0 : 1;
+            const double t = ph - 0.5 * high;
+            const auto& h = w.half[high];
+            double edges = -(w.corner[0] + w.corner[1]) * dt * dt * (1.0 / 12.0);   // less the PolyBLAMP's own mean
+            if (t < dt || t > 0.5 - dt)   // beside a step
+            {
+                const double p1 = high == 0 ? ph + 0.5 : ph - 0.5;
+                edges += 0.5 * (w.jump[0] * polyBlep (ph, dt) + w.jump[1] * polyBlep (p1, dt))
+                       + dt * (w.corner[0] * polyBlamp (ph, dt) + w.corner[1] * polyBlamp (p1, dt));
+            }
+            level[j] = (float) (h.level + edges);
+            a[j] = (float) h.a; ta[j] = (float) (h.ra * t);
+            b[j] = (float) h.b; tb[j] = (float) (h.rb * t);
+        }
+        float value[kMaxTones];
+        for (int j = 0; j < count; ++j) value[j] = level[j] + a[j] * tubes::decay (ta[j]) + b[j] * tubes::decay (tb[j]);
+        for (int j = 0; j < count; ++j) out[tones[j]] = value[j];
     }
+    static constexpr double oneOver[kMaxStage + 1] = { 1.0, 0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625, 0.0078125, 0.00390625 };
 
-    // Every Lincolnwood divider's two waves, at the level of the wave it has without them. Made once, by the first generator.
+    // Every Lincolnwood divider's three waves, at the level of the wave it has without them. Made once, by the first generator.
     struct TubeWaves
     {
-        tubes::Wave lamp[kFirstMasterTone], contact[kFirstMasterTone];
+        tubes::Wave lamp[kFirstMasterTone], lamp4[kFirstMasterTone], contact[kFirstMasterTone];
         TubeWaves()
         {
             for (int i = 0; i < kFirstMasterTone; ++i)
@@ -329,7 +345,8 @@ private:
                 const int midi = kBaseMidi + i, n = (kFirstMasterTone + 11 - i) / 12;
                 const double hz = 440.0 * std::pow (2.0, (midi - 69) / 12.0), rms = dividerRms (n);
                 lamp[i] = tubes::lampWave (hz, rms);
-                if (n > 1) contact[i] = tubes::contactWave (tubes::networkOf (midi % 12, n), hz, rms);
+                lamp4[i] = tubes::fourFootWave (midi % 12, n, hz, rms);
+                contact[i] = tubes::contactWave (tubes::networkOf (midi % 12, n), hz, rms);
             }
         }
         static double dividerRms (int n)
@@ -366,6 +383,11 @@ private:
     static inline const double capMean  = (std::sin (kPi * kD) / kPi - kD * capCos) * capScale;
 
     // the divider tones a mask asks for (none: all of them); the list is made again only when the mask changes
+    void forgetLists() noexcept
+    {
+        for (int i = 0; i < 2; ++i) listed[i] = lampListed[i] = lamp4Listed[i] = 0;
+        numListed = numLamps = numLamps4 = 0;
+    }
     void listTones (const uint64_t* mask, uint64_t (&was)[2], int (&tones)[kMaxTones], int& count) const noexcept
     {
         const uint64_t wanted[2] = { mask != nullptr ? mask[0] : ~(uint64_t) 0, mask != nullptr ? mask[1] : ~(uint64_t) 0 };
@@ -392,6 +414,8 @@ private:
     int list[kMaxTones] {}, numListed = 0;
     uint64_t lampListed[2] {};   // the same for lamp
     int lampList[kMaxTones] {}, numLamps = 0;
+    uint64_t lamp4Listed[2] {};   // and for lamp4
+    int lamp4List[kMaxTones] {}, numLamps4 = 0;
     bool tubeDividers = false;
     const TubeWaves* tubeWaves = &allTubeWaves();
 };

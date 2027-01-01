@@ -1724,7 +1724,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
             if (yup::isPositiveAndBelow (key, kMidiKeys) && idx >= 0)
                 midiMap[(size_t) key] = idx | (t->getBoolAttribute ("toggle") ? kToggleFlag : 0);
         }
-    tubeDividers = state->getBoolAttribute ("tubeDividers");   // a project from before it: off
+    tubeDividers = state->getBoolAttribute ("tubeDividers");   // a project from before them keeps the sound it was made with
     if (state->hasAttribute ("uiScale"))
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
     // The oversampling is the user's now, not the project's (UserSettings). A project saved before

@@ -1,39 +1,63 @@
 #pragma once
-// The Lincolnwood's tube dividers from their circuit (owner, 2027-01-01): an option, beside the waves of ToneGenerator.h that were
-// fitted to scope captures of a Heritage.
+// The Lincolnwood's tube dividers from their circuit (owner, 2027-01-01): what it plays, unless the waves of ToneGenerator.h that were
+// fitted to scope captures of a Heritage are chosen instead.
 //
 // Each divider is a triode and a multi-plate tetrode wired as a flip-flop: the triode and the tetrode's screen grid hold each other, and
-// the tetrode's plates only listen in. So it has two outputs, and they do not sound alike:
-//  - the lamps: the plates, behind the neons of the upper manual's 8', 4' and 2'. A plate falls at once and rises through 3.3M and
-//    4.7M with the stray capacitance across them, in the same time at any pitch: a low tone is almost a perfect square. Its supply, the
-//    key's firing pac (270K, .01), sags a little while the plate draws current;
+// the tetrode's plates only listen in. So it has several outputs, and they do not sound alike:
+//  - the upper manual's 8' and 2': a plate, behind a neon. It falls at once and rises through 3.3M and 4.7M with the stray capacitance
+//    across them, in the same time at any pitch: a low tone is almost a perfect square. Its supply, the key's firing pac (270K, .01),
+//    sags a little while the plate draws current;
+//  - the upper manual's 4': a plate with a capacitor of its own in the firing pac: 30 pF on the 1st divider, 60 on the 2nd, 120 below.
+//    On a 6FH8 it is plate 3 (pin 1), which takes 2 % of the current: it can only move the capacitor as slowly down as up, and the tone
+//    is mellow. On a 6X8 it is the main plate: down at once, up slowly, with even harmonics;
 //  - the contacts: the screen grid through .01, for the upper 16' and mutations and the whole lower manual. It carries the flip-flop's own
-//    capacitors, so it rises slowly, its low half creeps up, and the .01 lets both sag: rounder, with more even harmonics.
+//    capacitors, so it rises slowly, and the .01 lets both halves sag: rounder, with more even harmonics.
 //
-// Values: SSO/25 service manual Dwg. 2A to 2C, and Dwg. 8 of the older Lincolnwood SS-25, which draws the inside of the divider networks
-// (P-8647). Simulated in ngspice; the tubes' curves, the oscillator's drive and the strays are estimates. The constants below are
-// fitted to those runs: harmonics 2 to 8 within 1 dB for the networks -2 and -3, within 3 dB for the -1.
-//
-// The contact of each 1st divider keeps the Heritage's wave: there the simulation leans on the oscillator's drive, and missed the capture.
+// Tubes (SSO/25 Dwg. 2A to 2C): 6FH8 in the 1st and 2nd dividers, and in the 3rd of C to E; 6X8 below.
+// Values: those drawings, and Dwg. 8 of the older Lincolnwood SS-25, which draws the inside of the divider networks (P-8647). Simulated in
+// ngspice with the tubes' curves from their data sheets (RCA 6FH8, GE 6X8); the 6X8's tetrode is taken as the 6FH8's. Estimates: the
+// oscillator's drive, the strays (12 pF on a plate), which plate of a pair feeds the 8' and which the 2' (taken as the main one).
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 
 namespace lowrey::tubes
 {
 // The flip-flop's capacitors differ by network. The screen grid after each switch, in units of half its swing from its resting level:
 // how far off it starts and the time it takes (seconds), in its low half and in its high half.
 struct Network { double lowFrom, lowTau, highFrom, highTau; };
-inline constexpr Network kP8647_1 { -0.264, 134.6e-6, -1.433,  78.2e-6 };   //  470 pF
-inline constexpr Network kP8647_2 { -0.291, 136.6e-6, -1.476, 106.7e-6 };   // 1000 pF
-inline constexpr Network kP8647_3 { -0.302, 279.7e-6, -1.460, 213.5e-6 };   // 2200 pF
+inline constexpr Network kP8647_A1 { 0.0,   100.0e-6, -1.520, 138.4e-6 };   // 1000 pF, driven by the oscillator through 1500
+inline constexpr Network kP8647_1 { -0.014, 340.2e-6, -1.331,  75.9e-6 };   //  470 pF
+inline constexpr Network kP8647_2 { -0.011, 316.9e-6, -1.346, 108.3e-6 };   // 1000 pF
+inline constexpr Network kP8647_3 { -0.124,   3.0e-3, -1.355, 226.5e-6 };   // 2200 pF
 inline constexpr double kContactTau = 10.7e-3;   // the .01 into the keys' isolation resistors
-inline constexpr double kPlateTau = 24.0e-6, kPacTau = 2.7e-3, kPacSag = 0.07;
+inline constexpr double kPlateTau = 21.7e-6, kPacTau = 2.7e-3, kPacSag = 0.098;
+// The 4' plates: the 6X8's (120 pF) as the others but slower; the 6FH8's by divider, the time down and the time up.
+inline constexpr double kFourFootTau = 251.0e-6, kFourFootSag = 0.12;
+inline constexpr double kWeakPlate[3][2] = { { 126.0e-6, 73.0e-6 }, { 147.0e-6, 130.0e-6 }, { 269.0e-6, 238.0e-6 } };
 
-// The network of divider n (2 and up; every 1st has the -A1): F to A# have one tube less than C to E and go through the -1; B goes as C to E.
+// The network of divider n: every 1st has the -A1, F to A# have one tube less than C to E and go through the -1; B goes as C to E.
 constexpr const Network& networkOf (int family, int n) noexcept
 {
     const bool fToASharp = family >= 5 && family <= 10;
+    if (n == 1) return kP8647_A1;
     return fToASharp ? (n == 2 ? kP8647_1 : n == 3 ? kP8647_2 : kP8647_3) : (n == 2 ? kP8647_2 : kP8647_3);
+}
+
+// exp (-x) for x from 0 up, within 3e-6 of it: a power of two and a short series, without a branch, so that a loop of them can go four at a
+// time. Past 40 it stays at exp (-40), which is nothing. Every tone asks for two a sample.
+inline float decay (float x) noexcept
+{
+    x = x < 40.0f ? x : 40.0f;
+    const float y = x * 1.44269504f;
+    const int32_t whole = (int32_t) y;
+    const float z = (0.5f - (y - (float) whole)) * 0.693147181f;   // -0.35 to 0.35
+    const float series = 1.0f + z * (1.0f + z * (1.0f / 2 + z * (1.0f / 6 + z * (1.0f / 24 + z * (1.0f / 120)))));
+    const int32_t bits = (127 - whole) * (1 << 23);
+    float power;
+    std::memcpy (&power, &bits, sizeof (power));
+    return series * 0.707106781f * power;
 }
 
 // One cycle: low from phase 0, high from 0.5, each half a level and two exponentials; zero mean. The times are parts of the cycle at the
@@ -71,14 +95,28 @@ struct Wave
     }
 };
 
-// The plate's tone, for the lamps. hz: the tone's.
-inline Wave lampWave (double hz, double rms) noexcept
+// A plate that falls at once, for the lamps. hz: the tone's.
+inline Wave lampWave (double hz, double rms, double riseTau = kPlateTau, double pacSag = kPacSag) noexcept
 {
     Wave w;
-    const double rise = 1.0 / (kPlateTau * hz), pac = 1.0 / (kPacTau * hz);
-    const double sag = kPacSag / (1.0 + std::exp (-0.5 * pac));   // it recovers while the plate is up and sags while it is down
+    const double rise = 1.0 / (riseTau * hz), pac = 1.0 / (kPacTau * hz);
+    const double sag = pacSag / (1.0 + std::exp (-0.5 * pac));   // it recovers while the plate is up and sags while it is down
     w.half[0].level = -1.0;
     w.half[1] = { 1.0, -(2.0 - sag), rise, -sag, pac };
+    w.finish (rms);
+    return w;
+}
+
+// The 4' lamps' tone, of divider n of a family.
+inline Wave fourFootWave (int family, int n, double hz, double rms) noexcept
+{
+    const bool is6X8 = n >= (family <= 4 ? 4 : 3);
+    if (is6X8) return lampWave (hz, rms, kFourFootTau, kFourFootSag);
+    Wave w;
+    const double fall = 1.0 / (kWeakPlate[n - 1][0] * hz), rise = 1.0 / (kWeakPlate[n - 1][1] * hz);
+    const double eFall = std::exp (-0.5 * fall), eRise = std::exp (-0.5 * rise);   // each half starts where the other one ended
+    w.half[0] = { -1.0, 2.0 * (1.0 - eRise) / (1.0 - eRise * eFall), fall };
+    w.half[1] = { 1.0, -2.0 * (1.0 - eFall) / (1.0 - eRise * eFall), rise };
     w.finish (rms);
     return w;
 }

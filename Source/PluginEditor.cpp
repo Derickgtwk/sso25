@@ -2671,8 +2671,8 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
             organMenu.note (yup::String ("This preset mixes them: tones ") + LowreyAudioProcessor::generatorName (proc.getGenerator())
                             + ", keys " + LowreyAudioProcessor::keyingName (proc.getKeying()));
         const bool dividers = proc.getTubeDividers();
-        organMenu.note ("On trial. Saved with the project, not in presets");
-        organMenu.item ("Lincolnwood: dividers from the circuit  (hollower low notes on the Swell)", proc.getGenerator() == 0, dividers, [this, dividers] { proc.setTubeDividers (! dividers); proc.changedByHand(); });
+        organMenu.note ("The Lincolnwood's tone dividers. Saved with the project, not in presets");
+        organMenu.item ("Dividers from the SSO-25's circuit  (off: the earlier sound, one wave for every tab)", proc.getGenerator() == 0, dividers, [this, dividers] { proc.setTubeDividers (! dividers); proc.changedByHand(); });
         m.addSub (yup::String ("Organ: ") + LowreyAudioProcessor::organName (organ), organMenu);
     }
 

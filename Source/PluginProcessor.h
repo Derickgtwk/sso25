@@ -351,7 +351,7 @@ private:
     std::atomic<int> preampTube { 0 };
     std::atomic<int> leslieSpeaker { kDefaultSpeaker }, lastCone { kDefaultSpeaker };
     std::atomic<int> keying { 0 }, generator { 0 };
-    std::atomic<bool> tubeDividers { false };
+    std::atomic<bool> tubeDividers { true };
     std::atomic<int> choirVowelNow { 5 };
 
     static constexpr int kToggleFlag = 0x10000;
