@@ -2543,7 +2543,7 @@ void LowreyAudioProcessorEditor::showLayoutMenu()
 {
     auto m = newMenu (&layoutButton);
     m.item ("Lincolnwood: placed as on the real organ", true, arrangement == kLincolnwood, [this] { setArrangement (kLincolnwood); });
-    m.item ("Performance: what you play with, near the keys", true, arrangement == kPerformer, [this] { setArrangement (kPerformer); });
+    m.item ("Performance: each stop over its like, for playing", true, arrangement == kPerformer, [this] { setArrangement (kPerformer); });
     m.item ("Average Organist: the Swell's flutes on drawbars", true, arrangement == kDrawbarPanel, [this] { setArrangement (kDrawbarPanel); });
     showMenu (m);
 }
@@ -3529,26 +3529,23 @@ void LowreyAudioProcessorEditor::layout()
         Group name; name.label = "DRAWBARS"; name.rail = drawbarWell.withX (left).withY (rowY + railTop);
         sections.back().groups.push_back (name);
     };
-    // side by side on one row, the effects before the Great as on the organ, or after it
-    auto effectsAndGreat = [&] (float rowY, bool effectsFirst)
+    // side by side on one row, the effects before the Great as on the organ, the sustain and attack tabs at their head
+    auto effectsAndGreat = [&] (float rowY)
     {
         std::vector<Group> fx { stock[gVoices] }, gr { stock[gGr8], stock[gGr4], stock[gGr2] };
-        if (organ)
-        {
-            auto& voices = fx.front();
-            voices.label = "";
-            voices.tabs.insert (voices.tabs.begin(), stock[gSustain].tabs.begin(), stock[gSustain].tabs.end());
-            // three tabs more than the row has room for: every tab of it a little narrower, as high as ever
-            size_t count = voices.tabs.size();
-            for (auto& g : gr) count += g.tabs.size();
-            const float pads = 4.0f * 2.0f * railPadX + 4.0f * rowGroups, tabW = (inner - pads + 4.0f * railGap) / (float) count - railGap;
-            for (auto* list : { &fx, &gr })
-                for (auto& g : *list)
-                    for (auto* t : g.tabs) t->setSize ({ tabW, stopH });
-        }
+        auto& voices = fx.front();
+        voices.label = "";
+        voices.tabs.insert (voices.tabs.begin(), stock[gSustain].tabs.begin(), stock[gSustain].tabs.end());
+        // three tabs more than the row has room for: every tab of it a little narrower, as high as ever
+        size_t count = voices.tabs.size();
+        for (auto& g : gr) count += g.tabs.size();
+        const float pads = 4.0f * 2.0f * railPadX + 4.0f * rowGroups, tabW = (inner - pads + 4.0f * railGap) / (float) count - railGap;
+        for (auto* list : { &fx, &gr })
+            for (auto& g : *list)
+                for (auto* t : g.tabs) t->setSize ({ tabW, stopH });
         const float fxW = sectionWidth (fx, rowGroups), grW = sectionWidth (gr, rowGroups);
-        place ("SPECIAL EFFECTS", fx, { effectsFirst ? left : left + inner - fxW, rowY, fxW, stopRow }, true);
-        place ("GREAT", gr, { effectsFirst ? left + inner - grW : left, rowY, grW, stopRow }, true);
+        place ("SPECIAL EFFECTS", fx, { left, rowY, fxW, stopRow }, true);
+        place ("GREAT", gr, { left + inner - grW, rowY, grW, stopRow }, true);
     };
     if (organ)
     {
@@ -3559,7 +3556,7 @@ void LowreyAudioProcessorEditor::layout()
         // looking: over it the rockers used while playing, beside it the Wow Wow (owner, 2027-01-01).
         swellRow (y);
         y += stopRow + stopGap;
-        effectsAndGreat (y, true);
+        effectsAndGreat (y);
         y += stopRow + stopGap;
         place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gSpeed], stock[gLevel], stock[gTone] }, { left, y, inner, rockRow }, true);
         y += rockRow + rockGap;
@@ -3571,20 +3568,62 @@ void LowreyAudioProcessorEditor::layout()
     }
     else
     {
-        // For playing: the nearer to the keys the more often it is used. At the top what is set once, then the two manuals one
-        // above the other as the hands are, what changes the sound of the notes held along the
-        // lower edge.
-        place ("SET-UP", { stock[gPedal], stock[gStereo], stock[gSustain], stock[gGlide], stock[gCoupler], stock[gVolumes], stock[gLevel] }, { left, y, inner, rockRow }, true);
+        // For playing (owner, 2027-01-01: a console is read fastest from the top down, and the hand moves most easily downwards, so
+        // nothing used together should need a move sideways). The stops stand in columns: each tab of the Great under its
+        // like on the Swell, the Solo tabs, dark, one under the other, as what the eye catches first. The two lower corners are found without
+        // looking, and what goes with each is straight above it: the vibrato over the Leslie, what changes the keys' sound over the pedal.
+        // At the top what is set once, the volumes over the pedal's side.
+        Group tone = stock[gVolumes], sound = stock[gSustain], effects = stock[gVoices];
+        tone.label = "VOLUME - TONE";
+        sound.label = "SUST. - ATTACK - SWELL";
+        effects.label = "SPECIAL EFFECTS";
+        for (auto* t : stock[gCoupler].tabs) (t == stock[gCoupler].tabs.back() ? tone : sound).tabs.push_back (t);   // the last is Brilliance
+        place ("SET-UP", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gGlide], tone, stock[gLevel] }, { left, y, inner, rockRow }, true);
         y += rockRow + rockGap;
         swellRow (y);
         y += stopRow + stopGap;
-        effectsAndGreat (y, false);
-        keySlipArea = { left + 0.5f * (inner - slipW), y + silkH * 0.5f - keySlipH * 0.5f, slipW, keySlipH };
+        std::vector<TabButton*> swell, great;
+        for (auto& g : sections.back().groups) swell.insert (swell.end(), g.tabs.begin(), g.tabs.end());
+        for (auto g : { gGr8, gGr4, gGr2 }) great.insert (great.end(), stock[g].tabs.begin(), stock[g].tabs.end());
+        const float top = y + railTop + railPadTop;
+        // groups whose tabs stand straight under the Swell's, from its tab number `column` on
+        auto columns = [&] (std::vector<Group> list, size_t column)
+        {
+            for (auto& g : list)
+            {
+                const float x0 = swell[column]->getX(), tabY = g.tabs.front()->isRocker() ? top : top - 4.0f;
+                for (auto* t : g.tabs) t->setTopLeft ({ swell[column++]->getX(), tabY });
+                g.rail = skin::edges (x0 - railPadX, top - railPadTop, g.tabs.back()->getBounds().getRight() + railPadX, top + g.tabs.front()->getHeight() + railPadBottom);
+            }
+            return list;
+        };
+        // the Great in the order of the Swell above it, from the Trombone under the Trombone 16'; the Accomp beside its Solo
+        auto named = [&] (std::initializer_list<const char*> ids)
+        {
+            Group g;
+            for (auto* id : ids)
+                for (auto* t : great) if (t->paramID == id) g.tabs.push_back (t);
+            return g;
+        };
+        Group low = named ({ "gr_trombone8", kParamAccompLevel }), eight = named ({ "gr_solo8", "gr_melodia8", "gr_diapason8", "gr_viola8", "gr_clarinet8", "gr_cornet8", "gr_frenchhorn8", "gr_englishhorn8", "gr_voxhumana8" }),
+              four = named ({ "gr_solo4", "gr_flute4", "gr_string4" }), high = named ({ kOctaveTab.id, kGreatTibia2Tab.id, kGreatTibia223Tab.id });
+        low.label = "8'"; four.label = "4'"; high.label = yup::String::fromUTF8 ("4' - 2' - 2⅔'");
+        // the two rockers stand under two tabs of the Swell with the Great's first one close by: a little narrower, for their slot
+        for (auto* t : stock[gVibrato].tabs) t->setSize ({ rockW - 2.0f, rockH });
+        sections.push_back ({ "GREAT", columns ({ stock[gVibrato], low, eight, four, high, sound }, 0), { left, y, inner, stopRow } });
         y += stopRow + stopGap;
         // the Leslie in one corner, found without looking, the expression pedal in the other, as on the organ (owner, 2026-12-26)
-        place ("PERFORMANCE", { stock[gLeslie], stock[gChorus], stock[gVibrato], stock[gWow], stock[gPerc], stock[gSpeed] },
+        keySlipArea = { left + 0.5f * (inner - slipW), y + silkH * 0.5f - keySlipH * 0.5f, slipW, keySlipH };
+        place ("", { stock[gLeslie], stock[gPerc], effects, stock[gSpeed], stock[gWow] },
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
         sections.back().area = { left, y, inner, stopRow };
+        {
+            // the effects' first tab straight under the Diapasons, in the line of the columns above
+            auto& g = sections.back().groups[2];
+            const float by = swell[6]->getX() - g.tabs.front()->getX();
+            for (auto* t : g.tabs) t->setTopLeft ({ t->getX() + by, t->getY() });
+            g.rail = skin::moved (g.rail, by, 0.0f);
+        }
         playButtons (left + inner - pedalsW, y + railTop, pedalsW, 106.0f);
     }
     // SYNC over the speed it changes, on the line of the group's name
