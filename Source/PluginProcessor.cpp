@@ -507,6 +507,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.tuneCents = val (ap.tune);
     s.master = val (ap.master);
     s.driveDb = val (ap.drive);
+    s.limiter = limiter.load();
     s.repeatTogether = on (ap.plainRepeat); s.repeatOn = s.repeatTogether || on (ap.marimbaRepeat);
     s.percussion = yup::jlimit (0, 2, (int) std::lround (val (ap.percussion)));
     s.harpSpeed = val (ap.harpSpeed);
@@ -1660,6 +1661,7 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
         if (auto* c = choice (id)) e->setAttribute ("name", c->nameOf ((int) std::lround (v)));
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
+    state.setAttribute ("limiter", limiter.load() ? 1 : 0);
     saveChoices (state);
 
     auto* map = state.createNewChildElement ("MidiMap");
@@ -1722,6 +1724,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
             if (yup::isPositiveAndBelow (key, kMidiKeys) && idx >= 0)
                 midiMap[(size_t) key] = idx | (t->getBoolAttribute ("toggle") ? kToggleFlag : 0);
         }
+    limiter = state->getBoolAttribute ("limiter");   // a project from before it: off
     if (state->hasAttribute ("uiScale"))
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
     // The oversampling is the user's now, not the project's (UserSettings). A project saved before

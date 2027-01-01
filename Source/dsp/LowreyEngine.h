@@ -32,6 +32,7 @@
 #include "ToneGenerator.h"
 #include "Filters.h"
 #include "../tube/TubeAmp.h"
+#include "LampLimiter.h"
 #include "Voicing.h"
 #include "FluteGroups.h"
 #include "TabPaths.h"
@@ -220,6 +221,7 @@ struct Settings
     float stringBass = 0.5f, stringTreble = 0.5f;
     float tuneCents = 0.0f;
     float master = 0.7f;
+    bool limiter = false; // the H25R's lamp and photocell before the pre-amps (LampLimiter.h)
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
 };
 
@@ -247,6 +249,7 @@ public:
         greatKeyer.prepare (sr);
         gen.prepare (sr);
         ownTube.prepare (sr);
+        limiter.prepare (sr);
         for (auto& c : chassis) c.prepare (sr);
         // The two doubler coils stay tuned (resonant); one pair of stages per V1 master tone.
         // Each doubler is a double-tuned transformer (Lowrey GAK25H service manual, Dwg. 5: 3400 and
@@ -353,6 +356,8 @@ public:
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
         ownTube.setDriveDb (settings.driveDb);
         ownTube.reset();
+        limiter.setOn (settings.limiter);
+        limiter.reset();
         swellGain = (settings.swellVolFull ? 1.0f : 0.6f) * (settings.organVolSolo ? 1.0f : 0.7f);
         greatGain = (settings.greatVolFull ? 1.0f : 0.6f) * (settings.organVolSolo ? 1.0f : 0.7f);
         masterGain = settings.master;
@@ -371,6 +376,7 @@ public:
         if (s.diodeKeying != settings.diodeKeying) handOverKeying (s.diodeKeying);
         settings = s;
         pathsMoving = true;
+        limiter.setOn (s.limiter);
         ownTube.setDriveDb (s.driveDb);
         sym.set (s);
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
@@ -879,10 +885,13 @@ public:
             // volume tabs and the chorus; the pedal joins after them
             float x, xR = 0.0f, extraR = 0.0f;
             float extra = pedalOut;
+            float held = 1.0f;   // by the limiter
+            if (limiter.active())
+                held = limiter.next (upperOut * swellGain + lowerOut * greatGain + pedalOut + (brassActive ? brassOut : 0.0f) + (stringsActive ? strLower + strUpper : 0.0f));
             if (! mainRun && ampDefault)
             {
                 // one amplifier, as before the stereo rockers (everything on the Leslie amplifier)
-                float u = upperOut, l = lowerOut;
+                float u = upperOut * held, l = lowerOut * held;
                 tube.manuals (u, l);
                 x = u * swellGain + l * greatGain;
                 if (chorusActive) x = chorus.process (x, 0);   // Multi-Channel Chorus: on the manuals only
@@ -921,6 +930,7 @@ public:
                     uL = gainL[0] * upperFlute + gainL[1] * upperRest; lL = gainL[2] * lowerFlute + gainL[3] * lowerRest;
                     uM = gainM[0] * upperFlute + gainM[1] * upperRest; lM = gainM[2] * lowerFlute + gainM[3] * lowerRest;
                 }
+                uL *= held; lL *= held; uM *= held; lM *= held;
                 tube.manuals (uL, lL);
                 float a = uL * swellGain + lL * greatGain, b = 0.0f;
                 if (mainRun)
@@ -968,13 +978,15 @@ public:
                     extraR = d * (pedalOut + brass + strM);
                 }
             }
+            extra *= held;
+            extraR *= held;
             float still = 0.0f;
             if (stillRun)
             {
                 // the pedal leaves the Leslie amplifier for one of its own (setStillPedal)
                 stillMix += (stillTarget - stillMix) * cWidth;
                 if (std::fabs (stillTarget - stillMix) < 1.0e-5f) stillMix = stillTarget;
-                still = pedalOut * stillMix;
+                still = pedalOut * held * stillMix;
                 extra -= still;
             }
             x = outputs[OutMain].couple (x) + tube.pedal (extra);
@@ -2187,6 +2199,7 @@ private:
     static constexpr float kEnsembleLevel = 0.7f;     // the Ensemble's speakers: each side about 4 dB under the organ (a Flute 8' chord)
     float brillianceMix = 0.0f;
     tube::TubeAmp ownTube;
+    LampLimiter limiter;
     // the Main amplifier, or the stereo chorus's right channel (its filters: OutMainR, OutGreatR)
     tube::TubeAmp tubeR;
     // the still pedal's amplifier (setStillPedal)

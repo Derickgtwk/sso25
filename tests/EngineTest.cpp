@@ -212,6 +212,41 @@ int main (int argc, char** argv)
         CHECK (worst < 3.0e-6, "Tube dividers: the quick exponential (off by %.1e)", worst);
     }
 
+    // ------------------------------------------------ the H25R's optical limiter (LampLimiter.h)
+    {
+        // a chord of many tabs, or one key of one: the level (RMS) after a second
+        auto level = [&] (bool many, bool limiter, float drive)
+        {
+            auto e = std::make_unique<Engine>(); Settings s; s.limiter = limiter; s.driveDb = drive;
+            if (many) { for (int v = 0; v < 16; ++v) s.voice[kVoiceSwellBase + v] = 1.0f; } else s.voice[kVoiceSwellBase + 5] = 1.0f;
+            e->setSettings (s); e->prepare (SR);
+            if (many) for (int k : { 24, 28, 31, 36 }) e->noteOn (Engine::kUpper, k); else e->noteOn (Engine::kUpper, 31);
+            std::vector<float> x ((size_t) SR * 2); e->render (x.data(), (int) x.size());
+            double p = 0; for (size_t i = (size_t) SR; i < x.size(); ++i) p += x[i] * x[i];
+            return 10.0 * std::log10 (p / SR);
+        };
+        const double alone = level (false, true, 0.0f) - level (false, false, 0.0f), heldBack = level (true, true, 0.0f) - level (true, false, 0.0f);
+        const double driven = level (true, true, 12.0f) - level (true, true, 0.0f);
+        std::printf ("info: limiter: one key %+.2f dB, every Swell tab %+.1f dB, then Drive 12 %+.1f dB\n", alone, heldBack, driven);
+        CHECK (std::fabs (alone) < 0.1, "Limiter: a single tab is left alone");
+        CHECK (heldBack < -2.0, "Limiter: a full registration is held");
+        CHECK (driven > 1.0, "Limiter: Drive comes after it and is not held back");
+
+        // the gain by itself: steady on a low note, back to one afterwards, and the same with the switch moved while it works: no step
+        LampLimiter l; l.setOn (true); l.prepare (SR);
+        float low = 1.0f, high = 0.0f, step = 0.0f, before = 1.0f;
+        for (int i = 0; i < 6 * (int) SR; ++i)
+        {
+            if (i == 2 * (int) SR) l.setOn (false);
+            if (i == 3 * (int) SR) l.setOn (true);
+            const float g = l.next (i < 4 * (int) SR ? 2.0f * (float) std::sin (2.0 * 3.141592653589793 * 32.7 * i / SR) : 0.0f);
+            if (i > (int) SR && i < 2 * (int) SR) { low = std::min (low, g); high = std::max (high, g); }
+            step = std::max (step, std::fabs (g - before)); before = g;
+        }
+        CHECK (low > 0.1f && high < 0.5f && 20.0 * std::log10 (high / low) < 0.3, "Limiter: steady under a held 33 Hz (gain %.3f to %.3f)", low, high);
+        CHECK (step < 0.01f && before > 0.8f, "Limiter: no step, also when switched, and it lets go (largest step %.4f, %.2f after 2 s)", step, before);
+    }
+
     // ------------------------------------------------ the H25R's dividers (its service manual, Dwg. 1 and 2, simulated): the rise takes the same time at any pitch
     {
         auto even = [&] (int model, int tone, double& third, double& mean, double& level)

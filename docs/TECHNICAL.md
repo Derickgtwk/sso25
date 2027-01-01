@@ -453,6 +453,12 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   at the end, the organ calls the TubeAmp at three points per sample: `manuals()`, `pedal()` and
   `power()`. Order and sound are the same as before the split (36 hashed renders, bit for bit
   identical). The pre-amp receives a `TriodeModel`.
+- **Limiter** (owner, 2027-01-01; `Source/dsp/LampLimiter.h`, `Settings::limiter`, off at first; right-click menu, Sound; saved with the project, not in presets).
+  From the H25R-1's manual, Dwg. 9: a lamp across the output of the Main and the Leslie amplifier shines on a photocell across its input. Not on LINE.
+  - Moved in front of the pre-amps, so that Drive comes after it; it hears the organ before the expression shoe, and one gain holds everything.
+  - Not printed, so estimated: the lamp's 25 ms, the cell's 0.1 and 0.6 s, the curve and the level.
+  - What the tubes add, as a part of the sound, held chords on the Lincolnwood with the limiter off and on: flutes 8' and 4' 4 and 1 %, flutes and three more tabs
+    20 and 4 %, every tab at Full 50 and 11 %; the last at Drive 24: 92 and 50 %. A single note is not touched.
 - Pre-amp tube choice (owner, 2026-12-08; two tubes since 2026-12-24), in the panel's right-click menu
   (Sound), saved by name in the project (preampTube; an old project opens with the organ's own) and in
   presets (since 0.8.1): 12AX7 (default, a tanh with a small offset) and 300B (Western Electric data

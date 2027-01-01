@@ -2660,6 +2660,16 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         preMenu.item (yup::String (TubeAmp::preampTubeName (i)) + "  (" + tubeNotes[i] + ")", true, pre == i, [this, i] { proc.setPreampTube (i); proc.changedByHand(); });
     m.addSub (yup::String ("Pre-amp tube: ") + TubeAmp::preampTubeName (pre) + offLine, preMenu, ! onLine);
 
+    // the H25R's lamp and photocell (owner, 2027-01-01), on either organ
+    {
+        const bool limiter = proc.getLimiter();
+        auto limMenu = m.sub();
+        limMenu.note ("Keeps a full registration from breaking up. Drive comes after it. Saved with the project");
+        limMenu.item ("Off", true, ! limiter, [this] { proc.setLimiter (false); proc.changedByHand(); });
+        limMenu.item ("On  (the H25R's lamp and photocell: loud chords are held, and breathe back)", true, limiter, [this] { proc.setLimiter (true); proc.changedByHand(); });
+        m.addSub (yup::String ("Limiter: ") + (limiter ? "On" : "Off") + offLine, limMenu, ! onLine);
+    }
+
     // whose circuits (owner, 2026-12-31): the tone generator with its foldback and flute filters, and the key envelopes, as one
     {
         const int organ = proc.getOrgan();
