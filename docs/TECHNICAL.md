@@ -50,21 +50,31 @@ open with the new one.
 - **A second organ's circuits, the H25R's** (owner, 2026-12-30 and 31): the button beside the plugin's name, or Organ in the right-click menu, sets its tone generator
   (`Settings::generator`) and its keying (`Settings::diodeKeying`, below) together. They are saved apart, by name, in presets
   and projects (`generator`, `keying`), because they were two choices at first and a preset may mix them. From the service manual of the Lowrey H25R Theater Console (Dwg. 4, 5, 6 and the diode charts;
-  Lowrey's key names here): only the dividers' wave, how far the tones reach, the foldback and the flute groups change.
+  Lowrey's key names here): only the generator's waves, how far the tones reach, the foldback and the flute groups change.
   - 73 tones for the manuals, up to C8 (the Lincolnwood's 65 end at E7). The top is deduced from the keys where the drawings go
-    over to the coils. The masters' wave and the flute filters' shape stay the Lincolnwood's.
-  - The dividers' wave is its own (owner, 2026-12-31, by ear): transistor flip-flops (Dwg. 1), simulated in ngspice from the
-    printed values. They fall at once, stay low for exactly half the cycle and rise exponentially with 33 us (19 us in the last
-    divider of a chain, which drives no other), the .0058 coupling capacitor through 2.2K + 700 ohm. The rise takes the same time
-    at any pitch, so the 2nd harmonic goes from -16 dB at C7 to -44 dB at C2, where the Lincolnwood's stays at -18; the 3rd is
-    about -10 dB on both. The masters keep the Lincolnwood's wave because the drawing does not give the transistors' gain nor the
-    coil's tap, and the simulated wave depends on them. No recording of a real H25R was measured.
+    over to the coils. The flute filters' shape stays the Lincolnwood's.
+  - The waves are its own (owner, 2026-12-31): simulated in ngspice from the printed values, Dwg. 1 and 2. What the H25R's sheet
+    leaves out comes from two organs with the same circuit: the 1st divider's trigger capacitor from the Lowrey T2 and the Gibson
+    G101 (it equals the tuning capacitor C1), the oscillator transistor's number, P-8393, from both and the T1. They are read
+    behind the diode gate of a held key (39K, two diodes, 22K): the gate passes the low part of the tone and cuts its top at about
+    7 V, below every collector's swing, so all the tones reach the filters with the same swing.
+    - Dividers: transistor flip-flops. They fall at once, stay low for half the cycle and rise as the .0058 coupling capacitor
+      charges, cut by the gate after 51 us (1st divider), 31 us (the others) or 17 us (the last of a chain, which drives no other).
+      The time is the same at any pitch, so the 2nd harmonic goes from -19 dB at C7 to -52 dB at C2, where the Lincolnwood's stays
+      at -18; the 3rd is about -10 dB on both.
+    - Masters: one-transistor Hartley oscillators and a buffer: a pulse high for 28.5 % of the cycle, with a fall of 3.6 %; 2nd to
+      6th harmonics at -4, -15, -18, -12 and -16 dB. Same swing as the dividers, so about 1 dB less RMS.
+    - Not modelled: as a released key's capacitor empties, the gate cuts lower and the wave gets squarer. The coil's Q and tap and
+      the transistors' gain are assumed; within their usual range they move the masters' duty from 28 to 31 %. No recording of a
+      real H25R was measured.
   - 8' and 4' never fold back; 16' repeats on the lowest octave, as before; 2' goes through the coils from C#5 at its own pitch.
     The coils are 4800 and 6800 Hz here, six keys each.
   - The flute ladder starts at 150 Hz (8' and 16') and changes filter about two keys higher. A tab that names some of the
     Lincolnwood's groups takes the ones on the same figures (`groupsOn` in `TabPaths.h`). The Quint and Tone Color, which
     the H25R has not, keep the Lincolnwood's groups; Tone Color's top keys play the tones themselves.
   - Changing it fades every tone out and in over 4 ms each. With the Lincolnwood's chosen, the output is bit for bit as before.
+- **Names of the flutes** (owner, 2026-12-31): the lettering follows the Organ, the parameters do not. On the Lincolnwood they are Flute, and by the pipe organ's names
+  Quint, Nazard, Piccolo, Tierce (1 3/5'), Larigot (1 1/3') and Fife (1'); on the H25R all are Tibia. `fluteNameOn` in `TabDefs.h`, `withFluteNames` in `PluginProcessor.h`.
 - **Tibia 1 3/5' and Tibia 1'** (`sw_tibia135`, `sw_tibia1`), the H25R's: the first keyed directly like the Nazard, the second with the 2'.
 - **Tibia 1 1/3'** (`sw_tibia113`), the plugin's own (owner, 2026-12-31): none of the Lowreys read here has the stop but the later H25-4. Its
   tones are the generator's, those the 2 2/3' plays an octave higher up, so it is one more set of contacts and no new sound source. On the
@@ -180,6 +190,36 @@ open with the new one.
   same routing as String 8' (8' and 4' collectors into the string amp); what changes is that keying.
 - **Pedal**: 25 pedals, monophonic with lowest-note priority, its own dividers (V81..V83) from the
   generator, 150 Hz filter, Bourdon 16' and String Bass 8'.
+- **Strings and reeds with the Organ on H25R** (`kH25RComps` in `Source/dsp/Voicing.h`), from the R-1's Dwg. 4, 6 and 8: Trombone 16',
+  Cello 16', String 8' (its Salicional), Clarinet 8', Trumpet 8', Oboe 8' and String 4' (Violina) of the Swell; Diapason 8', Viola 8'
+  (Dulciana), Cornet 8', French Horn 8', Vox Humana 8' and String 4' of the Great. The Lincolnwood's wiring does not change.
+  - The preamps chain the collectors, so an 8' tab has the 4', the 2' and, on the Swell, a little 1' in it. The Clarinet has 8' alone.
+  - Cello, Clarinet, Oboe and Vox Humana each have a small network before their filter (`h25rNet`).
+  - The ratios within a tab are the drawings'; its level as a whole is the one its Lincolnwood wiring has on average. The filters keep
+    the shape they have for the Lincolnwood (two poles, no resonance).
+  - Doubtful in the drawings: the Great Diapason's third group is on 1700 between 425 and 600, here the groups go up in order, as on
+    the Swell's Diapason; the Trumpet's resistor to 1200 has no value, 680K assumed.
+  - As on the Lincolnwood, for want of a stop or of values: Saxophone, Kinura, the Great's Clarinet, Trombone and English Horn, the effect voices.
+- **Pedal Trombone 16' and Bass Guitar 8'** (`ped_trombone16`, `ped_bassguitar8`, `Source/dsp/PedalH25R.h`), from the H25R
+  (service manual Dwg. 7, the R-2's sheet). They work with either Organ, off the plugin's pedal dividers and keying.
+  - Trombone: 16', 8' and 4' at 1 : .53 : .30, a 1.4 kHz low-pass, then the 150 and 850 filters. Its level is set by the network's,
+    about 1 dB under the Bourdon.
+  - Bass Guitar: a charge given by the pedal's switch, chopped into a ramp by the 8' tone, through the 850 filter. It falls 20 dB
+    in about .15 s, held or not. The rocker plays it or the String Bass; a host can have both.
+  - The filters are the nodal solution of the twin-T network, as poles and zeros. Not printed: the resistor that tunes each one, the
+    transistors' gain, the length of the switch's pulse (12 ms assumed).
+- **The H25R's last tabs** (`sw_diapason8`, `gr_octave4`, `fx_xylophone`, `accomp_sust`, `ped_flute8`). Each works with either Organ, and
+  where the Lincolnwood has a circuit of the same kind it uses that one when chosen.
+  - Swell Diapason 8': the Great Diapason's wiring, on the Lincolnwood its own (chart, Dwg. 1), on the H25R Dwg. 5 (100K, 270K and 330K for
+    8', 4' and 2', each group on its filter from 300 to 2400).
+  - Great Octave 4' (the H25R's list says 8', its Dwg. 4 has the 4' collectors): into 1200 and 1700, equally; on the H25R with the 2' mixed in.
+    The level is the plugin's.
+  - Xylophone (Dwg. 5): the 8' and the 4' through the flutes' filters, at equal gain. The drawing has no striking of its own; the Repeat does it.
+  - Great Sustain (the H25R's Accomp. Sustain, Dwg. 2): the tab opens the 1K that empties each key's 40 MFD, and the note falls 20 dB in
+    0.87 s. The Lincolnwood's Great has no such circuit: it takes the curve of its Swell's Sustain Med. (0.44 s).
+  - Pedal Flute 8' (Dwg. 7): with the Bourdon, on its rocker, 180/270 of its level, through the Bourdon's filter an octave up. The H25R's
+    filters by note (90 to 212) are not modelled, for the Bourdon either.
+  - Left out: the pedals' Tibia 16' and 8', the same tones through the same filters as the Bourdon and the Flute, a little louder.
 - **Vibrato and Glide** modulate only the master oscillators; everything derived from them follows.
 - Glide follows drawing 6: the switch pulls the vibrato line. In CONT mode the pitch returns with a
   0.25 s time constant if vibrato is on (the vibrato's 10 µF capacitor stays on the line) and almost

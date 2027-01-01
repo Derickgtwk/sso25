@@ -26,7 +26,7 @@ are all its own. The others make it stronger:
 |---|---|
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
 | **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, and flutes and reeds placed apart in stereo |
-| **H25R Theater Console** (transistors) | Its high Tibias, 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, its Piano, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, hands it the pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
+| **H25R Theater Console** (transistors) | Its high Tibias (theatre organ flutes), 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, the Swell's Diapason 8', the Great's Octave 4' and its own Sustain, its Piano and Xylophone, the Trombone 16', Bass Guitar 8' and Flute 8' of its pedals, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, hands it the pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
 | **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
 | **D575 Cotillion** (integrated circuits) | A third set of Symphonic Strings, from a sawtooth, and the Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
@@ -157,8 +157,8 @@ SSO-25 has three divisions, each answering its own MIDI channel:
 | 2 | Lower keyboard (**Great**) | C2 to C7 (notes 36–96) |
 | 3 | **Pedals** | from C2 (note 36) up |
 
-The organ opens with flutes on both keyboards and nothing on the pedals: they are silent until you press one of their two
-tabs, **PEDAL BOURDON 16'** or **PEDAL STRING BASS 8'**.
+The organ opens with flutes on both keyboards and nothing on the pedals: they are silent until you press one of their
+rockers: **PEDAL BOURDON 16'**, **PEDAL TROMBONE 16'** or **BASS 8'** (String or Guitar).
 
 Notes on other channels are ignored. If your organ or keyboard sends other channels, choose the one that plays
 each division in the **SPLIT** menu > **MIDI channels** (or in the right-click menu > **Keyboard layout**). Divisions given the same
@@ -210,9 +210,9 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 ### Tabs, rockers and the plate
 
 - **LINCOLNWOOD** / **H25R**, beside the plugin's name, shows which organ's circuits play and changes them with a click
-  (the same choice as **Organ** in the right-click menu). With the H25R the panel is of wood, as on that organ.
+  (the same choice as **Organ** in the right-click menu). With the H25R the panel is of wood, with its names on small ivory plates, as on that organ.
 - **LAYOUT**, at the top, chooses where the controls stand. **Lincolnwood** (the default) places them as on the real
-  organ; **Performance** puts what you use while playing nearest to the keys; **Average Organist** has the Swell's nine
+  organ; **Performance** has the stops in columns, each of the Great's under its like on the Swell, so the hand only moves down; **Average Organist** has the Swell's nine
   flutes on nine wide drawbars in the colours of the tabs, from 16' to 1': pull one towards you to make it louder,
   from 1 to 8, push it in to turn it off. A MIDI controller learned on a drawbar moves it over its whole travel. The Leslie is always in the lower left
   corner and the expression pedal in the lower right one. The sound does not change, and the plugin remembers your choice.
@@ -222,7 +222,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **Rockers** have two or three positions: click the top, middle or bottom. The three-position
   ones are Vibrato (Off / Light / Heavy), AOC (Off / Soft / Full), Swell to Great (Off / Soft /
   Full), Pedal Sustain (Off / Medium / Long), Pedal volume (Soft / Medium / Full), LESLIE TREM,
-  Percussion (Off / Short / Long) and Repeat (Off / Marimba / Repeat).
+  Pedal Bass 8' (Off / String / Guitar), Percussion (Off / Short / Long) and Repeat (Off / Marimba / Repeat).
 - **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
   until you close it, and a preset that uses it opens it for itself), below everything else, so nothing moves: the
   synthesizer on the left, the strings and the Choir on the right, under gold titles. Its keys light up when on, and
@@ -259,7 +259,7 @@ stereo, after the tube amplifier, called by the names on the real units:
   sound they beat like the celeste rank of a pipe organ. On SLOW the straight sound stands still and the celeste turns slowly; on
   FAST the tremolo drums sound at once and the celeste's takes about 15 seconds to reach full speed. The STEREO rockers read
   103, Both and 102 here and feed the two cabinets: the 102 is made for the flutes and has no celeste. For the theatre organ
-  setup, put **Tibia** on 102 and **Reeds** on 103.
+  setup, put the flutes on 102 and the **Reeds** on 103.
 
 The other two have no Leslie:
 
@@ -268,9 +268,9 @@ The other two have no Leslie:
   own output**, with its Ensemble, strings, Choir and synthesizer.
 
 The **STEREO** rockers are the organ's two amplifiers, Main and Leslie. **Swell** and
-**Great** (the Lincolnwood's) send each manual to the Main, the Leslie or Both; **Tibia** and
+**Great** (the Lincolnwood's) send each manual to the Main, the Leslie or Both; **Flutes** and
 **Reeds** (from the Lowrey GAK25H) do the same for the flutes and for the reeds, strings and
-diapasons. With a built-in Leslie, the Leslie amplifier plays the rotor and the Main the stationary speakers; on
+diapasons. (With the H25R chosen every flute is lettered Tibia, this rocker too; in the DAW the names stay the same.) With a built-in Leslie, the Leslie amplifier plays the rotor and the Main the stationary speakers; on
 STEREO the same rockers pan: Left, Centre or Right (LINE has no amplifiers, so they do nothing
 there). Left or Right keeps that side of the Multi-Channel Chorus and the Ensemble, the strings,
 Choir and synthesizer follow the keyboard that plays them, and the pedal stays in the centre. Each mode keeps its own setting, swapped in place when you change the MODE. All in

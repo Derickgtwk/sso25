@@ -303,6 +303,15 @@ void LowreyAudioProcessor::addParameters()
     // the ninth flute and the nine drawbars (owner, 2026-12-31), after every other parameter
     add (tab (kTibia113Tab, "Swell "), "Swell");
     for (auto& d : kDrawbars) add (choice (d.id, d.name, { "1", "2", "3", "4", "5", "6", "7", "8" }, kDrawbarSteps - 1), "Swell");
+    // the H25R's two pedal voices (owner, 2026-12-31), after every other parameter
+    add (tab (kPedTromboneTab, ""), "Pedal");
+    add (tab (kPedGuitarTab, ""), "Pedal");
+    // and its last tabs
+    add (tab (kSwellDiapasonTab, "Swell "), "Swell");
+    add (tab (kOctaveTab, "Great "), "Great");
+    add (choice (kParamXylophone, "Effect Xylophone", { "Off", "On" }, 0), "Special Effects");
+    add (choice (kParamAccompSust, "Great Sustain", { "Off", "On" }, 0), "Great");
+    add (tab (kPedFluteTab, ""), "Pedal");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -359,6 +368,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.swellVolFull = P ("swell_vol_full"); ap.greatVolFull = P ("great_vol_full");
     ap.organVolSolo = P ("organ_vol_solo"); ap.brillianceFull = P ("brilliance_full");
     ap.pedBourdon = P ("ped_bourdon16");   ap.pedStringBass = P ("ped_stringbass8");
+    ap.pedTrombone = P (kParamPedTrombone); ap.pedBassGuitar = P (kParamPedGuitar); ap.pedFlute = P (kParamPedFlute); ap.accompSust = P (kParamAccompSust);
     ap.pedSustOn = P ("ped_sust_on");      ap.pedSustLong = P ("ped_sust_long");
     ap.pedLevel = P (kParamPedLevel);      ap.glide = P (kParamGlide);           ap.expression = P (kParamExpression);
     ap.master = P (kParamMaster);          ap.tune = P (kParamTune);             ap.midiLayout = P (kParamMidiLayout);
@@ -490,6 +500,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.swellVolFull = on (ap.swellVolFull); s.greatVolFull = on (ap.greatVolFull);
     s.organVolSolo = on (ap.organVolSolo); s.brillianceFull = on (ap.brillianceFull);
     s.pedBourdon = on (ap.pedBourdon); s.pedStringBass = on (ap.pedStringBass);
+    s.pedTrombone = on (ap.pedTrombone); s.pedBassGuitar = on (ap.pedBassGuitar); s.pedFlute = on (ap.pedFlute); s.accompSust = on (ap.accompSust);
     s.pedSustOn = on (ap.pedSustOn);   s.pedSustLong = on (ap.pedSustLong);
     s.pedLevel = (int) std::lround (val (ap.pedLevel));
     s.tuneCents = val (ap.tune);

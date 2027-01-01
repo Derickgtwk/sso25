@@ -121,13 +121,13 @@ inline constexpr TabDef kKinuraTab = { kParamKinura, "Kinura", "8'", "", "", C::
 // kVoiceTibia1; their parameters come after every other one, so what was saved before opens with them Off.
 inline constexpr const char* kParamTibia135 = "sw_tibia135";
 inline constexpr const char* kParamTibia1   = "sw_tibia1";
-inline constexpr TabDef kTibia135Tab = { kParamTibia135, "Tibia", "1 3/5'", "", "", C::Ivory, "" };
-inline constexpr TabDef kTibia1Tab   = { kParamTibia1, "Tibia", "1'", "", "", C::Ivory, "" };
+inline constexpr TabDef kTibia135Tab = { kParamTibia135, "Tierce", "1 3/5'", "", "", C::Ivory, "" };
+inline constexpr TabDef kTibia1Tab   = { kParamTibia1, "Fife", "1'", "", "", C::Ivory, "" };
 
 // Tibia 1 1/3' (owner, 2026-12-31): the plugin's own, the ninth of the flutes' pitches (see F113 in dsp/Voicing.h). An ivory tab
 // after Tibia 1 3/5'. Engine voice kVoiceTibia113; its parameter comes after every other one.
 inline constexpr const char* kParamTibia113 = "sw_tibia113";
-inline constexpr TabDef kTibia113Tab = { kParamTibia113, "Tibia", "1 1/3'", "", "", C::Ivory, "" };
+inline constexpr TabDef kTibia113Tab = { kParamTibia113, "Larigot", "1 1/3'", "", "", C::Ivory, "" };
 
 // The drawbars (owner, 2026-12-31): the Swell's nine flutes with a level each, 1 to 8, 3 dB a step; 8 is the level the tab always
 // had. A bar pushed in (0) is its tab Off, so the tab and the bar are one stop in every arrangement of the panel and nothing
@@ -151,13 +151,34 @@ inline constexpr int kNumDrawbars = (int) (sizeof (kDrawbars) / sizeof (Drawbar)
 // voices kVoiceGreatTibia223 and kVoiceGreatTibia2; their parameters come after every other one.
 inline constexpr const char* kParamGreatTibia223 = "gr_tibia223";
 inline constexpr const char* kParamGreatTibia2   = "gr_tibia2";
-inline constexpr TabDef kGreatTibia223Tab = { kParamGreatTibia223, "Tibia", "2 2/3'", "", "", C::Ivory, "" };
-inline constexpr TabDef kGreatTibia2Tab   = { kParamGreatTibia2, "Tibia", "2'", "", "", C::Ivory, "" };
+inline constexpr TabDef kGreatTibia223Tab = { kParamGreatTibia223, "Nazard", "2 2/3'", "", "", C::Ivory, "" };
+inline constexpr TabDef kGreatTibia2Tab   = { kParamGreatTibia2, "Piccolo", "2'", "", "", C::Ivory, "" };
 
 // Piano (owner, 2026-12-31), the H25R's (see dsp/Piano.h): an effect voice, among the Special Effects after Harpsichord. Engine
 // voice kVoicePiano; its parameter comes after every other one.
 inline constexpr const char* kParamPiano = "fx_piano";
 inline constexpr TabDef kPianoTab = { kParamPiano, "Piano", "", "", "", C::Ivory, "Sust. L" };
+
+// The H25R's last tabs (owner, 2026-12-31): Diapason 8' on the Swell, Octave 4' on the Great, the Xylophone among the effect voices
+// (engine voices kVoiceSwellDiapason, kVoiceOctave and kVoiceXylophone), the Great's own Sustain (its "Accomp. Sustain"), an Off / On
+// rocker, and the pedals' Flute 8', which joins the Bourdon on its rocker (kComboPedFlute). Parameters after every other one.
+inline constexpr const char* kParamSwellDiapason = "sw_diapason8";
+inline constexpr const char* kParamOctave        = "gr_octave4";
+inline constexpr const char* kParamXylophone     = "fx_xylophone";
+inline constexpr const char* kParamAccompSust    = "accomp_sust";
+inline constexpr const char* kParamPedFlute      = "ped_flute8";
+inline constexpr TabDef kSwellDiapasonTab = { kParamSwellDiapason, "Dia-pason", "8'", "", "", C::Ivory, "" };
+inline constexpr TabDef kOctaveTab        = { kParamOctave, "Octave", "4'", "", "", C::Ivory, "" };
+inline constexpr TabDef kXylophoneTab     = { kParamXylophone, "Xylo-phone", "", "", "", C::Ivory, "" };
+inline constexpr TabDef kAccompSustTab    = { kParamAccompSust, "Great Sustain", "", "Off", "On", C::Bordo, "" };
+inline constexpr TabDef kPedFluteTab      = { kParamPedFlute, "Pedal Flute 8'", "", "", "", C::Ivory, "" };
+
+// Trombone 16' and Bass Guitar 8' of the pedals (owner, 2026-12-31), the H25R's (see dsp/PedalH25R.h). The Trombone has a rocker of its
+// own, the Bass Guitar shares the String Bass's (kComboPedBass). Their parameters come after every other one.
+inline constexpr const char* kParamPedTrombone = "ped_trombone16";
+inline constexpr const char* kParamPedGuitar   = "ped_bassguitar8";
+inline constexpr TabDef kPedTromboneTab = { kParamPedTrombone, "Pedal Trombone 16'", "", "", "", C::Ivory, "" };
+inline constexpr TabDef kPedGuitarTab   = { kParamPedGuitar, "Pedal Bass Guitar 8'", "", "", "", C::Ivory, "" };
 
 // Chiff (owner, 2026-12-30), the H25R's (see dsp/Chiff.h): a puff of air at the start of the Swell's notes. An Off / On rocker with
 // the Percussion and the Repeat, which strikes it too; its parameter comes after every other one.
@@ -317,6 +338,12 @@ inline constexpr ComboRocker kComboAoc = { { "aoc_on", "Auto Orch.", "", "Off", 
     { "Off", "Soft", "Full" }, "AOC" };
 inline constexpr ComboRocker kComboS2g = { { "s2g_on", "Swell to Great 8'-4'-2'", "", "Off", "On", C::Bordo, "" }, "s2g_on", "s2g_full",
     { "Off", "Soft", "Full" }, "To Great" };
+// The pedals' flutes: middle = Bourdon 16', bottom = with the Flute 8'
+inline constexpr ComboRocker kComboPedFlute = { { "ped_bourdon16", "Pedal Bourdon 16'", "", "Off", "On", C::Ivory, "" }, "ped_bourdon16", kParamPedFlute,
+    { "Off", "16'", "16'+8'" }, "Bourdon" };
+// The pedals' two 8' basses, one at a time: middle = String Bass, bottom = Bass Guitar (the editor wires this one itself)
+inline constexpr ComboRocker kComboPedBass = { { "ped_stringbass8", "Pedal Bass 8'", "", "Off", "On", C::Ivory, "" }, "ped_stringbass8", kParamPedGuitar,
+    { "Off", "String", "Guitar" }, "Bass 8'" };
 inline constexpr ComboRocker kComboPedSust = { { "ped_sust_on", "Pedal Sust.", "", "Off", "On", C::Black, "" }, "ped_sust_on", "ped_sust_long",
     { "Off", "Med.", "Long" }, "Sustain" };
 // The Manual Sustain, two stop tabs until the Great's two Tibias needed their room (2026-12-31)
@@ -522,9 +549,24 @@ constexpr int pedalLevelOfTab (const char* id) noexcept
     return sameId (id, "ped_soft") ? 0 : sameId (id, "ped_med") ? 1 : sameId (id, "ped_full") ? 2 : -1;
 }
 
+// ---------------------------------------------------------------- what the flutes are called
+// Each organ has its own words for them (owner, 2026-12-31). On the Lincolnwood Flute, and the pipe organ's names for the high ones: Quint
+// 5 1/3', Nazard 2 2/3', Piccolo 2', Tierce 1 3/5', Larigot 1 1/3', Fife 1'. On the H25R every one of them is a Tibia, the Melodia too. Only the lettering changes: a tab keeps its parameter, whose name in the
+// DAW stays the one it has with the Lincolnwood. The Ensemble's and the stereo's rockers for the flutes follow.
+inline constexpr const char* kFluteTabs[] = { "sw_flute16", "sw_flute8", "sw_flute4", "sw_piccolo2", "sw_quint513", kParamNazard, kParamTibia135,
+                                              kParamTibia113, kParamTibia1, "gr_melodia8", "gr_flute4", kParamGreatTibia223, kParamGreatTibia2 };
+inline constexpr const char* kFluteRockers[] = { kParamEnsTibia, kParamStereoTibia };
+constexpr const char* fluteNameOn (bool h25r, const char* id) noexcept   // null: not a flute, or its own name
+{
+    for (auto* t : kFluteTabs) if (sameId (t, id)) return h25r ? "Tibia" : nullptr;
+    for (auto* t : kFluteRockers) if (sameId (t, id)) return h25r ? "Tibias" : "Flutes";
+    return nullptr;
+}
+
 // ---------------------------------------------------------------- tab of each engine voice
 // Voice order (dsp/Voicing.h): the Swell tabs, the effect voices, the Great tabs after Accomp,
-// Accomp 8', then Nazard 2 2/3', Kinura 8', Tibia 1 3/5' and Tibia 1', the Great's Tibia 2 2/3' and 2', Piano, Tibia 1 1/3'.
+// Accomp 8', then Nazard 2 2/3', Kinura 8', Tibia 1 3/5' and Tibia 1', the Great's Tibia 2 2/3' and 2', Piano, Tibia 1 1/3',
+// Diapason 8', Octave 4', Xylophone.
 constexpr const char* voiceTabId (int voice) noexcept
 {
     return voice < kVoiceEffectBase ? kSwellTabs[voice - kVoiceSwellBase].id
@@ -538,7 +580,10 @@ constexpr const char* voiceTabId (int voice) noexcept
          : voice == kVoiceGreatTibia223 ? kGreatTibia223Tab.id
          : voice == kVoiceGreatTibia2 ? kGreatTibia2Tab.id
          : voice == kVoicePiano     ? kPianoTab.id
-                                    : kTibia113Tab.id;
+         : voice == kVoiceTibia113  ? kTibia113Tab.id
+         : voice == kVoiceSwellDiapason ? kSwellDiapasonTab.id
+         : voice == kVoiceOctave    ? kOctaveTab.id
+                                    : kXylophoneTab.id;
 }
 
 constexpr bool startsWith (const char* s, const char* prefix) noexcept
@@ -563,14 +608,17 @@ static_assert (kNumGreatTabs - 1 == kVoiceAccomp - kVoiceGreatBase, "one engine 
 static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kVoiceKinura && kVoiceKinura + 1 == kVoiceTibia135
                && kVoiceTibia135 + 1 == kVoiceTibia1 && kVoiceTibia1 + 1 == kVoiceGreatTibia223
                && kVoiceGreatTibia223 + 1 == kVoiceGreatTibia2 && kVoiceGreatTibia2 + 1 == kVoicePiano
-               && kVoicePiano + 1 == kVoiceTibia113 && kVoiceTibia113 + 1 == kNumVoices,
-               "Accomp 8', then Nazard 2 2/3', Kinura 8', the Swell's two Tibias, the Great's two, Piano and Tibia 1 1/3' are the last voices");
+               && kVoicePiano + 1 == kVoiceTibia113 && kVoiceTibia113 + 1 == kVoiceSwellDiapason
+               && kVoiceSwellDiapason + 1 == kVoiceOctave && kVoiceOctave + 1 == kVoiceXylophone && kVoiceXylophone + 1 == kNumVoices,
+               "Accomp 8', then Nazard 2 2/3', Kinura 8', the Swell's two Tibias, the Great's two, Piano, Tibia 1 1/3', Diapason, Octave and Xylophone are the last voices");
 static_assert (sameId (voiceTabId (kVoiceNazard), kParamNazard), "kVoiceNazard");
 static_assert (sameId (voiceTabId (kVoiceKinura), kParamKinura), "kVoiceKinura");
 static_assert (sameId (voiceTabId (kVoiceTibia135), kParamTibia135) && sameId (voiceTabId (kVoiceTibia1), kParamTibia1), "the Tibias");
 static_assert (sameId (voiceTabId (kVoiceGreatTibia223), kParamGreatTibia223) && sameId (voiceTabId (kVoiceGreatTibia2), kParamGreatTibia2), "the Great's Tibias");
 static_assert (sameId (voiceTabId (kVoicePiano), kParamPiano), "kVoicePiano");
 static_assert (sameId (voiceTabId (kVoiceTibia113), kParamTibia113), "kVoiceTibia113");
+static_assert (sameId (voiceTabId (kVoiceSwellDiapason), kParamSwellDiapason) && sameId (voiceTabId (kVoiceOctave), kParamOctave)
+               && sameId (voiceTabId (kVoiceXylophone), kParamXylophone), "Diapason, Octave, Xylophone");
 constexpr bool drawbarsMatchTabs() noexcept
 {
     for (const auto& d : kDrawbars) if (! sameId (voiceTabId (d.voice), d.tab)) return false;

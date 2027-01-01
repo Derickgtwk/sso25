@@ -85,14 +85,14 @@ int main()
     auto check = [&failures] (bool ok) { if (! ok) ++failures; };
     auto with = [] (const std::function<void (Settings&)>& f) { Settings s; f (s); return s; };
 
-    const auto allTabs = with ([] (Settings& s) { for (int v = 0; v < kNumVoices; ++v) s.voice[v] = 0.5f; s.pedBourdon = s.pedStringBass = true; });
+    const auto allTabs = with ([] (Settings& s) { for (int v = 0; v < kNumVoices; ++v) s.voice[v] = 0.5f; s.pedBourdon = s.pedStringBass = s.pedTrombone = s.pedBassGuitar = s.pedFlute = true; });
     check (rests ("every tab", allTabs));
     check (rests ("every tab, Rotosonic, fast", allTabs, leslie::Speakers::Unit14L, leslie::LeslieEngine::Fast));
     check (rests ("every tab, 17L-2S, fast", allTabs, leslie::Speakers::Unit17L, leslie::LeslieEngine::Fast));
     check (rests ("every tab, 102/103, fast", allTabs, leslie::Speakers::Unit102, leslie::LeslieEngine::Fast));
     check (rests ("every tab, 102/103, slow", allTabs, leslie::Speakers::Unit102, leslie::LeslieEngine::Slow));
     check (rests ("every tab, Festival speaker, stop", allTabs, leslie::Speakers::Festival, leslie::LeslieEngine::Stop));
-    check (rests ("sustain, vibrato, Drive", with ([&] (Settings& s) { s = allTabs; s.sustOn = s.sustLong = s.pedSustOn = s.vibOn = s.vibHeavy = true; s.driveDb = 12.0f; })));
+    check (rests ("sustain, vibrato, Drive", with ([&] (Settings& s) { s = allTabs; s.sustOn = s.sustLong = s.accompSust = s.pedSustOn = s.vibOn = s.vibHeavy = true; s.driveDb = 12.0f; })));
     check (rests ("chorus, percussion, H25R keying", with ([&] (Settings& s) { s = allTabs; s.chorusOn = s.diodeKeying = s.chiff = s.pedalWow = true; s.percussion = 2; })));
     check (rests ("Chiff, H25R generator, Repeat", with ([&] (Settings& s) { s = allTabs; s.chiff = s.repeatOn = true; s.generator = GenH25R; })));
     check (rests ("Swell Cancel, Swell to Great", with ([&] (Settings& s) { s = allTabs; s.swellCancel = s.s2gOn = s.aocOn = true; })));

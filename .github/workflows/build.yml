@@ -433,6 +433,11 @@ jobs:
             echo "== Standalone on the computer keyboard, with and without a sound device"
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y imagemagick jackd2 > /dev/null
             xvfb-run -a -s "-screen 0 1600x1100x24 -noreset" tests/standalone_keys_sound.sh "$SSO25_DEST/Standalone/SSO-25" "$PWD/fake_alsa_seq.so" ./sendclose
+            echo "== Standalone opens on screens where the panel starts at 125 % and 200 %"
+            for s in 2400x1570 3840x2160; do
+              rc=0; HOME=$(mktemp -d) timeout 8 xvfb-run -a -s "-screen 0 ${s}x24" "$SSO25_DEST/Standalone/SSO-25" > /dev/null 2>&1 || rc=$?
+              if [[ $rc != 124 ]]; then echo "FAIL: closed by itself on a $s screen ($rc)"; exit 1; fi
+            done
             echo "== Standalone window: the same size after the on-screen keyboard and the Symphonizer plate"
             xvfb-run -a -s "-screen 0 1366x768x24 -noreset" tests/standalone_window_size.sh "$SSO25_DEST/Standalone/SSO-25" ./sendclose
           fi

@@ -37,6 +37,7 @@
 #include "TabPaths.h"
 #include "Symphonizers.h"
 #include "MultiChannelChorus.h"
+#include "PedalH25R.h"
 #include "PedalWow.h"
 #include "Percussion.h"
 #include "Piano.h"
@@ -155,6 +156,9 @@ struct Settings
     bool s2gOn = false, s2gFull = false;
     bool swellTrem = false, swellCancel = false;
     bool swellVolFull = true, greatVolFull = true, organVolSolo = true, brillianceFull = false;
+    bool pedTrombone = false, pedBassGuitar = false;   // the H25R's (dsp/PedalH25R.h)
+    bool pedFlute = false;      // the H25R's Flute 8', with the Bourdon
+    bool accompSust = false;    // the H25R's Accomp. Sustain: the Great rings on
     bool pedBourdon = false, pedStringBass = false, pedSustOn = false, pedSustLong = false;
     int pedLevel = 1; // 0 soft, 1 med, 2 full
     bool repeatOn = false;              // Repeat (not on the Festival: see tickRepeat)
@@ -255,7 +259,9 @@ public:
 
         pedBourdonLP1.set (150.0, 0.7, sr); pedBourdonLP2.set (150.0, 0.6, sr);
         pedStringLP.set (700.0, 0.9, sr);
+        pedFluteLP1.set (300.0, 0.7, sr); pedFluteLP2.set (300.0, 0.6, sr);   // the Bourdon's, an octave up with the tone
         pedHP.setLP (25.0, sr);
+        pedH25R.prepare (sr);
         for (auto& o : outputs) o.prepare (sr);
         brillianceA = outputs[OutMain].brilliance.a;
 
@@ -333,7 +339,7 @@ public:
         if (gen.model() != settings.generator) { gen.setModel (settings.generator); tuneCoils(); chiff.setModel (settings.generator); }
         genFade = 1.0f;
         resetCoils();
-        pedEnv = 0.0f; pedTone = -1; pedLit = false;
+        pedEnv = 0.0f; pedTone = -1; pedLit = false; pedStruck = false;
         tremGain = 1.0f; cancelGain = 1.0f;
         vibPhase = 0.0; vibAmt = 0.0f; oscAmp = 1.0f; glideAmt = 0.0f; glideSoft = 0.0f; glideDrive = 0.0f; glideSwitch = false;
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
@@ -341,7 +347,7 @@ public:
         width = 0.0f; stereoTail = 0; ensPanTail = 0;
         mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f; mirrorMix = mirrorTarget = 1.0f;
         for (int i = 0; i < 4; ++i) { gainL[i] = targetL[i] = 1.0f; gainM[i] = targetM[i] = 0.0f; }
-        pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedHP.reset();
+        pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedFluteLP1.reset(); pedFluteLP2.reset(); pedHP.reset(); pedH25R.reset();
         for (auto& o : outputs) o.reset();
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
         ownTube.setDriveDb (settings.driveDb);
@@ -659,7 +665,7 @@ public:
             if (diode) tickGreatKeying (lowerLive);
             else
                 for (int k = lowerLive.lo; k < lowerLive.hi; ++k)
-                    envLower[k] = keyEnvelope (envLower[k], lowerHeld[k]);
+                    envLower[k] = settings.accompSust && ! lowerHeld[k] ? ringOn (envLower[k], k) : keyEnvelope (envLower[k], lowerHeld[k]);
             if (repeatActive) tickRepeat (repeatPeriod);
 
             // Golden Harp: a group of keyers starts or ends its pulse: new drives for the firing points
@@ -1320,6 +1326,7 @@ private:
             // Vox Humana coupling relative to the English Horn's (see kVox* below): 0.5 (s + w0) / (s + wm)
             const double w0 = 6.283185307179586 * kVoxZeroHz, wm = 6.283185307179586 * kVoxFloorHz;
             voxNet.setAnalog (0.0, kVoxHfRatio, kVoxHfRatio * w0, 0.0, 1.0, wm, sr);
+            for (int i = 0; i < 4; ++i) h25rNet[i].setLP (kH25RNetHz[i], sr);
         }
         void reset()
         {
@@ -1327,6 +1334,7 @@ private:
             strHP.reset(); strLP.reset();
             kinHP.reset(); kinBP.reset();
             voxNet.z1 = voxNet.z2 = 0.0;
+            for (auto& n : h25rNet) n.reset();
             clearInputs();
         }
         void clearInputs() { for (auto& x : in) x = 0.0f; }
@@ -1338,6 +1346,13 @@ private:
             if (std::fabs (vox) >= kSilent || std::fabs (voxNet.z1) + std::fabs (voxNet.z2) >= 1.0e-9)
                 in[ReedIn + Form1700 - Form212] += (float) voxNet.process ((double) vox);
             else voxNet.z1 = voxNet.z2 = 0.0;
+            // the H25R's networks: Cello and Clarinet lose treble in theirs, Oboe and Vox Humana bass
+            for (int i = 0; i < 4; ++i)
+            {
+                const float x = in[H25RNetIn + i];
+                if (std::fabs (x) < kSilent && std::fabs (h25rNet[i].z) < 1.0e-9f) { h25rNet[i].reset(); continue; }
+                in[kH25RNetTo[i]] += i < 2 ? h25rNet[i].lp (x) : h25rNet[i].hp (x);
+            }
             float y = fluteSum + reeds.process (in + ReedIn);
             // Kinura 8' (GAK25H Dwg. 2): its coil network feeds the string preamp, like Cello and Violin
             float s = in[StringIn];
@@ -1368,6 +1383,14 @@ private:
         static constexpr double kVoxZeroHz  = 677.0;
         static constexpr double kVoxFloorHz = 150.0;
 
+        // The H25R's networks (Dwg. 6, 4 and 8), in the order CelloNet .. VoxNetH25R:
+        //  - Cello: Q41's 27K || 120K with .0033 MFD to ground.
+        //  - Clarinet: 27K || 470K + 68K against the filter's 150K, with .0033 MFD to ground.
+        //  - Oboe: 800 MMF into the 1200 filter's 47K || 180K with .0015 MFD: a cut below 1870 Hz.
+        //  - Vox Humana: 300 MMF into 1M || 1M.
+        static constexpr double kH25RNetHz[4] = { 2190.0, 837.0, 1870.0, 1061.0 };
+        static constexpr int kH25RNetTo[4] = { StringIn, ReedIn + Form1700 - Form212, ReedIn + Form1200 - Form212, ReedIn + Form1700 - Form212 };
+
         static constexpr float kSilent = ToneFilters::kSilent;
         ToneFilters flutes, reeds;
         float in[kNumChassisInputs] {};   // what the tabs' paths feed (ChassisInput)
@@ -1375,6 +1398,7 @@ private:
         SVF kinBP;
         OnePole strHP, strLP, kinHP;
         Biquad voxNet;
+        OnePole h25rNet[4];
     };
 
     // One sample of the tabs' levels (4 ms glides, no click), and the gain of every path. Once no level moves any
@@ -1489,7 +1513,7 @@ private:
     //   note then falls 20 dB in 0.85 s (Long: 1.5 s, the organ's own keying 1.7 s).
     //   Manual Attack Slow puts 180 ohm in each of the four feeds of the key busses (a buss is three neighbouring keys,
     //   the first two; every fourth buss is on the same feed).
-    //   Great: 100 ohm, 40 MFD, four gates, 1K and a diode to ground (its Accomp. Sustain tab would open that way).
+    //   Great: 100 ohm, 40 MFD, four gates, 1K and a diode to ground (its Accomp. Sustain tab opens that way: 20 dB in 0.9 s).
     static constexpr float kKeyingSupply = 22.0f, kGateDiode = 0.6f, kGateG = 1.0f / 61.0e3f, kBiasG = 1.0f / 56.0e3f;
     static constexpr float kBiasLine = -27.0f, kBiasLong = -7.0f, kBiasGreat = -7.0f;
     static constexpr float kControlOff = -27.0f, kControlMed = 10.0f, kControlOpen = 1.0e9f;
@@ -1558,7 +1582,7 @@ private:
         for (int k = live.lo; k < live.hi; ++k)
         {
             if (! lowerHeld[k] && greatCap[k] == 0.0f) { envLower[k] = 0.0f; continue; }
-            greatCap[k] = greatKeyer.step (greatCap[k], lowerHeld[k], kKeyingSupply, kBiasGreat, 0.0f);
+            greatCap[k] = greatKeyer.step (greatCap[k], lowerHeld[k], kKeyingSupply, kBiasGreat, settings.accompSust ? kControlOpen : 0.0f);
             envLower[k] = greatKeyer.level (greatCap[k]);
         }
     }
@@ -1573,6 +1597,13 @@ private:
         }
     }
 
+    // The Great's Sustain on the Lincolnwood, which has none: its Swell's Sustain Med., the line running down on the key's
+    // capacitor to where the neon goes out
+    float ringOn (float env, int k) const noexcept
+    {
+        const float line = (env / kNeonScale + kNeonOffset) * (k >= kTopKeysFirst ? cHarpSusDecayTop : cHarpSusDecay);
+        return env > 0.0f ? std::max (0.0f, (line - kNeonOffset) * kNeonScale) : 0.0f;
+    }
     float keyEnvelope (float env, bool held) const noexcept
     {
         if (held) return env + (1.0f - env) * cDirectAtk;
@@ -1616,6 +1647,12 @@ private:
         {
             if (settings.voice[v] <= 0.0f && voiceLevel[v] < 1.0e-5f) continue;
             const VoiceDef& vd = kVoices[v];
+            if (rewiredOn (gen.model(), v))
+            {
+                for (const auto& c : kH25RComps)
+                    if (c.voice == v) mask[vd.manual == Lower ? 2 : (isDirectFootage (c.foot) ? 0 : 1)] |= 1u << c.foot;
+                continue;
+            }
             for (int c = 0; c < vd.numComps; ++c)
             {
                 const Footage f = vd.comps[c].foot;
@@ -1924,6 +1961,7 @@ private:
         for (int p = 0; p < kNumPedals; ++p) if (pedalHeld[p]) { lowest = p; break; }
         if (lowest >= 0)
         {
+            if (! pedLit || lowest != pedTone) pedStruck = true;
             pedTone = lowest;
             pedEnv += (1.0f - pedEnv) * cPedAtk;
             pedLit = true;
@@ -1937,6 +1975,8 @@ private:
             // keep the filters ticking towards silence
             pedBourdonLP2.lp (pedBourdonLP1.lp (0.0f));
             pedStringLP.lp (0.0f);
+            pedFluteLP2.lp (pedFluteLP1.lp (0.0f));
+            if (! pedH25R.silent()) pedH25R.process (false, false, 0.0f, 0.0f, 0.0f, 0.0f);
             return 0.0f;
         }
 
@@ -1954,6 +1994,14 @@ private:
         // which the drawing does not have.
         const float sIn = settings.pedStringBass ? s8 * pedEnv : 0.0f;
         y += pedStringLP.lp (sIn) * 0.55f;
+        // the H25R's Flute 8' (Dwg. 7): 270K where the Bourdon has 180K, so 2/3 as loud. Its rocker has it only with the Bourdon.
+        const float fIn = settings.pedBourdon && settings.pedFlute ? s8 * pedEnv : 0.0f;
+        y += pedFluteLP2.lp (pedFluteLP1.lp (fIn)) * 1.4f * (180.0f / 270.0f);
+        const bool more = settings.pedTrombone || settings.pedBassGuitar;
+        if (more && pedStruck) pedH25R.strike();
+        pedStruck = false;
+        if (more || ! pedH25R.silent())
+            y += pedH25R.process (settings.pedTrombone, settings.pedBassGuitar, s16, s8, gen.squareForMidi (midi16 + 24) * genFade, pedEnv);
 
         pedLevelGain += (kPedLevels[std::clamp (settings.pedLevel, 0, 2)] - pedLevelGain) * cSmooth;
         return pedHP.hp (y) * 0.5f * pedLevelGain;
@@ -2056,9 +2104,11 @@ private:
     unsigned harpMask = 0;       // harp groups pulsing now (bit g: group g, F2 + 3g)
 
     int pedTone = -1;
+    bool pedStruck = false;
+    PedalH25R pedH25R;
     float pedEnv = 0.0f;
     bool pedLit = false;
-    SVF pedBourdonLP1, pedBourdonLP2, pedStringLP;
+    SVF pedBourdonLP1, pedBourdonLP2, pedStringLP, pedFluteLP1, pedFluteLP2;
     OnePole pedHP;
 
     OutputChain outputs[kNumOutputs];

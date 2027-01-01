@@ -55,7 +55,8 @@ enum Dest
     StrAmp,                  // string doubler amplifier (broadband)
     KinuraCoil,              // Kinura 8' (GAK25H): a fixed coil band-pass, then the string amp (see Chassis)
     PianoIn,                 // Piano (H25R): out of the chassis, to its keyer and filters (Piano.h)
-    VoxCoupling              // Vox Humana 8': its own coupling network into the 1700 filter (Heritage Dwg. 5C)
+    VoxCoupling,             // Vox Humana 8': its own coupling network into the 1700 filter (Heritage Dwg. 5C)
+    CelloNet, ClarinetNet, OboeNet, VoxNetH25R   // the H25R's: a network each before the string amp, 1700, 1200 and 1700 (see Chassis)
 };
 
 // The ladder of tone filters: 2-pole low-passes, one per figure. In the organ each manual has one
@@ -118,7 +119,8 @@ struct VoiceDef
 // Index order = kSwellTabs (0..18), the six effect voices (19..24), kGreatTabs[1..13] (25..37), Accomp 8' (38),
 // then the voices added later, whose parameters come after every older one: Nazard 2 2/3' (39), Kinura 8' (40),
 // Tibia 1 3/5' (41), Tibia 1' (42), and the Great's Tibia 2 2/3' (43) and Tibia 2' (44),
-// the Piano (45), an effect voice, and the Swell's Tibia 1 1/3' (46).
+// the Piano (45), an effect voice, the Swell's Tibia 1 1/3' (46) and Diapason 8' (47), the Great's Octave 4' (48),
+// and the Xylophone (49), an effect voice.
 // TabDefs.h checks these indices against the tabs when the plugin is built.
 inline constexpr int kVoiceSwellBase  = 0;
 inline constexpr int kVoiceEffectBase = 19;
@@ -132,7 +134,10 @@ inline constexpr int kVoiceGreatTibia223 = 43;
 inline constexpr int kVoiceGreatTibia2 = 44;
 inline constexpr int kVoicePiano      = 45;
 inline constexpr int kVoiceTibia113   = 46;
-inline constexpr int kNumVoices       = 47;
+inline constexpr int kVoiceSwellDiapason = 47;
+inline constexpr int kVoiceOctave     = 48;
+inline constexpr int kVoiceXylophone  = 49;
+inline constexpr int kNumVoices       = 50;
 inline constexpr int kNumEffectVoices = kVoiceGreatBase - kVoiceEffectBase;
 inline constexpr int kVoiceChimes     = kVoiceEffectBase + 5;
 inline constexpr int kVoiceQuint      = 17;
@@ -169,7 +174,9 @@ inline constexpr Family kVoiceFamily[kNumVoices] = {
     FamSwMut, FamSw2,                                                      // Tibia 1 3/5' (a mutation), Tibia 1' (with the 2')
     NoFamily, NoFamily,                                                    // the Great's Tibia 2 2/3' and 2': no Solo of their pitch there
     NoFamily,                                                              // Piano
-    FamSwMut                                                               // Tibia 1 1/3' (a mutation)
+    FamSwMut,                                                              // Tibia 1 1/3' (a mutation)
+    FamSw8, FamGr4,                                                        // the Swell's Diapason 8', the Great's Octave 4'
+    NoFamily                                                               // Xylophone
 };
 
 // Keying that each special effect tab switches on while it is down, as printed on the tab
@@ -250,5 +257,82 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     /* Piano         */ { Upper, 3, { { F8, PianoIn, 1.0f }, { F4, PianoIn, .82f }, { F2, PianoIn, .37f } } },
     // The plugin's own (owner, 2026-12-31), wired as the two Tibias beside it; between them in level, which no drawing gives
     /* Tibia 1 1/3'  */ { Upper, 1, { { F113, Flute, .075f } } },
+    // The H25R's last three (owner, 2026-12-31). The Diapason and the Octave as the Lincolnwood would wire them: the first like its
+    // own Great Diapason, the second its 4' collector on the 1200 and the 1700 grid, where that manual's reeds go (Dwg. 4 has the
+    // same two). With the Organ on H25R both take that organ's wiring, below. The Xylophone's groups go through 100K to the
+    // filters of the 8' and 4' Tibias (Dwg. 5).
+    /* Diapason 8'   */ { Upper, 4, { { F8, Flute, .09f, Grps (1, 3), 3 }, { F8, Flute, .09f, Grps (4, 7) }, { F8, StrAmp, .038f }, { F4, StrAmp, .038f } } },
+    /* Octave 4'     */ { Lower, 2, { { F4, Form1200, .055f }, { F4, Form1700, .055f } } },
+    /* Xylophone     */ { Upper, 2, { { F8, Flute, .14f }, { F4, Flute, .14f } } },
 };
+
+// ---------------------------------------------------------------- the H25R's strings, reeds and diapason
+// With the Organ on H25R the tabs that organ has too take its own wiring (R-1, Dwg. 4, 6 and 8; owner, 2026-12-31). Its preamps
+// chain the collectors: the 4' one takes 4' (680 ohm), 2' (1.5K) and 1' (3.9K), and goes through 33K into the 8' one, and that
+// through 39K into the 16' one, so a tab brings the octaves above its own: 8' mix = 8' + .82 x 4' + .37 x 2' + .14 x 1'. The 2'
+// collector ends at Lowrey's C5 and the 1' at C4 (above, those stops play from coils that never reach the collectors); the Cello and
+// the Trombone leave the 1' grounded. Written with the ratios of the drawings; how loud each tab is as a whole is the plugin's,
+// the level of its Lincolnwood wiring on average over the keys.
+// The sheet has the Great Diapason's third group on 1700 and the fourth on 600, in both revisions; here they go up in order, as on
+// the Swell's (Dwg. 5). The Trumpet's resistor to 1200 has no value printed: 680K, the one beside it.
+// Not on the H25R, so as on the Lincolnwood: Saxophone, the Great's Clarinet, Trombone and English Horn, and the effect voices. Kinura
+// keeps the GAK25H's coil: the H25R's has no value printed.
+struct H25RComp { int voice; Footage foot; Dest dest; float gain; unsigned groups = kAllGroups; };   // groups: the H25R's own
+inline constexpr H25RComp kH25RComps[] = {
+    // Trombone 16': 220K, 270K, 220K + 220K
+    { 2, F16, Form425, 0.0609f }, { 2, F8, Form425, 0.0420f }, { 2, F4, Form425, 0.0345f }, { 2, F2, Form425, 0.0155f, Grps (1, 6) },
+    { 2, F16, Form600, 0.0496f }, { 2, F8, Form600, 0.0342f }, { 2, F4, Form600, 0.0281f }, { 2, F2, Form600, 0.0126f, Grps (1, 6) },
+    { 2, F16, Form850, 0.0305f }, { 2, F8, Form850, 0.0210f }, { 2, F4, Form850, 0.0172f }, { 2, F2, Form850, 0.0078f, Grps (1, 6) },
+    // Cello 16': 680K to the string preamp
+    { 3, F16, CelloNet, 0.0627f }, { 3, F8, CelloNet, 0.0433f }, { 3, F4, CelloNet, 0.0355f }, { 3, F2, CelloNet, 0.0160f, Grps (1, 6) },
+    // String 8' (Salicional): 560K to the string preamp
+    { 6, F8, StrAmp, 0.0637f }, { 6, F4, StrAmp, 0.0522f }, { 6, F2, StrAmp, 0.0235f, Grps (1, 6) }, { 6, F1, StrAmp, 0.0091f, Grps (1, 4) },
+    // Clarinet 8': 8' alone, 68K and .0033 into 1700
+    { 7, F8, ClarinetNet, 0.1330f },
+    // Trumpet 8': 8' mix 680K to each, 4' mix 560K
+    { 8, F8, Form1200, 0.0360f }, { 8, F4, Form1200, 0.0732f }, { 8, F2, Form1200, 0.0330f, Grps (1, 6) }, { 8, F1, Form1200, 0.0127f, Grps (1, 4) },
+    { 8, F8, Form1700, 0.0360f }, { 8, F4, Form1700, 0.0295f }, { 8, F2, Form1700, 0.0133f, Grps (1, 6) }, { 8, F1, Form1700, 0.0051f, Grps (1, 4) },
+    // Oboe 8': 800 MMF into 1200
+    { 10, F8, OboeNet, 0.4034f }, { 10, F4, OboeNet, 0.3308f }, { 10, F2, OboeNet, 0.1489f, Grps (1, 6) }, { 10, F1, OboeNet, 0.0576f, Grps (1, 4) },
+    // String 4' (Violina): 560K to the string preamp
+    { 13, F4, StrAmp, 0.0575f }, { 13, F2, StrAmp, 0.0259f, Grps (1, 6) }, { 13, F1, StrAmp, 0.0100f, Grps (1, 4) },
+    // Diapason 8': each group's 8' (100K), 4' (270K) and 2' (330K) on one filter
+    { kVoiceGreatBase + 2, F8, Form300, 0.0792f, Grps (1, 1) }, { kVoiceGreatBase + 2, F4, Form300, 0.0293f, Grps (1, 1) }, { kVoiceGreatBase + 2, F2, Form300, 0.0240f, Grps (1, 1) },
+    { kVoiceGreatBase + 2, F8, Form425, 0.0792f, Grps (2, 2) }, { kVoiceGreatBase + 2, F4, Form425, 0.0293f, Grps (2, 2) }, { kVoiceGreatBase + 2, F2, Form425, 0.0240f, Grps (2, 2) },
+    { kVoiceGreatBase + 2, F8, Form600, 0.0792f, Grps (3, 3) }, { kVoiceGreatBase + 2, F4, Form600, 0.0293f, Grps (3, 3) }, { kVoiceGreatBase + 2, F2, Form600, 0.0240f, Grps (3, 3) },
+    { kVoiceGreatBase + 2, F8, Form850, 0.0792f, Grps (4, 4) }, { kVoiceGreatBase + 2, F4, Form850, 0.0293f, Grps (4, 4) }, { kVoiceGreatBase + 2, F2, Form850, 0.0240f, Grps (4, 4) },
+    { kVoiceGreatBase + 2, F8, Form1200, 0.0792f, Grps (5, 5) }, { kVoiceGreatBase + 2, F4, Form1200, 0.0293f, Grps (5, 5) }, { kVoiceGreatBase + 2, F2, Form1200, 0.0240f, Grps (5, 5) },
+    { kVoiceGreatBase + 2, F8, Form1700, 0.0792f, Grps (6, 6) }, { kVoiceGreatBase + 2, F4, Form1700, 0.0293f, Grps (6, 6) }, { kVoiceGreatBase + 2, F2, Form1700, 0.0240f, Grps (6, 6) },
+    { kVoiceGreatBase + 2, F8, Form2400, 0.0792f, Grps (7, 7) }, { kVoiceGreatBase + 2, F4, Form2400, 0.0293f, Grps (7, 7) }, { kVoiceGreatBase + 2, F8, Form2400, 0.0792f, Grps (8, 8) },
+    { kVoiceGreatBase + 2, F4, Form2400, 0.0293f, Grps (8, 8) },
+    // Viola 8' (Dulciana): 560K to the string preamp
+    { kVoiceGreatBase + 3, F8, StrAmp, 0.0689f }, { kVoiceGreatBase + 3, F4, StrAmp, 0.0465f }, { kVoiceGreatBase + 3, F2, StrAmp, 0.0209f, Grps (1, 6) },
+    // Cornet 8': 8' mix 220K and 560K, 4' mix 680K
+    { kVoiceGreatBase + 5, F8, Form1200, 0.0615f }, { kVoiceGreatBase + 5, F4, Form1200, 0.0614f }, { kVoiceGreatBase + 5, F2, Form1200, 0.0276f, Grps (1, 6) }, { kVoiceGreatBase + 5, F8, Form1700, 0.0242f },
+    { kVoiceGreatBase + 5, F4, Form1700, 0.0163f }, { kVoiceGreatBase + 5, F2, Form1700, 0.0073f, Grps (1, 6) },
+    // French Horn 8': 180K and 330K
+    { kVoiceGreatBase + 7, F8, Form425, 0.0532f }, { kVoiceGreatBase + 7, F4, Form425, 0.0359f }, { kVoiceGreatBase + 7, F2, Form425, 0.0162f, Grps (1, 6) }, { kVoiceGreatBase + 7, F8, Form600, 0.0290f },
+    { kVoiceGreatBase + 7, F4, Form600, 0.0196f }, { kVoiceGreatBase + 7, F2, Form600, 0.0088f, Grps (1, 6) },
+    // Vox Humana 8': 300 MMF and 1M into 1700
+    { kVoiceGreatBase + 9, F8, VoxNetH25R, 0.1839f }, { kVoiceGreatBase + 9, F4, VoxNetH25R, 0.1242f }, { kVoiceGreatBase + 9, F2, VoxNetH25R, 0.0559f, Grps (1, 6) },
+    // String 4' (Violina): 560K to the string preamp
+    { kVoiceGreatBase + 12, F4, StrAmp, 0.0523f }, { kVoiceGreatBase + 12, F2, StrAmp, 0.0235f, Grps (1, 6) },
+    // the Swell's Diapason 8' (Dwg. 5): the same resistors and filters
+    { kVoiceSwellDiapason, F8, Form300, 0.0792f, Grps (1, 1) }, { kVoiceSwellDiapason, F4, Form300, 0.0293f, Grps (1, 1) }, { kVoiceSwellDiapason, F2, Form300, 0.0240f, Grps (1, 1) },
+    { kVoiceSwellDiapason, F8, Form425, 0.0792f, Grps (2, 2) }, { kVoiceSwellDiapason, F4, Form425, 0.0293f, Grps (2, 2) }, { kVoiceSwellDiapason, F2, Form425, 0.0240f, Grps (2, 2) },
+    { kVoiceSwellDiapason, F8, Form600, 0.0792f, Grps (3, 3) }, { kVoiceSwellDiapason, F4, Form600, 0.0293f, Grps (3, 3) }, { kVoiceSwellDiapason, F2, Form600, 0.0240f, Grps (3, 3) },
+    { kVoiceSwellDiapason, F8, Form850, 0.0792f, Grps (4, 4) }, { kVoiceSwellDiapason, F4, Form850, 0.0293f, Grps (4, 4) }, { kVoiceSwellDiapason, F2, Form850, 0.0240f, Grps (4, 4) },
+    { kVoiceSwellDiapason, F8, Form1200, 0.0792f, Grps (5, 5) }, { kVoiceSwellDiapason, F4, Form1200, 0.0293f, Grps (5, 5) }, { kVoiceSwellDiapason, F2, Form1200, 0.0240f, Grps (5, 5) },
+    { kVoiceSwellDiapason, F8, Form1700, 0.0792f, Grps (6, 6) }, { kVoiceSwellDiapason, F4, Form1700, 0.0293f, Grps (6, 6) }, { kVoiceSwellDiapason, F2, Form1700, 0.0240f, Grps (6, 6) },
+    { kVoiceSwellDiapason, F8, Form2400, 0.0792f, Grps (7, 8) }, { kVoiceSwellDiapason, F4, Form2400, 0.0293f, Grps (7, 8) },
+    // Octave 4': 4' mix 420K to each
+    { kVoiceOctave, F4, Form1200, 0.0550f }, { kVoiceOctave, F2, Form1200, 0.0248f, Grps (1, 6) },
+    { kVoiceOctave, F4, Form1700, 0.0550f }, { kVoiceOctave, F2, Form1700, 0.0248f, Grps (1, 6) },
+};
+constexpr bool rewiredOn (int generator, int voice) noexcept
+{
+    if (generator != 1) return false;   // GenH25R (ToneGenerator.h)
+    for (const auto& c : kH25RComps) if (c.voice == voice) return true;
+    return false;
+}
 } // namespace lowrey

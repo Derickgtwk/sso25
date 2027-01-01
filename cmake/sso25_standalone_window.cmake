@@ -63,3 +63,15 @@ sso25_patch ("${sso25_standalone}" "SSO25_COMPUTER_KEYS"
 sso25_patch ("${sso25_sdlutil}" "SSO25_PLUS_KEY"
     "    case SDLK_EQUALS:           return { KeyPress::equalKey, modifiers, sc };\n"
     "    case SDLK_EQUALS:           return { KeyPress::equalKey, modifiers, sc };\n    case SDLK_PLUS:             return { KeyPress::equalKey, modifiers, sc }; // SSO25_PLUS_KEY\n")
+
+# On Linux the app closed as it opened on a screen large enough for the panel at 125 % (found 2026-12-31): the window is
+# born 1 x 1, and had its proportions before its size. Above 2 to 1 the height of a window 1 wide rounds to 0, which the
+# X server refuses, and that ends the program. The size goes first here too.
+# (the Linux job of .github/workflows/build.yml opens it on two large screens)
+sso25_patch ("${sso25_standalone}" "SSO25_SIZE_BEFORE_RATIO"
+    "        window->setWindowAspectRatio (content->getPreferredAspectRatio());\n\n        if (isVisibleOnAnyScreen"
+    "\n        // SSO25_SIZE_BEFORE_RATIO: the window is still 1 x 1 here\n        if (isVisibleOnAnyScreen"
+    "            if (content->getPreferredAspectRatio().has_value())\n                window->setWindowAspectRatio (size.getWidth() / jmax (1.0f, size.getHeight()));\n            window->setSize (size);\n"
+    "            window->setSize (size);\n            if (content->getPreferredAspectRatio().has_value())\n                window->setWindowAspectRatio (size.getWidth() / jmax (1.0f, size.getHeight()));\n"
+    "        else\n            window->centreWithSize (content->getPreferredSize());\n"
+    "        else\n        {\n            window->centreWithSize (content->getPreferredSize());\n            window->setWindowAspectRatio (content->getPreferredAspectRatio());\n        }\n")

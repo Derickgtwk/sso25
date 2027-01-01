@@ -31,25 +31,25 @@ inline constexpr HelpText kHelpTexts[] = {
     { "sw_solo4",      "Solo 4'",       "Makes the Swell's 4' tabs louder (+9 dB). No sound of its own." },
     { "sw_flute4",     "Flute 4'",      "Clear flute, an octave above the keys." },
     { "sw_string4",    "String 4'",     "Bright string, an octave above the keys." },
-    { "sw_solo2",      "Solo 2'",       "Makes Piccolo 2' and Tibia 1' louder (+4 dB). No sound of its own." },
+    { "sw_solo2",      "Solo 2'",       "Makes the Swell's 2' and 1' tabs louder (+4 dB). No sound of its own." },
     { "sw_piccolo2",   "Piccolo 2'",    "High flute, two octaves above the keys." },
-    { "sw_solo513",    "Solo 5 1/3'-2 2/3'", "Makes Quint, Tone Color, Nazard and the Tibias 1 3/5' and 1 1/3' louder (+8.5 dB). No sound of its own." },
+    { "sw_solo513",    "Solo 5 1/3'-2 2/3'", "Makes Tone Color and the Swell's 5 1/3', 2 2/3', 1 3/5' and 1 1/3' tabs louder (+8.5 dB). No sound of its own." },
     { "sw_quint513",   "Quint 5 1/3'",  "A flute a fifth above the keys. Meant to be mixed with the other flutes, not played alone." },
     { "sw_tonecolor",  "Tone Color 5 1/3'-2 2/3'",
-      "Works only while Quint 5 1/3' is down, and makes it brighter. From A#5 up it sounds an octave above the Quint, a true 2 2/3'." },
+      "Works only while Quint 5 1/3' is down, and makes it brighter. From A#5 up it sounds an octave higher, a true 2 2/3'." },
     { kParamNazard,    "Nazard 2 2/3'",
       "A flute an octave and a fifth above the keys, the bright edge of a jazz registration. Unlike Tone Color, it sounds "
       "on its own. From the Lowrey GAK25H." },
-    { kParamTibia135,  "Tibia 1 3/5'",
+    { kParamTibia135,  "Tierce 1 3/5'",
       "A high flute two octaves and a third above the keys. A little of it gives a theatre organ its colour: mix it with lower flutes. "
       "From the Lowrey H25R, where its top four keys are silent: so they are with Organ on H25R (right-click the wood)." },
-    { kParamTibia1,    "Tibia 1'",
+    { kParamTibia1,    "Fife 1'",
       "The highest flute, three octaves above the keys: a silvery top for the other flutes. In the high keys it drops back an octave, "
       "as organs do; with Organ on H25R (right-click the wood) that starts higher up. From the Lowrey H25R." },
 
-    { kParamTibia113,  "Tibia 1 1/3'",
+    { kParamTibia113,  "Larigot 1 1/3'",
       "A high flute two octaves and a fifth above the keys: a bright, whistling edge over the 8' and 4' flutes. The plugin's own, made as "
-      "the Tibias beside it. In the high keys it drops back an octave, as organs do." },
+      "the high flutes beside it. In the high keys it drops back an octave, as organs do." },
 
     // ---------------------------------------------------------------- the drawbars (the Average Organist's panel)
     { "bar_16",  "Drawbar 16'",    "Flute 16', an octave below the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off. Each step is 3 dB." },
@@ -58,9 +58,9 @@ inline constexpr HelpText kHelpTexts[] = {
     { "bar_4",   "Drawbar 4'",     "Flute 4', an octave above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
     { "bar_223", "Drawbar 2 2/3'", "Nazard 2 2/3', an octave and a fifth above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
     { "bar_2",   "Drawbar 2'",     "Piccolo 2', two octaves above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
-    { "bar_135", "Drawbar 1 3/5'", "Tibia 1 3/5', two octaves and a third above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
-    { "bar_113", "Drawbar 1 1/3'", "Tibia 1 1/3', two octaves and a fifth above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
-    { "bar_1",   "Drawbar 1'",     "Tibia 1', three octaves above the keys, the highest. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
+    { "bar_135", "Drawbar 1 3/5'", "Tierce 1 3/5', two octaves and a third above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
+    { "bar_113", "Drawbar 1 1/3'", "Larigot 1 1/3', two octaves and a fifth above the keys. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
+    { "bar_1",   "Drawbar 1'",     "Fife 1', three octaves above the keys, the highest. Pull it towards you to make it louder, from 1 to 8; pushed in it is off." },
 
     // ---------------------------------------------------------------- Special Effects
     { "fx_sust_long",   "Manual Sustain: Med. / Long",
@@ -106,11 +106,20 @@ inline constexpr HelpText kHelpTexts[] = {
     { "gr_solo4",        "Solo 4'",         "Makes the Great's 4' tabs louder (+8 dB). No sound of its own." },
     { "gr_flute4",       "Flute 4'",        "Clear flute, an octave above the keys." },
     { "gr_string4",      "String 4'",       "Bright string, an octave above the keys." },
-    { kParamGreatTibia223, "Tibia 2 2/3'",
-      "A flute an octave and a fifth above the keys: it adds colour to the left hand's chords. Mix it with Melodia and Flute 4'. "
+    { kParamGreatTibia223, "Nazard 2 2/3'",
+      "A flute an octave and a fifth above the keys: it adds colour to the left hand's chords. Mix it with the 8' and 4' flutes. "
       "From the Lowrey H25R." },
-    { kParamGreatTibia2, "Tibia 2'",
+    { kParamGreatTibia2, "Piccolo 2'",
       "A high, clear flute, two octaves above the keys. In the high keys it drops back an octave, as organs do. From the Lowrey H25R." },
+
+    { kParamOctave,      "Octave 4'",
+      "A fuller and brighter sound an octave above the keys, to crown the Diapason. From the Lowrey H25R." },
+    { kParamSwellDiapason, "Diapason 8'", "The solid, plain sound of a church organ, now for the melody. From the Lowrey H25R." },
+    { kParamXylophone,   "Xylophone",
+      "Two flutes together, at the pitch of the keys and an octave above. Turn on Repeat, and each key you hold rolls like a xylophone. "
+      "From the Lowrey H25R." },
+    { kParamAccompSust,  "Great Sustain: Off / On",
+      "The Great's tabs ring on after you let go of the keys, so the left hand's chords run into each other. From the Lowrey H25R." },
 
     // ---------------------------------------------------------------- Vibrato, chorus, ensemble
     { "vib_fast", "Tremolo and Vibrato speed", "Slow or Fast, for the Vibrato and for Swell Trem together." },
@@ -154,7 +163,7 @@ inline constexpr HelpText kHelpTexts[] = {
       "tremolo drums play at once, and the celeste's takes about 15 seconds to catch up. Celeste on or off: in the MODE menu." },
     { "ui_stereo_102", "103 / Both / 102",
       "Which cabinet of the Leslie 102/103 plays it. 102: made for the flutes, no celeste. 103: for everything else, with the celeste. "
-      "Both: the two together. For the theatre organ setup, put Tibia on 102 and Reeds on 103. With another Leslie: Main and Leslie." },
+      "Both: the two together. For the theatre organ setup, put the flutes on 102 and the reeds on 103. With another Leslie: Main and Leslie." },
     { kParamStereoSwell, "Swell: Main / Both / Leslie",
       "Which speakers play the Swell. Main: the ones that stand still. Leslie: the rotating one. Both: all of them." },
     { kParamStereoGreat, "Great: Main / Both / Leslie",
@@ -190,8 +199,12 @@ inline constexpr HelpText kHelpTexts[] = {
     { "great_vol_full",  "Great Volume: Soft / Full",   "Soft lowers the whole Great by about 4 dB." },
     { "organ_vol_solo",  "Organ Volume: Normal / Solo", "Normal lowers both manuals by 3 dB and leaves the pedal as it is. Solo is full volume." },
     { "brilliance_full", "Brilliance: Normal / Full",   "Full lets all the treble through. Normal rounds it off." },
-    { "ped_bourdon16",   "Pedal Bourdon 16'",           "Deep, round bass. The pedal plays one note at a time, the lowest." },
+    { "ped_bourdon16",   "Pedal Bourdon: Off / 16' / 16'+8'",
+      "Deep, round bass. The pedal plays one note at a time, the lowest. 16'+8' adds the Lowrey H25R's Flute 8', which makes the note clearer." },
+    { kParamPedFlute,    "Pedal Flute 8'",             "A soft flute an octave above the Bourdon, which it needs to sound. From the Lowrey H25R." },
     { "ped_stringbass8", "Pedal String Bass 8'",        "Brighter bass, an octave above the Bourdon." },
+    { kParamPedTrombone, "Pedal Trombone 16'",         "A reed for the bass, the pitch of the Bourdon with its 8' and 4' on top. From the Lowrey H25R." },
+    { kParamPedGuitar,   "Pedal Bass Guitar 8'",       "A plucked bass: each pedal strikes it and it dies away at once, held or not. One at a time with the String Bass. From the Lowrey H25R." },
     { "ped_sust_on",     "Pedal Sustain: Off / Med. / Long", "The bass note rings on after you let go of the pedal." },
     { kParamPedLevel,    "Pedal Volume: Soft / Med. / Full", "How loud the pedal is." },
 
@@ -210,7 +223,7 @@ inline constexpr HelpText kHelpTexts[] = {
       "stays open until you close it; a preset that uses one of them opens it for itself." },
     { "ui_organ",        "Organ",
       "Which organ's circuits play: the Lincolnwood's tubes, or the transistors of the Lowrey H25R, with softer keys, mellower flutes and hollower low notes. "
-      "The panel changes with it: metal or wood. Click to change. Presets keep it." },
+      "The panel changes with it, metal or wood, and the flutes are called Tibias on the H25R. Click to change. Presets keep it." },
     { "ui_layout",       "LAYOUT",     "Where the controls stand. Lincolnwood: as on the real organ. Performance: what is used while playing nearest to the keys. Average Organist: the Swell's flutes on nine drawbars. The sound is the same." },
     { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
     { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. Drag it up or down; drag on sideways and the foot pushes the GLIDE or the HARP switch. MIDI CC 11 moves it too, unless WOW is on." },
@@ -362,11 +375,11 @@ static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
 static_assert (allHaveHelp (kDrawbars), "every drawbar needs a help text");
-static_assert (haveHelp (kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
+static_assert (haveHelp (kSwellDiapasonTab, kOctaveTab, kXylophoneTab, kAccompSustTab, kPedFluteTab, kPedTromboneTab, kPedGuitarTab, kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");
-static_assert (combosHaveHelp (kComboManualSust, kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedSust, kComboPedLevel, kComboStereoSwell,
+static_assert (combosHaveHelp (kComboManualSust, kComboVibrato, kComboEnsemble, kComboAoc, kComboS2g, kComboPedFlute, kComboPedBass, kComboPedSust, kComboPedLevel, kComboStereoSwell,
                                kComboStereoGreat, kComboStereoTibia, kComboStereoReed, kComboWow, kComboPercussion, kComboRepeat), "every three-position rocker needs a help text");
 static_assert (helpText (kParamPedalWow) != nullptr && helpText (kParamPedalWowFoot) != nullptr, "the Wow Wow pedal needs its help texts");
 } // namespace lowrey

@@ -746,13 +746,17 @@ void drawPanel (yup::Graphics& g, yup::Rectangle<float> r, const yup::Image* met
     }
 
     // the plate sits in the wood: a real soft shadow around it
+    if (! ofWood)
     {
         yup::Path p;
         p.addRoundedRectangle (r, 4.0f);
         softShadow (g, p, 0.0f, 3.0f, 9.0f, 0.55f);
     }
-    g.setFillColor (yup::Color (0xff050403));
-    g.fillRoundedRect (r.enlarged (1.2f), 5.0f);
+    if (! ofWood)
+    {
+        g.setFillColor (yup::Color (0xff050403));
+        g.fillRoundedRect (r.enlarged (1.2f), 5.0f);
+    }
 
     yup::Path plate;
     plate.addRoundedRectangle (r, 4.0f);
@@ -770,8 +774,22 @@ void drawPanel (yup::Graphics& g, yup::Rectangle<float> r, const yup::Image* met
         if (ofWood)
         {
             // walnut, a deeper stain than the cabinet's, so that the panel still stands apart from its frame
-            g.setFillColor (yup::Color (0xff7c3f12).withAlpha (0.30f));
+            g.setFillColor (yup::Color (0xff8a4413).withAlpha (0.20f));
             g.fillRect (r);
+
+            // no plate and no screws: a field sunk in the same plank, as the H25R's music desk (owner, 2026-12-31).
+            // Its cut edge throws a soft shadow from above and the left, and catches the light below and on the right.
+            const auto dark = yup::Color (0xff1c0b02);
+            const auto lit = yup::Color (0xffffdcae);
+            g.setFillColorGradient (vgrad (dark.withAlpha (0.50f), r.getY(), dark.withAlpha (0.0f), r.getY() + 9.0f));
+            g.fillRect (r.withHeight (9.0f));
+            g.setFillColorGradient (yup::ColorGradient (dark.withAlpha (0.34f), r.getX(), 0.0f, dark.withAlpha (0.0f), r.getX() + 7.0f, 0.0f, yup::ColorGradient::Linear));
+            g.fillRect (r.withWidth (7.0f));
+            g.setFillColor (lit.withAlpha (0.30f));
+            g.fillRect (edges (r.getX() + 3.0f, r.getBottom() - 1.4f, r.getRight() - 3.0f, r.getBottom()));
+            g.setFillColor (lit.withAlpha (0.18f));
+            g.fillRect (edges (r.getRight() - 1.4f, r.getY() + 3.0f, r.getRight(), r.getBottom() - 3.0f));
+            return;
         }
 
         const float topH = r.getHeight() * 0.5f;
@@ -819,6 +837,16 @@ void drawSlot (yup::Graphics& g, yup::Rectangle<float> r)
 // 2026-12-17: no rail laid on top), wide-spaced serif capitals, and an emblem of our own (owner, 2026-12-17: the name is derickgtwk,
 // and the emblem is not the organ maker's crest): three organ pipes standing in a ring, with a
 // small diamond above.
+// (On the H25R's wood it is a small ivory plate with dark lettering, as the names of the manuals: owner, 2026-12-31.)
+static void ivoryPlate (yup::Graphics& g, yup::Rectangle<float> plate)
+{
+    yup::Path p;
+    p.addRoundedRectangle (plate, 1.5f);
+    softShadow (g, p, 0.0f, 1.0f, 1.5f, 0.6f);
+    g.setFillColorGradient (vgrad (yup::Color (0xfffbf7ec), plate.getY(), yup::Color (0xffe2d9c4), plate.getBottom()));
+    g.fillPath (p);
+}
+
 float keySlipWidth (float h, const yup::String& name)
 {
     const auto font = serif (h * 0.64f);
@@ -826,10 +854,11 @@ float keySlipWidth (float h, const yup::String& name)
     return h * 0.92f + h * 0.50f + textWidth (name.toUpperCase(), font, spacing) - spacing * font.getHeight();
 }
 
-void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name)
+void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name, bool onWood)
 {
+    if (onWood) ivoryPlate (g, r.enlarged (7.0f, 0.5f));
     // gold leaf: warm, printed flat in one crisp layer (owner: it looked blurrier than the tabs)
-    const auto gold = yup::Color (0xffdcb468), goldLight = yup::Color (0xfff0d48c);
+    const auto gold = onWood ? colours::inkWood : yup::Color (0xffdcb468), goldLight = onWood ? colours::inkWood : yup::Color (0xfff0d48c);
     const float h = r.getHeight();
     const auto font = serif (h * 0.64f);
     const float spacing = 0.30f;
@@ -892,17 +921,6 @@ void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& 
     text (g, word, font, moved (tr, 0.35f, 0.0f), yup::Justification::centerLeft, spacing, 1.0f);
 }
 
-void drawBlackStrip (yup::Graphics& g, yup::Rectangle<float> r)
-{
-    yup::Path p;
-    p.addRoundedRectangle (r, 1.5f);
-    softShadow (g, p, 0.0f, 1.2f, 2.0f, 0.7f);
-    g.setFillColorGradient (vgrad (yup::Color (0xff2a2826), r.getY(), yup::Color (0xff0a0909), r.getBottom()));
-    g.fillPath (p);
-    g.setFillColor (yup::Colors::white.withAlpha (0.25f));
-    g.fillRect (edges (r.getX() + 1.5f, r.getY(), r.getRight() - 1.5f, r.getY() + 0.7f));
-}
-
 void drawBeigeBezel (yup::Graphics& g, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius)
 {
     // moulded beige plastic, lit from above, with the screen sunk in it
@@ -937,17 +955,25 @@ void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, 
     const auto f = sans (9.0f, false);
     const float tw = textWidth (s, f, 0.45f) + 4.0f;
     const float cx = r.getCenterX(), lineY = std::floor (r.getCenterY()) + 0.5f;
-    g.setStrokeColor (onWood ? colours::inkWood.withAlpha (0.55f) : colours::silkLine);
-    g.setStrokeWidth (1.0f);
     // the rule either side of the name, broken where something else is printed on it
-    auto rule = [&g, lineY, gapInLine] (float x0, float x1)
+    // (on the wood a groove cut in it: its upper side in shadow, its lower one in the light)
+    auto stroke = [&g, onWood] (float x0, float y, float x1)
+    {
+        g.setStrokeWidth (1.0f);
+        g.setStrokeColor (onWood ? colours::inkWood.withAlpha (0.42f) : colours::silkLine);
+        g.strokeLine (x0, y, x1, y);
+        if (! onWood) return;
+        g.setStrokeColor (yup::Color (0xffffdcae).withAlpha (0.34f));
+        g.strokeLine (x0, y + 1.0f, x1, y + 1.0f);
+    };
+    auto rule = [&stroke, lineY, gapInLine] (float x0, float x1)
     {
         if (! gapInLine.isEmpty() && gapInLine.getRight() > x0 && gapInLine.getX() < x1)
         {
-            if (gapInLine.getX() - 8.0f > x0) g.strokeLine (x0, lineY, gapInLine.getX() - 8.0f, lineY);
-            if (gapInLine.getRight() + 8.0f < x1) g.strokeLine (gapInLine.getRight() + 8.0f, lineY, x1, lineY);
+            if (gapInLine.getX() - 8.0f > x0) stroke (x0, lineY, gapInLine.getX() - 8.0f);
+            if (gapInLine.getRight() + 8.0f < x1) stroke (gapInLine.getRight() + 8.0f, lineY, x1);
         }
-        else g.strokeLine (x0, lineY, x1, lineY);
+        else stroke (x0, lineY, x1);
     };
     rule (r.getX(), cx - tw * 0.5f - 8.0f);
     rule (cx + tw * 0.5f + 8.0f, r.getRight());
@@ -955,11 +981,7 @@ void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, 
     {
         // the H25R's names stand on small ivory plates fixed to the wood (owner's photo, 2026-12-31)
         const yup::Rectangle<float> plate (cx - tw * 0.5f - 7.0f, r.getCenterY() - 6.0f, tw + 14.0f, 12.0f);
-        yup::Path p;
-        p.addRoundedRectangle (plate, 1.5f);
-        softShadow (g, p, 0.0f, 1.0f, 1.5f, 0.6f);
-        g.setFillColorGradient (vgrad (yup::Color (0xfffbf7ec), plate.getY(), yup::Color (0xffe2d9c4), plate.getBottom()));
-        g.fillPath (p);
+        ivoryPlate (g, plate);
     }
     g.setFillColor (onWood ? colours::inkWood : colours::silk);
     text (g, s, f, r, yup::Justification::center, 0.45f, 1.0f);

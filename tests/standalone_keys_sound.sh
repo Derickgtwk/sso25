@@ -59,8 +59,8 @@ click() { xdotool mousemove $((X + WIDTH * $1 / 1000)) $((Y + $2)) click 1; slee
 
 panel=0   # the height of the panel and the top bar, without the on-screen keyboard
 lit() {   # lit [low]: how much of the UPPER (or LOWER) meter, on the wood, is lit (bright green pixels)
-    local up=491; [[ "${1:-}" == low ]] && up=480   # over the panel's foot, in thousandths of the width
-    import -window root -crop $((WIDTH * 45 / 1000))x$((WIDTH * 6 / 1000))+$((X + WIDTH * 490 / 1000))+$((Y + panel - WIDTH * up / 1000)) +repage "$home/m.png"
+    local up=475; [[ "${1:-}" == low ]] && up=465   # over the panel's foot, in thousandths of the width
+    import -window root -crop $((WIDTH * 48 / 1000))x$((WIDTH * 5 / 1000))+$((X + WIDTH * 523 / 1000))+$((Y + panel - WIDTH * up / 1000)) +repage "$home/m.png"
     convert "$home/m.png" -channel G -separate +channel -threshold 45% -format '%[fx:int(mean*w*h+0.5)]' info:
 }
 plays() {   # plays <yes|no> <when>: A held lights the meter, and it goes dark after
@@ -91,9 +91,9 @@ meters() {   # meters <upper yes|no> <lower yes|no> <when>
     bad "upper $u, lower $l, expected $1 and $2 ($3)"
 }
 changes() {   # changes <key> <what>: the key changes the picture of the preset's name
-    import -window root -crop $((WIDTH * 30 / 100))x$((panel * 4 / 100))+$((X + WIDTH * 51 / 100))+$((Y + panel * 55 / 1000)) +repage "$home/before.png"
+    import -window root -crop $((WIDTH * 19 / 100))x$((panel * 4 / 100))+$((X + WIDTH * 64 / 100))+$((Y + panel * 62 / 1000)) +repage "$home/before.png"
     xdotool key "$1"; sleep 1.5
-    import -window root -crop $((WIDTH * 30 / 100))x$((panel * 4 / 100))+$((X + WIDTH * 51 / 100))+$((Y + panel * 55 / 1000)) +repage "$home/after.png"
+    import -window root -crop $((WIDTH * 19 / 100))x$((panel * 4 / 100))+$((X + WIDTH * 64 / 100))+$((Y + panel * 62 / 1000)) +repage "$home/after.png"
     local d; d=$(compare -metric AE -fuzz 20% "$home/before.png" "$home/after.png" null: 2>&1)
     if (( ${d%%[. ]*} > 100 )); then ok "$2"; else bad "$2: nothing changed"; fi
 }

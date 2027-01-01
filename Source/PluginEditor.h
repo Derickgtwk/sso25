@@ -40,11 +40,17 @@ public:
     bool takeShadowChange();               // true once each time the drawn position (and so the shadow) changed
 
     bool isRocker() const noexcept { return rocker; }
+    // the same switch as a rocker or as a stop tab, where an arrangement has it among those (see layout())
+    void setRocker (bool shouldBeRocker) { if (rocker != shouldBeRocker) { rocker = shouldBeRocker; jumpToState(); } }
+    const bool sweepsWithRockers;          // what a drag over the tabs takes along, whatever it looks like
     // A three-position rocker (LESLIE: Internal / External / Line): states 0, 1, 2 rest upper end
     // in, level, lower end in. A press picks the position by where it lands (upper, middle or
     // lower third of the tablet); pressY() is that place, 0 top .. 1 bottom.
     bool threeWay = false;
     const char* const* threeWords = nullptr;   // a three-way rocker's words, top/middle/bottom (null: Internal/External/Line)
+    void setFluteNames (bool h25r);
+    const char* otherName = nullptr;           // what the chosen organ calls it (null: the tab's own name), see fluteNameOn
+    const char* name() const { return otherName != nullptr ? otherName : threeName != nullptr ? threeName : def.name; }
     const char* threeName = nullptr;           // a three-way rocker's name, printed between its top and middle words
     float pressY() const noexcept { return lastPressY; }
     // true: drawn faded and not moved by a click (the STEREO rockers while the Leslie's MODE is on
@@ -134,6 +140,7 @@ public:
     bool heel = false;    // the Wow Wow pedal's switch: a lamp and a name on the metal
     bool lamp = false;    // a lit key with its name on it (the Symphonizer plate), in lampColor
     yup::Color lampColor;
+    float fieldInset = 0.20f;              // of its height, above and below that field
     std::function<yup::String()> choice;   // a field that opens a menu, as the preset selector: the choice it shows
     bool additive = false; // the last press came with Shift (or Cmd): add to the lit ones
     std::function<bool()> isLatched;   // a latching button (SYNC): drawn pushed in and lit while true
@@ -277,7 +284,7 @@ public:
 
 private:
     struct Group   { yup::String label; std::vector<TabButton*> tabs; yup::Rectangle<float> rail;
-                     std::vector<Fader*> faders; float faderW = 36.0f;   // small faders after the tabs (the Wow Wow's)
+                     std::vector<Fader*> faders; float faderW = 37.0f;   // small faders after the tabs (the Wow Wow's)
                      Piston* field = nullptr; };         // or a field that opens a menu (the Leslie's)
     struct Section { yup::String silk; std::vector<Group> groups; yup::Rectangle<float> area; };
     // The arrangements of the console (owner, 2026-12-26): the Lincolnwood's places, and one for playing; since 2026-12-31 a
@@ -552,6 +559,8 @@ private:
     bool shownWow = false;                    // the pedal plays the wah (while WOW is on)
     bool woodPanel = false;                   // the H25R plays: its panel is of wood (owner, 2026-12-31)
     void dressPanel();
+    void nameFlutes();
+    yup::String shownName (const yup::AudioParameter&) const;   // a parameter's, in the chosen organ's words
     int shownPlate = -1;                      // the Symphonizer model parameter
     void applyPlateFace();
     static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's

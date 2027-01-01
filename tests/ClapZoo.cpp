@@ -527,6 +527,7 @@ static bool hostGuiResize()
     const char* H = "gui-resize";
     if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     bool ok = true;
+    double baseWidth = 0.0;
     double openScale = 0.0;   // the panel's size when it opens, relative to its base size
     auto check = [&] (const char* what, Inst& in, HostWin x, Sz before, bool mustChange) {
         uint32_t gw = 0, gh = 0; in.gui->get_size (in.p, &gw, &gh);
@@ -556,7 +557,7 @@ static bool hostGuiResize()
         printf ("  get_size %ux%u, can_resize %d, hints %d (h %d, v %d, aspect %d %u:%u)\n", w0, h0, (int) in.gui->can_resize (in.p), (int) hasHints,
                 (int) hints.can_resize_horizontally, (int) hints.can_resize_vertically, (int) hints.preserve_aspect_ratio, hints.aspect_ratio_width, hints.aspect_ratio_height);
         if (! in.gui->can_resize (in.p)) { fail (H, "can_resize is false"); ok = false; }
-        if (hasHints && hints.aspect_ratio_width > 0) openScale = w0 / gGuiScale / hints.aspect_ratio_width;
+        if (hasHints && hints.aspect_ratio_width > 0) { baseWidth = hints.aspect_ratio_width; openScale = w0 / gGuiScale / baseWidth; }
         HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (x);
         if (gSyncResize) gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pump (in, x, 300);
@@ -587,12 +588,14 @@ static bool hostGuiResize()
     // 2. the plugin's Size choice (SSO25_TEST_SCALE picks a size a moment after the window opens;
     //    not on Windows, where the plugin has its own copy of the environment, read when it is loaded)
     {
-        // a size other than the one it opens at (that depends on the screen)
-        const char* pick = std::fabs (openScale - 1.25) < 0.05 ? "1.5" : "1.25";
-        setenv ("SSO25_TEST_SCALE", pick, 1);
+        // a size other than the one it opens at (that depends on the screen, and on a Mac with a small one this host makes
+        // it larger once its first window is open): chosen when the panel tells its size, read a moment after that
+        setenv ("SSO25_TEST_SCALE", "1.25", 1);
         Inst in; if (! in.open()) return false;
         in.gui->create (in.p, api, false); in.gui->set_scale (in.p, gGuiScale);
         uint32_t w0 = 0, h0 = 0; in.gui->get_size (in.p, &w0, &h0);
+        if (baseWidth > 0) openScale = w0 / gGuiScale / baseWidth;
+        if (std::fabs (openScale - 1.25) < 0.05) setenv ("SSO25_TEST_SCALE", "1.5", 1);
         HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (x);
         if (gSyncResize) gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
@@ -972,7 +975,7 @@ static bool hostGuiQuickTap()
         auto pump = [&] (double msTotal) { pumpClickToFocus (in, HostWin {}, msTotal); };
         pump (800);
         const auto [rx, ry] = screenPos (win.w);
-        const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
+        const int x = rx + (int) std::lround (w * 0.2335), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
         mouseTo (x, y, false); pump (200);
         for (int held : { 100, 0, 0, 0, 0, 10, 10 })
         {
@@ -1012,7 +1015,7 @@ static bool hostGuiPressAndGo()
         pump (800);
         const auto [rx, ry] = screenPos (win.w);
         auto at = [&, rx = rx, ry = ry] (double x, double y) { return std::pair (rx + (int) std::lround (w * x), ry + (int) std::lround (h * y)); };
-        const auto tab = at (0.256, 0.19), away = at (0.5, 0.97), lever = at (0.956, 0.625);   // Swell, Flute 8'; the keys' end; Master
+        const auto tab = at (0.2335, 0.19), away = at (0.5, 0.97), lever = at (0.78, 0.625);   // Swell, Flute 8'; the keys' end; Master
         auto moved = [&] (auto&& act) {   // which controls the hand moved
             const auto before = paramValues (in); act(); pump (400); const auto after = paramValues (in);
             std::vector<size_t> which;
@@ -1076,8 +1079,8 @@ static bool hostGuiSymph()
             return open();
         };
         const auto [rx, ry] = screenPos (win.w);
-        const double down = 0.0358 * h / w;   // the plate makes the window taller, or on a small screen the panel narrower
-        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.300), y = ry + (int) std::lround (nw * down);
+        const double down = 0.0394 * h / w;   // the plate makes the window taller, or on a small screen the panel narrower
+        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.309), y = ry + (int) std::lround (nw * down);
                             mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (500); return open(); };
         pump (800);
         std::vector<int> with, without;
@@ -1135,7 +1138,7 @@ static bool hostGuiArrows()
             return current();
         };
         const auto [rx, ry] = screenPos (win.w);
-        auto arrow = [&, rx = rx, ry = ry] { const int x = rx + (int) std::lround (w * 0.845), y = ry + (int) std::lround (h * 0.0358);
+        auto arrow = [&, rx = rx, ry = ry] { const int x = rx + (int) std::lround (w * 0.8463), y = ry + (int) std::lround (h * 0.0394);
                                              mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (400); return current(); };
         auto need = [&] (int got, int want, const char* what) { if (got != want) { printf ("  preset %d, not %d\n", got, want); fail (H, what); ok = false; } };
         pump (800);
@@ -1176,7 +1179,7 @@ static bool hostGuiMenu()
                 pumpUi ({ &in }, 800);
                 const auto [rx, ry] = screenPos (win.w);
                 // Swell, Flute 8': clicks on it say how many controls they moved
-                const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);
+                const int x = rx + (int) std::lround (w * 0.2335), y = ry + (int) std::lround (h * 0.19);
                 auto click = [&, rx = rx, ry = ry] (int cx, int cy, int button) {
                     const auto before = paramValues (in);
                     mouseTo (cx, cy, false); pumpUi ({ &in }, 150);
@@ -1241,9 +1244,9 @@ static bool hostGuiLearn()
         else
         {
             const auto [rx, ry] = screenPos (win.w);
-            const int x = rx + (int) std::lround (w * 0.256), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
+            const int x = rx + (int) std::lround (w * 0.2335), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
             auto click = [&] (int cx, int cy, int button) { mouseTo (cx, cy, false); pumpUi ({ &in }, 150); mouseButton (cx, cy, true, button); pumpUi ({ &in }, 80); mouseButton (cx, cy, false, button); pumpUi ({ &in }, 400); };
-            for (double down : { 0.16, 0.15, 0.17, 0.14, 0.18, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
+            for (double down : { 0.16, 0.17, 0.15, 0.175, 0.165, 0.18, 0.155, 0.185, 0.14, 0.19, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
             {
                 if (maps()) break;
                 click (x, y, 3);
@@ -1303,7 +1306,7 @@ static bool hostGuiDawKeys()
             if (spaces != 1) { fail (H, std::string ("the space bar does not reach the DAW ") + when); ok = false; }
         };
         mouseTo (rx + (int) w / 2, ry + (int) h + 30, false); pump (150); space ("with the pointer on the DAW's window");
-        mouseTo (rx + (int) std::lround (w * 0.256), ry + (int) std::lround (h * 0.19), false); pump (150); space ("with the pointer on the panel");
+        mouseTo (rx + (int) std::lround (w * 0.2335), ry + (int) std::lround (h * 0.19), false); pump (150); space ("with the pointer on the panel");
         mouseButton (0, 0, true); pump (60); mouseButton (0, 0, false); pump (300); space ("after a click on a tab");
         mouseTo (rx + (int) w / 2, ry + (int) h + 30, false); pump (150); space ("after that, with the pointer on the DAW's window");
         focusPlugin (win.w); pump (300); space ("when it gave the panel the keyboard");   // some DAWs do
@@ -1369,7 +1372,7 @@ static bool hostGuiMenuTraces()
         auto before = picture(); int still = (int) before.size();
         for (int tries = 0; tries < 25 && (still > 200 || shades (before) < 60); ++tries) { auto next = picture(); still = differing (before, next); before = std::move (next); }
         printf ("  at rest, %d shades along the top rail\n", (int) shades (before));
-        const double places[][2] = { { 0.256, 0.19 }, { 0.591, 0.43 }, { 0.042, 0.66 }, { 0.814, 0.19 } };   // tabs of the Swell, Great and Pedal
+        const double places[][2] = { { 0.2335, 0.19 }, { 0.61, 0.43 }, { 0.042, 0.66 }, { 0.814, 0.19 } };   // tabs of the Swell, Great and Pedal
         for (auto& at : places)
         {
             const int x = rx + (int) std::lround (w * at[0]), y = ry + (int) std::lround (h * at[1]);
@@ -1404,7 +1407,7 @@ static bool hostGuiHeld()
     if (! in.gui || ! in.params) { fail (H, "no gui or no parameters"); in.close(); return false; }
     bool ok = true;
     struct Held { const char* name; double across; };
-    for (auto held : { Held { "Glide Switch", 0.8707 }, Held { "Golden Harp Switch", 0.9605 } })
+    for (auto held : { Held { "Glide Switch", 0.8710 }, Held { "Golden Harp Switch", 0.9470 } })
     {
         clap_id id = CLAP_INVALID_ID;
         for (uint32_t i = 0; i < in.params->count (in.p); ++i)
@@ -1418,7 +1421,7 @@ static bool hostGuiHeld()
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
         pumpUi ({ &in }, 800);
         const auto [rx, ry] = screenPos (win.w);
-        const int x = rx + (int) std::lround (w * held.across), y = ry + (int) std::lround (w * 0.4300);
+        const int x = rx + (int) std::lround (w * held.across), y = ry + (int) std::lround (w * 0.4200);
         mouseTo (x, y, false); pumpUi ({ &in }, 200);
         mouseButton (x, y, true); pumpUi ({ &in }, 200);
         if (! on())   // SDL missed the release that went to the closed window, and takes one press for a repeat of that one
@@ -1464,7 +1467,7 @@ static bool hostGuiDragOutside()
             // the plugin has the keyboard, then the host takes it back
             focusPlugin (win.w); pump (150);
             focusHost (win.w); pump (300);
-            int px = rx + (int) std::lround (w * 0.956), py = ry + (int) std::lround (h * 0.625);   // Master
+            int px = rx + (int) std::lround (w * 0.78), py = ry + (int) std::lround (h * 0.625);   // Master
             bool held = false;
             auto moveTo = [&] (int tx, int ty) {
                 for (int i = 1; i <= 12; ++i) { mouseTo (px + (tx - px) * i / 12, py + (ty - py) * i / 12, held); pump (15); }

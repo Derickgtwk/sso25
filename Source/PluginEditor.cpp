@@ -22,14 +22,14 @@ namespace dims
 // Same console as the JUCE version: tabs and rails keep their size, everything is in base units.
 constexpr float kShoeW = 64;                           // the pedal's shoe
 constexpr float kPedalW = 162, kPaddleW = 46, kPaddleNameH = 17;   // the expression pedal with its side switches
-constexpr float stopW = 46, stopH = 108, rockW = 46, rockH = 86;
-constexpr float railGap = 3, railPadX = 4, railPadTop = 3, railPadBottom = 7;
-constexpr float groupGap = 8, rowGap = 6, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
-constexpr float panelPadX = 14, panelPadTop = 8, panelPadBottom = 10;
+constexpr float stopW = 42, stopH = 98, rockW = 42, rockH = 80;
+constexpr float railGap = 2, railPadX = 3, railPadTop = 3, railPadBottom = 4;
+constexpr float groupGap = 8, rowGap = 4, stopGap = 2, rockGap = 8, silkH = 12, silkGap = 2, footH = 11, colGap = 12;
+constexpr float panelPadX = 14, panelPadTop = 5, panelPadBottom = 7;
 constexpr float frameX = 14, frameTop = 5, woodH = 36, frameBottom = 12, panelGap = 8;
 constexpr float stripH = 40; // the hardware strip at the top of the upper metal panel
 constexpr float kGroupFieldW = 50;   // the Leslie's MODE field, about a tab wide (owner, 2026-12-30)
-constexpr float kGroupFaderW = 36, kGroupFaderGap = 5;   // the small faders beside a group's rockers (the Wow Wow's)
+constexpr float kGroupFaderGap = 5;   // the small faders beside a group's rockers (the Wow Wow's)
 // the Symphonizer plate under the strip (owner, 2026-12-25: the strings and the Choir built into the synthesizer's
 // panel, compact and nothing small): two rows of modules on one grid, every fader with the same large cap
 constexpr float kSynthRowH = 98, kSynthTop = 3, kSynthH = kSynthTop + 2 * kSynthRowH;
@@ -177,12 +177,21 @@ yup::uint32 nowMs() { return yup::Time::getMillisecondCounter(); }
 // ===================================================================================== TabButton
 
 TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGreat)
-    : def (d), rocker (isRocker), effect (isEffect), great (isGreat)
+    : sweepsWithRockers (isRocker), def (d), rocker (isRocker), effect (isEffect), great (isGreat)
 {
     setTitle (tabName (d));
     setPaintMargin (3.0f, 3.0f, 3.0f, 6.0f); // room for the soft shadows
     // every tab is new and clean, none yellowed with age (owner, 2026-12-17)
     age = 0.0f;
+}
+
+void TabButton::setFluteNames (bool h25r)
+{
+    const auto* now = fluteNameOn (h25r, paramID.toRawUTF8());
+    if (now == otherName) return;
+    otherName = now;
+    setTitle (withFluteNames (tabName (def), h25r));
+    repaint();
 }
 
 void TabButton::mouseDown (const yup::MouseEvent& e)
@@ -233,6 +242,7 @@ int TabButton::modeForState (int state) const
 {
     if (rocker && threeWay) return yup::jlimit (0, 2, state);
     if (rocker) return state > 0 ? 1 : 0;
+    if (threeWay) return state <= 0 ? 0 : (state == 1 ? -1 : 1);   // a stop tab of three positions: level in the middle
     const bool two = *def.up != 0;
     if (two) return state > 0 ? 1 : 0;
     return state > 0 ? 2 : -1;
@@ -469,7 +479,8 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
     const float sx = (face.getWidth() - 1.6f * p.insetTop) / face.getWidth();
     const float anchorY = p.dropTop > p.liftBottom ? face.getBottom() : face.getY();
     skin::transformInside (g, yup::AffineTransform::scaling (sx, sy, face.getCenterX(), anchorY));
-    paintLabel (g, full, (int) p.label);
+    // three positions: the word of the one it rests in (level has the middle one)
+    paintLabel (g, full, threeWay ? (shownMode == -1 ? 2 : (shownMode == 1 ? 3 : 1)) : (int) p.label);
 }
 
 // A rocker tab: it pivots about its middle and always has one end pressed in. pos 0: upper end
@@ -659,7 +670,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
             const float fs = kTabName - 0.4f;
             const R nameR (area.getX(), (top.getBottom() + middle.getY()) * 0.5f - (fs + 1.4f) * 0.5f, area.getWidth(), fs + 1.4f);
             g.setFillColor (ink);
-            skin::text (g, yup::String (unhyphenated (threeName)).toUpperCase(), skin::sans (fs), nameR, C, 0.05f, 0.7f);
+            skin::text (g, yup::String (unhyphenated (name())).toUpperCase(), skin::sans (fs), nameR, C, 0.05f, 0.7f);
         }
         return;
     }
@@ -681,7 +692,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
 
         const auto nf = skin::sans (fs);
         yup::StringArray lines;
-        lines.addTokens (unhyphenated (def.name), " ", "");
+        lines.addTokens (unhyphenated (name()), " ", "");
         if (*def.foot != 0) lines.add (printedFeet (def.foot));
         float y = area.getY() + face.getHeight() * 0.20f;
         g.setFillColor (ink);
@@ -708,13 +719,13 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const float fs = kRockName;
         const auto nf = skin::sans (fs);
         yup::StringArray lines;
-        const auto name = printedFeet (unhyphenated (def.name).toUpperCase());
+        const auto printed = printedFeet (unhyphenated (name()).toUpperCase());
         // like JUCE's drawFittedText: a name a little too wide stays on one line, squeezed
-        if (skin::textWidth (name, nf, 0.04f) <= area.getWidth() * kSqueezeBeforeWrap) lines.add (name);
-        else if (! name.contains (" ") && unhyphenated (def.name) != yup::String (def.name))
+        if (skin::textWidth (printed, nf, 0.04f) <= area.getWidth() * kSqueezeBeforeWrap) lines.add (printed);
+        else if (! printed.contains (" ") && unhyphenated (name()) != yup::String (name()))
         {
             // one long word with a hyphenation mark ("Brill-iance"): split there, as the console does
-            const auto marked = yup::String (def.name).toUpperCase();
+            const auto marked = yup::String (name()).toUpperCase();
             lines.add (marked.upToFirstOccurrenceOf ("-", true, false));
             lines.add (marked.fromFirstOccurrenceOf ("-", false, false));
         }
@@ -722,7 +733,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         {
             // word wrap: as many words on a line as fit
             yup::StringArray words;
-            words.addTokens (name, " ", "");
+            words.addTokens (printed, " ", "");
             for (auto& wd : words)
             {
                 if (! lines.isEmpty() && skin::textWidth (lines[lines.size() - 1] + " " + wd, nf, 0.04f) <= area.getWidth())
@@ -745,7 +756,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     // stop tablet: small, widely spaced capitals in the upper part; effect keying lower down
     const float fs = kTabName, lineH = fs + 1.2f;
     const auto nf = skin::sans (fs);
-    const auto lines = nameLines (def.name, nf, 0.05f, area.getWidth());
+    const auto lines = nameLines (name(), nf, 0.05f, area.getWidth());
     float y = area.getY() + face.getHeight() * 0.12f;
     // as on the console's tabs, the footage line sits at the same height on every tab of a row:
     // a name on fewer lines starts lower (owner, 2026-12-17)
@@ -997,7 +1008,7 @@ void Piston::paintChoice (yup::Graphics& g)
     g.setFillColor (ink());
     skin::text (g, text, skin::sans (6.8f * ts), R (b.getX(), b.getBottom() - 11.0f * ts, b.getWidth(), 10.0f * ts), yup::Justification::center, 0.03f, 1.0f);
     b.removeFromBottom (11.0f * ts);
-    const auto field = b.reduced (2.0f, 0.0f).withTrimmedTop (b.getHeight() * 0.20f).withTrimmedBottom (b.getHeight() * 0.20f);
+    const auto field = b.reduced (2.0f, 0.0f).withTrimmedTop (b.getHeight() * fieldInset).withTrimmedBottom (b.getHeight() * fieldInset);
     g.setFillColorGradient (skin::vgrad (yup::Color (0xff080706), field.getY(), yup::Color (0xff1b1816), field.getBottom()));
     g.fillRoundedRect (field, 4.0f);
     g.setStrokeColorGradient (skin::vgrad (yup::Colors::black, field.getY(), yup::Colors::white.withAlpha (hover ? 0.60f : 0.34f), field.getBottom()));
@@ -1259,7 +1270,7 @@ void DrawbarControl::paint (yup::Graphics& g)
             g.setFillColor (ink.withAlpha (ivory ? 0.55f : 0.6f));
             g.fillRect (R (cx - flat + 5.0f, y + 0.5f * step - 0.3f, 2.0f * flat - 11.0f, 0.6f));
             g.setFillColor (ink);
-            skin::text (g, yup::String (n), skin::sans (8.8f), R (cx - flat, y - 0.5f * step, 2.0f * flat, step), yup::Justification::center, 0.0f, 1.0f);
+            skin::text (g, yup::String (n), skin::sans (std::min (8.8f, step * 1.02f)), R (cx - flat, y - 0.5f * step, 2.0f * flat, step), yup::Justification::center, 0.0f, 1.0f);
         }
         // in the strip's shade where it comes out
         g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (ivory ? 0.5f : 0.7f), kBarLip, yup::Colors::black.withAlpha (0.0f), kBarLip + 5.0f));
@@ -1477,7 +1488,7 @@ void Piston::paintPaddle (yup::Graphics& g)
     g.strokeLine (a.getX(), a.getY(), c.getX(), c.getY());
     g.strokeLine (c.getX(), c.getY(), d.getX(), d.getY());
     g.setFillColor (onWood ? sc::inkWood : lastLatched ? sc::lcd : sc::inkLight);
-    skin::text (g, text, skin::sans (11.0f), b.withHeight (dims::kPaddleNameH - 3.0f), dir < 0.0f ? yup::Justification::centerLeft : yup::Justification::centerRight, 0.04f);
+    skin::text (g, text, skin::sans (11.0f), b.withHeight (dims::kPaddleNameH + 1.0f), dir < 0.0f ? yup::Justification::centerLeft : yup::Justification::centerRight, 0.04f);
 }
 
 bool Fader::mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel)
@@ -2503,8 +2514,16 @@ void LowreyAudioProcessorEditor::chooseStrings (int model, int set)
 }
 
 // The panel is the chosen organ's: black metal for the Lincolnwood, wood for the H25R. The plate below keeps its own look.
+void LowreyAudioProcessorEditor::nameFlutes()
+{
+    for (auto& t : tabs) t->setFluteNames (proc.getOrgan() == 1);
+}
+
+yup::String LowreyAudioProcessorEditor::shownName (const yup::AudioParameter& p) const { return withFluteNames (p.getName(), proc.getOrgan() == 1); }
+
 void LowreyAudioProcessorEditor::dressPanel()
 {
+    nameFlutes();
     const bool wood = proc.getOrgan() == 1;
     if (wood == woodPanel) return;
     woodPanel = wood;
@@ -2524,7 +2543,7 @@ void LowreyAudioProcessorEditor::showLayoutMenu()
 {
     auto m = newMenu (&layoutButton);
     m.item ("Lincolnwood: placed as on the real organ", true, arrangement == kLincolnwood, [this] { setArrangement (kLincolnwood); });
-    m.item ("Performance: what you play with, near the keys", true, arrangement == kPerformer, [this] { setArrangement (kPerformer); });
+    m.item ("Performance: each stop over its like, for playing", true, arrangement == kPerformer, [this] { setArrangement (kPerformer); });
     m.item ("Average Organist: the Swell's flutes on drawbars", true, arrangement == kDrawbarPanel, [this] { setArrangement (kDrawbarPanel); });
     showMenu (m);
 }
@@ -2538,7 +2557,7 @@ void LowreyAudioProcessorEditor::showParamMenu (const yup::String& paramID, yup:
     if (prm == nullptr || idx < 0) return;
 
     auto m = newMenu (&from);
-    m.header (prm->getName());
+    m.header (shownName (*prm));
     if (lastTouched == &from)   // a finger has no balloon of its own
         m.item ("What it does", true, false, [this, &from, helpId = hoveredHelp] { showHelp (from, helpId, true); });
 
@@ -2601,7 +2620,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
     maps.note ("Click one to forget it");
     for (int key : keys)
         if (auto* prm = proc.paramAt (proc.getMidiMapParam (key)))
-            maps.item (LowreyAudioProcessor::midiKeyName (key) + "  >  " + prm->getName() + (proc.isMidiToggle (key) ? "  (toggle)" : ""),
+            maps.item (LowreyAudioProcessor::midiKeyName (key) + "  >  " + shownName (*prm) + (proc.isMidiToggle (key) ? "  (toggle)" : ""),
                        true, false, [this, key] { proc.forgetMidiKey (key); proc.changedByHand(); });
     m.addSub ("Learned controls (" + yup::String ((int) keys.size()) + ")", maps, ! keys.empty());
     m.item ("Forget all learned controls", ! keys.empty(), false, [this] { proc.clearMidiMap(); proc.changedByHand(); showLcdMessage ("MIDI - all learned controls forgotten", 3000); });
@@ -3071,7 +3090,7 @@ void LowreyAudioProcessorEditor::buildTabs()
                 for (auto& other : tabs)
                     if (other->isVisible() && other->getBounds().contains (pos))
                     {
-                        if (other->setOn && other->isRocker() == sweepRockers) other->setOn (sweep == 1);
+                        if (other->setOn && other->sweepsWithRockers == sweepRockers) other->setOn (sweep == 1);
                         break;
                     }
             };
@@ -3172,6 +3191,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gSwMut] = group ("MUTATIONS", kSwellTabs, 16, kNumSwellTabs, false, false, false);
     // Kinura 8' (an addition, 2026-12-19) after Oboe, at the end of the 8' group
     stock[gSw8].tabs.push_back (add (kKinuraTab, false, false, false));
+    // the H25R's Diapason (an addition, 2026-12-31) after the String, as on the Great
+    stock[gSw8].tabs.insert (stock[gSw8].tabs.begin() + 2, add (kSwellDiapasonTab, false, false, false));
     // Nazard 2 2/3' (an addition, 2026-12-18) next to Tone Color
     stock[gSwMut].tabs.push_back (add (kNazardTab, false, false, false));
     // the H25R's two high Tibias (additions, 2026-12-30), each at the end of its pitch's group
@@ -3189,33 +3210,40 @@ void LowreyAudioProcessorEditor::buildTabs()
     // rockers since 12-30)
     auto* percussion = addCombo (kComboPercussion);
     auto* repeat = addCombo (kComboRepeat);
-    // one repeat at a time: Off at the top, Marimba in the middle, Repeat at the bottom (which plays if both are on)
-    repeat->getState = [this] { return proc.getPlain (kParamPlainRepeat) > 0.5f ? 2 : (proc.getPlain (kParamMarimbaRepeat) > 0.5f ? 1 : 0); };
-    repeat->onPress = [this, repeat]
+    // two parameters on one rocker, one at a time: Off at the top, the first in the middle, the second at the bottom (which
+    // shows if both are on). Two menus: MIDI Learn is for the one printed where it is clicked (the first also at Off)
+    auto oneOfTwo = [this] (TabButton* t, const char* first, const char* second)
     {
-        const float y = repeat->pressY();
-        const bool plain = y >= 2.0f / 3.0f, marimba = ! plain && y >= 1.0f / 3.0f;
-        auto set = [this] (const char* id, bool on) { if ((proc.getPlain (id) > 0.5f) != on) proc.setPlain (id, on ? 1.0f : 0.0f); };
-        if (! marimba) set (kParamMarimbaRepeat, false);
-        if (! plain) set (kParamPlainRepeat, false);
-        if (marimba) set (kParamMarimbaRepeat, true);
-        if (plain) set (kParamPlainRepeat, true);
-        sweep = -1;
+        t->getState = [this, first, second] { return proc.getPlain (second) > 0.5f ? 2 : (proc.getPlain (first) > 0.5f ? 1 : 0); };
+        t->onPress = [this, t, first, second]
+        {
+            const float y = t->pressY();
+            const bool two = y >= 2.0f / 3.0f, one = ! two && y >= 1.0f / 3.0f;
+            auto set = [this] (const char* id, bool on) { if ((proc.getPlain (id) > 0.5f) != on) proc.setPlain (id, on ? 1.0f : 0.0f); };
+            if (! one) set (first, false);
+            if (! two) set (second, false);
+            if (one) set (first, true);
+            if (two) set (second, true);
+            sweep = -1;
+        };
+        t->onMenu = [this, t, first, second] { showParamMenu (t->pressY() < 2.0f / 3.0f ? first : second, *t); };
     };
-    // two menus, as it is two parameters: MIDI Learn is for the repeat printed where it is clicked (Marimba also at Off)
-    repeat->onMenu = [this, repeat] { showParamMenu (repeat->pressY() < 2.0f / 3.0f ? kParamMarimbaRepeat : kParamPlainRepeat, *repeat); };
+    oneOfTwo (repeat, kParamMarimbaRepeat, kParamPlainRepeat);   // the plain Repeat plays if both are on
     stock[gPerc] = comboGroup ("PERCUSSION - REPEAT", { percussion, repeat, add (kChiffTab, true, false, false) });
     // rockers among the others (2026-12-31): their room went to the Great's two Tibias. Clicked with the right button on Long,
     // MIDI Learn is for Med. / Long, elsewhere for Off / On
     auto* manualSust = addCombo (kComboManualSust);
     manualSust->onMenu = [this, manualSust] { showParamMenu (manualSust->pressY() < 2.0f / 3.0f ? "fx_sust_on" : "fx_sust_long", *manualSust); };
-    stock[gSustain] = comboGroup ("SUST. - ATTACK", { manualSust, add (kEffectTabs[2], true, true, false) });
+    stock[gSustain] = comboGroup ("SUST. - ATTACK", { manualSust, add (kAccompSustTab, true, false, true), add (kEffectTabs[2], true, true, false) });
     stock[gVoices] = group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false);
     // the H25R's Piano (an addition, 2026-12-31) after Harpsichord
     stock[gVoices].tabs.insert (stock[gVoices].tabs.begin() + 2, add (kPianoTab, false, true, false));
+    // and its Xylophone, before the Vibra-Harp
+    stock[gVoices].tabs.insert (stock[gVoices].tabs.begin() + 3, add (kXylophoneTab, false, true, false));
     stock[gGr8] = group ("8'", &kAccompTab, 0, 1, false, false, true);
     for (int i = 1; i < 11; ++i) stock[gGr8].tabs.push_back (add (kGreatTabs[i], false, false, true));
     stock[gGr4] = group ("4'", kGreatTabs, 11, kNumGreatTabs, false, false, true);
+    stock[gGr4].tabs.push_back (add (kOctaveTab, false, false, true));   // the H25R's (2026-12-31)
     // the H25R's two high Tibias of the Great (additions, 2026-12-31)
     stock[gGr2] = comboGroup ("2⅔' - 2'", { add (kGreatTibia223Tab, false, false, true), add (kGreatTibia2Tab, false, false, true) });
 
@@ -3255,15 +3283,18 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gSpeed].faders = { &chorusSpeedFader, &harpSpeedFader, &repeatFader };
     stock[gLevel].label = "OUTPUT";
     stock[gLevel].faders = { &driveFader, &masterFader };
-    stock[gSpeed].faderW = 42.0f;
-    stock[gLevel].faderW = 47.0f;
     stock[gCoupler] = comboGroup ("SWELL - TONE", { toGreat, swellTrem, swellCancel, brilliance });
     stock[gTone]    = comboGroup ("TONE - SWELL", { brilliance, toGreat, swellTrem, swellCancel });
-    stock[gPedal]   = comboGroup ("PEDAL", { rocker (kFirstPedalRocker), rocker (kFirstPedalRocker + 1), addCombo (kComboPedSust), addCombo (kComboPedLevel) });
+    auto* pedBourdon = addCombo (kComboPedFlute);
+    pedBourdon->onMenu = [this, pedBourdon] { showParamMenu (pedBourdon->pressY() < 2.0f / 3.0f ? "ped_bourdon16" : kParamPedFlute, *pedBourdon); };
+    auto* pedBass = addCombo (kComboPedBass);
+    oneOfTwo (pedBass, "ped_stringbass8", kParamPedGuitar);
+    stock[gPedal]   = comboGroup ("PEDAL", { pedBourdon, add (kPedTromboneTab, true, false, false), pedBass, addCombo (kComboPedSust), addCombo (kComboPedLevel) });
     // the two amplifiers (stereo, 2026-12-20): Lincolnwood Main/Leslie Swell and Great, GAK Tibia and Reed/String
     stock[gStereo]  = comboGroup ("STEREO", { addCombo (kComboStereoSwell), addCombo (kComboStereoGreat), addCombo (kComboStereoTibia), addCombo (kComboStereoReed) });
     stock[gLeslie]  = comboGroup ("LESLIE", { leslieTrem });
     stock[gLeslie].field = &outputButton;
+    outputButton.fieldInset = 0.055f;   // as tall as the rocker beside it
 
     // A line output has no amplifier and no Leslie (owner, 2026-12-09), so with OUTPUT on
     // LINE the two amplifiers' controls do nothing: they are drawn faded, like the DRIVE fader
@@ -3306,6 +3337,9 @@ void LowreyAudioProcessorEditor::layout()
 {
     using namespace dims;
 
+    // The Lincolnwood has its sustain and attack tabs at the head of the Special Effects, in one line with them (photo;
+    // owner, 2027-01-01); for playing they are rockers in the set-up row
+    for (auto* t : stock[gSustain].tabs) t->setRocker (arrangement == kPerformer);
     for (auto& t : tabs) t->setSize (t->isRocker() ? yup::Size<float> (rockW, rockH) : yup::Size<float> (stopW, stopH));
 
     const bool organ = arrangement != kPerformer, bars = arrangement == kDrawbarPanel;
@@ -3314,7 +3348,7 @@ void LowreyAudioProcessorEditor::layout()
     for (auto& d : drawbars) { if (! bars) d.letGo(); d.setVisible (bars); }
     drawbarWell = {};
     shownWow = proc.getPlain (kParamPedalWow) >= 0.5f;
-    const float pedalsW = kPedalW, beforePedals = 20.0f;
+    const float pedalsW = kPedalW, beforePedals = 12.0f;
     auto sectionWidth = [this] (const std::vector<Group>& list, float gap)
     {
         float w = 0;
@@ -3323,8 +3357,11 @@ void LowreyAudioProcessorEditor::layout()
     };
     const std::vector<Group> topRow { stock[gSw16], stock[gSw8], stock[gSw4], stock[gSw2], stock[gSwMut] };
     constexpr float rowGroups = 10.0f;
-    const float inner = yup::jmax (sectionWidth (topRow, rowGroups),
-                                   sectionWidth ({ stock[gVoices], stock[gGr8], stock[gGr4], stock[gGr2] }, rowGroups) + rowGroups);
+    const float widest = yup::jmax (sectionWidth (topRow, rowGroups),
+                                    sectionWidth ({ stock[gVoices], stock[gGr8], stock[gGr4], stock[gGr2] }, rowGroups) + rowGroups);
+    // The console's width in whole fours: at 75% or 125% a half point would be left, and the window that opened one point wider
+    // than after the first change of its height
+    const float around = 2.0f * (panelPadX + frameX), inner = 4.0f * std::ceil ((widest + around) / 4.0f) - around;
 
     const float headH = silkH + silkGap + footH + 3 + railPadTop;
     const float stopRow = headH + stopH + railPadBottom, rockRow = headH + rockH + railPadBottom;
@@ -3358,11 +3395,13 @@ void LowreyAudioProcessorEditor::layout()
     auto place = [&] (const char* silk, std::vector<Group> list, R area, bool spread)
     {
         const float total = sectionWidth (list, groupGap);
-        const float gap = spread && list.size() > 1 ? groupGap + std::floor ((area.getWidth() - total) / ((float) list.size() - 1)) : groupGap;
+        // the room left is shared out exactly, each group on a whole point: the last one ends where the row does
+        const float gap = spread && list.size() > 1 ? groupGap + (area.getWidth() - total) / ((float) list.size() - 1) : groupGap;
         const float railY = area.getY() + silkH + silkGap + footH + 3;
-        float x = area.getX();
+        float x = area.getX(), next = x;
         for (auto& g : list)
         {
+            x = std::round (x);
             const float th = g.tabs.empty() ? rockH : g.tabs.front()->getHeight();
             g.rail = { x, railY, groupWidth (g), railPadTop + th + railPadBottom };
             float tx = x + railPadX;
@@ -3371,9 +3410,10 @@ void LowreyAudioProcessorEditor::layout()
             for (auto* t : g.tabs) { t->setTopLeft ({ tx, ty }); tx += t->getWidth() + railGap; }
             // its small faders stand after the rockers, on the bare metal
             float fx = g.tabs.empty() ? x : g.rail.getRight() + kGroupFaderGap;
-            for (auto* f : g.faders) { f->setBounds ({ fx, railY - 1.0f, g.faderW, 96.0f }); fx += g.faderW; }
+            for (auto* f : g.faders) { f->setBounds ({ fx, railY - 1.0f, g.faderW, rockH + 9.0f }); fx += g.faderW; }
             if (g.field != nullptr) g.field->setBounds ({ fx, railY, kGroupFieldW, g.rail.getHeight() });
-            x += groupAdvance (g) + gap;
+            next += groupAdvance (g) + gap;
+            x = next;
         }
         sections.push_back ({ silk, std::move (list), area });
     };
@@ -3452,6 +3492,7 @@ void LowreyAudioProcessorEditor::layout()
         applyPlateFace();
         if (! plateShown) hidePlate();
     }
+    // the two gaps look the same: a row of stop tabs has empty room under it, where the longest ones are pressed (3 rowGap in all)
     float y = panelUpper.getY() + padTop;
     const float railTop = silkH + silkGap + footH + 3;
     keySlipArea = {};
@@ -3471,70 +3512,154 @@ void LowreyAudioProcessorEditor::layout()
         wowPedalFader.setVisible (shownWow);
         expressionFader.setBounds (shoe);
         wowPedalFader.setBounds (shoe);
-        wowSwitch.setBounds ({ shoe.getX() - 65.0f, sy + sh - 27.0f, 46.0f, 23.0f });
+        wowSwitch.setBounds ({ shoe.getX() - 65.0f, sy + sh - 25.0f, 46.0f, 23.0f });
     };
-    auto swellRow = [&] (float rowY)
+    auto swellRow = [&] (float rowY) { place ("SWELL", topRow, { left, rowY, inner, stopRow }, true); };
+    // the tabs of the Great with these ids, in this order
+    auto great = [&] (const char* label, std::initializer_list<const char*> ids)
     {
-        if (! bars) { place ("SWELL", topRow, { left, rowY, inner, stopRow }, true); return; }
-        // the nine drawbars in one well at the left, the tabs that are left beside them
-        const std::vector<Group> rest { stock[gBar16], stock[gBar8], stock[gBar4], stock[gBarHigh] };
-        const float wellW = yup::jmin (9.0f * 47.0f + 10.0f, inner - sectionWidth (rest, groupGap) - 12.0f);
-        drawbarWell = { left, rowY + railTop - 1.0f, wellW, railPadTop + stopH + railPadBottom };
-        const float w = (wellW - 10.0f) / (float) kNumDrawbars;
-        for (int i = 0; i < kNumDrawbars; ++i) drawbars[i].setBounds ({ left + 5.0f + w * (float) i, drawbarWell.getY() + 1.0f, w, drawbarWell.getHeight() - 2.0f });
-        place ("SWELL", rest, { left + wellW + 12.0f, rowY, inner - wellW - 12.0f, stopRow }, true);
-        sections.back().area = { left, rowY, inner, stopRow };
-        Group name; name.label = "DRAWBARS"; name.rail = drawbarWell.withY (rowY + railTop);
-        sections.back().groups.push_back (name);
+        Group g;
+        g.label = yup::String::fromUTF8 (label);
+        for (auto* id : ids)
+            for (auto from : { gGr8, gGr4, gGr2 })
+                for (auto* t : stock[from].tabs) if (t->paramID == id) g.tabs.push_back (t);
+        return g;
     };
-    // side by side on one row, the effects before the Great as on the organ, or after it
-    auto effectsAndGreat = [&] (float rowY, bool effectsFirst)
+    // a row of groups whose tabs stand at these places, one after the other: how two rows make columns
+    auto columns = [&] (std::vector<Group> list, const std::vector<float>& xs, float rowY)
     {
-        const std::vector<Group> fx { stock[gVoices] }, gr { stock[gGr8], stock[gGr4], stock[gGr2] };
+        const float railY = rowY + railTop;
+        size_t n = 0;
+        for (auto& g : list)
+        {
+            const bool rockers = g.tabs.front()->isRocker();
+            for (auto* t : g.tabs) t->setTopLeft ({ xs[n++], railY + railPadTop - (rockers ? 0.0f : 4.0f) });
+            const auto first = g.tabs.front()->getBounds();
+            g.rail = { first.getX() - railPadX, railY, g.tabs.back()->getBounds().getRight() - first.getX() + 2.0f * railPadX, railPadTop + first.getHeight() + railPadBottom };
+        }
+        return list;
+    };
+    // The Average Organist's two upper rows: the Lincolnwood's (the effects with the sustain and attack at their head, then the Great),
+    // the drawbars standing over the effects, and each tab left on the Swell over its like on the Great (owner, 2027-01-01)
+    auto barRows = [&] (float rowY)
+    {
+        const float lowerY = rowY + stopRow + stopGap;
+        std::vector<Group> swell { stock[gBar16], stock[gBar8], stock[gBar4], stock[gBarHigh] };
+        Group fx = stock[gVoices];
+        fx.label = "";
+        fx.tabs.insert (fx.tabs.begin(), stock[gSustain].tabs.begin(), stock[gSustain].tabs.end());
+        // two of the Great's flutes by the drawbars, which are the Swell's; then the order of the Swell
+        const std::vector<Group> gr { great ("8' - 4'", { "gr_melodia8", "gr_flute4", "gr_trombone8", kParamAccompLevel }),
+                                      great ("8'", { "gr_solo8", "gr_diapason8", "gr_viola8", "gr_clarinet8", "gr_cornet8", "gr_frenchhorn8", "gr_englishhorn8", "gr_voxhumana8" }),
+                                      great ("4'", { "gr_solo4", "gr_string4" }), great ("4' - 2' - 2⅔'", { kOctaveTab.id, kGreatTibia2Tab.id, kGreatTibia223Tab.id }) };
+        constexpr float between = rowGroups + 2.0f * railPadX - railGap, parted = between + 10.0f;   // from one group's last tab to the next one's first, above the tabs' own gap
+        size_t count = fx.tabs.size();
+        for (auto& g : gr) count += g.tabs.size();
+        const float pitch = (inner - 2.0f * railPadX + railGap - 3.0f * between - parted) / (float) count;
+        for (auto* t : fx.tabs) t->setSize ({ pitch - railGap, stopH });
+        for (auto* list : { &gr, static_cast<const std::vector<Group>*> (&swell) })
+            for (auto& g : *list) for (auto* t : g.tabs) t->setSize ({ pitch - railGap, stopH });
+        std::vector<float> fxX, grX;
+        float x = left + railPadX;
+        for (size_t n = 0; n < fx.tabs.size(); ++n, x += pitch) fxX.push_back (x);
+        x += parted;
+        for (auto& g : gr)
+        {
+            for (size_t n = 0; n < g.tabs.size(); ++n, x += pitch) grX.push_back (x);
+            x += between;
+        }
+        // one tab less than the Great has: the drawbars reach over its first
+        drawbarWell = { left + 2.0f, rowY + railTop - 1.0f, grX[0] + pitch - railGap - 10.0f - left, railPadTop + stopH };
+        const float w = (drawbarWell.getWidth() - 10.0f) / (float) kNumDrawbars;
+        for (int i = 0; i < kNumDrawbars; ++i) drawbars[i].setBounds ({ drawbarWell.getX() + 5.0f + w * (float) i, drawbarWell.getY() + 1.0f, w, drawbarWell.getHeight() - 2.0f });
+        auto upper = columns (swell, { grX.begin() + 1, grX.end() }, rowY);
+        Group name; name.label = "DRAWBARS"; name.rail = drawbarWell.withX (left).withY (rowY + railTop);
+        upper.push_back (name);
+        sections.push_back ({ "SWELL", std::move (upper), { left, rowY, inner, stopRow } });
+        const float fxEnd = fxX.back() + pitch - railGap + railPadX, grStart = grX[0] - railPadX;
+        sections.push_back ({ "SPECIAL EFFECTS", columns ({ fx }, fxX, lowerY), { left, lowerY, fxEnd - left, stopRow } });
+        sections.push_back ({ "GREAT", columns (gr, grX, lowerY), { grStart, lowerY, left + inner - grStart, stopRow } });
+    };
+    // side by side on one row, the effects before the Great as on the organ, the sustain and attack tabs at their head
+    auto effectsAndGreat = [&] (float rowY)
+    {
+        std::vector<Group> fx { stock[gVoices] }, gr { stock[gGr8], stock[gGr4], stock[gGr2] };
+        auto& voices = fx.front();
+        voices.label = "";
+        voices.tabs.insert (voices.tabs.begin(), stock[gSustain].tabs.begin(), stock[gSustain].tabs.end());
+        // three tabs more than the row has room for: every tab of it a little narrower, as high as ever
+        size_t count = voices.tabs.size();
+        for (auto& g : gr) count += g.tabs.size();
+        const float pads = 4.0f * 2.0f * railPadX + 4.0f * rowGroups, tabW = (inner - pads + 4.0f * railGap) / (float) count - railGap;
+        for (auto* list : { &fx, &gr })
+            for (auto& g : *list)
+                for (auto* t : g.tabs) t->setSize ({ tabW, stopH });
         const float fxW = sectionWidth (fx, rowGroups), grW = sectionWidth (gr, rowGroups);
-        place ("SPECIAL EFFECTS", fx, { effectsFirst ? left : left + inner - fxW, rowY, fxW, stopRow }, true);
-        place ("GREAT", gr, { effectsFirst ? left + inner - grW : left, rowY, grW, stopRow }, true);
-        return grW;
+        place ("SPECIAL EFFECTS", fx, { left, rowY, fxW, stopRow }, true);
+        place ("GREAT", gr, { left + inner - grW, rowY, grW, stopRow }, true);
     };
     if (organ)
     {
         // The Lincolnwood (its photos): the stop tabs in one line above the keys, Swell, Special Effects, Great, here
         // in two rows. At the left of the upper manual the pedal and the stereo; beside the lower one Glide, Repeat,
         // Auto Orch. and the volumes. The Leslie takes the corner, where it is found without looking (owner, 2026-12-26); the maker's name between the two manuals, in the
-        // middle. What that organ had not, the Wow Wow, the levers, stands at the right; its expression
-        // pedal in the corner, as under its keys.
-        swellRow (y);
-        y += stopRow + rowGap;
-        effectsAndGreat (y, true);
-        y += stopRow + rowGap;
-        place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gSustain], stock[gChorus], stock[gWow], stock[gSpeed], stock[gLevel] }, { left, y, inner, rockRow }, true);
-        y += rockRow + rowGap;
-        place ("", { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gTone] },
+        // middle. Its expression pedal stands in the corner, as under its keys, which makes two places found without
+        // looking: over it the rockers used while playing, beside it the Wow Wow (owner, 2027-01-01).
+        if (bars) barRows (y);
+        else { swellRow (y); effectsAndGreat (y + stopRow + stopGap); }
+        y += stopRow + stopGap;
+        y += stopRow + stopGap;
+        place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gSpeed], stock[gLevel], stock[gTone] }, { left, y, inner, rockRow }, true);
+        y += rockRow + rockGap;
+        place ("", { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gWow] },
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
         sections.back().area = { left, y, inner, stopRow };
-        playButtons (left + inner - pedalsW, y + railTop, pedalsW, 106.0f);
+        playButtons (left + inner - pedalsW, y + railTop, pedalsW, 96.0f);
         keySlipArea = { left + 0.5f * (inner - slipW), y + silkH * 0.5f - keySlipH * 0.5f, slipW, keySlipH };
     }
     else
     {
-        // For playing: the nearer to the keys the more often it is used. At the top what is set once, then the two manuals one
-        // above the other as the hands are, what changes the sound of the notes held along the
-        // lower edge.
-        place ("SET-UP", { stock[gPedal], stock[gStereo], stock[gSustain], stock[gGlide], stock[gCoupler], stock[gVolumes], stock[gLevel] }, { left, y, inner, rockRow }, true);
-        y += rockRow + rowGap;
+        // For playing (owner, 2027-01-01: a console is read fastest from the top down, and the hand moves most easily downwards, so
+        // nothing used together should need a move sideways). The stops stand in columns: each tab of the Great under its
+        // like on the Swell, the Solo tabs, dark, one under the other, as what the eye catches first. The two lower corners are found without
+        // looking, and what goes with each is straight above it: the vibrato over the Leslie, what changes the keys' sound over the pedal.
+        // At the top what is set once, the volumes over the pedal's side.
+        Group tone = stock[gVolumes], sound = stock[gSustain], effects = stock[gVoices];
+        tone.label = "VOLUME - TONE";
+        sound.label = "SUST. - ATTACK - SWELL";
+        effects.label = "SPECIAL EFFECTS";
+        for (auto* t : stock[gCoupler].tabs) (t == stock[gCoupler].tabs.back() ? tone : sound).tabs.push_back (t);   // the last is Brilliance
+        place ("SET-UP", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gGlide], tone, stock[gLevel] }, { left, y, inner, rockRow }, true);
+        y += rockRow + rockGap;
         swellRow (y);
-        y += stopRow + rowGap;
-        const float grW = effectsAndGreat (y, false);
-        keySlipArea = { left + grW * 0.77f - slipW * 0.5f, y + silkH * 0.5f - keySlipH * 0.5f, slipW, keySlipH };
-        y += stopRow + rowGap;
+        y += stopRow + stopGap;
+        std::vector<float> xs;
+        for (auto& g : sections.back().groups) for (auto* t : g.tabs) xs.push_back (t->getX());
+        // the Great in the order of the Swell above it, from the Trombone under the Trombone 16'; the Accomp beside its Solo
+        const auto low = great ("8'", { "gr_trombone8", kParamAccompLevel }),
+                   eight = great ("", { "gr_solo8", "gr_melodia8", "gr_diapason8", "gr_viola8", "gr_clarinet8", "gr_cornet8", "gr_frenchhorn8", "gr_englishhorn8", "gr_voxhumana8" }),
+                   four = great ("4'", { "gr_solo4", "gr_flute4", "gr_string4" }), high = great ("4' - 2' - 2⅔'", { kOctaveTab.id, kGreatTibia2Tab.id, kGreatTibia223Tab.id });
+        // the two rockers stand under two tabs of the Swell with the Great's first one close by: a little narrower, for their slot
+        for (auto* t : stock[gVibrato].tabs) t->setSize ({ rockW - 2.0f, rockH });
+        for (auto* t : effects.tabs) t->setSize ({ 38.0f, stopH });
+        sections.push_back ({ "GREAT", columns ({ stock[gVibrato], low, eight, four, high, sound }, xs, y), { left, y, inner, stopRow } });
+        y += stopRow + stopGap;
         // the Leslie in one corner, found without looking, the expression pedal in the other, as on the organ (owner, 2026-12-26)
-        place ("PERFORMANCE", { stock[gLeslie], stock[gChorus], stock[gVibrato], stock[gWow], stock[gPerc], stock[gSpeed] },
+        keySlipArea = { left + 0.5f * (inner - slipW), y + silkH * 0.5f - keySlipH * 0.5f, slipW, keySlipH };
+        place ("", { stock[gLeslie], stock[gPerc], effects, stock[gSpeed], stock[gWow] },
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
         sections.back().area = { left, y, inner, stopRow };
-        playButtons (left + inner - pedalsW, y + railTop, pedalsW, 106.0f);
+        {
+            // the effects' first tab straight under the Diapasons, in the line of the columns above
+            auto& g = sections.back().groups[2];
+            const float by = xs[6] - g.tabs.front()->getX();
+            for (auto* t : g.tabs) t->setTopLeft ({ t->getX() + by, t->getY() });
+            g.rail = skin::moved (g.rail, by, 0.0f);
+        }
+        playButtons (left + inner - pedalsW, y + railTop, pedalsW, 96.0f);
     }
     // SYNC over the speed it changes, on the line of the group's name
-    syncButton.setBounds ({ repeatFader.getBounds().getCenterX() - 21.0f, repeatFader.getBounds().getY() - 18.0f, 42.0f, 18.0f });
+    syncButton.setBounds ({ repeatFader.getBounds().getCenterX() - 21.0f, repeatFader.getBounds().getY() - 15.0f, 42.0f, 18.0f });
 
     // the wooden rail: the name, the buttons that open something, the preset selector (the arrows, the name whose click
     // opens the list), SAVE and LOAD
@@ -3551,7 +3676,7 @@ void LowreyAudioProcessorEditor::layout()
         // the two manuals' levels, one over the other
         vuUpper.setBounds ({ layoutButton.getRight() + 16.0f, wy - 1.0f, 104.0f, 12.5f });
         vuLower.setBounds ({ vuUpper.getX(), wy + 12.5f, 104.0f, 12.5f });
-        const float x0 = vuUpper.getRight() + 16.0f, x1 = saveButton.getX() - 24.0f;
+        const float x0 = vuUpper.getRight() + 16.0f, x1 = saveButton.getX() - 16.0f;
         prevButton.setBounds ({ x0, wy - 2.0f, 28.0f, 28.0f });
         nextButton.setBounds ({ x1 - 28.0f, wy - 2.0f, 28.0f, 28.0f });
         lcdArea = skin::edges (x0 + 34.0f, wy, x1 - 34.0f, wy + h);
@@ -3822,8 +3947,10 @@ void LowreyAudioProcessorEditor::showHelp (const yup::Component& control, const 
         else if (tab != nullptr
                  || (button != nullptr && button->onMenu && ! lowrey::sameId (helpId, "ui_str_off"))) foot = "Right-click: MIDI Learn.";
     }
-    const auto text = yup::String::fromUTF8 (help->body);
-    bubble.setTexts (yup::String::fromUTF8 (help->title), text, foot);
+    // the flutes as the chosen organ calls them (the pedals have a Flute of their own)
+    const bool h25r = proc.getOrgan() == 1 && ! startsWith (helpId, "ped_");
+    const auto text = withFluteNames (yup::String::fromUTF8 (help->body), h25r);
+    bubble.setTexts (withFluteNames (yup::String::fromUTF8 (help->title), h25r), text, foot);
     noticeShown = false;
     touchHelpUntil = byTouch ? nowMs() + 3000u + 60u * (yup::uint32) text.length() : 0;   // time to read it
     placeBubble (control);
@@ -3912,13 +4039,13 @@ void LowreyAudioProcessorEditor::timerCallback()
     if (learned >= 0)
     {
         yup::String name;
-        if (auto* prm = proc.paramAt (proc.getMidiMapParam (learned))) name = prm->getName();
+        if (auto* prm = proc.paramAt (proc.getMidiMapParam (learned))) name = shownName (*prm);
         showLcdMessage ("LEARNED " + LowreyAudioProcessor::midiKeyName (learned) + " > " + name, 4000);
         showingLearn = false;
     }
     else if (learning >= 0)
     {
-        if (auto* prm = proc.paramAt (learning)) lcdMessage = "MIDI LEARN " + prm->getName() + ": move a control";
+        if (auto* prm = proc.paramAt (learning)) lcdMessage = "MIDI LEARN " + shownName (*prm) + ": move a control";
         lcdMessageUntil = 0;
         showingLearn = true;
     }
@@ -4056,17 +4183,11 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     else skin::drawPanel (g, panelUpper, metal, tex);
 
     if (shownPlate == 1) paintBrassPlate (g);
-    if (woodPanel)
-    {
-        // across the panel where nothing else is printed on that line, else only behind the name
-        const float mid = keySlipArea.getCenterY();
-        auto strip = skin::edges (keySlipArea.getX() - 12.0f, mid - 9.8f, keySlipArea.getRight() + 12.0f, mid + 7.0f);   // clear of the names under it
-        for (auto& s : sections)
-            if (s.silk.isEmpty() && std::abs (s.area.getY() + dims::silkH * 0.5f - keySlipArea.getCenterY()) < 1.0f)
-                strip = R (s.area.getX(), strip.getY(), s.area.getWidth(), strip.getHeight());
-        skin::drawBlackStrip (g, strip);
-    }
-    skin::drawKeySlip (g, keySlipArea.translated (0.0f, woodPanel ? -1.4f : 0.0f), "derickgtwk");
+    // on the wood a little smaller, on a plate like those of the manuals' names
+    const float slipH = woodPanel ? 13.0f : dims::keySlipH;
+    const float slipW = skin::keySlipWidth (slipH, "derickgtwk");
+    const R slip (keySlipArea.getCenterX() - slipW * 0.5f, keySlipArea.getCenterY() - slipH * 0.5f, slipW, slipH);
+    skin::drawKeySlip (g, slip, "derickgtwk", woodPanel);
     // the expression pedal's rail: an aluminium frame round the dark well in which the shoe rocks and the levers stand
     {
         const auto well = pedalRail.reduced (3.0f);
@@ -4101,9 +4222,9 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     {
         const auto* s = &section;
         const auto line = s->area.withHeight (dims::silkH);
-        const bool named = keySlipArea.getCenterY() > line.getY() && keySlipArea.getCenterY() < line.getBottom()
-                        && keySlipArea.getX() >= line.getX() && keySlipArea.getRight() <= line.getRight();
-        if (! woodPanel || s->silk.isNotEmpty()) skin::drawSilk (g, s->silk, line, named ? keySlipArea : R(), woodPanel);
+        const bool named = slip.getCenterY() > line.getY() && slip.getCenterY() < line.getBottom()
+                        && slip.getX() >= line.getX() && slip.getRight() <= line.getRight();
+        skin::drawSilk (g, s->silk, line, named ? slip : R(), woodPanel);
         for (auto& grp : s->groups)
         {
             g.setFillColor (woodPanel ? sc::inkWood : sc::silk.withAlpha (0.9f));

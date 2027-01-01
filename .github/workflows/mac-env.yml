@@ -14,7 +14,7 @@ on:
     branches: ['claude/**']
     paths: ['.github/workflows/mac-env.yml', 'tests/mac_standalone_env.sh', 'tests/mac_windows.swift', 'tests/mac_hosts.sh', 'tests/same_picture.py',
             'tests/mac_standalone_sound.sh', 'tests/mac_input.swift',
-            'tests/AuZoo.mm', 'tests/host_window_mac.mm', 'cmake/**']
+            'tests/AuZoo.mm', 'tests/Vst3Zoo.cpp', 'tests/ClapZoo.cpp', 'tests/host_window_mac.mm', 'cmake/**']
 
 concurrency:
   group: mac-env-${{ github.ref }}

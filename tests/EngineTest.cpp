@@ -155,7 +155,7 @@ int main (int argc, char** argv)
         CHECK (std::fabs (bmean) < 0.002, "C2 divider wave has no DC (mean %.4f)", bmean);
     }
 
-    // ------------------------------------------------ the H25R's dividers (its service manual, Dwg. 1, simulated): the rise takes the same time at any pitch
+    // ------------------------------------------------ the H25R's dividers (its service manual, Dwg. 1 and 2, simulated): the rise takes the same time at any pitch
     {
         auto even = [&] (int model, int tone, double& third, double& mean, double& level)
         {
@@ -174,7 +174,7 @@ int main (int argc, char** argv)
             third = 20.0 * std::log10 (std::abs (h[3]) / std::abs (h[1]));
             return 20.0 * std::log10 (std::abs (h[2]) / std::abs (h[1]));
         };
-        const double simulated[6] = { -48, -38, -31, -26, -19, -14 };   // second harmonic, C2 (6th divider) to C7 (1st)
+        const double simulated[6] = { -53.7, -47.7, -41.6, -35.5, -29.8, -20.1 };   // second harmonic behind the key's gate, C2 (6th divider) to C7 (1st)
         double last = -100.0; bool fits = true, falls = true, odd = true, noDc = true, sameLevel = true;
         for (int c = 0; c < 6; ++c)
         {
@@ -193,6 +193,19 @@ int main (int argc, char** argv)
         CHECK (falls, "H25R dividers: the lower the tone, the weaker its second harmonic");
         CHECK (odd, "H25R dividers: the third harmonic stays about 10 dB down");
         CHECK (noDc && sameLevel, "H25R dividers: no DC, and as loud as the Lincolnwood's");
+
+        // its masters: high for 28.5 % of the cycle, and the same swing as the dividers
+        bool wave = true, level = true;
+        for (int tone : { 61, 72 })   // C#7, C8
+        {
+            double h3, mean, loud;
+            const double h2 = even (GenH25R, tone, h3, mean, loud);
+            std::printf ("info: H25R master %d: h2 %.1f dB, h3 %.1f dB, mean %+.4f, level %.3f\n", tone, h2, h3, mean, loud);
+            if (std::fabs (h2 + 4.2) > 1.0 || std::fabs (h3 + 14.7) > 2.5) wave = false;
+            if (std::fabs (mean) > 0.003 || loud < 0.78 || loud > 0.92) level = false;
+        }
+        CHECK (wave, "H25R masters: second and third harmonics of the simulated oscillator");
+        CHECK (level, "H25R masters: no DC, and the level of a pulse with the dividers' swing");
     }
 
     // ------------------------------------------------ foldback and doubler coils
@@ -3118,6 +3131,110 @@ int main (int argc, char** argv)
         const float switched = step (play (false, Engine::kUpper, 60, 2)), swept = step (play (true, Engine::kUpper, 60, 1));
         CHECK (switched < 1.3f * still, "no click when it is switched under a held note (steps of %.4f, %.4f without)", switched, still);
         CHECK (std::isfinite (swept) && swept < 2.5f * still, "nor while the foot sweeps (%.4f)", swept);
+    }
+
+    // ---- the H25R's Trombone 16' and Bass Guitar 8' of the pedals (see dsp/PedalH25R.h; 2026-12-31)
+    {
+        std::printf ("\nPedal Trombone 16' and Bass Guitar 8' (H25R)\n");
+        enum { Bourdon, Trombone, Guitar };
+        auto play = [] (int voice, double sr, int pedal, int block)   // held .6 s, again after .1 s of rest
+        {
+            Engine e; Settings s; s.pedLevel = 2;
+            (voice == Bourdon ? s.pedBourdon : voice == Trombone ? s.pedTrombone : s.pedBassGuitar) = true;
+            e.setSettings (s); e.prepare (sr);
+            const int n1 = (int) (sr / 100.0) * 10;   // .1 s
+            std::vector<float> x ((size_t) n1 * 13);
+            for (int n = 0; n < (int) x.size(); )
+            {
+                if (n == 0 || n == 7 * n1) e.noteOn (Engine::kPedal, pedal);
+                if (n == 6 * n1) e.noteOff (Engine::kPedal, pedal);
+                const int len = std::min ({ block, (int) x.size() - n, n1 - n % n1 });
+                e.render (x.data() + n, len);
+                n += len;
+            }
+            return x;
+        };
+        auto level = [] (const std::vector<float>& x, int tenth) { const size_t n = x.size() / 13; double e = 0.0; for (size_t i = n * (size_t) tenth; i < n * (size_t) (tenth + 1); ++i) e += (double) x[i] * x[i]; return 10.0 * std::log10 (e / (double) n + 1.0e-20); };
+        for (int pedal : { 0, 12, 24 })
+        {
+            const auto b = play (Bourdon, 48000.0, pedal, 64), t = play (Trombone, 48000.0, pedal, 64), g = play (Guitar, 48000.0, pedal, 64);
+            CHECK (std::fabs (level (t, 4) - level (b, 4)) < 8.0, "pedal %d: the Trombone is as loud as the Bourdon (%+.1f dB)", pedal, level (t, 4) - level (b, 4));
+            CHECK (std::fabs (level (t, 5) - level (t, 2)) < 1.5, "and holds (%+.1f dB)", level (t, 5) - level (t, 2));
+            CHECK (level (g, 0) - level (g, 2) > 15.0, "the Bass Guitar dies away under a held pedal (%.1f, then %.1f dB)", level (g, 0), level (g, 2));
+            CHECK (std::fabs (level (g, 7) - level (g, 0)) < 2.5, "and is struck again by the next one (%.1f dB)", level (g, 7));
+            for (int voice : { Trombone, Guitar })
+            {
+                const auto& ref = voice == Trombone ? t : g;
+                const auto one = play (voice, 48000.0, pedal, 1), fast = play (voice, 192000.0, pedal, 64);
+                float d = 0.0f; for (size_t i = 0; i < one.size(); ++i) d = std::max (d, std::fabs (one[i] - ref[i]));
+                CHECK (d < 1.0e-6f && std::fabs (level (fast, 0) - level (ref, 0)) < 1.0, "the same whatever the block (%.1e) and the sample rate (%+.2f dB at 192 kHz)", (double) d, level (fast, 0) - level (ref, 0));
+            }
+        }
+    }
+
+    // ---- the H25R's own strings, reeds and diapason (kH25RComps; 2026-12-31)
+    {
+        std::printf ("\nStrings and reeds with the Organ on H25R\n");
+        const int G = kVoiceGreatBase;
+        const struct { int voice; const char* name; } tabs[] = { { 2, "Trombone 16'" }, { 3, "Cello 16'" }, { 6, "String 8'" }, { 7, "Clarinet 8'" }, { 8, "Trumpet 8'" },
+            { 10, "Oboe 8'" }, { 13, "String 4'" }, { G + 2, "Great Diapason 8'" }, { G + 3, "Viola 8'" }, { G + 5, "Cornet 8'" }, { G + 7, "French Horn 8'" }, { G + 9, "Vox Humana 8'" }, { G + 12, "Great String 4'" } };
+        auto play = [] (int voice, int organ, int key)
+        {
+            Engine e; Settings s; s.voice[voice] = 1.0f; s.generator = organ; s.diodeKeying = organ == GenH25R; s.swellVolFull = s.greatVolFull = s.brillianceFull = true;
+            e.setSettings (s); e.prepare (48000.0); e.noteOn (kVoices[voice].manual == Lower ? Engine::kLower : Engine::kUpper, key);
+            std::vector<float> x (14400); e.render (x.data(), (int) x.size()); x.erase (x.begin(), x.begin() + 4800);
+            return x;
+        };
+        auto rms = [] (const std::vector<float>& x) { double e = 0.0; for (float v : x) e += (double) v * v; return 10.0 * std::log10 (e / (double) x.size() + 1.0e-20); };
+        auto part = [] (const std::vector<float>& x, double hz)   // one partial, in dB
+        {
+            double a = 0.0, b = 0.0; const double w = 2.0 * 3.14159265358979 * hz / 48000.0;
+            for (size_t i = 0; i < x.size(); ++i) { const double h = 0.5 - 0.5 * std::cos (2.0 * 3.14159265358979 * (double) i / (double) x.size()); a += h * x[i] * std::cos (w * (double) i); b += h * x[i] * std::sin (w * (double) i); }
+            return 10.0 * std::log10 (a * a + b * b + 1.0e-20);
+        };
+        for (const auto& t : tabs)
+        {
+            double sum = 0.0; int n = 0;
+            for (int k = 0; k < kNumKeys; k += 10, ++n) sum += rms (play (t.voice, GenH25R, k)) - rms (play (t.voice, GenLincolnwood, k));
+            CHECK (rewiredOn (GenH25R, t.voice) && ! rewiredOn (GenLincolnwood, t.voice) && std::fabs (sum / n) < 3.0, "%s: wired as on the H25R, as loud as before on average (%+.1f dB)", t.name, sum / n);
+        }
+        // key C3 (Lowrey's), 8' at 261.6 Hz: the 4' and 2' collectors bring the even partials, which the dividers' waves hardly have
+        const auto str = play (6, GenH25R, 24), cla = play (7, GenH25R, 24);
+        CHECK (part (str, 1046.5) - part (str, 261.6) > part (cla, 1046.5) - part (cla, 261.6) + 6.0, "String 8' has the 2' in it (4th partial %.1f dB), the Clarinet has not (%.1f dB)",
+               part (str, 1046.5) - part (str, 261.6), part (cla, 1046.5) - part (cla, 261.6));
+    }
+
+    // ---- the H25R's last tabs: Diapason 8', Octave 4', Xylophone, the Great's Sustain, the pedals' Flute 8' (2026-12-31)
+    {
+        std::printf ("\nDiapason, Octave, Xylophone, Great Sustain, Pedal Flute (H25R)\n");
+        const int G = kVoiceGreatBase;
+        auto play = [] (int organ, int division, int key, float held, float all, auto&& set)
+        {
+            Engine e; Settings s; s.generator = organ; s.diodeKeying = organ == GenH25R; s.swellVolFull = s.greatVolFull = true; set (s);
+            e.setSettings (s); e.prepare (48000.0); e.noteOn (division, key);
+            std::vector<float> x ((size_t) (all * 48000.0f)); const int n = (int) (held * 48000.0f);
+            e.render (x.data(), n); e.noteOff (division, key); e.render (x.data() + n, (int) x.size() - n);
+            return x;
+        };
+        auto level = [] (const std::vector<float>& x, double from) { double e = 0.0; const size_t i0 = (size_t) (from * 48000.0); for (size_t i = i0; i < i0 + 2400; ++i) e += (double) x[i] * x[i]; return 10.0 * std::log10 (e / 2400.0 + 1.0e-20); };
+        for (int organ : { GenLincolnwood, GenH25R })
+        {
+            const char* name = organ == GenH25R ? "H25R" : "Lincolnwood";
+            auto tab = [&] (int voice, int key) { return level (play (organ, kVoices[voice].manual == Lower ? Engine::kLower : Engine::kUpper, key, 0.3f, 0.3f, [voice] (Settings& s) { s.voice[voice] = 1.0f; }), 0.2); };
+            double worst = 0.0;
+            for (int k = 0; k < kNumKeys; k += 12) worst = std::max (worst, std::fabs (tab (kVoiceSwellDiapason, k) - tab (G + 2, k)));
+            CHECK (worst < 2.0, "%s: the Swell's Diapason is as loud as the Great's (%.1f dB apart at most)", name, worst);
+            CHECK (std::fabs (tab (kVoiceOctave, 24) - tab (G + 12, 24)) < 8.0, "%s: Octave 4' beside String 4' (%+.1f dB)", name, tab (kVoiceOctave, 24) - tab (G + 12, 24));
+            CHECK (std::fabs (tab (kVoiceXylophone, 24) - tab (5, 24)) < 4.0, "%s: Xylophone beside Flute 8' (%+.1f dB)", name, tab (kVoiceXylophone, 24) - tab (5, 24));
+            auto great = [&] (bool rings) { return play (organ, Engine::kLower, 24, 0.4f, 2.4f, [&] (Settings& s) { s.voice[G + 1] = 1.0f; s.accompSust = rings; }); };
+            const auto off = great (false), on = great (true);
+            const double fall = level (on, 0.3) - level (on, 0.6);
+            CHECK (level (off, 0.3) - level (off, 0.7) > 60.0 && fall > 3.0 && fall < 15.0 && level (on, 2.3) < -150.0, "%s: Great Sustain rings (%.1f dB down 0.2 s after the key), then ends", name, fall);
+            float d = 0.0f; for (size_t i = 0; i < 19200; ++i) d = std::max (d, std::fabs (on[i] - off[i]));
+            CHECK (d == 0.0f, "%s: and changes nothing under a held key", name);
+        }
+        auto pedal = [&] (bool bourdon, bool flute) { return level (play (GenH25R, Engine::kPedal, 5, 0.3f, 0.3f, [&] (Settings& s) { s.pedBourdon = bourdon; s.pedFlute = flute; }), 0.2); };
+        CHECK (pedal (true, true) - pedal (true, false) > 0.5 && pedal (false, true) < -150.0, "Pedal Flute 8' joins the Bourdon (%+.1f dB), and is silent without it", pedal (true, true) - pedal (true, false));
     }
 
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", failures, failures == 1 ? "" : "s");

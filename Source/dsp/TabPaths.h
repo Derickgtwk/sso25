@@ -24,11 +24,11 @@ constexpr int collectorOf (KeyingSystem k, int footage, int slot) noexcept { ret
 
 // inputs of one manual's chassis: the flutes' ladder, the reeds' ladder, the string amp, and the two networks of
 // single tabs (Kinura's coil, Vox Humana's coupling)
-enum ChassisInput { FluteIn = 0, ReedIn = kNumToneFilters, StringIn = 2 * kNumToneFilters, KinuraIn, VoxIn, PianoOut, kNumChassisInputs };
+enum ChassisInput { FluteIn = 0, ReedIn = kNumToneFilters, StringIn = 2 * kNumToneFilters, KinuraIn, VoxIn, PianoOut, H25RNetIn, kNumChassisInputs = H25RNetIn + 4 };
 
 constexpr int chassisInputOf (Dest d) noexcept
 {
-    return d == StrAmp ? (int) StringIn : d == KinuraCoil ? (int) KinuraIn : d == PianoIn ? (int) PianoOut : d == VoxCoupling ? (int) VoxIn : (int) ReedIn + ((int) d - (int) Form212);
+    return d >= CelloNet ? (int) H25RNetIn + ((int) d - (int) CelloNet) : d == StrAmp ? (int) StringIn : d == KinuraCoil ? (int) KinuraIn : d == PianoIn ? (int) PianoOut : d == VoxCoupling ? (int) VoxIn : (int) ReedIn + ((int) d - (int) Form212);
 }
 
 // The tabs that take some of a footage's groups name the Lincolnwood's (Grps and into in Voicing.h). The H25R's 8' and 4'
@@ -43,8 +43,18 @@ constexpr int groupInto (int generator, int into) noexcept { return generator ==
 // Calls link (voice, manual, collector, input, gain) for every connection of the voice table with that generator.
 template <typename F> constexpr void forEachLink (int generator, F&& link)
 {
+    if (generator == GenH25R)   // its own strings, reeds and diapason
+        for (const H25RComp& c : kH25RComps)
+        {
+            const Manual m = kVoices[c.voice].manual;
+            const KeyingSystem k = keyingOf (m, c.foot);
+            if (c.groups == kAllGroups) link (c.voice, (int) m, collectorOf (k, c.foot, 0), chassisInputOf (c.dest), c.gain);
+            else
+                for (int g = 0; g < kMaxFluteGroups; ++g)
+                    if (((c.groups >> g) & 1u) != 0) link (c.voice, (int) m, collectorOf (k, c.foot, 1 + g), chassisInputOf (c.dest), c.gain);
+        }
     for (int v = 0; v < kNumVoices; ++v)
-        for (int c = 0; c < kVoices[v].numComps; ++c)
+        for (int c = 0; c < (rewiredOn (generator, v) ? 0 : kVoices[v].numComps); ++c)
         {
             const Comp& cp = kVoices[v].comps[c];
             const Manual m = kVoices[v].manual;
