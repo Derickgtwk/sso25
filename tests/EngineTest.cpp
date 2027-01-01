@@ -95,20 +95,32 @@ int main (int argc, char** argv)
     // ------------------------------------------------ generator: tuning and locking
     {
         ToneGenerator g; g.prepare (SR);
-        std::vector<float> t0, t12, t60;
-        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); t0.push_back (g.sq[0]); t12.push_back (g.sq[12]); t60.push_back (g.sq[60]); }
+        std::vector<float> t0, t12, t60, l0, l12, p0, p12;
+        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); l0.push_back (g.lamp[0]); l12.push_back (g.lamp[12]); p0.push_back (g.squareForMidi (36)); p12.push_back (g.squareForMidi (48)); t0.push_back (g.sq[0]); t12.push_back (g.sq[12]); t60.push_back (g.sq[60]); }
         const double f0 = measureFreq (t0), f60 = measureFreq (t60), f12 = measureFreq (t12);
         CHECK (std::fabs (f0 - 65.406) < 0.05, "tone 0 (C2) = %.3f Hz (65.406 expected)", f0);
         CHECK (std::fabs (f12 - 130.81) < 0.1, "tone 12 (C3) = %.3f Hz (130.81 expected)", f12);
         CHECK (std::fabs (f60 - 2093.0) < 0.5, "tone 60 (C7) = %.2f Hz (2093.0 expected)", f60);
 
-        // locking: C2 is the next flip-flop down from C3 and toggles on its falls, so every fall
-        // of C2 must coincide (within one sample) with a fall of C3
-        int mismatched = 0, falls = 0;
-        auto fall = [] (const std::vector<float>& v, size_t i) { return i > 0 && i < v.size() && v[i - 1] > 0 && v[i] <= 0; };
-        for (size_t i = 2; i + 2 < t0.size(); ++i)
-            if (fall (t0, i)) { ++falls; if (! (fall (t12, i - 1) || fall (t12, i) || fall (t12, i + 1))) ++mismatched; }
-        CHECK (falls > 60 && mismatched == 0, "C2 falls coincide with C3 falls (octave-locked dividers), %d of %d mismatched", mismatched, falls);
+        // locking: C2 is the next flip-flop down from C3, so every fall of C2 must coincide with an edge of C3. The pedals' stages switch on a
+        // fall; those of the manuals when the plates of the one above rise, read on the lamps because the contacts round that rise
+        auto crossings = [] (const std::vector<float>& low, const std::vector<float>& high, bool highRises)
+        {
+            auto fall = [] (const std::vector<float>& v, size_t i) { return v[i - 1] > 0 && v[i] <= 0; };
+            auto rise = [] (const std::vector<float>& v, size_t i) { return v[i - 1] <= 0 && v[i] > 0; };
+            std::pair<int, int> r { 0, 0 };   // falls of the low tone, and those with no edge of the high one within two samples
+            for (size_t i = 4; i + 4 < low.size(); ++i)
+                if (fall (low, i))
+                {
+                    bool met = false;
+                    for (size_t j = i - 2; j <= i + 2; ++j) met = met || (highRises ? rise (high, j) : fall (high, j));
+                    ++r.first; r.second += met ? 0 : 1;
+                }
+            return r;
+        };
+        const auto manuals = crossings (l0, l12, true), pedals = crossings (p0, p12, false);
+        CHECK (manuals.first > 60 && manuals.second == 0, "C2 falls on the rises of C3 (octave-locked dividers), %d of %d mismatched", manuals.second, manuals.first);
+        CHECK (pedals.first > 60 && pedals.second == 0, "the pedals' C2 falls on the falls of C3, %d of %d mismatched", pedals.second, pedals.first);
     }
 
     // ------------------------------------------------ waveforms: V1 cosine-cap pulse, slow-rise divider wave
@@ -116,7 +128,7 @@ int main (int argc, char** argv)
         ToneGenerator g; g.prepare (SR);
         std::vector<float> v1, dv; v1.reserve ((size_t) SR); dv.reserve ((size_t) SR);
         std::vector<float> bass; bass.reserve ((size_t) SR);
-        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); v1.push_back (g.sq[60]); dv.push_back (g.sq[48]); bass.push_back (g.sq[0]); }
+        for (int i = 0; i < (int) SR; ++i) { g.tick (1.0); v1.push_back (g.sq[60]); dv.push_back (g.squareForMidi (84)); bass.push_back (g.squareForMidi (36)); }   // the pedals' divider waves
         auto amp = [] (const std::vector<float>& x, double f)
         {
             const double w = 2 * 3.141592653589793 * f / SR, c = 2 * std::cos (w); double s1 = 0, s2 = 0;
@@ -153,6 +165,86 @@ int main (int argc, char** argv)
         const size_t whole = (size_t) std::lround (65.0 * SR / c2); // 65 whole cycles, so a part cycle does not count as DC
         double bmean = 0; for (size_t i = 0; i < whole; ++i) bmean += bass[i]; bmean /= (double) whole;
         CHECK (std::fabs (bmean) < 0.002, "C2 divider wave has no DC (mean %.4f)", bmean);
+    }
+
+    // ------------------------------------------------ the Lincolnwood's dividers from their circuit (TubeDividers.h)
+    {
+        struct Tone { double h2, h3, mean, level; };
+        auto measure = [&] (int output, int tone)   // output: 0 the contacts, 1 the lamps, 2 the lamps of the 4', 3 the pedals' wave, from the Heritage
+        {
+            ToneGenerator g; g.prepare (SR);
+            const double f = 65.406391 * std::pow (2.0, tone / 12.0);
+            std::complex<double> h[4] {}; double mean = 0.0, level = 0.0;
+            const int len = (int) SR;
+            for (int i = 0; i < len; ++i)
+            {
+                g.tick (1.0);
+                const double x = output == 3 ? g.squareForMidi (36 + tone) : output == 2 ? g.lamp4[tone] : output == 1 ? g.lamp[tone] : g.sq[tone], w = 1.0 - std::cos (2.0 * 3.141592653589793 * i / len);
+                mean += x * w / len; level += x * x / len;
+                for (int k = 1; k < 4; ++k) h[k] += x * w * std::polar (1.0, -2.0 * 3.141592653589793 * f * k * i / SR);
+            }
+            return Tone { 20.0 * std::log10 (std::abs (h[2]) / std::abs (h[1])), 20.0 * std::log10 (std::abs (h[3]) / std::abs (h[1])), mean, std::sqrt (level) };
+        };
+        // the second harmonic in the simulation: C2..C6 (5th to 1st divider), then G#2..G#5 (4th to 1st; other networks). The 4' does not reach the lowest octave.
+        struct { int tone; double lamp, lamp4, contact; } const simulated[] = {
+            { 0, -38, 0, -29 }, { 12, -38, -20, -25 }, { 24, -36, -33, -19 }, { 36, -32, -36, -20 }, { 48, -22, -20, -13 },
+            { 8, -38, 0, -25 }, { 20, -40, -17, -27 }, { 32, -42, -27, -23 }, { 44, -26, -19, -14 } };
+        // within 4 dB, or as good as gone in both
+        auto near = [] (double is, double was) { return was == 0.0 || std::fabs (is - was) < 4.0 || (is < -28.0 && was < -26.0); };
+        bool fits = true, same = true, noDc = true;
+        for (const auto& s : simulated)
+        {
+            const Tone was = measure (3, s.tone), contact = measure (0, s.tone), lamp = measure (1, s.tone), lamp4 = measure (2, s.tone);
+            std::printf ("info: tube divider, tone %d: h2 on the lamps %.1f dB (simulated %.0f), on the 4' lamps %.1f (%.0f), on the contacts %.1f (%.0f), from the Heritage %.1f\n",
+                         s.tone, lamp.h2, s.lamp, lamp4.h2, s.lamp4, contact.h2, s.contact, was.h2);
+            if (! near (lamp.h2, s.lamp) || ! near (lamp4.h2, s.lamp4) || ! near (contact.h2, s.contact)) fits = false;
+            if (std::fabs (lamp.h3 + 10.0) > 1.0 || std::fabs (contact.h3 + 11.0) > 2.0 || lamp4.h3 > -9.0 || lamp4.h3 < -18.0) fits = false;
+            for (const Tone& t : { lamp, lamp4, contact })
+            {
+                if (std::fabs (20.0 * std::log10 (t.level / was.level)) > 0.1) same = false;
+                if (std::fabs (t.mean) > 0.002) noDc = false;
+            }
+        }
+        CHECK (fits, "Tube dividers: the second and third harmonics of the simulation, on the lamps, on those of the 4' and on the contacts");
+        CHECK (same && noDc, "Tube dividers: each tone at the level of the pedals' wave, no DC");
+        double worst = 0.0;
+        for (double x = 0.0; x <= 30.0; x += 0.0137) worst = std::max (worst, std::fabs ((double) tubes::decay ((float) x) - std::exp (-x)));
+        CHECK (worst < 3.0e-6, "Tube dividers: the quick exponential (off by %.1e)", worst);
+    }
+
+    // ------------------------------------------------ the H25R's optical limiter (LampLimiter.h)
+    {
+        // a chord of many tabs, or one key of one: the level (RMS) after a second
+        auto level = [&] (bool many, bool limiter, float drive)
+        {
+            auto e = std::make_unique<Engine>(); Settings s; s.limiter = limiter; s.driveDb = drive;
+            if (many) { for (int v = 0; v < 16; ++v) s.voice[kVoiceSwellBase + v] = 1.0f; } else s.voice[kVoiceSwellBase + 5] = 1.0f;
+            e->setSettings (s); e->prepare (SR);
+            if (many) for (int k : { 24, 28, 31, 36 }) e->noteOn (Engine::kUpper, k); else e->noteOn (Engine::kUpper, 31);
+            std::vector<float> x ((size_t) SR * 2); e->render (x.data(), (int) x.size());
+            double p = 0; for (size_t i = (size_t) SR; i < x.size(); ++i) p += x[i] * x[i];
+            return 10.0 * std::log10 (p / SR);
+        };
+        const double alone = level (false, true, 0.0f) - level (false, false, 0.0f), heldBack = level (true, true, 0.0f) - level (true, false, 0.0f);
+        const double driven = level (true, true, 12.0f) - level (true, true, 0.0f);
+        std::printf ("info: limiter: one key %+.2f dB, every Swell tab %+.1f dB, then Drive 12 %+.1f dB\n", alone, heldBack, driven);
+        CHECK (std::fabs (alone) < 0.1, "Limiter: a single tab is left alone");
+        CHECK (heldBack < -2.0, "Limiter: a full registration is held");
+        CHECK (driven > 1.0, "Limiter: Drive comes after it and is not held back");
+
+        // the gain by itself: steady on a low note, back to one afterwards, and the same with the switch moved while it works: no step
+        LampLimiter l; l.setOn (true); l.prepare (SR);
+        float low = 1.0f, high = 0.0f, step = 0.0f, before = 1.0f;
+        for (int i = 0; i < 6 * (int) SR; ++i)
+        {
+            if (i == 2 * (int) SR) l.setOn (false);
+            if (i == 3 * (int) SR) l.setOn (true);
+            const float g = l.next (i < 4 * (int) SR ? 2.0f * (float) std::sin (2.0 * 3.141592653589793 * 32.7 * i / SR) : 0.0f);
+            if (i > (int) SR && i < 2 * (int) SR) { low = std::min (low, g); high = std::max (high, g); }
+            step = std::max (step, std::fabs (g - before)); before = g;
+        }
+        CHECK (low > 0.1f && high < 0.5f && 20.0 * std::log10 (high / low) < 0.3, "Limiter: steady under a held 33 Hz (gain %.3f to %.3f)", low, high);
+        CHECK (step < 0.01f && before > 0.8f, "Limiter: no step, also when switched, and it lets go (largest step %.4f, %.2f after 2 s)", step, before);
     }
 
     // ------------------------------------------------ the H25R's dividers (its service manual, Dwg. 1 and 2, simulated): the rise takes the same time at any pitch
@@ -760,7 +852,7 @@ int main (int argc, char** argv)
             // the pre-amp after them bends the sum by a hair
             CHECK (differ (tuba, net[0], &net[1]) < 0.02 * rms (tuba, from), "Synth mixer: Flugel with Cornet is their sum (the GAK's Tuba)");
             CHECK (differ (layered, own, &net[1]) < 0.02 * rms (layered, from), "Synth mixer: a brass network adds to the synthesizer's own filter");
-            CHECK (rms (mix (0, 0, 0, 0, 0), from) < 1e-6, "Synth mixer: every fader at the bottom, silent");
+            CHECK (rms (mix (0, 0, 0, 0, 0), from) < 1e-5, "Synth mixer: every fader at the bottom, silent");   // what the attack leaves, more or less by where in its cycle the tone was
         }
         // the Wow Wow (back on 2026-12-24): a voice of the Swell with a filter that opens once per phrase
         {
@@ -905,11 +997,12 @@ int main (int argc, char** argv)
 
         // Animation: the pitch spread of the upper Viola's C4 (zero crossings of a low-passed copy;
         // Chorus off, one channel, so there is no beating to fool the count)
-        auto spread = [&] (float animation, bool touch = false, double from = 1.0, double len = 3.0)
+        auto spreadFrom = [&] (size_t before, float animation, bool touch, double from, double len)
         {
             Engine e; e.prepare (SR); Settings s; s.stringVoices = 1u; s.stringManual = 1; s.stringChorus = false; s.stringAnimation = animation;
             s.stringTouchVibrato = touch;
             e.setSettings (s);
+            std::vector<float> wait (before); e.render (wait.data(), (int) wait.size());
             e.noteOn (Engine::kUpper, 24);
             std::vector<float> x ((size_t) (SR * (from + len))); e.render (x.data(), (int) x.size());
             const double c = 1.0 - std::exp (-2.0 * 3.141592653589793 * 400.0 / SR);
@@ -926,6 +1019,14 @@ int main (int argc, char** argv)
                 prev = y2;
             }
             return 1200.0 * std::log2 (mx / mn);
+        };
+        // Soon after the key the attack still pushes the crossings about, by up to 100 cents, depending on where in its cycle the tone
+        // was: the least of several moments to press it is what the pitch does.
+        auto spread = [&] (float animation, bool touch = false, double from = 1.0, double len = 3.0)
+        {
+            double least = 1e9;
+            for (size_t before : { 1, 47, 93, 139 }) { least = std::min (least, spreadFrom (before, animation, touch, from, len)); if (from >= 1.0) break; }
+            return least;
         };
         const double still = spread (0.0f), moving = spread (1.0f);
         std::printf ("info: Strings pitch spread, Animation min %.1f cents, max %.1f cents\n", still, moving);

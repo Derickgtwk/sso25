@@ -189,10 +189,11 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
     controls** (click one to forget it) and **Forget all learned controls**.
   - *Sound*: **Amp oversampling** (Off to 16x: smoother highs when Drive distorts, more CPU; a
     setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, the organ's,
-    which dirties early and bit by bit; or 300B, clean for longer, then breaks up all at once), **Organ** (whose tone
+    which dirties early and bit by bit; or 300B, clean for longer, then breaks up all at once), **Limiter** (the H25R's lamp
+    and photocell: a full registration no longer breaks up the tubes, while Drive still does; saved with the project, not in presets), **Organ** (whose tone
     generator, flute filters and key envelopes play: the Lincolnwood's, or the H25R's, whose low notes are hollower, whose notes
     start and end more softly, whose 4' never folds back and whose 2' does so later) and the **10L-2S speaker**, a choice of cones for that Leslie. All but the
-    oversampling are saved in presets.
+    oversampling and the limiter are saved in presets.
 - **Rest the pointer on any control**: a balloon says what it does. On a phone or tablet, hold a tab and choose
   *What it does*.
 - **Right-click a tab, a rocker, a lever, a lit key of the plate, GLIDE or HARP**: **MIDI Learn** for that control, then move a
@@ -209,8 +210,11 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 
 ### Tabs, rockers and the plate
 
-- **LINCOLNWOOD** / **H25R**, beside the plugin's name, shows which organ's circuits play and changes them with a click
+- **The keys on the wood**, in four groups: the organ, the switches, the menus and the presets. A small lamp is a switch, green while it is on;
+  an arrow opens a menu.
+- **SSO-25 / H25R**, the white switch beside the plugin's name, chooses which organ's circuits play, the Lincolnwood's or the H25R's
   (the same choice as **Organ** in the right-click menu). With the H25R the panel is of wood, with its names on small ivory plates, as on that organ.
+- **LIMITER**, at the top, keeps a full registration from breaking up the tubes (the same as **Limiter** in the right-click menu).
 - **LAYOUT**, at the top, chooses where the controls stand. **Lincolnwood** (the default) places them as on the real
   organ; **Performance** has the stops in columns, each of the Great's under its like on the Swell, so the hand only moves down; **Average Organist** has the Swell's nine
   flutes on nine wide drawbars in the colours of the tabs, from 16' to 1': pull one towards you to make it louder,
@@ -253,7 +257,8 @@ stereo, after the tube amplifier, called by the names on the real units:
 - **17L-2S**: the Lincolnwood SSO-25's, the same kind with a 10" speaker. It sounds darker, reaches a little lower, and
   takes about 5 seconds to reach full speed, as its label says.
 - **14L-2S**: the Lincolnwood Deluxe TSO-25's, a Rotosonic: the speaker itself turns inside its drum, so each turn swings the
-  volume and the brightness much deeper. About 7 seconds from one speed to the other.
+  volume and the brightness much deeper. The whole sound turns; the pedal plays from big speakers that stand still. About 7
+  seconds from one speed to the other.
 - **102/103**: the Multi-Rank system, two cabinets an organ could be plugged into. Its speciality is the **Multi-Rank Celeste**, which
   you switch in the same menu: a turning pair of speakers plays copies of the sound moved a few hertz up, and against the straight
   sound they beat like the celeste rank of a pipe organ. On SLOW the straight sound stands still and the celeste turns slowly; on

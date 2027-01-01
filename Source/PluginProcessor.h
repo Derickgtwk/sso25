@@ -118,6 +118,10 @@ public:
     static constexpr const char* generatorName (int v) noexcept { return organName (v == 1 ? 1 : 0); }
     int getGenerator() const noexcept { return generator.load(); }
     void setGenerator (int v) noexcept { generator = yup::jlimit (0, 1, v); }
+    // The H25R's optical limiter before the pre-amps (dsp/LampLimiter.h; owner, 2027-01-01), for either organ. Saved with the project and
+    // not in presets, so it stays as it is while presets change.
+    bool getLimiter() const noexcept { return limiter.load(); }
+    void setLimiter (bool on) noexcept { limiter = on; }
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; bool listed = true; };   // listed: in the menu and under the arrows
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11 + 7 + 13 + 12 + 1;   // + Lucy in the Sky (0.8.0), + Harry Stoneham, + Rock Classics, New Voices, Modern Synth Layers (0.8.4.9), + Moon In June (0.8.4.9)
 
@@ -289,7 +293,7 @@ private:
         bool mine = false;
     };
     std::atomic<bool> organBusy { false };
-    std::vector<float> mono, monoR, left, right, lineGreat, lineGreatR, linePedal, linePedalR, lineSymph, lineSymphR;   // ...R: the right channel
+    std::vector<float> mono, monoR, stillPedal, left, right, lineGreat, lineGreatR, linePedal, linePedalR, lineSymph, lineSymphR;   // ...R: the right channel
     // the Ensemble's two speaker channels (engine.setEnsembleOutputs): all of it, or in Line the Swell's, the Great's and the pedal's
     std::vector<float> ensL, ensR, ensGreatL, ensGreatR, ensPedalL, ensPedalR, ensSymphL, ensSymphR;
     float loggedSampleRate = -1.0f; int loggedBlockSize = -1;   // last values written to the Windows log
@@ -343,6 +347,7 @@ private:
                                   // stays in factory-number order, which hosts and Program Change use
     Current current;
     std::atomic<int> pendingProgram { -1 };
+    std::atomic<bool> limiter { false };
     std::atomic<float> uiScale { 0.0f };
     std::atomic<int> preampTube { 0 };
     std::atomic<int> leslieSpeaker { kDefaultSpeaker }, lastCone { kDefaultSpeaker };

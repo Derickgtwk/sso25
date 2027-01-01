@@ -449,7 +449,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     // lines computed for such a rate read outside their memory and crashed the DAW.
     if (! (spec.sampleRate >= kMinSampleRate && spec.sampleRate <= kMaxSampleRate))
     {
-        mono.clear(); monoR.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear(); linePedalR.clear(); lineSymph.clear(); lineSymphR.clear();
+        mono.clear(); monoR.clear(); stillPedal.clear(); left.clear(); right.clear(); lineGreat.clear(); lineGreatR.clear(); linePedal.clear(); linePedalR.clear(); lineSymph.clear(); lineSymphR.clear();
         for (auto* c : { &ensL, &ensR, &ensGreatL, &ensGreatR, &ensPedalL, &ensPedalR, &ensSymphL, &ensSymphR }) c->clear();
         engine.setEnsembleOutputs (nullptr, nullptr);
         return;
@@ -466,6 +466,7 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     left.assign (mono.size(), 0.0f);
     right.assign (mono.size(), 0.0f);
     monoR.assign (mono.size(), 0.0f);
+    stillPedal.assign (mono.size(), 0.0f);
     lineGreat.assign (mono.size(), 0.0f);
     lineGreatR.assign (mono.size(), 0.0f);
     linePedal.assign (mono.size(), 0.0f);
@@ -506,6 +507,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.tuneCents = val (ap.tune);
     s.master = val (ap.master);
     s.driveDb = val (ap.drive);
+    s.limiter = limiter.load();
     s.repeatTogether = on (ap.plainRepeat); s.repeatOn = s.repeatTogether || on (ap.marimbaRepeat);
     s.percussion = yup::jlimit (0, 2, (int) std::lround (val (ap.percussion)));
     s.harpSpeed = val (ap.harpSpeed);
@@ -723,7 +725,8 @@ void LowreyAudioProcessor::pedalMoved (float to) noexcept
     followWowSwitch();
     pedalAt = to;
     if (wowHasPedal && ! wowHasOwnControl()) { moveWowFoot (to); return; }
-    if (pickUpFrom != 0 && (to - ccExpression) * (float) pickUpFrom > 0.0f) return;
+    // near is enough: many pedals never send the last few values at either end
+    if (pickUpFrom != 0 && (to - ccExpression) * (float) pickUpFrom > 4.5f / 127.0f) return;
     pickUpFrom = 0;
     ccExpression = to;
 }
@@ -960,13 +963,15 @@ void LowreyAudioProcessor::processBlock (yup::AudioProcessContext<float>& contex
             {
                 // the organ, with the tube stages at their places: the Leslie amplifier in mono, the
                 // Main amplifier in monoR when it runs (stereo rockers, stereo chorus)
+                // (the 14L-2S: the pedal apart, on an amplifier of its own, for the speakers that stand still)
+                engine.setStillPedal (stillPedal.data(), leslie.pedalStandsStill());
                 engine.render (mono.data(), n, tube, nullptr, nullptr, monoR.data());
                 // the built-in rotating speaker (Leslie Int.) and the Main's stationary speakers; on
                 // External the amplifiers pass through, Main left and Leslie right. The Ensemble's channels
                 // play stationary speakers beside the Leslie (H25-4), or are added as they are on External
                 const bool ens = engine.ensembleWrote();
                 leslie.process (mono.data(), engine.mainAmpRunning() ? monoR.data() : nullptr, left.data(), right.data(), n,
-                                ens ? ensL.data() : nullptr, ens ? ensR.data() : nullptr);
+                                ens ? ensL.data() : nullptr, ens ? ensR.data() : nullptr, engine.stillPedalWrote() ? stillPedal.data() : nullptr);
                 if (haveBuses)
                 {
                     writeBus (mainBus, pos, left.data(), right.data(), n);
@@ -1656,6 +1661,7 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
         if (auto* c = choice (id)) e->setAttribute ("name", c->nameOf ((int) std::lround (v)));
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
+    state.setAttribute ("limiter", limiter.load() ? 1 : 0);
     saveChoices (state);
 
     auto* map = state.createNewChildElement ("MidiMap");
@@ -1718,6 +1724,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
             if (yup::isPositiveAndBelow (key, kMidiKeys) && idx >= 0)
                 midiMap[(size_t) key] = idx | (t->getBoolAttribute ("toggle") ? kToggleFlag : 0);
         }
+    limiter = state->getBoolAttribute ("limiter");   // a project from before it: off
     if (state->hasAttribute ("uiScale"))
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
     // The oversampling is the user's now, not the project's (UserSettings). A project saved before

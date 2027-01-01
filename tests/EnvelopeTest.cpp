@@ -5,11 +5,13 @@
 // cost of denormals when the host does not flush them (the web build, a host without FTZ).
 // "info:" lines are measurements; "ok:"/"FAIL:" lines are checks.
 
+#include "leslie/LeslieEngine.h"
 #include "dsp/LowreyEngine.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <random>
+#include <memory>
 #include <vector>
 #if defined(__SSE__) || defined(_M_X64)
  #include <xmmintrin.h>
@@ -28,7 +30,7 @@ struct Ev { double t; int division; int key; bool on; };
 // Render a score and record one firing point's tone level at every sample.
 static std::vector<float> firingTrace (double sr, Settings s, const std::vector<Ev>& score, int key, double dur)
 {
-    Engine e; e.prepare (sr); e.setSettings (s);
+    const auto eHeap = std::make_unique<Engine>(); Engine& e = *eHeap; e.prepare (sr); e.setSettings (s);
     const int total = (int) (dur * sr);
     std::vector<float> trace ((size_t) total), out (1);
     size_t next = 0;
@@ -97,6 +99,7 @@ static Metrics measure (double sr, int key, int other)
     return m;
 }
 
+// The engines are on the heap: Windows gives the main thread 1 MB of stack, and MSVC adds up every block's locals
 int main()
 {
     std::printf ("== firing system envelopes (Swell Flute 8')\n");
@@ -145,7 +148,7 @@ int main()
     // --- Swell Cancel, Swell Trem: no step on the held notes when they are switched
     {
         Settings s = flute8();
-        Engine e; e.prepare (48000.0); e.setSettings (s); e.noteOn (0, 40);
+        const auto eHeap = std::make_unique<Engine>(); Engine& e = *eHeap; e.prepare (48000.0); e.setSettings (s); e.noteOn (0, 40);
         std::vector<float> out (1), tr;
         for (int n = 0; n < 9600; ++n) { e.render (out.data(), 1); tr.push_back (e.firingLevel (40)); }
         s.swellCancel = true; e.setSettings (s);
@@ -190,7 +193,7 @@ int main()
         float peak = 0.0f;
         for (double sr : { 44100.0, 48000.0, 96000.0 })
         {
-            Engine e; e.prepare (sr);
+            const auto eHeap = std::make_unique<Engine>(); Engine& e = *eHeap; e.prepare (sr);
             std::vector<float> out (512);
             for (int blk = 0; blk < (int) (20.0 * sr / 512); ++blk)
             {
@@ -222,7 +225,7 @@ int main()
 #endif
             Settings s; s.voice[kVoiceSwellBase + 1] = 1.0f; s.voice[kVoiceGreatBase] = 1.0f; s.voice[kVoiceGreatBase + 1] = 1.0f;
             s.pedBourdon = true;
-            Engine e; e.prepare (48000.0); e.setSettings (s);
+            const auto eHeap = std::make_unique<Engine>(); Engine& e = *eHeap; e.prepare (48000.0); e.setSettings (s);
             std::vector<float> out (256);
             for (int k = 0; k < kNumKeys; ++k) { e.noteOn (0, k); e.noteOn (1, k); }
             e.noteOn (2, 0);
@@ -250,7 +253,7 @@ int main()
             _mm_setcsr (ftz ? (mx | 0x8040u) : (mx & ~0x8040u));
 #endif
             Settings s; s.voice[kVoiceSwellBase + 1] = 1.0f; s.voice[kVoiceGreatBase] = 1.0f; s.pedBourdon = true;
-            Engine e; e.prepare (48000.0); e.setSettings (s);
+            const auto eHeap = std::make_unique<Engine>(); Engine& e = *eHeap; e.prepare (48000.0); e.setSettings (s);
             std::vector<float> out (256);
             for (int k = 0; k < kNumKeys; ++k) { e.noteOn (0, k); e.noteOn (1, k); }
             e.noteOn (2, 0);
@@ -274,7 +277,7 @@ int main()
         auto trace = [] (double sr, bool sus, bool lng, bool slow, int keys)
         {
             Settings s = flute8(); s.diodeKeying = true; s.sustOn = sus; s.sustLong = lng; s.attackSlow = slow;
-            Engine e; e.prepare (sr); e.setSettings (s);
+            const auto eHeap = std::make_unique<Engine>(); Engine& e = *eHeap; e.prepare (sr); e.setSettings (s);
             const int total = (int) (3.5 * sr);
             std::vector<float> tr ((size_t) total), out (1);
             for (int n = 0; n < total; ++n)
@@ -307,7 +310,7 @@ int main()
         }
         // every key comes to rest after its tail
         Settings s = flute8(); s.diodeKeying = true; s.sustOn = true; s.sustLong = true;
-        Engine e; e.prepare (48000.0); e.setSettings (s);
+        const auto eHeap = std::make_unique<Engine>(); Engine& e = *eHeap; e.prepare (48000.0); e.setSettings (s);
         std::vector<float> out (256);
         for (int k = 0; k < kNumKeys; ++k) e.noteOn (Engine::kUpper, k);
         for (int b = 0; b < 40; ++b) e.render (out.data(), 256);
@@ -319,7 +322,7 @@ int main()
 
         // the Great has its own, smaller keyers; and the organ can be changed while keys sound, without a jump
         Settings g = flute8(); g.diodeKeying = true;
-        Engine lower; lower.prepare (48000.0); lower.setSettings (g);
+        const auto lowerHeap = std::make_unique<Engine>(); Engine& lower = *lowerHeap; lower.prepare (48000.0); lower.setSettings (g);
         std::vector<float> tr, one (1);
         for (int n = 0; n < 48000; ++n)
         {
@@ -336,7 +339,7 @@ int main()
 
         Settings neon = flute8(); neon.sustOn = true;
         Settings diodes = neon; diodes.diodeKeying = true;
-        Engine sw; sw.prepare (48000.0); sw.setSettings (neon);
+        const auto swHeap = std::make_unique<Engine>(); Engine& sw = *swHeap; sw.prepare (48000.0); sw.setSettings (neon);
         std::vector<float> block (64);
         auto run = [&] (int blocks) { for (int b = 0; b < blocks; ++b) sw.render (block.data(), 64); };
         sw.noteOn (Engine::kUpper, 30); sw.noteOn (Engine::kLower, 20);
@@ -353,6 +356,127 @@ int main()
         sw.noteOff (Engine::kUpper, 30); sw.noteOff (Engine::kLower, 20);
         sw.setSettings (diodes); run (3000); sw.setSettings (neon); run (3000);
         CHECK (sw.envelopesAwake() == 0 && ! sw.diodeKeyAwake (30) && ! sw.diodeKeyAwake (20), "The organ changed under dying keys: nothing stays awake");
+    }
+
+    std::printf ("\n== H25R keying: Swell Trem, Swell Cancel, Soft\n");
+    {
+        std::vector<float> block (64);
+        auto run = [&] (Engine& e, int blocks) { for (int b = 0; b < blocks; ++b) e.render (block.data(), 64); };
+        Settings s = flute8(); s.generator = GenH25R; s.diodeKeying = true; s.s2gOn = s.s2gFull = true;
+        const auto eHeap = std::make_unique<Engine>(); Engine& e = *eHeap; e.setSettings (s); e.prepare (48000.0);
+        e.noteOn (Engine::kUpper, 30); e.noteOn (Engine::kLower, 40);
+        run (e, 300);
+        const float full = e.upperKeyLevel (30), fed = e.upperKeyLevel (40);
+        s.swellCancel = true; e.setSettings (s); run (e, 100);
+        CHECK (full > 0.98f && e.upperKeyLevel (30) < 1.0e-4f && e.upperKeyLevel (40) == fed, "H25R: Swell Cancel silences the Swell's own keys (%.5f) and not the ones Swell to Great plays (%.3f)",
+               e.upperKeyLevel (30), e.upperKeyLevel (40));
+        s.swellCancel = false; s.swellTrem = true; e.setSettings (s); run (e, 100);
+        float lo = 9.0f, hi = 0.0f, still = 0.0f;
+        for (int b = 0; b < 400; ++b) { run (e, 1); lo = std::min (lo, e.upperKeyLevel (30)); hi = std::max (hi, e.upperKeyLevel (30)); still = std::max (still, std::fabs (e.upperKeyLevel (40) - fed)); }
+        CHECK (lo < 0.75f && hi > 0.95f && still < 1.0e-3f, "H25R: Swell Trem pulses the Swell's own keys (%.2f to %.2f) and not the others", lo, hi);
+        s.swellTrem = false; s.s2gFull = false; e.setSettings (s); run (e, 100);
+        CHECK (std::fabs (e.upperKeyLevel (40) / fed - 0.55f / 0.8f) < 0.01f && e.upperKeyLevel (30) > 0.98f, "H25R: Swell to Great on Soft is softer than on Full (%.3f)", e.upperKeyLevel (40) / fed);
+    }
+
+    std::printf ("\n== the same sound in blocks of any size, with the Golden Harp\n");
+    for (int organ = 0; organ < 2; ++organ)
+    {
+        Settings s = flute8(); s.generator = organ; s.diodeKeying = organ == 1; s.harpSpeed = 1.0f;
+        std::vector<float> whole (24000), parts (24000);
+        for (auto* out : { &whole, &parts })
+        {
+            const auto eHeap = std::make_unique<Engine>(); Engine& e = *eHeap; e.setSettings (s); e.prepare (48000.0);
+            for (int k : { 12, 16, 19 }) e.noteOn (Engine::kLower, k);
+            e.setHarpSwitch (true);
+            const int size = out == &whole ? 2000 : 50;
+            for (int at = 0; at < 24000; at += size) e.render (out->data() + at, size);
+        }
+        float worst = 0.0f, peak = 0.0f;
+        for (size_t i = 0; i < whole.size(); ++i) { worst = std::max (worst, std::fabs (whole[i] - parts[i])); peak = std::max (peak, std::fabs (whole[i])); }
+        CHECK (peak > 0.01f && worst == 0.0f, "%s: the harp in blocks of 2000 and of 50, largest difference %.2g", organ == 1 ? "H25R" : "Lincolnwood", worst);
+    }
+
+    std::printf ("\n== the Leslie is silent after the music, also when its speaker was changed meanwhile\n");
+    for (int speaker : { 3, 4, 5, 6 })
+    {
+        leslie::LeslieEngine l; l.setInternal (true); l.setSpeed (leslie::LeslieEngine::Slow); l.setSpeakerVoicing (speaker); l.prepare (48000.0);
+        std::vector<float> x (12000), none (12000), left (12000), right (12000);
+        for (size_t i = 0; i < x.size(); ++i) x[i] = 0.4f * (float) std::sin (0.03 * (double) i);
+        for (int v : { speaker, speaker == 6 ? 3 : speaker + 1, speaker }) { l.setSpeakerVoicing (v); l.process (x.data(), nullptr, left.data(), right.data(), 12000); }
+        for (int i = 0; i < 16; ++i) l.process (none.data(), nullptr, left.data(), right.data(), 12000);
+        float p = 0.0f; for (float y : left) p = std::max (p, std::fabs (y));
+        CHECK (p < 1.0e-6f, "%s: %.2g left", leslie::Speakers::driver (speaker)->name, p);
+    }
+
+    std::printf ("\n== the 14L-2S turns the whole sound, and its pedal stands still\n");
+    {
+        // how much a tone swings with the turn (dB, loudest against softest 20 ms), and its level
+        auto swing = [] (int unit, double hz, bool pedal, int speed, double& level)
+        {
+            leslie::LeslieEngine l; l.setInternal (true); l.setSpeed (speed); l.setSpeakerVoicing (unit); l.prepare (48000.0);
+            std::vector<float> x (96000), none (96000), left (96000), right (96000);
+            for (size_t i = 0; i < x.size(); ++i) x[i] = 0.1f * (float) std::sin (2.0 * 3.14159265358979 * hz * (double) i / 48000.0);
+            for (int i = 0; i < 2; ++i)   // the first two seconds to settle
+                l.process (pedal ? none.data() : x.data(), nullptr, left.data(), right.data(), 96000, nullptr, nullptr, pedal ? x.data() : nullptr);
+            double lo = 1.0e9, hi = 0.0, all = 0.0;
+            for (size_t at = 0; at + 960 <= left.size(); at += 960)
+            {
+                double e = 0.0; for (size_t i = at; i < at + 960; ++i) e += (double) left[i] * left[i];
+                lo = std::min (lo, e); hi = std::max (hi, e); all += e;
+            }
+            level = 10.0 * std::log10 (all / 96000.0 / 0.005);
+            return 10.0 * std::log10 (hi / lo);
+        };
+        using L = leslie::LeslieEngine; using Sp = leslie::Speakers;
+        double level = 0.0, at100 = 0.0, unused = 0.0;
+        swing (Sp::Unit14L, 300.0, false, L::Stop, level); swing (Sp::Unit14L, 100.0, false, L::Stop, at100);
+        CHECK (std::fabs (level - at100) < 4.0, "stopped: 300 Hz %.1f dB, 100 Hz %.1f dB (no hole where a crossover would be)", level, at100);
+        const double turns = swing (Sp::Unit14L, 500.0, false, L::Fast, unused);
+        CHECK (turns > 12.0, "a 500 Hz tone swings %.1f dB", turns);
+        const double still = swing (Sp::Unit14L, 100.0, true, L::Fast, level);
+        CHECK (still < 0.5 && level > -12.0, "the pedal swings %.2f dB, at %.1f dB", still, level);
+
+        // any other unit plays a pedal given apart with the rest
+        for (int unit : { (int) Sp::Festival, (int) Sp::JensenIdeal, (int) Sp::Unit17L, (int) Sp::Unit102 })
+        {
+            std::vector<float> a (9600), b (9600), sum (9600), l1 (9600), r1 (9600), l2 (9600), r2 (9600);
+            for (size_t i = 0; i < a.size(); ++i) { a[i] = 0.1f * (float) std::sin (0.05 * (double) i); b[i] = 0.1f * (float) std::sin (0.01 * (double) i); sum[i] = a[i] + b[i]; }
+            leslie::LeslieEngine one, two;
+            for (auto* l : { &one, &two }) { l->setInternal (true); l->setSpeed (L::Fast); l->setSpeakerVoicing (unit); l->prepare (48000.0); }
+            one.process (sum.data(), nullptr, l1.data(), r1.data(), 9600);
+            two.process (a.data(), nullptr, l2.data(), r2.data(), 9600, nullptr, nullptr, b.data());
+            CHECK (l1 == l2 && r1 == r2, "unit %d: the same sound", unit);
+        }
+
+        // the engine: the pedal leaves the Leslie amplifier, and comes back without a step
+        Settings s; s.pedBourdon = true;
+        const auto eHeap = std::make_unique<Engine>(); Engine& e = *eHeap; e.setSettings (s); e.prepare (48000.0);
+        std::vector<float> out (48000), ped (48000);
+        auto peak = [] (const std::vector<float>& v) { float p = 0.0f; for (float x : v) p = std::max (p, std::fabs (x)); return p; };
+        e.noteOn (Engine::kPedal, 12);
+        e.render (out.data(), 48000); const float before = peak (out);
+        e.setStillPedal (ped.data(), true); e.render (out.data(), 48000); e.render (out.data(), 48000);
+        CHECK (e.stillPedalWrote() && peak (out) < 0.001f * before && std::fabs (peak (ped) / before - 1.0f) < 0.1f,
+               "apart: %.4f left of %.4f, %.4f on its own amplifier", peak (out), before, peak (ped));
+        e.setStillPedal (ped.data(), false); e.render (out.data(), 48000);
+        float step = 0.0f; for (size_t i = 1; i < out.size(); ++i) step = std::max (step, std::fabs ((out[i] + ped[i]) - (out[i - 1] + ped[i - 1])));
+        for (int i = 0; i < 3; ++i) e.render (out.data(), 48000);
+        float normal = 0.0f; for (size_t i = 1; i < out.size(); ++i) normal = std::max (normal, std::fabs (out[i] - out[i - 1]));
+        CHECK (! e.stillPedalWrote() && std::fabs (peak (out) / before - 1.0f) < 0.02f && step < 1.5f * normal, "back: largest step %.5f, in a steady note %.5f", step, normal);
+    }
+
+    std::printf ("\n== Bass Guitar: the same pedal again\n");
+    for (int c = 0; c < 2; ++c)
+    {
+        Settings s; s.pedBassGuitar = true; s.pedSustOn = c == 1;
+        const auto eHeap = std::make_unique<Engine>(); Engine& e = *eHeap; e.setSettings (s); e.prepare (48000.0);
+        std::vector<float> out (4800);
+        auto loud = [&] { e.render (out.data(), 4800); float p = 0.0f; for (float x : out) p = std::max (p, std::fabs (x)); return p; };
+        e.noteOn (Engine::kPedal, 12); const float first = loud();
+        for (int i = 0; i < 4; ++i) loud();
+        e.noteOff (Engine::kPedal, 12); if (c == 1) loud();
+        e.noteOn (Engine::kPedal, 12); const float second = loud();
+        CHECK (first > 0.01f && second > 0.7f * first, "%s: struck again (%.3f, then %.3f)", c == 1 ? "over the pedal's sustain" : "with no gap between the notes", first, second);
     }
 
     std::printf ("\n%s (%d failures)\n", failures == 0 ? "ALL ENVELOPE TESTS PASSED" : "ENVELOPE TESTS FAILED", failures);

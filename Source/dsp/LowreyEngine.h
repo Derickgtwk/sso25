@@ -32,6 +32,7 @@
 #include "ToneGenerator.h"
 #include "Filters.h"
 #include "../tube/TubeAmp.h"
+#include "LampLimiter.h"
 #include "Voicing.h"
 #include "FluteGroups.h"
 #include "TabPaths.h"
@@ -220,6 +221,7 @@ struct Settings
     float stringBass = 0.5f, stringTreble = 0.5f;
     float tuneCents = 0.0f;
     float master = 0.7f;
+    bool limiter = false; // the H25R's lamp and photocell before the pre-amps (LampLimiter.h)
     float driveDb = 0.0f; // power amp drive (owner, 2026-12-05): 0 dB = the 1.0/1.1 power amp
 };
 
@@ -247,6 +249,7 @@ public:
         greatKeyer.prepare (sr);
         gen.prepare (sr);
         ownTube.prepare (sr);
+        limiter.prepare (sr);
         for (auto& c : chassis) c.prepare (sr);
         // The two doubler coils stay tuned (resonant); one pair of stages per V1 master tone.
         // Each doubler is a double-tuned transformer (Lowrey GAK25H service manual, Dwg. 5: 3400 and
@@ -345,6 +348,7 @@ public:
         harpSwitch = false; harpTime = 0.0; harpMask = 0;
         sym.reset(); upperCancelGain = 1.0f; chorus.reset(); lowerCancelGain = 1.0f;
         width = 0.0f; stereoTail = 0; ensPanTail = 0;
+        stillRun = false; stillMix = 0.0f; stillTail = 0;
         mainRun = false; ampDefault = true; mainTail = 0; mainMix = mainTarget = 0.0f; mirrorMix = mirrorTarget = 1.0f;
         for (int i = 0; i < 4; ++i) { gainL[i] = targetL[i] = 1.0f; gainM[i] = targetM[i] = 0.0f; }
         pedBourdonLP1.reset(); pedBourdonLP2.reset(); pedStringLP.reset(); pedFluteLP1.reset(); pedFluteLP2.reset(); pedHP.reset(); pedH25R.reset();
@@ -352,6 +356,8 @@ public:
         brillianceMix = settings.brillianceFull ? 1.0f : 0.0f;
         ownTube.setDriveDb (settings.driveDb);
         ownTube.reset();
+        limiter.setOn (settings.limiter);
+        limiter.reset();
         swellGain = (settings.swellVolFull ? 1.0f : 0.6f) * (settings.organVolSolo ? 1.0f : 0.7f);
         greatGain = (settings.greatVolFull ? 1.0f : 0.6f) * (settings.organVolSolo ? 1.0f : 0.7f);
         masterGain = settings.master;
@@ -370,6 +376,7 @@ public:
         if (s.diodeKeying != settings.diodeKeying) handOverKeying (s.diodeKeying);
         settings = s;
         pathsMoving = true;
+        limiter.setOn (s.limiter);
         ownTube.setDriveDb (s.driveDb);
         sym.set (s);
         chorus.set (s.chorusOn, s.chorusFast, s.chorusSpeed);
@@ -420,7 +427,12 @@ public:
             lowerHeld[key] = true;
             firingDirty = true;
         }
-        if (division == kPedal && key >= 0 && key < kNumPedals) pedalHeld[key] = true;
+        if (division == kPedal && key >= 0 && key < kNumPedals)
+        {
+            // the pedal that sounds is struck each time it goes down, also while its last note still rings or ended only now
+            if (std::none_of (pedalHeld, pedalHeld + key, [] (bool held) { return held; })) pedStruck = true;
+            pedalHeld[key] = true;
+        }
     }
 
     void noteOff (int division, int key)
@@ -525,6 +537,7 @@ public:
         ensApart = ensWrote && lineGreat != nullptr && ensOut[1][0] != nullptr && ensOut[2][0] != nullptr
                    && (lineSymph == nullptr || ensOut[3][0] != nullptr);
         if (stereoTail > 0 || mainRun) tubeR.followSettings (tube);
+        stillBlock (lineGreat == nullptr, tube, numSamples);
         symphApart = lineGreat != nullptr && lineSymph != nullptr;
         // the two amplifiers (whole organ only): where each source goes, and whether the Main
         // amplifier's chain runs this block (see ampBlock)
@@ -560,14 +573,15 @@ public:
             pathsMoving = true;
         }
         const int gm = gen.model();
-        const float genFadeTo = gm == settings.generator ? 1.0f : 0.0f;
+        const float genFadeTo = gen.model() == settings.generator ? 1.0f : 0.0f;
         const float genFadeStep = (float) (1.0 / (kGeneratorFade * sr));
 
         unsigned footMask[3] = { 0, 0, 0 };
         computeFootageMasks (footMask);
         // the divider tones this block can read (the others are not worked out: see ToneGenerator::tick)
-        uint64_t toneNeed[2] = { 0, 0 };
-        computeToneNeed (footMask, toneNeed);
+        uint64_t toneNeed[2] = { 0, 0 }, lampNeed[2] = { 0, 0 }, lamp4Need[2] = { 0, 0 };
+        if (gen.hasLamps()) computeToneNeed (footMask, toneNeed, lampNeed, lamp4Need);
+        else                computeToneNeed (footMask, toneNeed, toneNeed, toneNeed);
         pedalWow.set (settings.pedalWow, wowPedal);
         chiff.prepareBlock (settings.chiff, upperHeld, repeatKeying() || repeatMix != 0.0f, toneNeed);
         // the Symphonizers: only while lit or still fading; their keys need the organ's tones (the pedal
@@ -638,7 +652,7 @@ public:
                     masterMul[fam] = glideSoft == 0.0f ? lastPitchMul
                                    : lastPitchMul * std::exp2 (-glideSoft * kGlideSpread[settings.glideWhole ? 1 : 0][fam] / 1200.0);
             }
-            gen.tick (masterMul, toneNeed);
+            gen.tick (masterMul, toneNeed, lampNeed, lamp4Need);
             if (genFade != genFadeTo)
                 genFade = genFadeTo > genFade ? std::min (1.0f, genFade + genFadeStep) : std::max (0.0f, genFade - genFadeStep);
 
@@ -655,6 +669,8 @@ public:
             if (genFade != 1.0f)
             {
                 for (float& t : gen.sq) t *= genFade;
+                for (float& t : gen.lamp) t *= genFade;
+                for (float& t : gen.lamp4) t *= genFade;
                 for (auto& row : coilTone) for (float& t : row) t *= genFade;
             }
 
@@ -724,7 +740,7 @@ public:
                 pointAmp[k] = p.amp;
             }
             // H25R: every upper key, direct and 8'-4'-2' alike, is keyed by its own capacitor
-            if (diode) tickSwellKeying (diodeLive, diodeBias, diodeCtl);
+            if (diode) tickSwellKeying (diodeLive, diodeBias, diodeCtl, busGain);
 
             // ---------------- collectors
             for (auto& x : collector) x = 0.0f;
@@ -869,10 +885,13 @@ public:
             // volume tabs and the chorus; the pedal joins after them
             float x, xR = 0.0f, extraR = 0.0f;
             float extra = pedalOut;
+            float held = 1.0f;   // by the limiter
+            if (limiter.active())
+                held = limiter.next (upperOut * swellGain + lowerOut * greatGain + pedalOut + (brassActive ? brassOut : 0.0f) + (stringsActive ? strLower + strUpper : 0.0f));
             if (! mainRun && ampDefault)
             {
                 // one amplifier, as before the stereo rockers (everything on the Leslie amplifier)
-                float u = upperOut, l = lowerOut;
+                float u = upperOut * held, l = lowerOut * held;
                 tube.manuals (u, l);
                 x = u * swellGain + l * greatGain;
                 if (chorusActive) x = chorus.process (x, 0);   // Multi-Channel Chorus: on the manuals only
@@ -911,6 +930,7 @@ public:
                     uL = gainL[0] * upperFlute + gainL[1] * upperRest; lL = gainL[2] * lowerFlute + gainL[3] * lowerRest;
                     uM = gainM[0] * upperFlute + gainM[1] * upperRest; lM = gainM[2] * lowerFlute + gainM[3] * lowerRest;
                 }
+                uL *= held; lL *= held; uM *= held; lM *= held;
                 tube.manuals (uL, lL);
                 float a = uL * swellGain + lL * greatGain, b = 0.0f;
                 if (mainRun)
@@ -958,6 +978,17 @@ public:
                     extraR = d * (pedalOut + brass + strM);
                 }
             }
+            extra *= held;
+            extraR *= held;
+            float still = 0.0f;
+            if (stillRun)
+            {
+                // the pedal leaves the Leslie amplifier for one of its own (setStillPedal)
+                stillMix += (stillTarget - stillMix) * cWidth;
+                if (std::fabs (stillTarget - stillMix) < 1.0e-5f) stillMix = stillTarget;
+                still = pedalOut * held * stillMix;
+                extra -= still;
+            }
             x = outputs[OutMain].couple (x) + tube.pedal (extra);
 
             expression = atRest (expression + (expressionTarget - expression) * cSlow);
@@ -973,6 +1004,8 @@ public:
             // power amp: the 7591 push-pull with its feedback; the output comes down by half the Drive
             x = tube.power (x);
             out[n] = x * masterGain;
+            if (stillRun)
+                stillOut[n] = tubeStill.power (outputs[OutStill].process (tubeStill.pedal (still), lastBrillianceA, brillianceMix, expression, eGain)) * masterGain;
 
             if (mainRun)
             {
@@ -1005,6 +1038,13 @@ public:
     // The Main amplifier's chain runs this block (whole organ): its output is in outR. Otherwise
     // outR is a copy of out and the Main amplifier is silent.
     bool mainAmpRunning() const noexcept { return mainRun; }
+
+    // The pedal on an amplifier of its own, for speakers that stand still beside a Leslie that turns the whole sound (the
+    // 14L-2S; H25R-1 Dwg. 8: pedal -> Bass amplifier -> two 12"). While 'apart' (and until it has faded) render writes that
+    // amplifier's sound into 'buffer' and stillPedalWrote() says so; the Leslie amplifier then has the rest. The Main
+    // amplifier keeps its own pedal. Not in Line.
+    void setStillPedal (float* buffer, bool apart) noexcept { stillOut = buffer; stillTarget = buffer != nullptr && apart ? 1.0f : 0.0f; }
+    bool stillPedalWrote() const noexcept { return stillRun; }
     bool chorusStereoRunning() const noexcept { return stereoTail > 0 || mainRun; }   // tests
 
     // Marimba Repeat speed: the GAK's range per bus (VR3), and the periods tempo sync may ask for
@@ -1224,6 +1264,19 @@ private:
         if (! gainsAtDefault() || mainMix != 0.0f || mainRun) ampDefault = false;
     }
 
+    void stillBlock (bool whole, tube::TubeAmp& tube, int numSamples) noexcept
+    {
+        if (! whole || stillOut == nullptr) { stillRun = false; stillMix = 0.0f; stillTail = 0; return; }
+        if (stillTarget != 0.0f || stillMix != 0.0f)
+        {
+            if (! stillRun) { tubeStill = tube; tubeStill.reset(); outputs[OutStill].reset(); }   // a plain copy: nothing is allocated
+            stillRun = true;
+            stillTail = stereoTailLen;
+        }
+        else if (stillRun && (stillTail -= numSamples) <= 0) stillRun = false;
+        if (stillRun) tubeStill.followSettings (tube);
+    }
+
     // External: how much of a source goes to the left (gainL: to the right)
     float leftShare (int source) const noexcept { return gainM[source] + mirrorMix * gainL[source]; }
 
@@ -1284,7 +1337,7 @@ private:
         OnePole coupling, brilliance, bass, dc;
     };
     // OutMain: the Leslie amplifier, or the Swell's line; OutMainR: the Main amplifier, or that line's right side
-    enum Output { OutMain, OutMainR, OutGreat, OutGreatR, OutPedal, OutSymph, kNumOutputs };
+    enum Output { OutMain, OutMainR, OutGreat, OutGreatR, OutPedal, OutSymph, OutStill, kNumOutputs };
 
     struct KeyRange { int lo = 0, hi = 0; };   // keys lo .. hi - 1
 
@@ -1437,27 +1490,37 @@ private:
     void project (const float* env, unsigned mask, KeyingSystem keying, KeyRange live, const float* groupGain = nullptr) noexcept
     {
         if (mask == 0) return;
-        int feet[kNumFootages], numFeet = 0;   // the footages in the mask, lowest first
-        for (int f = 0; f < kNumFootages; ++f)
-            if ((mask & (1u << f)) != 0) feet[numFeet++] = f;
         const KeyMapTable& map = keyMap[gen.model()];
         const int firstMaster = firstMasterOf (gen.model());
+        const bool lamps = keying == KeyedByNeon && gen.hasLamps();
+        int keys[kNumKeys], numKeys = 0;   // the keys that sound, and how far each is open
+        float open[kNumKeys];
         for (int k = live.lo; k < live.hi; ++k)
         {
             const float e = groupGain != nullptr ? env[k] * groupGain[kRepeatGroupOfKey.group[k]] : env[k];
-            if (e < 1.0e-5f) continue;
-            for (int i = 0; i < numFeet; ++i)
+            if (! (e < 1.0e-5f)) { keys[numKeys] = k; open[numKeys++] = e; }
+        }
+        // one footage at a time, its sums at hand until the last key: with a full organ this is most of the engine's work
+        for (int f = 0; f < kNumFootages; ++f)
+        {
+            if ((mask & (1u << f)) == 0) continue;
+            const ToneMap* const row = map[f];
+            const float* const tones = ! lamps ? gen.sq : f == F4 ? gen.lamp4 : gen.lamp;
+            float* const c = collector + collectorOf (keying, f, 0);
+            float all = c[0], group[kCollectorSlots];   // group[0]: the keys without a flute group, not used
+            for (int g = 1; g < kCollectorSlots; ++g) group[g] = c[g];
+            group[0] = 0.0f;
+            for (int i = 0; i < numKeys; ++i)
             {
-                const int f = feet[i];
-                const ToneMap& tm = map[f][k];
-                float* const c = collector + collectorOf (keying, f, 0);
+                const ToneMap& tm = row[keys[i]];
                 // a coil tone takes the same path as every other tone (flute groups, triode filters, string amp)
-                const float tone = tm.coil != NoCoil ? coilTone[tm.coil - 1][tm.tone - firstMaster] : gen.sq[tm.tone];
-                const float s = tone * e;
-                c[0] += s;
-                const int group = keying == KeyedLower ? tm.groupLower : tm.group;
-                if (group >= 0) c[1 + group] += s;
+                const float tone = tm.coil != NoCoil ? coilTone[tm.coil - 1][tm.tone - firstMaster] : tones[tm.tone];
+                const float s = tone * open[i];
+                all += s;
+                group[1 + (keying == KeyedLower ? tm.groupLower : tm.group)] += s;
             }
+            c[0] = all;
+            for (int g = 1; g < kCollectorSlots; ++g) c[g] = group[g];
         }
     }
 
@@ -1556,7 +1619,12 @@ private:
         return upperHeld[k] || point[k].ext > 0.0f || point[k].chime > 0.0f;
     }
 
-    void tickSwellKeying (KeyRange live, float bias, float control) noexcept
+    // Who closed it, which its note keeps after it opens. Swell Trem and Swell Cancel work on the 8'-4'-2' of the Swell's own keys,
+    // and Soft on Swell to Great and AOC is as far under Full as on the Lincolnwood (kFire330V, kFire430V).
+    enum SwellBy : unsigned char { ByKey, ByBoth, ByFeed, ByFeedSoft };
+    static constexpr float kSoftFeed = 0.7f;   // between the lines of the two supplies
+
+    void tickSwellKeying (KeyRange live, float bias, float control, float busGain) noexcept
     {
         // the keying supply: straight +22 V, or behind 180 ohm shared by the closed keys of each feed
         float supply[kKeyFeeds] { kKeyingSupply, kKeyingSupply, kKeyingSupply, kKeyingSupply };
@@ -1572,8 +1640,14 @@ private:
         {
             const bool keyed = swellKeyed (k);
             if (! keyed && swellCap[k] == 0.0f) { envUpper[k] = pointAmp[k] = 0.0f; continue; }
+            if (keyed) swellBy[k] = upperHeld[k] ? (point[k].ext > 0.0f || point[k].chime > 0.0f ? ByBoth : ByKey)
+                                  : point[k].ext > 0.0f && point[k].ext < kSoftFeed ? ByFeedSoft : ByFeed;
+            const float feed = swellBy[k] == ByFeedSoft ? kFire330V / kFire430V : 1.0f, bus = swellBy[k] == ByKey ? busGain : 1.0f;
+            if (swellCap[k] == 0.0f) { feedGain[k] = feed; keyBus[k] = bus; }   // a new note starts there, a sounding one glides
+            else { feedGain[k] += (feed - feedGain[k]) * cSmooth; keyBus[k] += (bus - keyBus[k]) * cSmooth; }
             swellCap[k] = swellKeyer.step (swellCap[k], keyed, supply[feedOfKey (k)], bias, control);
-            envUpper[k] = pointAmp[k] = swellKeyer.level (swellCap[k]);
+            envUpper[k] = swellKeyer.level (swellCap[k]) * feedGain[k];
+            pointAmp[k] = envUpper[k] * keyBus[k];
         }
     }
 
@@ -1594,6 +1668,7 @@ private:
         {
             swellCap[k] = toDiodes ? swellKeyer.voltsFor (std::max (envUpper[k], pointAmp[k])) : 0.0f;
             greatCap[k] = toDiodes ? greatKeyer.voltsFor (envLower[k]) : 0.0f;
+            swellBy[k] = ByKey; feedGain[k] = keyBus[k] = 1.0f;
         }
     }
 
@@ -1620,24 +1695,29 @@ private:
     // Every divider tone that project() can read during this block. A key is read only while its
     // level is at least 1e-5 (direct keying) or its firing point is not parked, and within one
     // block a key is neither pressed nor released: a released direct key only falls, and a parked
-    // firing point with no drive stays parked (the drives are set by updateFiring, before the block).
-    void computeToneNeed (const unsigned* mask, uint64_t* need) const noexcept
+    // firing point with no drive stays parked (the drives are set by updateFiring, before the block). The Golden Harp is the
+    // exception: its sweep fires the next group inside a block, so while it is held every note it can reach counts.
+    void computeToneNeed (const unsigned* mask, uint64_t* need, uint64_t* lampNeed, uint64_t* lamp4Need) const noexcept   // lampNeed, lamp4Need: what the neons read, and those of the 4'
     {
-        auto add = [&] (unsigned m, int k)
+        auto add = [&] (unsigned m, int k, uint64_t* to)
         {
             for (int f = 0; f < kNumFootages; ++f)
                 if ((m & (1u << f)) != 0)
                 {
                     const ToneMap& tm = keyMap[gen.model()][f][k];
-                    if (tm.coil == NoCoil) need[tm.tone >> 6] |= (uint64_t) 1 << (tm.tone & 63);
+                    if (tm.coil == NoCoil) to[tm.tone >> 6] |= (uint64_t) 1 << (tm.tone & 63);
                 }
         };
+        bool chord[12] {};
+        if (harpSwitch)
+            for (int k = 0; k <= kAocLowerLast; ++k) if (lowerHeld[k]) chord[k % 12] = true;
         for (int k = 0; k < kNumKeys; ++k)
         {
-            const bool diodeOn = settings.diodeKeying && (swellKeyed (k) || swellCap[k] != 0.0f);
-            if (mask[0] != 0 && (settings.diodeKeying ? diodeOn : (upperHeld[k] || envUpper[k] >= 1.0e-5f))) add (mask[0], k);
-            if (mask[2] != 0 && (lowerHeld[k] || envLower[k] >= 1.0e-5f)) add (mask[2], k);
-            if (mask[1] != 0 && (settings.diodeKeying ? diodeOn : ! isParked (k))) add (mask[1], k);
+            const bool harp = k >= kHarpFirst && k < kHarpFirst + 3 * kHarpGroups && chord[k % 12];
+            const bool diodeOn = settings.diodeKeying && (harp || swellKeyed (k) || swellCap[k] != 0.0f);
+            if (mask[0] != 0 && (settings.diodeKeying ? diodeOn : (upperHeld[k] || envUpper[k] >= 1.0e-5f))) add (mask[0], k, need);
+            if (mask[2] != 0 && (lowerHeld[k] || envLower[k] >= 1.0e-5f)) add (mask[2], k, need);
+            if (mask[1] != 0 && (settings.diodeKeying ? diodeOn : harp || ! isParked (k))) { add (mask[1] & ~(1u << F4), k, lampNeed); add (mask[1] & (1u << F4), k, lamp4Need); }
         }
     }
 
@@ -2070,6 +2150,8 @@ private:
     FiringPoint point[kNumKeys];
     float pointAmp[kNumKeys] {};
     float swellCap[kNumKeys] {}, greatCap[kNumKeys] {};   // H25R keying: each key's keying capacitor (volts)
+    unsigned char swellBy[kNumKeys] {};                   // who keys it (SwellBy)
+    float feedGain[kNumKeys] {}, keyBus[kNumKeys] {};     // its level by that, and the Swell Trem's and Cancel's on its 8'-4'-2'
     float supplyV = 1.0f, bussV = 1.0f, barV[2] { 1.0f, 1.0f }, attackGrid = 0.0f;
     float voiceLevel[kNumVoices] {};
     // Accomp 8' up, against Med.: 47K joins the 150K across each group's other loads (100K into the voicing
@@ -2117,8 +2199,15 @@ private:
     static constexpr float kEnsembleLevel = 0.7f;     // the Ensemble's speakers: each side about 4 dB under the organ (a Flute 8' chord)
     float brillianceMix = 0.0f;
     tube::TubeAmp ownTube;
+    LampLimiter limiter;
     // the Main amplifier, or the stereo chorus's right channel (its filters: OutMainR, OutGreatR)
     tube::TubeAmp tubeR;
+    // the still pedal's amplifier (setStillPedal)
+    tube::TubeAmp tubeStill;
+    float* stillOut = nullptr;
+    float stillMix = 0.0f, stillTarget = 0.0f;
+    int stillTail = 0;
+    bool stillRun = false;
     float width = 0.0f, cWidth = 0.0f;
     int stereoTail = 0, stereoTailLen = 96000;
     // the two amplifiers: each source's gain into the Leslie (L) and Main (M) amplifier, their

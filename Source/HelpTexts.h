@@ -222,8 +222,11 @@ inline constexpr HelpText kHelpTexts[] = {
       "Opens the plate with the strings, the choir and the synthesizer. While it is closed none of them plays. Opened here, it "
       "stays open until you close it; a preset that uses one of them opens it for itself." },
     { "ui_organ",        "Organ",
-      "Which organ's circuits play: the Lincolnwood's tubes, or the transistors of the Lowrey H25R, with softer keys, mellower flutes and hollower low notes. "
-      "The panel changes with it, metal or wood, and the flutes are called Tibias on the H25R. Click to change. Presets keep it." },
+      "Which organ's circuits play: SSO-25, the Lincolnwood's tubes, or the transistors of the Lowrey H25R, with softer keys, mellower flutes and hollower low notes. "
+      "The panel changes with it, metal or wood, and the flutes are called Tibias on the H25R. The side pressed in plays. Presets keep it." },
+    { "ui_limiter",      "LIMITER",
+      "Keeps a full registration from breaking up the tubes, as the lamp and photocell in the Lowrey H25R's amplifiers did: loud chords are held back and a little quieter. DRIVE comes after it and still dirties. "
+      "Off on LINE. Saved with the project, not in presets." },
     { "ui_layout",       "LAYOUT",     "Where the controls stand. Lincolnwood: as on the real organ. Performance: what is used while playing nearest to the keys. Average Organist: the Swell's flutes on nine drawbars. The sound is the same." },
     { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
     { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. Drag it up or down; drag on sideways and the foot pushes the GLIDE or the HARP switch. MIDI CC 11 moves it too, unless WOW is on." },

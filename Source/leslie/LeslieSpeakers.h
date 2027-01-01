@@ -136,7 +136,7 @@ public:
             { "JBL LE8T",    "60s JBL full-range: published T/S, extended top",        45.0, 0.56, 7000.0,  1200.0, 0.7, -1.0,  9000.0, 1.0, 1.5,  1.0069f, kBaseLegacy },
             { "Altec 403A",  "Altec alnico paging/full-range: uniform 70 Hz-11 kHz",   80.0, 1.50, 4500.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.9284f, kBaseLegacy },
             // another rotor, not another cone: the speaker turns inside its own drum (Rotosonic.h)
-            { "14L-2S", "Rotosonic: a turning 6x9\", the character of a paper cone",       0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.7700f, kBaseRotosonic },
+            { "14L-2S", "Rotosonic: a turning 6x9\", the character of a paper cone",       0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.6700f, kBaseRotosonic },
             // the Lincolnwood SSO-25's own unit: its 10" is the owner's impulse response made for it (2026-12-30, "10j.wav",
             // Lincolnwood10IR.h), in its own drum
             { "17L-2S", "impulse response: the Lincolnwood's 10\" speaker",             0.0, 0.00,    0.0,  0.0, 0.0, 0.0,      0.0, 0.0, 0.0,     0.1940f, kBaseIR10 },
@@ -238,6 +238,17 @@ public:
                 wire (rotorEq[4]);
                 rotorTop.a = 1.0f;
                 for (auto& b : drvEq) wire (b);
+                // No crossover (owner, 2027-01-01): the whole sound turns, and the big speakers stand still and only add the
+                // bottom. Read from the H25R-1, of the same years, which turns a 6x9" too: its Leslie amplifier goes straight to
+                // it, and the manuals reach the two 12" through 47K - .056 - 47K - .056 - 47K (Dwg. 8). The TSO-25's own
+                // drawings were not found. Estimates: 56K at the end of that filter, a gain of 2 (beside the
+                // 6x9" at 0.77, before both were trimmed to the level the unit had) and the polarity, with
+                // which the 12" add to the 6x9" below 150 Hz
+                wire (xHP);
+                constexpr double g = 1.0 / 47.0e3, gl = 1.0 / (47.0e3 + 56.0e3), c = 0.056e-6;
+                constexpr double b0 = 2.0 * g * (g + gl) - g * g;
+                xLP.setAnalog (-2.0 * (0.67 / 0.77) * b0, 0.0, 0.0, b0, c * (3.0 * g + gl), c * c, 60.0, sr);
+                wooferEq.set (Biquad::HP, 60.0, 0.9, 0.0, sr);        // a 12" in the console (estimate)
                 return;
             }
             // its own resonance in place of the C8R's
@@ -261,11 +272,15 @@ public:
         rotorTop.reset(); wooferTop.reset();
     }
 
-    // x -> what the rotating driver plays (rotor) and what the woofer plays (woofer)
-    inline void process (float x, float& rotor, float& woofer) noexcept
+    // x -> what the rotating driver plays (rotor) and what the woofer plays (woofer). 'pedal': a pedal with an amplifier of
+    // its own, straight to the 14L-2S's still speakers; the other units have no such amplifier and play it with the rest
+    inline void process (float x, float& rotor, float& woofer, float pedal = 0.0f) noexcept
     {
+        const bool still = voicing == Unit14L;
+        if (! still) x += pedal;
         float hi = xHP.process (x);
         float lo = xLP.process (x);
+        if (still) lo += pedal;
         for (auto& b : rotorEq) hi = b.process (hi);
         if (voicing >= JensenIdeal)
         {

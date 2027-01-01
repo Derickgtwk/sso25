@@ -197,6 +197,8 @@ public:
     // 103; the STEREO rockers) or both with the same sound
     void setCeleste (bool on) noexcept      { celeste = on; }
     void setApart (bool on) noexcept        { split = on; }
+    // the 14L-2S turns the whole sound: the pedal is for its still speakers only
+    bool pedalStandsStill() const noexcept  { return internal && ! isMulti && turning(); }
     double rotorHz() const noexcept     { return speedHz; }   // the motor's speed, without the wobble
     double rotorAngle() const noexcept  { return angle; }     // rad, 0 = the window facing the grille
 
@@ -211,8 +213,10 @@ public:
     // stationary speakers too, a pair at each side, as the H25-4's chorus amplifiers had speakers of
     // their own beside the Leslie (nothing leaves the console but by a speaker; owner, 2026-12-23).
     // The H25-4's 6x9 speakers have no published response: these are the Main amplifier's. External: added as they are.
+    // 'stillPedal', when given, is the pedal taken out of leslieAmp, on an amplifier of its own (the engine's
+    // setStillPedal; pedalStandsStill() says when it is wanted).
     void process (const float* leslieAmp, const float* mainAmp, float* left, float* right, int n,
-                  const float* chorusL = nullptr, const float* chorusR = nullptr) noexcept
+                  const float* chorusL = nullptr, const float* chorusR = nullptr, const float* stillPedal = nullptr) noexcept
     {
         const float target = internal ? 1.0f : 0.0f;
         // near field (as setBfree's whirl and Smith et al. DAFx-02 lay it out): the real distance from
@@ -228,14 +232,15 @@ public:
 
         for (int i = 0; i < n; ++i)
         {
-            const float xa = leslieAmp[i];
+            const float ped = stillPedal != nullptr ? stillPedal[i] : 0.0f;
+            const float xa = leslieAmp[i] + ped;   // everything of the Leslie's, for what does not play the pedal apart
             const float xb = mainAmp != nullptr ? mainAmp[i] : 0.0f;
             float dryL = mainAmp != nullptr ? xb : xa, dryR = xa;
             const float side[2] = { chorusL != nullptr ? chorusL[i] : 0.0f, chorusR != nullptr ? chorusR[i] : 0.0f };
             if (chorusL != nullptr) dryL += side[0];
             if (chorusR != nullptr) dryR += side[1];
             // the Leslie amplifier plays the rotor, the Main amplifier the stationary speakers
-            const float x = xa, statIn = isMulti ? 0.0f : xb;
+            const float x = leslieAmp[i], statIn = isMulti ? 0.0f : xb;
             if (--driftCount <= 0) { driftCount = driftEvery; driftTarget = kDrift * (2.0 * random() - 1.0); }
             drift += (driftTarget - drift) * cDrift;
             if (stop && ! parking && speedHz <= kSlowHz)
@@ -269,7 +274,7 @@ public:
             // the 102 and 103 once they have faded in: nothing of the built-in units runs
             const bool onlyMulti = isMulti && multiMix == 1.0f;
             float rot = 0.0f, woof = 0.0f;
-            if (! onlyMulti) speakers.process (x, rot, woof);
+            if (! onlyMulti) speakers.process (x, rot, woof, ped);
             rotorLine[(size_t) pos] = rot;
             wooferLine[(size_t) pos] = woof;
             if (! onlyMulti) for (auto& d : drums) d.push (rot);

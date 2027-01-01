@@ -27,6 +27,13 @@ struct Biquad
     void setAnalog (double B0, double B1, double B2, double A0, double A1, double A2, double fWarp, double sr)
     {
         const double K = 2.0 * 3.14159265358979 * fWarp / std::tan (3.14159265358979 * fWarp / sr), K2 = K * K;
+        if (A2 == 0.0 && B2 == 0.0)   // first order: as a second-order one it would keep a pole at Nyquist, cancelled but never at rest
+        {
+            const double d = A0 + A1 * K;
+            c[0] = (float) ((B0 + B1 * K) / d); c[1] = (float) ((B0 - B1 * K) / d); c[3] = (float) ((A0 - A1 * K) / d);
+            c[2] = c[4] = 0.0f;
+            return;
+        }
         const double b0 = B0 + B1 * K + B2 * K2, b1 = 2.0 * (B0 - B2 * K2), b2 = B0 - B1 * K + B2 * K2;
         const double a0 = A0 + A1 * K + A2 * K2, a1 = 2.0 * (A0 - A2 * K2), a2 = A0 - A1 * K + A2 * K2;
         c[0] = (float) (b0 / a0); c[1] = (float) (b1 / a0); c[2] = (float) (b2 / a0);

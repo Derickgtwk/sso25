@@ -996,6 +996,97 @@ static bool hostGuiQuickTap()
 }
 
 #ifdef __linux__
+// A machine gun on the panel: clicks, right clicks, drags and menus anywhere on it, as fast as they go, while the DAW
+// moves every parameter and the organ plays. Nothing may crash, hang or stick: afterwards the song's own state, loaded
+// again, sounds as it did, the keys let go are silent, and a tab answers to one click.
+static bool hostGuiStorm()
+{
+    const char* H = "gui-storm";
+    if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
+    if (! mouseCan()) { printf ("  the mouse cannot be moved from here: skipped\n"); return true; }
+    Inst in; if (! in.open()) return false;
+    if (! in.gui || ! in.params || ! in.state || ! in.gui->create (in.p, api, false)) { fail (H, "gui.create failed"); in.close(); return false; }
+    activate (in);
+    bool ok = true;
+    Stream song; in.state->save (in.p, song.out());
+    std::atomic<int> job { 0 }; std::atomic<bool> bad { false }; std::atomic<double> level { 0.0 }, slowest { 0.0 };
+    std::thread audio ([&] {   // 1: the storm, 2: a chord measured, 3: silence measured, 9: the end
+        tAudioThread = true; in.p->start_processing (in.p);
+        Bufs b; Rng r (11); int block = 0;
+        auto notes = [&] (bool on) { EvList e; for (int key : { 60, 64, 67, 72 }) e.note (on, 0, key); for (int key : { 48, 52 }) e.note (on, 1, key); process (in, b, 256, &e); };
+        auto rms = [&] (int blocks) { double sum = 0; for (int i = 0; i < blocks; ++i) { process (in, b, 256); for (int k = 0; k < 256; ++k) sum += (double) b.c[0][(size_t) k] * b.c[0][(size_t) k]; if (! b.finite (256)) bad = true; } return std::sqrt (sum / (blocks * 256.0)); };
+        while (job != 9)
+        {
+            if (job == 1)
+            {
+                EvList e;
+                for (int k = (int) (r() % 12); k > 0; --k) { const auto id = in.ids[r() % in.ids.size()]; clap_param_info pi {}; for (uint32_t i = 0; i < in.params->count (in.p); ++i) { in.params->get_info (in.p, i, &pi); if (pi.id == id) break; }
+                    if (pi.flags & CLAP_PARAM_IS_BYPASS) continue;
+                    e.param (id, pi.min_value + (pi.max_value - pi.min_value) * (r() % 5) / 4.0); }
+                const auto t0 = Clock::now(); process (in, b, 256, &e); slowest = std::max (slowest.load(), ms (t0, Clock::now()));
+                if (! b.finite (256)) bad = true;
+                if (++block % 40 == 0) notes (true); else if (block % 40 == 25) notes (false);
+                std::this_thread::sleep_for (std::chrono::milliseconds (3));
+            }
+            else if (job == 2) { notes (true); rms (150); level = rms (400); notes (false); job = 0; }
+            else if (job == 3) { notes (false); rms (1200); level = rms (20); job = 0; }
+            else std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        }
+        in.p->stop_processing (in.p);
+    });
+    auto ask = [&] (int what) { job = what; while (job != 0) pumpUi ({ &in }, 5); return level.load(); };
+    uint32_t w = 0, h = 0; in.gui->get_size (in.p, &w, &h);
+    {
+        Win win (w, h); auto cw = clapWin (win.w);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pumpUi ({ &in }, 800);
+        const double before = ask (2); ask (3);
+        const auto [rx, ry] = screenPos (win.w);
+        Rng r (5); int clicks = 0, drags = 0, turns = 0; double held = 0.0;
+        auto pump = [&] (int msTotal) { const auto t0 = Clock::now(); followRequests (in, win.w); pumpUi ({ &in }, msTotal); held = std::max (held, ms (t0, Clock::now()) - msTotal); ++turns; };
+        job = 1; const auto t0 = Clock::now(); const double length = std::max (8.0, gSecs * 6.0) * 1000.0;
+        while (ms (t0, Clock::now()) < length)
+        {
+            uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh);
+            const int x = rx + 2 + (int) (r() % (nw - 4)), y = ry + 2 + (int) (r() % (nh - 4)), kind = (int) (r() % 16);
+            mouseTo (x, y, false);
+            if (kind == 0) { mouseButton (x, y, true, 3); mouseButton (x, y, false, 3); pump (4); ++clicks; continue; }
+            mouseButton (x, y, true);
+            if (kind < 5) { for (int k = 0; k < 6; ++k) { mouseTo (x + (int) (r() % 41) - 20, y + (int) (r() % 161) - 80, true); pump (1); } ++drags; } else ++clicks;
+            mouseButton (x, y, false);
+            if (r() % 3 == 0) pump (2);
+        }
+        const double rate = (clicks + drags) * 1000.0 / ms (t0, Clock::now());
+        job = 0; pumpUi ({ &in }, 1500);
+        // what is open closes with the window; the song is loaded again
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 100);
+        song.pos = 0; in.state->load (in.p, song.in()); pumpUi ({ &in }, 200);   // (the storm may leave a release of 45 s set)
+        const double silent = ask (3);
+        const double after = ask (2); ask (3);
+        printf ("  %d clicks and %d drags, %.0f a second; the window's thread held for %.0f ms at most, the slowest block %.1f ms\n", clicks, drags, rate, held, slowest.load());
+        printf ("  keys let go: %.2g; the same song and chord before %.4f, after %.4f\n", silent, before, after); fflush (stdout);
+        if (bad) { fail (H, "non-finite or exploding output"); ok = false; }
+        if (silent > 1.0e-3) { fail (H, "something still sounds with every key let go"); ok = false; }
+        if (before < 1.0e-3 || std::fabs (after / before - 1.0) > 0.1) { fail (H, "the song does not sound as it did before the storm"); ok = false; }
+    }
+    if (! in.gui->create (in.p, api, false)) { fail (H, "the window does not open again"); ok = false; }
+    else
+    {
+        in.gui->get_size (in.p, &w, &h); Win win (w, h); auto cw = clapWin (win.w);
+        in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pumpUi ({ &in }, 800);
+        const auto [rx, ry] = screenPos (win.w);
+        const int x = rx + (int) std::lround (w * 0.2335), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
+        const auto was = paramValues (in);
+        mouseTo (x, y, false); pumpUi ({ &in }, 200); mouseButton (x, y, true); pumpUi ({ &in }, 60); mouseButton (x, y, false); pumpUi ({ &in }, 400);
+        const auto now = paramValues (in); int moved = 0; for (size_t i = 0; i < was.size() && i < now.size(); ++i) moved += was[i] != now[i];
+        printf ("  one click after it all: %d control(s) moved\n", moved);
+        if (moved != 1) { fail (H, "a click no longer moves one tab"); ok = false; }
+        in.gui->hide (in.p); in.gui->destroy (in.p); pumpUi ({ &in }, 30);
+    }
+    job = 9; audio.join();
+    in.p->deactivate (in.p); in.close();
+    return ok;
+}
+
 // The pointer does not wait for the plugin: a hand taps a tab and is on its way to the next one, or takes a lever and pulls,
 // before the plugin hears of the press. The press counts where it was made: that tab moves and no other, and the lever comes along.
 static bool hostGuiPressAndGo()
@@ -1080,7 +1171,7 @@ static bool hostGuiSymph()
         };
         const auto [rx, ry] = screenPos (win.w);
         const double down = 0.0394 * h / w;   // the plate makes the window taller, or on a small screen the panel narrower
-        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.309), y = ry + (int) std::lround (nw * down);
+        auto button = [&, rx = rx, ry = ry] { uint32_t nw = w, nh = h; in.gui->get_size (in.p, &nw, &nh); const int x = rx + (int) std::lround (nw * 0.3208), y = ry + (int) std::lround (nw * down);
                             mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (500); return open(); };
         pump (800);
         std::vector<int> with, without;
@@ -1138,7 +1229,7 @@ static bool hostGuiArrows()
             return current();
         };
         const auto [rx, ry] = screenPos (win.w);
-        auto arrow = [&, rx = rx, ry = ry] { const int x = rx + (int) std::lround (w * 0.8463), y = ry + (int) std::lround (h * 0.0394);
+        auto arrow = [&, rx = rx, ry = ry] { const int x = rx + (int) std::lround (w * 0.8939), y = ry + (int) std::lround (h * 0.0394);
                                              mouseTo (x, y, false); pump (200); mouseButton (x, y, true); pump (40); mouseButton (x, y, false); pump (400); return current(); };
         auto need = [&] (int got, int want, const char* what) { if (got != want) { printf ("  preset %d, not %d\n", got, want); fail (H, what); ok = false; } };
         pump (800);
@@ -1718,6 +1809,7 @@ static std::vector<HostDef> gHosts = {
 #endif
     { "gui-quick-tap", "taps shorter than a window manager's click to focus: a tab moves once per tap", hostGuiQuickTap },
 #ifdef __linux__
+    { "gui-storm", "clicks, drags and menus all over the panel as fast as they go, while the DAW moves every parameter and the organ plays", hostGuiStorm },
     { "gui-press-and-go", "a tab tapped and a lever pulled with the pointer already elsewhere when the plugin hears of it", hostGuiPressAndGo },
 #endif
     { "gui-symph", "the Symphonizer plate: opened by the player it stays open from preset to preset, opened by a preset it does not", hostGuiSymph },

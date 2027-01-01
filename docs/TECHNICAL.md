@@ -47,6 +47,27 @@ open with the new one.
   - Mutations above E7: the top keys (A#6..C7) repeat an octave down.
   - Tone Color from A#5 up: the V1 masters through the doubler coils, a true 2 2/3' (drawing 5A).
     A#5..D#6 on the 3400, E6..A6 on the 4800, A#6..C7 repeat A#5..C6 on the 3400.
+- **The Lincolnwood's dividers from their circuit** (owner, 2027-01-01; `Source/dsp/TubeDividers.h`). Until then every key read one wave per divider,
+  the one above, fitted to scope captures of a Heritage; the owner had it taken out, so older projects open with the new waves too. Only
+  the pedals still play it.
+  - Tubes (SSO/25 Dwg. 2A to 2C): 6FH8 in the 1st and 2nd dividers, and in the 3rd of C to E; 6X8 below.
+  - The tetrode's plates feed the neons of the upper 8', 4' and 2'; its screen grid, through .01, feeds the key contacts: the upper 16' and
+    mutations, and the whole lower manual.
+  - The values inside the divider networks (P-8647) are in Dwg. 8 of the older Lincolnwood SS-25; the SSO/25 tells which network
+    each stage has: A1, 2, 3, 3, 3 on C to E; A1, 2, 3, 3 on B; A1, 1, 2, 3 on F to A#. Simulated in ngspice with the curves of the
+    tubes' data sheets (RCA 6FH8; GE, RCA and Tung-Sol 6X8); every family of notes was run.
+  - The firing pacs put a capacitor on the 4' plates only: 30 pF on the 1st divider (P-8699-1), 60 on the 2nd, 120 on those below (P-7719).
+    A 6FH8 feeds the 4' from plate 3, which takes 2 % of the current: both edges slow, a mellow tone. A 6X8 feeds it from the main plate:
+    only the rise is slow, with more even harmonics.
+  - Second harmonic, 1st to 5th divider of C: 8' and 2' -22, -32, -36, -38, -38 dB, because a plate rises in the same 22 us at any pitch;
+    4' -20, -36, -33, -20; contacts -13, -20, -19, -25, -29. The Heritage's captures (-17 at the 1st, -17 and -19 at the 3rd) agree with the contacts.
+  - A demonstration of a Festival, a sister model, with each tab alone: the Swell's Clarinet 8' has its second harmonic at -40 dB on C3 and C4.
+    Its Flute 4' has more than this on its lowest notes, which the circuit does not explain.
+  - A stage switches on the rise of the one above it, so the octaves stand in another phase than before.
+  - Each tone keeps the level (RMS) it had. The twelve masters, the coils and the pedals do not change: the
+    pedals have dividers of their own, which were not simulated.
+  - Estimated: the oscillator's drive, the strays (12 pF on a plate), which of a tube's plates feeds the 8' and which the 2' (taken as the main
+    one), and the current the 6X8's suppressor takes as a plate, which no data sheet gives: between 5 and 30 % of it the wave stays the same.
 - **A second organ's circuits, the H25R's** (owner, 2026-12-30 and 31): the button beside the plugin's name, or Organ in the right-click menu, sets its tone generator
   (`Settings::generator`) and its keying (`Settings::diodeKeying`, below) together. They are saved apart, by name, in presets
   and projects (`generator`, `keying`), because they were two choices at first and a preset may mix them. From the service manual of the Lowrey H25R Theater Console (Dwg. 4, 5, 6 and the diode charts;
@@ -432,6 +453,12 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   at the end, the organ calls the TubeAmp at three points per sample: `manuals()`, `pedal()` and
   `power()`. Order and sound are the same as before the split (36 hashed renders, bit for bit
   identical). The pre-amp receives a `TriodeModel`.
+- **Limiter** (owner, 2027-01-01; `Source/dsp/LampLimiter.h`, `Settings::limiter`, off at first; the LIMITER key on the wood and the right-click menu, Sound; saved with the project, not in presets).
+  From the H25R-1's manual, Dwg. 9: a lamp across the output of the Main and the Leslie amplifier shines on a photocell across its input. Not on LINE.
+  - Moved in front of the pre-amps, so that Drive comes after it; it hears the organ before the expression shoe, and one gain holds everything.
+  - Not printed, so estimated: the lamp's 25 ms, the cell's 0.1 and 0.6 s, the curve and the level.
+  - What the tubes add, as a part of the sound, held chords on the Lincolnwood with the limiter off and on: flutes 8' and 4' 4 and 1 %, flutes and three more tabs
+    20 and 4 %, every tab at Full 50 and 11 %; the last at Drive 24: 92 and 50 %. A single note is not touched.
 - Pre-amp tube choice (owner, 2026-12-08; two tubes since 2026-12-24), in the panel's right-click menu
   (Sound), saved by name in the project (preampTube; an old project opens with the organ's own) and in
   presets (since 0.8.1): 12AX7 (default, a tanh with a small offset) and 300B (Western Electric data
@@ -520,7 +547,13 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
     the Jensen ideal, rotor stopped: +2.8 dB at 60 Hz and -8.1 dB at 4 kHz. The stationary speaker is a 12", as the
     Festival's manuals pair with a 10" Leslie (Jensen P12Q: 90 Hz, Q 1.5, estimated in an open back). Crossover as the 10L-2S's.
   - 14L-2S, the Lincolnwood Deluxe TSO-25's: `Rotosonic.h`. Its label gives about 7 s from fast to slow or slow to fast: time
-    constant 7/3 s both ways (it was an estimate, 1.3 and 3.5 s).
+    constant 7/3 s both ways (it was an estimate, 1.3 and 3.5 s). Since 2027-01-01 the whole sound turns (owner). Until then it
+    had the 10L-2S's crossover, which left most of the sound below 640 Hz on a speaker that stood still, with a hole of 12 dB
+    near 280 Hz with the drum stopped. The TSO-25's own drawings were not found; the H25R-1, an organ of the same years with a turning
+    6x9", sends its Leslie amplifier straight to it (Dwg. 10), and its two 12" have an amplifier of their own with the pedal and the
+    bottom of the manuals, through 47K - .056 - 47K - .056 - 47K (Dwg. 8; about 40 Hz, 18 dB down at 200 Hz). The pedal plays those
+    still speakers only, through a third amplifier (`LowreyEngine::setStillPedal`). The 12"'s gain, polarity and resonance (60 Hz)
+    are estimates.
   - The foam rotor of the 10L-2S (with its own speaker, Jensen ideal) and of the 17L-2S is computed from its shape since
     2026-12-30 (`FoamRotor.h`). Sources: the Leslie 16, same kind and 10" speaker, has a 15" drum; US patent 3,315,760 (1967) shows
     such a drum "in true scale" and gives the material, moulded polystyrene. From them: a mouth 0.466 of the diameter wide,
@@ -904,5 +937,7 @@ Tests:
 - `Source/FxpFile.h`: reading and writing .fxp (VST 2 program).
 - `Source/UserSettings.h`: what is kept per computer (the amplifier's oversampling), not in the project.
 - `Source/PluginEditor.*`: GUI from sketch B v3 (tabs, presets, layout, size, shortcuts).
+- The keys on the wooden rail (owner, 2027-01-01; `Piston::paintRail`): one black insert for each group, and what a key does shows on it: a lamp for a switch, an arrow for a menu, the
+  name alone for an action. The organ is a white wall switch (`paintWall`), SSO-25 or H25R; presets and projects still say Lincolnwood. A new one takes its place in the `insert` list of the layout code.
 - `Source/FactoryPresets.cpp`: the factory presets.
 - `Source/Skin.*`: embedded fonts, waxed wood texture, satin metal, panels, screws, control drawing.
