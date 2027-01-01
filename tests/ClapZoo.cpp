@@ -527,6 +527,7 @@ static bool hostGuiResize()
     const char* H = "gui-resize";
     if (! haveScreen()) { printf ("  no display: skipped\n"); return true; }
     bool ok = true;
+    double baseWidth = 0.0;
     double openScale = 0.0;   // the panel's size when it opens, relative to its base size
     auto check = [&] (const char* what, Inst& in, HostWin x, Sz before, bool mustChange) {
         uint32_t gw = 0, gh = 0; in.gui->get_size (in.p, &gw, &gh);
@@ -556,7 +557,7 @@ static bool hostGuiResize()
         printf ("  get_size %ux%u, can_resize %d, hints %d (h %d, v %d, aspect %d %u:%u)\n", w0, h0, (int) in.gui->can_resize (in.p), (int) hasHints,
                 (int) hints.can_resize_horizontally, (int) hints.can_resize_vertically, (int) hints.preserve_aspect_ratio, hints.aspect_ratio_width, hints.aspect_ratio_height);
         if (! in.gui->can_resize (in.p)) { fail (H, "can_resize is false"); ok = false; }
-        if (hasHints && hints.aspect_ratio_width > 0) openScale = w0 / gGuiScale / hints.aspect_ratio_width;
+        if (hasHints && hints.aspect_ratio_width > 0) { baseWidth = hints.aspect_ratio_width; openScale = w0 / gGuiScale / baseWidth; }
         HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (x);
         if (gSyncResize) gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p); pump (in, x, 300);
@@ -587,12 +588,14 @@ static bool hostGuiResize()
     // 2. the plugin's Size choice (SSO25_TEST_SCALE picks a size a moment after the window opens;
     //    not on Windows, where the plugin has its own copy of the environment, read when it is loaded)
     {
-        // a size other than the one it opens at (that depends on the screen)
-        const char* pick = std::fabs (openScale - 1.25) < 0.05 ? "1.5" : "1.25";
-        setenv ("SSO25_TEST_SCALE", pick, 1);
+        // a size other than the one it opens at (that depends on the screen, and on a Mac with a small one this host makes
+        // it larger once its first window is open): chosen when the panel tells its size, read a moment after that
+        setenv ("SSO25_TEST_SCALE", "1.25", 1);
         Inst in; if (! in.open()) return false;
         in.gui->create (in.p, api, false); in.gui->set_scale (in.p, gGuiScale);
         uint32_t w0 = 0, h0 = 0; in.gui->get_size (in.p, &w0, &h0);
+        if (baseWidth > 0) openScale = w0 / gGuiScale / baseWidth;
+        if (std::fabs (openScale - 1.25) < 0.05) setenv ("SSO25_TEST_SCALE", "1.5", 1);
         HostWin x = makeHostWin (w0, h0); clap_window cw = clapWin (x);
         if (gSyncResize) gResizeNow = [&in, x] (uint32_t w, uint32_t h) { resizeHostWin (x, w, h); in.gui->set_size (in.p, w, h); };
         in.gui->set_parent (in.p, &cw); in.gui->show (in.p);
@@ -1243,7 +1246,7 @@ static bool hostGuiLearn()
             const auto [rx, ry] = screenPos (win.w);
             const int x = rx + (int) std::lround (w * 0.2335), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
             auto click = [&] (int cx, int cy, int button) { mouseTo (cx, cy, false); pumpUi ({ &in }, 150); mouseButton (cx, cy, true, button); pumpUi ({ &in }, 80); mouseButton (cx, cy, false, button); pumpUi ({ &in }, 400); };
-            for (double down : { 0.16, 0.15, 0.17, 0.14, 0.18, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
+            for (double down : { 0.16, 0.17, 0.15, 0.175, 0.165, 0.18, 0.155, 0.185, 0.14, 0.19, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
             {
                 if (maps()) break;
                 click (x, y, 3);

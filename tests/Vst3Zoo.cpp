@@ -632,16 +632,20 @@ static bool hostEditorResize()
         if (mustChange && std::abs (cw - beforeW) <= 2) { fail (H, std::string (what) + ": the plugin window did not change size"); ok = false; }
         return cw;
     };
-    bool opensAt125 = false;   // as it does on a big screen: then the menu picks 150%
+    // as it does on a big screen: then the menu picks 150%. Asked at every opening: on a Mac with a small screen, this
+    // host makes the screen larger once its first window is open (host_window_mac.mm), and the next one opens larger
+    bool opensAt125 = false;
     for (int pass = 0; pass < 3; ++pass)
     {
-        if (pass == 1) setenv ("SSO25_TEST_SCALE", opensAt125 ? "1.5" : "1.25", 1);   // the Size menu picks another size a moment after opening
+        if (pass == 1) setenv ("SSO25_TEST_SCALE", "1.25", 1);   // the Size menu picks another size a moment after opening
         if (pass == 2) setenv ("SSO25_TEST_SCALE", "0.6", 1);                         // a smaller one (it opens at 75% or more), in a host that refuses it once
         Plug p; if (! p.open (gPath)) return false;
         prepare (p);
         IPlugView* v = p.ctrl->createView (ViewType::kEditor);
         if (! v) { fail (H, "no editor"); p.close(); return false; }
         ViewRect r {}; v->getSize (&r);
+        opensAt125 = std::abs (r.getWidth() - 1520) < 10;   // the panel is 1216 wide at 100%
+        if (pass == 1 && opensAt125) setenv ("SSO25_TEST_SCALE", "1.5", 1);   // read a moment after opening
         Win w (r.getWidth(), r.getHeight());
         ArdourFrame frame; frame.host = w.w; frame.least = pass == 2 ? r.getWidth() : 0; v->setFrame (&frame);
         v->attached ((void*) w.w, kHostView);
@@ -655,7 +659,6 @@ static bool hostEditorResize()
         }
         else if (pass == 0)
         {
-            opensAt125 = std::abs (r.getWidth() - 1520) < 10;   // the panel is 1216 wide at 100%
             pumpUi (300);
             int cw = check ("opened", v, w.w, 0, false);
             for (int k = 0; k < 2; ++k)
@@ -890,7 +893,7 @@ static bool hostEditorLearn()
             const auto [rx, ry] = screenPos (win.w);
             const int x = rx + (int) std::lround (w * 0.2335), y = ry + (int) std::lround (h * 0.19);   // Swell, Flute 8'
             auto click = [&] (int cx, int cy, int button) { mouseTo (cx, cy, false); pumpUi (150); mouseButton (cx, cy, true, button); pumpUi (80); mouseButton (cx, cy, false, button); pumpUi (400); };
-            for (double down : { 0.16, 0.15, 0.17, 0.14, 0.18, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
+            for (double down : { 0.16, 0.17, 0.15, 0.175, 0.165, 0.18, 0.155, 0.185, 0.14, 0.19, 0.13, 0.2, 0.12, 0.22 })   // the menu opens under the tab; its first entry, under the title, is MIDI Learn
             {
                 if (maps()) break;
                 click (x, y, 3);
