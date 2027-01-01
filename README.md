@@ -191,7 +191,7 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
     setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, the organ's,
     which dirties early and bit by bit; or 300B, clean for longer, then breaks up all at once), **Organ** (whose tone
     generator, flute filters and key envelopes play: the Lincolnwood's, or the H25R's, whose low notes are hollower, whose notes
-    start and end more softly, whose 4' never folds back and whose 2' does so later) and the **10L-2S speaker**, a choice of cones for that Leslie. All but the
+    start and end more softly, whose 4' never folds back and whose 2' does so later; on trial there, the Lincolnwood's dividers from their circuit, hollower in the Swell's low notes, off by default and saved with the project) and the **10L-2S speaker**, a choice of cones for that Leslie. All but the
     oversampling are saved in presets.
 - **Rest the pointer on any control**: a balloon says what it does. On a phone or tablet, hold a tab and choose
   *What it does*.

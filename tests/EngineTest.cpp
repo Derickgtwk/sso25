@@ -155,6 +155,68 @@ int main (int argc, char** argv)
         CHECK (std::fabs (bmean) < 0.002, "C2 divider wave has no DC (mean %.4f)", bmean);
     }
 
+    // ------------------------------------------------ the Lincolnwood's dividers from their circuit (TubeDividers.h), an option
+    {
+        struct Tone { double h2, h3, mean, level; };
+        auto measure = [&] (bool tubes, bool lamp, int tone)
+        {
+            ToneGenerator g; g.setTubeDividers (tubes); g.prepare (SR);
+            const double f = 65.406391 * std::pow (2.0, tone / 12.0);
+            std::complex<double> h[4] {}; double mean = 0.0, level = 0.0;
+            const int len = (int) SR;
+            for (int i = 0; i < len; ++i)
+            {
+                g.tick (1.0);
+                const double x = lamp ? g.lamp[tone] : g.sq[tone], w = 1.0 - std::cos (2.0 * 3.141592653589793 * i / len);
+                mean += x * w / len; level += x * x / len;
+                for (int k = 1; k < 4; ++k) h[k] += x * w * std::polar (1.0, -2.0 * 3.141592653589793 * f * k * i / SR);
+            }
+            return Tone { 20.0 * std::log10 (std::abs (h[2]) / std::abs (h[1])), 20.0 * std::log10 (std::abs (h[3]) / std::abs (h[1])), mean, std::sqrt (level) };
+        };
+        // the second harmonic in the simulation: C2..C6 (5th to 1st divider), then G#2..G#5 (4th to 1st; other networks)
+        struct { int tone; double lamp, contact; } const simulated[] = { { 0, -39, -27 }, { 12, -39, -22 }, { 24, -36, -17 }, { 36, -32, -17 }, { 48, -24, 0 },
+                                                                         { 8, -39, -24 }, { 20, -38, -23 }, { 32, -33, -19 }, { 44, -27, 0 } };
+        bool fits = true, same = true, noDc = true, heritage = true;
+        for (const auto& s : simulated)
+        {
+            const Tone was = measure (false, false, s.tone), lamp = measure (true, true, s.tone), contact = measure (true, false, s.tone);
+            std::printf ("info: tube divider, tone %d: h2 on the lamps %.1f dB (simulated %.0f), on the contacts %.1f (%.0f), without the option %.1f\n",
+                         s.tone, lamp.h2, s.lamp, contact.h2, s.contact, was.h2);
+            if (std::fabs (lamp.h2 - s.lamp) > 4.0 || std::fabs (lamp.h3 + 10.0) > 1.0) fits = false;
+            if (s.contact < 0.0) { if (std::fabs (contact.h2 - s.contact) > 3.0 || std::fabs (contact.h3 + 10.0) > 1.5) fits = false; }
+            else if (std::fabs (contact.h2 - was.h2) > 0.01 || contact.level != was.level) heritage = false;
+            for (const Tone& t : { lamp, contact })
+            {
+                if (std::fabs (20.0 * std::log10 (t.level / was.level)) > 0.1) same = false;
+                if (std::fabs (t.mean) > 0.002) noDc = false;
+            }
+        }
+        CHECK (fits, "Tube dividers: the second and third harmonics of the simulation, on the lamps and on the contacts");
+        CHECK (heritage, "Tube dividers: the contact of each 1st divider keeps the wave it had");
+        CHECK (same && noDc, "Tube dividers: each tone at the level it has without them, no DC");
+
+        // changed under a held chord on both manuals: no click, then as from the start, and back again to the bit; nothing on the H25R's generator
+        auto run = [&] (bool before, bool after, int generator)
+        {
+            auto e = std::make_unique<Engine>(); Settings s; s.generator = generator; s.tubeDividers = before;
+            s.voice[kVoiceSwellBase + 7] = s.voice[kVoiceGreatBase + 4] = 1.0f; s.swellVolFull = s.greatVolFull = true;
+            e->setSettings (s); e->prepare (SR); e->noteOn (Engine::kUpper, 12); e->noteOn (Engine::kUpper, 19); e->noteOn (Engine::kLower, 4);
+            std::vector<float> x ((size_t) SR);
+            for (int i = 0; i + 64 <= (int) x.size(); i += 64) { if (i >= SR / 2) s.tubeDividers = after; e->setSettings (s); e->render (x.data() + i, 64); }
+            return x;
+        };
+        auto step = [] (const std::vector<float>& x, int a, int b) { float m = 0; for (int i = a; i < b; ++i) m = std::max (m, std::fabs (x[(size_t) i + 1] - x[(size_t) i])); return m; };
+        auto apart = [&] (const std::vector<float>& x, const std::vector<float>& y) { float m = 0; for (size_t i = (size_t) (0.8 * SR); i < x.size(); ++i) m = std::max (m, std::fabs (x[i] - y[i])); return m; };
+        const auto off = run (false, false, GenLincolnwood), on = run (true, true, GenLincolnwood), turnedOn = run (false, true, GenLincolnwood), turnedOff = run (true, false, GenLincolnwood);
+        const int h = (int) SR / 2;
+        const float steady = std::max (step (off, h, h + 2400), step (on, h, h + 2400)), at = std::max (step (turnedOn, h, h + 2400), step (turnedOff, h, h + 2400));
+        std::printf ("info: tube dividers changed under a chord: largest step %.4f, steady %.4f; on and off %.4f apart, changed and from the start %.1e and %.1e\n",
+                     at, steady, apart (on, off), apart (turnedOn, on), apart (turnedOff, off));
+        CHECK (at < steady * 1.3f, "Tube dividers: no click when they change under held notes");
+        CHECK (apart (on, off) > 0.01f && apart (turnedOn, on) < 1.0e-4f && apart (turnedOff, off) < 1.0e-4f, "Tube dividers: after the change they play as from the start");
+        CHECK (run (true, true, GenH25R) == run (false, false, GenH25R), "Tube dividers: nothing changes on the H25R's generator");
+    }
+
     // ------------------------------------------------ the H25R's dividers (its service manual, Dwg. 1 and 2, simulated): the rise takes the same time at any pitch
     {
         auto even = [&] (int model, int tone, double& third, double& mean, double& level)

@@ -2670,6 +2670,9 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         if (organ < 0)   // a preset from when they were two choices
             organMenu.note (yup::String ("This preset mixes them: tones ") + LowreyAudioProcessor::generatorName (proc.getGenerator())
                             + ", keys " + LowreyAudioProcessor::keyingName (proc.getKeying()));
+        const bool dividers = proc.getTubeDividers();
+        organMenu.note ("On trial. Saved with the project, not in presets");
+        organMenu.item ("Lincolnwood: dividers from the circuit  (hollower low notes on the Swell)", proc.getGenerator() == 0, dividers, [this, dividers] { proc.setTubeDividers (! dividers); proc.changedByHand(); });
         m.addSub (yup::String ("Organ: ") + LowreyAudioProcessor::organName (organ), organMenu);
     }
 

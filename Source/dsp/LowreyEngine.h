@@ -173,6 +173,7 @@ struct Settings
     bool glideWhole = false;            // Glide drops a whole tone (Garth Hudson's mod) instead of the stock half step (kGlideDepth)
     bool accompSoft = false;            // Accomp 8' up: the Great's 8' voices softer (Solo 8' takes it off)
     int generator = GenLincolnwood;     // whose tone generator: how far its tones reach, foldback and flute groups (ToneGenerator.h)
+    bool tubeDividers = false;          // the Lincolnwood's dividers from their circuit, one wave for the neons and one for the contacts (TubeDividers.h)
     bool diodeKeying = false;           // both manuals keyed as on the H25R (diodes) instead of the organ's own neons and contacts
     // the Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place: see SynthSymphonizer.h)
     SynthSymphonizer::Params synth;
@@ -336,6 +337,7 @@ public:
         accompGain = settings.accompSoft ? kAccompSoft : 1.0f;
         pathsMoving = true;
         for (auto& c : chassis) c.reset();
+        gen.setTubeDividers (settings.tubeDividers);
         if (gen.model() != settings.generator) { gen.setModel (settings.generator); tuneCoils(); chiff.setModel (settings.generator); }
         genFade = 1.0f;
         resetCoils();
@@ -557,9 +559,13 @@ public:
         const float lineDecayLow = harpSus ? cHarpSusDecay : (sus ? cSusDecay : cOffDecay);
         const float lineDecayTop = harpSus ? cHarpSusDecayTop : (sus ? cSusDecayTop : cOffDecay);
 
-        // another generator: the tones have faded out (below), it changes between two blocks, they fade in again
+        // other dividers on the Lincolnwood's generator, or another generator: the tones have faded out (below), it changes between
+        // two blocks, they fade in again. With the H25R playing the dividers are not heard, and wait for it to go.
+        auto generatorIsSet = [this] { return gen.model() == settings.generator && (gen.tubeDividersChosen() == settings.tubeDividers || gen.model() != GenLincolnwood); };
+        if (gen.model() == settings.generator && ! generatorIsSet() && genFade == 0.0f) gen.setTubeDividers (settings.tubeDividers);
         if (gen.model() != settings.generator && genFade == 0.0f)
         {
+            gen.setTubeDividers (settings.tubeDividers);
             gen.setModel (settings.generator);
             chiff.setModel (settings.generator);
             tuneCoils();
@@ -567,14 +573,14 @@ public:
             pathsMoving = true;
         }
         const int gm = gen.model();
-        const float genFadeTo = gm == settings.generator ? 1.0f : 0.0f;
+        const float genFadeTo = generatorIsSet() ? 1.0f : 0.0f;
         const float genFadeStep = (float) (1.0 / (kGeneratorFade * sr));
 
         unsigned footMask[3] = { 0, 0, 0 };
         computeFootageMasks (footMask);
         // the divider tones this block can read (the others are not worked out: see ToneGenerator::tick)
-        uint64_t toneNeed[2] = { 0, 0 };
-        computeToneNeed (footMask, toneNeed);
+        uint64_t toneNeed[2] = { 0, 0 }, lampNeed[2] = { 0, 0 };
+        computeToneNeed (footMask, toneNeed, gen.hasLamps() ? lampNeed : toneNeed);
         pedalWow.set (settings.pedalWow, wowPedal);
         chiff.prepareBlock (settings.chiff, upperHeld, repeatKeying() || repeatMix != 0.0f, toneNeed);
         // the Symphonizers: only while lit or still fading; their keys need the organ's tones (the pedal
@@ -645,7 +651,7 @@ public:
                     masterMul[fam] = glideSoft == 0.0f ? lastPitchMul
                                    : lastPitchMul * std::exp2 (-glideSoft * kGlideSpread[settings.glideWhole ? 1 : 0][fam] / 1200.0);
             }
-            gen.tick (masterMul, toneNeed);
+            gen.tick (masterMul, toneNeed, lampNeed);
             if (genFade != genFadeTo)
                 genFade = genFadeTo > genFade ? std::min (1.0f, genFade + genFadeStep) : std::max (0.0f, genFade - genFadeStep);
 
@@ -662,6 +668,7 @@ public:
             if (genFade != 1.0f)
             {
                 for (float& t : gen.sq) t *= genFade;
+                for (float& t : gen.lamp) t *= genFade;
                 for (auto& row : coilTone) for (float& t : row) t *= genFade;
             }
 
@@ -1480,6 +1487,7 @@ private:
             if ((mask & (1u << f)) != 0) feet[numFeet++] = f;
         const KeyMapTable& map = keyMap[gen.model()];
         const int firstMaster = firstMasterOf (gen.model());
+        const float* const tones = keying == KeyedByNeon && gen.hasLamps() ? gen.lamp : gen.sq;
         for (int k = live.lo; k < live.hi; ++k)
         {
             const float e = groupGain != nullptr ? env[k] * groupGain[kRepeatGroupOfKey.group[k]] : env[k];
@@ -1490,7 +1498,7 @@ private:
                 const ToneMap& tm = map[f][k];
                 float* const c = collector + collectorOf (keying, f, 0);
                 // a coil tone takes the same path as every other tone (flute groups, triode filters, string amp)
-                const float tone = tm.coil != NoCoil ? coilTone[tm.coil - 1][tm.tone - firstMaster] : gen.sq[tm.tone];
+                const float tone = tm.coil != NoCoil ? coilTone[tm.coil - 1][tm.tone - firstMaster] : tones[tm.tone];
                 const float s = tone * e;
                 c[0] += s;
                 const int group = keying == KeyedLower ? tm.groupLower : tm.group;
@@ -1672,15 +1680,15 @@ private:
     // block a key is neither pressed nor released: a released direct key only falls, and a parked
     // firing point with no drive stays parked (the drives are set by updateFiring, before the block). The Golden Harp is the
     // exception: its sweep fires the next group inside a block, so while it is held every note it can reach counts.
-    void computeToneNeed (const unsigned* mask, uint64_t* need) const noexcept
+    void computeToneNeed (const unsigned* mask, uint64_t* need, uint64_t* lampNeed) const noexcept   // lampNeed: what the neons read
     {
-        auto add = [&] (unsigned m, int k)
+        auto add = [&] (unsigned m, int k, uint64_t* to)
         {
             for (int f = 0; f < kNumFootages; ++f)
                 if ((m & (1u << f)) != 0)
                 {
                     const ToneMap& tm = keyMap[gen.model()][f][k];
-                    if (tm.coil == NoCoil) need[tm.tone >> 6] |= (uint64_t) 1 << (tm.tone & 63);
+                    if (tm.coil == NoCoil) to[tm.tone >> 6] |= (uint64_t) 1 << (tm.tone & 63);
                 }
         };
         bool chord[12] {};
@@ -1690,9 +1698,9 @@ private:
         {
             const bool harp = k >= kHarpFirst && k < kHarpFirst + 3 * kHarpGroups && chord[k % 12];
             const bool diodeOn = settings.diodeKeying && (harp || swellKeyed (k) || swellCap[k] != 0.0f);
-            if (mask[0] != 0 && (settings.diodeKeying ? diodeOn : (upperHeld[k] || envUpper[k] >= 1.0e-5f))) add (mask[0], k);
-            if (mask[2] != 0 && (lowerHeld[k] || envLower[k] >= 1.0e-5f)) add (mask[2], k);
-            if (mask[1] != 0 && (settings.diodeKeying ? diodeOn : harp || ! isParked (k))) add (mask[1], k);
+            if (mask[0] != 0 && (settings.diodeKeying ? diodeOn : (upperHeld[k] || envUpper[k] >= 1.0e-5f))) add (mask[0], k, need);
+            if (mask[2] != 0 && (lowerHeld[k] || envLower[k] >= 1.0e-5f)) add (mask[2], k, need);
+            if (mask[1] != 0 && (settings.diodeKeying ? diodeOn : harp || ! isParked (k))) add (mask[1], k, lampNeed);
         }
     }
 

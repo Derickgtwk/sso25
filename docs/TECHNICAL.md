@@ -47,6 +47,21 @@ open with the new one.
   - Mutations above E7: the top keys (A#6..C7) repeat an octave down.
   - Tone Color from A#5 up: the V1 masters through the doubler coils, a true 2 2/3' (drawing 5A).
     A#5..D#6 on the 3400, E6..A6 on the 4800, A#6..C7 repeat A#5..C6 on the 3400.
+- **The Lincolnwood's dividers from their circuit, an option** (owner, 2027-01-01; `Settings::tubeDividers`, `Source/dsp/TubeDividers.h`;
+  right-click menu, Organ). Off by default; saved with the project (`tubeDividers`), not in presets. Without it every key
+  reads one wave per divider, fitted to scope captures of a Heritage, and the sound is bit for bit what it was.
+  - Each divider has two outputs (SSO/25 Dwg. 2A to 2C). The tetrode's plates feed the neons of the upper 8', 4' and 2'; its
+    screen grid, through .01, feeds the key contacts: the upper 16' and mutations, and the whole lower manual.
+  - The values inside the divider networks (P-8647) are in Dwg. 8 of the older Lincolnwood SS-25; the SSO/25 tells which network
+    each stage has: A1, 2, 3, 3, 3 on C to E; A1, 2, 3, 3 on B; A1, 1, 2, 3 on F to A#. Simulated in ngspice.
+  - Second harmonic: on the neons from -21 dB (1st dividers, high) to -40 (C2), because a plate rises in the same 24 us at any pitch; on the contacts from
+    -16 to -28. The Heritage's 3rd divider (-17 and -19) agrees with the contacts. The contact of each 1st divider keeps the
+    Heritage's wave: there the simulation leans on the oscillator's drive, which is an estimate, and missed the capture.
+  - A stage switches on the rise of the one above it, so the octaves stand in another phase than without the option.
+  - Each tone keeps the level (RMS) it has without the option. The twelve masters, the coils and the pedals do not change: the
+    pedals have dividers of their own, which were not simulated.
+  - Estimated: the tubes' curves, the oscillator's drive, the strays (12 pF on a plate). No Lincolnwood was measured, and the neons' output
+    has no capture to check it against.
 - **A second organ's circuits, the H25R's** (owner, 2026-12-30 and 31): the button beside the plugin's name, or Organ in the right-click menu, sets its tone generator
   (`Settings::generator`) and its keying (`Settings::diodeKeying`, below) together. They are saved apart, by name, in presets
   and projects (`generator`, `keying`), because they were two choices at first and a preset may mix them. From the service manual of the Lowrey H25R Theater Console (Dwg. 4, 5, 6 and the diode charts;

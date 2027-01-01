@@ -118,6 +118,10 @@ public:
     static constexpr const char* generatorName (int v) noexcept { return organName (v == 1 ? 1 : 0); }
     int getGenerator() const noexcept { return generator.load(); }
     void setGenerator (int v) noexcept { generator = yup::jlimit (0, 1, v); }
+    // The Lincolnwood's dividers from their circuit (dsp/TubeDividers.h), on trial (owner, 2027-01-01): saved with the project and not
+    // in presets, so it stays as it is while presets change.
+    bool getTubeDividers() const noexcept { return tubeDividers.load(); }
+    void setTubeDividers (bool on) noexcept { tubeDividers = on; }
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; bool listed = true; };   // listed: in the menu and under the arrows
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11 + 7 + 13 + 12 + 1;   // + Lucy in the Sky (0.8.0), + Harry Stoneham, + Rock Classics, New Voices, Modern Synth Layers (0.8.4.9), + Moon In June (0.8.4.9)
 
@@ -347,6 +351,7 @@ private:
     std::atomic<int> preampTube { 0 };
     std::atomic<int> leslieSpeaker { kDefaultSpeaker }, lastCone { kDefaultSpeaker };
     std::atomic<int> keying { 0 }, generator { 0 };
+    std::atomic<bool> tubeDividers { false };
     std::atomic<int> choirVowelNow { 5 };
 
     static constexpr int kToggleFlag = 0x10000;
