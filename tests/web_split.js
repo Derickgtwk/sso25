@@ -63,7 +63,7 @@ function readState(stored) {
   };
 
   // Which manual a key of the on-screen keyboard plays: lit points of the UPPER and the LOWER meter
-  const meters = { x: 437, y: 32, width: 37, height: 10 };   // on the wood, the UPPER one over the LOWER (moved 2027-01-01)
+  const meters = { x: 483, y: 32, width: 37, height: 10 };   // on the wood, the UPPER one over the LOWER (moved 2027-01-01)
   const manualOf = async (x) => {
     await touch('touchStart', [[x, 336]]); await wait(450);
     const picture = (await page.screenshot({ clip: meters })).toString('base64');
@@ -91,7 +91,7 @@ function readState(stored) {
     if (!good) { ++failed; await page.screenshot({ path: `web-split-${failed}.png` }); }
   };
 
-  const splitButton = [372, 37], nameBar = [541, 37], menuOff = [470, 82], menuOn = [470, 106], loadButton = [644, 37];
+  const splitButton = [417, 37], nameBar = [574, 37], menuOff = [515, 82], menuOn = [515, 106], loadButton = [647, 37];
   await visit();
   await expect('first visit', false);
   const [px, py] = splitButton;

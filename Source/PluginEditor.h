@@ -135,7 +135,12 @@ public:
     Piston (yup::String t, Style s) : text (std::move (t)), style (s) {}
 
     std::function<void()> onPress, onRelease;
-    bool round = false;   // a small round preset button, as on 70s/80s home organs
+    // a key of the wooden rail (owner, 2027-01-01): each group is one black insert in the wood, its keys side by side. What a key does shows
+    // on it: a lamp before its name for a switch (isLatched), an arrow after it for a menu (opensMenu), the name alone for an action.
+    enum { Inner = 0, First = 1, Last = 2, NotOnRail = -1 };
+    int rail = NotOnRail;                  // where it stands in its insert: First and Last round the insert's ends
+    bool opensMenu = false;
+    std::function<bool()> isIdle;          // true: its lamp and name are dimmed, as it does nothing at the moment (LIMITER on LINE)
     int paddle = 0;       // the pedal's side switches, the plates either side of the foot: -1 left, 1 right
     bool heel = false;    // the Wow Wow pedal's switch: a lamp and a name on the metal
     bool lamp = false;    // a lit key with its name on it (the Symphonizer plate), in lampColor
@@ -144,11 +149,11 @@ public:
     std::function<yup::String()> choice;   // a field that opens a menu, as the preset selector: the choice it shows
     bool additive = false; // the last press came with Shift (or Cmd): add to the lit ones
     std::function<bool()> isLatched;   // a latching button (SYNC): drawn pushed in and lit while true
-    bool lastLatched = false;          // as painted last
+    bool lastLatched = false, lastIdle = false;   // as painted last
     bool isHeld() const { return down; }
     void letGo() override { if (std::exchange (down, false) && onRelease) onRelease(); }
     void setText (const yup::String& t) { if (t != text) { text = t; repaint(); } }
-    bool isStale() const override { return (isLatched && isLatched() != lastLatched) || (choice && choice() != lastChoice); }
+    bool isStale() const override { return (isLatched && isLatched() != lastLatched) || (isIdle && isIdle() != lastIdle) || (choice && choice() != lastChoice); }
 
     void paint (yup::Graphics&) override;
     void mouseDown (const yup::MouseEvent& e) override;
@@ -157,7 +162,7 @@ public:
     void mouseExit (const yup::MouseEvent& e) override { hover = false; repaint(); Control::mouseExit (e); }
 
 private:
-    void paintRound (yup::Graphics&);
+    void paintRail (yup::Graphics&);
     void paintLamp (yup::Graphics&);
     void paintPaddle (yup::Graphics&);
     void paintHeel (yup::Graphics&);
@@ -508,7 +513,7 @@ private:
 
     Piston prevButton   { yup::String::fromUTF8 ("\xe2\x97\x80"), Piston::Black };
     Piston nextButton   { yup::String::fromUTF8 ("\xe2\x96\xb6"), Piston::Black };
-    Piston saveButton   { "SAVE", Piston::Bordo };
+    Piston saveButton   { "SAVE", Piston::Black };
     Piston loadButton   { "LOAD", Piston::Black };
     Piston glideButton  { "GLIDE", Piston::Bordo };
     Piston wowSwitch    { "WOW", Piston::Bordo };
@@ -566,8 +571,8 @@ private:
     static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston layoutButton { "LAYOUT", Piston::Black };
-    Piston organButton  { "LINCOLNWOOD", Piston::Black };
-    yup::String organName() const;
+    Piston organKeys[2] { { "LINCOLNWOOD", Piston::Black }, { "H25R", Piston::Black } };   // which organ plays
+    Piston limiterButton { "LIMITER", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, wowPedalFader, driveFader, repeatFader;
 

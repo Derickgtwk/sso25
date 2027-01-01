@@ -453,7 +453,7 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   at the end, the organ calls the TubeAmp at three points per sample: `manuals()`, `pedal()` and
   `power()`. Order and sound are the same as before the split (36 hashed renders, bit for bit
   identical). The pre-amp receives a `TriodeModel`.
-- **Limiter** (owner, 2027-01-01; `Source/dsp/LampLimiter.h`, `Settings::limiter`, off at first; right-click menu, Sound; saved with the project, not in presets).
+- **Limiter** (owner, 2027-01-01; `Source/dsp/LampLimiter.h`, `Settings::limiter`, off at first; the LIMITER key on the wood and the right-click menu, Sound; saved with the project, not in presets).
   From the H25R-1's manual, Dwg. 9: a lamp across the output of the Main and the Leslie amplifier shines on a photocell across its input. Not on LINE.
   - Moved in front of the pre-amps, so that Drive comes after it; it hears the organ before the expression shoe, and one gain holds everything.
   - Not printed, so estimated: the lamp's 25 ms, the cell's 0.1 and 0.6 s, the curve and the level.
@@ -937,5 +937,7 @@ Tests:
 - `Source/FxpFile.h`: reading and writing .fxp (VST 2 program).
 - `Source/UserSettings.h`: what is kept per computer (the amplifier's oversampling), not in the project.
 - `Source/PluginEditor.*`: GUI from sketch B v3 (tabs, presets, layout, size, shortcuts).
+- The keys on the wooden rail (owner, 2027-01-01; `Piston::paintRail`): one black insert for each group, and what a key does shows on it: a lamp for a switch, an arrow for a menu, the
+  name alone for an action. A new one takes its place in the `insert` list of the layout code.
 - `Source/FactoryPresets.cpp`: the factory presets.
 - `Source/Skin.*`: embedded fonts, waxed wood texture, satin metal, panels, screws, control drawing.

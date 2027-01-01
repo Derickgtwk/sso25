@@ -828,98 +828,85 @@ void Piston::mouseUp (const yup::MouseEvent&)
     repaint();
 }
 
-// A small round preset button as on 70s/80s home organs (owner's photo, 2026-12-17): an ivory
-// plastic cylinder standing out of a black round hole, seen a little from above, so its side
-// shows below the flat face; the arrow is printed dark on the face. Pressing pushes it in.
-void Piston::paintRound (yup::Graphics& g)
+void Piston::paintRail (yup::Graphics& g)
 {
-    const auto bounds = getLocalBounds();
-    const float d = yup::jmin (bounds.getWidth(), bounds.getHeight()) - 11.0f;
-    const float rad = d * 0.5f;
-    const auto c = bounds.getCenter().translated (0.0f, -1.0f);
-    auto ellipse = [] (float cx, float cy, float rx, float ry) { return R (cx - rx, cy - ry, rx * 2.0f, ry * 2.0f); };
-    const bool pressed = down;
-    const float squash = 0.92f;                      // the round face seen slightly from above
-    const float stand = pressed ? 1.2f : 3.6f;       // how much of the cylinder's side shows
+    lastLatched = isLatched && isLatched();
+    lastIdle = isIdle && isIdle();
+    const auto b = getLocalBounds();
+    const float ends = 4.5f;
 
-    // the black hole in the panel, a little wider than the cap, with its far rim catching light
-    const float holeY = c.getY() + stand;
-    g.setFillColor (yup::Color (0xff050505));
-    g.fillEllipse (ellipse (c.getX(), holeY, rad + 2.8f, (rad + 2.8f) * squash));
-    g.setFillColorGradient (skin::vgrad (yup::Colors::white.withAlpha (0.0f), holeY, yup::Colors::white.withAlpha (0.10f), holeY + (rad + 3.0f) * squash));
-    {
-        yup::Path lip;
-        lip.addEllipse (ellipse (c.getX(), holeY, rad + 3.4f, (rad + 3.4f) * squash));
-        lip.addEllipse (ellipse (c.getX(), holeY, rad + 2.6f, (rad + 2.6f) * squash));
-        lip.setUsingNonZeroWinding (false);
-        g.fillPath (lip);
-    }
+    // its part of the insert: black, square where the next key follows
+    yup::Path insert;
+    const bool first = (rail & First) != 0, last = (rail & Last) != 0;
+    insert.addRoundedRectangle (b, first ? ends : 0.0f, last ? ends : 0.0f, first ? ends : 0.0f, last ? ends : 0.0f);
+    g.setFillColor (yup::Color (0xff060505));
+    g.fillPath (insert);
+    // the insert's lower lip catches the light, as the preset field's
+    g.setFillColor (yup::Colors::white.withAlpha (0.20f));
+    g.fillRect (skin::edges (b.getX() + (first ? ends : 0.0f), b.getBottom() - 0.8f, b.getRight() - (last ? ends : 0.0f), b.getBottom()));
 
-    const auto ivory = sc::ivoryNew;
-    const float faceY = c.getY() + (pressed ? 2.0f : 0.0f);
-    const float faceRy = rad * squash;
-
-    // shadow the cap throws into the hole
-    {
-        yup::Path sh;
-        sh.addEllipse (ellipse (c.getX(), holeY, rad, faceRy));
-        skin::softShadow (g, sh, 0.0f, 1.0f, 1.6f, 0.8f);
-    }
-
-    // the cylinder's side: from the face down to the hole, rounded at the bottom
-    {
-        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
-            yup::ColorGradient::ColorStop (skin::darker (ivory, 0.30f), c.getX() - rad, 0.0f, 0.0f),
-            yup::ColorGradient::ColorStop (skin::darker (ivory, 0.06f), c.getX() - rad * 0.35f, 0.0f, 0.32f),
-            yup::ColorGradient::ColorStop (ivory, c.getX() + rad * 0.05f, 0.0f, 0.52f),
-            yup::ColorGradient::ColorStop (skin::darker (ivory, 0.38f), c.getX() + rad, 0.0f, 1.0f) }));
-        g.fillEllipse (ellipse (c.getX(), faceY + stand, rad, faceRy));
-        g.fillRect (R (c.getX() - rad, faceY, rad * 2.0f, stand));
-    }
-
-    // the flat face: plain ivory, slightly brighter toward the light, darker at its far edge
-    const auto face = ellipse (c.getX(), faceY, rad, faceRy);
+    // the key: satin black, sunk and darker while pressed or switched on
+    const bool pressed = down || lastLatched;
+    auto face = skin::edges (b.getX() + (first ? 1.8f : 0.6f), b.getY() + 1.8f, b.getRight() - (last ? 1.8f : 0.6f), b.getBottom() - 2.4f);
     yup::Path shape;
-    shape.addEllipse (face);
-    g.setFillColorGradient (skin::vgrad (skin::brighter (ivory, 0.03f), face.getY(), skin::darker (ivory, 0.08f), face.getBottom()));
+    shape.addRoundedRectangle (face, 2.6f);
+    g.setFillColorGradient (pressed ? skin::vgrad (yup::Color (0xff131211), face.getY(), yup::Color (0xff201e1c), face.getBottom())
+                                    : skin::vgrad (yup::Color (0xff3d3a37), face.getY(), yup::Color (0xff211f1d), face.getBottom()));
     g.fillPath (shape);
+    if (! pressed)
     {
-        auto saved = g.saveState();
-        g.setClipPath (shape);
-        // the face is very slightly dished: a soft shade along its upper rim
-        g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.10f), face.getY(), yup::Colors::black.withAlpha (0.0f), face.getY() + faceRy * 0.6f));
-        g.fillRect (face);
-        if (pressed)
-        {
-            g.setFillColor (yup::Colors::black.withAlpha (0.08f));
-            g.fillRect (face);
-        }
-        // soft sheen of the room on the plastic
-        g.setFillColorGradient (yup::ColorGradient (yup::Colors::white.withAlpha (0.35f), face.getX() + rad * 0.65f, face.getY() + faceRy * 0.65f,
-                                                    yup::Colors::white.withAlpha (0.0f), face.getX() + rad * 1.55f, face.getY() + faceRy * 0.65f,
-                                                    yup::ColorGradient::Radial));
-        g.fillRect (face);
+        g.setFillColor (yup::Colors::white.withAlpha (0.20f));
+        g.fillRect (skin::edges (face.getX() + 2.6f, face.getY(), face.getRight() - 2.6f, face.getY() + 0.7f));
     }
-    // the face's edge where it turns into the side
-    g.setStrokeColor (skin::darker (ivory, 0.35f).withAlpha (0.55f));
-    g.setStrokeWidth (0.5f);
-    g.strokePath (shape);
-    if (hover && ! pressed)
+    if (hover && ! down)
     {
-        g.setFillColor (yup::Colors::white.withAlpha (0.08f));
+        g.setFillColor (yup::Colors::white.withAlpha (0.07f));
         g.fillPath (shape);
     }
 
-    // the printed arrow, dark grey like the numbers on the photo's buttons
-    const yup::yup_wchar right = 0x25b6;
-    const bool isRight = text.containsChar (right);
-    const float t = rad * 0.40f, cx = c.getX() + (isRight ? 0.5f : -0.5f), cy = faceY;
-    yup::Path a;
-    if (isRight) { a.moveTo (cx - t * 0.6f, cy - t * 0.75f); a.lineTo (cx + t * 0.75f, cy); a.lineTo (cx - t * 0.6f, cy + t * 0.75f); }
-    else         { a.moveTo (cx + t * 0.6f, cy - t * 0.75f); a.lineTo (cx - t * 0.75f, cy); a.lineTo (cx + t * 0.6f, cy + t * 0.75f); }
-    a.close();
-    g.setFillColor (yup::Color (0xff3a3835));
-    g.fillPath (a);
+    const float dy = pressed ? 0.5f : 0.0f, cy = face.getCenterY() + dy, dim = lastIdle ? 0.40f : 1.0f;
+    const auto ink = sc::inkLight.withAlpha (dim);
+
+    // the presets' arrows (the embedded fonts have no glyph for them)
+    for (const yup::yup_wchar ch : { (yup::yup_wchar) 0x25c0, (yup::yup_wchar) 0x25b6 })
+        if (text.containsChar (ch))
+        {
+            const float s = ch == 0x25b6 ? 1.0f : -1.0f, cx = face.getCenterX();
+            yup::Path a;
+            a.addTriangle ({ cx - 3.5f * s, cy - 5.0f }, { cx - 3.5f * s, cy + 5.0f }, { cx + 4.5f * s, cy });
+            g.setFillColor (ink);
+            g.fillPath (a);
+            return;
+        }
+
+    const auto font = skin::sans (9.5f);
+    const float wordW = skin::textWidth (text, font, 0.06f), lampW = isLatched ? 10.0f : 0.0f, arrowW = opensMenu ? 11.0f : 0.0f;
+    float x = face.getCenterX() - 0.5f * (lampW + wordW + arrowW);
+    if (isLatched)
+    {
+        const R lamp (x, cy - 2.7f, 5.4f, 5.4f);
+        if (lastLatched)
+        {
+            g.setFillColor (sc::lcd.withAlpha (0.22f * dim));
+            g.fillEllipse (lamp.enlarged (2.2f));
+        }
+        g.setFillColor (lastLatched ? sc::lcd.withAlpha (dim) : yup::Color (0xff16240f));
+        g.fillEllipse (lamp);
+        g.setStrokeColor (lastLatched ? yup::Colors::black.withAlpha (0.7f) : yup::Colors::white.withAlpha (0.35f));
+        g.setStrokeWidth (0.6f);
+        g.strokeEllipse (lamp);
+        x += lampW;
+    }
+    g.setFillColor (ink);
+    skin::text (g, text, font, R (x, face.getY() + dy, wordW + 1.0f, face.getHeight()), yup::Justification::centerLeft, 0.06f);
+    if (opensMenu)
+    {
+        x += wordW + 4.0f;
+        yup::Path a;
+        a.addTriangle ({ x, cy - 1.8f }, { x + 7.0f, cy - 1.8f }, { x + 3.5f, cy + 2.4f });
+        g.setFillColor (sc::silk.withAlpha (dim));
+        g.fillPath (a);
+    }
 }
 
 // The glide switch as a chrome toe stud set in the wood (on the organ it is a switch the foot
@@ -1042,7 +1029,7 @@ void LowreyAudioProcessorEditor::paintKeyGlow (yup::Graphics& g)
 void Piston::paint (yup::Graphics& g)
 {
     if (heel) { paintHeel (g); return; }
-    if (round) { paintRound (g); return; }
+    if (rail != NotOnRail) { paintRail (g); return; }
     if (lamp) { paintLamp (g); return; }
     if (paddle != 0) { paintPaddle (g); return; }
     if (choice) { paintChoice (g); return; }
@@ -1857,7 +1844,6 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     surface.addAndMakeVisible (vuUpper);
     surface.addAndMakeVisible (vuLower);
 
-    prevButton.round = nextButton.round = true;
     prevButton.onPress   = [this] { stepPreset (-1); };
     nextButton.onPress   = [this] { stepPreset (1); };
     saveButton.onPress   = [this] { savePresetAs(); };
@@ -2028,15 +2014,26 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         bar.onGesture = [this, &d] (bool begin) { auto* p = proc.param (d.id); if (begin) p->beginChangeGesture(); else p->endChangeGesture(); };
         wire (bar, d.id, [&d] { return d.id; });
     }
-    organButton.setText (organName());
-    organButton.onPress = [this]
+    // both organs in sight, the lamp at the one that plays (neither for a preset that mixes them)
+    for (int i = 0; i < 2; ++i)
     {
-        proc.setOrgan (proc.getOrgan() == 0 ? 1 : 0);   // a preset that mixes them goes to the Lincolnwood
-        proc.changedByHand();
-        organButton.setText (organName());
-        dressPanel();
-    };
-    wire (organButton, "ui_organ");
+        organKeys[i].isLatched = [this, i] { return proc.getOrgan() == i; };
+        organKeys[i].onPress = [this, i]
+        {
+            if (proc.getOrgan() == i) return;
+            proc.setOrgan (i);
+            proc.changedByHand();
+            dressPanel();
+            for (auto& k : organKeys) k.repaint();
+        };
+        wire (organKeys[i], "ui_organ");
+    }
+    // not a parameter: saved with the project, as in the right-click menu
+    limiterButton.isLatched = [this] { return proc.getLimiter(); };
+    limiterButton.isIdle = [this] { return leslieMode() == kLeslieLine; };
+    limiterButton.onPress = [this] { proc.setLimiter (! proc.getLimiter()); proc.changedByHand(); limiterButton.repaint(); };
+    wire (limiterButton, "ui_limiter");
+    splitButton.opensMenu = sizeButton.opensMenu = layoutButton.opensMenu = true;
     layoutButton.onPress = [this] { showLayoutMenu(); };
     wire (layoutButton, "ui_layout");
 
@@ -2532,11 +2529,6 @@ void LowreyAudioProcessorEditor::dressPanel()
         if (auto* c = dynamic_cast<Control*> (p)) c->onWood = false;
     background.repaint();
     for (auto* c : panelControls) c->repaint();
-}
-
-yup::String LowreyAudioProcessorEditor::organName() const
-{
-    return yup::String (LowreyAudioProcessor::organName (proc.getOrgan())).toUpperCase();
 }
 
 void LowreyAudioProcessorEditor::showLayoutMenu()
@@ -3674,22 +3666,36 @@ void LowreyAudioProcessorEditor::layout()
     // the wooden rail: the name, the buttons that open something, the preset selector (the arrows, the name whose click
     // opens the list), SAVE and LOAD
     {
-        const float h = 24.0f, wy = woodArea.getCenterY() - h * 0.5f, by = wy + 1.0f, bh = 22.0f;
+        const float h = 24.0f, wy = woodArea.getCenterY() - h * 0.5f, gap = 12.0f;
+        // one black insert for each group: the organ, the switches, the menus, the presets
+        struct Key { Piston* key; float width; };
+        auto insert = [&] (float x, std::initializer_list<Key> keys)
+        {
+            int i = 0;
+            for (const auto& [key, width] : keys)
+            {
+                key->rail = (i == 0 ? Piston::First : 0) | (i == (int) keys.size() - 1 ? Piston::Last : 0);
+                key->setBounds ({ x, wy, width, h });
+                x += width;
+                ++i;
+            }
+            return x + gap;
+        };
         // which organ plays, beside the plugin's name (owner, 2026-12-31)
-        organButton.setBounds ({ woodArea.getX() + 224.0f, by, 94.0f, bh });
-        symphButton.setBounds ({ organButton.getRight() + 8.0f, by, 72.0f, bh });
-        splitButton.setBounds ({ symphButton.getRight() + 8.0f, by, 54.0f, bh });
-        sizeButton.setBounds ({ splitButton.getRight() + 8.0f, by, 48.0f, bh });
-        loadButton.setBounds ({ woodArea.getRight() - 6.0f - 64.0f, by, 64.0f, bh });
-        saveButton.setBounds ({ loadButton.getX() - 8.0f - 64.0f, by, 64.0f, bh });
-        layoutButton.setBounds ({ sizeButton.getRight() + 8.0f, by, 68.0f, bh });
+        float x = insert (woodArea.getX() + 224.0f, { { &organKeys[0], 98.0f }, { &organKeys[1], 52.0f } });
+        x = insert (x, { { &symphButton, 64.0f }, { &limiterButton, 70.0f }, { &splitButton, 66.0f } });
+        x = insert (x, { { &layoutButton, 68.0f }, { &sizeButton, 50.0f } });
         // the two manuals' levels, one over the other
-        vuUpper.setBounds ({ layoutButton.getRight() + 16.0f, wy - 1.0f, 104.0f, 12.5f });
-        vuLower.setBounds ({ vuUpper.getX(), wy + 12.5f, 104.0f, 12.5f });
-        const float x0 = vuUpper.getRight() + 16.0f, x1 = saveButton.getX() - 16.0f;
-        prevButton.setBounds ({ x0, wy - 2.0f, 28.0f, 28.0f });
-        nextButton.setBounds ({ x1 - 28.0f, wy - 2.0f, 28.0f, 28.0f });
-        lcdArea = skin::edges (x0 + 34.0f, wy, x1 - 34.0f, wy + h);
+        vuUpper.setBounds ({ x, wy - 1.0f, 104.0f, 12.5f });
+        vuLower.setBounds ({ x, wy + 12.5f, 104.0f, 12.5f });
+        x += 104.0f + gap;
+        // the presets: the arrows either side of the name, then SAVE and LOAD
+        const float arrowW = 26.0f, fileW = 48.0f, x1 = woodArea.getRight() - 6.0f;
+        insert (x, { { &prevButton, arrowW } });
+        insert (x1 - 2.0f * fileW - arrowW, { { &nextButton, arrowW }, { &saveButton, fileW }, { &loadButton, fileW } });
+        prevButton.rail = Piston::First;   // the name's field goes on from it, to the other arrow
+        nextButton.rail = Piston::Inner;
+        lcdArea = skin::edges (x + arrowW, wy, x1 - 2.0f * fileW - arrowW, wy + h);
         display.setBounds (lcdArea);
     }
 }
@@ -4043,7 +4049,6 @@ void LowreyAudioProcessorEditor::timerCallback()
 
     // MIDI learn feedback on the display
     dressPanel();
-    organButton.setText (organName());   // the menu, a preset or a project may have changed it
     const int learned = proc.takeLearnedKey();
     const int learning = proc.getMidiLearnParam();
     if (learned >= 0)
@@ -4340,11 +4345,10 @@ void LowreyAudioProcessorEditor::paintDisplay (yup::Graphics& g)
 {
     // a dark field let into the wood: the preset's name in the middle, where it comes from at the right
     const R all (0.0f, 0.0f, lcdArea.getWidth(), lcdArea.getHeight());
-    g.setFillColorGradient (skin::vgrad (yup::Color (0xff080706), all.getY(), yup::Color (0xff1b1816), all.getBottom()));
-    g.fillRoundedRect (all, 5.0f);
-    g.setStrokeColorGradient (skin::vgrad (yup::Colors::black, all.getY(), yup::Colors::white.withAlpha (0.30f), all.getBottom()));
-    g.setStrokeWidth (1.0f);
-    g.strokeRoundedRect (all.reduced (0.5f), 5.0f);
+    g.setFillColor (yup::Color (0xff060505));
+    g.fillRect (all);
+    g.setFillColor (yup::Colors::white.withAlpha (0.20f));   // the insert's lower lip, as under the keys either side
+    g.fillRect (skin::edges (0.0f, all.getBottom() - 0.8f, all.getRight(), all.getBottom()));
     if (lastLcd.isEmpty()) return;
     auto row = all.reduced (10.0f, 0.0f);
     const auto arrow = row.removeFromRight (12.0f);
