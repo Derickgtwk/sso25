@@ -122,6 +122,12 @@ public:
     // not in presets, so it stays as it is while presets change.
     bool getLimiter() const noexcept { return limiter.load(); }
     void setLimiter (bool on) noexcept { limiter = on; }
+    // Whether the drawbars' levels count (owner, 2027-01-01): only with the flutes on drawbars on the panel. Where they are tabs, a tab
+    // that is on sounds full, as no level is seen there; the bars keep their places. Saved with the project, which sounds the same
+    // whatever layout the computer's next window has.
+    bool getBarsCount() const noexcept { return barsCount.load(); }
+    void setBarsCount (bool on) noexcept { barsCount = on; }
+    bool anyBarLowered() const noexcept;   // otherwise it makes no difference
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; bool listed = true; };   // listed: in the menu and under the arrows
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11 + 7 + 13 + 12 + 1;   // + Lucy in the Sky (0.8.0), + Harry Stoneham, + Rock Classics, New Voices, Modern Synth Layers (0.8.4.9), + Moon In June (0.8.4.9)
 
@@ -347,7 +353,7 @@ private:
                                   // stays in factory-number order, which hosts and Program Change use
     Current current;
     std::atomic<int> pendingProgram { -1 };
-    std::atomic<bool> limiter { false };
+    std::atomic<bool> limiter { false }, barsCount { true };
     std::atomic<float> uiScale { 0.0f };
     std::atomic<int> preampTube { 0 };
     std::atomic<int> leslieSpeaker { kDefaultSpeaker }, lastCone { kDefaultSpeaker };

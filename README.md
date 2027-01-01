@@ -219,7 +219,8 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   organ; **Performance** has the stops in columns, each of the Great's under its like on the Swell, so the hand only moves down; **Average Organist** has the Swell's nine
   flutes on nine drawbars, in the proportions of a 1970s portable's and the colours of the tabs, from 16' to 1': pull one towards you to make it louder,
   from 1 to 8, push it in to turn it off. A MIDI controller learned on a drawbar moves it over its whole travel. The Leslie is always in the lower left
-  corner and the expression pedal in the lower right one. The sound does not change, and the plugin remembers your choice.
+  corner and the expression pedal in the lower right one. The levels of the drawbars count only in
+  Average Organist: in the other two a flute tab that is on sounds full. Nothing else in the sound changes, and the plugin remembers your choice.
 - **Tabs** tip down when on. The words on a tab stand where it does: at the top
   what it does when up, at the bottom when down. The Great's Accomp 8' has no sound of its own: it sets the level of
   the Great's 8' voices, up Soft, down Medium.

@@ -103,7 +103,10 @@ open with the new one.
   has the figures of the other Tibias for the same tones. Its level is an estimate, between the 1 3/5' and the 1'.
 - **Drawbars** (`bar_16` ... `bar_1`, `kDrawbars` in `Source/TabDefs.h`): a level from 1 to 8 for each of the Swell's nine flutes, 3 dB a step, 8 being
   the level the tab always had. Pushed in (0) is the tab Off, so tab and bar are one stop in every layout and older projects sound the same. A
-  learned MIDI controller on a bar takes all nine places. They are seen in the **Average Organist** layout only.
+  learned MIDI controller on a bar takes all nine places. They are seen in the **Average Organist** layout only, and
+  the levels count only there (owner, 2027-01-01): in the other two a flute tab that is on sounds full, and the bars keep their places for the way
+  back. The project saves which it is (`bars` in the state, `barsCount` in the processor; absent = they count). A project left with lowered bars opens
+  its window with the flutes as they sound, whatever the computer's own layout (`arrangementHeard`).
   - On the H25R's generator: 1 3/5' through the coils from A4 and silent on the top four keys, which have no contacts there; 1'
     through the coils from C#4 and an octave down from C#5.
   - On the Lincolnwood's they fold back as its tones allow: 1 3/5' through the coils from C#4, an octave down from C#5; 1' through the

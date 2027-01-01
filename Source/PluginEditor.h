@@ -299,7 +299,9 @@ private:
     enum Arrangement { kLincolnwood, kPerformer, kDrawbarPanel, kNumArrangements };
     enum GroupName { gSw16, gSw8, gSw4, gSw2, gSwMut, gPerc, gSustain, gVoices, gGr8, gGr4, gGr2, gPedal, gStereo, gLeslie, gChorus, gGlide,
                      gVolumes, gTone, gCoupler, gVibrato, gWow, gSpeed, gLevel, gGlideOnly, gAocVolume, gRepeat, gBar16, gBar8, gBar4, gBarHigh, kNumGroups };
-    void setArrangement (int which);
+    void setArrangement (int which);      // chosen in the menu: remembered for the next window
+    void showArrangement (int which);
+    int arrangementHeard (int wanted);    // the one whose flutes, tabs or drawbars, are what the project plays
     void showLayoutMenu();
     int arrangement = kLincolnwood;
 

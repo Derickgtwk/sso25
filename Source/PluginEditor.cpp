@@ -2283,6 +2283,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         return n === "2" ? 1 : n === "3" ? 2 : 0;
     });
 #endif
+    arrangement = arrangementHeard (arrangement);
     layout();
     for (auto& t : tabs) t->jumpToState();
     skin::Textures::get().acquire (baseW, texH);
@@ -3777,12 +3778,28 @@ void LowreyAudioProcessorEditor::layout()
 void LowreyAudioProcessorEditor::setArrangement (int which)
 {
     if (which == arrangement) return;
-    arrangement = which;
 #if YUP_EMSCRIPTEN
     EM_ASM ({ try { localStorage.setItem ("sso25.panel", String ($0 + 1)); } catch (e) {} }, which);
 #else
     lowrey::UserSettings::setPanel (which);
 #endif
+    proc.setBarsCount (which == kDrawbarPanel);
+    showArrangement (which);
+    proc.changedByHand();
+}
+
+// The drawbars' levels count only where they are seen (owner, 2027-01-01). So a project that was left with some of them lowered opens
+// with the flutes as it plays them, on drawbars or as tabs, whatever the computer's own layout; in any other the layout decides.
+int LowreyAudioProcessorEditor::arrangementHeard (int wanted)
+{
+    if (proc.anyBarLowered() && proc.getBarsCount() != (wanted == kDrawbarPanel)) return proc.getBarsCount() ? kDrawbarPanel : kLincolnwood;
+    proc.setBarsCount (wanted == kDrawbarPanel);
+    return wanted;
+}
+
+void LowreyAudioProcessorEditor::showArrangement (int which)
+{
+    arrangement = which;
     shownPlate = 2;   // the timer's own way of changing the console's height does the rest
     timerCallback();
     skin::Textures::get().acquire (baseW, texH);
@@ -4098,6 +4115,10 @@ void LowreyAudioProcessorEditor::timerCallback()
     lastFrame = now;
 
     dismissMenuOnForeignPress (now * 1000.0);
+
+    // another project was loaded into the open window
+    if (proc.getBarsCount() != (arrangement == kDrawbarPanel))
+        if (const int heard = arrangementHeard (arrangement); heard != arrangement) return showArrangement (heard);
 
     if (testScaleTicks > 0 && --testScaleTicks == 0)
         if (const char* t = std::getenv ("SSO25_TEST_SCALE")) setScale ((float) std::atof (t));

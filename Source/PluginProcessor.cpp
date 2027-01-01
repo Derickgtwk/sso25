@@ -483,11 +483,18 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     Settings s; buildSettings (s); engine.setSettings (s);
 }
 
+bool LowreyAudioProcessor::anyBarLowered() const noexcept
+{
+    for (auto* b : ap.bar) if (val (b) < (float) kDrawbarSteps - 1.5f) return true;
+    return false;
+}
+
 void LowreyAudioProcessor::buildSettings (Settings& s) const
 {
     for (int v = 0; v < kNumVoices; ++v) s.voice[v] = on (ap.voice[v]) ? 1.0f : 0.0f;
     static constexpr float barGain[kDrawbarSteps] = { .0891251f, .1258925f, .1778279f, .2511886f, .3548134f, .5011872f, .7079458f, 1.0f };   // 3 dB a step
-    for (int i = 0; i < kNumDrawbars; ++i) s.voice[kDrawbars[i].voice] *= barGain[yup::jlimit (0, kDrawbarSteps - 1, (int) std::lround (val (ap.bar[i])))];
+    if (barsCount.load())
+        for (int i = 0; i < kNumDrawbars; ++i) s.voice[kDrawbars[i].voice] *= barGain[yup::jlimit (0, kDrawbarSteps - 1, (int) std::lround (val (ap.bar[i])))];
     const int accomp = (int) std::lround (val (ap.voice[kVoiceAccomp])); // the old voice: Off / Soft / Med.
     s.voice[kVoiceAccomp] = accomp == 0 ? 0.0f : (accomp == 1 ? 0.6f : 1.0f);
     s.accompSoft = ap.accompLevel != nullptr && ! on (ap.accompLevel);
@@ -1662,6 +1669,7 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
     state.setAttribute ("limiter", limiter.load() ? 1 : 0);
+    state.setAttribute ("bars", barsCount.load() ? 1 : 0);
     saveChoices (state);
 
     auto* map = state.createNewChildElement ("MidiMap");
@@ -1725,6 +1733,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
                 midiMap[(size_t) key] = idx | (t->getBoolAttribute ("toggle") ? kToggleFlag : 0);
         }
     limiter = state->getBoolAttribute ("limiter");   // a project from before it: off
+    barsCount = state->getBoolAttribute ("bars", true);   // before it they always counted
     if (state->hasAttribute ("uiScale"))
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
     // The oversampling is the user's now, not the project's (UserSettings). A project saved before

@@ -1165,6 +1165,25 @@ int main (int argc, char** argv)
             check (places, "a MIDI-learned drawbar takes its nine places (level, tab)", valueNow (bar), valueNow (tab));
         }
 
+        // the drawbars' levels count only while the project has its flutes on drawbars: as a tab the same flute sounds full
+        {
+            double level[3] {};
+            for (int i = 0; i < 3; ++i)   // full, bar at 1 that counts, bar at 1 with the flutes as tabs
+            {
+                char xml[300];
+                snprintf (xml, sizeof xml, "<LowreyState bars=\"%d\"><PARAM id=\"sw_flute4\" value=\"1\"/><PARAM id=\"bar_4\" value=\"%d\"/></LowreyState>", i == 2 ? 0 : 1, i == 0 ? 7 : 0);
+                Stream st; st.d.assign (xml, xml + strlen (xml));
+                p.comp->setState (&st);
+                if (p.ctrl) { st.pos = 0; p.ctrl->setComponentState (&st); }
+                rmsOver (190);
+                p.block (&on); rmsOver (40);
+                level[i] = rmsOver (60);
+                sendCc (0, 123, 0); sendCc (1, 123, 0);
+            }
+            check (level[1] < level[0] * 0.2, "a drawbar at 1 is softer than at 8 (rms)", level[0], level[1]);
+            check (level[2] > level[0] * 0.9, "with the flutes as tabs the drawbar's level does not count (rms)", level[0], level[2]);
+        }
+
         // panic: CC 123 releases held notes
         {
             p.block (&on);
