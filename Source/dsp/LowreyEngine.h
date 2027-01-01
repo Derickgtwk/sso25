@@ -420,7 +420,12 @@ public:
             lowerHeld[key] = true;
             firingDirty = true;
         }
-        if (division == kPedal && key >= 0 && key < kNumPedals) pedalHeld[key] = true;
+        if (division == kPedal && key >= 0 && key < kNumPedals)
+        {
+            // the pedal that sounds is struck each time it goes down, also while its last note still rings or ended only now
+            if (std::none_of (pedalHeld, pedalHeld + key, [] (bool held) { return held; })) pedStruck = true;
+            pedalHeld[key] = true;
+        }
     }
 
     void noteOff (int division, int key)
@@ -724,7 +729,7 @@ public:
                 pointAmp[k] = p.amp;
             }
             // H25R: every upper key, direct and 8'-4'-2' alike, is keyed by its own capacitor
-            if (diode) tickSwellKeying (diodeLive, diodeBias, diodeCtl);
+            if (diode) tickSwellKeying (diodeLive, diodeBias, diodeCtl, busGain);
 
             // ---------------- collectors
             for (auto& x : collector) x = 0.0f;
@@ -1556,7 +1561,12 @@ private:
         return upperHeld[k] || point[k].ext > 0.0f || point[k].chime > 0.0f;
     }
 
-    void tickSwellKeying (KeyRange live, float bias, float control) noexcept
+    // Who closed it, which its note keeps after it opens. Swell Trem and Swell Cancel work on the 8'-4'-2' of the Swell's own keys,
+    // and Soft on Swell to Great and AOC is as far under Full as on the Lincolnwood (kFire330V, kFire430V).
+    enum SwellBy : unsigned char { ByKey, ByBoth, ByFeed, ByFeedSoft };
+    static constexpr float kSoftFeed = 0.7f;   // between the lines of the two supplies
+
+    void tickSwellKeying (KeyRange live, float bias, float control, float busGain) noexcept
     {
         // the keying supply: straight +22 V, or behind 180 ohm shared by the closed keys of each feed
         float supply[kKeyFeeds] { kKeyingSupply, kKeyingSupply, kKeyingSupply, kKeyingSupply };
@@ -1572,8 +1582,14 @@ private:
         {
             const bool keyed = swellKeyed (k);
             if (! keyed && swellCap[k] == 0.0f) { envUpper[k] = pointAmp[k] = 0.0f; continue; }
+            if (keyed) swellBy[k] = upperHeld[k] ? (point[k].ext > 0.0f || point[k].chime > 0.0f ? ByBoth : ByKey)
+                                  : point[k].ext > 0.0f && point[k].ext < kSoftFeed ? ByFeedSoft : ByFeed;
+            const float feed = swellBy[k] == ByFeedSoft ? kFire330V / kFire430V : 1.0f, bus = swellBy[k] == ByKey ? busGain : 1.0f;
+            if (swellCap[k] == 0.0f) { feedGain[k] = feed; keyBus[k] = bus; }   // a new note starts there, a sounding one glides
+            else { feedGain[k] += (feed - feedGain[k]) * cSmooth; keyBus[k] += (bus - keyBus[k]) * cSmooth; }
             swellCap[k] = swellKeyer.step (swellCap[k], keyed, supply[feedOfKey (k)], bias, control);
-            envUpper[k] = pointAmp[k] = swellKeyer.level (swellCap[k]);
+            envUpper[k] = swellKeyer.level (swellCap[k]) * feedGain[k];
+            pointAmp[k] = envUpper[k] * keyBus[k];
         }
     }
 
@@ -1594,6 +1610,7 @@ private:
         {
             swellCap[k] = toDiodes ? swellKeyer.voltsFor (std::max (envUpper[k], pointAmp[k])) : 0.0f;
             greatCap[k] = toDiodes ? greatKeyer.voltsFor (envLower[k]) : 0.0f;
+            swellBy[k] = ByKey; feedGain[k] = keyBus[k] = 1.0f;
         }
     }
 
@@ -1620,7 +1637,8 @@ private:
     // Every divider tone that project() can read during this block. A key is read only while its
     // level is at least 1e-5 (direct keying) or its firing point is not parked, and within one
     // block a key is neither pressed nor released: a released direct key only falls, and a parked
-    // firing point with no drive stays parked (the drives are set by updateFiring, before the block).
+    // firing point with no drive stays parked (the drives are set by updateFiring, before the block). The Golden Harp is the
+    // exception: its sweep fires the next group inside a block, so while it is held every note it can reach counts.
     void computeToneNeed (const unsigned* mask, uint64_t* need) const noexcept
     {
         auto add = [&] (unsigned m, int k)
@@ -1632,12 +1650,16 @@ private:
                     if (tm.coil == NoCoil) need[tm.tone >> 6] |= (uint64_t) 1 << (tm.tone & 63);
                 }
         };
+        bool chord[12] {};
+        if (harpSwitch)
+            for (int k = 0; k <= kAocLowerLast; ++k) if (lowerHeld[k]) chord[k % 12] = true;
         for (int k = 0; k < kNumKeys; ++k)
         {
-            const bool diodeOn = settings.diodeKeying && (swellKeyed (k) || swellCap[k] != 0.0f);
+            const bool harp = k >= kHarpFirst && k < kHarpFirst + 3 * kHarpGroups && chord[k % 12];
+            const bool diodeOn = settings.diodeKeying && (harp || swellKeyed (k) || swellCap[k] != 0.0f);
             if (mask[0] != 0 && (settings.diodeKeying ? diodeOn : (upperHeld[k] || envUpper[k] >= 1.0e-5f))) add (mask[0], k);
             if (mask[2] != 0 && (lowerHeld[k] || envLower[k] >= 1.0e-5f)) add (mask[2], k);
-            if (mask[1] != 0 && (settings.diodeKeying ? diodeOn : ! isParked (k))) add (mask[1], k);
+            if (mask[1] != 0 && (settings.diodeKeying ? diodeOn : harp || ! isParked (k))) add (mask[1], k);
         }
     }
 
@@ -2070,6 +2092,8 @@ private:
     FiringPoint point[kNumKeys];
     float pointAmp[kNumKeys] {};
     float swellCap[kNumKeys] {}, greatCap[kNumKeys] {};   // H25R keying: each key's keying capacitor (volts)
+    unsigned char swellBy[kNumKeys] {};                   // who keys it (SwellBy)
+    float feedGain[kNumKeys] {}, keyBus[kNumKeys] {};     // its level by that, and the Swell Trem's and Cancel's on its 8'-4'-2'
     float supplyV = 1.0f, bussV = 1.0f, barV[2] { 1.0f, 1.0f }, attackGrid = 0.0f;
     float voiceLevel[kNumVoices] {};
     // Accomp 8' up, against Med.: 47K joins the 150K across each group's other loads (100K into the voicing

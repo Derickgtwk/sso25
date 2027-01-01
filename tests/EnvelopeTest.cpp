@@ -5,6 +5,7 @@
 // cost of denormals when the host does not flush them (the web build, a host without FTZ).
 // "info:" lines are measurements; "ok:"/"FAIL:" lines are checks.
 
+#include "leslie/LeslieEngine.h"
 #include "dsp/LowreyEngine.h"
 #include <chrono>
 #include <cmath>
@@ -353,6 +354,70 @@ int main()
         sw.noteOff (Engine::kUpper, 30); sw.noteOff (Engine::kLower, 20);
         sw.setSettings (diodes); run (3000); sw.setSettings (neon); run (3000);
         CHECK (sw.envelopesAwake() == 0 && ! sw.diodeKeyAwake (30) && ! sw.diodeKeyAwake (20), "The organ changed under dying keys: nothing stays awake");
+    }
+
+    std::printf ("\n== H25R keying: Swell Trem, Swell Cancel, Soft\n");
+    {
+        std::vector<float> block (64);
+        auto run = [&] (Engine& e, int blocks) { for (int b = 0; b < blocks; ++b) e.render (block.data(), 64); };
+        Settings s = flute8(); s.generator = GenH25R; s.diodeKeying = true; s.s2gOn = s.s2gFull = true;
+        Engine e; e.setSettings (s); e.prepare (48000.0);
+        e.noteOn (Engine::kUpper, 30); e.noteOn (Engine::kLower, 40);
+        run (e, 300);
+        const float full = e.upperKeyLevel (30), fed = e.upperKeyLevel (40);
+        s.swellCancel = true; e.setSettings (s); run (e, 100);
+        CHECK (full > 0.98f && e.upperKeyLevel (30) < 1.0e-4f && e.upperKeyLevel (40) == fed, "H25R: Swell Cancel silences the Swell's own keys (%.5f) and not the ones Swell to Great plays (%.3f)",
+               e.upperKeyLevel (30), e.upperKeyLevel (40));
+        s.swellCancel = false; s.swellTrem = true; e.setSettings (s); run (e, 100);
+        float lo = 9.0f, hi = 0.0f, still = 0.0f;
+        for (int b = 0; b < 400; ++b) { run (e, 1); lo = std::min (lo, e.upperKeyLevel (30)); hi = std::max (hi, e.upperKeyLevel (30)); still = std::max (still, std::fabs (e.upperKeyLevel (40) - fed)); }
+        CHECK (lo < 0.75f && hi > 0.95f && still < 1.0e-3f, "H25R: Swell Trem pulses the Swell's own keys (%.2f to %.2f) and not the others", lo, hi);
+        s.swellTrem = false; s.s2gFull = false; e.setSettings (s); run (e, 100);
+        CHECK (std::fabs (e.upperKeyLevel (40) / fed - 0.55f / 0.8f) < 0.01f && e.upperKeyLevel (30) > 0.98f, "H25R: Swell to Great on Soft is softer than on Full (%.3f)", e.upperKeyLevel (40) / fed);
+    }
+
+    std::printf ("\n== the same sound in blocks of any size, with the Golden Harp\n");
+    for (int organ = 0; organ < 2; ++organ)
+    {
+        Settings s = flute8(); s.generator = organ; s.diodeKeying = organ == 1; s.harpSpeed = 1.0f;
+        std::vector<float> whole (24000), parts (24000);
+        for (auto* out : { &whole, &parts })
+        {
+            Engine e; e.setSettings (s); e.prepare (48000.0);
+            for (int k : { 12, 16, 19 }) e.noteOn (Engine::kLower, k);
+            e.setHarpSwitch (true);
+            const int size = out == &whole ? 2000 : 50;
+            for (int at = 0; at < 24000; at += size) e.render (out->data() + at, size);
+        }
+        float worst = 0.0f, peak = 0.0f;
+        for (size_t i = 0; i < whole.size(); ++i) { worst = std::max (worst, std::fabs (whole[i] - parts[i])); peak = std::max (peak, std::fabs (whole[i])); }
+        CHECK (peak > 0.01f && worst == 0.0f, "%s: the harp in blocks of 2000 and of 50, largest difference %.2g", organ == 1 ? "H25R" : "Lincolnwood", worst);
+    }
+
+    std::printf ("\n== the Leslie is silent after the music, also when its speaker was changed meanwhile\n");
+    for (int speaker : { 3, 4, 5, 6 })
+    {
+        leslie::LeslieEngine l; l.setInternal (true); l.setSpeed (leslie::LeslieEngine::Slow); l.setSpeakerVoicing (speaker); l.prepare (48000.0);
+        std::vector<float> x (12000), none (12000), left (12000), right (12000);
+        for (size_t i = 0; i < x.size(); ++i) x[i] = 0.4f * (float) std::sin (0.03 * (double) i);
+        for (int v : { speaker, speaker == 6 ? 3 : speaker + 1, speaker }) { l.setSpeakerVoicing (v); l.process (x.data(), nullptr, left.data(), right.data(), 12000); }
+        for (int i = 0; i < 16; ++i) l.process (none.data(), nullptr, left.data(), right.data(), 12000);
+        float p = 0.0f; for (float y : left) p = std::max (p, std::fabs (y));
+        CHECK (p < 1.0e-6f, "%s: %.2g left", leslie::Speakers::driver (speaker)->name, p);
+    }
+
+    std::printf ("\n== Bass Guitar: the same pedal again\n");
+    for (int c = 0; c < 2; ++c)
+    {
+        Settings s; s.pedBassGuitar = true; s.pedSustOn = c == 1;
+        Engine e; e.setSettings (s); e.prepare (48000.0);
+        std::vector<float> out (4800);
+        auto loud = [&] { e.render (out.data(), 4800); float p = 0.0f; for (float x : out) p = std::max (p, std::fabs (x)); return p; };
+        e.noteOn (Engine::kPedal, 12); const float first = loud();
+        for (int i = 0; i < 4; ++i) loud();
+        e.noteOff (Engine::kPedal, 12); if (c == 1) loud();
+        e.noteOn (Engine::kPedal, 12); const float second = loud();
+        CHECK (first > 0.01f && second > 0.7f * first, "%s: struck again (%.3f, then %.3f)", c == 1 ? "over the pedal's sustain" : "with no gap between the notes", first, second);
     }
 
     std::printf ("\n%s (%d failures)\n", failures == 0 ? "ALL ENVELOPE TESTS PASSED" : "ENVELOPE TESTS FAILED", failures);
