@@ -140,6 +140,7 @@ public:
     enum { Inner = 0, First = 1, Last = 2, NotOnRail = -1 };
     int rail = NotOnRail;                  // where it stands in its insert: First and Last round the insert's ends
     bool opensMenu = false;
+    bool wall = false;                     // half of a white wall switch, as for a light or a doorbell: which organ plays (owner, 2027-01-01)
     std::function<bool()> isIdle;          // true: its lamp and name are dimmed, as it does nothing at the moment (LIMITER on LINE)
     int paddle = 0;       // the pedal's side switches, the plates either side of the foot: -1 left, 1 right
     bool heel = false;    // the Wow Wow pedal's switch: a lamp and a name on the metal
@@ -152,6 +153,7 @@ public:
     bool lastLatched = false, lastIdle = false;   // as painted last
     bool isHeld() const { return down; }
     void letGo() override { if (std::exchange (down, false) && onRelease) onRelease(); }
+    static void paintWallSwitch (yup::Graphics&, yup::Rectangle<float> area, Piston (&halves)[2]);
     void setText (const yup::String& t) { if (t != text) { text = t; repaint(); } }
     bool isStale() const override { return (isLatched && isLatched() != lastLatched) || (isIdle && isIdle() != lastIdle) || (choice && choice() != lastChoice); }
 
@@ -525,7 +527,7 @@ private:
     Fader harpSpeedFader, chorusSpeedFader;
     // the Wow Wow's own faders, after its rockers (back on 2026-12-24)
     Fader wowAttackFader, wowDecayFader, wowVolumeFader;
-    Painter tabShadows, plateNames;
+    Painter tabShadows, plateNames, organSwitch;
     // the String Symphonizer (after the Lowrey "Brass and String Symphonizer"), with the Freeman's own controls
     // (2026-12-22): Cancel (the organ on the strings' manual), Low, High, Ensemble, Touch Vibrato, Cancel Preset
     Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
@@ -571,7 +573,7 @@ private:
     static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston layoutButton { "LAYOUT", Piston::Black };
-    Piston organKeys[2] { { "LINCOLNWOOD", Piston::Black }, { "H25R", Piston::Black } };   // which organ plays
+    Piston organKeys[2] { { "SSO-25", Piston::Black }, { "H25R", Piston::Black } };   // which organ plays
     Piston limiterButton { "LIMITER", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, wowPedalFader, driveFader, repeatFader;

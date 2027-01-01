@@ -212,7 +212,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 
 - **The keys on the wood**, in four groups: the organ, the switches, the menus and the presets. A small lamp is a switch, green while it is on;
   an arrow opens a menu.
-- **LINCOLNWOOD** and **H25R**, beside the plugin's name, choose which organ's circuits play
+- **SSO-25 / H25R**, the white switch beside the plugin's name, chooses which organ's circuits play, the Lincolnwood's or the H25R's
   (the same choice as **Organ** in the right-click menu). With the H25R the panel is of wood, with its names on small ivory plates, as on that organ.
 - **LIMITER**, at the top, keeps a full registration from breaking up the tubes (the same as **Limiter** in the right-click menu).
 - **LAYOUT**, at the top, chooses where the controls stand. **Lincolnwood** (the default) places them as on the real

@@ -938,6 +938,6 @@ Tests:
 - `Source/UserSettings.h`: what is kept per computer (the amplifier's oversampling), not in the project.
 - `Source/PluginEditor.*`: GUI from sketch B v3 (tabs, presets, layout, size, shortcuts).
 - The keys on the wooden rail (owner, 2027-01-01; `Piston::paintRail`): one black insert for each group, and what a key does shows on it: a lamp for a switch, an arrow for a menu, the
-  name alone for an action. A new one takes its place in the `insert` list of the layout code.
+  name alone for an action. The organ is a white wall switch (`paintWall`), SSO-25 or H25R; presets and projects still say Lincolnwood. A new one takes its place in the `insert` list of the layout code.
 - `Source/FactoryPresets.cpp`: the factory presets.
 - `Source/Skin.*`: embedded fonts, waxed wood texture, satin metal, panels, screws, control drawing.

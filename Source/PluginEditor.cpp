@@ -828,6 +828,64 @@ void Piston::mouseUp (const yup::MouseEvent&)
     repaint();
 }
 
+// A white wall switch lying in the wood, as for a light or a doorbell (owner, 2027-01-01): one rocker, down on the side that is on, its name
+// dark there. Drawn whole behind its two halves, which only take the clicks.
+void Piston::paintWallSwitch (yup::Graphics& g, R area, Piston (&halves)[2])
+{
+    const auto outer = area.withTrimmedBottom (3.0f).withTrimmedTop (0.5f).reduced (0.8f, 0.0f);
+
+    yup::Path plate;
+    plate.addRoundedRectangle (outer, 4.5f);
+    skin::softShadow (g, plate, 0.0f, 1.6f, 1.8f, 0.55f);
+    g.setFillColorGradient (skin::vgrad (yup::Color (0xfffbfaf6), outer.getY(), yup::Color (0xffd9d6cd), outer.getBottom()));
+    g.fillPath (plate);
+    g.setFillColor (yup::Colors::white.withAlpha (0.9f));
+    g.fillRect (skin::edges (outer.getX() + 4.5f, outer.getY(), outer.getRight() - 4.5f, outer.getY() + 0.7f));
+
+    // the gap round the rocker
+    const auto well = outer.reduced (3.4f, 3.2f);
+    g.setFillColor (yup::Color (0xff6f6b62));
+    g.fillRoundedRect (well, 2.2f);
+
+    // the rocker's halves: one stands out, the other slopes down to its end and lies in the plate's shade
+    for (auto& half : halves)
+    {
+        const bool left = &half == halves, in = half.down || (half.isLatched && half.isLatched());
+        half.lastLatched = half.isLatched && half.isLatched();
+        auto face = well.reduced (0.8f, 0.8f);
+        face = left ? face.withWidth (face.getWidth() * 0.5f) : face.withTrimmedLeft (face.getWidth() * 0.5f);
+        const float end = left ? face.getX() : face.getRight(), middle = left ? face.getRight() : face.getX();
+        if (in)
+        {
+            g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+                yup::ColorGradient::ColorStop (yup::Color (0xffe9e6de), middle, 0.0f, 0.0f), yup::ColorGradient::ColorStop (yup::Color (0xffd3cfc4), middle + (end - middle) * 0.75f, 0.0f, 0.75f),
+                yup::ColorGradient::ColorStop (yup::Color (0xffa9a498), end, 0.0f, 1.0f) }));
+            g.fillRect (face);
+            g.setFillColorGradient (skin::vgrad (yup::Colors::black.withAlpha (0.26f), face.getY(), yup::Colors::black.withAlpha (0.0f), face.getY() + 5.0f));
+            g.fillRect (face.withHeight (5.0f));
+        }
+        else
+        {
+            g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+                yup::ColorGradient::ColorStop (yup::Color (0xffeeece5), middle, 0.0f, 0.0f), yup::ColorGradient::ColorStop (yup::Color (0xffffffff), middle + (end - middle) * 0.80f, 0.0f, 0.80f),
+                yup::ColorGradient::ColorStop (yup::Color (0xfff3f1ea), end, 0.0f, 1.0f) }));
+            g.fillRect (face);
+            // its lower side, seen because it stands out, more towards the end
+            yup::Path side;
+            side.addTriangle ({ middle, face.getBottom() }, { end, face.getBottom() }, { end, face.getBottom() - 2.4f });
+            g.setFillColor (yup::Color (0xffbdb8ac));
+            g.fillPath (side);
+        }
+        if (half.hover && ! in) { g.setFillColor (yup::Color (0xffffe9b8).withAlpha (0.25f)); g.fillRect (face); }
+        // where the rocker bends
+        g.setFillColor (yup::Colors::black.withAlpha (0.16f));
+        g.fillRect (R (left ? middle - 0.5f : middle, face.getY(), 0.5f, face.getHeight()));
+
+        g.setFillColor (in ? yup::Color (0xff211f1c) : yup::Color (0xff8b877d));
+        skin::text (g, half.text, skin::sans (10.0f), skin::moved (face, left ? 0.6f : -0.6f, in ? 0.5f : -0.3f), yup::Justification::center, 0.05f);
+    }
+}
+
 void Piston::paintRail (yup::Graphics& g)
 {
     lastLatched = isLatched && isLatched();
@@ -1029,6 +1087,7 @@ void LowreyAudioProcessorEditor::paintKeyGlow (yup::Graphics& g)
 void Piston::paint (yup::Graphics& g)
 {
     if (heel) { paintHeel (g); return; }
+    if (wall) { lastLatched = isLatched && isLatched(); return; }   // seen in paintWallSwitch
     if (rail != NotOnRail) { paintRail (g); return; }
     if (lamp) { paintLamp (g); return; }
     if (paddle != 0) { paintPaddle (g); return; }
@@ -2014,7 +2073,9 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         bar.onGesture = [this, &d] (bool begin) { auto* p = proc.param (d.id); if (begin) p->beginChangeGesture(); else p->endChangeGesture(); };
         wire (bar, d.id, [&d] { return d.id; });
     }
-    // both organs in sight, the lamp at the one that plays (neither for a preset that mixes them)
+    // both organs in sight, pressed in at the one that plays (neither for a preset that mixes them)
+    organSwitch.fn = [this] (yup::Graphics& g) { Piston::paintWallSwitch (g, organSwitch.getLocalBounds(), organKeys); };
+    surface.addAndMakeVisible (organSwitch);
     for (int i = 0; i < 2; ++i)
     {
         organKeys[i].isLatched = [this, i] { return proc.getOrgan() == i; };
@@ -2026,6 +2087,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             dressPanel();
             for (auto& k : organKeys) k.repaint();
         };
+        organKeys[i].wall = true;
         wire (organKeys[i], "ui_organ");
     }
     // not a parameter: saved with the project, as in the right-click menu
@@ -2667,12 +2729,12 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         const int organ = proc.getOrgan();
         auto organMenu = m.sub();
         organMenu.note ("Tone generator, flute filters and key envelopes. Saved in presets");
-        organMenu.item ("Lincolnwood  (tubes: crisp keys, 4' and 2' fold back from the high F)", true, organ == 0, [this] { proc.setOrgan (0); proc.changedByHand(); });
+        organMenu.item ("SSO-25  (the Lincolnwood's tubes: crisp keys, 4' and 2' fold back from the high F)", true, organ == 0, [this] { proc.setOrgan (0); proc.changedByHand(); });
         organMenu.item ("H25R  (transistors: softer keys, mellower flutes, tones that go higher)", true, organ == 1, [this] { proc.setOrgan (1); proc.changedByHand(); });
         if (organ < 0)   // a preset from when they were two choices
             organMenu.note (yup::String ("This preset mixes them: tones ") + LowreyAudioProcessor::generatorName (proc.getGenerator())
                             + ", keys " + LowreyAudioProcessor::keyingName (proc.getKeying()));
-        m.addSub (yup::String ("Organ: ") + LowreyAudioProcessor::organName (organ), organMenu);
+        m.addSub (yup::String ("Organ: ") + (organ == 0 ? "SSO-25" : LowreyAudioProcessor::organName (organ)), organMenu);   // as on the switch; saved as Lincolnwood
     }
 
     // the speaker response of Leslie Internal (owner, 2026-12-11): the Festival curves from before
@@ -3682,7 +3744,9 @@ void LowreyAudioProcessorEditor::layout()
             return x + gap;
         };
         // which organ plays, beside the plugin's name (owner, 2026-12-31)
-        float x = insert (woodArea.getX() + 224.0f, { { &organKeys[0], 98.0f }, { &organKeys[1], 52.0f } });
+        float x = insert (woodArea.getX() + 224.0f, { { &organKeys[0], 54.0f }, { &organKeys[1], 54.0f } });
+        for (auto& k : organKeys) k.setBounds ({ k.getX(), wy - 2.0f, k.getWidth(), 31.0f });
+        organSwitch.setBounds ({ organKeys[0].getX(), wy - 2.0f, 108.0f, 31.0f });
         x = insert (x, { { &symphButton, 64.0f }, { &limiterButton, 70.0f }, { &splitButton, 66.0f } });
         x = insert (x, { { &layoutButton, 68.0f }, { &sizeButton, 50.0f } });
         // the two manuals' levels, one over the other
