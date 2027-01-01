@@ -359,6 +359,9 @@ int main (int argc, char** argv)
         cc (11, 40); check (std::fabs (level() / part - 1.0) < 0.1, "... and waits for the pedal", part);
         cc (11, 100); cc (11, 0); const double down = level();
         check (down < loud * 0.3, "... which takes it up when it passes that place", down, loud);
+        // a pedal whose far end sends 124, not 127: it takes up the full volume all the same
+        cc (11, 127); set (1); cc (11, 60); set (0); cc (11, 124); cc (11, 0); const double shortOne = level();
+        check (shortOne < loud * 0.3, "a pedal that ends at 124 takes up the full volume", shortOne, loud);
         cc (11, 127);
         std::string was;   // the project as it stands, and the same with CC 20 learned for the wah
         clap_ostream os { &was, [] (const clap_ostream* st, const void* b, uint64_t n) -> int64_t { ((std::string*) st->ctx)->append ((const char*) b, n); return (int64_t) n; } };

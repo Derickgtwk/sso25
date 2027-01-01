@@ -723,7 +723,8 @@ void LowreyAudioProcessor::pedalMoved (float to) noexcept
     followWowSwitch();
     pedalAt = to;
     if (wowHasPedal && ! wowHasOwnControl()) { moveWowFoot (to); return; }
-    if (pickUpFrom != 0 && (to - ccExpression) * (float) pickUpFrom > 0.0f) return;
+    // near is enough: many pedals never send the last few values at either end
+    if (pickUpFrom != 0 && (to - ccExpression) * (float) pickUpFrom > 4.5f / 127.0f) return;
     pickUpFrom = 0;
     ccExpression = to;
 }
