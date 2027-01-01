@@ -41,6 +41,8 @@
 - **Presets no longer switch the keyboard split.** A preset saved while the split was on divided the keyboard again each time it was loaded, even after you had switched the split off. The split and its point now change only when you change them; what older presets hold of them is skipped.
 - **A split left on by mistake is easy to see.** The SPLIT button stays lit and the split point stands beside the preset's name while the keyboard is split. SPLIT opens a menu with large rows, and the browser version starts every visit with the split off.
 - **The synthesizer's Repeat no longer clicks.** At every strike the held notes dropped to a fifth of their level all at once, which made a crackle that ran along with the Repeat, loudest on dark, sustained sounds. They now fall in about 5 milliseconds, and the strikes keep their strength and their speed.
+- **The Golden Harp sounds the same whatever the DAW's buffer size.** With some of them it was rougher than it should be.
+- **The Leslie is silent when the organ is.** Changing some of its speakers could leave a very faint, very high tone.
 - **Tried in the DAWs themselves**: Ableton Live, FL Studio, Bitwig Studio and REAPER, and on Linux also Ardour. What went wrong there is corrected:
   - Bitwig on Windows at 125 or 150 % opened the panel smaller each time.
   - A closed menu left thin lines on the panel at 125, 150 and 175 %.
