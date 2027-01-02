@@ -549,6 +549,7 @@ private:
     void showStringsMenu();
     Piston outputButton { "MODE", Piston::Black };   // which Leslie, STEREO or LINE: a field that opens a menu
     void showOutputMenu();
+    bool electronicRotor() const { return proc.getPlain (lowrey::kParamMX1Trem) >= 0.5f; }   // on Stereo: the MX-1's
     int leslieMode() const { return (int) std::lround (proc.getPlain (lowrey::kParamLeslieExt)); }
     void chooseStrings (int model, int set);
     Piston strManualKeys[2] { { "", Piston::Black }, { "", Piston::Black } };   // the strings play the LOWER or the UPPER manual

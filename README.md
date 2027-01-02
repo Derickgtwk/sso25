@@ -215,7 +215,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   an arrow opens a menu.
 - **SSO-25 / H25R / MX-1**, the white switch beside the plugin's name, chooses which organ's circuits play, the Lincolnwood's, the H25R's or the MX-1's
   (the same choice as **Organ** in the right-click menu). With the H25R the panel is of wood, with its names on small ivory plates, as on that organ.
-  With the MX-1 it is of brushed aluminium, with clear coloured tabs lit from inside; its electronic tremolo is in the Leslie's **MODE** menu, and a
+  With the MX-1 it is of brushed aluminium, with clear coloured tabs lit from inside; its electronic Leslie is in the **MODE** menu, for every organ, and a
   right-click on **Percussion** chooses the 4' or the 2 2/3'. Its own stops are the flutes from 16' to 1' (but the 1 3/5' and 1 1/3'), Trombone 16', Clarinet,
   Kinura, Cornet, Diapason and Vox Humana; the other tabs are this plugin's, played from its tones.
 - **LIMITER**, at the top, keeps a full registration from breaking up the tubes (the same as **Limiter** in the right-click menu).
@@ -256,7 +256,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 ### Outputs
 
 The **MODE** field of the LESLIE (bottom left) decides where the sound goes. Four of its choices are built-in Leslies, in
-stereo, after the tube amplifier, called by the names on the real units:
+stereo, after the tube amplifier, called by the names on the real units, and a fifth is an electronic one:
 
 - **10L-2S**: the one modelled from the Heritage's drawings: an 8" speaker plays into a turning drum.
 - **17L-2S**: the Lincolnwood SSO-25's, the same kind with a 10" speaker. It sounds darker, reaches a little lower, and
@@ -270,6 +270,9 @@ stereo, after the tube amplifier, called by the names on the real units:
   FAST the tremolo drums sound at once and the celeste's takes about 15 seconds to reach full speed. The STEREO rockers read
   103, Both and 102 here and feed the two cabinets: the 102 is made for the flutes and has no celeste. For the theatre organ
   setup, put the flutes on 102 and the **Reeds** on 103.
+
+- **MX-1**: the electronic Leslie of the Lowrey MX-1, for the flutes of any of the three organs, in stereo. Only the effect, with no
+  speaker, like that organ's line out to a mixing desk: the low notes stay in the middle, and the other tabs do not turn.
 
 The other two have no Leslie:
 

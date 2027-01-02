@@ -190,7 +190,7 @@ struct Settings
     int generator = GenLincolnwood;     // whose tone generator: how far its tones reach, foldback and flute groups (ToneGenerator.h)
     bool diodeKeying = false;           // both manuals keyed as on the H25R (diodes) instead of the organ's own neons and contacts
     bool keyingMX1 = false;             // with diodeKeying: the MX-1's values (see kMX1Swell)
-    bool stereophaze = false;           // with the MX-1's generator: its flutes through its electronic rotor (StereophazeMX1.h)
+    bool stereophaze = false;           // the flutes through the MX-1's electronic rotor, with any organ (StereophazeMX1.h)
     int stereophazeSpeed = 0;           // 0 Stop, 1 Slow, 2 Fast
     float sustainMX1 = 0.28f, percussLevelMX1 = 0.5f;   // its Sustain and Percuss sliders, 0..1: the length while sustLong is off, and its percussion's volume
     bool percussThird = false;          // the MX-1's Percussion: on the 2 2/3' instead of the 4' (HarmonicPercussionMX1.h)
@@ -399,7 +399,7 @@ public:
                                 || (s.voice[kVoiceChimes] > 0) != (settings.voice[kVoiceChimes] > 0);
         const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
         if (s.diodeKeying != settings.diodeKeying || s.keyingMX1 != settings.keyingMX1) handOverKeying (s.diodeKeying, s.keyingMX1);
-        stereophaze.set (s.stereophaze && s.generator == GenMX1, s.stereophazeSpeed);
+        stereophaze.set (s.stereophaze, s.stereophazeSpeed);
         percussMX1.set (s.percussion, s.percussThird, s.percussLevelMX1);
         settings = s;
         pathsMoving = true;
@@ -870,7 +870,7 @@ public:
                 meterUpper = std::max (meterUpper, std::fabs (upperOut * swellGain + brassUpper + strUpper) * m);
                 meterLower = std::max (meterLower, std::fabs (lowerOut * greatGain + brassLower + strLower) * m);
             }
-            // the MX-1's flutes leave the organ's way here, for the two speakers of their electronic rotor; the Ensemble still has them
+            // the flutes leave the organ's way here, for the two sides of the MX-1's electronic rotor; the Ensemble still has them
             const float upperAll = upperOut, lowerAll = lowerOut, upperFluteAll = upperFlute, lowerFluteAll = lowerFlute;
             if (phazeHere)
             {

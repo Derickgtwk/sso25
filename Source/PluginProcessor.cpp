@@ -313,7 +313,7 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamAccompSust, "Great Sustain", { "Off", "On" }, 0), "Great");
     add (tab (kPedFluteTab, ""), "Pedal");
     // the MX-1's electronic tremolo and which harmonic its percussion plays (owner, 2027-01-02)
-    add (choice (kParamMX1Trem, "MX-1 Electronic Tremolo", { "Off", "On" }, 1), "Leslie");
+    add (choice (kParamMX1Trem, "MX-1 Electronic Tremolo (Stereo)", { "Off", "On" }, 0), "Leslie");
     add (choice (kParamPercHarmonic, "MX-1 Percussion Harmonic", { "4'", "2 2/3'" }, 0), "Special Effects");
     // and its two sliders
     add (plain (kParamMX1Sustain, "MX-1 Sustain Length", 0.0f, 1.0f, 0.28f), "Special Effects");
@@ -533,7 +533,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.percussThird = on (ap.percHarmonic);
     s.sustainMX1 = val (ap.mx1Sustain);
     s.percussLevelMX1 = val (ap.mx1Percuss);
-    s.stereophaze = on (ap.mx1Trem);
+    s.stereophaze = on (ap.mx1Trem) && leslieMode() == kLeslieStereo;   // a line of the MODE menu, in the others' place
     s.stereophazeSpeed = ((int) std::lround (val (ap.leslieTrem)) == kLeslieFast ? 2 : (int) std::lround (val (ap.leslieTrem)) == kLeslieStop ? 0 : 1);
     {
         auto& y = s.synth;

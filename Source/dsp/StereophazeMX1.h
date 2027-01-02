@@ -7,6 +7,9 @@
 // output mixer: 76 % of the delayed sound, and through a small capacitor 21 % of the straight one above 390 Hz, which beats against
 // it. The slow speed (0.72 a second) is worked out from the modulator's parts. On the organ two tabs choose between them; here the
 // Leslie Trem rocker does, and its Stop holds the clocks still.
+// Each side had its amplifier and its 8" speaker, but for the lows, which both sent to one bass amplifier (Dwg. 31); the organ's stereo line out
+// has the three together. So what the sides have of their own goes through that drawing's high-pass (.082 three times, 10K, 3.9K, 68K:
+// 140 Hz) and what they have in common passes whole. No speaker is imitated: this is the sound of that line out (owner).
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -33,6 +36,7 @@ public:
             c.in[1].setAnalog (0.0, 0.0, 1.0, 1.0 / (t.pairPole * t.pairPole), 1.0 / (t.q * t.pairPole), 1.0, sr);
             c.in[2].setAnalog (0.0, 0.0, 1.0, 0.0, 10.5e3 * .0015e-6, 1.0, sr);
             c.dry.setLP (389.0, sr);
+            setSides (c);
         }
         cMix = timeCoef (0.010, sr);
         cSpeed = timeCoef (0.25, sr);
@@ -40,7 +44,7 @@ public:
     }
     void reset()
     {
-        for (auto& c : channel) { std::fill (c.line.begin(), c.line.end(), 0.0f); for (auto& b : c.in) b.reset(); c.dry.reset(); }
+        for (auto& c : channel) { std::fill (c.line.begin(), c.line.end(), 0.0f); for (auto& b : c.in) b.reset(); for (auto& b : c.sides) b.reset(); c.dry.reset(); }
         w = 0; phase = 0.0;
         mix = target; hz = speedHz(); depth = depthWanted();
     }
@@ -72,8 +76,10 @@ public:
         auto& ch = channel[c];
         ch.line[(size_t) w] = (float) ch.in[2].process (ch.in[1].process (ch.in[0].process (x)));
         const float straight = kDry * ch.dry.hp (x);
-        left  = kWet * read (ch.line, delay[0]) + straight;
-        right = kWet * read (ch.line, delay[1]) + straight;
+        const float a = kWet * read (ch.line, delay[0]), b = kWet * read (ch.line, delay[1]);
+        const float both = 0.5f * (a + b) + straight, side = (float) ch.sides[1].process (ch.sides[0].process (0.5f * (a - b)));
+        left  = both + side;
+        right = both - side;
     }
     double delayMs (int side) const noexcept { return delay[side] * 1000.0 / sr; }   // tests
 
@@ -83,6 +89,19 @@ private:
     static constexpr double kClockHz = 250.0e3, kSwingHz = 41.7e3, kDelayCycles = 1024.0;
     static constexpr float kWet = 0.76f, kDry = 30.0f / 146.0f;
 
+    struct Channel { std::vector<float> line; Biquad in[3], sides[2]; OnePole dry; };
+
+    // H = s^3 / (s^3 + a s^2 + b s + c), the three pole high-pass with its 3.9K to the emitter
+    void setSides (Channel& ch) const
+    {
+        constexpr double C = .082e-6, r1 = 10e3, r2 = 3.9e3, r3 = 68e3;
+        const double a = (3.0 / r3 + 1.0 / r1) / C, b = 2.0 * (1.0 / (r2 * r3) + 1.0 / (r1 * r3)) / (C * C), c = 1.0 / (r1 * r2 * r3 * C * C * C);
+        double lo = 0.0, hi = a;   // the real pole at -p: p^3 - a p^2 + b p - c = 0
+        for (int i = 0; i < 80; ++i) { const double p = 0.5 * (lo + hi); (((p - a) * p + b) * p - c < 0.0 ? lo : hi) = p; }
+        const double p = 0.5 * (lo + hi), q1 = a - p, q0 = c / p;
+        ch.sides[0].setAnalog (0.0, 1.0 / p, 0.0, 0.0, 1.0 / p, 1.0, sr);
+        ch.sides[1].setAnalog (1.0 / q0, 0.0, 0.0, 1.0 / q0, q1 / q0, 1.0, sr);
+    }
     double speedHz() const noexcept { return speed == Fast ? kFastHz : kSlowHz; }
     double depthWanted() const noexcept { return speed == Stop ? 0.0 : 1.0; }
     static void glide (double& x, double to, double c) noexcept
@@ -102,7 +121,6 @@ private:
         return ((c3 * t + c2) * t + c1) * t + y1;
     }
 
-    struct Channel { std::vector<float> line; Biquad in[3]; OnePole dry; };
     Channel channel[kChannels];
     double sr = 48000.0, phase = 0.0, hz = kFastHz, depth = 1.0, mix = 0.0, target = 0.0, cMix = 0.0, cSpeed = 0.0, delay[2] { 100.0, 100.0 };
     int size = 1, w = 0, speed = Fast;

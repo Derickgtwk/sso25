@@ -393,8 +393,8 @@ inline constexpr const char* kParamStringsModel = "strings_model";
 inline constexpr const char* kParamStringsSet = "strings_set";
 // the Multi-Rank Celeste of the Leslie 102 and 103 (owner, 2026-12-30), a line in the MODE field's menu; nothing on the other Leslies
 inline constexpr const char* kParamLeslieCeleste = "leslie_celeste";
-// With the Organ on MX-1 (owner, 2027-01-02): its flutes through its electronic rotor instead of the Leslie (another line of that
-// menu), and the harmonic of its percussion (in the Percussion rocker's menu)
+// The MX-1's (owner, 2027-01-02): its electronic rotor for the flutes, one of the Leslie's MODE choices, with any organ and no speaker (it is
+// leslie_ext on Stereo with this on; the other two ways out leave it silent), and, with the Organ on MX-1, the harmonic of its percussion (in the Percussion rocker's menu)
 inline constexpr const char* kParamMX1Trem = "mx1_trem", *kParamPercHarmonic = "perc_harmonic";
 // and its two sliders, on the panel with that organ alone (owner, 2027-01-02): how long the Swell rings while the Sustain rocker is on its
 // middle (at the bottom, Long, it is the slider at its top), and the percussion's volume

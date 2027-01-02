@@ -3444,12 +3444,12 @@ int main (int argc, char** argv)
         }
 
         // its electronic tremolo beats the flutes; the reeds stay out of it; no click as it is switched
-        auto trem = [] (int voice, bool on, int speed, std::vector<float>& left, std::vector<float>& right)
+        auto trem = [] (int voice, bool on, int speed, std::vector<float>& left, std::vector<float>& right, int key = 36, int organ = GenMX1)
         {
-            auto e = std::make_unique<Engine>(); Settings s; s.generator = GenMX1; s.diodeKeying = s.keyingMX1 = s.swellVolFull = s.brillianceFull = true;
+            auto e = std::make_unique<Engine>(); Settings s; s.generator = organ; s.diodeKeying = organ != GenLincolnwood; s.keyingMX1 = organ == GenMX1; s.swellVolFull = s.brillianceFull = true;
             s.voice[voice] = 1.0f; s.stereophaze = on; s.stereophazeSpeed = speed;
             std::vector<float> l (48), r (48), out (48); e->setEnsembleOutputs (l.data(), r.data());
-            e->setSettings (s); e->prepare (48000.0); e->noteOn (Engine::kUpper, 36);
+            e->setSettings (s); e->prepare (48000.0); e->noteOn (Engine::kUpper, key);
             for (int b = 0; b < 2000; ++b)
             {
                 if (b == 1900) { s.stereophaze = ! on; e->setSettings (s); }   // switched under the note
@@ -3468,6 +3468,23 @@ int main (int argc, char** argv)
         CHECK (std::fabs (level (wl, 0.8, 1.0) - level (dl, 0.8, 1.0)) < 1.5, "MX-1 tremolo: as loud as without it");
         CHECK (apart (rl, ql) < 1.0e-5f && apart (ql, qr) < 1.0e-5f, "MX-1 tremolo: only the flutes go through it");
         CHECK (step (dl, 91000, 95000) < 1.6f * step (dl, 60000, 90000) && step (wl, 91000, 95000) < 1.6f * step (wl, 60000, 90000), "MX-1 tremolo: no click as it is switched");
+        {
+            // the lows stay in the middle (one bass amplifier), and the other organs' flutes turn in it too
+            auto width = [&] (int key, int organ)
+            {
+                std::vector<float> l, r, mid, side;
+                trem (5, true, 2, l, r, key, organ);
+                for (size_t i = 0; i < l.size(); ++i) { mid.push_back (0.5f * (l[i] + r[i])); side.push_back (0.5f * (l[i] - r[i])); }
+                // the note's own tone (its harmonics, higher, do go to the sides)
+                const double hz = 65.4064 * std::pow (2.0, key / 12.0);
+                auto steady = [] (const std::vector<float>& x) { return std::vector<float> (x.begin() + 38400, x.begin() + 86400); };
+                return part (steady (side), hz + StereophazeMX1::kFastHz) - part (steady (mid), hz);   // (what swings is beside the tone, a turn away)
+            };
+            const double low = width (0, GenMX1), high = width (36, GenMX1), lincolnwood = width (36, GenLincolnwood), h25r = width (36, GenH25R);
+            std::printf ("info: MX-1 tremolo, a note's own tone, sides against middle: %.1f dB at 65 Hz, %.1f at 523 Hz; Lincolnwood %.1f, H25R %.1f\n", low, high, lincolnwood, h25r);
+            CHECK (low < -20.0 && high > low + 12.0, "MX-1 tremolo: the lows in the middle");
+            CHECK (lincolnwood > low + 12.0 && h25r > low + 12.0, "MX-1 tremolo: on every organ");
+        }
 
         // the same tab is about as loud as on the SSO-25
         for (int v : { 2, 3, 7, 10, kVoiceEffectBase + 2, kVoiceChimes, kVoiceXylophone })

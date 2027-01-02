@@ -2170,7 +2170,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         outputButton.choice = [this]
         {
             const int mode = leslieMode();
-            return yup::String (mode == kLeslieLine ? "LINE" : mode == kLeslieStereo ? "STEREO" : lowrey::leslie::Speakers::kUnitNames[proc.getLeslieUnit()]);
+            return yup::String (mode == kLeslieLine ? "LINE" : mode == kLeslieStereo ? (electronicRotor() ? "MX-1" : "STEREO") : lowrey::leslie::Speakers::kUnitNames[proc.getLeslieUnit()]);
         };
         outputButton.onPress = [this] { showOutputMenu(); };
         wire (outputButton, kParamLeslieExt, [] { return kParamLeslieExt; });
@@ -2747,15 +2747,19 @@ void LowreyAudioProcessorEditor::showOutputMenu()
         });
     const bool multiRank = mode == kLeslieInternal && proc.getLeslieUnit() == Speakers::k102, celeste = proc.getPlain (kParamLeslieCeleste) > 0.5f;
     m.item ("Multi-Rank Celeste (102/103 only)", multiRank, celeste, [this, celeste] { proc.setPlain (kParamLeslieCeleste, celeste ? 0.0f : 1.0f); timerCallback(); });
-    const bool mx1 = proc.getGenerator() == 2, rotor = proc.getPlain (kParamMX1Trem) > 0.5f;
-    m.item ("MX-1's electronic tremolo for its flutes (MX-1 only)", mx1, rotor, [this, rotor] { proc.setPlain (kParamMX1Trem, rotor ? 0.0f : 1.0f); timerCallback(); });
-    m.separator();
-    auto way = [&] (const char* text, int value)
+    auto way = [&] (const char* text, int value, bool rotor)
     {
-        m.item (text, true, mode == value, [this, value] { proc.setPlain (kParamLeslieExt, (float) value); timerCallback(); });
+        m.item (text, true, mode == value && (mode != kLeslieStereo || electronicRotor() == rotor), [this, value, rotor]
+        {
+            if (value == kLeslieStereo) proc.setPlain (kParamMX1Trem, rotor ? 1.0f : 0.0f);
+            proc.setPlain (kParamLeslieExt, (float) value);
+            timerCallback();
+        });
     };
-    way ("Stereo: the amplifier, no Leslie", kLeslieStereo);
-    way ("Line: no amplifier, each keyboard on its own output", kLeslieLine);
+    way ("MX-1: its electronic Leslie, on the flutes, no speaker", kLeslieStereo, true);
+    m.separator();
+    way ("Stereo: the amplifier, no Leslie", kLeslieStereo, false);
+    way ("Line: no amplifier, each keyboard on its own output", kLeslieLine, false);
     showMenu (m);
 }
 

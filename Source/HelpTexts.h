@@ -154,12 +154,12 @@ inline constexpr HelpText kHelpTexts[] = {
       "The motor of the built-in rotating speaker. Slow: a gentle chorus. Stop: the rotor coasts to a halt. Fast: tremolo." },
     { kParamLeslieExt, "Leslie: Mode",
       "Built-in Leslies, by their real names: 10L-2S (Heritage, 8\" speaker), 17L-2S (Lincolnwood, 10\"), 14L-2S (Lincolnwood Deluxe, "
-      "the speaker itself turns) and 102/103 (two cabinets and a celeste). Stereo: no Leslie, or your own after it. Line: no Leslie, no "
+      "the speaker itself turns) and 102/103 (two cabinets and a celeste). MX-1: its electronic one, no speaker. Stereo: no Leslie. Line: no Leslie, no "
       "Drive; in the DAW each part can have its own output." },
     { kParamLeslieCeleste, "Multi-Rank Celeste",
       "Adds a turning pair of speakers fed a slightly sharp copy of the sound, like the celeste rank of a pipe organ. Leslie 102/103 only." },
     { kParamMX1Trem, "MX-1 Electronic Tremolo",
-      "With the Organ on MX-1: its flutes turn in the electronic rotor of the MX-1, in stereo, instead of the Leslie. The Leslie's speed rocker sets it too." },
+      "MX-1 in the Leslie's MODE menu: the flutes of any organ turn in its electronic rotor, in stereo, as from its line out, with no speaker. The other tabs stay still. The Leslie's speed rocker sets it. Acts with the Leslie on Stereo." },
     { kParamPercHarmonic, "MX-1 Percussion Harmonic",
       "With the Organ on MX-1: which flute the Percussion strikes, the 4' or the 2 2/3'." },
     { kParamMX1Sustain, "MX-1 Sustain Length",

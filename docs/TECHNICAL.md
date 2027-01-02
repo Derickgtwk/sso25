@@ -111,8 +111,10 @@ open with the new one.
     alternates with its octave. A turn lasts as long as the speed's period (the organ's .08 to .25 s), twice the GAK25H's. The plain repeat with the Percussion on strikes the Percussion.
   - Percussion (`HarmonicPercussionMX1.h`): with this organ the Percussion rocker plays one flute, 4' or 2 2/3' (`perc_harmonic`, its right-click menu), through one
     amplifier for all notes, so a new key strikes the held ones again. Its volume is its slider's (`mx1_percuss`), whose level against the tabs is an estimate.
-  - Electronic tremolo (`StereophazeMX1.h`, `mx1_trem`, in the Leslie's MODE menu, on at first): two bucket brigade lines swung in opposite directions, flutes
-    only, in stereo, at the Leslie rocker's speeds (6.25 and 0.72 turns a second). The slow speed is computed from the parts.
+  - Electronic tremolo (`StereophazeMX1.h`): one of the Leslie's MODE choices, MX-1, with any of the three organs (owner, 2027-01-02). It is `leslie_ext` on Stereo with `mx1_trem` on. Two bucket
+    brigade lines swung in opposite directions, flutes only, in stereo, at the Leslie rocker's speeds (6.25 and 0.72 turns a second; the slow one is computed from the parts). No speaker is
+    imitated: on the organ a stereo line out is taken from the amplifiers, before the speakers (Dwg. 31). The lows had one bass amplifier for both sides, so here what the sides
+    have of their own goes through that drawing's high-pass (140 Hz) and the lows stay in the middle. The flutes skip the plugin's tube amplifier; the other tabs go through it, as on Stereo.
   - Its two sliders are on the panel with this organ alone, in the room between two groups, so nothing else moves.
   - Look: black gloss and brushed aluminium, and tabs of clear coloured plastic with a lamp inside (`TabButton::paintGlass`), after the owner's photographs.
 - **Tibia 1 3/5' and Tibia 1'** (`sw_tibia135`, `sw_tibia1`), the H25R's: the first keyed directly like the Nazard, the second with the 2'.
