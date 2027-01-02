@@ -60,7 +60,7 @@ click() { xdotool mousemove $((X + WIDTH * $1 / 1000)) $((Y + $2)) click 1; slee
 panel=0   # the height of the panel and the top bar, without the on-screen keyboard
 lit() {   # lit [low]: how much of the UPPER (or LOWER) meter, on the wood, is lit (bright green pixels)
     local up=475; [[ "${1:-}" == low ]] && up=465   # over the panel's foot, in thousandths of the width
-    import -window root -crop $((WIDTH * 48 / 1000))x$((WIDTH * 5 / 1000))+$((X + WIDTH * 587 / 1000))+$((Y + panel - WIDTH * up / 1000)) +repage "$home/m.png"
+    import -window root -crop $((WIDTH * 48 / 1000))x$((WIDTH * 5 / 1000))+$((X + WIDTH * 612 / 1000))+$((Y + panel - WIDTH * up / 1000)) +repage "$home/m.png"
     convert "$home/m.png" -channel G -separate +channel -threshold 45% -format '%[fx:int(mean*w*h+0.5)]' info:
 }
 plays() {   # plays <yes|no> <when>: A held lights the meter, and it goes dark after
