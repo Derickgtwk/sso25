@@ -3389,6 +3389,39 @@ int main (int argc, char** argv)
         CHECK (held - level (off, 0.65) > 50.0, "MX-1: without sustain the note is gone in 0.15 s");
         CHECK (held - level (med, 1.5) > held - level (lng, 1.5) + 5.0 && held - level (lng, 1.5) > 5.0 && held - level (lng, 1.5) < 40.0, "MX-1: Long rings longer than Med.");
 
+        // the Great's keys: 22 uF, out through 1180 ohm, or with the sustain on held up at 11.2 V
+        {
+            auto great = [] (bool rings, double at)
+            {
+                auto e = std::make_unique<Engine>(); Settings s; s.generator = GenMX1; s.diodeKeying = s.keyingMX1 = true; s.accompSust = rings;
+                e->setSettings (s); e->prepare (48000.0); e->noteOn (Engine::kLower, 24);
+                std::vector<float> o (24000); e->render (o.data(), 24000); e->noteOff (Engine::kLower, 24);
+                e->render (o.data(), (int) (at * 48000.0));
+                return e->lowerKeyLevel (24);
+            };
+            std::printf ("info: MX-1 Great, .1 s after the key: %.4f, with Sustain %.3f, 1 s %.3f\n", great (false, 0.1), great (true, 0.1), great (true, 0.49));
+            CHECK (great (false, 0.15) < 0.01f && great (true, 0.15) > 0.3f && great (true, 0.15) < 0.6f, "MX-1 Great: gone in .15 s, or with Sustain falls at once to about half and rings");
+        }
+
+        // its Marimba Repeat: one key alternates with its octave, a chord's notes and their octaves share the two beats
+        {
+            auto beats = [] (std::initializer_list<int> keys, double seconds)
+            {
+                auto e = std::make_unique<Engine>(); Settings s; s.generator = GenMX1; s.diodeKeying = s.keyingMX1 = s.repeatOn = true; s.voice[5] = 1.0f; s.repeatPeriod = s.strikePeriod = 0.2;
+                e->setSettings (s); e->prepare (48000.0);
+                std::vector<float> o (48); for (int b = 0; b < 70; ++b) e->render (o.data(), 48);
+                for (int k : keys) e->noteOn (Engine::kUpper, k);
+                for (int b = 0; b < (int) (seconds * 1000.0); ++b) e->render (o.data(), 48);
+                std::vector<int> on; for (int k = 0; k < kNumKeys; ++k) if (e->upperKeyLevel (k) > 0.9f) on.push_back (k);
+                return on;
+            };
+            using V = std::vector<int>;
+            CHECK (beats ({ 36 }, 0.15) == (V { 36 }) && beats ({ 36 }, 0.35) == (V { 24 }) && beats ({ 36 }, 0.55) == (V { 36 }), "MX-1 Marimba Repeat: one key and its octave by turns");
+            CHECK (beats ({ 36, 40, 43 }, 0.15) == (V { 28, 36, 43 }) && beats ({ 36, 40, 43 }, 0.35) == (V { 24, 31, 40 }), "MX-1 Marimba Repeat: a chord and its octave below, every other note by turns");
+            const auto p = play (1.0, { { 0.05, 24, true } }, [] (Settings& s) { s.percussion = 1; s.repeatOn = s.repeatTogether = true; s.strikePeriod = 0.2; });
+            CHECK (level (p, 0.26, 0.03) > level (p, 0.2, 0.03) + 3.0 && level (p, 0.66, 0.03) > level (p, 0.6, 0.03) + 3.0, "MX-1 percussion: the plain repeat strikes it again");
+        }
+
         // the harmonic percussion: alone, over nothing; a new key strikes the held one again
         for (bool third : { false, true })
         {

@@ -103,7 +103,11 @@ open with the new one.
     1 1/3', which the organ had not, use the filter of the nearest pitch.
   - Reeds and strings (Dwg. 7, `kMX1Comps`): square waves of one, two or three octaves, one filter a tab. Real stops: Trombone 16', Kinura 8', Diapason, Vox Humana, and
     Clarinet and Cornet, 16' there and 8' here. The others play the Lincolnwood's filters from the MX-1's tones. Levels are matched by ear's measure, not printed.
-  - Keys (Dwg. 3 and 9, `kMX1Swell`): 47 uF through diodes; the sustain's slider is Med. (about half way, an assumption) and Long (open). The mutations have none.
+  - Keys (Dwg. 3 and 9, `kMX1Swell`, `kMX1Great`). Swell: 47 uF through 82 ohm, released through 470; the sustain's slider is at its top for Long, and a fifth of the
+    way up for Med. (this plugin's choice). Great: 22 uF through 180 ohm, released through 1180, its sustain at a fixed voltage. The mutations have no sustain. The organ had
+    no slow attack for its tabs (Attack is this plugin's) and one vibrato speed, 6.3 a second, between the two here. Not imitated: the small capacitors on the 4' gates.
+  - Marimba Repeat (Dwg. 13, `tickRepeatMX1`): every held note is doubled an octave down, and of that row, from the top, the odd and the even ones sound by turns; one key
+    alternates with its octave. A turn lasts as long as the speed's period (the organ's .08 to .25 s), twice the GAK25H's. The plain repeat with the Percussion on strikes the Percussion.
   - Percussion (`HarmonicPercussionMX1.h`): with this organ the Percussion rocker plays one flute, 4' or 2 2/3' (`perc_harmonic`, its right-click menu), through one
     amplifier for all notes, so a new key strikes the held ones again. Its volume, a slider there, is fixed.
   - Electronic tremolo (`StereophazeMX1.h`, `mx1_trem`, in the Leslie's MODE menu, on at first): two bucket brigade lines swung in opposite directions, flutes

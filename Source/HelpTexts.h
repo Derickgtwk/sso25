@@ -80,9 +80,9 @@ inline constexpr HelpText kHelpTexts[] = {
       "Church bells. From the fourth C to the top F each key also sounds three lower tones, which make the bell, so play one "
       "note at a time. It switches on the long sustain while it is down." },
     { kParamMarimbaRepeat, "Repeat: Off / Marimba / Repeat",
-      "The notes you hold on the Swell strike again and again. Marimba: two groups of note names take turns, so a chord usually "
-      "splits between two hands, from the Lowrey GAK25H. Repeat: all together, starting from each key press. Speed: the REPEAT "
-      "fader under SPEED, or the DAW's tempo with SYNC." },
+      "The notes you hold on the Swell strike again and again. Marimba: a chord splits in two halves that take turns, as on the "
+      "Lowrey GAK25H; on the MX-1 the octave below joins in, so one key alternates with it. Repeat: all together, from each "
+      "key press. Speed: the REPEAT fader under SPEED, or the DAW's tempo with SYNC." },
     { kParamPercussion, "Percussion: Off / Short / Long",
       "Each key you strike on the Swell rings and dies away, over a soft bass that stays, quickly on Short, slowly on Long. "
       "The rocker beside it can repeat the strikes. From the Lowrey GAK25H." },

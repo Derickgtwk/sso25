@@ -348,6 +348,7 @@ public:
         std::memset (swellCap, 0, sizeof (swellCap));
         std::memset (greatCap, 0, sizeof (greatCap));
         repeatTime = 0.0; repeatMix = 0.0f; repeatKick = 0;
+        std::memset (marimbaKey, 0, sizeof (marimbaKey)); marimbaOn = marimbaAny = false; marimbaDirty = true; marimbaHalf = 0;
         perc.reset();
         percussMX1.reset();
         stereophaze.reset();
@@ -447,7 +448,7 @@ public:
                 else repeatTime = 0.0;
             }
         }
-        if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = true; firingDirty = true; }
+        if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = true; firingDirty = marimbaDirty = true; }
         if (division == kLower && key >= 0 && key < kNumKeys)
         {
             lowerHeld[key] = true;
@@ -463,7 +464,7 @@ public:
 
     void noteOff (int division, int key)
     {
-        if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = false; firingDirty = true; }
+        if (division == kUpper && key >= 0 && key < kNumKeys)  { upperHeld[key] = false; firingDirty = marimbaDirty = true; }
         if (division == kLower && key >= 0 && key < kNumKeys)
         {
             lowerHeld[key] = false;
@@ -479,7 +480,7 @@ public:
 
     void allNotesOff (int division)
     {
-        if (division == kUpper) std::memset (upperHeld, 0, sizeof (upperHeld));
+        if (division == kUpper) { std::memset (upperHeld, 0, sizeof (upperHeld)); marimbaDirty = true; }
         if (division == kLower) std::memset (lowerHeld, 0, sizeof (lowerHeld));
         if (division == kPedal) std::memset (pedalHeld, 0, sizeof (pedalHeld));
         firingDirty = true;
@@ -632,7 +633,7 @@ public:
         const bool diodeLong = sus && ! harpSus && settings.sustLong;
         const bool keysMX1 = diode && settings.keyingMX1;
         const float diodeBias = keysMX1 ? 0.0f : diodeLong ? kBiasLong : kBiasLine;
-        const float diodeCtl = diodeLong ? kControlOpen : sus ? (keysMX1 ? kControlMedMX1 : kControlMed) : keysMX1 ? kControlOffMX1 : kControlOff;
+        const float diodeCtl = diodeLong ? (keysMX1 ? kControlLongMX1 : kControlOpen) : sus ? (keysMX1 ? kControlMedMX1 : kControlMed) : keysMX1 ? kControlOffMX1 : kControlOff;
         // the MX-1's mutations are keyed straight by the decoder, without the sustain's capacitor
         const unsigned mutations = (1u << F513) | (1u << F223) | (1u << FNazard) | (1u << F135) | (1u << F113);
         const unsigned mutationMask = keysMX1 ? footMask[0] & mutations : 0u;
@@ -716,6 +717,8 @@ public:
                 for (int k = lowerLive.lo; k < lowerLive.hi; ++k)
                     envLower[k] = settings.accompSust && ! lowerHeld[k] ? ringOn (envLower[k], k) : keyEnvelope (envLower[k], lowerHeld[k]);
             if (repeatActive) tickRepeat (repeatPeriod);
+            if ((marimbaOn || marimbaMX1() || percussRepeatMX1()) && tickRepeatMX1 (repeatPeriod) && diode)
+                diodeLive = liveKeys ([this] (int k) { return swellKeyed (k) || swellCap[k] != 0.0f; });
 
             // Golden Harp: a group of keyers starts or ends its pulse: new drives for the firing points
             if ((harpSwitch || harpMask != 0) && tickHarp())
@@ -770,7 +773,7 @@ public:
                 // their maintaining voltage, so the tone grows from nothing once the pac is past it.
                 p.pac = atRest (p.pac + (p.line - p.pac) * cPac);
                 p.amp = atRest (p.amp + (std::max (0.0f, (p.pac - kNeonOffset) * kNeonScale) - p.amp) * cNeon);
-                pointAmp[k] = p.amp;
+                if (! diode) pointAmp[k] = p.amp;   // (else tickSwellKeying's)
             }
             // H25R: every upper key, direct and 8'-4'-2' alike, is keyed by its own capacitor
             if (diode) tickSwellKeying (diodeLive, diodeBias, diodeCtl, busGain);
@@ -1114,11 +1117,14 @@ public:
 
     // The keying pulses are on the upper manual. Not with the plain repeat and the Percussion together:
     // there the Percussion's own multivibrator repeats, as on the GAK.
-    bool repeatKeying() const noexcept { return settings.repeatOn && ! (settings.repeatTogether && settings.percussion > 0); }
+    bool repeatKeying() const noexcept { return settings.repeatOn && ! (settings.repeatTogether && settings.percussion > 0) && ! marimbaMX1(); }
+    // The MX-1's own (see tickRepeatMX1)
+    bool marimbaMX1() const noexcept { return settings.repeatOn && ! settings.repeatTogether && settings.diodeKeying && settings.keyingMX1; }
+    bool percussRepeatMX1() const noexcept { return settings.repeatOn && settings.repeatTogether && settings.percussion > 0 && settings.generator == GenMX1; }
     // The period of the keying clock: one strike (plain) or one of each group (Marimba).
     double repeatClock() const noexcept
     {
-        return std::clamp (settings.repeatTogether ? settings.strikePeriod : settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod);
+        return std::clamp (settings.repeatTogether ? settings.strikePeriod : marimbaMX1() ? 2.0 * settings.strikePeriod : settings.repeatPeriod, kRepeatMinPeriod, kRepeatMaxPeriod);
     }
 
     // --------------------------------------------------------------- test hooks
@@ -1685,18 +1691,20 @@ private:
     DiodeKeyer swellKeyer { 1.0f / 56.0f, 7.0f * kGateG, 1.0f / 1200.0f, 99.0e-6f, kBiasLine };
     DiodeKeyer greatKeyer { 1.0f / 100.0f, 4.0f * kGateG, 1.0f / 1000.0f, 40.0e-6f, kBiasGreat };
     const DiodeKeyer kH25RSwell = swellKeyer, kH25RGreat = greatKeyer;
-    // The MX-1's (Dwg. 3 and 9): a transistor puts +20 V on the key's 47 uF (22 on the Great) through 82 ohm; the gates of its sustained footages (68K
-    // and 47K by turns, 58K here) draw on it, and a released key runs down through 470 ohm and a diode into the Common Sustain Line:
-    // near ground with the sustain off (gone in a tenth of a second), higher up the longer the slider is set. Long leaves the line open, Med. holds it at 4 V,
-    // the slider about half way. The leak to ground is an assumption, so that the last of it ends.
-    static constexpr float kGateMX1 = 1.0f / 58.0e3f, kLeakMX1 = 1.0e-6f, kControlOffMX1 = -0.7f, kControlMedMX1 = 4.0f;
+    // The MX-1's. Swell (Dwg. 3): a transistor puts +20 V on the key's 47 uF through 82 ohm; the gates of its sustained footages (68K and 47K by
+    // turns, 58K here) draw on it, and a released key runs down through 470 ohm and a diode into the Common Sustain Line. Its regulator stands
+    // near -4 V with the sustain off, and follows the slider with it on: the key falls to 15 V at once with the slider at its top (Long), to
+    // 4.6 V with it a fifth of the way up (Med., this plugin's choice), and from there only the gates empty it.
+    // Great (Dwg. 9): 22 uF through 180 ohm, out through that and 1K, to ground, or with the sustain on to a fixed 11.2 V (4.7K and 3.3K across 24 V).
+    // The leak to ground is an assumption, so that the last of it ends.
+    static constexpr float kGateMX1 = 1.0f / 58.0e3f, kLeakMX1 = 1.0e-6f, kControlOffMX1 = -3.1f, kControlMedMX1 = 4.0f, kControlLongMX1 = 14.4f, kControlGreatMX1 = 10.6f;
     const DiodeKeyer kMX1Swell { 1.0f / 82.0f, 5.0f * kGateMX1, 1.0f / 470.0f, 47.0e-6f, 0.0f, 20.0f, kLeakMX1 },
-                     kMX1Great { 1.0f / 82.0f, 3.0f * kGateMX1, 1.0f / 470.0f, 22.0e-6f, 0.0f, 20.0f, kLeakMX1 };
+                     kMX1Great { 1.0f / 180.0f, 3.0f * kGateMX1, 1.0f / 1180.0f, 22.0e-6f, 0.0f, 20.0f, kLeakMX1 };
 
     // a key whose contact (or the Golden Harp / S2G / AOC / chime feed of its firing point) is closed
     bool swellKeyed (int k) const noexcept
     {
-        return upperHeld[k] || point[k].ext > 0.0f || point[k].chime > 0.0f;
+        return upperDown (k) || point[k].ext > 0.0f || point[k].chime > 0.0f;
     }
 
     // Who closed it, which its note keeps after it opens. Swell Trem and Swell Cancel work on the 8'-4'-2' of the Swell's own keys,
@@ -1721,7 +1729,7 @@ private:
         {
             const bool keyed = swellKeyed (k);
             if (! keyed && swellCap[k] == 0.0f) { envUpper[k] = pointAmp[k] = 0.0f; continue; }
-            if (keyed) swellBy[k] = upperHeld[k] ? (point[k].ext > 0.0f || point[k].chime > 0.0f ? ByBoth : ByKey)
+            if (keyed) swellBy[k] = upperDown (k) ? (point[k].ext > 0.0f || point[k].chime > 0.0f ? ByBoth : ByKey)
                                   : point[k].ext > 0.0f && point[k].ext < kSoftFeed ? ByFeedSoft : ByFeed;
             const float feed = swellBy[k] == ByFeedSoft ? kFire330V / kFire430V : 1.0f, bus = swellBy[k] == ByKey ? busGain : 1.0f;
             if (swellCap[k] == 0.0f) { feedGain[k] = feed; keyBus[k] = bus; }   // a new note starts there, a sounding one glides
@@ -1737,7 +1745,7 @@ private:
         for (int k = live.lo; k < live.hi; ++k)
         {
             if (! lowerHeld[k] && greatCap[k] == 0.0f) { envLower[k] = 0.0f; continue; }
-            greatCap[k] = greatKeyer.step (greatCap[k], lowerHeld[k], greatKeyer.supplyV, greatKeyer.bias, settings.accompSust ? kControlOpen : settings.keyingMX1 ? kControlOffMX1 : 0.0f);
+            greatCap[k] = greatKeyer.step (greatCap[k], lowerHeld[k], greatKeyer.supplyV, greatKeyer.bias, settings.accompSust ? (settings.keyingMX1 ? kControlGreatMX1 : kControlOpen) : 0.0f);
             envLower[k] = greatKeyer.level (greatCap[k]);
         }
     }
@@ -1799,7 +1807,7 @@ private:
         for (int k = 0; k < kNumKeys; ++k)
         {
             const bool harp = k >= kHarpFirst && k < kHarpFirst + 3 * kHarpGroups && chord[k % 12];
-            const bool diodeOn = settings.diodeKeying && (harp || swellKeyed (k) || swellCap[k] != 0.0f);
+            const bool diodeOn = settings.diodeKeying && (harp || swellKeyed (k) || swellCap[k] != 0.0f || (marimbaMX1() && marimbaNote (k)));
             if (mask[0] != 0 && (settings.diodeKeying ? diodeOn : (upperHeld[k] || envUpper[k] >= 1.0e-5f))) add (mask[0], k, need);
             if (mask[2] != 0 && (lowerHeld[k] || envLower[k] >= 1.0e-5f)) add (mask[2], k, need);
             if (mask[1] != 0 && (settings.diodeKeying ? diodeOn : harp || ! isParked (k))) { add (mask[1] & ~(1u << F4), k, lampNeed); add (mask[1] & (1u << F4), k, lamp4Need); }
@@ -1880,7 +1888,7 @@ private:
             if (repeatTime >= period) repeatTime -= period;
             if (repeatTime >= period) repeatTime = 0.0;   // the speed changed to a shorter period
         }
-        else { repeatTime = 0.0; repeatKick = 0; }
+        else if (! marimbaMX1() && ! percussRepeatMX1()) { repeatTime = 0.0; repeatKick = 0; }
         for (int c = 0; c < 2; ++c)
         {
             repeatPulse[c] = pulse[c];
@@ -1890,6 +1898,42 @@ private:
             if (repeatMix == 0.0f) { repeatGain[c] = 1.0f; repeatKey[c] = 0.0f; }  // steady supply again
         }
     }
+
+    // The MX-1's Marimba Repeat (Dwg. 13 and text p. 131): no pulses on the keying lines, but the scanned keyboard itself. Every held key
+    // is doubled an octave down, and of that row of notes, from the top, the odd ones are keyed in one half of the clock and the even ones in the
+    // other: one held key alternates with its octave. The first key of a hand restarts the clock with the odd ones. Each turn is a new
+    // keydown, so it strikes the Percussion too. Repeat Percuss. (here the plain repeat with the Percussion on) strikes that one alone.
+    // True when the keyed notes changed.
+    bool tickRepeatMX1 (double period) noexcept
+    {
+        const bool odd = marimbaMX1();
+        bool changed = odd != marimbaOn, any = false;
+        marimbaOn = odd;
+        if (! odd && ! percussRepeatMX1()) return changed;
+        if (marimbaDirty) for (int k = 0; k < kNumKeys && ! any; ++k) any = upperHeld[k];
+        if (marimbaDirty && any && ! marimbaAny && ! settings.strikeSynced) repeatTime = 0.0;
+        if (marimbaDirty) { marimbaAny = any; changed = true; }
+        marimbaDirty = false;
+        const int half = odd && repeatTime >= 0.5 * period ? 1 : 0;
+        const bool turned = odd ? half != marimbaHalf : repeatTime < marimbaLast - 0.25 * period;   // (the DAW's position may nudge it)
+        marimbaLast = repeatTime;
+        marimbaHalf = half;
+        if (turned && marimbaAny) percussMX1.strike();
+        changed = changed || (odd && turned);
+        if (odd && changed)
+            for (int k = kNumKeys - 1, n = 0; k >= 0; --k)
+            {
+                const bool note = marimbaNote (k);
+                marimbaKey[k] = note && (n & 1) == half;
+                n += note;
+            }
+        repeatTime += 1.0 / sr;
+        if (repeatTime >= period) repeatTime = 0.0;
+        return changed;
+    }
+    bool marimbaNote (int k) const noexcept { return upperHeld[k] || (k + 12 < kNumKeys && upperHeld[k + 12]); }
+    // an upper key's contact as the keyers see it
+    bool upperDown (int k) const noexcept { return marimbaOn ? marimbaKey[k] : upperHeld[k]; }
 
     // 0: Pulse #1 (F F# G, B C C#), 1: Pulse #2 (G# A A#, D D# E). Key 0 is C.
     static constexpr int repeatGroupOfKey (int key) noexcept { return lowrey::repeatGroupOfKey (key); }
@@ -2233,6 +2277,9 @@ private:
     static constexpr float kStereophazeLevel = 1.29f;   // the flutes as loud through it as without it
     Percussion perc;                       // on the upper manual's filters' output
     double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s
+    bool marimbaKey[kNumKeys] {}, marimbaOn = false, marimbaAny = false, marimbaDirty = true;   // the MX-1's Marimba Repeat: the notes keyed now
+    int marimbaHalf = 0;
+    double marimbaLast = 0.0;
     float repeatMix = 0.0f;                // the Marimba Repeat tab, steady supply (0) to pulses (1), smoothed
     float repeatKey[2] { 0.0f, 0.0f };     // Pulse #1 / #2 keying voltage, relative to +22 V
     bool repeatPulse[2] { false, false };  // each line's pulse, the sample before
