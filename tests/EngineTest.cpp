@@ -879,6 +879,54 @@ int main (int argc, char** argv)
             CHECK (differ (layered, own, &net[1]) < 0.02 * rms (layered, from), "Synth mixer: a brass network adds to the synthesizer's own filter");
             CHECK (rms (mix (0, 0, 0, 0, 0), from) < 1e-5, "Synth mixer: every fader at the bottom, silent");   // what the attack leaves, more or less by where in its cycle the tone was
         }
+        // the MX-1's beside the filter (owner, 2027-01-02)
+        {
+            // straight from the synthesizer, its bank's squares made here at any pitch: what comes out is its own doing
+            auto run = [&] (SynthSymphonizer::Params q, std::vector<int> played, double seconds)
+            {
+                SynthSymphonizer y; y.prepare (SR); q.volume = 0.7f; y.set (q); y.reset();
+                bool up[61] {}, low[61] {};
+                for (int k : played) up[k] = true;
+                std::vector<float> x ((size_t) (SR * seconds));
+                double ph[65] {}; float sq[65];
+                for (auto& out : x)
+                {
+                    for (int t = 0; t < 65; ++t) { ph[t] += 65.40639 * std::pow (2.0, t / 12.0) / SR; ph[t] -= std::floor (ph[t]); sq[t] = ph[t] < 0.5 ? 1.0f : -1.0f; }
+                    float toEns; y.process (up, low, -1, sq, out, toEns);
+                }
+                return x;
+            };
+            auto at = [&] (const std::vector<float>& x, double hz, double from)
+            {
+                std::complex<double> z = 0; const size_t i0 = (size_t) (SR * from);
+                for (size_t i = i0; i < x.size(); ++i) z += (double) x[i] * (0.5 - 0.5 * std::cos (2.0 * M_PI * (double) (i - i0) / (double) (x.size() - i0))) * std::polar (1.0, -2.0 * M_PI * hz * (double) i / SR);
+                return 20.0 * std::log10 (std::abs (z) + 1e-12);
+            };
+            SynthSymphonizer::Params q; q.aA = 0.0f; q.aS = 1.0f; q.wave = SynthSymphonizer::Square;
+            // Oboe and Banjo: a harmonic under a resonance stands out of its neighbours, by the same hertz on two notes
+            auto only = q; only.mixFilter = 0.0f; only.oboe = 1.0f;
+            const auto oboe = run (only, { 12 }, 1.0), flat = run ([&] { auto f = q; f.mixFilter = 0.0f; f.mixBrass[2] = 1.0f; return f; }(), { 12 }, 1.0);
+            auto gain = [&] (const std::vector<float>& x, int h) { const double f = 130.8128 * h; return at (x, f, 0.3) - at (flat, f, 0.3); };
+            std::printf ("info: Oboe on C3, 3rd, 9th, 15th, 27th harmonic: %.1f %.1f %.1f %.1f dB\n", gain (oboe, 3), gain (oboe, 9), gain (oboe, 15), gain (oboe, 27));
+            CHECK (gain (oboe, 9) > gain (oboe, 3) + 10.0 && gain (oboe, 9) > gain (oboe, 15) + 6.0 && gain (oboe, 27) > gain (oboe, 21), "Oboe: two resonances, near 1.1 and 3.5 kHz");
+            only.oboe = 0.0f; only.banjo = 1.0f;
+            const auto banjo = run (only, { 12 }, 1.0);
+            std::printf ("info: Banjo on C3, 1st, 5th, 11th, 35th harmonic: %.1f %.1f %.1f %.1f dB\n", gain (banjo, 1), gain (banjo, 5), gain (banjo, 11), gain (banjo, 35));
+            CHECK (gain (banjo, 5) > gain (banjo, 1) + 20.0 && gain (banjo, 5) > gain (banjo, 11) + 5.0 && gain (banjo, 35) > gain (banjo, 11) + 5.0, "Banjo: two resonances, near 0.7 and 4.5 kHz");
+            // Strike: at the start of the note, gone while it is held
+            only.banjo = 0.0f; only.strike = 1.0f;
+            const auto strike = run (only, { 24 }, 1.0);
+            CHECK (rms (std::vector<float> (strike.begin(), strike.begin() + (long) (SR * 0.03)), 0) > 1e-3 && rms (strike, (size_t) (SR * 0.5)) == 0.0, "Strike: a tick at the start of the note and nothing after");
+            // Tuning: the organ's squares do not follow, so the sound comes from the generator here; its octaves are one count, divided
+            auto tuned = q; tuned.tuneCents = 50.0f;
+            const double c5 = 65.40639 * 4.0, up = c5 * std::pow (2.0, 50.0 / 1200.0);
+            const auto in = run (q, { 24 }, 2.0), out = run (tuned, { 24 }, 2.0);
+            CHECK (at (in, c5, 0.5) > at (in, up, 0.5) + 30.0 && at (out, up, 0.5) > at (out, c5, 0.5) + 30.0, "Tuning: half a semitone up the whole sound is half a semitone up");
+            CHECK (std::abs (at (in, c5, 0.5) - at (out, up, 0.5)) < 0.5, "Tuning: as loud as in tune");
+            tuned.f4 = 1.0f;
+            auto later = [&] (double seconds) { const auto x = run (tuned, { 24 }, seconds); return std::vector<float> (x.end() - (long) (SR * 0.2), x.end()); };
+            CHECK (std::abs (rms (later (0.6), 0) - rms (later (1.37), 0)) < 0.02 * rms (later (0.6), 0), "Tuning: the octaves stay locked, as out of dividers");
+        }
         // the Wow Wow (back on 2026-12-24): a voice of the Swell with a filter that opens once per phrase
         {
             struct Heard { std::vector<float> x; double early, late; };

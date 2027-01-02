@@ -108,6 +108,7 @@ int main()
     check (rests ("Choir", with ([] (Settings& s) { s.choirMask = 7; })));
     check (rests ("Wow Wow", with ([] (Settings& s) { s.wowMode = 2; })));
     check (rests ("synthesizer", with ([] (Settings& s) { s.synth.volume = 0.7f; s.synth.ensemble = 0.5f; for (auto& m : s.synth.mixBrass) m = 0.5f; })));
+    check (rests ("synthesizer, the MX-1's sounds", with ([] (Settings& s) { s.synth.volume = 0.7f; s.synth.oboe = s.synth.banjo = s.synth.strike = 0.7f; s.synth.tuneCents = 30.0f; })));
 
     // switched off, the strings stop working too, flush-to-zero or not
     {

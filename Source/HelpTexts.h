@@ -358,11 +358,15 @@ inline constexpr HelpText kHelpTexts[] = {
     { "synth_cutoff", "Filter Cutoff",    "Where the filter cuts: darker at the bottom, brighter at the top (with the filter on Low)." },
     { "synth_res",    "Filter Resonance", "Stresses the tones around FILTER TUNE: the higher, the more it whistles." },
     { "synth_env",    "Filter Envelope Amount", "How far each key opens the filter. High up, every note says wow. The FILTER ENVELOPE faders shape it." },
-    { "synth_mix_filter", "Filter level", "How much of the synthesizer's own filter is in the sum. At the bottom only the brass filters beside it sound." },
+    { "synth_mix_filter", "Filter level", "How much of the synthesizer's own filter is in the sum. At the bottom only OBOE, BANJO and STRIKE beside it sound." },
     { "synth_mix_flugel", "Flugel level", "Adds the Lowrey GAK25H's Flugel Horn filter: mellow. Add faders to sum the sounds. Flugel with Cornet makes the Tuba." },
     { "synth_mix_cornet", "Cornet level", "Adds the Lowrey GAK25H's Cornet filter: clear. Cornet with Post makes the Trumpet." },
     { "synth_mix_krumet", "Krumet level", "Adds the Lowrey GAK25H's Krumet Horn: the bare tone, reedy. With the Flugel it makes the Saxophone." },
     { "synth_mix_post",   "Post level",   "Adds the Lowrey GAK25H's Post Horn filter: bright and thin." },
+    { "synth_oboe",   "Oboe level",   "Adds the Lowrey MX-1's Oboe: two resonances that stay put on every note, as in a real instrument's body. Best with Pulse." },
+    { "synth_banjo",  "Banjo level",  "Adds the Lowrey MX-1's Banjo: two bright, ringing resonances that stay put. Best with Saw and a VOLUME SUSTAIN at the bottom." },
+    { "synth_strike", "Strike level", "Adds a short, bright tick at the start of each note, as a hammer or a pick. For piano, harpsichord and mandolin." },
+    { "synth_tuning", "Tuning",       "Tunes this synthesizer apart from the organ, up to a semitone down or up. In the middle it is in tune." },
     { "synth_kbd",    "Keyboard Tracking", "Makes the higher keys brighter, so the sound does not get dull going up." },
     { "synth_fa", "Filter Attack",  "How long the filter takes to open after you press a key." },
     { "synth_fd", "Filter Decay",   "How long it takes to close again, down to the SUSTAIN level." },
@@ -420,6 +424,7 @@ static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSoloFaders), "every fader of the Solo needs a help text");
 static_assert (helpText (kParamSynthFourPole) != nullptr && helpText (kParamSoloOn) != nullptr && helpText (kParamSoloWave) != nullptr && helpText (kParamSoloManual) != nullptr && helpText (kParamStringVolumeLower) != nullptr && helpText (kParamStringsBass) != nullptr && helpText (kParamStringsPedalVolume) != nullptr, "the MX-1's Symphonizers need their help texts");
+static_assert (allHaveHelp (kSynthExtraFaders), "every fader of the MX-1's sounds needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
 static_assert (allHaveHelp (kDrawbars), "every drawbar needs a help text");
 static_assert (haveHelp (kClarinet16Tab, kCornet16Tab, kSwellDiapasonTab, kOctaveTab, kXylophoneTab, kAccompSustTab, kPedFluteTab, kPedTromboneTab, kPedGuitarTab, kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,

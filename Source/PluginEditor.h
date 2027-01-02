@@ -571,7 +571,7 @@ private:
     int choirVowelShown = -1, choirHeldShown = -1;
     // the Symphonizer synthesizer (owner, 2026-12-22): its faders and its lit keys
     Fader synthFaders[lowrey::kNumSynthFaders];
-    Fader synthMixFaders[lowrey::kNumSynthMixFaders];   // the mixer of its filter and the brass networks (2026-12-24)
+    Fader synthFilteredFader, synthExtraFaders[lowrey::kNumSynthExtraFaders];   // the filter's level, and the MX-1's sounds beside it (2027-01-02)
     Piston synthWaveKeys[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Piston synthTypeKeys[4] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };   // LOW 12 dB, BAND, HIGH, LOW 24 dB
     Piston synthManualKeys[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };

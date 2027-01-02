@@ -424,6 +424,15 @@ It is the same sound, with one place to change and none to forget. Since Dec. 23
   envelopes and go through the four networks, each with a fader, beside the synthesizer's own filters. The networks
   measure within 0.01 dB of the old Brass Symphonizer's. With their faders down the synthesizer is bit for bit
   what it was. What layers cannot do here: they share one wave and one volume envelope.
+  Since Jan. 2, 2027 the four have no faders on the panel: alone, each is within about 2 dB of what the synthesizer's own Low Pass does.
+  Their parameters (`synth_mix_flugel` and so on) stay, hidden, for the presets and projects that hold them.
+- **The Orchestral's OBOE, BANJO, STRIKE and TUNING** (Jan. 2, 2027) took their places, from the MX-1's schematics 22 and 25. *Oboe* and *Banjo* are
+  two pairs of fixed resonances with the printed values (1143 and 3467 Hz; 718 and 4493 Hz), beside the filter as the brass networks were. *Strike*: in the organ
+  a diode takes the top of each key's own pulse, the first moment of the note, and the Mandolin's 22K and .0015 uF let its edges through; here its
+  fall is a time of its own (18 ms, an estimate), so that it is there under a slow attack too. *Tuning*: the organ's generators cannot follow it. In the middle
+  the Square and the Saw are still theirs. Away from it they come from a second generator built as the MX-1's Orchestral has one: twelve notes, and
+  the octaves by division, locked to each other. The Saw is the same stairstep of four squares. The MX-1's detuning pulse (23: .033 uF on the first key of a
+  phrase, some 3 ms) is left out.
 - **The MX-1's Symphonizers** (Jan. 2, 2027, from its service manual, D-600). *LOW 24 dB* (`synth_24db`, a switch of its own so that automation of
   the filter's type keeps its meaning) is its voltage-controlled filter: four equal transconductance stages of 750 pF and an inverting feedback. The
   resistors give a feedback of 0.13 to 3.06, short of the 4 at which such a loop oscillates. Two things differ from the circuit:

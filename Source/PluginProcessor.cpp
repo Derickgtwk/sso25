@@ -333,6 +333,7 @@ void LowreyAudioProcessor::addParameters()
     add (plain (kParamStringVolumeLower, "String Volume Lower", 0.0f, 1.0f, 0.7f), "String Symphonizer");
     add (choice (kParamStringsBass, "Strings Double Bass 16'", { "Off", "On" }, 0), "String Symphonizer");
     add (plain (kParamStringsPedalVolume, "String Volume Pedal", 0.0f, 1.0f, 0.7f), "String Symphonizer");
+    for (auto& f : kSynthExtraFaders) add (plain (f.id, f.name, 0.0f, 1.0f, f.def), "Symphonizer Synth");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -430,6 +431,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.ensTibia = P (kParamEnsTibia); ap.ensReed = P (kParamEnsReed);
     ap.percussion = P (kParamPercussion); ap.plainRepeat = P (kParamPlainRepeat); ap.accompLevel = P (kParamAccompLevel);
     for (int i = 0; i < kNumSynthMixFaders; ++i) ap.synthMix[i] = P (kSynthMixFaders[i].id);
+    for (int i = 0; i < kNumSynthExtraFaders; ++i) ap.synthExtra[i] = P (kSynthExtraFaders[i].id);
     ap.wowOn = P (kParamWowOn);   ap.wowFull = P (kParamWowFull);   ap.wowHigh = P (kParamWowHigh);
     ap.wowAttack = P (kParamWowAttack);   ap.wowDecay = P (kParamWowDecay);   ap.wowVolume = P (kParamBrassVolume);
 
@@ -575,6 +577,9 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
         y.mixFilter = val (ap.synthMix[0]);
         for (int i = 0; i < BrassNetworks::kNum; ++i) y.mixBrass[i] = val (ap.synthMix[i + 1]);
         y.fourPole = on (ap.synthFourPole);
+        y.oboe = val (ap.synthExtra[0]); y.banjo = val (ap.synthExtra[1]); y.strike = val (ap.synthExtra[2]);
+        const float off = val (ap.synthExtra[3]) - 0.5f;
+        y.tuneCents = std::abs (off) < 0.01f ? 0.0f : 200.0f * off;   // a semitone down .. up; near the middle with the organ, on its generators
     }
     {
         auto& y = s.solo;

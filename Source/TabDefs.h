@@ -452,6 +452,16 @@ inline constexpr SynthFaderDef kSynthMixFaders[] = {
     { "synth_mix_post",   "Synth Mixer Post",   "POST HORN",   0.0f },
 };
 inline constexpr int kNumSynthMixFaders = (int) (sizeof (kSynthMixFaders) / sizeof (kSynthMixFaders[0]));
+// Of these only the first is on the panel since 2027-01-02 (owner): one filter does nearly what each of the brass networks does, and the
+// four sounds below took their places. Old presets and projects still sound them.
+// The MX-1's own beside the filter (SynthSymphonizer::process), appended after every other parameter.
+inline constexpr SynthFaderDef kSynthExtraFaders[] = {
+    { "synth_oboe", "Synth Oboe", "OBOE", 0.0f },
+    { "synth_banjo", "Synth Banjo", "BANJO", 0.0f },
+    { "synth_strike", "Synth Strike", "STRIKE", 0.0f },
+    { "synth_tuning", "Synth Tuning", "TUNING", 0.5f },
+};
+inline constexpr int kNumSynthExtraFaders = (int) (sizeof (kSynthExtraFaders) / sizeof (kSynthExtraFaders[0]));
 // its Low Pass with four poles, as the MX-1's Custom Symphonizer (owner, 2027-01-02); a switch of its own, so that saved automation of
 // synth_ftype keeps its meaning
 inline constexpr const char* kParamSynthFourPole = "synth_24db";

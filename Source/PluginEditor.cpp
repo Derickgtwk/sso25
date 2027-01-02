@@ -2338,10 +2338,10 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
                 set (n > 0 ? std::round (v * (float) n) / (float) n : v);
             };
         }
-        for (int i = 0; i < kNumSynthMixFaders; ++i)
+        for (int i = -1; i < kNumSynthExtraFaders; ++i)   // the brass networks after the filter's level have no faders any more (owner, 2027-01-02)
         {
-            auto& f = synthMixFaders[i];
-            const auto& d = kSynthMixFaders[i];
+            auto& f = i < 0 ? synthFilteredFader : synthExtraFaders[i];
+            const auto& d = i < 0 ? kSynthMixFaders[0] : kSynthExtraFaders[i];
             f.kind = Fader::Slide;
             f.title = [&d] { return yup::String (d.label); };
             wireFader (f, d.id, [&d] { return d.id; });
@@ -2349,7 +2349,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         // the wave, the filter's type and the manual, one key lit in each; the sends and switches, each on its own
         const auto red = kBlockColours[kOrchestralBlock], blue = kBlockColours[kCustomBlock], green = kBlockColours[kSoloBlock], yellow = kBlockColours[kStringsBlock];
         for (int i = 0; i < kNumSynthFaders; ++i) synthFaders[i].capColour = i >= 5 && i <= 16 ? blue : red;
-        for (auto& f : synthMixFaders) f.capColour = red;
+        synthFilteredFader.capColour = red;
+        for (auto& f : synthExtraFaders) f.capColour = red;
         static const char* waveHelp[3] = { "ui_wave_square", "ui_wave_saw", "ui_wave_pulse" };
         static const char* waves[3] = { "SQUARE", "SAW", "PULSE" };
         static const char* manuals[3] = { "LOWER", "UPPER", "PEDALS" };
@@ -2511,7 +2512,8 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     for (auto* f : { &strVolumeFader, &strVolumeLowerFader, &strVolumePedalFader, &strSustainFader, &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader, &strBalanceFader, &choirVolumeFader })
         plateSlides.push_back (f);
     for (int i = 0; i < kNumSynthFaders - 1; ++i) plateSlides.push_back (&synthFaders[i]);   // the last, the Ensemble send, is a key
-    for (auto& f : synthMixFaders) plateSlides.push_back (&f);
+    plateSlides.push_back (&synthFilteredFader);
+    for (auto& f : synthExtraFaders) plateSlides.push_back (&f);
     for (auto& f : soloFaders) plateSlides.push_back (&f);
     setupFader (strBassFader, kParamStringBass);
     setupFader (strTrebleFader, kParamStringTreble);
@@ -3976,8 +3978,8 @@ void LowreyAudioProcessorEditor::layout()
         auto* f = synthFaders;
         x = 8.0f;
         keys ({ &synthWaveKeys[0], &synthManualKeys[1], &synthEnsKey, &synthWaveKeys[1], &synthManualKeys[0], &synthSoloKey, &synthWaveKeys[2], &synthManualKeys[2], &synthCancelKey }, x, below, 3, 46.0f, 3);
-        column ({ &f[0], &f[1], &f[2], &synthMixFaders[0] }, x + 140.0f, below, d);
-        column ({ &synthMixFaders[1], &synthMixFaders[2], &synthMixFaders[3], &synthMixFaders[4] }, x + 140.0f + d, below, d);
+        column ({ &f[0], &f[1], &f[2], &synthFilteredFader }, x + 140.0f, below, d);
+        column ({ &synthExtraFaders[0], &synthExtraFaders[1], &synthExtraFaders[2], &synthExtraFaders[3] }, x + 140.0f + d, below, d);
         column ({ &f[3], &f[4], &f[20], &f[21] }, x + 140.0f + 2.0f * d, below, d);
         column ({ &f[18], &f[17], &f[19], &f[22] }, x + 140.0f + 3.0f * d, below, d);
         f[kNumSynthFaders - 1].setBounds ({});   // the Ensemble send is its key
@@ -4316,7 +4318,7 @@ std::vector<yup::Component*> LowreyAudioProcessorEditor::plateControls()
     std::vector<yup::Component*> all { &keyGlow, &synthEnsKey, &synthSoloKey, &synthCancelKey, &choirVolumeFader, &choirVowels, &strSustainFader, &strVolumeFader,
                                        &strBalanceFader, &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader, &strVolumeLowerFader, &strVolumePedalFader, &strBassKey, &soloOnKey };
     auto add = [&all] (auto& list) { for (auto& c : list) all.push_back (&c); };
-    add (synthFaders); add (synthMixFaders); add (synthWaveKeys); add (synthTypeKeys); add (synthManualKeys);
+    add (synthFaders); all.push_back (&synthFilteredFader); add (synthExtraFaders); add (synthWaveKeys); add (synthTypeKeys); add (synthManualKeys);
     add (strLamps); all.push_back (&strModelButton); add (strManualKeys); add (choirLamps);
     add (soloFaders); add (soloWaveKeys); add (soloManualKeys);
     return all;

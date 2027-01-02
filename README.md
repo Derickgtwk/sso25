@@ -32,7 +32,7 @@ are all its own. The others make it stronger:
 | **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
 | **D575 Cotillion** (integrated circuits) | A third set of Symphonic Strings, from a sawtooth, and the Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
 | **Freeman String Symphonizer** | A string section that moves, with its own bass, treble, sustain and reverb |
-| **The Symphonizers together** | A synthesizer played from faders: oscillator, filter, the GAK25H's brass sounds to add together, two envelopes, tremolo, repeat and vibrato, and over it a Solo on the highest note, as on the MX-1 |
+| **The Symphonizers together** | A synthesizer played from faders: oscillator, filter, the MX-1's Oboe, Banjo and Strike to add to it, a tuning of its own, two envelopes, tremolo, repeat and vibrato, and over it a Solo on the highest note, as on the MX-1 |
 | **Garth Hudson's Lowreys** (The Band) | The deeper glide, a whole tone, next to the stock semitone |
 
 SSO-25 does not copy each of these organs tab by tab: the panel stays the Lincolnwood's, with the others'

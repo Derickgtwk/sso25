@@ -478,21 +478,26 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { "harp_speed", 0.6f }, { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "vib_on", 1 },
             { "ped_stringbass8", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 },
             { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
-    make ("Brass Trumpet Section", gak,  // brass Trumpet (Cornet + Post) alone on the Swell, Chorus on
-          { { "brass_cornet", 1 }, { "brass_post", 1 }, { "brass_cancel_upper", 1 }, { "multi_chorus", 1 },
+    make ("Brass Trumpet Section", gak,  // the synthesizer set as the GAK25H's brass Trumpet, alone on the Swell, Chorus on
+          { { "synth_mode", 0.0f }, { kParamSynthWave, 0.0f }, { kParamSynthFilter, 0.0f }, { "synth_cutoff", 0.72f }, { "synth_res", 0.28f }, { "synth_env", 0.0f }, { "synth_kbd", 0.0f },
+            { "synth_mix_filter", 0.98f }, { kParamSynthFourPole, 1.0f }, { "synth_oboe", 0.51f }, { "synth_banjo", 0.39f }, { "synth_aa", 0.1f }, { "synth_ad", 0.5f }, { "synth_as", 1.0f }, { "synth_ar", 0.25f }, { "synth_volume", 0.7f }, { kParamSynthCancel, 1.0f }, { "multi_chorus", 1 },
             { "gr_trombone8", 1 }, { "gr_frenchhorn8", 1 }, { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 } });
-    make ("Flugel Horn Ballad", gak,     // Flugel Horn with a gentle brass tremolo over Flute 8'
-          { { "brass_flugel", 1 }, { "brass_trem_depth", 0.35f }, { "brass_trem_speed", 0.35f }, { "brass_volume", 0.55f }, { "sw_flute8", 1 },
+    make ("Flugel Horn Ballad", gak,     // a Flugel Horn with a gentle tremolo over Flute 8'
+          { { "synth_mode", 0.0f }, { kParamSynthWave, 0.0f }, { kParamSynthFilter, 0.0f }, { "synth_cutoff", 0.43f }, { "synth_res", 0.92f }, { "synth_env", 0.0f }, { "synth_kbd", 0.0f },
+            { "synth_mix_filter", 0.94f }, { "synth_aa", 0.1f }, { "synth_ad", 0.5f }, { "synth_as", 1.0f }, { "synth_ar", 0.25f }, { "synth_trem_speed", 0.35f }, { "synth_trem_depth", 0.175f }, { "synth_volume", 0.55f }, { "sw_flute8", 1 },
             { "vib_on", 1 }, { "gr_melodia8", 1 }, { "gr_frenchhorn8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 0 },
             { "ped_sust_on", 1 }, { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieSlow } });
-    make ("Big Band Saxes (AOC)", gak,   // brass Saxophone (Flugel + Krumet); AOC fills the harmony under the melody
-          { { "brass_flugel", 1 }, { "brass_krumet", 1 }, { "sw_sax8", 1 }, { "sw_clarinet8", 1 }, { "aoc_on", 1 },
+    make ("Big Band Saxes (AOC)", gak,   // the synthesizer set near its Saxophone; AOC fills the harmony under the melody
+          { { "synth_mode", 0.0f }, { kParamSynthWave, 0.0f }, { kParamSynthFilter, 0.0f }, { "synth_cutoff", 0.89f }, { "synth_res", 0.0f }, { "synth_env", 0.0f }, { "synth_kbd", 0.0f },
+            { "synth_mix_filter", 0.92f }, { "synth_aa", 0.1f }, { "synth_ad", 0.5f }, { "synth_as", 1.0f }, { "synth_ar", 0.25f }, { "synth_volume", 0.7f }, { "sw_sax8", 1 }, { "sw_clarinet8", 1 }, { "aoc_on", 1 },
             { "gr_trombone8", 1 }, { "gr_englishhorn8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 }, { "ped_sust_on", 1 } });
-    make ("Tuba & Trombone", gak,        // brass Tuba (Flugel + Cornet) with Trombone 16': play it low on the Swell
-          { { "brass_flugel", 1 }, { "brass_cornet", 1 }, { "brass_volume", 0.55f }, { "sw_trombone16", 1 }, { "gr_trombone8", 1 },
+    make ("Tuba & Trombone", gak,        // the synthesizer set near its Tuba, with Trombone 16': play it low on the Swell
+          { { "synth_mode", 0.0f }, { kParamSynthWave, 0.0f }, { kParamSynthFilter, 0.0f }, { "synth_cutoff", 0.64f }, { "synth_res", 0.14f }, { "synth_env", 0.0f }, { "synth_kbd", 0.0f },
+            { "synth_mix_filter", 1.0f }, { "synth_aa", 0.1f }, { "synth_ad", 0.5f }, { "synth_as", 1.0f }, { "synth_ar", 0.25f }, { "synth_volume", 0.67f }, { "sw_trombone16", 1 }, { "gr_trombone8", 1 },
             { "ped_bourdon16", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 2 } });
     make ("Wow Wow Krumet", gak,         // Krumet Horn through the Wow Wow: it opens on the first key of each phrase
-          { { "brass_krumet", 1 }, { "brass_cancel_upper", 1 }, { "wow_on", 1 }, { "wow_attack", 0.4f }, { "wow_decay", 0.6f },
+          { { "synth_mode", 0.0f }, { kParamSynthWave, 0.0f }, { kParamSynthFilter, 0.0f }, { "synth_cutoff", 1.0f }, { "synth_res", 0.34f }, { "synth_env", 0.0f }, { "synth_kbd", 0.0f },
+            { "synth_mix_filter", 0.74f }, { "synth_aa", 0.1f }, { "synth_ad", 0.5f }, { "synth_as", 1.0f }, { "synth_ar", 0.25f }, { "synth_volume", 0.7f }, { kParamSynthCancel, 1.0f }, { "wow_on", 1 }, { "wow_attack", 0.4f }, { "wow_decay", 0.6f },
             { "gr_cornet8", 1 }, { "gr_englishhorn8", 1 }, { "ped_stringbass8", 1 }, { kParamPedLevel, 1 } });
     make ("String Symphonizer", gak,     // strings alone on the upper keyboard, Ensemble on, over a soft lower
           { { "str_low", 1 }, { "str_high", 1 }, { "str_chorus", 1 },
@@ -548,8 +553,9 @@ void LowreyAudioProcessor::loadFactoryPresets()
             { "str_animation", 0.65f }, { "str_sustain", 0.8f }, { "str_treble", 0.3f }, { "fx_attack_slow", 1 },
             { "gr_melodia8", 1 }, { "gr_viola8", 1 }, { "ped_bourdon16", 1 }, { kParamPedLevel, 0 }, { "ped_sust_on", 1 },
             { "ped_sust_long", 1 }, { kParamLeslieExt, (float) kLeslieInternal }, { kParamLeslieTrem, (float) kLeslieStop } });
-    make ("Filter Sweep Brass", synth,   // brass Trumpet through Wow Wow Full, High range: a slow sweep on each phrase
-          { { "brass_cornet", 1 }, { "brass_post", 1 }, { "brass_cancel_upper", 1 }, { "wow_on", 1 }, { "wow_full", 1 },
+    make ("Filter Sweep Brass", synth,   // the synthesizer as a Trumpet through Wow Wow Full, High range: a slow sweep on each phrase
+          { { "synth_mode", 0.0f }, { kParamSynthWave, 0.0f }, { kParamSynthFilter, 0.0f }, { "synth_cutoff", 0.72f }, { "synth_res", 0.28f }, { "synth_env", 0.0f }, { "synth_kbd", 0.0f },
+            { "synth_mix_filter", 0.98f }, { kParamSynthFourPole, 1.0f }, { "synth_oboe", 0.51f }, { "synth_banjo", 0.39f }, { "synth_aa", 0.1f }, { "synth_ad", 0.5f }, { "synth_as", 1.0f }, { "synth_ar", 0.25f }, { "synth_volume", 0.6f }, { kParamSynthCancel, 1.0f }, { "wow_on", 1 }, { "wow_full", 1 },
             { "wow_high", 1 }, { "wow_attack", 0.85f }, { "wow_decay", 0.85f }, { "brass_volume", 0.6f }, { "multi_chorus", 1 },
             { "gr_viola8", 1 }, { "gr_string4", 1 } });
     make ("Tremolo Keys", synth,         // Vibra-Harp with Swell Trem: a tremolo electric-piano bed
