@@ -321,6 +321,9 @@ void LowreyAudioProcessor::addParameters()
     // and its two 16' reeds
     add (tab (kClarinet16Tab, "MX-1 Swell "), "Swell");
     add (tab (kCornet16Tab, "MX-1 Swell "), "Swell");
+    // the MX-1's kinds of AOC, for the three organs
+    add (choice (kParamAocOpen, "AOC Harmony", { "Close", "Open" }, 0), "Vibrato - Glide");
+    add (choice (kParamAocPlays, "AOC Plays", { "Tabs", "Symphonizer", "Both" }, 0), "Vibrato - Glide");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -400,6 +403,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
     ap.ensemble = P (kParamEnsemble);
     ap.stringsModel = P (kParamStringsModel); ap.stringsSet = P (kParamStringsSet); ap.leslieCeleste = P (kParamLeslieCeleste);
+    ap.aocOpen = P (kParamAocOpen); ap.aocPlays = P (kParamAocPlays);
     ap.mx1Trem = P (kParamMX1Trem); ap.percHarmonic = P (kParamPercHarmonic); ap.mx1Sustain = P (kParamMX1Sustain); ap.mx1Percuss = P (kParamMX1Percuss);
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
     ap.symphOn = P (kParamSymphOn);
@@ -516,6 +520,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.vibOn = on (ap.vibOn);           s.vibHeavy = on (ap.vibHeavy);      s.vibFast = on (ap.vibFast);
     s.glideVibrato = on (ap.glideVibrato); s.glideAuto = on (ap.glideAuto);
     s.aocOn = on (ap.aocOn);           s.aocFull = on (ap.aocFull);
+    s.aocOpen = on (ap.aocOpen);       s.aocPlays = on (ap.symphOn) ? yup::jlimit (0, 2, (int) std::lround (val (ap.aocPlays))) : 0;   // no Symphonizer: the tabs
     s.s2gOn = on (ap.s2gOn);           s.s2gFull = on (ap.s2gFull);
     s.swellTrem = on (ap.swellTrem);   s.swellCancel = on (ap.swellCancel);
     s.swellVolFull = on (ap.swellVolFull); s.greatVolFull = on (ap.greatVolFull);
@@ -581,6 +586,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     // (the same three places, 0/1/2) outside it; the mode picks the set, each keeps its own
     for (int i = 0; i < 4; ++i)
         s.stereo[i] = yup::jlimit (0, 2, (int) std::lround (val (leslieMode() == kLeslieInternal ? ap.stereo[i] : ap.pan[i])));
+    if (s.stereophaze) s.stereo[2] = 1;   // the flutes turn on both sides: their rocker rests, for their Ensemble too
     s.synthCancel = on (ap.synthCancel);
     s.stringVoices = (on (ap.strLow) ? 1u : 0u) | (on (ap.strHigh) ? 2u : 0u);
     s.stringManual = on (ap.strManual) ? 1 : 0;

@@ -588,6 +588,31 @@ int main (int argc, char** argv)
         CHECK (fired (36, { 10, 11 }).empty(), "AOC: chord tones 1 or 2 semitones below the melody are left out (DSO text)");
         CHECK ((fired (36, { 9 }) == std::vector<int> { 33 }), "AOC: a tone 3 semitones below the melody is added");
         CHECK ((fired (36, { 1 }) == std::vector<int> { 25 }), "AOC: a tone 11 semitones below the melody is added");
+
+        // the MX-1's Open Harmony, its checkout chart (p. 93): the lower C held, every upper key over four octaves, on the three organs
+        for (int organ : { (int) GenLincolnwood, (int) GenH25R, (int) GenMX1 })
+        {
+            bool open = true, close = true;
+            for (int plays = 0; plays < 3; ++plays)
+                for (int melody = organ == GenMX1 ? 12 : 24; melody <= 48; ++melody)
+                    for (bool opened : { false, true })
+                    {
+                        Engine e; e.prepare (SR); Settings s; s.voice[5] = 1.0f; s.aocOn = true; s.aocOpen = opened; s.aocPlays = plays;
+                        s.generator = organ; s.diodeKeying = organ != GenLincolnwood; s.keyingMX1 = organ == GenMX1; e.setSettings (s);
+                        e.noteOn (Engine::kLower, 12); e.noteOn (Engine::kUpper, melody);
+                        std::vector<float> x (2400); e.render (x.data(), (int) x.size());
+                        const int above = melody % 12;   // semitones over a C
+                        int wanted = opened ? (above == 0 ? -1 : above <= 5 ? melody - above - 12 : melody - above) : above >= 3 ? melody - above : -1;
+                        if (organ != GenMX1 && ! opened && wanted < 17) wanted = -1;   // the tube organs' lowest bar
+                        bool right = true;
+                        for (int k = 0; k < 61; ++k)
+                            if (k != melody) right = right && (e.upperKeyLevel (k) > 0.05f) == (k == wanted && plays != 1) && e.symphonizerKey (k) == (k == wanted && plays != 0);
+                        right = right && e.symphonizerKey (melody);
+                        (opened ? open : close) = (opened ? open : close) && right;
+                    }
+            CHECK (open, "AOC Open Harmony, organ %d: the MX-1's chart, on the tabs, the Symphonizer or both", organ);
+            CHECK (close, "AOC Close, organ %d: 3 to 11 semitones below, on the tabs, the Symphonizer or both", organ);
+        }
         CHECK ((fired (24, { 5, 9, 12 }) == std::vector<int> { 17, 21 }), "AOC: melody C3 (Lowrey) reaches down to F2");
         CHECK (fired (23, { 5, 9, 12 }).empty(), "AOC: no harmony below C3 (Lowrey) on the upper manual");
         CHECK (fired (36, { 40, 44, 47 }).empty(), "AOC: lower keys above C4 (Lowrey) are not read");

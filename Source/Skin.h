@@ -93,12 +93,15 @@ public:
     bool ready() const noexcept { return isReady.load(); }
     const yup::Image& wood() const     { return woodImage; }
     const yup::Image& metal() const    { return metalImage; }
+    // the MX-1's dark wood: the rail, the left and right sides, the foot (0..3), each with its place on the w x h console
+    const yup::Image& walnut (int i) const { return walnutImage[i]; }
+    static yup::Rectangle<float> walnutPart (int i, float w, float h);
     ~Textures();
 
 private:
     std::thread worker;
     std::atomic<bool> isReady { false }, stop { false };
-    yup::Image woodImage, metalImage;
+    yup::Image woodImage, metalImage, walnutImage[4];
     int reqW = 0, reqH = 0, users = 0;
 };
 

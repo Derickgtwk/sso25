@@ -200,6 +200,9 @@ inline constexpr const char* kParamHarpSpeed = "harp_speed";
 // his Lowreys (the glide bends a whole tone down). A rocker in the GLIDE group; parameter after every other one.
 inline constexpr const char* kParamGlideWhole = "glide_whole";
 inline constexpr TabDef kGlideDepthTab = { kParamGlideWhole, "Glide Depth", "", "Half", "Whole", C::Ivory, "" };
+// AOC's two choices (owner, 2027-01-02), from the MX-1's three AOC tabs (Organ, Open Harmony, Symphonic), with any organ: a field beside the AOC rocker
+// that opens a menu. Close / Open, and who plays the added notes: 0 the tabs, 1 the Symphonizers on the Swell, 2 both. After every other parameter.
+inline constexpr const char* kParamAocOpen = "aoc_open", *kParamAocPlays = "aoc_plays";
 // Multi-Channel Chorus (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 6): Off / On rocker next to AOC
 inline constexpr const char* kParamChorus = "multi_chorus";
 inline constexpr const char* kParamChorusSpeed = "chorus_speed";   // CHORUS SPEED lever (an addition: the GAK has none)
@@ -402,9 +405,9 @@ inline constexpr const char* kParamLeslieCeleste = "leslie_celeste";
 // leslie_ext on Stereo with this on; the other two ways out leave it silent), and, with the Organ on MX-1, the harmonic of its percussion (in the Percussion rocker's menu)
 inline constexpr const char* kParamMX1Trem = "mx1_trem", *kParamPercHarmonic = "perc_harmonic";
 // and its two sliders, on the panel with that organ alone (owner, 2027-01-02): how long the Swell rings while the Sustain rocker is on its
-// middle (at the bottom, Long, it is the slider at its top), and the percussion's volume
+// middle (at the bottom, Max, it is the slider at its top), and the percussion's volume
 inline constexpr const char* kParamMX1Sustain = "mx1_sustain", *kParamMX1Percuss = "mx1_percuss";
-inline constexpr const char* kSustainWordsMX1[] = { "Off", "Slider", "Long" };
+inline constexpr const char* kSustainWordsMX1[] = { "Off", "Slider", "Max" };   // not Med. / Long: both are places of the slider (owner, 2027-01-02)
 // The Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place, SynthSymphonizer.h):
 // a strip of faders, no preset buttons. Faders 0..1; wave 0 Square 1 Saw 2 Pulse; filter 0 Low 1 Band 2 High;
 // mode 0 Poly 1 Solo; manual 0 Lower 1 Upper 2 Pedals; cancel: the organ on its manual silenced while it sounds.

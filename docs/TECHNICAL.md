@@ -106,7 +106,7 @@ open with the new one.
     (`sw_clarinet16`, `sw_cornet16`, silent on the other organs) stand in the room of the Solo 16' and the Solo 8'. The Clarinet and Cornet 8' tabs have the same filters an octave up: no tab changes its pitch, its place or its
     name from one organ to another, the flutes' names apart, so a registration stays what it was (owner, 2027-01-02). The others play the Lincolnwood's filters from the MX-1's tones. Levels are matched by ear's measure, not printed.
   - Keys (Dwg. 3 and 9, `kMX1Swell`, `kMX1Great`). Swell: 47 uF through 82 ohm, released through 470; the sustain's length is its slider's
-    (`mx1_sustain`, `controlMX1`; where it stands at first is this plugin's choice), and Long is that slider at its top. Great: 22 uF through 180 ohm, released through 1180, its sustain at a fixed voltage. The mutations have no sustain. The organ had
+    (`mx1_sustain`, `controlMX1`; where it stands at first is this plugin's choice), and the rocker's last place, Long (Max on the panel), is that slider at its top. Great: 22 uF through 180 ohm, released through 1180, its sustain at a fixed voltage. The mutations have no sustain. The organ had
     no slow attack for its tabs (Attack is this plugin's) and one vibrato speed, 6.3 a second, between the two here. Not imitated: the small capacitors on the 4' gates.
   - Marimba Repeat (Dwg. 13, `tickRepeatMX1`): every held note is doubled an octave down, and of that row, from the top, the odd and the even ones sound by turns; one key
     alternates with its octave. A turn lasts as long as the speed's period (the organ's .08 to .25 s), twice the GAK25H's. The plain repeat with the Percussion on strikes the Percussion.
@@ -116,6 +116,7 @@ open with the new one.
     brigade lines swung in opposite directions, flutes only, in stereo, at the Leslie rocker's speeds (6.25 and 0.72 turns a second; the slow one is computed from the parts). No speaker is
     imitated: on the organ a stereo line out is taken from the amplifiers, before the speakers (Dwg. 31). The lows had one bass amplifier for both sides, so here what the sides
     have of their own goes through that drawing's high-pass (140 Hz) and the lows stay in the middle. The flutes skip the plugin's tube amplifier; the other tabs go through it, as on Stereo.
+    The Flutes rocker of STEREO rests meanwhile (as at Centre, drawn faded); the other three still place the reeds and strings.
   - Its two sliders are on the panel with this organ alone, in the room between two groups, so nothing else moves.
   - Look: black gloss and brushed aluminium, and tabs of clear coloured plastic with a lamp inside (`TabButton::paintGlass`), after the owner's photographs.
 - **Tibia 1 3/5' and Tibia 1'** (`sw_tibia135`, `sw_tibia1`), the H25R's: the first keyed directly like the Nazard, the second with the 2'.
@@ -695,6 +696,10 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   Great keys C1..C4 form the chord; each held Swell key between C3 and C6 gets the chord notes that
   lie 3 to 11 semitones below it (points F2..A5), through the 8'-4'-2' system. The same note and the
   two just below the melody are left out. Soft 330 V, Full 430 V. (Manual's note names.)
+  - The field beside the rocker brings the MX-1's other two AOC tabs to every organ (owner, 2027-01-02; `aoc_open`, `aoc_plays`). Open (its Open Harmony: circuit text
+    "AOC data" and the checkout chart on p. 93): the chord notes 6 to 11 and 13 to 17 semitones below, so each sounds once and those within five of the melody go an
+    octave lower. Played by the tabs, by the Symphonizers that are on the Swell (its AOC Symphonic), or by both; with the SYMPH key off, the tabs.
+  - The MX-1 has no contact bars, so with that organ the melody may be anywhere on the Swell. On the other two, Open also reaches under F2, where they have no bar.
 - Accomp 8' is the level of the Great's 8' voices (`gr_accomp_level`, Soft / Med., default Med.), not a voice.
   On the Lincolnwood / Festival (Dwg. 5B) it loads each 8' group of the lower manual to ground, with 47K up
   (SOFT) or 150K down (MED.); Solo 8' takes the load off, so with it down Accomp does nothing. It has no row in
