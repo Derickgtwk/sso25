@@ -3470,7 +3470,7 @@ int main (int argc, char** argv)
         CHECK (step (dl, 91000, 95000) < 1.6f * step (dl, 60000, 90000) && step (wl, 91000, 95000) < 1.6f * step (wl, 60000, 90000), "MX-1 tremolo: no click as it is switched");
 
         // the same tab is about as loud as on the SSO-25
-        for (int v : { 2, 3, 7, 10 })
+        for (int v : { 2, 3, 7, 10, kVoiceEffectBase + 2, kVoiceChimes, kVoiceXylophone })
         {
             double d = 0.0; int n = 0;
             for (int k = 6; k < kNumKeys; k += 12, ++n)
@@ -3478,6 +3478,18 @@ int main (int argc, char** argv)
             CHECK (std::fabs (d / n) < 3.0, "MX-1, voice %d: as loud as the SSO-25's on average (%+.1f dB)", v, d / n);
         }
     }
+
+    // No tab changes its footage with the organ (owner, 2027-01-02): what an organ wires in its own way is the tab's own pitch, or that and the octaves above it
+    for (int organ = 1; organ <= 2; ++organ)
+        for (int v = 0; v < kNumVoices; ++v)
+        {
+            if (! rewiredOn (organ, v)) continue;
+            constexpr int semitones[kNumFootages] = { -12, 0, 12, 24, 7, 7, 19, 28, 36, 31 };   // in the order of Footage
+            int usual = 99, own = 99;
+            for (int i = 0; i < kVoices[v].numComps; ++i) usual = std::min (usual, semitones[kVoices[v].comps[i].foot]);
+            for (const auto& c : ownWiringOf (organ)) if (c.voice == v) own = std::min (own, semitones[c.foot]);
+            CHECK (own == usual, "organ %d, voice %d: the same footage as on the SSO-25", organ, v);
+        }
 
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;

@@ -25,7 +25,6 @@ inline yup::String tabName (const TabDef& t)
 // A text written with the Lincolnwood's names for the flutes, or a parameter's name, as the chosen organ calls them (see kFluteTabs).
 inline yup::String withFluteNames (yup::String text, int organ)
 {
-    if (organ == 2) text = text.replace ("Swell Clarinet 8'", "Swell Clarinet 16'").replace ("Swell Cello 16'", "Swell Cornet 16'");
     if (organ != 1) return text.replace ("Tibia Main/Leslie", "Flutes Main/Leslie").replace ("Pan Tibia", "Pan Flutes").replace ("Ensemble Tibia", "Ensemble Flutes");
     if (text.startsWith ("Pedal")) return text;   // the pedals' own Flute
     for (auto* foot : { "16'", "8'", "4'" }) text = text.replace (yup::String ("Flute ") + foot, yup::String ("Tibia ") + foot);

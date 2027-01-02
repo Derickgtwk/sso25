@@ -51,8 +51,6 @@ public:
     void setFluteNames (int organ);
     // the MX-1's tabs (owner's photos, 2027-01-02): clear coloured plastic with a lamp inside, lit while the tab is on
     void setGlass (bool shouldBeGlass) { if (glass != shouldBeGlass) { glass = shouldBeGlass; lastShadowKey = -1.0e9f; repaint(); } }
-    const char* otherFoot = nullptr;           // and its footage there (footOn)
-    const char* foot() const { return otherFoot != nullptr ? otherFoot : def.foot; }
     const char* otherName = nullptr;           // what the chosen organ calls it (null: the tab's own name), see fluteNameOn
     const char* name() const { return otherName != nullptr ? otherName : threeName != nullptr ? threeName : def.name; }
     const char* threeName = nullptr;           // a three-way rocker's name, printed between its top and middle words

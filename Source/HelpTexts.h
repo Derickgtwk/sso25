@@ -169,8 +169,6 @@ inline constexpr HelpText kHelpTexts[] = {
       "The Swell's tabs ring on after you let go of the key, all but the mutations. Slider: as long as the SUSTAIN slider says. Long: the slider at its top." },
     { "ui_mx1_percussion", "Percussion: Off / Short / Long",
       "One flute, 4' or 2 2/3' (right-click), struck by each new key, near a Hammond's. Long dies away more slowly. Its volume: the PERCUSS slider." },
-    { "ui_mx1_clarinet", "Clarinet 16'", "The MX-1's Clarinet, an octave below the keys. On the other organs this tab is a Clarinet 8'." },
-    { "ui_mx1_cornet", "Cornet 16'", "The MX-1's Cornet, bright, an octave below the keys. On the other organs this tab is a Cello 16'." },
     { "ui_trem_102", "Leslie speed: Slow / Stop / Fast",
       "Slow: the straight sound stands still and the celeste turns slowly around it. Stop: the celeste's drum stops too. Fast: the "
       "tremolo drums play at once, and the celeste's takes about 15 seconds to catch up. Celeste on or off: in the MODE menu." },

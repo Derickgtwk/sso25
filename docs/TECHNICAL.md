@@ -101,9 +101,9 @@ open with the new one.
     coils; only the 1' repeats, on its last octave.
   - Flutes (Dwg. 4, `FiltersMX1.h`): eight three pole filters a footage, from the printed values; the 8' third harmonic is some 33 dB down. The plugin's 1 3/5' and
     1 1/3', which the organ had not, use the filter of the nearest pitch.
-  - Reeds and strings (Dwg. 7, `kMX1Comps`): square waves of one, two or three octaves, one filter a tab. Real stops: Trombone 16', Clarinet 16', Cornet 16' and
-    Kinura 8' on the Swell, Diapason and Vox Humana on the Great. The Swell's Clarinet 8' and Cello 16' tabs are those two 16' reeds with this organ, and change their lettering; the Great's
-    Clarinet and Cornet 8' have the same filters an octave up. The others play the Lincolnwood's filters from the MX-1's tones. Levels are matched by ear's measure, not printed.
+  - Reeds and strings (Dwg. 7, `kMX1Comps`): square waves of one, two or three octaves, one filter a tab. Real stops: Trombone 16' and
+    Kinura 8' on the Swell, Diapason and Vox Humana on the Great, and Clarinet and Cornet, 16' there and 8' here (the same filters an octave up): no tab changes its pitch, its place or its
+    name from one organ to another, the flutes' names apart, so a registration stays what it was (owner, 2027-01-02). The others play the Lincolnwood's filters from the MX-1's tones. Levels are matched by ear's measure, not printed.
   - Keys (Dwg. 3 and 9, `kMX1Swell`, `kMX1Great`). Swell: 47 uF through 82 ohm, released through 470; the sustain's length is its slider's
     (`mx1_sustain`, `controlMX1`; where it stands at first is this plugin's choice), and Long is that slider at its top. Great: 22 uF through 180 ohm, released through 1180, its sustain at a fixed voltage. The mutations have no sustain. The organ had
     no slow attack for its tabs (Attack is this plugin's) and one vibrato speed, 6.3 a second, between the two here. Not imitated: the small capacitors on the 4' gates.

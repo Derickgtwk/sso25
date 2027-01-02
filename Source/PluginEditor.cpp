@@ -334,11 +334,10 @@ void TabButton::paintGlass (yup::Graphics& g, const yup::Path& shape, R face, fl
 
 void TabButton::setFluteNames (int organ)
 {
-    const auto *now = fluteNameOn (organ, paramID.toRawUTF8()), *feet = footOn (organ, paramID.toRawUTF8());
-    if (now == otherName && feet == otherFoot) return;
+    const auto *now = fluteNameOn (organ, paramID.toRawUTF8());
+    if (now == otherName) return;
     otherName = now;
-    otherFoot = feet;
-    setTitle (organ == 2 && (now != nullptr || feet != nullptr) && ! isRocker() ? yup::String (name()).removeCharacters ("-") + " " + foot() : withFluteNames (tabName (def), organ));
+    setTitle (withFluteNames (tabName (def), organ));
     repaint();
 }
 
@@ -870,7 +869,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const auto nf = letters (fs);
         yup::StringArray lines;
         lines.addTokens (unhyphenated (name()), " ", "");
-        if (*foot() != 0) lines.add (printedFeet (foot()));
+        if (*def.foot != 0) lines.add (printedFeet (def.foot));
         float y = area.getY() + face.getHeight() * 0.20f;
         g.setFillColor (ink);
         for (auto& l : lines)
@@ -918,7 +917,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
                 else lines.add (wd);
             }
         }
-        if (*foot() != 0) lines.add (printedFeet (foot()));
+        if (*def.foot != 0) lines.add (printedFeet (def.foot));
         const float lineH = fs + 1.2f;
         float y = 0.5f * (top.getBottom() + bottom.getY()) - lineH * (float) lines.size() * 0.5f;
         g.setFillColor (ink);
@@ -937,15 +936,15 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     float y = area.getY() + face.getHeight() * 0.12f;
     // as on the console's tabs, the footage line sits at the same height on every tab of a row:
     // a name on fewer lines starts lower (owner, 2026-12-17)
-    if (*foot() != 0) y += lineH * (float) yup::jmax (0, 2 - lines.size());
+    if (*def.foot != 0) y += lineH * (float) yup::jmax (0, 2 - lines.size());
     g.setFillColor (ink);
     for (auto& l : lines)
     {
         skin::text (g, printed (l), nf, { area.getX(), y, area.getWidth(), lineH }, C, 0.05f);
         y += lineH;
     }
-    if (*foot() != 0)
-        skin::text (g, printedFeet (foot()), letters (kTabFoot), { area.getX(), y, area.getWidth(), lineH }, C, 0.03f, 0.6f);
+    if (*def.foot != 0)
+        skin::text (g, printedFeet (def.foot), letters (kTabFoot), { area.getX(), y, area.getWidth(), lineH }, C, 0.03f, 0.6f);
     if (*def.sub != 0)
     {
         // the keying printed on an effect tab, on up to three lines
@@ -4281,7 +4280,7 @@ const char* LowreyAudioProcessorEditor::helpNow (const char* helpId)
     }
     if (proc.getOrgan() == 2)   // the MX-1's own
     {
-        static const char* mx1[][2] = { { "sw_cello16", "ui_mx1_cornet" }, { "sw_clarinet8", "ui_mx1_clarinet" }, { "fx_sust_on", "ui_mx1_sustain" }, { kParamPercussion, "ui_mx1_percussion" } };
+        static const char* mx1[][2] = { { "fx_sust_on", "ui_mx1_sustain" }, { kParamPercussion, "ui_mx1_percussion" } };
         for (auto& m : mx1) if (sameId (helpId, m[0])) return m[1];
     }
     const int leslie = leslieMode();
