@@ -581,6 +581,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     // (the same three places, 0/1/2) outside it; the mode picks the set, each keeps its own
     for (int i = 0; i < 4; ++i)
         s.stereo[i] = yup::jlimit (0, 2, (int) std::lround (val (leslieMode() == kLeslieInternal ? ap.stereo[i] : ap.pan[i])));
+    if (s.stereophaze) s.stereo[2] = 1;   // the flutes turn on both sides: their rocker rests, for their Ensemble too
     s.synthCancel = on (ap.synthCancel);
     s.stringVoices = (on (ap.strLow) ? 1u : 0u) | (on (ap.strHigh) ? 2u : 0u);
     s.stringManual = on (ap.strManual) ? 1 : 0;

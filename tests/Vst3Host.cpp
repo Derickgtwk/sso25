@@ -1184,6 +1184,26 @@ int main (int argc, char** argv)
             check (level[2] > level[0] * 0.9, "with the flutes as tabs the drawbar's level does not count (rms)", level[0], level[2]);
         }
 
+        // the Flutes rocker of STEREO puts them at the left, and rests while the MX-1's electronic Leslie turns them on both sides
+        for (int rotor = 0; rotor < 2; ++rotor)
+        {
+            char xml[500];
+            snprintf (xml, sizeof xml, "<LowreyState><PARAM id=\"sw_flute8\" value=\"1\"/><PARAM id=\"ensemble\" value=\"1\"/><PARAM id=\"ens_tibia\" value=\"1\"/>"
+                      "<PARAM id=\"leslie_ext\" value=\"1\"/><PARAM id=\"pan_tibia\" value=\"0\"/><PARAM id=\"mx1_trem\" value=\"%d\"/></LowreyState>", rotor);
+            Stream st; st.d.assign (xml, xml + strlen (xml));
+            p.comp->setState (&st);
+            if (p.ctrl) { st.pos = 0; p.ctrl->setComponentState (&st); }
+            rmsOver (190);
+            Events one; one.note (true, 0, 72);
+            p.block (&one); rmsOver (60);
+            double left = 0.0, right = 0.0;
+            for (int b = 0; b < 190; ++b) { p.block(); for (float v : p.L) left += (double) v * v; for (float v : p.R) right += (double) v * v; }
+            left = std::sqrt (left / (190 * BS)); right = std::sqrt (right / (190 * BS));
+            if (rotor == 0) check (left > 1.0e-3 && right < left * 0.05, "Flutes at Left: only on the left (rms left, right)", left, right);
+            else check (right > left * 0.8 && right < left * 1.25, "Flutes at Left with the MX-1's electronic Leslie: on both sides (rms left, right)", left, right);
+            sendCc (0, 123, 0);
+        }
+
         // panic: CC 123 releases held notes
         {
             p.block (&on);

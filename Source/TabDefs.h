@@ -402,9 +402,9 @@ inline constexpr const char* kParamLeslieCeleste = "leslie_celeste";
 // leslie_ext on Stereo with this on; the other two ways out leave it silent), and, with the Organ on MX-1, the harmonic of its percussion (in the Percussion rocker's menu)
 inline constexpr const char* kParamMX1Trem = "mx1_trem", *kParamPercHarmonic = "perc_harmonic";
 // and its two sliders, on the panel with that organ alone (owner, 2027-01-02): how long the Swell rings while the Sustain rocker is on its
-// middle (at the bottom, Long, it is the slider at its top), and the percussion's volume
+// middle (at the bottom, Max, it is the slider at its top), and the percussion's volume
 inline constexpr const char* kParamMX1Sustain = "mx1_sustain", *kParamMX1Percuss = "mx1_percuss";
-inline constexpr const char* kSustainWordsMX1[] = { "Off", "Slider", "Long" };
+inline constexpr const char* kSustainWordsMX1[] = { "Off", "Slider", "Max" };   // not Med. / Long: both are places of the slider (owner, 2027-01-02)
 // The Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place, SynthSymphonizer.h):
 // a strip of faders, no preset buttons. Faders 0..1; wave 0 Square 1 Saw 2 Pulse; filter 0 Low 1 Band 2 High;
 // mode 0 Poly 1 Solo; manual 0 Lower 1 Upper 2 Pedals; cancel: the organ on its manual silenced while it sounds.

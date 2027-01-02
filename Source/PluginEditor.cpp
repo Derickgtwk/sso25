@@ -3611,7 +3611,9 @@ void LowreyAudioProcessorEditor::buildTabs()
         const yup::String id = t->paramID;
         if (id == kParamStereoSwell || id == kParamStereoGreat || id == kParamStereoTibia || id == kParamStereoReed)
         {
-            t->isDisabled = [this] { return leslieMode() == kLeslieLine; };
+            // and with the MX-1's electronic Leslie the flutes take both sides by themselves (owner, 2027-01-02)
+            const bool flutes = id == kParamStereoTibia;
+            t->isDisabled = [this, flutes] { const int mode = leslieMode(); return mode == kLeslieLine || (flutes && mode == kLeslieStereo && electronicRotor()); };
             // outside the built-in Leslie the same rocker pans, with a setting of its own
             t->altParamID = id == kParamStereoSwell ? kParamPanSwell : id == kParamStereoGreat ? kParamPanGreat
                           : id == kParamStereoTibia ? kParamPanTibia : kParamPanReed;
@@ -4333,8 +4335,11 @@ const char* LowreyAudioProcessorEditor::helpNow (const char* helpId)
     const int leslie = leslieMode();
     static const char* stereo[4][2] = { { kParamStereoSwell, kParamPanSwell }, { kParamStereoGreat, kParamPanGreat },
                                         { kParamStereoTibia, kParamPanTibia }, { kParamStereoReed, kParamPanReed } };
+    if (leslie == kLeslieStereo && electronicRotor() && sameId (helpId, kParamStereoTibia)) return "ui_stereo_mx1";
     if (leslie != kLeslieInternal)
+    {
         for (auto& rocker : stereo) if (sameId (helpId, rocker[0])) return leslie == kLeslieLine ? "ui_stereo_line" : rocker[1];
+    }
     else if (proc.getLeslieUnit() == lowrey::leslie::Speakers::k102)
     {
         if (sameId (helpId, kParamLeslieTrem)) return "ui_trem_102";

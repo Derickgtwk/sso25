@@ -165,10 +165,10 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamPercHarmonic, "MX-1 Percussion Harmonic",
       "With the Organ on MX-1: which flute the Percussion strikes, the 4' or the 2 2/3'." },
     { kParamMX1Sustain, "MX-1 Sustain Length",
-      "With the Organ on MX-1: how long the Swell rings with the Sustain rocker on Slider, from nothing at the bottom to a little over two seconds at the top. On Long it stands at the top." },
+      "With the Organ on MX-1: how long the Swell rings with the Sustain rocker on Slider, from nothing at the bottom to a little over two seconds at the top. On Max it stands at the top." },
     { kParamMX1Percuss, "MX-1 Percussion Volume", "With the Organ on MX-1: how loud the Percussion is beside the tabs." },
-    { "ui_mx1_sustain", "Sustain: Off / Slider / Long",
-      "The Swell's tabs ring on after you let go of the key, all but the mutations. Slider: as long as the SUSTAIN slider says. Long: the slider at its top." },
+    { "ui_mx1_sustain", "Sustain: Off / Slider / Max",
+      "The Swell's tabs ring on after you let go of the key, all but the mutations. Slider: as long as the SUSTAIN slider says. Max: as with the slider at its top, wherever it is." },
     { "ui_mx1_percussion", "Percussion: Off / Short / Long",
       "One flute, 4' or 2 2/3' (right-click), struck by each new key, near a Hammond's. Long dies away more slowly. Its volume: the PERCUSS slider." },
     { "ui_trem_102", "Leslie speed: Slow / Stop / Fast",
@@ -199,6 +199,8 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamPanReed, "Reeds and strings: Left / Centre / Right",
       "Where all that is not a flute sits between your speakers, the Choir and synthesizer included. At Centre, the "
       "Swell and Great rockers decide. With a Leslie as MODE, this one chooses Main or Leslie instead." },
+    { "ui_stereo_mx1", "Flutes", "Does nothing while the Leslie's MODE is MX-1: its electronic Leslie spreads the flutes over both sides by itself. The Swell, Great and "
+      "Reeds rockers still place the other tabs." },
     { "ui_stereo_line", "Stereo", "Does nothing while the Leslie's MODE is Line, where each manual has an output of its own." },
 
     // ---------------------------------------------------------------- Swell to Great, trem, cancel, volumes, pedal
