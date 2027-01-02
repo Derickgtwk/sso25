@@ -321,9 +321,9 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamBrassVolume, "Wow Wow Volume", "How loud the Wow Wow is against the other tabs." },
 
     // ---------------------------------------------------------------- synthesizer
-    { "ui_wave_square", "Square wave", "Hollow and full. It comes from the organ's own tone generator, as on the GAK25H." },
-    { "ui_wave_saw",    "Saw wave",    "Bright, for brass and strings. It comes from the organ's own tone generator, as on the H25-4 and D575." },
-    { "ui_wave_pulse",  "Pulse wave",  "Its own oscillator, from hollow to thin and nasal: PULSE WIDTH and WIDTH SWEEP shape it." },
+    { "ui_wave_square", "Square wave", "Hollow and full. It comes from the Symphonizer's own generator, apart from the organ's, as on the Lowrey MX-1." },
+    { "ui_wave_saw",    "Saw wave",    "Bright, for brass and strings. It comes from the Symphonizer's own generator, apart from the organ's, as on the Lowrey MX-1." },
+    { "ui_wave_pulse",  "Pulse wave",  "From hollow to thin and nasal: PULSE WIDTH and WIDTH SWEEP shape it." },
     { "ui_synth_ens",   "Ensemble (synthesizer)", "Sends the synthesizer through the Ensemble too." },
     { kParamSynthFilter, "Filter: Low / Band / High",
       "Low keeps what is below FILTER TUNE: round and dark. Band keeps only a narrow part around it: the Wow Wow sound. High keeps what is above "

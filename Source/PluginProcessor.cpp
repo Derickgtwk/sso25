@@ -580,7 +580,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
         y.fourPole = on (ap.synthFourPole);
         y.oboe = val (ap.synthExtra[0]); y.banjo = val (ap.synthExtra[1]); y.strike = val (ap.synthExtra[2]);
         const float off = val (ap.synthExtra[3]) - 0.5f;
-        y.tuneCents = std::abs (off) < 0.01f ? 0.0f : 200.0f * off;   // a semitone down .. up; near the middle with the organ, on its generators
+        y.tuneCents = std::abs (off) < 0.01f ? 0.0f : 200.0f * off;   // a semitone down .. up, in tune near the middle
     }
     {
         auto& y = s.solo;

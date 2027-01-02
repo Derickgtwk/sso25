@@ -757,24 +757,25 @@ int main (int argc, char** argv)
                         if (r < 0.0) ++bad; else if (r < 1e-4) ++quiet;
                     }
         CHECK (bad == 0 && quiet == 0, "Synth: every wave, filter and mode at the faders' ends sounds and stays finite (%d not finite, %d quiet)", bad, quiet);
-        // Square and Saw are the organ's divider tones (2026-12-22): the strip's vibrato can't bend them, the
-        // Pulse (its own oscillator) it does; and a Saw (the stairstep) is not the Square
+        // every wave is from the synthesizer's own generator (2027-01-02): the strip's vibrato bends all three; and a Saw is not the Square
         {
             for (int w : { (int) SynthSymphonizer::Square, (int) SynthSymphonizer::Saw, (int) SynthSymphonizer::Pulse })
             {
                 SynthSymphonizer::Params q = on; q.wave = w; q.pw = 0.3f; q.cutoff = 1.0f; q.envAmt = 0.0f;
                 SynthSymphonizer::Params qv = q; qv.vibDelay = 0.0f; qv.vibDepth = 1.0f;
                 std::vector<float> a, b; play (q, false, -1, 0.8, 0.05, &a); play (qv, false, -1, 0.8, 0.05, &b);
-                CHECK ((a == b) == (w != SynthSymphonizer::Pulse), "Synth: the %s the strip's vibrato", w == 0 ? "Square (divider tones) ignores" : w == 1 ? "Saw (divider stairstep) ignores" : "Pulse (own oscillator) takes");
+                CHECK (a != b, "Synth: the %s takes the strip's vibrato", w == 0 ? "Square" : w == 1 ? "Saw" : "Pulse");
             }
             SynthSymphonizer::Params qs = on, qw = on; qs.wave = SynthSymphonizer::Square; qw.wave = SynthSymphonizer::Saw;
             std::vector<float> a, b; play (qs, false, -1, 0.4, 0.05, &a); play (qw, false, -1, 0.4, 0.05, &b);
-            CHECK (a != b, "Synth: Saw (stairstep) differs from Square");
-            // the Pulse follows the organ's glide (a semitone down), as the Square and Saw do through the generator
+            CHECK (a != b, "Synth: Saw differs from Square");
+            // all follow the organ's glide (a semitone down), and the TUNING reaches them through the engine
+            for (int w : { (int) SynthSymphonizer::Square, (int) SynthSymphonizer::Saw, (int) SynthSymphonizer::Pulse })
             {
-                SynthSymphonizer::Params qp = on; qp.wave = SynthSymphonizer::Pulse; qp.pw = 0.3f; qp.cutoff = 1.0f; qp.envAmt = 0.0f;
-                auto glided = [&] (bool glide)
+                SynthSymphonizer::Params qp = on; qp.wave = w; qp.pw = 0.3f; qp.cutoff = 1.0f; qp.envAmt = 0.0f;
+                auto glided = [&] (bool glide, float cents = 0.0f)
                 {
+                    qp.tuneCents = cents;
                     Engine e; e.prepare (SR); Settings s; s.synth = qp; e.setSettings (s);
                     e.setGlideSwitch (glide); e.noteOn (Engine::kUpper, 24);
                     std::vector<float> x ((size_t) (SR * 0.5)); e.render (x.data(), (int) x.size());
@@ -782,13 +783,15 @@ int main (int argc, char** argv)
                     return zc;
                 };
                 const int z0 = glided (false), z1 = glided (true);
-                CHECK (z1 < z0 && z1 > z0 * 0.88, "Synth: the Pulse follows the organ's glide down a semitone (%d -> %d crossings)", z0, z1);
+                CHECK (z1 < z0 && z1 > z0 * 0.88, "Synth: wave %d follows the organ's glide down a semitone (%d -> %d crossings)", w, z0, z1);
+                const int zt = glided (false, -100.0f);
+                CHECK (std::abs (zt - z1) <= 2, "Synth: wave %d, TUNING a semitone down (%d -> %d crossings)", w, z0, zt);
             }
-            // the 4' past the bank's top (F6 .. C7) folds back an octave, as the organ's 4' does
+            // the 4' sounds up to the top key
             for (int w : { (int) SynthSymphonizer::Square, (int) SynthSymphonizer::Saw })
             {
                 SynthSymphonizer::Params q = on; q.wave = w; q.f8 = 0.0f; q.f4 = 1.0f; q.cutoff = 1.0f;
-                CHECK (play (q, false, -1, 0.5, 0.05, nullptr, nullptr, nullptr, { 60 }) > 1e-3, "Synth: the %s 4' sounds on the top key (folds back past E7)", w == 0 ? "Square" : "Saw");
+                CHECK (play (q, false, -1, 0.5, 0.05, nullptr, nullptr, nullptr, { 60 }) > 1e-3, "Synth: the %s 4' sounds on the top key", w == 0 ? "Square" : "Saw");
             }
         }
         // Cancel Upper: the upper organ silenced, the synthesizer left
@@ -902,7 +905,7 @@ int main (int argc, char** argv)
                 for (size_t i = i0; i < x.size(); ++i) z += (double) x[i] * (0.5 - 0.5 * std::cos (6.283185307179586 * (double) (i - i0) / (double) (x.size() - i0))) * std::polar (1.0, -6.283185307179586 * hz * (double) i / SR);
                 return 20.0 * std::log10 (std::abs (z) + 1e-12);
             };
-            SynthSymphonizer::Params q; q.aA = 0.0f; q.aS = 1.0f; q.wave = SynthSymphonizer::Square;
+            SynthSymphonizer::Params q; q.aA = 0.0f; q.aS = 1.0f; q.wave = SynthSymphonizer::Square; q.own = true;
             // Oboe and Banjo: a harmonic under a resonance stands out of its neighbours, by the same hertz on two notes
             auto only = q; only.mixFilter = 0.0f; only.oboe = 1.0f;
             const auto oboe = run (only, { 12 }, 1.0), flat = run ([&] { auto f = q; f.mixFilter = 0.0f; f.mixBrass[2] = 1.0f; return f; }(), { 12 }, 1.0);
@@ -917,7 +920,7 @@ int main (int argc, char** argv)
             only.banjo = 0.0f; only.strike = 1.0f;
             const auto strike = run (only, { 24 }, 1.0);
             CHECK (rms (std::vector<float> (strike.begin(), strike.begin() + (long) (SR * 0.03)), 0) > 1e-3 && rms (strike, (size_t) (SR * 0.5)) == 0.0, "Strike: a tick at the start of the note and nothing after");
-            // Tuning: the organ's squares do not follow, so the sound comes from the generator here; its octaves are one count, divided
+            // Tuning: the generator here; its octaves are one count, divided
             auto tuned = q; tuned.tuneCents = 50.0f;
             const double c5 = 65.40639 * 4.0, up = c5 * std::pow (2.0, 50.0 / 1200.0);
             const auto in = run (q, { 24 }, 2.0), out = run (tuned, { 24 }, 2.0);

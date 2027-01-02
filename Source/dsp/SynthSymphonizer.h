@@ -16,7 +16,10 @@ namespace lowrey
 // no preset buttons, only a strip of faders. It is not a model of one circuit; it is built from the parts the
 // plugin's Symphonizers already have, each as a free control:
 //   source    - the footages 16', 8', 4' as level faders (the GAK took 8' only, the H25/D575 8' + 16');
-//               the wave: square, sawtooth or pulse. Square and Saw are the organ's own divider tones
+//               the wave: square, sawtooth or pulse. Since 2027-01-02 (owner) the synthesizer and the Solo have
+//               generators of their own for all three, as the MX-1's do (`own`): they take the strip's tuning and
+//               vibrato, sound the same on every organ, and follow the organ's vibrato and glide line. Only the
+//               Double Bass still is as the synthesizer was before: Square and Saw the organ's own divider tones
 //               (owner, 2026-12-22), as every Lowrey Symphonizer took them from its organ's generator:
 //               Square = the divider square of each footage (the GAK brass, the Freeman); Saw = the
 //               stairstep, each footage's square plus the octaves above at half, a quarter, an eighth, a
@@ -194,7 +197,7 @@ public:
         float tuneCents = 0.0f;
         bool fourPole = false;            // the Low Pass as the MX-1's: four poles, 24 dB an octave (owner, 2027-01-02)
         float oboe = 0.0f, banjo = 0.0f, strike = 0.0f;   // the MX-1's, beside the filter (owner, 2027-01-02): see process()
-        bool own = false;                 // every wave from the oscillators here, not the organ's dividers: it can be tuned apart
+        bool own = false;                 // every wave from the generator here, not the organ's dividers: tuning and vibrato of its own (the synthesizer and the Solo)
     };
 
     void prepare (double sampleRate) noexcept
@@ -234,12 +237,8 @@ public:
             const double x = (double) std::clamp (i == 0 ? p.mixFilter : p.mixBrass[i - 1], 0.0f, 1.0f);
             mixTarget[i] = x * x;                        // an audio taper, as the Volume
         }
-        const float x[kExtra] { p.oboe, p.banjo, p.strike, 0.0f };
+        const float x[kExtra] { p.oboe, p.banjo, p.strike };
         for (int i = 0; i < kExtra; ++i) { const double v = (double) std::clamp (x[i], 0.0f, 1.0f); extraTarget[i] = v * v; }
-        // Tuned away from the organ, its generators cannot follow. The MX-1's Orchestral has a generator of its own (schematic 22): one
-        // oscillator, twelve notes, dividers for the octaves. So here, and over to it in some 10 ms; in tune it is the organ's again.
-        extraTarget[Apart] = p.tuneCents != 0.0f ? 1.0 : 0.0;
-        if (p.tuneCents != 0.0f) tuneRatio = std::pow (2.0, (double) p.tuneCents / 1200.0);   // kept on the way back
         rA = rate (p.aA, 0.001, 3.0); rD = rate (p.aD, 0.005, 5.0); rR = rate (p.aR, 0.005, 5.0);
         fA = rate (p.fA, 0.001, 3.0); fD = rate (p.fD, 0.005, 5.0); fR = rate (p.fR, 0.005, 5.0);
     }
@@ -270,7 +269,7 @@ public:
     // the divider tones the live voices read (Square and Saw): index t of the 65-tone bank, C2 = 0
     template <typename Need> void neededTones (const bool* upperHeld, const bool* lowerHeld, int pedal, Need&& need) const noexcept
     {
-        if (p.wave == Pulse || p.own || (extra[Apart] == 1.0 && extraTarget[Apart] == 1.0)) return;
+        if (p.wave == Pulse || p.own) return;
         auto key = [&] (int k)
         {
             for (int o = 0; o < 6; ++o) { const int t = toneOf (k, o); if (t >= 0) need (t); }
@@ -298,24 +297,13 @@ public:
                 extra[i] += (extraTarget[i] - extra[i]) * cSmooth;
                 if (std::fabs (extra[i] - extraTarget[i]) < 1.0e-6) extra[i] = extraTarget[i];
             }
-        const double apart = p.wave == Pulse || p.own ? 0.0 : extra[Apart];
-        if (apart > 0.0)
-            for (int n = 0; n < 12; ++n)
-            {
-                masterStep[n] = kNoteHz[n] * organPitch * tuneRatio / sr;
-                master[n] += masterStep[n];
-                if (master[n] >= 1.0) master[n] -= 1.0;
-            }
-        // tone t of the bank: the organ's, or this generator's, an octave being its note's count divided by two less often
-        auto tone = [&] (int t)
+        // The generator of its own (the MX-1's schematic 22: one oscillator, twelve notes, dividers for the octaves) runs on under the notes,
+        // so a new one comes in wherever its count stands, and octaves are always locked to each other
+        if (generated())
         {
-            if (apart == 0.0) return (double) sq[t];
-            const double m = (double) (1 << (t / 12)), dt = std::min (masterStep[t % 12] * m, 0.45);
-            double ph = master[t % 12] * m;
-            ph -= std::floor (ph);
-            const double y = (ph < 0.5 ? 1.0 : -1.0) + blep (ph, dt) - blep (ph < 0.5 ? ph + 0.5 : ph - 0.5, dt);
-            return apart == 1.0 ? y : (double) sq[t] + apart * (y - (double) sq[t]);
-        };
+            const double ratio = organPitch * (p.tuneCents != 0.0f ? std::pow (2.0, (double) p.tuneCents / 1200.0) : 1.0) / sr;
+            for (int n = 0; n < 12; ++n) { master[n] += 0.5 * kNoteHz[n] * ratio; if (master[n] >= 1.0) master[n] -= 1.0; }
+        }
         const bool networks = mix[1] > 0.0 || mix[2] > 0.0 || mix[3] > 0.0 || mix[4] > 0.0;
         if (p.manual == 2) mono (pedal < kNumKeys ? pedal : kNumKeys - 1);
         else keys (p.manual == 1 ? upperHeld : lowerHeld);
@@ -380,9 +368,9 @@ public:
                 // footage o = 0 (16'), 1 (8'), 2 (4'): the square of that footage, or its stairstep
                 auto foot = [&] (int o)
                 {
-                    if (p.wave == Square) { const int t = toneOf (v.key, o); return t >= 0 ? tone (t) : 0.0; }
+                    if (p.wave == Square) { const int t = toneOf (v.key, o); return t >= 0 ? (double) sq[t] : 0.0; }
                     double y = 0.0, w = 1.0;
-                    for (int u = o; u < o + 4; ++u, w *= 0.5) { const int t = toneOf (v.key, u, u == o); if (t >= 0) y += w * tone (t); }
+                    for (int u = o; u < o + 4; ++u, w *= 0.5) { const int t = toneOf (v.key, u, u == o); if (t >= 0) y += w * (double) sq[t]; }
                     return y * kStairScale;
                 };
                 if (p.f16 > 0.0f) x += (double) p.f16 * foot (0);
@@ -508,9 +496,14 @@ private:
                 if ((! v.gate && best->gate) || (v.gate == best->gate && v.age < best->age)) best = &v;
         }
         auto& v = *best;
-        if (v.key < 0) { v.filter.reset(); for (auto& c : v.pole) c = 0.0; v.aEnv = v.fEnv = 0.0; for (auto& q : v.ph) q = 0.0; }
+        if (v.key < 0) { v.filter.reset(); for (auto& c : v.pole) c = 0.0; v.aEnv = v.fEnv = 0.0; for (auto& q : v.ph) q = 0.0; if (generated()) seed (v, k); }
         v.key = k; v.gate = true; v.t = 0.0; v.aStage = 0; v.fStage = 0; v.age = ++ageCounter; v.fresh = true;
         hit (v);
+    }
+    // key k's three footages where the generator's dividers stand now
+    void seed (Voice& v, int k) const noexcept
+    {
+        for (int o = 0; o < 3; ++o) { const double x = master[k % 12] * (double) (1 << (k / 12 + o)); v.ph[o] = x - std::floor (x); }
     }
     void hit (Voice& v) const noexcept { if (p.strike > 0.0f) { v.hit = 1.0; v.rise = 1.0; } }
     void noteOff (int k) noexcept
@@ -632,12 +625,13 @@ private:
     static constexpr int kMix = 1 + BrassNetworks::kNum;
     double mix[kMix] { 1.0 }, mixTarget[kMix] { 1.0 };   // the filter, then the networks
     BrassNetworks brass;
-    enum { Oboe = 0, Banjo, Strike, Apart, kExtra };   // what stands beside the filter; Apart: on the generator here instead of the organ's
-    double extra[kExtra] {}, extraTarget[kExtra] {}, tuneRatio = 1.0, rStrike = 0.999, rRise = 0.95;
+    enum { Oboe = 0, Banjo, Strike, kExtra };   // what stands beside the filter
+    double extra[kExtra] {}, extraTarget[kExtra] {}, rStrike = 0.999, rRise = 0.95;
     static constexpr double kStrike = 0.018, kStrikeHz = 4823.0, kStrikeLevel = 2.0;   // the fall, s (ESTIMATE); the Mandolin's 22K and .0015 uF
     OboeFormants oboe;
     BanjoFormants banjo;
-    double master[12] {}, masterStep[12] {};   // the generator of its own: the twelve notes in their lowest octave, C2 .. B2
+    double master[12] {};   // the generator of its own: its twelve notes in their lowest octave, C1 .. B1 (the 16')
+    bool generated() const noexcept { return p.own && p.wave != Pulse; }
     static constexpr double kNoteHz[12] { 65.40639, 69.29566, 73.41619, 77.78175, 82.40689, 87.30706, 92.49861, 97.99886, 103.82617, 110.0, 116.54094, 123.47083 };
     Biquad strikeHigh;
     bool networksRan = false, oboeRan = false, banjoRan = false, strikeRan = false;

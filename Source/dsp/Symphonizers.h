@@ -70,7 +70,8 @@ public:
         // the strings have their own model (owner, 2026-12-22): the Freeman or the Symphonic Strings
         const bool symStr = on && s.stringsModel == 1, freeman = on && ! symStr;
         auto sp = s.synth;
-        sp.tuneCents = s.tuneCents;
+        sp.tuneCents += s.tuneCents;
+        sp.own = true;   // a generator of its own, as the Solo (owner, 2027-01-02)
         synthManual = sp.manual;
         if (! on) sp.volume = 0.0f;
         synth.set (sp);
