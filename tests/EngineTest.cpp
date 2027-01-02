@@ -899,7 +899,7 @@ int main (int argc, char** argv)
             auto at = [&] (const std::vector<float>& x, double hz, double from)
             {
                 std::complex<double> z = 0; const size_t i0 = (size_t) (SR * from);
-                for (size_t i = i0; i < x.size(); ++i) z += (double) x[i] * (0.5 - 0.5 * std::cos (2.0 * M_PI * (double) (i - i0) / (double) (x.size() - i0))) * std::polar (1.0, -2.0 * M_PI * hz * (double) i / SR);
+                for (size_t i = i0; i < x.size(); ++i) z += (double) x[i] * (0.5 - 0.5 * std::cos (6.283185307179586 * (double) (i - i0) / (double) (x.size() - i0))) * std::polar (1.0, -6.283185307179586 * hz * (double) i / SR);
                 return 20.0 * std::log10 (std::abs (z) + 1e-12);
             };
             SynthSymphonizer::Params q; q.aA = 0.0f; q.aS = 1.0f; q.wave = SynthSymphonizer::Square;
