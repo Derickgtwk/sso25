@@ -3,6 +3,7 @@
 // Lincolnwood.
 #include <algorithm>
 #include <cmath>
+#include "VoicesMX1.h"
 
 namespace lowrey
 {
@@ -32,6 +33,7 @@ public:
         cSlow   = (float) std::exp (-1.0 / (3.7e6 * kCap * sr));
         gateShut = (float) (kKneeVolts * std::exp (-(kLength - kKnee) / (3.7e6 * kCap)) * kGateShare);
         solveNetwork();
+        filterMX1.prepare (sr);
         reset();
     }
 
@@ -39,15 +41,23 @@ public:
     {
         volt = 0.0f; pulseLeft = 0;
         clearNetwork();
+        filterMX1.reset();
     }
 
     // a key went down
     void strike() noexcept { pulseLeft = pulseLen; }
 
-    // One sample of the mixed collectors, in and out.
-    float process (float in) noexcept
+    // One sample of the mixed collectors, in and out. With the Organ on MX-1, that organ's Piano filter after the same keyer.
+    float process (float in, bool mx1 = false) noexcept
     {
         const float open = envelope();
+        if (mx1)
+        {
+            if (ringing) clearNetwork();
+            if (in == 0.0f && filterMX1.silent()) { filterMX1.reset(); return 0.0f; }
+            return (float) (filterMX1.process (in * open) * kOutputMX1);
+        }
+        filterMX1.reset();
         if (in == 0.0f && ! ringing) return 0.0f;
         const double u = in * open;
         double y = through * u, next[kStates];
@@ -168,10 +178,12 @@ private:
     static constexpr float  kGateShare = 2.2f / 3.7f;
     static constexpr float  kPinchOff = 2.0f, kFetOhms = 200.0f;
     static constexpr float  kEmitterOhms = 136.0f;             // Q30 at .19 mA
+    static constexpr double kOutputMX1 = .1;                   // as loud as with the H25R's network
     static constexpr double kOutput = 1.8;                     // not printed: a chord struck as loud as the Harpsichord
 
     double sr = 48000.0;
     float cCharge = 0, cFast = 0, cSlow = 0, gateShut = 0;
+    PianoFilterMX1 filterMX1;
     float volt = 0.0f;                                         // the 1 MFD capacitor
     int pulseLen = 1, pulseLeft = 0;
     bool ringing = false;

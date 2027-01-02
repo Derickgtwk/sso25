@@ -58,7 +58,9 @@ enum Dest
     VoxCoupling,             // Vox Humana 8': its own coupling network into the 1700 filter (Heritage Dwg. 5C)
     CelloNet, ClarinetNet, OboeNet, VoxNetH25R,   // the H25R's: a network each before the string amp, 1700, 1200 and 1700 (see Chassis)
     MX1Trombone, MX1Cornet, MX1Clarinet, MX1Kinura, MX1Vox, MX1Cornet16, MX1Clarinet16,   // the MX-1's reeds, a filter each (FiltersMX1.h)
-    MX1Diapason              // and its Diapason's, one for each key group
+    MX1Diapason,             // and its Diapason's, one for each key group
+    MX1Viola, MX1ViolaOctave, MX1Violina,   // its strings, likewise (StringsMX1 in VoicesMX1.h)
+    MX1Cello, MX1Accordion, MX1AccordionTop, MX1Guitar, MX1Harpsichord, MX1Oboe, MX1EnglishHorn, MX1Saxophone, MX1FrenchHorn, MX1Trumpet   // and the others there
 };
 
 // The ladder of tone filters: 2-pole low-passes, one per figure. In the organ each manual has one
@@ -342,7 +344,8 @@ inline constexpr H25RComp kH25RComps[] = {
 // are fed by mixers that add the octaves above: 8' mix = 8' (10K) + 4' (20K), 16' mix = 16' (10K) + 8' (20K) + 4' (39K) (Dwg. 7).
 // On that organ: the seven flutes of the Swell but the 1 3/5' and 1 1/3', the Great's at 8', 4' and 2', Trombone 16', Kinura 8', the Great's Diapason and
 // Vox Humana 8'. Its Clarinet and its Cornet are 16' stops of the upper manual, tabs of their own that stand where the Solo tabs are on
-// the others; the 8' tabs of those names have that mix and filter an octave up, so that no tab changes its pitch with the organ (owner). The other tabs are not on it and keep the Lincolnwood's wiring, on its square waves. Each reed as loud as before on
+// the others; the 8' tabs of those names have that mix and filter an octave up, so that no tab changes its pitch with the organ (owner). The other reeds and strings
+// come from its strings, its Percussion and its Symphonizers, the Trumpet's from the H25-4 (VoicesMX1.h). Each reed as loud as before on
 // average over the keys.
 inline constexpr H25RComp kMX1Comps[] = {
     { 1, F16, Flute, .09f * 47 / 24 }, { 5, F8, Flute, .09f }, { 12, F4, Flute, .09f }, { 15, F2, Flute, .09f }, { kVoiceQuint, F513, Flute, .09f },
@@ -360,7 +363,21 @@ inline constexpr H25RComp kMX1Comps[] = {
     // not on that organ: the Lincolnwood's wiring, lower, because these flute filters let more through (owner: no surprise in going from one organ to another)
     { kVoiceEffectBase + 2, F8, Flute, .08f }, { kVoiceChimes, F8, Flute, .054f }, { kVoiceChimes, F4, Flute, .0225f },   // Vibra-Harp, Chimes
     { kVoiceXylophone, F8, Flute, .068f }, { kVoiceXylophone, F4, Flute, .068f },
-    { kVoiceGreatBase + 7, F8, Flute, .038f }, { kVoiceGreatBase + 7, F8, Form425, .029f }, { kVoiceGreatBase + 7, F4, Form425, .029f },   // French Horn
+    // tabs that the organ has not: from its strings, its Percussion and its Symphonizers (VoicesMX1.h), fed by mixers like its own
+    { 3, F16, MX1Cello, .204f }, { 3, F8, MX1Cello, .204f * 10 / 20 }, { 3, F4, MX1Cello, .204f * 10 / 39 },
+    { 6, F8, MX1Viola, .1f }, { 6, F4, MX1ViolaOctave, .1f }, { kVoiceGreatBase + 3, F8, MX1Viola, .1f }, { kVoiceGreatBase + 3, F4, MX1ViolaOctave, .1f },
+    { 13, F4, MX1Violina, .112f }, { kVoiceGreatBase + 12, F4, MX1Violina, .1f },
+    { kVoiceEffectBase, F8, MX1Accordion, .195f }, { kVoiceEffectBase, F4, MX1Accordion, .195f * 22 / 100 }, { kVoiceEffectBase, F2, MX1Accordion, .195f * 11 / 100 },
+    { kVoiceEffectBase, F4, MX1AccordionTop, .195f }, { kVoiceEffectBase, F2, MX1AccordionTop, .195f * 10 / 20 },
+    { kVoiceEffectBase + 1, F8, MX1Harpsichord, .313f }, { kVoiceEffectBase + 1, F4, MX1Harpsichord, .313f * 10 / 20 }, { kVoiceEffectBase + 1, F2, MX1Harpsichord, .313f * 10 / 39 },
+    { kVoiceEffectBase + 3, F8, MX1Guitar, .157f }, { kVoiceEffectBase + 3, F4, MX1Guitar, .157f * 10 / 20 },
+    { kVoicePiano, F8, PianoIn, 1.0f }, { kVoicePiano, F4, PianoIn, .5f },
+    { 8, F8, MX1Trumpet, .0072f }, { 8, F4, MX1Trumpet, .0072f * 10 / 20 },
+    { 9, F8, MX1Saxophone, .0376f }, { 9, F4, MX1Saxophone, .0376f * 10 / 20 }, { 9, F2, MX1Saxophone, .0376f * 10 / 39 },
+    { 10, F8, MX1Oboe, .0339f }, { 10, F4, MX1Oboe, .0339f * 10 / 20 }, { 10, F2, MX1Oboe, .0339f * 10 / 39 },
+    { kVoiceGreatBase + 6, F8, MX1Trombone, .0537f }, { kVoiceGreatBase + 6, F4, MX1Trombone, .0537f * 10 / 20 }, { kVoiceGreatBase + 6, F2, MX1Trombone, .0537f * 10 / 39 },
+    { kVoiceGreatBase + 7, F8, MX1FrenchHorn, .136f }, { kVoiceGreatBase + 7, F4, MX1FrenchHorn, .136f * 10 / 20 },
+    { kVoiceGreatBase + 8, F8, MX1EnglishHorn, .08f }, { kVoiceGreatBase + 8, F4, MX1EnglishHorn, .08f * 10 / 20 }, { kVoiceGreatBase + 8, F2, MX1EnglishHorn, .08f * 10 / 39 },
 };
 
 // The tabs that an organ (ToneGenerator.h) wires in its own way.

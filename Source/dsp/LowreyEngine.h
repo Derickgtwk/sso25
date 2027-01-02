@@ -821,7 +821,7 @@ public:
                 upperOut = chassis[0].fluteSum + reeds;
             }
             if (gm == GenMX1 && percussMX1.active()) upperOut += percussMX1.process (collector);   // with its reeds
-            upperOut += piano.process (chassis[0].in[PianoOut]);   // with the reeds and strings, past the Percussion: it has its own
+            upperOut += piano.process (chassis[0].in[PianoOut], gm == GenMX1);   // with the reeds and strings, past the Percussion: it has its own
             if (upperCancelGain != 1.0f || upperCancelTarget != 1.0f)
             {
                 upperCancelGain += (upperCancelTarget - upperCancelGain) * cSmooth;
@@ -1481,7 +1481,7 @@ private:
             for (int i = 0; i < 4; ++i) h25rNet[i].setLP (kH25RNetHz[i], sr);
             flutesMX1.prepare (kFluteFiltersMX1, 4.4e3, sr);
             diapasonMX1.prepare (kDiapasonFiltersMX1, 2.2e3, sr);
-            reedsMX1.prepare (sr);
+            reedsMX1.prepare (sr); stringsMX1.prepare (sr); presetsMX1.prepare (sr);
         }
         void reset()
         {
@@ -1490,7 +1490,7 @@ private:
             kinHP.reset(); kinBP.reset();
             voxNet.z1 = voxNet.z2 = 0.0;
             for (auto& n : h25rNet) n.reset();
-            flutesMX1.reset(); diapasonMX1.reset(); reedsMX1.reset();
+            flutesMX1.reset(); diapasonMX1.reset(); reedsMX1.reset(); stringsMX1.reset(); presetsMX1.reset();
             clearInputs();
         }
         void clearInputs() { for (auto& x : in) x = 0.0f; }
@@ -1517,7 +1517,8 @@ private:
                 s += kinBP.bp (kinHP.hp (kin)) * (float) (1.0 / kKinuraQ);   // unity gain at the coil's peak
             else { kinHP.reset(); kinBP.reset(); }
             y += strLP.lp (strHP.hp (s));
-            if (mx1) y += diapasonMX1.process (in + MX1DiapasonIn, kSilent) + reedsMX1.process (in + MX1ReedIn, kSilent);
+            if (mx1) y += diapasonMX1.process (in + MX1DiapasonIn, kSilent) + reedsMX1.process (in + MX1ReedIn, kSilent)
+                         + stringsMX1.process (in + MX1StringIn, kSilent) + presetsMX1.process (in + MX1PresetIn, kSilent);
             return y;
         }
 
@@ -1560,6 +1561,8 @@ private:
         FluteBankMX1<kNumFluteFiltersMX1> flutesMX1;
         FluteBankMX1<kNumDiapasonFiltersMX1> diapasonMX1;
         ReedsMX1 reedsMX1;
+        StringsMX1 stringsMX1;
+        PresetsMX1 presetsMX1;
     };
 
     // One sample of the tabs' levels (4 ms glides, no click), and the gain of every path. Once no level moves any

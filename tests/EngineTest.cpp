@@ -3580,6 +3580,40 @@ int main (int argc, char** argv)
             const double hz = 65.4064 * std::pow (2.0, k / 12.0), third = part (x, 3.0 * hz) - part (x, hz);
             CHECK (third < -28.0 && third > -46.0, "MX-1 Flute 8', key %d: the third harmonic %.1f dB down", k, -third);
         }
+        // the tabs it has not, from its own strings, Percussion and Symphonizers: their networks solved as drawn (Dwg. 7, 25 and 27), in dB
+        {
+            struct Ref { int voice; const char* name; double at[6]; };   // 262, 523, 1000, 2000, 4000, 8000 Hz
+            static constexpr Ref refs[] = {
+                { PresetsMX1::Cello, "Cello", { -10.7, -10.3, -10.1, -10.1, -10.1, -10.1 } }, { PresetsMX1::Accordion, "Accordion", { -11.8, -7.9, -6.1, -5.6, -6.5, -9.1 } },
+                { PresetsMX1::Guitar, "Guitar", { -14.7, -9.1, -4.7, -1.7, -0.5, -0.1 } }, { PresetsMX1::Harpsichord, "Harpsichord", { -8.9, -10.7, -17.8, -13.5, -10.1, -8.6 } },
+                { PresetsMX1::Oboe, "Oboe", { -7.6, 1.1, 14.4, -6.4, 2.0, -15.7 } }, { PresetsMX1::EnglishHorn, "English Horn", { -23.4, -11.3, 4.7, -6.8, -14.6, -21.1 } },
+                { PresetsMX1::Saxophone, "Saxophone", { 2.6, 4.3, -5.5, 0.9, -14.3, -10.7 } }, { PresetsMX1::FrenchHorn, "French Horn", { -17.2, -2.5, -16.8, -35.8, -52.1, -69.6 } } };
+            static constexpr double hz[6] = { 262, 523, 1000, 2000, 4000, 8000 };
+            for (const auto& r : refs)
+            {
+                auto f = std::make_unique<PresetsMX1>(); f->prepare (384000.0);
+                std::vector<float> y (65536);
+                for (size_t i = 0; i < y.size(); ++i) { float in[PresetsMX1::kNumVoices] {}; in[r.voice] = i == 0 ? 1.0f : 0.0f; y[i] = f->process (in, 1.0e-12f); }
+                double worst = 0.0;
+                for (int h = 0; h < 6; ++h)
+                {
+                    double a = 0.0, b = 0.0; const double w = 2.0 * 3.14159265358979 * hz[h] / 384000.0;
+                    for (size_t i = 0; i < y.size(); ++i) { a += y[i] * std::cos (w * (double) i); b += y[i] * std::sin (w * (double) i); }
+                    worst = std::max (worst, std::fabs (10.0 * std::log10 (a * a + b * b + 1.0e-20) - r.at[h]));
+                }
+                CHECK (worst < 0.7, "MX-1 %s: its network, %.2f dB off at most", r.name, worst);
+            }
+            // the strings have the even harmonics that a square wave lacks, by the octave beside it
+            const auto x = play (1.0, { { 0.0, 24, true } }, tab (6));
+            const double f0 = 261.626;
+            CHECK (part (x, 2.0 * f0) > part (x, f0) - 20.0, "MX-1 String 8': the octave in it, %.1f dB", part (x, 2.0 * f0) - part (x, f0));
+            for (int v : { 3, 6, 8, 9, 10, 13, 19, 20, 22, 45 })
+            {
+                const auto y = play (0.5, { { 0.02, 24, true } }, tab (v));
+                const double loud = level (y, 0.2);
+                CHECK (loud > -55.0 && loud < -15.0, "MX-1, voice %d: it sounds, %.1f dB", v, loud);
+            }
+        }
         // no coils, and only the 1' comes round again, on its last octave
         bool coils = false, folds = true;
         for (int k = 0; k < kNumKeys; ++k)

@@ -104,7 +104,11 @@ open with the new one.
   - Reeds and strings (Dwg. 7, `kMX1Comps`): square waves of one, two or three octaves, one filter a tab. Real stops: Trombone 16', Clarinet 16', Cornet 16' and
     Kinura 8' on the Swell, Diapason and Vox Humana on the Great. The organ has no Solo tab, so with it those of this plugin leave the panel and do nothing, and Clarinet 16' and Cornet 16'
     (`sw_clarinet16`, `sw_cornet16`, silent on the other organs) stand in the room of the Solo 16' and the Solo 8'. The Clarinet and Cornet 8' tabs have the same filters an octave up: no tab changes its pitch, its place or its
-    name from one organ to another, the flutes' names apart, so a registration stays what it was (owner, 2027-01-02). The others play the Lincolnwood's filters from the MX-1's tones. Levels are matched by ear's measure, not printed.
+    name from one organ to another, the flutes' names apart, so a registration stays what it was (owner, 2027-01-02). Levels are matched by ear's measure, not printed.
+  - The reeds and strings that it has not as tabs (owner, 2027-01-02; `VoicesMX1.h`): its own sounds under other buttons first. Cello 16', String 8', Viola 8' and String 4' are its Symphonic
+    Strings (Dwg. 6 and 9); Accordion, Guitar and Piano are Dwg. 7's; the Saxophone is the Solo Symphonizer's (Dwg. 27), Oboe, Harpsichord and French Horn the Orchestral's (Dwg. 25). Then what
+    can be adapted: the English Horn has the Solo Symphonizer's Oboe filter, the Trombone 8' the Trombone 16's. Last, another Lowrey: the Trumpet's filters are the H25-4's (Schematic 4), for
+    the MX-1's moves with each note. The Symphonizers' pulse and sawtooth are the organ's squares with their octaves here. The keying of each tab is the plugin's, as before.
   - Keys (Dwg. 3 and 9, `kMX1Swell`, `kMX1Great`). Swell: 47 uF through 82 ohm, released through 470; the sustain's length is its slider's
     (`mx1_sustain`, `controlMX1`; where it stands at first is this plugin's choice), and the rocker's last place, Long (Max on the panel), is that slider at its top. Great: 22 uF through 180 ohm, released through 1180, its sustain at a fixed voltage. The mutations have no sustain. The organ had
     no slow attack for its tabs (Attack is this plugin's) and one vibrato speed, 6.3 a second, between the two here. Not imitated: the small capacitors on the 4' gates.
