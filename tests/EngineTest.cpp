@@ -3338,6 +3338,191 @@ int main (int argc, char** argv)
         CHECK (pedal (true, true) - pedal (true, false) > 0.5 && pedal (false, true) < -150.0, "Pedal Flute 8' joins the Bourdon (%+.1f dB), and is silent without it", pedal (true, true) - pedal (true, false));
     }
 
+    // ---- the third organ, the MX-1 (D-600, 1980): integrated circuits (2027-01-02)
+    {
+        std::printf ("\nOrgan on MX-1\n");
+        struct Ev { double at; int key; bool on; };
+        auto play = [] (double secs, std::initializer_list<Ev> evs, auto&& set)
+        {
+            auto e = std::make_unique<Engine>(); Settings s; s.generator = GenMX1; s.diodeKeying = s.keyingMX1 = s.swellVolFull = s.brillianceFull = true; set (s);
+            e->setSettings (s); e->prepare (48000.0);
+            std::vector<float> x ((size_t) (secs * 48000.0));
+            for (int i = 0; i + 48 <= (int) x.size(); i += 48)
+            {
+                for (const auto& ev : evs) if ((int) (ev.at * 48000.0) / 48 == i / 48) { if (ev.on) e->noteOn (Engine::kUpper, ev.key); else e->noteOff (Engine::kUpper, ev.key); }
+                e->render (x.data() + i, 48);
+            }
+            return x;
+        };
+        auto level = [] (const std::vector<float>& x, double from, double len = 0.05) { double q = 0.0; const size_t a = (size_t) (from * 48000.0), n = (size_t) (len * 48000.0); for (size_t i = a; i < a + n; ++i) q += (double) x[i] * x[i]; return 10.0 * std::log10 (q / (double) n + 1.0e-20); };
+        auto part = [] (const std::vector<float>& x, double hz)   // over its second half, in dB
+        {
+            double a = 0.0, b = 0.0; const double w = 2.0 * 3.14159265358979 * hz / 48000.0; const size_t from = x.size() / 2, n = x.size() - from;
+            for (size_t i = 0; i < n; ++i) { const double h = 0.5 - 0.5 * std::cos (2.0 * 3.14159265358979 * (double) i / (double) n); a += h * x[from + i] * std::cos (w * (double) i); b += h * x[from + i] * std::sin (w * (double) i); }
+            return 10.0 * std::log10 (a * a + b * b + 1.0e-20);
+        };
+        auto tab = [] (int v) { return [v] (Settings& s) { s.voice[v] = 1.0f; }; };
+
+        // its flutes: three pole filters over square waves, nearly sines (computed from Dwg. 4: -30 to -44 dB in most of the compass)
+        for (int k : { 24, 36, 48 })
+        {
+            const auto x = play (1.0, { { 0.0, k, true } }, tab (5));
+            const double hz = 65.4064 * std::pow (2.0, k / 12.0), third = part (x, 3.0 * hz) - part (x, hz);
+            CHECK (third < -28.0 && third > -46.0, "MX-1 Flute 8', key %d: the third harmonic %.1f dB down", k, -third);
+        }
+        // no coils, and only the 1' comes round again, on its last octave
+        bool coils = false, folds = true;
+        for (int k = 0; k < kNumKeys; ++k)
+        {
+            for (int f = 0; f < kNumFootages; ++f) if (mapFootage (k, (Footage) f, GenMX1).coil != NoCoil) coils = true;
+            for (Footage f : { F8, F4, F2 }) if (mapFootage (k, f, GenMX1).octShift != 0) folds = false;
+            if ((mapFootage (k, F1, GenMX1).octShift != 0) != (k >= 49)) folds = false;
+        }
+        CHECK (! coils, "MX-1: no doubler coils");
+        CHECK (folds, "MX-1: 8', 4' and 2' never fold back, the 1' from C#5 on");
+
+        // the keys' sustain
+        auto tail = [&] (bool sus, bool lng) { return play (3.0, { { 0.0, 36, true }, { 0.5, 36, false } }, [=] (Settings& s) { s.voice[5] = 1.0f; s.sustOn = sus; s.sustLong = lng; }); };
+        const auto off = tail (false, false), med = tail (true, false), lng = tail (true, true);
+        const double held = level (off, 0.4);
+        std::printf ("info: MX-1 sustain, 1 s after the key: off %.1f, Med %.1f, Long %.1f dB under the held note\n", held - level (off, 1.5), held - level (med, 1.5), held - level (lng, 1.5));
+        CHECK (held - level (off, 0.65) > 50.0, "MX-1: without sustain the note is gone in 0.15 s");
+        CHECK (held - level (med, 1.5) > held - level (lng, 1.5) + 5.0 && held - level (lng, 1.5) > 5.0 && held - level (lng, 1.5) < 40.0, "MX-1: Long rings longer than Med.");
+
+        // the Great's keys: 22 uF, out through 1180 ohm, or with the sustain on held up at 11.2 V
+        {
+            auto great = [] (bool rings, double at)
+            {
+                auto e = std::make_unique<Engine>(); Settings s; s.generator = GenMX1; s.diodeKeying = s.keyingMX1 = true; s.accompSust = rings;
+                e->setSettings (s); e->prepare (48000.0); e->noteOn (Engine::kLower, 24);
+                std::vector<float> o (24000); e->render (o.data(), 24000); e->noteOff (Engine::kLower, 24);
+                e->render (o.data(), (int) (at * 48000.0));
+                return e->lowerKeyLevel (24);
+            };
+            std::printf ("info: MX-1 Great, .1 s after the key: %.4f, with Sustain %.3f, 1 s %.3f\n", great (false, 0.1), great (true, 0.1), great (true, 0.49));
+            CHECK (great (false, 0.15) < 0.01f && great (true, 0.15) > 0.3f && great (true, 0.15) < 0.6f, "MX-1 Great: gone in .15 s, or with Sustain falls at once to about half and rings");
+        }
+
+        // its sliders: the sustain's sets the length, at the top the same as Long; the percussion's its volume
+        {
+            auto rings = [&] (float slider, bool isLong) { return level (play (1.5, { { 0.0, 24, true }, { 0.4, 24, false } }, [=] (Settings& s) { s.voice[5] = 1.0f; s.sustOn = true; s.sustLong = isLong; s.sustainMX1 = slider; }), 0.9); };
+            std::printf ("info: MX-1 sustain slider, .5 s after the key: %.1f, %.1f, %.1f, %.1f dB, Long %.1f\n", rings (0.0f, false), rings (0.28f, false), rings (0.5f, false), rings (1.0f, false), rings (0.0f, true));
+            CHECK (rings (0.0f, false) < rings (0.28f, false) - 20.0 && rings (0.28f, false) < rings (0.5f, false) - 2.0 && rings (0.5f, false) < rings (1.0f, false) - 2.0
+                   && std::fabs (rings (1.0f, false) - rings (0.3f, true)) < 0.1, "MX-1 sustain slider: longer the higher it is, the top is Long");
+            auto hit = [&] (float slider) { return level (play (0.3, { { 0.1, 24, true } }, [=] (Settings& s) { s.percussion = 1; s.percussLevelMX1 = slider; }), 0.12, 0.05); };
+            CHECK (hit (1.0f) > hit (0.5f) + 5.0 && hit (0.5f) > hit (0.0f) + 15.0, "MX-1 percussion slider: %.1f, %.1f, %.1f dB", hit (0.0f), hit (0.5f), hit (1.0f));
+        }
+
+        // its Marimba Repeat: one key alternates with its octave, a chord's notes and their octaves share the two beats
+        {
+            auto beats = [] (std::initializer_list<int> keys, double seconds)
+            {
+                auto e = std::make_unique<Engine>(); Settings s; s.generator = GenMX1; s.diodeKeying = s.keyingMX1 = s.repeatOn = true; s.voice[5] = 1.0f; s.repeatPeriod = s.strikePeriod = 0.2;
+                e->setSettings (s); e->prepare (48000.0);
+                std::vector<float> o (48); for (int b = 0; b < 70; ++b) e->render (o.data(), 48);
+                for (int k : keys) e->noteOn (Engine::kUpper, k);
+                for (int b = 0; b < (int) (seconds * 1000.0); ++b) e->render (o.data(), 48);
+                std::vector<int> on; for (int k = 0; k < kNumKeys; ++k) if (e->upperKeyLevel (k) > 0.9f) on.push_back (k);
+                return on;
+            };
+            using V = std::vector<int>;
+            CHECK (beats ({ 36 }, 0.15) == (V { 36 }) && beats ({ 36 }, 0.35) == (V { 24 }) && beats ({ 36 }, 0.55) == (V { 36 }), "MX-1 Marimba Repeat: one key and its octave by turns");
+            CHECK (beats ({ 36, 40, 43 }, 0.15) == (V { 28, 36, 43 }) && beats ({ 36, 40, 43 }, 0.35) == (V { 24, 31, 40 }), "MX-1 Marimba Repeat: a chord and its octave below, every other note by turns");
+            const auto p = play (1.0, { { 0.05, 24, true } }, [] (Settings& s) { s.percussion = 1; s.repeatOn = s.repeatTogether = true; s.strikePeriod = 0.2; });
+            CHECK (level (p, 0.26, 0.03) > level (p, 0.2, 0.03) + 3.0 && level (p, 0.66, 0.03) > level (p, 0.6, 0.03) + 3.0, "MX-1 percussion: the plain repeat strikes it again");
+        }
+
+        // the harmonic percussion: alone, over nothing; a new key strikes the held one again
+        for (bool third : { false, true })
+        {
+            auto perc = [&] (int mode) { return play (1.6, { { 0.1, 24, true }, { 1.2, 28, true } }, [=] (Settings& s) { s.percussion = mode; s.percussThird = third; }); };
+            const auto sh = perc (1), lo = perc (2);
+            const double hz = 65.4064 * 4.0 * (third ? 3.0 : 2.0), struck = level (sh, 0.11);
+            CHECK (struck - level (sh, 0.5) > 12.0 && level (lo, 0.5) > level (sh, 0.5) + 5.0, "MX-1 percussion %s: dies away under the key, Long more slowly", third ? "2 2/3'" : "4'");
+            auto held1 = std::vector<float> (sh.begin() + 57600 + 480, sh.begin() + 57600 + 480 + 4800), before = std::vector<float> (sh.begin() + 52320, sh.begin() + 57120);
+            CHECK (part (held1, hz) > part (before, hz) + 10.0, "MX-1 percussion %s: a new key strikes the held one again (%+.1f dB)", third ? "2 2/3'" : "4'", part (held1, hz) - part (before, hz));
+        }
+
+        // its electronic tremolo beats the flutes; the reeds stay out of it; no click as it is switched
+        auto trem = [] (int voice, bool on, int speed, std::vector<float>& left, std::vector<float>& right, int key = 36, int organ = GenMX1)
+        {
+            auto e = std::make_unique<Engine>(); Settings s; s.generator = organ; s.diodeKeying = organ != GenLincolnwood; s.keyingMX1 = organ == GenMX1; s.swellVolFull = s.brillianceFull = true;
+            s.voice[voice] = 1.0f; s.stereophaze = on; s.stereophazeSpeed = speed;
+            std::vector<float> l (48), r (48), out (48); e->setEnsembleOutputs (l.data(), r.data());
+            e->setSettings (s); e->prepare (48000.0); e->noteOn (Engine::kUpper, key);
+            for (int b = 0; b < 2000; ++b)
+            {
+                if (b == 1900) { s.stereophaze = ! on; e->setSettings (s); }   // switched under the note
+                e->render (out.data(), 48);
+                const bool wrote = e->ensembleWrote();
+                for (size_t i = 0; i < 48; ++i) { left.push_back (out[i] + (wrote ? l[i] : 0.0f)); right.push_back (out[i] + (wrote ? r[i] : 0.0f)); }
+            }
+        };
+        auto wobble = [&] (const std::vector<float>& x) { double lo = 1e9, hi = -1e9; for (double t = 1.0; t < 1.88; t += 0.01) { const double l = level (x, t, 0.01); lo = std::min (lo, l); hi = std::max (hi, l); } return hi - lo; };
+        auto apart = [] (const std::vector<float>& a, const std::vector<float>& b) { float d = 0.0f; for (size_t i = 24000; i < 90000; ++i) d = std::max (d, std::fabs (a[i] - b[i])); return d; };
+        auto step = [] (const std::vector<float>& x, size_t a, size_t b) { float d = 0.0f; for (size_t i = a; i < b; ++i) d = std::max (d, std::fabs (x[i + 1] - x[i])); return d; };
+        std::vector<float> dl, dr, wl, wr, rl, rr, ql, qr;
+        trem (5, false, 2, dl, dr); trem (5, true, 2, wl, wr); trem (2, false, 2, rl, rr); trem (2, true, 2, ql, qr);
+        std::printf ("info: MX-1 tremolo: a flute's level moves %.1f dB (%.1f without it), left and right %.3f apart; %+.1f dB in all\n", wobble (wl), wobble (dl), apart (wl, wr), level (wl, 0.8, 1.0) - level (dl, 0.8, 1.0));
+        CHECK (apart (dl, dr) == 0.0f && apart (wl, wr) > 0.01f && wobble (wl) > wobble (dl) + 0.5, "MX-1 tremolo: the flutes turn, each side its own way");
+        CHECK (std::fabs (level (wl, 0.8, 1.0) - level (dl, 0.8, 1.0)) < 1.5, "MX-1 tremolo: as loud as without it");
+        CHECK (apart (rl, ql) < 1.0e-5f && apart (ql, qr) < 1.0e-5f, "MX-1 tremolo: only the flutes go through it");
+        CHECK (step (dl, 91000, 95000) < 1.6f * step (dl, 60000, 90000) && step (wl, 91000, 95000) < 1.6f * step (wl, 60000, 90000), "MX-1 tremolo: no click as it is switched");
+        {
+            // the lows stay in the middle (one bass amplifier), and the other organs' flutes turn in it too
+            auto width = [&] (int key, int organ)
+            {
+                std::vector<float> l, r, mid, side;
+                trem (5, true, 2, l, r, key, organ);
+                for (size_t i = 0; i < l.size(); ++i) { mid.push_back (0.5f * (l[i] + r[i])); side.push_back (0.5f * (l[i] - r[i])); }
+                // the note's own tone (its harmonics, higher, do go to the sides)
+                const double hz = 65.4064 * std::pow (2.0, key / 12.0);
+                auto steady = [] (const std::vector<float>& x) { return std::vector<float> (x.begin() + 38400, x.begin() + 86400); };
+                return part (steady (side), hz + StereophazeMX1::kFastHz) - part (steady (mid), hz);   // (what swings is beside the tone, a turn away)
+            };
+            const double low = width (0, GenMX1), high = width (36, GenMX1), lincolnwood = width (36, GenLincolnwood), h25r = width (36, GenH25R);
+            std::printf ("info: MX-1 tremolo, a note's own tone, sides against middle: %.1f dB at 65 Hz, %.1f at 523 Hz; Lincolnwood %.1f, H25R %.1f\n", low, high, lincolnwood, h25r);
+            CHECK (low < -20.0 && high > low + 12.0, "MX-1 tremolo: the lows in the middle");
+            CHECK (lincolnwood > low + 12.0 && h25r > low + 12.0, "MX-1 tremolo: on every organ");
+        }
+
+        // its two 16' reeds: on this organ only, and about as loud as its Trombone 16'
+        for (int v : { kVoiceClarinet16, kVoiceCornet16 })
+        {
+            double d = 0.0; int n = 0; bool silent = true;
+            for (int k = 6; k < kNumKeys; k += 12, ++n)
+            {
+                d += level (play (0.4, { { 0.0, k, true } }, tab (v)), 0.3) - level (play (0.4, { { 0.0, k, true } }, tab (2)), 0.3);
+                for (int organ : { (int) GenLincolnwood, (int) GenH25R })
+                    for (float x : play (0.4, { { 0.0, k, true } }, [v, organ] (Settings& s) { s.voice[v] = 1.0f; s.generator = organ; s.diodeKeying = organ == GenH25R; s.keyingMX1 = false; })) silent = silent && std::fabs (x) < 1.0e-6f;
+            }
+            CHECK (silent, "voice %d: silent on the SSO-25 and the H25R", v);
+            CHECK (std::fabs (d / n) < 5.0, "MX-1, voice %d: about as loud as the Trombone 16' (%+.1f dB)", v, d / n);
+        }
+
+        // the same tab is about as loud as on the SSO-25
+        for (int v : { 2, 3, 7, 10, kVoiceEffectBase + 2, kVoiceChimes, kVoiceXylophone })
+        {
+            double d = 0.0; int n = 0;
+            for (int k = 6; k < kNumKeys; k += 12, ++n)
+                d += level (play (0.4, { { 0.0, k, true } }, tab (v)), 0.3) - level (play (0.4, { { 0.0, k, true } }, [v] (Settings& s) { s.voice[v] = 1.0f; s.generator = GenLincolnwood; s.diodeKeying = s.keyingMX1 = false; }), 0.3);
+            CHECK (std::fabs (d / n) < 3.0, "MX-1, voice %d: as loud as the SSO-25's on average (%+.1f dB)", v, d / n);
+        }
+    }
+
+    // No tab changes its footage with the organ (owner, 2027-01-02): what an organ wires in its own way is the tab's own pitch, or that and the octaves above it
+    for (int organ = 1; organ <= 2; ++organ)
+        for (int v = 0; v < kNumVoices; ++v)
+        {
+            if (! rewiredOn (organ, v)) continue;
+            constexpr int semitones[kNumFootages] = { -12, 0, 12, 24, 7, 7, 19, 28, 36, 31 };   // in the order of Footage
+            int usual = 99, own = 99;
+            for (int i = 0; i < kVoices[v].numComps; ++i) usual = std::min (usual, semitones[kVoices[v].comps[i].foot]);
+            for (const auto& c : ownWiringOf (organ)) if (c.voice == v) own = std::min (own, semitones[c.foot]);
+            if (v == kVoiceClarinet16 || v == kVoiceCornet16) usual = semitones[F16];   // the MX-1's alone
+            CHECK (own == usual, "organ %d, voice %d: the same footage as on the SSO-25", organ, v);
+        }
+
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;
 }

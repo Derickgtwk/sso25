@@ -23,9 +23,9 @@ inline yup::String tabName (const TabDef& t)
 }
 
 // A text written with the Lincolnwood's names for the flutes, or a parameter's name, as the chosen organ calls them (see kFluteTabs).
-inline yup::String withFluteNames (yup::String text, bool h25r)
+inline yup::String withFluteNames (yup::String text, int organ)
 {
-    if (! h25r) return text.replace ("Tibia Main/Leslie", "Flutes Main/Leslie").replace ("Pan Tibia", "Pan Flutes").replace ("Ensemble Tibia", "Ensemble Flutes");
+    if (organ != 1) return text.replace ("Tibia Main/Leslie", "Flutes Main/Leslie").replace ("Pan Tibia", "Pan Flutes").replace ("Ensemble Tibia", "Ensemble Flutes");
     if (text.startsWith ("Pedal")) return text;   // the pedals' own Flute
     for (auto* foot : { "16'", "8'", "4'" }) text = text.replace (yup::String ("Flute ") + foot, yup::String ("Tibia ") + foot);
     for (auto* name : { "Piccolo 2'", "Quint 5 1/3'", "Nazard 2 2/3'", "Tierce 1 3/5'", "Larigot 1 1/3'", "Fife 1'", "Melodia 8'" }) text = text.replace (name, "Tibia " + yup::String (name).fromFirstOccurrenceOf (" ", false, false));
@@ -105,23 +105,31 @@ public:
     // menu. Two parts of it are saved, by name, as they were two choices until then, and a preset may mix them (-1):
     // the keying (neons and contacts, or the H25R's diodes; "GAK25H" in a preset from before is the H25R's now) and
     // the tone generator with its foldback and flute groups (dsp/ToneGenerator.h). One saved without them gets the Lincolnwood's.
-    static constexpr const char* organName (int v) noexcept { return v == 1 ? "H25R" : v == 0 ? "Lincolnwood" : "Mixed"; }
+    static constexpr const char* organName (int v) noexcept { return v == 2 ? "MX-1" : v == 1 ? "H25R" : v == 0 ? "Lincolnwood" : "Mixed"; }
+    static constexpr int kNumOrgans = 3;
     int getOrgan() const noexcept { const int k = keying.load(); return k == generator.load() ? k : -1; }
     void setOrgan (int v) noexcept { setKeying (v); setGenerator (v); }
     static constexpr const char* kPresetKeying     = "keying";
-    static constexpr const char* keyingName (int v) noexcept { return organName (v == 1 ? 1 : 0); }
-    static int keyingIndex (const yup::String& n) { return n == keyingName (0) ? 0 : n == keyingName (1) || n == "GAK25H" ? 1 : -1; }
+    static constexpr const char* keyingName (int v) noexcept { return generatorName (v); }
+    static int keyingIndex (const yup::String& n) { return n == "GAK25H" ? 1 : generatorIndex (n); }
     int getKeying() const noexcept { return keying.load(); }
     int getChoirVowel() const noexcept { return choirVowelNow.load (std::memory_order_relaxed); }
-    void setKeying (int v) noexcept { keying = yup::jlimit (0, 1, v); }
+    void setKeying (int v) noexcept { keying = yup::jlimit (0, kNumOrgans - 1, v); }
     static constexpr const char* kPresetGenerator  = "generator";
-    static constexpr const char* generatorName (int v) noexcept { return organName (v == 1 ? 1 : 0); }
+    static constexpr const char* generatorName (int v) noexcept { return organName (v > 0 && v < kNumOrgans ? v : 0); }
+    static int generatorIndex (const yup::String& n) { for (int v = 0; v < kNumOrgans; ++v) if (n == organName (v)) return v; return -1; }
     int getGenerator() const noexcept { return generator.load(); }
-    void setGenerator (int v) noexcept { generator = yup::jlimit (0, 1, v); }
+    void setGenerator (int v) noexcept { generator = yup::jlimit (0, kNumOrgans - 1, v); }
     // The H25R's optical limiter before the pre-amps (dsp/LampLimiter.h; owner, 2027-01-01), for either organ. Saved with the project and
     // not in presets, so it stays as it is while presets change.
     bool getLimiter() const noexcept { return limiter.load(); }
     void setLimiter (bool on) noexcept { limiter = on; }
+    // Whether the drawbars' levels count (owner, 2027-01-01): only with the flutes on drawbars on the panel. Where they are tabs, a tab
+    // that is on sounds full, as no level is seen there; the bars keep their places. Saved with the project, which sounds the same
+    // whatever layout the computer's next window has.
+    bool getBarsCount() const noexcept { return barsCount.load(); }
+    void setBarsCount (bool on) noexcept { barsCount = on; }
+    bool anyBarLowered() const noexcept;   // otherwise it makes no difference
     struct PresetEntry { yup::String name; int factory = -1; yup::File file; yup::String folder; bool listed = true; };   // listed: in the menu and under the arrows
     static constexpr int kNumFactoryPresets = 8 + 29 + 8 + 8 + 4 + 6 + 1 + 11 + 7 + 13 + 12 + 1;   // + Lucy in the Sky (0.8.0), + Harry Stoneham, + Rock Classics, New Voices, Modern Synth Layers (0.8.4.9), + Moon In June (0.8.4.9)
 
@@ -320,7 +328,7 @@ private:
                             *splitNote {}, *midiChannel[3] {}, *chorus {}, *chorusSpeed {}, *strChorus {}, *strCancel {}, *strSustain {},
                             *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {},
                             *symphOn {}, *choir[3] {}, *choirVolume {}, *choirVowel {}, *strLow {}, *strHigh {}, *strTouchVib {},
-                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *h25Strings[5] {},
+                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *mx1Trem {}, *percHarmonic {}, *mx1Sustain {}, *mx1Percuss {}, *h25Strings[5] {},
                             *synthF[lowrey::kNumSynthFaders] {}, *synthWave {}, *synthFilter {}, *synthMode {},
                             *synthManual {}, *synthCancel {}, *ensembleManual {}, *ensTibia {}, *ensReed {},
                             *percussion {}, *plainRepeat {}, *accompLevel {}, *synthMix[lowrey::kNumSynthMixFaders] {},
@@ -347,7 +355,7 @@ private:
                                   // stays in factory-number order, which hosts and Program Change use
     Current current;
     std::atomic<int> pendingProgram { -1 };
-    std::atomic<bool> limiter { false };
+    std::atomic<bool> limiter { false }, barsCount { true };
     std::atomic<float> uiScale { 0.0f };
     std::atomic<int> preampTube { 0 };
     std::atomic<int> leslieSpeaker { kDefaultSpeaker }, lastCone { kDefaultSpeaker };

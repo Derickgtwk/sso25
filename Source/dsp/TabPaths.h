@@ -8,6 +8,7 @@
 // the same (everything between the two is linear), and each path is summed once however many of its tabs are down.
 #include "Voicing.h"
 #include "FluteGroups.h"
+#include "FiltersMX1.h"
 #include <algorithm>
 
 namespace lowrey
@@ -24,7 +25,8 @@ constexpr int collectorOf (KeyingSystem k, int footage, int slot) noexcept { ret
 
 // inputs of one manual's chassis: the flutes' ladder, the reeds' ladder, the string amp, and the two networks of
 // single tabs (Kinura's coil, Vox Humana's coupling)
-enum ChassisInput { FluteIn = 0, ReedIn = kNumToneFilters, StringIn = 2 * kNumToneFilters, KinuraIn, VoxIn, PianoOut, H25RNetIn, kNumChassisInputs = H25RNetIn + 4 };
+enum ChassisInput { FluteIn = 0, ReedIn = kNumToneFilters, StringIn = 2 * kNumToneFilters, KinuraIn, VoxIn, PianoOut, H25RNetIn, MX1ReedIn = H25RNetIn + 4,
+                    MX1DiapasonIn = MX1ReedIn + ReedsMX1::kNumVoices, MX1FluteIn = MX1DiapasonIn + kNumDiapasonFiltersMX1, kNumChassisInputs = MX1FluteIn + kNumFluteFiltersMX1 };
 
 constexpr int chassisInputOf (Dest d) noexcept
 {
@@ -43,12 +45,18 @@ constexpr int groupInto (int generator, int into) noexcept { return generator ==
 // Calls link (voice, manual, collector, input, gain) for every connection of the voice table with that generator.
 template <typename F> constexpr void forEachLink (int generator, F&& link)
 {
-    if (generator == GenH25R)   // its own strings, reeds and diapason
-        for (const H25RComp& c : kH25RComps)
+    for (const H25RComp& c : ownWiringOf (generator))   // the tabs it wires in its own way
         {
             const Manual m = kVoices[c.voice].manual;
             const KeyingSystem k = keyingOf (m, c.foot);
-            if (c.groups == kAllGroups) link (c.voice, (int) m, collectorOf (k, c.foot, 0), chassisInputOf (c.dest), c.gain);
+            if (c.dest == Flute || c.dest == MX1Diapason)   // the MX-1's: a filter for each key group
+            {
+                const FluteGroupSet& groups = kFluteGroups[generator][c.foot];
+                for (int g = 0; g < groups.numGroups; ++g)
+                    link (c.voice, (int) m, collectorOf (k, c.foot, 1 + g), c.dest == Flute ? (int) MX1FluteIn + groups.g[g].filter : (int) MX1DiapasonIn + g,
+                          c.gain * (c.dest == Flute ? groups.g[g].gain : 1.0f));
+            }
+            else if (c.groups == kAllGroups) link (c.voice, (int) m, collectorOf (k, c.foot, 0), chassisInputOf (c.dest), c.gain);
             else
                 for (int g = 0; g < kMaxFluteGroups; ++g)
                     if (((c.groups >> g) & 1u) != 0) link (c.voice, (int) m, collectorOf (k, c.foot, 1 + g), chassisInputOf (c.dest), c.gain);
@@ -72,7 +80,7 @@ template <typename F> constexpr void forEachLink (int generator, F&& link)
                 if (((chosen >> g) & 1u) == 0) continue;
                 const bool great223Low = generator == GenH25R && m == Lower && cp.foot == FNazard && g == 0;
                 const FluteGroup& fg = great223Low ? kH25RGreat223Low : groups.g[into > 0 ? into - 1 : g];
-                if (cp.dest == Flute) link (v, (int) m, collectorOf (k, cp.foot, 1 + g), (int) FluteIn + fg.filter, cp.gain * fg.gain);
+                if (cp.dest == Flute) link (v, (int) m, collectorOf (k, cp.foot, 1 + g), (int) (generator == GenMX1 ? MX1FluteIn : FluteIn) + fg.filter, cp.gain * fg.gain);
                 else                  link (v, (int) m, collectorOf (k, cp.foot, 1 + g), chassisInputOf (cp.dest), cp.gain);
             }
         }
@@ -88,7 +96,7 @@ constexpr int countLinks (int generator)
 class TabPaths
 {
 public:
-    static constexpr int kNumLinks = std::max (countLinks (GenLincolnwood), countLinks (GenH25R));
+    static constexpr int kNumLinks = std::max ({ countLinks (GenLincolnwood), countLinks (GenH25R), countLinks (GenMX1) });
 
     explicit TabPaths (int generator)
     {

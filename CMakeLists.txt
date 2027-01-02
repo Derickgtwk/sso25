@@ -78,12 +78,13 @@ yup_add_embedded_binary_resources (sso25_assets
     OUT_DIR assets
     HEADER BinaryData.h
     NAMESPACE BinaryData
-    RESOURCE_NAMES SansBold SansRegular MonoRegular SerifRegular
+    RESOURCE_NAMES SansBold SansRegular MonoRegular SerifRegular SerifItalic
     RESOURCES
         ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/SSO25Sans-Bold.ttf
         ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/SSO25Sans-Regular.ttf
         ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/SSO25Mono-Regular.ttf
-        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/SSO25Serif-Regular.ttf)
+        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/SSO25Serif-Regular.ttf
+        ${CMAKE_CURRENT_LIST_DIR}/Resources/fonts/SSO25SerifTabs-BoldItalic.ttf)
 
 yup_audio_plugin (
     TARGET_NAME ${target_name}

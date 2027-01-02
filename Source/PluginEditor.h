@@ -48,7 +48,9 @@ public:
     // lower third of the tablet); pressY() is that place, 0 top .. 1 bottom.
     bool threeWay = false;
     const char* const* threeWords = nullptr;   // a three-way rocker's words, top/middle/bottom (null: Internal/External/Line)
-    void setFluteNames (bool h25r);
+    void setFluteNames (int organ);
+    // the MX-1's tabs (owner's photos, 2027-01-02): clear coloured plastic with a lamp inside, lit while the tab is on
+    void setGlass (bool shouldBeGlass) { if (glass != shouldBeGlass) { glass = shouldBeGlass; lastShadowKey = -1.0e9f; repaint(); } }
     const char* otherName = nullptr;           // what the chosen organ calls it (null: the tab's own name), see fluteNameOn
     const char* name() const { return otherName != nullptr ? otherName : threeName != nullptr ? threeName : def.name; }
     const char* threeName = nullptr;           // a three-way rocker's name, printed between its top and middle words
@@ -94,6 +96,14 @@ private:
     void paintTablet (yup::Graphics&, const Pose&, bool level);
     void paintRocker (yup::Graphics&, float pos);   // pos 0: upper end in, 1: lower end in (three-way: 0.5 level)
     void paintLabel (yup::Graphics&, yup::Rectangle<float> face, int state);
+
+    // the clear plastic: its body, its lamp (glow 0..1), and how far its ends are tipped in
+    void paintGlass (yup::Graphics&, const yup::Path& shape, yup::Rectangle<float> face, float glow, float topIn, float bottomIn);
+    bool litIn (int mode) const;           // whether the lamp burns in that resting position
+    float glowNow() const;
+    yup::Font letters (float height) const;
+    yup::String printed (const yup::String&) const;
+    bool glass = false;
 
     const lowrey::TabDef& def;
     bool rocker, effect, great, menuClick = false, hover = false;
@@ -153,7 +163,7 @@ public:
     bool lastLatched = false, lastIdle = false;   // as painted last
     bool isHeld() const { return down; }
     void letGo() override { if (std::exchange (down, false) && onRelease) onRelease(); }
-    static void paintWallSwitch (yup::Graphics&, yup::Rectangle<float> area, Piston (&halves)[2]);
+    static void paintWallSwitch (yup::Graphics&, yup::Rectangle<float> area, Piston (&halves)[3]);
     void setText (const yup::String& t) { if (t != text) { text = t; repaint(); } }
     bool isStale() const override { return (isLatched && isLatched() != lastLatched) || (isIdle && isIdle() != lastIdle) || (choice && choice() != lastChoice); }
 
@@ -299,7 +309,9 @@ private:
     enum Arrangement { kLincolnwood, kPerformer, kDrawbarPanel, kNumArrangements };
     enum GroupName { gSw16, gSw8, gSw4, gSw2, gSwMut, gPerc, gSustain, gVoices, gGr8, gGr4, gGr2, gPedal, gStereo, gLeslie, gChorus, gGlide,
                      gVolumes, gTone, gCoupler, gVibrato, gWow, gSpeed, gLevel, gGlideOnly, gAocVolume, gRepeat, gBar16, gBar8, gBar4, gBarHigh, kNumGroups };
-    void setArrangement (int which);
+    void setArrangement (int which);      // chosen in the menu: remembered for the next window
+    void showArrangement (int which);
+    int arrangementHeard (int wanted);    // the one whose flutes, tabs or drawbars, are what the project plays
     void showLayoutMenu();
     int arrangement = kLincolnwood;
 
@@ -537,6 +549,7 @@ private:
     void showStringsMenu();
     Piston outputButton { "MODE", Piston::Black };   // which Leslie, STEREO or LINE: a field that opens a menu
     void showOutputMenu();
+    bool electronicRotor() const { return proc.getPlain (lowrey::kParamMX1Trem) >= 0.5f; }   // on Stereo: the MX-1's
     int leslieMode() const { return (int) std::lround (proc.getPlain (lowrey::kParamLeslieExt)); }
     void chooseStrings (int model, int set);
     Piston strManualKeys[2] { { "", Piston::Black }, { "", Piston::Black } };   // the strings play the LOWER or the UPPER manual
@@ -563,7 +576,13 @@ private:
     bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman
     bool symphShown() const;
     void hidePlate();
+    bool mx1Stops = false;                    // laid out with the MX-1's 16' reeds in the Solo tabs' room
     bool shownWow = false;                    // the pedal plays the wah (while WOW is on)
+    int panelOf = 0;                          // the organ whose panel is shown: 0 black metal, 1 wood, 2 gloss black and aluminium (the MX-1, 2027-01-02)
+    bool onAlloy (yup::Rectangle<float> place) const;
+    std::vector<yup::Rectangle<float>> alloyBands() const;
+    yup::Image brushedImage;
+    bool placesChanged = false;               // the layout moved things: what is printed dark on the aluminium is asked again
     bool woodPanel = false;                   // the H25R plays: its panel is of wood (owner, 2026-12-31)
     void dressPanel();
     void nameFlutes();
@@ -573,10 +592,11 @@ private:
     static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston layoutButton { "LAYOUT", Piston::Black };
-    Piston organKeys[2] { { "SSO-25", Piston::Black }, { "H25R", Piston::Black } };   // which organ plays
+    Piston organKeys[LowreyAudioProcessor::kNumOrgans] { { "SSO-25", Piston::Black }, { "H25R", Piston::Black }, { "MX-1", Piston::Black } };   // which organ plays
     Piston limiterButton { "LIMITER", Piston::Black };
     Piston syncButton   { "SYNC", Piston::Black };
     Fader masterFader, expressionFader, wowPedalFader, driveFader, repeatFader;
+    Fader sustainFader, percussFader;         // the MX-1's two, shown with it
 
     yup::FileChooser::Ptr chooser;
     yup::String lcdMessage;

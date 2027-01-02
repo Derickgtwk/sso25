@@ -95,6 +95,7 @@ int main()
     check (rests ("sustain, vibrato, Drive", with ([&] (Settings& s) { s = allTabs; s.sustOn = s.sustLong = s.accompSust = s.pedSustOn = s.vibOn = s.vibHeavy = true; s.driveDb = 12.0f; })));
     check (rests ("chorus, percussion, H25R keying", with ([&] (Settings& s) { s = allTabs; s.chorusOn = s.diodeKeying = s.chiff = s.pedalWow = true; s.percussion = 2; })));
     check (rests ("Chiff, H25R generator, Repeat", with ([&] (Settings& s) { s = allTabs; s.chiff = s.repeatOn = true; s.generator = GenH25R; })));
+    check (rests ("MX-1: sustain, percussion, its tremolo", with ([&] (Settings& s) { s = allTabs; s.generator = GenMX1; s.diodeKeying = s.keyingMX1 = s.stereophaze = s.sustOn = s.accompSust = true; s.stereophazeSpeed = 2; s.percussion = 2; })));
     check (rests ("Swell Cancel, Swell to Great", with ([&] (Settings& s) { s = allTabs; s.swellCancel = s.s2gOn = s.aocOn = true; })));
 
     const auto freeman = with ([] (Settings& s) { s.stringVoices = 3; s.stringChorus = true; });

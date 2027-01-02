@@ -80,9 +80,9 @@ inline constexpr HelpText kHelpTexts[] = {
       "Church bells. From the fourth C to the top F each key also sounds three lower tones, which make the bell, so play one "
       "note at a time. It switches on the long sustain while it is down." },
     { kParamMarimbaRepeat, "Repeat: Off / Marimba / Repeat",
-      "The notes you hold on the Swell strike again and again. Marimba: two groups of note names take turns, so a chord usually "
-      "splits between two hands, from the Lowrey GAK25H. Repeat: all together, starting from each key press. Speed: the REPEAT "
-      "fader under SPEED, or the DAW's tempo with SYNC." },
+      "The notes you hold on the Swell strike again and again. Marimba: a chord splits in two halves that take turns, as on the "
+      "Lowrey GAK25H; on the MX-1 the octave below joins in, so one key alternates with it. Repeat: all together, from each "
+      "key press. Speed: the REPEAT fader under SPEED, or the DAW's tempo with SYNC." },
     { kParamPercussion, "Percussion: Off / Short / Long",
       "Each key you strike on the Swell rings and dies away, over a soft bass that stays, quickly on Short, slowly on Long. "
       "The rocker beside it can repeat the strikes. From the Lowrey GAK25H." },
@@ -114,6 +114,8 @@ inline constexpr HelpText kHelpTexts[] = {
 
     { kParamOctave,      "Octave 4'",
       "A fuller and brighter sound an octave above the keys, to crown the Diapason. From the Lowrey H25R." },
+    { kParamClarinet16, "Clarinet 16'", "Hollow and woody, an octave below the keys. The Lowrey MX-1's own: it is there with the Organ on MX-1." },
+    { kParamCornet16, "Cornet 16'", "Bright brass, an octave below the keys, with the two octaves above in it. The Lowrey MX-1's own: it is there with the Organ on MX-1." },
     { kParamSwellDiapason, "Diapason 8'", "The solid, plain sound of a church organ, now for the melody. From the Lowrey H25R." },
     { kParamXylophone,   "Xylophone",
       "Two flutes together, at the pitch of the keys and an octave above. Turn on Repeat, and each key you hold rolls like a xylophone. "
@@ -154,10 +156,21 @@ inline constexpr HelpText kHelpTexts[] = {
       "The motor of the built-in rotating speaker. Slow: a gentle chorus. Stop: the rotor coasts to a halt. Fast: tremolo." },
     { kParamLeslieExt, "Leslie: Mode",
       "Built-in Leslies, by their real names: 10L-2S (Heritage, 8\" speaker), 17L-2S (Lincolnwood, 10\"), 14L-2S (Lincolnwood Deluxe, "
-      "the speaker itself turns) and 102/103 (two cabinets and a celeste). Stereo: no Leslie, or your own after it. Line: no Leslie, no "
+      "the speaker itself turns) and 102/103 (two cabinets and a celeste). MX-1: its electronic one, no speaker. Stereo: no Leslie. Line: no Leslie, no "
       "Drive; in the DAW each part can have its own output." },
     { kParamLeslieCeleste, "Multi-Rank Celeste",
       "Adds a turning pair of speakers fed a slightly sharp copy of the sound, like the celeste rank of a pipe organ. Leslie 102/103 only." },
+    { kParamMX1Trem, "MX-1 Electronic Tremolo",
+      "MX-1 in the Leslie's MODE menu: the flutes of any organ turn in its electronic rotor, in stereo, as from its line out, with no speaker. The other tabs stay still. The Leslie's speed rocker sets it. Acts with the Leslie on Stereo." },
+    { kParamPercHarmonic, "MX-1 Percussion Harmonic",
+      "With the Organ on MX-1: which flute the Percussion strikes, the 4' or the 2 2/3'." },
+    { kParamMX1Sustain, "MX-1 Sustain Length",
+      "With the Organ on MX-1: how long the Swell rings with the Sustain rocker on Slider, from nothing at the bottom to a little over two seconds at the top. On Long it stands at the top." },
+    { kParamMX1Percuss, "MX-1 Percussion Volume", "With the Organ on MX-1: how loud the Percussion is beside the tabs." },
+    { "ui_mx1_sustain", "Sustain: Off / Slider / Long",
+      "The Swell's tabs ring on after you let go of the key, all but the mutations. Slider: as long as the SUSTAIN slider says. Long: the slider at its top." },
+    { "ui_mx1_percussion", "Percussion: Off / Short / Long",
+      "One flute, 4' or 2 2/3' (right-click), struck by each new key, near a Hammond's. Long dies away more slowly. Its volume: the PERCUSS slider." },
     { "ui_trem_102", "Leslie speed: Slow / Stop / Fast",
       "Slow: the straight sound stands still and the celeste turns slowly around it. Stop: the celeste's drum stops too. Fast: the "
       "tremolo drums play at once, and the celeste's takes about 15 seconds to catch up. Celeste on or off: in the MODE menu." },
@@ -222,12 +235,12 @@ inline constexpr HelpText kHelpTexts[] = {
       "Opens the plate with the strings, the choir and the synthesizer. While it is closed none of them plays. Opened here, it "
       "stays open until you close it; a preset that uses one of them opens it for itself." },
     { "ui_organ",        "Organ",
-      "Which organ's circuits play: SSO-25, the Lincolnwood's tubes, or the transistors of the Lowrey H25R, with softer keys, mellower flutes and hollower low notes. "
-      "The panel changes with it, metal or wood, and the flutes are called Tibias on the H25R. The side pressed in plays. Presets keep it." },
+      "Whose circuits play: SSO-25, the Lincolnwood's tubes; H25R, a transistor Lowrey, mellower and softer; MX-1 (1980), integrated circuits, "
+      "with nearly sine flutes, their own tremolo and a percussion near a Hammond's. Tabs the real one lacked play from its tones too. Presets keep the choice." },
     { "ui_limiter",      "LIMITER",
       "Keeps a full registration from breaking up the tubes, as the lamp and photocell in the Lowrey H25R's amplifiers did: loud chords are held back and a little quieter. DRIVE comes after it and still dirties. "
       "Off on LINE. Saved with the project, not in presets." },
-    { "ui_layout",       "LAYOUT",     "Where the controls stand. Lincolnwood: as on the real organ. Performance: what is used while playing nearest to the keys. Average Organist: the Swell's flutes on nine drawbars. The sound is the same." },
+    { "ui_layout",       "LAYOUT",     "Where the controls stand. Lincolnwood: as on the real organ. Performance: what is used while playing nearest to the keys. Average Organist: the Swell's flutes on nine drawbars, whose levels count only there: in the other two every flute tab sounds full." },
     { "ui_size",         "SIZE",       "The size of the panel. You can also drag the window's lower right corner, or press Ctrl or Cmd with + and -." },
     { kParamExpression,  "Expression", "The organ's volume pedal, for swelling and fading as you play. Drag it up or down; drag on sideways and the foot pushes the GLIDE or the HARP switch. MIDI CC 11 moves it too, unless WOW is on." },
     { kParamPedalWow,    "WOW: Off / On",
@@ -378,7 +391,7 @@ static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
 static_assert (allHaveHelp (kDrawbars), "every drawbar needs a help text");
-static_assert (haveHelp (kSwellDiapasonTab, kOctaveTab, kXylophoneTab, kAccompSustTab, kPedFluteTab, kPedTromboneTab, kPedGuitarTab, kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
+static_assert (haveHelp (kClarinet16Tab, kCornet16Tab, kSwellDiapasonTab, kOctaveTab, kXylophoneTab, kAccompSustTab, kPedFluteTab, kPedTromboneTab, kPedGuitarTab, kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");

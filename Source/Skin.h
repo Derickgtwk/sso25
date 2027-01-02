@@ -12,6 +12,7 @@ namespace skin
 yup::Font sans (float height, bool bold = true);
 yup::Font mono (float height);
 yup::Font serif (float height);   // the key slip's lettering
+yup::Font serifItalic (float height);   // the MX-1's tabs
 
 // YUP's menus, tooltips and the Standalone's Settings window draw with the theme's font, which YUP
 // loads from a few fixed paths (/usr/share/fonts/truetype/dejavu/..., C:\Windows\Fonts\segoeui.ttf).
@@ -107,15 +108,19 @@ void drawLacquer (yup::Graphics&, yup::Rectangle<float>);
 yup::Image makeMarble (int w, int h, float k, yup::uint32 seed);
 
 void drawPanel (yup::Graphics&, yup::Rectangle<float>, const yup::Image* metal, yup::Rectangle<float> console, bool ofWood = false);
+// what the lettering is printed on: the Lincolnwood's metal, the H25R's wood, the MX-1's gloss black and its aluminium
+enum class On { Metal, Wood, Gloss, Alloy };
+yup::Image makeBrushed (int w, int h, yup::uint32 seed);
+void drawPanelMX1 (yup::Graphics&, yup::Rectangle<float>, const yup::Image& brushed, const std::vector<yup::Rectangle<float>>& bands);
 void drawScrew (yup::Graphics&, yup::Point<float> centre, float radius, float angleRad);
 void drawSlot (yup::Graphics&, yup::Rectangle<float>);
 // The beige plastic case around such a screen (outer: the case, screen: the glass in it).
 void drawBeigeBezel (yup::Graphics&, yup::Rectangle<float> outer, yup::Rectangle<float> screen, float radius);
 // The maker's name and emblem in gold leaf, printed on the panel between the manuals' rows; on the wood, dark on an ivory plate.
-void drawKeySlip (yup::Graphics&, yup::Rectangle<float>, const yup::String& name, bool onWood = false);
+void drawKeySlip (yup::Graphics&, yup::Rectangle<float>, const yup::String& name, On where = On::Metal);
 float keySlipWidth (float height, const yup::String& name);   // emblem + name, for a row of that height
-void drawEngraved (yup::Graphics&, const yup::String&, yup::Rectangle<float>, const yup::Font&, yup::Justification, float spacing);
-void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>, yup::Rectangle<float> gapInLine = {}, bool onWood = false);
+void drawEngraved (yup::Graphics&, const yup::String&, yup::Rectangle<float>, const yup::Font&, yup::Justification, float spacing, bool silver = false);
+void drawSilk (yup::Graphics&, const yup::String&, yup::Rectangle<float>, yup::Rectangle<float> gapInLine = {}, On where = On::Metal);
 // a soft shadow under a shape: the GPU renderer feathers its edge
 void softShadow (yup::Graphics&, const yup::Path& shape, float dx, float dy, float feather, float alpha);
 } // namespace skin

@@ -312,6 +312,15 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamXylophone, "Effect Xylophone", { "Off", "On" }, 0), "Special Effects");
     add (choice (kParamAccompSust, "Great Sustain", { "Off", "On" }, 0), "Great");
     add (tab (kPedFluteTab, ""), "Pedal");
+    // the MX-1's electronic tremolo and which harmonic its percussion plays (owner, 2027-01-02)
+    add (choice (kParamMX1Trem, "MX-1 Electronic Tremolo (Stereo)", { "Off", "On" }, 0), "Leslie");
+    add (choice (kParamPercHarmonic, "MX-1 Percussion Harmonic", { "4'", "2 2/3'" }, 0), "Special Effects");
+    // and its two sliders
+    add (plain (kParamMX1Sustain, "MX-1 Sustain Length", 0.0f, 1.0f, 0.28f), "Special Effects");
+    add (plain (kParamMX1Percuss, "MX-1 Percussion Volume", 0.0f, 1.0f, 0.5f), "Special Effects");
+    // and its two 16' reeds
+    add (tab (kClarinet16Tab, "MX-1 Swell "), "Swell");
+    add (tab (kCornet16Tab, "MX-1 Swell "), "Swell");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -391,6 +400,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
     ap.ensemble = P (kParamEnsemble);
     ap.stringsModel = P (kParamStringsModel); ap.stringsSet = P (kParamStringsSet); ap.leslieCeleste = P (kParamLeslieCeleste);
+    ap.mx1Trem = P (kParamMX1Trem); ap.percHarmonic = P (kParamPercHarmonic); ap.mx1Sustain = P (kParamMX1Sustain); ap.mx1Percuss = P (kParamMX1Percuss);
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
     ap.symphOn = P (kParamSymphOn);
     for (int i = 0; i < 3; ++i) ap.choir[i] = P (kParamChoirIds[i]);
@@ -483,13 +493,23 @@ void LowreyAudioProcessor::prepareToPlay (const yup::AudioSpec& spec)
     Settings s; buildSettings (s); engine.setSettings (s);
 }
 
+bool LowreyAudioProcessor::anyBarLowered() const noexcept
+{
+    for (auto* b : ap.bar) if (val (b) < (float) kDrawbarSteps - 1.5f) return true;
+    return false;
+}
+
 void LowreyAudioProcessor::buildSettings (Settings& s) const
 {
     for (int v = 0; v < kNumVoices; ++v) s.voice[v] = on (ap.voice[v]) ? 1.0f : 0.0f;
     static constexpr float barGain[kDrawbarSteps] = { .0891251f, .1258925f, .1778279f, .2511886f, .3548134f, .5011872f, .7079458f, 1.0f };   // 3 dB a step
-    for (int i = 0; i < kNumDrawbars; ++i) s.voice[kDrawbars[i].voice] *= barGain[yup::jlimit (0, kDrawbarSteps - 1, (int) std::lround (val (ap.bar[i])))];
+    if (barsCount.load())
+        for (int i = 0; i < kNumDrawbars; ++i) s.voice[kDrawbars[i].voice] *= barGain[yup::jlimit (0, kDrawbarSteps - 1, (int) std::lround (val (ap.bar[i])))];
     const int accomp = (int) std::lround (val (ap.voice[kVoiceAccomp])); // the old voice: Off / Soft / Med.
     s.voice[kVoiceAccomp] = accomp == 0 ? 0.0f : (accomp == 1 ? 0.6f : 1.0f);
+    // The MX-1 has no Solo tab, and two 16' reeds the others have not (owner, 2027-01-02): what is off the panel plays no part
+    if (getOrgan() == 2) for (int solo : kFamilySolo) s.voice[solo] = 0.0f;
+    else s.voice[kVoiceClarinet16] = s.voice[kVoiceCornet16] = 0.0f;
     s.accompSoft = ap.accompLevel != nullptr && ! on (ap.accompLevel);
 
     s.sustOn = on (ap.sustOn);         s.sustLong = on (ap.sustLong);      s.attackSlow = on (ap.attackSlow);
@@ -514,8 +534,13 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chiff = on (ap.chiff);
     s.pedalWow = on (ap.pedalWow);
     s.glideWhole = on (ap.glideWhole);
-    s.diodeKeying = keying.load() == 1;
-    s.generator = generator.load() == 1 ? GenH25R : GenLincolnwood;
+    s.diodeKeying = keying.load() != 0; s.keyingMX1 = keying.load() == 2;
+    s.generator = generator.load();   // the same numbers as in ToneGenerator.h
+    s.percussThird = on (ap.percHarmonic);
+    s.sustainMX1 = val (ap.mx1Sustain);
+    s.percussLevelMX1 = val (ap.mx1Percuss);
+    s.stereophaze = on (ap.mx1Trem) && leslieMode() == kLeslieStereo;   // a line of the MODE menu, in the others' place
+    s.stereophazeSpeed = ((int) std::lround (val (ap.leslieTrem)) == kLeslieFast ? 2 : (int) std::lround (val (ap.leslieTrem)) == kLeslieStop ? 0 : 1);
     {
         auto& y = s.synth;
         float f[kNumSynthFaders];
@@ -1094,7 +1119,7 @@ const std::array<LowreyAudioProcessor::Choice, 4>& LowreyAudioProcessor::choices
           &Me::getLeslieSpeaker, &Me::setLeslieSpeaker, kSpeakerWhenMissing },   // saved before 0.8.4: Jensen legacy
         { kPresetKeying, &Me::keyingName, [] (const yup::String& n) { return keyingIndex (n); },
           &Me::getKeying, &Me::setKeying, 0 },
-        { kPresetGenerator, &Me::generatorName, [] (const yup::String& n) { return n == generatorName (0) ? 0 : n == generatorName (1) ? 1 : -1; },
+        { kPresetGenerator, &Me::generatorName, [] (const yup::String& n) { return generatorIndex (n); },
           &Me::getGenerator, &Me::setGenerator, 0 },
     } };
     return all;
@@ -1662,6 +1687,7 @@ yup::Result LowreyAudioProcessor::saveStateIntoMemory (yup::MemoryBlock& data)
     }
     if (uiScale.load() > 0.0f) state.setAttribute ("uiScale", (double) uiScale.load());
     state.setAttribute ("limiter", limiter.load() ? 1 : 0);
+    state.setAttribute ("bars", barsCount.load() ? 1 : 0);
     saveChoices (state);
 
     auto* map = state.createNewChildElement ("MidiMap");
@@ -1725,6 +1751,7 @@ yup::Result LowreyAudioProcessor::loadStateFromMemory (const yup::MemoryBlock& d
                 midiMap[(size_t) key] = idx | (t->getBoolAttribute ("toggle") ? kToggleFlag : 0);
         }
     limiter = state->getBoolAttribute ("limiter");   // a project from before it: off
+    barsCount = state->getBoolAttribute ("bars", true);   // before it they always counted
     if (state->hasAttribute ("uiScale"))
         uiScale = yup::jlimit (0.5f, 3.0f, (float) state->getDoubleAttribute ("uiScale"));
     // The oversampling is the user's now, not the project's (UserSettings). A project saved before
