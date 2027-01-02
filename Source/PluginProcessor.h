@@ -326,12 +326,13 @@ private:
                             *leslieTrem {}, *leslieExt {}, *drive {}, *marimbaRepeat {}, *stereo[4] {}, *pan[4] {},
                             *repeatSpeed {}, *repeatSync {}, *repeatNote {}, *harp {}, *harpSpeed {}, *glideWhole {}, *chiff {}, *pedalWow {}, *pedalWowFoot {},
                             *splitNote {}, *midiChannel[3] {}, *chorus {}, *chorusSpeed {}, *strChorus {}, *strCancel {}, *strSustain {},
-                            *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {},
+                            *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {}, *ensembleCircuit {},
                             *symphOn {}, *choir[3] {}, *choirVolume {}, *choirVowel {}, *strLow {}, *strHigh {}, *strTouchVib {},
-                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *aocOpen {}, *aocPlays {}, *mx1Trem {}, *percHarmonic {}, *mx1Sustain {}, *mx1Percuss {}, *h25Strings[5] {},
+                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *aocOpen {}, *aocPlays {}, *synthFourPole {}, *synthBreath {}, *soloF[lowrey::kNumSoloFaders] {}, *soloOn {}, *soloWave {}, *soloManual {},
+                            *strVolumeLower {}, *stringsBass {}, *strVolumePedal {}, *mx1Trem {}, *percHarmonic {}, *mx1Sustain {}, *mx1Percuss {}, *h25Strings[5] {},
                             *synthF[lowrey::kNumSynthFaders] {}, *synthWave {}, *synthFilter {}, *synthMode {},
                             *synthManual {}, *synthCancel {}, *ensembleManual {}, *ensTibia {}, *ensReed {},
-                            *percussion {}, *plainRepeat {}, *accompLevel {}, *synthMix[lowrey::kNumSynthMixFaders] {},
+                            *percussion {}, *plainRepeat {}, *accompLevel {}, *synthMix[lowrey::kNumSynthMixFaders] {}, *synthExtra[lowrey::kNumSynthExtraFaders] {},
                             *wowOn {}, *wowFull {}, *wowHigh {}, *wowAttack {}, *wowDecay {}, *wowVolume {};
     } ap;
     static float val (const yup::AudioParameter* p) noexcept { return p != nullptr ? p->getValue() : 0.0f; }

@@ -14,6 +14,7 @@
 #include <vector>
 
 #define _ALLOW_KEYWORD_MACROS 1
+#include <complex>   // before the define: the standard library does not stand it
 #define private public
 #include "dsp/LowreyEngine.h"
 #undef private

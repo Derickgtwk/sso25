@@ -59,7 +59,10 @@ struct ThirdOrder
         const Poly v2 = step (v3, i3, r3), i2 = charge (i3, v2, c2, gain);
         const Poly v1 = step (v2, i2, r2), i1 = charge (i2, v1, c1, c1Back ? gain : 0.0);
         const Poly in = step (v1, i1, r1);
-        const double a1 = in.c[1] / in.c[0], a2 = in.c[2] / in.c[0], a3 = in.c[3] / in.c[0];
+        return factor (in.c[1] / in.c[0], in.c[2] / in.c[0], in.c[3] / in.c[0]);
+    }
+    static ThirdOrder factor (double a1, double a2, double a3) noexcept
+    {
         // the real root, s = -p: 1 - a1 p + a2 p^2 - a3 p^3 falls from 1 through zero
         double lo = 0.0, hi = 1.0 / a1;
         auto at = [&] (double p) { return 1.0 + p * (-a1 + p * (a2 - p * a3)); };

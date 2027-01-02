@@ -25,14 +25,14 @@ are all its own. The others make it stronger:
 | From the family | What it adds to the Lincolnwood |
 |---|---|
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
-| **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, and flutes and reeds placed apart in stereo |
+| **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Opto-Phase (its Multi-Channel Chorus), the Wow Wow, and flutes and reeds placed apart in stereo |
 | **H25R Theater Console** (transistors) | Its high Tibias (theatre organ flutes), 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, the Swell's Diapason 8', the Great's Octave 4' and its own Sustain, its Piano and Xylophone, the Trombone 16', Bass Guitar 8' and Flute 8' of its pedals, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, hands it the pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
-| **MX-1 / D-600** (1980, integrated circuits) | A third organ: its generator, nearly pure flutes, reeds, electronic tremolo, harmonic percussion, Marimba Repeat and sliders for the sustain and the percussion |
+| **MX-1 / D-600** (1980, integrated circuits) | A third organ: its generator, nearly pure flutes, its own reeds and strings, electronic tremolo, harmonic percussion, Marimba Repeat and sliders for the sustain and the percussion |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
 | **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
 | **D575 Cotillion** (integrated circuits) | A third set of Symphonic Strings, from a sawtooth, and the Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
 | **Freeman String Symphonizer** | A string section that moves, with its own bass, treble, sustain and reverb |
-| **The Symphonizers together** | A synthesizer played from faders: oscillator, filter, the GAK25H's brass sounds to add together, two envelopes, tremolo, repeat and vibrato |
+| **The Symphonizers together** | A synthesizer played from faders: oscillator, filter, the MX-1's Oboe, Banjo and Strike to add to it, a tuning of its own, two envelopes, tremolo, repeat and vibrato, and over it a Solo on the highest note, as on the MX-1 |
 | **Garth Hudson's Lowreys** (The Band) | The deeper glide, a whole tone, next to the stock semitone |
 
 SSO-25 does not copy each of these organs tab by tab: the panel stays the Lincolnwood's, with the others'
@@ -234,14 +234,23 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   Pedal Bass 8' (Off / String / Guitar), Percussion (Off / Short / Long) and Repeat (Off / Marimba / Repeat).
 - **HARMONY**, beside the AOC, opens a menu: Close adds the chord right under the melody, Open spreads it, with the nearest notes
   an octave lower, as on the Lowrey MX-1. The same menu says who plays the added notes: the tabs, the Symphonizer or both.
+- **ENSEMBLE**, beside its rockers, opens a menu with two circuits: the H25-4's, with the deeper swing, or the Lowrey MX-1's,
+  calmer and with the flutes wider in stereo. Off, Ensemble and Celeste work with both, on any organ.
 - **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
-  until you close it, and a preset that uses it opens it for itself), below everything else, so nothing moves: the
-  synthesizer on the left, the strings and the Choir on the right, under gold titles. Its keys light up when on, and
-  carry their names; their **MODEL** field opens a menu: Freeman, TGS, Symphonic (the H25-4) or Cotillion; the Freeman's tone faders and its LOWER and UPPER rest with the other three. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
-  them off. The synthesizer sounds once its VOLUME fader is up; drag a
-  fader up or down, double-click it for its default. Its BRASS MIXER adds four brass sounds to its own filter:
-  FLUGEL with CORNET makes a Tuba, CORNET with POST a Trumpet, FLUGEL with KRUMET a Saxophone. Its CANCEL
-  ORGAN key leaves only the synthesizer on its manual (and the Wow Wow, on the Swell).
+  until you close it, and a preset that uses it opens it for itself), below everything else, so nothing moves. It is a sheet of
+  brushed aluminium after the Lowrey MX-1, the same with the three organs, with one colour for each instrument: **Symphonic Strings**
+  (yellow), **Choir** (violet), **Solo Symphonizer** (green), **Orchestral Symphonizer** (red) and **Custom Symphonizer** (blue), which is the
+  Orchestral's filter and envelopes. In each block the keys are at the left and light up when on; the sliders move sideways, and a
+  double-click gives back their default. White keys cancel.
+  - **Strings:** the **MODEL** field opens a menu: Freeman, TGS, Symphonic (the H25-4) or Cotillion; the Freeman's tone sliders and its
+    LOWER and UPPER keys rest with the other three. Each manual has its own volume. DOUBLE BASS plays a bowed 16' on the pedals.
+    CANCEL ORGAN leaves only the strings on their keyboard; CANCEL PRESET puts Low and High out.
+  - **Orchestral:** it sounds once its VOLUME is up. FLUGEL with CORNET makes a Tuba, CORNET with POST HORN a Trumpet, FLUGEL with KRUMET
+    a Saxophone, and FILTERED is the sound through the Custom block's filter. ONE NOTE plays only the highest key. CANCEL ORGAN leaves
+    only the synthesizer on its manual (and the Wow Wow, on the Swell).
+  - **Custom:** LOW 12 dB is the synthesizer's own filter, LOW 24 dB the MX-1's, which cuts twice as steeply.
+  - **Solo:** with SOLO ON lit, a second synthesizer plays the highest note of its manual over everything else, with its own tuning, tremolo and
+    vibrato.
 - **WOW WOW**, the green rockers, is a voice of the Swell with a filter that opens once per phrase. It needs no
   SYMPH; its attack, decay and volume faders stand beside the rockers.
 - **The expression pedal** works as on the organ: drag the shoe up or down for the volume, and on to one side to push
@@ -249,7 +258,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   **WOW**, beside it, turns the same pedal into the H25R's wah, on the screen and on CC 11. The volume stays where it was, and
   back on the volume the pedal takes over when it passes that place, so nothing jumps. A pad or a footswitch can learn
   WOW. If you have a second pedal, learn it on the wah (right-click the shoe while WOW is on): CC 11 then stays with the volume.
-- **The black faders** are the organ's: under SPEED the CHORUS, the HARP and the REPEAT, under OUTPUT the DRIVE and the
+- **The black faders** are the organ's: under SPEED the PHASE (the Opto-Phase's), the HARP and the REPEAT, under OUTPUT the DRIVE and the
   MASTER. Every fader moves with a drag or the mouse wheel;
   on a drawbar the wheel only changes the level of a flute that is on, one step at a time.
 - **REPEAT** speed with **SYNC** on picks a note value (1/4 to 1/32) and follows the DAW's tempo.
@@ -287,7 +296,7 @@ The **STEREO** rockers are the organ's two amplifiers, Main and Leslie. **Swell*
 **Reeds** (from the Lowrey GAK25H) do the same for the flutes and for the reeds, strings and
 diapasons. (With the H25R chosen every flute is lettered Tibia, this rocker too; in the DAW the names stay the same.) With a built-in Leslie, the Leslie amplifier plays the rotor and the Main the stationary speakers; on
 STEREO the same rockers pan: Left, Centre or Right (LINE has no amplifiers, so they do nothing
-there). Left or Right keeps that side of the Multi-Channel Chorus and the Ensemble, the strings,
+there). Left or Right keeps that side of the Opto-Phase and the Ensemble, the strings,
 Choir and synthesizer follow the keyboard that plays them, and the pedal stays in the centre. Each mode keeps its own setting, swapped in place when you change the MODE. All in
 the middle (Both / Centre, the default): the two amplifiers hear the same, as before. A rocker in the
 middle leaves its notes to the other rockers, so moving one alone (say Swell to Left) moves only

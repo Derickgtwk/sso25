@@ -126,13 +126,16 @@ inline constexpr HelpText kHelpTexts[] = {
     // ---------------------------------------------------------------- Vibrato, chorus, ensemble
     { "vib_fast", "Tremolo and Vibrato speed", "Slow or Fast, for the Vibrato and for Swell Trem together." },
     { "vib_on",   "Vibrato: Off / Light / Heavy", "The pitch wavers, like a singer's. The rocker on its left sets the speed." },
-    { kParamChorus, "Multi-Channel Chorus",
+    { kParamChorus, "Opto-Phase",
       "Two phasers swing at random against each other on both manuals, as if from two speakers. It is stronger with Leslie Trem on "
-      "Fast. Its speed is the CHORUS fader under SPEED. From the Lowrey GAK25H." },
+      "Fast. Its speed is the PHASE fader under SPEED. Moved by lamps and photocells; the Lowrey GAK25H calls it Multi-Channel Chorus." },
     { kParamEnsemble, "Ensemble: Off / Ensemble / Celeste",
       "Makes the organ wide and thick: three moving copies of the sound, at the left, centre and right, beside the dry organ. "
       "With the built-in Leslie they play speakers that stand still. "
       "Celeste keeps only the slow movement. The two rockers on its right choose which tabs go through it. From the Lowrey H25-4." },
+    { kParamEnsembleCircuit, "Ensemble: whose circuit",
+      "H25-4 is the chorus of that organ, with the deeper swing. MX-1 is the three-channel chorus of the Lowrey MX-1: calmer, and its flutes also go "
+      "through a second, slow chorus that spreads them between left and right. It works with any organ, and Off / Ensemble / Celeste with either." },
     { kParamEnsTibia, "Ensemble on the flutes", "Sends the flutes of both manuals through the Ensemble. Does nothing while the Ensemble rocker is Off." },
     { kParamEnsReed,  "Ensemble on the reeds and strings",
       "Sends the reeds, strings and diapasons of both manuals through the Ensemble. Does nothing while the Ensemble rocker is Off." },
@@ -191,10 +194,10 @@ inline constexpr HelpText kHelpTexts[] = {
       "Which speakers play the reeds, strings and diapasons of both manuals. Main: the ones that stand still. Leslie: the rotating one. "
       "On Both, the Swell and Great rockers decide. From the Lowrey GAK25H." },
     { kParamPanSwell, "Swell: Left / Centre / Right",
-      "Where the Swell and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Chorus and "
+      "Where the Swell and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Opto-Phase and "
       "the Ensemble. With a Leslie as MODE, this one chooses Main or Leslie instead." },
     { kParamPanGreat, "Great: Left / Centre / Right",
-      "Where the Great and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Chorus and "
+      "Where the Great and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Opto-Phase and "
       "the Ensemble. With a Leslie as MODE, this one chooses Main or Leslie instead." },
     { kParamPanTibia, "Flutes: Left / Centre / Right",
       "Where the flutes of both manuals sit between your speakers. At Centre, the Swell and Great rockers decide. With a Leslie as MODE, "
@@ -288,13 +291,16 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamStringBass,    "Strings Bass",    "More or less bass in the Freeman strings. The middle is flat." },
     { kParamStringTreble,  "Strings Treble",  "More or less treble in the Freeman strings. The middle is flat." },
     { kParamStringSustain, "Strings Sustain", "How long the strings and the choir ring on after you let go of the key." },
-    { kParamStringVolume,  "String Volume",   "How loud the strings are." },
+    { kParamStringVolume,  "Strings: Upper Volume", "How loud the strings are on the Swell." },
+    { kParamStringVolumeLower, "Strings: Lower Volume", "How loud the strings are on the Great." },
+    { kParamStringsPedalVolume, "Strings: Pedal Volume", "How loud the Double Bass is. Nothing else of the strings is on the pedals." },
+    { kParamStringsBass,   "Double Bass 16'", "A bowed bass on the pedals, one note at a time, as on the MX-1. It always goes through the Ensemble." },
     { kParamStringAnim,    "Animation",       "How far the pitch of the Freeman strings moves. With Ensemble lit it makes them wider, without it it is a vibrato." },
     { kParamStringReverb,  "Reverberation",   "The Freeman's own spring reverb, on its strings only." },
     { kParamStringBalance, "Keyboard Balance", "Up favours the high half of the keyboard, down the low half. In the middle both are at full level." },
     { "ui_str_balance_symphonic", "Strings Balance", "Up favours the upper manual's strings, down the lower manual's. In the middle both are at full level." },
     { kParamHarpSpeed,     "Golden Harp Speed", "How fast the HARP button sweeps the chord up the Swell." },
-    { kParamChorusSpeed,   "Chorus Speed",      "The speed of the Chorus rocker's movement. The middle is the GAK25H's own." },
+    { kParamChorusSpeed,   "Opto-Phase Speed",  "The speed of the Opto-Phase rocker's movement. The middle is the GAK25H's own." },
 
     // ---------------------------------------------------------------- choir
     { kParamChoirIds[0], "Upper Choir",
@@ -315,14 +321,35 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamBrassVolume, "Wow Wow Volume", "How loud the Wow Wow is against the other tabs." },
 
     // ---------------------------------------------------------------- synthesizer
-    { "ui_wave_square", "Square wave", "Hollow and full. It comes from the organ's own tone generator, as on the GAK25H." },
-    { "ui_wave_saw",    "Saw wave",    "Bright, for brass and strings. It comes from the organ's own tone generator, as on the H25-4 and D575." },
-    { "ui_wave_pulse",  "Pulse wave",  "Its own oscillator, from hollow to thin and nasal: the WIDTH and PWM faders shape it." },
+    { "ui_wave_square", "Square wave", "Hollow and full. It comes from the Symphonizer's own generator, apart from the organ's, as on the Lowrey MX-1." },
+    { "ui_wave_saw",    "Saw wave",    "Bright, for brass and strings. It comes from the Symphonizer's own generator, apart from the organ's, as on the Lowrey MX-1." },
+    { "ui_wave_pulse",  "Pulse wave",  "From hollow to thin and nasal: PULSE WIDTH, WIDTH SWEEP and BREATH shape it." },
     { "ui_synth_ens",   "Ensemble (synthesizer)", "Sends the synthesizer through the Ensemble too." },
     { kParamSynthFilter, "Filter: Low / Band / High",
-      "Low keeps what is below CUTOFF: round and dark. Band keeps only a narrow part around it: the Wow Wow sound. High keeps what is above "
+      "Low keeps what is below FILTER TUNE: round and dark. Band keeps only a narrow part around it: the Wow Wow sound. High keeps what is above "
       "it: thin." },
-    { kParamSynthMode,   "Poly / Solo", "Poly plays up to eight keys at once. Solo plays only the highest one." },
+    { kParamSynthFourPole, "Low Pass 24 dB",
+      "The MX-1's filter: a Low that cuts twice as steeply, so that brass opens and closes more plainly. RESONANCE goes high and never whistles." },
+    { kParamSynthMode,   "One Note", "Off, the synthesizer plays up to eight keys at once. Lit, only the highest one (on the pedals, the lowest)." },
+    { kParamSoloOn,      "Solo Symphonizer", "A second synthesizer, as on the MX-1: it plays the highest note of its manual over everything else." },
+    { kParamSoloWave,    "Solo: Wave", "Square is hollow, Saw is bright, Pulse is thin and nasal." },
+    { kParamSoloManual,  "Solo: Lower / Upper", "The Solo plays from the Great (Lower) or from the Swell (Upper)." },
+    { "solo_16",         "Solo 16'", "An octave below the keys." },
+    { "solo_8",          "Solo 8'", "At the pitch of the keys." },
+    { "solo_4",          "Solo 4'", "An octave above the keys." },
+    { "solo_tuning",     "Solo Tuning", "Up to a semitone lower or higher than the organ. The middle is in tune; a little off it, the Solo stands out." },
+    { "solo_cutoff",     "Solo Filter Tune", "How bright the Solo is before its envelope opens the filter." },
+    { "solo_res",        "Solo Resonance", "Brings out the part of the sound where the filter cuts." },
+    { "solo_env",        "Solo Filter Range", "How far the envelope opens the filter at each new note." },
+    { "solo_kbd",        "Solo Filter Follow", "How much brighter the filter gets towards the high keys." },
+    { "solo_attack",     "Solo Attack", "How fast the note and its brightness come in." },
+    { "solo_decay",      "Solo Decay", "How fast they fall from their peak to the Sustain level." },
+    { "solo_sustain",    "Solo Sustain", "How much stays while the key is held." },
+    { "solo_release",    "Solo Release", "How long the note rings after the key is let go." },
+    { "solo_trem_depth", "Solo Tremolo Depth", "How much the Solo's loudness goes up and down." },
+    { "solo_trem_speed", "Solo Tremolo Speed", "How fast it does." },
+    { "solo_vibrato",    "Solo Vibrato", "How far the Solo's pitch swings. It comes in a moment after the note." },
+    { "solo_volume",     "Solo Volume", "How loud the Solo is." },
     { kParamSynthManual, "Where it plays: Lower / Upper / Pedals",
       "The synthesizer plays from the Great (Lower), from the Swell (Upper), or from the pedals, where it takes only the lowest note." },
     { kParamSynthCancel, "Organ: On / Cancel", "Cancel: while the synthesizer sounds, the organ's own tabs on the same manual go silent." },
@@ -332,13 +359,18 @@ inline constexpr HelpText kHelpTexts[] = {
     { "synth_pw",  "Pulse Width", "Thin and nasal at the bottom, hollow at the top. Only for the Pulse wave." },
     { "synth_pwm", "Pulse Width Modulation", "Keeps the pulse width moving slowly, which thickens the sound. Only for the Pulse wave." },
     { "synth_cutoff", "Filter Cutoff",    "Where the filter cuts: darker at the bottom, brighter at the top (with the filter on Low)." },
-    { "synth_res",    "Filter Resonance", "Stresses the tones around CUTOFF: the higher, the more it whistles." },
+    { "synth_res",    "Filter Resonance", "Stresses the tones around FILTER TUNE: the higher, the more it whistles." },
     { "synth_env",    "Filter Envelope Amount", "How far each key opens the filter. High up, every note says wow. The FILTER ENVELOPE faders shape it." },
-    { "synth_mix_filter", "Filter level", "How much of the synthesizer's own filter is in the sum. At the bottom only the brass filters beside it sound." },
+    { "synth_mix_filter", "Filter level", "How much of the synthesizer's own filter is in the sum. At the bottom only OBOE, BANJO and STRIKE beside it sound." },
     { "synth_mix_flugel", "Flugel level", "Adds the Lowrey GAK25H's Flugel Horn filter: mellow. Add faders to sum the sounds. Flugel with Cornet makes the Tuba." },
     { "synth_mix_cornet", "Cornet level", "Adds the Lowrey GAK25H's Cornet filter: clear. Cornet with Post makes the Trumpet." },
     { "synth_mix_krumet", "Krumet level", "Adds the Lowrey GAK25H's Krumet Horn: the bare tone, reedy. With the Flugel it makes the Saxophone." },
     { "synth_mix_post",   "Post level",   "Adds the Lowrey GAK25H's Post Horn filter: bright and thin." },
+    { "synth_breath", "Breath", "Each note of the Pulse wave starts wide and closes to PULSE WIDTH in about a tenth of a second, as the breath before a trumpet or an oboe speaks. Only for the Pulse wave." },
+    { "synth_oboe",   "Oboe level",   "Adds the Lowrey MX-1's Oboe: two resonances that stay put on every note, as in a real instrument's body. Best with Pulse." },
+    { "synth_banjo",  "Banjo level",  "Adds the Lowrey MX-1's Banjo: two bright, ringing resonances that stay put. Best with Saw and a VOLUME SUSTAIN at the bottom." },
+    { "synth_strike", "Strike level", "Adds a short, bright tick at the start of each note, as a hammer or a pick. For piano, harpsichord and mandolin." },
+    { "synth_tuning", "Tuning",       "Tunes this synthesizer apart from the organ, up to a semitone down or up. In the middle it is in tune." },
     { "synth_kbd",    "Keyboard Tracking", "Makes the higher keys brighter, so the sound does not get dull going up." },
     { "synth_fa", "Filter Attack",  "How long the filter takes to open after you press a key." },
     { "synth_fd", "Filter Decay",   "How long it takes to close again, down to the SUSTAIN level." },
@@ -394,6 +426,10 @@ static_assert (allHaveHelp (kEffectTabs), "every Special Effects tab needs a hel
 static_assert (allHaveHelp (kGreatTabs, 1), "every Great tab needs a help text (the first one is not on the panel)");
 static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text");
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
+static_assert (allHaveHelp (kSoloFaders), "every fader of the Solo needs a help text");
+static_assert (helpText (kParamSynthFourPole) != nullptr && helpText (kParamSoloOn) != nullptr && helpText (kParamSoloWave) != nullptr && helpText (kParamSoloManual) != nullptr && helpText (kParamStringVolumeLower) != nullptr && helpText (kParamStringsBass) != nullptr && helpText (kParamStringsPedalVolume) != nullptr, "the MX-1's Symphonizers need their help texts");
+static_assert (helpText (kSynthBreathFader.id) != nullptr, "the Breath fader needs a help text");
+static_assert (allHaveHelp (kSynthExtraFaders), "every fader of the MX-1's sounds needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
 static_assert (allHaveHelp (kDrawbars), "every drawbar needs a help text");
 static_assert (haveHelp (kClarinet16Tab, kCornet16Tab, kSwellDiapasonTab, kOctaveTab, kXylophoneTab, kAccompSustTab, kPedFluteTab, kPedTromboneTab, kPedGuitarTab, kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,

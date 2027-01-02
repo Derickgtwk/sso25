@@ -1106,7 +1106,7 @@ static bool hostGuiPressAndGo()
         pump (800);
         const auto [rx, ry] = screenPos (win.w);
         auto at = [&, rx = rx, ry = ry] (double x, double y) { return std::pair (rx + (int) std::lround (w * x), ry + (int) std::lround (h * y)); };
-        const auto tab = at (0.2335, 0.19), away = at (0.5, 0.97), lever = at (0.78, 0.625);   // Swell, Flute 8'; the keys' end; Master
+        const auto tab = at (0.2335, 0.19), away = at (0.5, 0.97), lever = at (0.3135, 0.829);   // Swell, Flute 8'; the keys' end; Master
         auto moved = [&] (auto&& act) {   // which controls the hand moved
             const auto before = paramValues (in); act(); pump (400); const auto after = paramValues (in);
             std::vector<size_t> which;
@@ -1558,7 +1558,7 @@ static bool hostGuiDragOutside()
             // the plugin has the keyboard, then the host takes it back
             focusPlugin (win.w); pump (150);
             focusHost (win.w); pump (300);
-            int px = rx + (int) std::lround (w * 0.78), py = ry + (int) std::lround (h * 0.625);   // Master
+            int px = rx + (int) std::lround (w * 0.3135), py = ry + (int) std::lround (h * 0.829);   // Master
             bool held = false;
             auto moveTo = [&] (int tx, int ty) {
                 for (int i = 1; i <= 12; ++i) { mouseTo (px + (tx - px) * i / 12, py + (ty - py) * i / 12, held); pump (15); }
@@ -1571,7 +1571,7 @@ static bool hostGuiDragOutside()
             moveTo (px - (int) (w * 0.1), below);                // and on along it: the lever stays all the way down
             mouseButton (px, py, held = false); pump (150);
             const auto dragged = paramValues (in);
-            moveTo (px + (int) (w * 0.1), ry + (int) std::lround (h * 0.625)); pump (150);   // back over the lever, button up
+            moveTo (px + (int) (w * 0.1), ry + (int) std::lround (h * 0.829)); pump (150);   // back over the lever, button up
             const auto after = paramValues (in);
             int moved = 0, still = 0; double value = 1.0;
             for (size_t i = 0; i < before.size() && i < after.size(); ++i) { if (before[i] != dragged[i]) { ++moved; value = dragged[i]; } still += after[i] != dragged[i]; }

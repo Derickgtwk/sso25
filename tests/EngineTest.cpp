@@ -757,24 +757,25 @@ int main (int argc, char** argv)
                         if (r < 0.0) ++bad; else if (r < 1e-4) ++quiet;
                     }
         CHECK (bad == 0 && quiet == 0, "Synth: every wave, filter and mode at the faders' ends sounds and stays finite (%d not finite, %d quiet)", bad, quiet);
-        // Square and Saw are the organ's divider tones (2026-12-22): the strip's vibrato can't bend them, the
-        // Pulse (its own oscillator) it does; and a Saw (the stairstep) is not the Square
+        // every wave is from the synthesizer's own generator (2027-01-02): the strip's vibrato bends all three; and a Saw is not the Square
         {
             for (int w : { (int) SynthSymphonizer::Square, (int) SynthSymphonizer::Saw, (int) SynthSymphonizer::Pulse })
             {
                 SynthSymphonizer::Params q = on; q.wave = w; q.pw = 0.3f; q.cutoff = 1.0f; q.envAmt = 0.0f;
                 SynthSymphonizer::Params qv = q; qv.vibDelay = 0.0f; qv.vibDepth = 1.0f;
                 std::vector<float> a, b; play (q, false, -1, 0.8, 0.05, &a); play (qv, false, -1, 0.8, 0.05, &b);
-                CHECK ((a == b) == (w != SynthSymphonizer::Pulse), "Synth: the %s the strip's vibrato", w == 0 ? "Square (divider tones) ignores" : w == 1 ? "Saw (divider stairstep) ignores" : "Pulse (own oscillator) takes");
+                CHECK (a != b, "Synth: the %s takes the strip's vibrato", w == 0 ? "Square" : w == 1 ? "Saw" : "Pulse");
             }
             SynthSymphonizer::Params qs = on, qw = on; qs.wave = SynthSymphonizer::Square; qw.wave = SynthSymphonizer::Saw;
             std::vector<float> a, b; play (qs, false, -1, 0.4, 0.05, &a); play (qw, false, -1, 0.4, 0.05, &b);
-            CHECK (a != b, "Synth: Saw (stairstep) differs from Square");
-            // the Pulse follows the organ's glide (a semitone down), as the Square and Saw do through the generator
+            CHECK (a != b, "Synth: Saw differs from Square");
+            // all follow the organ's glide (a semitone down), and the TUNING reaches them through the engine
+            for (int w : { (int) SynthSymphonizer::Square, (int) SynthSymphonizer::Saw, (int) SynthSymphonizer::Pulse })
             {
-                SynthSymphonizer::Params qp = on; qp.wave = SynthSymphonizer::Pulse; qp.pw = 0.3f; qp.cutoff = 1.0f; qp.envAmt = 0.0f;
-                auto glided = [&] (bool glide)
+                SynthSymphonizer::Params qp = on; qp.wave = w; qp.pw = 0.3f; qp.cutoff = 1.0f; qp.envAmt = 0.0f;
+                auto glided = [&] (bool glide, float cents = 0.0f)
                 {
+                    qp.tuneCents = cents;
                     Engine e; e.prepare (SR); Settings s; s.synth = qp; e.setSettings (s);
                     e.setGlideSwitch (glide); e.noteOn (Engine::kUpper, 24);
                     std::vector<float> x ((size_t) (SR * 0.5)); e.render (x.data(), (int) x.size());
@@ -782,13 +783,15 @@ int main (int argc, char** argv)
                     return zc;
                 };
                 const int z0 = glided (false), z1 = glided (true);
-                CHECK (z1 < z0 && z1 > z0 * 0.88, "Synth: the Pulse follows the organ's glide down a semitone (%d -> %d crossings)", z0, z1);
+                CHECK (z1 < z0 && z1 > z0 * 0.88, "Synth: wave %d follows the organ's glide down a semitone (%d -> %d crossings)", w, z0, z1);
+                const int zt = glided (false, -100.0f);
+                CHECK (std::abs (zt - z1) <= 2, "Synth: wave %d, TUNING a semitone down (%d -> %d crossings)", w, z0, zt);
             }
-            // the 4' past the bank's top (F6 .. C7) folds back an octave, as the organ's 4' does
+            // the 4' sounds up to the top key
             for (int w : { (int) SynthSymphonizer::Square, (int) SynthSymphonizer::Saw })
             {
                 SynthSymphonizer::Params q = on; q.wave = w; q.f8 = 0.0f; q.f4 = 1.0f; q.cutoff = 1.0f;
-                CHECK (play (q, false, -1, 0.5, 0.05, nullptr, nullptr, nullptr, { 60 }) > 1e-3, "Synth: the %s 4' sounds on the top key (folds back past E7)", w == 0 ? "Square" : "Saw");
+                CHECK (play (q, false, -1, 0.5, 0.05, nullptr, nullptr, nullptr, { 60 }) > 1e-3, "Synth: the %s 4' sounds on the top key", w == 0 ? "Square" : "Saw");
             }
         }
         // Cancel Upper: the upper organ silenced, the synthesizer left
@@ -879,6 +882,66 @@ int main (int argc, char** argv)
             CHECK (differ (layered, own, &net[1]) < 0.02 * rms (layered, from), "Synth mixer: a brass network adds to the synthesizer's own filter");
             CHECK (rms (mix (0, 0, 0, 0, 0), from) < 1e-5, "Synth mixer: every fader at the bottom, silent");   // what the attack leaves, more or less by where in its cycle the tone was
         }
+        // the MX-1's beside the filter (owner, 2027-01-02)
+        {
+            // straight from the synthesizer, its bank's squares made here at any pitch: what comes out is its own doing
+            auto run = [&] (SynthSymphonizer::Params q, std::vector<int> played, double seconds)
+            {
+                SynthSymphonizer y; y.prepare (SR); q.volume = 0.7f; y.set (q); y.reset();
+                bool up[61] {}, low[61] {};
+                for (int k : played) up[k] = true;
+                std::vector<float> x ((size_t) (SR * seconds));
+                double ph[65] {}; float sq[65];
+                for (auto& out : x)
+                {
+                    for (int t = 0; t < 65; ++t) { ph[t] += 65.40639 * std::pow (2.0, t / 12.0) / SR; ph[t] -= std::floor (ph[t]); sq[t] = ph[t] < 0.5 ? 1.0f : -1.0f; }
+                    float toEns; y.process (up, low, -1, sq, out, toEns);
+                }
+                return x;
+            };
+            auto at = [&] (const std::vector<float>& x, double hz, double from)
+            {
+                std::complex<double> z = 0; const size_t i0 = (size_t) (SR * from);
+                for (size_t i = i0; i < x.size(); ++i) z += (double) x[i] * (0.5 - 0.5 * std::cos (6.283185307179586 * (double) (i - i0) / (double) (x.size() - i0))) * std::polar (1.0, -6.283185307179586 * hz * (double) i / SR);
+                return 20.0 * std::log10 (std::abs (z) + 1e-12);
+            };
+            SynthSymphonizer::Params q; q.aA = 0.0f; q.aS = 1.0f; q.wave = SynthSymphonizer::Square; q.own = true;
+            // Oboe and Banjo: a harmonic under a resonance stands out of its neighbours, by the same hertz on two notes
+            auto only = q; only.mixFilter = 0.0f; only.oboe = 1.0f;
+            const auto oboe = run (only, { 12 }, 1.0), flat = run ([&] { auto f = q; f.mixFilter = 0.0f; f.mixBrass[2] = 1.0f; return f; }(), { 12 }, 1.0);
+            auto gain = [&] (const std::vector<float>& x, int h) { const double f = 130.8128 * h; return at (x, f, 0.3) - at (flat, f, 0.3); };
+            std::printf ("info: Oboe on C3, 3rd, 9th, 15th, 27th harmonic: %.1f %.1f %.1f %.1f dB\n", gain (oboe, 3), gain (oboe, 9), gain (oboe, 15), gain (oboe, 27));
+            CHECK (gain (oboe, 9) > gain (oboe, 3) + 10.0 && gain (oboe, 9) > gain (oboe, 15) + 6.0 && gain (oboe, 27) > gain (oboe, 21), "Oboe: two resonances, near 1.1 and 3.5 kHz");
+            only.oboe = 0.0f; only.banjo = 1.0f;
+            const auto banjo = run (only, { 12 }, 1.0);
+            std::printf ("info: Banjo on C3, 1st, 5th, 11th, 35th harmonic: %.1f %.1f %.1f %.1f dB\n", gain (banjo, 1), gain (banjo, 5), gain (banjo, 11), gain (banjo, 35));
+            CHECK (gain (banjo, 5) > gain (banjo, 1) + 20.0 && gain (banjo, 5) > gain (banjo, 11) + 5.0 && gain (banjo, 35) > gain (banjo, 11) + 5.0, "Banjo: two resonances, near 0.7 and 4.5 kHz");
+            // Strike: at the start of the note, gone while it is held
+            only.banjo = 0.0f; only.strike = 1.0f;
+            const auto strike = run (only, { 24 }, 1.0);
+            CHECK (rms (std::vector<float> (strike.begin(), strike.begin() + (long) (SR * 0.03)), 0) > 1e-3 && rms (strike, (size_t) (SR * 0.5)) == 0.0, "Strike: a tick at the start of the note and nothing after");
+            // Breath: each note of the Pulse opens wide and closes to its width, and leaves it alone once it has
+            {
+                auto thin = q; thin.wave = SynthSymphonizer::Pulse; thin.pw = 0.2f; thin.cutoff = 1.0f; thin.envAmt = 0.0f;
+                auto airy = thin; airy.breath = 1.0f;
+                const auto x = run (thin, { 12 }, 1.2), b = run (airy, { 12 }, 1.2);
+                double early = 0.0, late = 0.0, mid = 0.0;
+                for (size_t i = (size_t) (SR * 0.02); i < (size_t) (SR * 0.08); ++i) early = std::max (early, (double) std::abs (b[i] - x[i]));
+                // the pulse's middle line is left out with the Breath, so the two differ by a steady voltage at the end
+                for (size_t i = (size_t) (SR * 1.0); i < b.size(); ++i) mid += (double) (b[i] - x[i]) / (double) (b.size() - (size_t) (SR * 1.0));
+                for (size_t i = (size_t) (SR * 1.0); i < b.size(); ++i) late = std::max (late, std::abs ((double) (b[i] - x[i]) - mid));
+                CHECK (early > 0.05 && late < 0.1 * early, "Breath: the pulse moves at the start of the note and then stands at its width (%.3f, %.4f)", early, late);
+            }
+            // Tuning: the generator here; its octaves are one count, divided
+            auto tuned = q; tuned.tuneCents = 50.0f;
+            const double c5 = 65.40639 * 4.0, up = c5 * std::pow (2.0, 50.0 / 1200.0);
+            const auto in = run (q, { 24 }, 2.0), out = run (tuned, { 24 }, 2.0);
+            CHECK (at (in, c5, 0.5) > at (in, up, 0.5) + 30.0 && at (out, up, 0.5) > at (out, c5, 0.5) + 30.0, "Tuning: half a semitone up the whole sound is half a semitone up");
+            CHECK (std::abs (at (in, c5, 0.5) - at (out, up, 0.5)) < 0.5, "Tuning: as loud as in tune");
+            tuned.f4 = 1.0f;
+            auto later = [&] (double seconds) { const auto x = run (tuned, { 24 }, seconds); return std::vector<float> (x.end() - (long) (SR * 0.2), x.end()); };
+            CHECK (std::abs (rms (later (0.6), 0) - rms (later (1.37), 0)) < 0.02 * rms (later (0.6), 0), "Tuning: the octaves stay locked, as out of dividers");
+        }
         // the Wow Wow (back on 2026-12-24): a voice of the Swell with a filter that opens once per phrase
         {
             struct Heard { std::vector<float> x; double early, late; };
@@ -968,6 +1031,95 @@ int main (int argc, char** argv)
         }
     }
 
+    // ------------------------------------------------ the MX-1's Symphonizers (2027-01-02): four-pole filter, Solo, Double Bass
+    {
+        auto run = [] (const Settings& s, std::vector<std::pair<int, int>> keys, double seconds = 1.0)
+        {
+            auto e = std::make_unique<Engine>(); e->prepare (SR); e->setSettings (s);
+            for (auto [division, key] : keys) e->noteOn (division, key);
+            // as the plugin runs it, the Ensemble's speakers beside the amplifier: here all of them added up
+            tube::TubeAmp t; t.prepare (SR);
+            constexpr int blk = 480;
+            float l[blk], r[blk], ens[4][blk]; for (auto& b : ens) std::fill (b, b + blk, 0.0f);
+            e->setEnsembleOutputs (ens[0], ens[1]);
+            std::vector<float> x; x.reserve ((size_t) (SR * seconds));
+            for (int pos = 0; pos < (int) (SR * (0.5 + seconds)); pos += blk)
+            {
+                for (auto& b : ens) std::fill (b, b + blk, 0.0f);
+                e->render (l, blk, t, nullptr, nullptr, r);
+                const bool wrote = e->ensembleWrote();
+                if (pos >= (int) (SR * 0.5)) for (int i = 0; i < blk; ++i) x.push_back (l[i] + r[i] + (wrote ? ens[0][i] + ens[1][i] : 0.0f));
+            }
+            return x;
+        };
+        auto rms = [] (const std::vector<float>& x) { double a = 0; for (float v : x) a += (double) v * v; return std::sqrt (a / (double) x.size()); };
+        auto tone = [] (const std::vector<float>& x, double f)
+        {
+            double re = 0, im = 0;
+            for (size_t i = 0; i < x.size(); ++i)
+            {
+                const double w = 0.5 - 0.5 * std::cos (2.0 * 3.14159265358979323846 * (double) i / (double) x.size()), p = 2.0 * 3.14159265358979323846 * f * (double) i / SR;
+                re += w * x[i] * std::cos (p); im += w * x[i] * std::sin (p);
+            }
+            return 4.0 * std::hypot (re, im) / (double) x.size();
+        };
+        auto dB = [] (double a, double b) { return 20.0 * std::log10 (std::max (a, 1e-12) / std::max (b, 1e-12)); };
+        // the slope, on the synthesizer itself: an open tone against the same one through the filter, far above the corner
+        auto filtered = [&] (bool fourPole, float cutoff, float res)
+        {
+            SynthSymphonizer y; y.prepare (SR);
+            SynthSymphonizer::Params p; p.volume = 0.5f; p.wave = SynthSymphonizer::Saw; p.own = true; p.cutoff = cutoff; p.res = res; p.envAmt = 0.0f; p.kbd = 0.0f;
+            p.aA = 0.0f; p.aS = 1.0f; p.fourPole = fourPole;
+            y.set (p);
+            bool held[SynthSymphonizer::kNumKeys] {}, none[SynthSymphonizer::kNumKeys] {}; held[12] = true;
+            float sq[256] {};
+            std::vector<float> x; x.reserve ((size_t) SR);
+            for (int i = 0; i < (int) (SR * 1.5); ++i) { float m = 0, n = 0; y.process (held, none, -1, sq, m, n); if (i >= (int) (SR * 0.5)) x.push_back (m + n); }
+            return x;
+        };
+        const double f0 = measureFreq (filtered (true, 0.2f, 0.0f));
+        const auto low2 = filtered (false, 0.3f, 0.0f), low4 = filtered (true, 0.3f, 0.0f), open = filtered (true, 1.0f, 0.0f);
+        auto slope = [&] (const std::vector<float>& x) { return dB (tone (x, 32.0 * f0) / tone (open, 32.0 * f0), tone (x, 16.0 * f0) / tone (open, 16.0 * f0)); };
+        std::printf ("info: Synth Low Pass on %.1f Hz, an octave higher: 12 dB key %.1f dB, 24 dB key %.1f dB\n", f0, slope (low2), slope (low4));
+        CHECK (std::abs (slope (low4) + 24.0) < 3.0 && std::abs (slope (low2) + 12.0) < 3.0, "Synth: the two Low Passes fall 12 and 24 dB an octave");
+        bool tame = true;
+        for (float cutoff : { 0.0f, 0.3f, 0.6f, 0.9f, 1.0f }) { const auto x = filtered (true, cutoff, 1.0f); for (float v : x) tame = tame && std::isfinite (v) && std::abs (v) < 4.0f; }
+        CHECK (tame, "Synth: the four-pole filter stays in bounds with its resonance up, over the whole range");
+
+        Settings none; Settings solo; solo.solo.volume = 0.7f; solo.solo.manual = 1; solo.solo.solo = solo.solo.own = solo.solo.fourPole = true; solo.solo.cutoff = 0.8f;
+        const auto chord = run (solo, { { Engine::kUpper, 12 }, { Engine::kUpper, 16 }, { Engine::kUpper, 19 } });
+        const auto top = run (solo, { { Engine::kUpper, 19 } });
+        CHECK (rms (chord) > 1e-3 && std::abs (dB (rms (chord), rms (top))) < 0.3, "Solo: of a chord only the highest note sounds");
+        CHECK (rms (run (solo, { { Engine::kLower, 12 } })) < 1e-6, "Solo: on the Swell, the Great's keys do not play it");
+        Settings both = solo; both.synth.volume = 0.7f; both.synth.manual = 1;
+        Settings orch = both; orch.solo.volume = 0.0f;
+        const auto together = run (both, { { Engine::kUpper, 12 }, { Engine::kUpper, 16 }, { Engine::kUpper, 19 } }), alone = run (orch, { { Engine::kUpper, 12 }, { Engine::kUpper, 16 }, { Engine::kUpper, 19 } });
+        CHECK (rms (together) > 1.05 * rms (alone), "Solo: it plays over the Orchestral, not instead of it");
+        Settings sharp = solo; sharp.solo.tuneCents = 50.0f;
+        const double ratio = measureFreq (run (sharp, { { Engine::kUpper, 24 } })) / measureFreq (run (solo, { { Engine::kUpper, 24 } }));
+        CHECK (std::abs (1200.0 * std::log2 (ratio) - 50.0) < 3.0, "Solo: tuned apart from the organ, %.1f cents for 50", 1200.0 * std::log2 (ratio));
+
+        Settings bass; bass.stringsBass = true; bass.stringsPedalVolume = 0.7f;
+        CHECK (rms (run (bass, { { Engine::kPedal, 3 } })) > 1e-3, "Double Bass: a pedal plays it");
+        CHECK (rms (run (bass, { { Engine::kUpper, 3 }, { Engine::kLower, 3 } })) < 1e-6, "Double Bass: the manuals do not");
+        Settings quiet = bass; quiet.symphOn = false;
+        CHECK (rms (run (quiet, { { Engine::kPedal, 3 } })) < 1e-6, "Double Bass and Solo: silent with the Symphonizers off");
+
+        // the strings' volume of each manual, on the Freeman (one keyboard at a time) and the Symphonic ones (both)
+        bool apart = true;
+        for (int model : { 0, 1 })
+            for (int manual : { 0, 1 })
+            {
+                Settings st; st.stringsModel = model; st.stringVoices = 1u; st.h25Strings = 31u; st.stringManual = manual; st.stringVolume = st.stringVolumeLower = 0.7f;
+                const std::vector<std::pair<int, int>> key { { manual == 1 ? Engine::kUpper : Engine::kLower, 24 } };
+                const double full = rms (run (st, key));
+                Settings off = st; (manual == 1 ? off.stringVolume : off.stringVolumeLower) = 0.0f;
+                Settings other = st; (manual == 1 ? other.stringVolumeLower : other.stringVolume) = 0.0f;
+                apart = apart && full > 1e-4 && rms (run (off, key)) < 1e-5 && std::abs (dB (rms (run (other, key)), full)) < 0.2;
+            }
+        CHECK (apart, "Strings: each manual's volume sets its own strings and not the other's");
+    }
+
     // ------------------------------------------------ String Symphonizer (Freeman CSS, 2026-12-19)
     {
         auto rms = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };
@@ -987,6 +1139,11 @@ int main (int argc, char** argv)
             if (stillActive != nullptr) *stillActive = e.stringsActive();
             return rms (x, (size_t) (SR * 0.3));
         };
+        {
+            auto with = [&] (int organ) { Engine e; Settings s; s.stringVoices = 3u; s.stringManual = 1; s.generator = organ; e.setSettings (s); e.prepare (SR); e.noteOn (Engine::kUpper, 24); std::vector<float> x ((size_t) (SR * 0.5)); e.render (x.data(), (int) x.size()); return rms (x, x.size() / 2); };
+            const double a = with (GenLincolnwood), b = with (GenH25R), c = with (GenMX1);
+            CHECK (a > 1e-3 && std::abs (b - a) < 0.02 * a && std::abs (c - a) < 0.02 * a, "Strings: the Freeman's sound the same on the three organs, from the Symphonizers' generator");
+        }
         CHECK (play (0, 1, true, false, -1, Engine::kUpper) == 0.0, "Strings: no string lit, no sound from the string keyers");
         double tail = 1.0; bool active = true;
         const double lowL = play (1u, 0, false, false, -1, Engine::kLower, &tail, &active);
@@ -1032,13 +1189,14 @@ int main (int argc, char** argv)
             std::vector<float> x ((size_t) (SR * (from + len))); e.render (x.data(), (int) x.size());
             const double c = 1.0 - std::exp (-2.0 * 3.141592653589793 * 400.0 / SR);
             double y1 = 0, y2 = 0, prev = 0, prevT = -1, mn = 1e9, mx = 0;
-            for (size_t i = (size_t) (SR * from); i < x.size(); ++i)
+            // the low pass runs in first: from rest its own start moves the first crossing
+            for (size_t i = (size_t) (SR * (from - 0.02)); i < x.size(); ++i)
             {
                 y1 += c * (x[i] - y1); y2 += c * (y1 - y2);
                 if (prev < 0 && y2 >= 0)
                 {
                     const double t = (double) i - 1.0 + (-prev) / (y2 - prev);
-                    if (prevT > 0) { mn = std::min (mn, t - prevT); mx = std::max (mx, t - prevT); }
+                    if (prevT > SR * from) { mn = std::min (mn, t - prevT); mx = std::max (mx, t - prevT); }
                     prevT = t;
                 }
                 prev = y2;
@@ -1166,6 +1324,54 @@ int main (int argc, char** argv)
         std::printf ("info: Ensemble delay %.2f .. %.2f ms, Celeste %.2f .. %.2f ms; 6.3 Hz wobble %.4f vs %.4f\n", lo1, hi1, lo2, hi2, wb1, wb2);
         CHECK (lo1 > 3.5 && hi1 < 10.0 && hi1 - lo1 > 2.0 && lo2 > 3.5 && hi2 < 10.0 && hi2 - lo2 > 2.0, "Ensemble: each bucket brigade swings between about 4 and 8 ms (566 VCO around 45 kHz, 512 stages)");
         CHECK (wb1 > 3.0 * wb2, "Ensemble: Celeste stops Clock 1, the 6.3 Hz part of the swing goes");
+        // the MX-1's circuit (owner, 2027-01-02): its printed clocks of 220 .. 385 kHz through 1024 stages' worth
+        {
+            auto swingMX1 = [] (int mode, double& lo, double& hi)
+            {
+                EnsembleBBD ens; ens.setCircuit (1); ens.setMode (mode); ens.prepare (SR);
+                const float none = 0.0f; float o[1][3]; lo = 1e9; hi = 0;
+                for (int i = 0; i < (int) (SR * 3); ++i) { ens.process (&none, o); lo = std::min (lo, ens.delayMs()); hi = std::max (hi, ens.delayMs()); }
+            };
+            double lo3, hi3, lo4, hi4;
+            swingMX1 (1, lo3, hi3); swingMX1 (2, lo4, hi4);
+            std::printf ("info: Ensemble with the MX-1's circuit: %.2f .. %.2f ms, Celeste %.2f .. %.2f ms\n", lo3, hi3, lo4, hi4);
+            CHECK (std::fabs (lo3 - 1024.0 / 385.0) < 0.1 && std::fabs (hi3 - 1024.0 / 220.0) < 0.2 && hi4 - lo4 > 1.0 && hi4 - lo4 < hi3 - lo3,
+                   "Ensemble, MX-1: the delay swings as its printed clocks say, less with the Celeste");
+            // a held Flute: the organ itself untouched, its sides further apart than the H25-4's, about as loud; the change while it sounds has no click
+            auto play = [] (int from, int to, std::vector<float>& l, std::vector<float>& r, std::vector<float>& dry)
+            {
+                Engine e; e.prepare (SR);
+                Settings s; s.voice[5] = 1.0f; s.ensembleMode = 1; s.ensembleCircuit = from;
+                const int block = 480, blocks = (int) (SR * 3) / block;
+                std::vector<float> a (block), b (block), o (block);
+                // (the copies add to the organ or take from it, differently on every note: notes all over the keyboard)
+                for (int k : { 8, 13, 17, 22, 27, 31, 36, 41 }) e.noteOn (Engine::kUpper, k);
+                for (int i = 0; i < blocks; ++i)
+                {
+                    if (i == blocks / 2) s.ensembleCircuit = to;
+                    e.setSettings (s); e.setEnsembleOutputs (a.data(), b.data()); e.render (o.data(), block);
+                    l.insert (l.end(), a.begin(), a.end()); r.insert (r.end(), b.begin(), b.end()); dry.insert (dry.end(), o.begin(), o.end());
+                }
+            };
+            std::vector<float> l[3], r[3], dry[3];
+            play (0, 0, l[0], r[0], dry[0]); play (1, 1, l[1], r[1], dry[1]); play (0, 1, l[2], r[2], dry[2]);
+            auto alike = [] (const std::vector<float>& a, const std::vector<float>& b)
+            {
+                double ab = 0, aa = 0, bb = 0;
+                for (size_t i = (size_t) SR; i < a.size(); ++i) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
+                return ab / std::sqrt (aa * bb + 1e-30);
+            };
+            auto steepest = [] (const std::vector<float>& a) { float m = 0; for (size_t i = (size_t) SR; i + 1 < a.size(); ++i) m = std::max (m, std::fabs (a[i + 1] - a[i])); return m; };
+            // heard as in the DAW, the organ with its copies
+            auto heard = [] (std::vector<float> a, const std::vector<float>& d) { for (size_t i = 0; i < a.size(); ++i) a[i] += d[i]; return a; };
+            for (int i = 0; i < 3; ++i) { l[i] = heard (l[i], dry[i]); r[i] = heard (r[i], dry[i]); }
+            const double louder = 20.0 * std::log10 (rmsFrom (l[1], (size_t) SR) / rmsFrom (l[0], (size_t) SR));
+            std::printf ("info: Flute with the Ensemble: left like right %.2f, with the MX-1's circuit %.2f, %.1f dB; steepest %.4f / %.4f, changing %.4f\n",
+                         alike (l[0], r[0]), alike (l[1], r[1]), louder, steepest (l[0]), steepest (l[1]), steepest (l[2]));
+            CHECK (dry[0] == dry[1] && dry[0] == dry[2], "Ensemble, MX-1: the organ itself bit-identical");
+            CHECK (alike (l[1], r[1]) < alike (l[0], r[0]) - 0.05 && std::fabs (louder) < 3.0, "Ensemble, MX-1: the flutes wider, about as loud");
+            CHECK (steepest (l[2]) < 1.1f * std::max (steepest (l[0]), steepest (l[1])), "Ensemble: no click when its circuit changes while it sounds");
+        }
     }
 
     // ------------------------------------------------ the H25-4 Symphonizers (2026-12-22): the model selector
@@ -3394,6 +3600,40 @@ int main (int argc, char** argv)
             const auto x = play (1.0, { { 0.0, k, true } }, tab (5));
             const double hz = 65.4064 * std::pow (2.0, k / 12.0), third = part (x, 3.0 * hz) - part (x, hz);
             CHECK (third < -28.0 && third > -46.0, "MX-1 Flute 8', key %d: the third harmonic %.1f dB down", k, -third);
+        }
+        // the tabs it has not, from its own strings, Percussion and Symphonizers: their networks solved as drawn (Dwg. 7, 25 and 27), in dB
+        {
+            struct Ref { int voice; const char* name; double at[6]; };   // 262, 523, 1000, 2000, 4000, 8000 Hz
+            static constexpr Ref refs[] = {
+                { PresetsMX1::Cello, "Cello", { -10.7, -10.3, -10.1, -10.1, -10.1, -10.1 } }, { PresetsMX1::Accordion, "Accordion", { -11.8, -7.9, -6.1, -5.6, -6.5, -9.1 } },
+                { PresetsMX1::Guitar, "Guitar", { -14.7, -9.1, -4.7, -1.7, -0.5, -0.1 } }, { PresetsMX1::Harpsichord, "Harpsichord", { -8.9, -10.7, -17.8, -13.5, -10.1, -8.6 } },
+                { PresetsMX1::Oboe, "Oboe", { -7.6, 1.1, 14.4, -6.4, 2.0, -15.7 } }, { PresetsMX1::EnglishHorn, "English Horn", { -23.4, -11.3, 4.7, -6.8, -14.6, -21.1 } },
+                { PresetsMX1::Saxophone, "Saxophone", { 2.6, 4.3, -5.5, 0.9, -14.3, -10.7 } }, { PresetsMX1::FrenchHorn, "French Horn", { -17.2, -2.5, -16.8, -35.8, -52.1, -69.6 } } };
+            static constexpr double hz[6] = { 262, 523, 1000, 2000, 4000, 8000 };
+            for (const auto& r : refs)
+            {
+                auto f = std::make_unique<PresetsMX1>(); f->prepare (384000.0);
+                std::vector<float> y (65536);
+                for (size_t i = 0; i < y.size(); ++i) { float in[PresetsMX1::kNumVoices] {}; in[r.voice] = i == 0 ? 1.0f : 0.0f; y[i] = f->process (in, 1.0e-12f); }
+                double worst = 0.0;
+                for (int h = 0; h < 6; ++h)
+                {
+                    double a = 0.0, b = 0.0; const double w = 2.0 * 3.14159265358979 * hz[h] / 384000.0;
+                    for (size_t i = 0; i < y.size(); ++i) { a += y[i] * std::cos (w * (double) i); b += y[i] * std::sin (w * (double) i); }
+                    worst = std::max (worst, std::fabs (10.0 * std::log10 (a * a + b * b + 1.0e-20) - r.at[h]));
+                }
+                CHECK (worst < 0.7, "MX-1 %s: its network, %.2f dB off at most", r.name, worst);
+            }
+            // the strings have the even harmonics that a square wave lacks, by the octave beside it
+            const auto x = play (1.0, { { 0.0, 24, true } }, tab (6));
+            const double f0 = 261.626;
+            CHECK (part (x, 2.0 * f0) > part (x, f0) - 20.0, "MX-1 String 8': the octave in it, %.1f dB", part (x, 2.0 * f0) - part (x, f0));
+            for (int v : { 3, 6, 8, 9, 10, 13, 19, 20, 22, 45 })
+            {
+                const auto y = play (0.5, { { 0.02, 24, true } }, tab (v));
+                const double loud = level (y, 0.2);
+                CHECK (loud > -55.0 && loud < -15.0, "MX-1, voice %d: it sounds, %.1f dB", v, loud);
+            }
         }
         // no coils, and only the 1' comes round again, on its last octave
         bool coils = false, folds = true;

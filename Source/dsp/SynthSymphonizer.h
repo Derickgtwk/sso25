@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Filters.h"
+#include "SymphonizerGenerator.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -16,7 +17,10 @@ namespace lowrey
 // no preset buttons, only a strip of faders. It is not a model of one circuit; it is built from the parts the
 // plugin's Symphonizers already have, each as a free control:
 //   source    - the footages 16', 8', 4' as level faders (the GAK took 8' only, the H25/D575 8' + 16');
-//               the wave: square, sawtooth or pulse. Square and Saw are the organ's own divider tones
+//               the wave: square, sawtooth or pulse. Since 2027-01-02 (owner) the synthesizer and the Solo have
+//               a generator apart from the organ's for all three (SymphonizerGenerator.h), as the MX-1's do (`own`): they take the strip's tuning and
+//               vibrato, sound the same on every organ, and follow the organ's vibrato and glide line. Only the
+//               Double Bass still is as the synthesizer was before: Square and Saw the organ's own divider tones
 //               (owner, 2026-12-22), as every Lowrey Symphonizer took them from its organ's generator:
 //               Square = the divider square of each footage (the GAK brass, the Freeman); Saw = the
 //               stairstep, each footage's square plus the octaves above at half, a quarter, an eighth, a
@@ -116,11 +120,63 @@ private:
     Biquad flugel[4], cornet[2], post;
 };
 
+// The MX-1's Oboe (its service manual, schematic 25, values printed): two fixed resonances side by side on the pulse line, 5.6K / 910 /
+// 110K with .015 uF (1143 Hz, Q 5.9, gain 9.8) into 12K and 5.6K / 1.2K / 68K with .0056 uF (3467 Hz, Q 4.1, gain 6.1) into 18K, and the two
+// resistors into .068 uF: one pole at 325 Hz. They stand still whatever the note is, as the body of an instrument (owner, 2027-01-02).
+class OboeFormants
+{
+public:
+    void prepare (double sr) noexcept
+    {
+        set (f[0], 1143.0, 5.93, 0.6 * 9.82, sr);
+        set (f[1], 3467.0, 4.15, 0.4 * 6.07, sr);
+        const double w = 2.0 * 3.141592653589793 * 325.0;
+        lp.setAnalog (0.0, 0.0, w, 0.0, 1.0, w, sr);
+        reset();
+    }
+    void reset() noexcept { f[0].reset(); f[1].reset(); lp.reset(); }
+    double process (double x) noexcept { return kTrim * lp.process (f[0].process (x) + f[1].process (x)); }
+
+private:
+    static constexpr double kTrim = 1.6;   // beside the filter about as loud as it (ESTIMATE)
+    static void set (Biquad& b, double hz, double q, double gain, double sr) noexcept
+    {
+        const double w = 2.0 * 3.141592653589793 * hz;
+        b.setAnalog (0.0, gain * w / q, 0.0, 1.0, w / q, w * w, sr);
+    }
+    Biquad f[2], lp;
+};
+
+// Its Banjo (the same schematic): two resonant high-passes side by side, each of three equal capacitors, 910 / 240K with .015 uF (718 Hz,
+// Q 5.4) into 47K and 750 / 110K with .0039 uF (4493 Hz, Q 4.0) into 68K. Made for a percussive envelope and the sawtooth.
+class BanjoFormants
+{
+public:
+    void prepare (double sr) noexcept
+    {
+        set (f[0], 718.0, 5.41, 68.0 / 115.0, sr);
+        set (f[1], 4493.0, 4.04, 47.0 / 115.0, sr);
+        reset();
+    }
+    void reset() noexcept { f[0].reset(); f[1].reset(); }
+    double process (double x) noexcept { return kTrim * (f[0].process (x) + f[1].process (x)); }
+
+private:
+    static constexpr double kTrim = 1.6;
+    static void set (Biquad& b, double hz, double q, double gain, double sr) noexcept
+    {
+        const double w = 2.0 * 3.141592653589793 * hz;
+        b.setAnalog (gain, 0.0, 0.0, 1.0, w / q, w * w, sr);
+    }
+    Biquad f[2];
+};
+
 class SynthSymphonizer
 {
 public:
     static constexpr int kNumKeys = 61, kVoices = 8;
     enum Wave { Square = 0, Saw, Pulse };
+    const SymphonizerGenerator* common = nullptr;   // the Symphonizers' generator
     double organPitch = 1.0;   // the organ's vibrato/glide pitch ratio this sample (the Pulse follows it; owner, 2026-12-22)
     enum FilterType { LowPass = 0, BandPass, HighPass };
 
@@ -128,7 +184,7 @@ public:
     {
         float f16 = 0.0f, f8 = 1.0f, f4 = 0.0f;
         int wave = Saw;
-        float pw = 0.5f, pwm = 0.0f;
+        float pw = 0.5f, pwm = 0.0f, breath = 0.0f;
         float cutoff = 0.6f, res = 0.2f, envAmt = 0.3f, kbd = 0.5f;
         int ftype = LowPass;
         float fA = 0.1f, fD = 0.4f, fS = 0.5f, fR = 0.4f;
@@ -141,6 +197,9 @@ public:
         bool solo = false;
         int manual = 1;                   // 0 lower, 1 upper, 2 pedals
         float tuneCents = 0.0f;
+        bool fourPole = false;            // the Low Pass as the MX-1's: four poles, 24 dB an octave (owner, 2027-01-02)
+        float oboe = 0.0f, banjo = 0.0f, strike = 0.0f;   // the MX-1's, beside the filter (owner, 2027-01-02): see process()
+        bool own = false;                 // every wave from the generator here, not the organ's dividers: tuning and vibrato of its own (the synthesizer and the Solo)
     };
 
     void prepare (double sampleRate) noexcept
@@ -148,7 +207,14 @@ public:
         sr = sampleRate;
         cSmooth = 1.0 - std::exp (-1.0 / (0.010 * sr));
         rSnub = 1.0 - std::exp (-1.0 / (kSnub * sr));
+        mine.prepare (sr);
+        for (int k = 0; k < kNumKeys; ++k) rBreath[k] = std::exp (-1.0 / (kBreathR * (k < 24 ? 0.33e-6 : k < 36 ? 0.27e-6 : 0.22e-6) * sr));
         brass.prepare (sr);
+        oboe.prepare (sr);
+        banjo.prepare (sr);
+        strikeHigh.setAnalog (0.0, 1.0, 0.0, 0.0, 1.0, 2.0 * kPi * kStrikeHz, sr);
+        rStrike = std::exp (-1.0 / (kStrike * sr));
+        rRise = std::exp (-1.0 / (0.0003 * sr));
         set (p);
         reset();
     }
@@ -157,7 +223,10 @@ public:
         for (auto& v : voice) v = Voice {};
         std::memset (wasHeld, 0, sizeof (wasHeld));
         brass.reset();
+        oboe.reset(); banjo.reset(); strikeHigh.reset();
+        for (auto& q : apart) q = 0.0;
         for (int i = 0; i < kMix; ++i) mix[i] = mixTarget[i];
+        for (int i = 0; i < kExtra; ++i) extra[i] = extraTarget[i];
         trPh = trShift = vibPh = pwmPh = repPh = 0.0; vol = 0.0; ens = 0.0; counter = 0; live = false; soloKey = -1;
     }
 
@@ -172,6 +241,8 @@ public:
             const double x = (double) std::clamp (i == 0 ? p.mixFilter : p.mixBrass[i - 1], 0.0f, 1.0f);
             mixTarget[i] = x * x;                        // an audio taper, as the Volume
         }
+        const float x[kExtra] { p.oboe, p.banjo, p.strike };
+        for (int i = 0; i < kExtra; ++i) { const double v = (double) std::clamp (x[i], 0.0f, 1.0f); extraTarget[i] = v * v; }
         rA = rate (p.aA, 0.001, 3.0); rD = rate (p.aD, 0.005, 5.0); rR = rate (p.aR, 0.005, 5.0);
         fA = rate (p.fA, 0.001, 3.0); fD = rate (p.fD, 0.005, 5.0); fR = rate (p.fR, 0.005, 5.0);
     }
@@ -202,7 +273,7 @@ public:
     // the divider tones the live voices read (Square and Saw): index t of the 65-tone bank, C2 = 0
     template <typename Need> void neededTones (const bool* upperHeld, const bool* lowerHeld, int pedal, Need&& need) const noexcept
     {
-        if (p.wave == Pulse) return;
+        if (p.wave == Pulse || p.own) return;
         auto key = [&] (int k)
         {
             for (int o = 0; o < 6; ++o) { const int t = toneOf (k, o); if (t >= 0) need (t); }
@@ -224,6 +295,24 @@ public:
                 mix[i] += (mixTarget[i] - mix[i]) * cSmooth;
                 if (std::fabs (mix[i] - mixTarget[i]) < 1.0e-6) mix[i] = mixTarget[i];
             }
+        for (int i = 0; i < kExtra; ++i)
+            if (extra[i] != extraTarget[i])
+            {
+                extra[i] += (extraTarget[i] - extra[i]) * cSmooth;
+                if (std::fabs (extra[i] - extraTarget[i]) < 1.0e-6) extra[i] = extraTarget[i];
+            }
+        // where the Symphonizers' generator stands for this strip, which its tuning makes run a little faster or slower
+        if (generated())
+        {
+            if (common == nullptr) mine.tick (organPitch);
+            const auto& g = common != nullptr ? *common : mine;
+            const double ratio = organPitch * (p.tuneCents != 0.0f ? std::pow (2.0, (double) p.tuneCents / 1200.0) : 1.0) / sr;
+            for (int n = 0; n < 12; ++n)
+            {
+                apart[n] += 0.5 * SymphonizerGenerator::kNoteHz[n] * ratio - g.step[n];
+                apart[n] -= std::floor (apart[n]);
+            }
+        }
         const bool networks = mix[1] > 0.0 || mix[2] > 0.0 || mix[3] > 0.0 || mix[4] > 0.0;
         if (p.manual == 2) mono (pedal < kNumKeys ? pedal : kNumKeys - 1);
         else keys (p.manual == 1 ? upperHeld : lowerHeld);
@@ -256,7 +345,7 @@ public:
         const double pwmSin = std::sin (2.0 * kPi * pwmPh);
 
         const bool update = (counter++ & 15) == 0;
-        double sum = 0.0, collector = 0.0;
+        double sum = 0.0, collector = 0.0, struck = 0.0;
         bool any = false;
         for (auto& v : voice)
         {
@@ -274,10 +363,19 @@ public:
                 v.hz = 65.40639 * std::pow (2.0, (v.key + cents / 100.0) / 12.0);   // key 0 = C2 at 8'
             }
             const double hz = v.hz * organPitch;
-            const double pw = p.wave == Square ? 0.5
-                            : std::clamp (0.5 - 0.45 * (1.0 - (double) p.pw) + 0.4 * (double) p.pwm * pwmSin, 0.04, 0.96);
+            double pw = p.wave == Square ? 0.5
+                      : std::clamp (0.5 - 0.45 * (1.0 - (double) p.pw) + 0.4 * (double) p.pwm * pwmSin, 0.04, 0.96);
+            // Breath (owner, 2027-01-02): on the D575's Solo brass and reeds a capacitor charges after the key and narrows the pulse from nearly
+            // all of the cycle to its width, "the breathiness of these presets" (IC5A); on the H25-4 and its kin each key's brass keyer does (330K
+            // into .33, .27 or .22 uF by octave, Schematic 24), and those times are taken here.
             double x = 0.0;
-            if (p.wave == Pulse)
+            if (p.wave == Pulse && p.breath > 0.0f)
+            {
+                pw += (double) p.breath * v.breath * (kBreathWide - pw);
+                x = (1.0 - 2.0 * pw) * (double) (std::max (p.f16, 0.0f) + std::max (p.f8, 0.0f) + std::max (p.f4, 0.0f));   // its moving middle line would thump
+                v.breath *= rBreath[v.key];
+            }
+            if (p.wave == Pulse || p.own)
             {
                 if (p.f16 > 0.0f) x += (double) p.f16 * osc (v.ph[0], 0.5 * hz, pw);
                 if (p.f8  > 0.0f) x += (double) p.f8  * osc (v.ph[1], hz, pw);
@@ -304,16 +402,34 @@ public:
                 const double fc = 40.0 * std::pow (2.0, 8.6 * (double) p.cutoff + 6.0 * (double) p.envAmt * v.fEnv) * kt;
                 setFilter (v, fc);
             }
-            const double y = svf (v, x);
+            const double y = p.fourPole && p.ftype == LowPass ? ladder (v, x) : svf (v, x);
             sum += y * v.aEnv;
             collector += x * v.aEnv;
+            // the MX-1's Strike Tone (schematics 22 and 25): a diode takes from each key's own pulse only the top of its keying, the first
+            // moment of the note, and a small capacitor only its edge. Here a fall of its own, so that it is there under a slow attack too.
+            if (v.hit > 0.0)
+            {
+                struck += x * v.hit * (1.0 - v.rise);
+                v.rise *= rRise;
+                v.hit *= rStrike;
+                if (v.hit < 1.0e-4) v.hit = 0.0;
+            }
         }
         live = any;
-        if (! any && volTarget == 0.0) { vol = 0.0; brass.reset(); return; }
+        if (! any && volTarget == 0.0) { vol = 0.0; brass.reset(); oboe.reset(); banjo.reset(); strikeHigh.reset(); return; }
         sum *= mix[0];
         if (networks) sum += brass.process (collector, mix + 1);
         else if (networksRan) brass.reset();
         networksRan = networks;
+        if (extra[Oboe] > 0.0) sum += extra[Oboe] * oboe.process (collector);
+        else if (oboeRan) oboe.reset();
+        oboeRan = extra[Oboe] > 0.0;
+        if (extra[Banjo] > 0.0) sum += extra[Banjo] * banjo.process (collector);
+        else if (banjoRan) banjo.reset();
+        banjoRan = extra[Banjo] > 0.0;
+        if (extra[Strike] > 0.0) sum += kStrikeLevel * extra[Strike] * strikeHigh.process (struck);
+        else if (strikeRan) strikeHigh.reset();
+        strikeRan = extra[Strike] > 0.0;
         const double out = sum * trem * vol * kLevel;
         main = (float) (out * (1.0 - 0.5 * ens));
         toEnsemble = (float) (out * ens);
@@ -341,11 +457,12 @@ private:
     {
         int key = -1;
         bool gate = false;
-        double ph[3] {}, t = 0.0, hz = 261.6;
+        double ph[3] {}, breath = 0.0, hit = 0.0, rise = 0.0, t = 0.0, hz = 261.6;
         double aEnv = 0.0, fEnv = 0.0;
         int aStage = 0, fStage = 0;        // 0 attack, 1 decay/sustain, 2 release, kSnubbed
         double aFloor = 0.0, fFloor = 0.0; // where the Repeat's discharge ends and the attack starts over
         SVFd filter;
+        double pole[4] {}, fourG = 0.1;    // the four-pole filter's: what its capacitors hold, and its corner
         double k = 1.4;   // its damping
         uint32_t age = 0;
         bool fresh = true;
@@ -380,7 +497,7 @@ private:
         {
             const bool legato = soloKey >= 0;
             v.key = top; v.gate = true; v.t = legato ? v.t : 0.0; v.fresh = true;
-            if (! legato) { v.aStage = 0; v.fStage = 0; }
+            if (! legato) { v.aStage = 0; v.fStage = 0; hit (v); }
         }
         else if (top < 0 && v.key >= 0) v.gate = false;
         soloKey = top;
@@ -397,9 +514,18 @@ private:
                 if ((! v.gate && best->gate) || (v.gate == best->gate && v.age < best->age)) best = &v;
         }
         auto& v = *best;
-        if (v.key < 0) { v.filter.reset(); v.aEnv = v.fEnv = 0.0; for (auto& q : v.ph) q = 0.0; }
+        if (v.key < 0) { v.filter.reset(); for (auto& c : v.pole) c = 0.0; v.aEnv = v.fEnv = 0.0; for (auto& q : v.ph) q = 0.0; if (generated()) seed (v, k); }
         v.key = k; v.gate = true; v.t = 0.0; v.aStage = 0; v.fStage = 0; v.age = ++ageCounter; v.fresh = true;
+        hit (v);
     }
+    // key k's three footages where the generator's dividers stand now, so octaves are locked to each other
+    void seed (Voice& v, int k) const noexcept
+    {
+        const double at = (common != nullptr ? *common : mine).phase[k % 12] + apart[k % 12];
+        for (int o = 0; o < 3; ++o) { const double x = at * (double) (1 << (k / 12 + o)); v.ph[o] = x - std::floor (x); }
+    }
+    // and its breath: the pulse wide open, closing to its width (see process())
+    void hit (Voice& v) const noexcept { v.breath = 1.0; if (p.strike > 0.0f) { v.hit = 1.0; v.rise = 1.0; } }
     void noteOff (int k) noexcept
     {
         for (auto& v : voice) if (v.key == k) v.gate = false;
@@ -412,6 +538,7 @@ private:
             if (v.key >= 0 && v.gate && (p.repeatPeriod <= 0.0 || v.t >= 0.03))
             {
                 v.aStage = v.fStage = kSnubbed;
+                hit (v);
                 v.aFloor = 0.2 * v.aEnv;
                 v.fFloor = 0.2 * v.fEnv;
             }
@@ -447,7 +574,7 @@ private:
     {
         env (v.aEnv, v.aStage, v.gate, rA, rD, (double) p.aS, rR, rSnub, v.aFloor);
         env (v.fEnv, v.fStage, v.gate, fA, fD, (double) p.fS, fR, rSnub, v.fFloor);
-        if (! v.gate && v.aEnv < 1.0e-5) { v.aEnv = 0.0; return false; }
+        if (! v.gate && v.aEnv < 1.0e-5 && v.hit == 0.0) { v.aEnv = 0.0; return false; }
         return true;
     }
 
@@ -463,18 +590,34 @@ private:
         y -= blep (q, dt);
         return y;
     }
-    static double blep (double t, double dt) noexcept
-    {
-        if (t < dt) { t /= dt; return t + t - t * t - 1.0; }
-        if (t > 1.0 - dt) { t = (t - 1.0) / dt; return t * t + t + t + 1.0; }
-        return 0.0;
-    }
+    static double blep (double t, double dt) noexcept { return SymphonizerGenerator::blep (t, dt); }
 
     // the topology-preserving state-variable filter (Zavalishin)
     void setFilter (Voice& v, double fc) const noexcept
     {
         v.k = 2.0 - 1.9 * (double) std::clamp (p.res, 0.0f, 1.0f);
         v.filter.setDamping (std::max (fc, 20.0), v.k, sr);
+        if (p.fourPole) { const double w = std::tan (kPi * std::clamp (fc, 20.0, 0.45 * sr) / sr); v.fourG = w / (1.0 + w); }
+    }
+    // The MX-1's voltage-controlled filter (its service manual, schematics 25 and 27): four equal transconductance stages with
+    // 750 pF each and the output fed back to the first. The resistors give a feedback of 0.13 with the Resonance slider down and
+    // 3.06 with it up: some 16 dB of peak, and short of the 4 where such a loop starts to whistle by itself. What the
+    // feedback takes from the lows is given back, so that the slider does not turn the sound down.
+    double ladder (Voice& v, double x) const noexcept
+    {
+        const double k = 0.13 + 2.93 * (double) std::clamp (p.res, 0.0f, 1.0f), G = v.fourG, h = 1.0 - G;
+        double held = 0.0;
+        for (const double c : v.pole) held = held * G + c * h;
+        double y = ((1.0 + k) * x - k * held) / (1.0 + k * G * G * G * G);
+        for (auto& c : v.pole)
+        {
+            const double u = (y - c) * G;
+            y = u + c;
+            c = y + u;
+            if (std::fabs (c) < 1.0e-15) c = 0.0;
+        }
+        if (! std::isfinite (y)) { for (auto& c : v.pole) c = 0.0; return 0.0; }
+        return y;
     }
     double svf (Voice& v, double x) const noexcept
     {
@@ -497,7 +640,18 @@ private:
     static constexpr int kMix = 1 + BrassNetworks::kNum;
     double mix[kMix] { 1.0 }, mixTarget[kMix] { 1.0 };   // the filter, then the networks
     BrassNetworks brass;
-    bool networksRan = false;
+    enum { Oboe = 0, Banjo, Strike, kExtra };   // what stands beside the filter
+    double extra[kExtra] {}, extraTarget[kExtra] {}, rStrike = 0.999, rRise = 0.95;
+    static constexpr double kBreathR = 330.0e3, kBreathWide = 0.92;
+    double rBreath[kNumKeys] {};
+    static constexpr double kStrike = 0.018, kStrikeHz = 4823.0, kStrikeLevel = 2.0;   // the fall, s (ESTIMATE); the Mandolin's 22K and .0015 uF
+    OboeFormants oboe;
+    BanjoFormants banjo;
+    SymphonizerGenerator mine;   // when there is none to share
+    double apart[12] {};         // how far this strip's notes are from the generator's, in cycles of their lowest octave
+    bool generated() const noexcept { return p.own && p.wave != Pulse; }
+    Biquad strikeHigh;
+    bool networksRan = false, oboeRan = false, banjoRan = false, strikeRan = false;
     Voice voice[kVoices];
     bool wasHeld[kNumKeys] {}, live = false;
     int soloKey = -1;

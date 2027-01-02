@@ -104,7 +104,11 @@ open with the new one.
   - Reeds and strings (Dwg. 7, `kMX1Comps`): square waves of one, two or three octaves, one filter a tab. Real stops: Trombone 16', Clarinet 16', Cornet 16' and
     Kinura 8' on the Swell, Diapason and Vox Humana on the Great. The organ has no Solo tab, so with it those of this plugin leave the panel and do nothing, and Clarinet 16' and Cornet 16'
     (`sw_clarinet16`, `sw_cornet16`, silent on the other organs) stand in the room of the Solo 16' and the Solo 8'. The Clarinet and Cornet 8' tabs have the same filters an octave up: no tab changes its pitch, its place or its
-    name from one organ to another, the flutes' names apart, so a registration stays what it was (owner, 2027-01-02). The others play the Lincolnwood's filters from the MX-1's tones. Levels are matched by ear's measure, not printed.
+    name from one organ to another, the flutes' names apart, so a registration stays what it was (owner, 2027-01-02). Levels are matched by ear's measure, not printed.
+  - The reeds and strings that it has not as tabs (owner, 2027-01-02; `VoicesMX1.h`): its own sounds under other buttons first. Cello 16', String 8', Viola 8' and String 4' are its Symphonic
+    Strings (Dwg. 6 and 9); Accordion, Guitar and Piano are Dwg. 7's; the Saxophone is the Solo Symphonizer's (Dwg. 27), Oboe, Harpsichord and French Horn the Orchestral's (Dwg. 25). Then what
+    can be adapted: the English Horn has the Solo Symphonizer's Oboe filter, the Trombone 8' the Trombone 16's. Last, another Lowrey: the Trumpet's filters are the H25-4's (Schematic 4), for
+    the MX-1's moves with each note. The Symphonizers' pulse and sawtooth are the organ's squares with their octaves here. The keying of each tab is the plugin's, as before.
   - Keys (Dwg. 3 and 9, `kMX1Swell`, `kMX1Great`). Swell: 47 uF through 82 ohm, released through 470; the sustain's length is its slider's
     (`mx1_sustain`, `controlMX1`; where it stands at first is this plugin's choice), and the rocker's last place, Long (Max on the panel), is that slider at its top. Great: 22 uF through 180 ohm, released through 1180, its sustain at a fixed voltage. The mutations have no sustain. The organ had
     no slow attack for its tabs (Attack is this plugin's) and one vibrato speed, 6.3 a second, between the two here. Not imitated: the small capacitors on the 4' gates.
@@ -305,7 +309,7 @@ open with the new one.
   one, and until then it is on the main one.
 - Pan (EXTERNAL). Rule (owner, 2026-12-24): Left, Centre and Right mean the same for every sound. The
   organ is mono and goes to the side the rocker names; a stereo effect keeps that side of it. The
-  Multi-Channel Chorus did this already (its two phasers are the two sides). The Ensemble now does
+  Opto-Phase (the GAK25H's Multi-Channel Chorus; renamed by the owner, 2027-01-02) did this already (its two phasers are the two sides). The Ensemble now does
   too: what goes left and what goes right pass through it apart, with one modulation, and each side
   takes its own; with everything at the centre the two are the same and only one runs. The Freeman's
   strings (mono, as in the instrument), the Symphonic Strings, the Choir and the synthesizer go where
@@ -424,6 +428,28 @@ It is the same sound, with one place to change and none to forget. Since Dec. 23
   envelopes and go through the four networks, each with a fader, beside the synthesizer's own filters. The networks
   measure within 0.01 dB of the old Brass Symphonizer's. With their faders down the synthesizer is bit for bit
   what it was. What layers cannot do here: they share one wave and one volume envelope.
+  Since Jan. 2, 2027 the four have no faders on the panel: alone, each is within about 2 dB of what the synthesizer's own Low Pass does.
+  Their parameters (`synth_mix_flugel` and so on) stay, hidden, for the presets and projects that hold them.
+- **The Orchestral's OBOE, BANJO, STRIKE and TUNING** (Jan. 2, 2027) took their places, from the MX-1's schematics 22 and 25. *Oboe* and *Banjo* are
+  two pairs of fixed resonances with the printed values (1143 and 3467 Hz; 718 and 4493 Hz), beside the filter as the brass networks were. *Strike*: in the organ
+  a diode takes the top of each key's own pulse, the first moment of the note, and the Mandolin's 22K and .0015 uF let its edges through; here its
+  fall is a time of its own (18 ms, an estimate), so that it is there under a slow attack too. *Tuning*: up to a semitone either way.
+- **The Symphonizers' generator** (Jan. 2, 2027, owner; `SymphonizerGenerator.h`). Square and Saw came from the organ's dividers until then; now every wave is from a
+  generator apart from the organ's: twelve notes and dividers, as the MX-1's Orchestral has (22). The synthesizer and the Freeman's strings share it. The synthesizer's tuning and
+  vibrato reach all three waves and move only itself, and both sound the same on the three organs. The generator follows the organ's glide and vibrato line. The twelve notes
+  run on under the music, and a new note comes in where they stand, so octaves are locked to each other. The Solo has an oscillator of its own, as on the MX-1. The
+  other strings, the Choir and the Double Bass stay on the organ's generators, as in those organs. Presets and projects with Square or Saw keep their level; the Saw gains the
+  harmonics 16, 32.. that the old stairstep of four squares lacked. The Freeman itself has three generators to a note (its Dwg. 1); its other two are here still made by swept delays. The MX-1's detuning pulse (23: .033 uF on the first key of a
+  phrase, some 3 ms) is left out.
+- **Breath** (`synth_breath`, Jan. 2, 2027): the Pulse starts at up to 92 % of the cycle and closes to its width. On the D575's Solo brass and reeds a 1 uF capacitor does that
+  after the key (IC5A, "the breathiness of these presets"); the times here are the H25-4's brass keyers', 330K into .33, .27 and .22 uF (109, 89, 73 ms). The widest point is an estimate.
+- **The MX-1's Symphonizers** (Jan. 2, 2027, from its service manual, D-600). *LOW 24 dB* (`synth_24db`, a switch of its own so that automation of
+  the filter's type keeps its meaning) is its voltage-controlled filter: four equal transconductance stages of 750 pF and an inverting feedback. The
+  resistors give a feedback of 0.13 to 3.06, short of the 4 at which such a loop oscillates. Two things differ from the circuit:
+  there is a filter for each note, where the organ has one for the whole chord, and the lows that the feedback takes are given back. The *Solo*
+  (`solo_*`) is a second `SynthSymphonizer` on the highest note, always through that filter, with oscillators of its own for
+  every wave so that it can be tuned apart (the organ's dividers cannot). One envelope opens its filter and its volume. Its 11 preset sounds, most with a fixed
+  filter each, are not modelled. The *Double Bass 16'* is a third one on the pedals, through the Ensemble, set by ear. With all of it off every output is bit for bit what it was.
 - **The Wow Wow** (`WowWow.h`) was the fifth of those networks, with a light-driven filter that opens once per
   phrase. It left with the Brass Symphonizer on Dec. 22, 2026 and came back two days later as a voice of the Swell, with its
   own keyers, rockers and levers, the same circuit as before (difference: -105 dB). On Range High a held low chord is almost
@@ -619,6 +645,10 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   the low C of the pedals, 32.7 Hz, comes out about 19 dB lower, and the pedal bass is heard through
   its harmonics) and the cone's limit at 4 kHz. These are my curves from that data, not measurements
   of a Festival.
+- The Ensemble's circuit (owner, 2027-01-02; `ensemble_circuit`, a field beside its rockers, with any organ): the H25-4's by default, or the MX-1's three-channel chorus,
+  whose parts and clock range its service manual prints (Dwg. 11 and 30; `EnsembleBBD.h`): 2.7 to 4.7 ms. With it the flutes go through the MX-1's two-channel chorus as well,
+  at its slow speed, as its Flute Chorus tab does (`StereophazeMX1::copies`); how loud that one is beside the other is set by ear (`kFlutePair`). Celeste stops the fast clock of
+  the first and slows the second from 0.72 to 0.46 Hz. The H25-4's is bit for bit what it was. A change while it sounds fades the one out before the other comes in.
 - The Ensemble's speakers (Internal only; owner, 2026-12-23: with the built-in Leslie a sound can only
   leave by the Leslie or by the stationary speakers). The H25-4 plays its three outputs through the Main
   amplifier's speakers and two 6x9" ones of the chorus amplifiers. No response of the 6x9" is

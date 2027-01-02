@@ -21,6 +21,7 @@
 // The tests read the engine's vibrato/glide state and the masters' phase increments. Every standard
 // header the engine uses is included above, before the keyword is redefined (MSVC checks for it).
 #define _ALLOW_KEYWORD_MACROS 1
+#include <complex>   // before the define: the standard library does not stand it
 #define private public
 #include "dsp/LowreyEngine.h"
 #undef private

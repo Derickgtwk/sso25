@@ -206,7 +206,8 @@ inline constexpr const char* kParamAocOpen = "aoc_open", *kParamAocPlays = "aoc_
 // Multi-Channel Chorus (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 6): Off / On rocker next to AOC
 inline constexpr const char* kParamChorus = "multi_chorus";
 inline constexpr const char* kParamChorusSpeed = "chorus_speed";   // CHORUS SPEED lever (an addition: the GAK has none)
-inline constexpr TabDef kChorusTab = { kParamChorus, "Chorus", "", "Off", "On", C::Ivory, "" };
+// "Opto-Phase" since 2027-01-02 (owner): it is a phaser moved by lamps and photocells; the GAK25H calls it Multi-Channel Chorus. The IDs stay
+inline constexpr TabDef kChorusTab = { kParamChorus, "Opto Phase", "", "Off", "On", C::Ivory, "" };
 // Brass Symphonizer (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 11): its own plate under the
 // hardware strip, as on the GAK's panel: lit square buttons Cancel Upper, Flugel Horn, Cornet, Krumet Horn,
 // Post Horn, Cancel Preset (presets can be latched together: Tuba, Saxophone, Trumpet), levers Golden Harp
@@ -363,6 +364,8 @@ inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "
 // see dsp/EnsembleBBD.h): Off / Ensemble / Celeste, on every tab of both manuals and the String
 // Symphonizer (the H25's Flute Chorus took only its flutes; owner 2026-12-22: every tab), and Chorus Celeste. One choice parameter, after every other one.
 inline constexpr const char* kParamEnsemble = "ensemble";
+// whose circuit plays it (owner, 2027-01-02): 0 the H25-4's, 1 the MX-1's, with any organ; a field beside the rocker. After every other parameter
+inline constexpr const char* kParamEnsembleCircuit = "ensemble_circuit";
 // the Symphonizer model (owner, 2026-12-22): once the Orchestral Symphonizer's (GAK25H, H25-4, D575); since
 // the synthesizer took the Orchestral's place it is hidden, only read by the migrations of older presets
 inline constexpr const char* kParamSymphModel = "symph_model";
@@ -418,25 +421,25 @@ inline constexpr SynthFaderDef kSynthFaders[] = {
     { "synth_16", "Synth 16'", "16'", 0.0f },
     { "synth_8", "Synth 8'", "8'", 1.0f },
     { "synth_4", "Synth 4'", "4'", 0.0f },
-    { "synth_pw", "Synth Pulse Width", "WIDTH", 0.5f },
-    { "synth_pwm", "Synth PWM", "PWM", 0.0f },
-    { "synth_cutoff", "Synth Cutoff", "CUTOFF", 0.6f },
+    { "synth_pw", "Synth Pulse Width", "PULSE WIDTH", 0.5f },
+    { "synth_pwm", "Synth PWM", "WIDTH SWEEP", 0.0f },
+    { "synth_cutoff", "Synth Cutoff", "FILTER TUNE", 0.6f },
     { "synth_res", "Synth Resonance", "RESONANCE", 0.2f },
-    { "synth_env", "Synth Filter Envelope", "ENV.", 0.3f },
-    { "synth_kbd", "Synth Keyboard Track", "KEYBOARD", 0.5f },
-    { "synth_fa", "Synth Filter Attack", "ATTACK", 0.1f },
-    { "synth_fd", "Synth Filter Decay", "DECAY", 0.4f },
-    { "synth_fs", "Synth Filter Sustain", "SUSTAIN", 0.5f },
-    { "synth_fr", "Synth Filter Release", "RELEASE", 0.4f },
-    { "synth_aa", "Synth Attack", "ATTACK", 0.05f },
-    { "synth_ad", "Synth Decay", "DECAY", 0.4f },
-    { "synth_as", "Synth Sustain", "SUSTAIN", 0.8f },
-    { "synth_ar", "Synth Release", "RELEASE", 0.3f },
-    { "synth_trem_speed", "Synth Tremolo Speed", "SPEED", 0.5f },
-    { "synth_trem_depth", "Synth Tremolo Depth", "DEPTH", 0.0f },
+    { "synth_env", "Synth Filter Envelope", "FILTER RANGE", 0.3f },
+    { "synth_kbd", "Synth Keyboard Track", "FOLLOW", 0.5f },
+    { "synth_fa", "Synth Filter Attack", "FILTER ATTACK", 0.1f },
+    { "synth_fd", "Synth Filter Decay", "FILTER DECAY", 0.4f },
+    { "synth_fs", "Synth Filter Sustain", "FILTER SUSTAIN", 0.5f },
+    { "synth_fr", "Synth Filter Release", "FILTER RELEASE", 0.4f },
+    { "synth_aa", "Synth Attack", "VOLUME ATTACK", 0.05f },
+    { "synth_ad", "Synth Decay", "VOLUME DECAY", 0.4f },
+    { "synth_as", "Synth Sustain", "VOLUME SUSTAIN", 0.8f },
+    { "synth_ar", "Synth Release", "VOLUME RELEASE", 0.3f },
+    { "synth_trem_speed", "Synth Tremolo Speed", "TREM SPEED", 0.5f },
+    { "synth_trem_depth", "Synth Tremolo Depth", "TREM DEPTH", 0.0f },
     { "synth_repeat", "Synth Repeat", "REPEAT", 0.0f },
-    { "synth_vib_delay", "Synth Vibrato Delay", "DELAY", 0.4f },
-    { "synth_vib_depth", "Synth Vibrato Depth", "DEPTH", 0.0f },
+    { "synth_vib_delay", "Synth Vibrato Delay", "VIBRATO DELAY", 0.4f },
+    { "synth_vib_depth", "Synth Vibrato Depth", "VIBRATO DEPTH", 0.0f },
     { "synth_volume", "Synth Volume", "VOLUME", 0.0f },
     { "synth_ensemble", "Synth Ensemble", "ENS.", 0.0f },
 };
@@ -445,13 +448,53 @@ inline constexpr int kNumSynthFaders = (int) (sizeof (kSynthFaders) / sizeof (kS
 // the GAK25H's four brass networks side by side after it, each with its level. In BrassNetworks' order; the
 // defaults leave the synthesizer as it was. Appended after every other parameter.
 inline constexpr SynthFaderDef kSynthMixFaders[] = {
-    { "synth_mix_filter", "Synth Mixer Filter", "FILTER", 1.0f },
+    { "synth_mix_filter", "Synth Mixer Filter", "FILTERED", 1.0f },
     { "synth_mix_flugel", "Synth Mixer Flugel", "FLUGEL", 0.0f },
     { "synth_mix_cornet", "Synth Mixer Cornet", "CORNET", 0.0f },
     { "synth_mix_krumet", "Synth Mixer Krumet", "KRUMET", 0.0f },
-    { "synth_mix_post",   "Synth Mixer Post",   "POST",   0.0f },
+    { "synth_mix_post",   "Synth Mixer Post",   "POST HORN",   0.0f },
 };
 inline constexpr int kNumSynthMixFaders = (int) (sizeof (kSynthMixFaders) / sizeof (kSynthMixFaders[0]));
+// Of these only the first is on the panel since 2027-01-02 (owner): one filter does nearly what each of the brass networks does, and the
+// four sounds below took their places. Old presets and projects still sound them.
+// The MX-1's own beside the filter (SynthSymphonizer::process), appended after every other parameter.
+inline constexpr SynthFaderDef kSynthExtraFaders[] = {
+    { "synth_oboe", "Synth Oboe", "OBOE", 0.0f },
+    { "synth_banjo", "Synth Banjo", "BANJO", 0.0f },
+    { "synth_strike", "Synth Strike", "STRIKE", 0.0f },
+    { "synth_tuning", "Synth Tuning", "TUNING", 0.5f },
+};
+inline constexpr int kNumSynthExtraFaders = (int) (sizeof (kSynthExtraFaders) / sizeof (kSynthExtraFaders[0]));
+// how far the Pulse opens at each note before it closes to its width (owner, 2027-01-02); the last parameter of all
+inline constexpr SynthFaderDef kSynthBreathFader { "synth_breath", "Synth Pulse Breath", "BREATH", 0.0f };
+// its Low Pass with four poles, as the MX-1's Custom Symphonizer (owner, 2027-01-02); a switch of its own, so that saved automation of
+// synth_ftype keeps its meaning
+inline constexpr const char* kParamSynthFourPole = "synth_24db";
+// The MX-1's Solo Symphonizer (owner, 2027-01-02): a second synthesizer beside the first, on the highest note alone, always through the
+// four-pole filter. One envelope opens the filter and the volume.
+inline constexpr SynthFaderDef kSoloFaders[] = {
+    { "solo_16", "Solo 16'", "16'", 0.0f },
+    { "solo_8", "Solo 8'", "8'", 1.0f },
+    { "solo_4", "Solo 4'", "4'", 0.0f },
+    { "solo_tuning", "Solo Tuning", "TUNING", 0.5f },
+    { "solo_cutoff", "Solo Filter Tune", "FILTER TUNE", 0.45f },
+    { "solo_res", "Solo Resonance", "RESONANCE", 0.3f },
+    { "solo_env", "Solo Filter Range", "FILTER RANGE", 0.4f },
+    { "solo_kbd", "Solo Filter Follow", "FOLLOW", 0.5f },
+    { "solo_attack", "Solo Attack", "ATTACK", 0.25f },
+    { "solo_decay", "Solo Decay", "DECAY", 0.5f },
+    { "solo_sustain", "Solo Sustain", "SUSTAIN", 0.7f },
+    { "solo_release", "Solo Release", "RELEASE", 0.35f },
+    { "solo_trem_depth", "Solo Tremolo Depth", "TREM DEPTH", 0.0f },
+    { "solo_trem_speed", "Solo Tremolo Speed", "TREM SPEED", 0.5f },
+    { "solo_vibrato", "Solo Vibrato", "VIBRATO", 0.3f },
+    { "solo_volume", "Solo Volume", "VOLUME", 0.6f },
+};
+inline constexpr int kNumSoloFaders = (int) (sizeof (kSoloFaders) / sizeof (kSoloFaders[0]));
+inline constexpr const char* kParamSoloOn = "solo_on", *kParamSoloWave = "solo_wave", *kParamSoloManual = "solo_manual";
+// the strings' volume on the lower manual (str_volume: on the upper one, and on both before 2027-01-02), and the MX-1's Double Bass 16' on
+// the pedals with its own
+inline constexpr const char* kParamStringVolumeLower = "str_volume_lower", *kParamStringsBass = "str_double_bass", *kParamStringsPedalVolume = "str_volume_pedal";
 inline constexpr const char* kParamSynthWave = "synth_wave";
 inline constexpr const char* kParamSynthFilter = "synth_ftype";
 inline constexpr const char* kParamSynthMode = "synth_mode";

@@ -22,15 +22,14 @@ namespace lowrey
 // Schematic 2 (string keying), Schematic 3 (pre-amps) and the circuit description.
 //
 //  - Tone source: the Freeman has three generator systems per note (a steady top-octave one and two
-//    animated channels: Schematic 1). Here, at the owner's request (2026-12-19: "use what we already
-//    have"), the strings take the organ's own tones, as the GAK's brass does: each key's 8' (Viola) or
-//    4' (Violin) divider tone, with the organ's vibrato and glide.
+//    animated channels: Schematic 1). Here one, the Symphonizers' own (SymphonizerGenerator.h; owner, 2027-01-02: apart from
+//    the organ's, whose tones they took before): each key's 8' (LOW) or 4' (HIGH) square, with the organ's vibrato and glide.
 //  - Chorus (the Freeman's Ensemble) and Animation (Schematic 1, circuit description): Channel 2
 //    always sounds; the steady top-octave generator (TOS) and Channel 1 join it only with Ensemble on.
 //    The animation oscillators Q8-Q19 swing the masters of Channels 1 and 2 up and down in pitch,
 //    each its own way, so with Ensemble three slightly different "players" sound each note: the
 //    string section. The Animation control VR2 sets how hard (the supply of those oscillators, through
-//    the Animation Driver Q7). Here, with the organ's tones as the source (owner, 2026-12-19: the
+//    the Animation Driver Q7). Here, with one generator as the source (owner, 2026-12-19: the
 //    lamp-phaser chorus used before gave no string-section effect), the two animated channels are two
 //    taps of a short delay line on each keyboard's string signal, each swept by three slow oscillators
 //    at their own rates (a delay that moves shifts the pitch, as the animated masters do): Channel 1
@@ -304,7 +303,7 @@ public:
 
     // level into the mixing pre-amps: at Volume 0.7, Chorus on, a held chord about as loud as the
     // upper Trumpet 8' (set by measurement, like the brass)
-    static constexpr double kOutputScale = 0.50;
+    static constexpr double kOutputScale = 0.48;
 
 private:
     // ---- the Ensemble and the Animation: Channel 1 and Channel 2 as two swept taps of a short delay
