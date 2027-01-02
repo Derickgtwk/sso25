@@ -3403,6 +3403,16 @@ int main (int argc, char** argv)
             CHECK (great (false, 0.15) < 0.01f && great (true, 0.15) > 0.3f && great (true, 0.15) < 0.6f, "MX-1 Great: gone in .15 s, or with Sustain falls at once to about half and rings");
         }
 
+        // its sliders: the sustain's sets the length, at the top the same as Long; the percussion's its volume
+        {
+            auto rings = [&] (float slider, bool isLong) { return level (play (1.5, { { 0.0, 24, true }, { 0.4, 24, false } }, [=] (Settings& s) { s.voice[5] = 1.0f; s.sustOn = true; s.sustLong = isLong; s.sustainMX1 = slider; }), 0.9); };
+            std::printf ("info: MX-1 sustain slider, .5 s after the key: %.1f, %.1f, %.1f, %.1f dB, Long %.1f\n", rings (0.0f, false), rings (0.28f, false), rings (0.5f, false), rings (1.0f, false), rings (0.0f, true));
+            CHECK (rings (0.0f, false) < rings (0.28f, false) - 20.0 && rings (0.28f, false) < rings (0.5f, false) - 2.0 && rings (0.5f, false) < rings (1.0f, false) - 2.0
+                   && std::fabs (rings (1.0f, false) - rings (0.3f, true)) < 0.1, "MX-1 sustain slider: longer the higher it is, the top is Long");
+            auto hit = [&] (float slider) { return level (play (0.3, { { 0.1, 24, true } }, [=] (Settings& s) { s.percussion = 1; s.percussLevelMX1 = slider; }), 0.12, 0.05); };
+            CHECK (hit (1.0f) > hit (0.5f) + 5.0 && hit (0.5f) > hit (0.0f) + 15.0, "MX-1 percussion slider: %.1f, %.1f, %.1f dB", hit (0.0f), hit (0.5f), hit (1.0f));
+        }
+
         // its Marimba Repeat: one key alternates with its octave, a chord's notes and their octaves share the two beats
         {
             auto beats = [] (std::initializer_list<int> keys, double seconds)
@@ -3460,7 +3470,7 @@ int main (int argc, char** argv)
         CHECK (step (dl, 91000, 95000) < 1.6f * step (dl, 60000, 90000) && step (wl, 91000, 95000) < 1.6f * step (wl, 60000, 90000), "MX-1 tremolo: no click as it is switched");
 
         // the same tab is about as loud as on the SSO-25
-        for (int v : { 2, 7, 10 })
+        for (int v : { 2, 3, 7, 10 })
         {
             double d = 0.0; int n = 0;
             for (int k = 6; k < kNumKeys; k += 12, ++n)

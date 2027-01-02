@@ -192,6 +192,7 @@ struct Settings
     bool keyingMX1 = false;             // with diodeKeying: the MX-1's values (see kMX1Swell)
     bool stereophaze = false;           // with the MX-1's generator: its flutes through its electronic rotor (StereophazeMX1.h)
     int stereophazeSpeed = 0;           // 0 Stop, 1 Slow, 2 Fast
+    float sustainMX1 = 0.28f, percussLevelMX1 = 0.5f;   // its Sustain and Percuss sliders, 0..1: the length while sustLong is off, and its percussion's volume
     bool percussThird = false;          // the MX-1's Percussion: on the 2 2/3' instead of the 4' (HarmonicPercussionMX1.h)
     // the Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place: see SynthSymphonizer.h)
     SynthSymphonizer::Params synth;
@@ -399,7 +400,7 @@ public:
         const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
         if (s.diodeKeying != settings.diodeKeying || s.keyingMX1 != settings.keyingMX1) handOverKeying (s.diodeKeying, s.keyingMX1);
         stereophaze.set (s.stereophaze && s.generator == GenMX1, s.stereophazeSpeed);
-        percussMX1.set (s.percussion, s.percussThird);
+        percussMX1.set (s.percussion, s.percussThird, s.percussLevelMX1);
         settings = s;
         pathsMoving = true;
         limiter.setOn (s.limiter);
@@ -633,7 +634,7 @@ public:
         const bool diodeLong = sus && ! harpSus && settings.sustLong;
         const bool keysMX1 = diode && settings.keyingMX1;
         const float diodeBias = keysMX1 ? 0.0f : diodeLong ? kBiasLong : kBiasLine;
-        const float diodeCtl = diodeLong ? (keysMX1 ? kControlLongMX1 : kControlOpen) : sus ? (keysMX1 ? kControlMedMX1 : kControlMed) : keysMX1 ? kControlOffMX1 : kControlOff;
+        const float diodeCtl = diodeLong ? (keysMX1 ? kControlLongMX1 : kControlOpen) : sus ? (keysMX1 ? controlMX1 (settings.sustainMX1) : kControlMed) : keysMX1 ? kControlOffMX1 : kControlOff;
         // the MX-1's mutations are keyed straight by the decoder, without the sustain's capacitor
         const unsigned mutations = (1u << F513) | (1u << F223) | (1u << FNazard) | (1u << F135) | (1u << F113);
         const unsigned mutationMask = keysMX1 ? footMask[0] & mutations : 0u;
@@ -1693,11 +1694,17 @@ private:
     const DiodeKeyer kH25RSwell = swellKeyer, kH25RGreat = greatKeyer;
     // The MX-1's. Swell (Dwg. 3): a transistor puts +20 V on the key's 47 uF through 82 ohm; the gates of its sustained footages (68K and 47K by
     // turns, 58K here) draw on it, and a released key runs down through 470 ohm and a diode into the Common Sustain Line. Its regulator stands
-    // near -4 V with the sustain off, and follows the slider with it on: the key falls to 15 V at once with the slider at its top (Long), to
-    // 4.6 V with it a fifth of the way up (Med., this plugin's choice), and from there only the gates empty it.
+    // near -4 V with the sustain off, and follows the slider with it on (controlMX1): the key falls to 15 V at once with the slider at its top (Long),
+    // to half of that with it in the middle, and from there only the gates empty it.
     // Great (Dwg. 9): 22 uF through 180 ohm, out through that and 1K, to ground, or with the sustain on to a fixed 11.2 V (4.7K and 3.3K across 24 V).
     // The leak to ground is an assumption, so that the last of it ends.
-    static constexpr float kGateMX1 = 1.0f / 58.0e3f, kLeakMX1 = 1.0e-6f, kControlOffMX1 = -3.1f, kControlMedMX1 = 4.0f, kControlLongMX1 = 14.4f, kControlGreatMX1 = 10.6f;
+    static constexpr float kGateMX1 = 1.0f / 58.0e3f, kLeakMX1 = 1.0e-6f, kControlOffMX1 = -3.1f, kControlLongMX1 = 14.4f, kControlGreatMX1 = 10.6f;
+    // the slider: 10K from +15 V, a diode and 22K to the regulator, 470K from there to -4 V; at its very bottom the diode shuts and the sustain is off
+    static float controlMX1 (float slider) noexcept
+    {
+        constexpr float kShut = 0.05f;
+        return slider >= kShut ? 14.35f * slider + 0.05f : kControlOffMX1 + (14.35f * kShut + 0.05f - kControlOffMX1) * slider / kShut;
+    }
     const DiodeKeyer kMX1Swell { 1.0f / 82.0f, 5.0f * kGateMX1, 1.0f / 470.0f, 47.0e-6f, 0.0f, 20.0f, kLeakMX1 },
                      kMX1Great { 1.0f / 180.0f, 3.0f * kGateMX1, 1.0f / 1180.0f, 22.0e-6f, 0.0f, 20.0f, kLeakMX1 };
 

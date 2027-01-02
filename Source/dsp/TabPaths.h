@@ -26,7 +26,7 @@ constexpr int collectorOf (KeyingSystem k, int footage, int slot) noexcept { ret
 // inputs of one manual's chassis: the flutes' ladder, the reeds' ladder, the string amp, and the two networks of
 // single tabs (Kinura's coil, Vox Humana's coupling)
 enum ChassisInput { FluteIn = 0, ReedIn = kNumToneFilters, StringIn = 2 * kNumToneFilters, KinuraIn, VoxIn, PianoOut, H25RNetIn, MX1ReedIn = H25RNetIn + 4,
-                    MX1DiapasonIn = MX1ReedIn + 5, MX1FluteIn = MX1DiapasonIn + kNumDiapasonFiltersMX1, kNumChassisInputs = MX1FluteIn + kNumFluteFiltersMX1 };
+                    MX1DiapasonIn = MX1ReedIn + ReedsMX1::kNumVoices, MX1FluteIn = MX1DiapasonIn + kNumDiapasonFiltersMX1, kNumChassisInputs = MX1FluteIn + kNumFluteFiltersMX1 };
 
 constexpr int chassisInputOf (Dest d) noexcept
 {

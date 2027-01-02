@@ -315,6 +315,9 @@ void LowreyAudioProcessor::addParameters()
     // the MX-1's electronic tremolo and which harmonic its percussion plays (owner, 2027-01-02)
     add (choice (kParamMX1Trem, "MX-1 Electronic Tremolo", { "Off", "On" }, 1), "Leslie");
     add (choice (kParamPercHarmonic, "MX-1 Percussion Harmonic", { "4'", "2 2/3'" }, 0), "Special Effects");
+    // and its two sliders
+    add (plain (kParamMX1Sustain, "MX-1 Sustain Length", 0.0f, 1.0f, 0.28f), "Special Effects");
+    add (plain (kParamMX1Percuss, "MX-1 Percussion Volume", 0.0f, 1.0f, 0.5f), "Special Effects");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -394,7 +397,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
     ap.ensemble = P (kParamEnsemble);
     ap.stringsModel = P (kParamStringsModel); ap.stringsSet = P (kParamStringsSet); ap.leslieCeleste = P (kParamLeslieCeleste);
-    ap.mx1Trem = P (kParamMX1Trem); ap.percHarmonic = P (kParamPercHarmonic);
+    ap.mx1Trem = P (kParamMX1Trem); ap.percHarmonic = P (kParamPercHarmonic); ap.mx1Sustain = P (kParamMX1Sustain); ap.mx1Percuss = P (kParamMX1Percuss);
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
     ap.symphOn = P (kParamSymphOn);
     for (int i = 0; i < 3; ++i) ap.choir[i] = P (kParamChoirIds[i]);
@@ -528,6 +531,8 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.diodeKeying = keying.load() != 0; s.keyingMX1 = keying.load() == 2;
     s.generator = generator.load();   // the same numbers as in ToneGenerator.h
     s.percussThird = on (ap.percHarmonic);
+    s.sustainMX1 = val (ap.mx1Sustain);
+    s.percussLevelMX1 = val (ap.mx1Percuss);
     s.stereophaze = on (ap.mx1Trem);
     s.stereophazeSpeed = ((int) std::lround (val (ap.leslieTrem)) == kLeslieFast ? 2 : (int) std::lround (val (ap.leslieTrem)) == kLeslieStop ? 0 : 1);
     {

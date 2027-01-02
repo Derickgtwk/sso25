@@ -23,9 +23,10 @@ inline yup::String tabName (const TabDef& t)
 }
 
 // A text written with the Lincolnwood's names for the flutes, or a parameter's name, as the chosen organ calls them (see kFluteTabs).
-inline yup::String withFluteNames (yup::String text, bool h25r)
+inline yup::String withFluteNames (yup::String text, int organ)
 {
-    if (! h25r) return text.replace ("Tibia Main/Leslie", "Flutes Main/Leslie").replace ("Pan Tibia", "Pan Flutes").replace ("Ensemble Tibia", "Ensemble Flutes");
+    if (organ == 2) text = text.replace ("Swell Clarinet 8'", "Swell Clarinet 16'").replace ("Swell Cello 16'", "Swell Cornet 16'");
+    if (organ != 1) return text.replace ("Tibia Main/Leslie", "Flutes Main/Leslie").replace ("Pan Tibia", "Pan Flutes").replace ("Ensemble Tibia", "Ensemble Flutes");
     if (text.startsWith ("Pedal")) return text;   // the pedals' own Flute
     for (auto* foot : { "16'", "8'", "4'" }) text = text.replace (yup::String ("Flute ") + foot, yup::String ("Tibia ") + foot);
     for (auto* name : { "Piccolo 2'", "Quint 5 1/3'", "Nazard 2 2/3'", "Tierce 1 3/5'", "Larigot 1 1/3'", "Fife 1'", "Melodia 8'" }) text = text.replace (name, "Tibia " + yup::String (name).fromFirstOccurrenceOf (" ", false, false));
@@ -328,7 +329,7 @@ private:
                             *splitNote {}, *midiChannel[3] {}, *chorus {}, *chorusSpeed {}, *strChorus {}, *strCancel {}, *strSustain {},
                             *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {},
                             *symphOn {}, *choir[3] {}, *choirVolume {}, *choirVowel {}, *strLow {}, *strHigh {}, *strTouchVib {},
-                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *mx1Trem {}, *percHarmonic {}, *h25Strings[5] {},
+                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *mx1Trem {}, *percHarmonic {}, *mx1Sustain {}, *mx1Percuss {}, *h25Strings[5] {},
                             *synthF[lowrey::kNumSynthFaders] {}, *synthWave {}, *synthFilter {}, *synthMode {},
                             *synthManual {}, *synthCancel {}, *ensembleManual {}, *ensTibia {}, *ensReed {},
                             *percussion {}, *plainRepeat {}, *accompLevel {}, *synthMix[lowrey::kNumSynthMixFaders] {},

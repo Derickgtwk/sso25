@@ -332,12 +332,13 @@ void TabButton::paintGlass (yup::Graphics& g, const yup::Path& shape, R face, fl
     if (hover) { g.setFillColor (white.withAlpha (0.06f)); g.fillPath (shape); }
 }
 
-void TabButton::setFluteNames (bool h25r)
+void TabButton::setFluteNames (int organ)
 {
-    const auto* now = fluteNameOn (h25r, paramID.toRawUTF8());
-    if (now == otherName) return;
+    const auto *now = fluteNameOn (organ, paramID.toRawUTF8()), *feet = footOn (organ, paramID.toRawUTF8());
+    if (now == otherName && feet == otherFoot) return;
     otherName = now;
-    setTitle (withFluteNames (tabName (def), h25r));
+    otherFoot = feet;
+    setTitle (organ == 2 && (now != nullptr || feet != nullptr) && ! isRocker() ? yup::String (name()).removeCharacters ("-") + " " + foot() : withFluteNames (tabName (def), organ));
     repaint();
 }
 
@@ -869,7 +870,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         const auto nf = letters (fs);
         yup::StringArray lines;
         lines.addTokens (unhyphenated (name()), " ", "");
-        if (*def.foot != 0) lines.add (printedFeet (def.foot));
+        if (*foot() != 0) lines.add (printedFeet (foot()));
         float y = area.getY() + face.getHeight() * 0.20f;
         g.setFillColor (ink);
         for (auto& l : lines)
@@ -917,7 +918,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
                 else lines.add (wd);
             }
         }
-        if (*def.foot != 0) lines.add (printedFeet (def.foot));
+        if (*foot() != 0) lines.add (printedFeet (foot()));
         const float lineH = fs + 1.2f;
         float y = 0.5f * (top.getBottom() + bottom.getY()) - lineH * (float) lines.size() * 0.5f;
         g.setFillColor (ink);
@@ -936,15 +937,15 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     float y = area.getY() + face.getHeight() * 0.12f;
     // as on the console's tabs, the footage line sits at the same height on every tab of a row:
     // a name on fewer lines starts lower (owner, 2026-12-17)
-    if (*def.foot != 0) y += lineH * (float) yup::jmax (0, 2 - lines.size());
+    if (*foot() != 0) y += lineH * (float) yup::jmax (0, 2 - lines.size());
     g.setFillColor (ink);
     for (auto& l : lines)
     {
         skin::text (g, printed (l), nf, { area.getX(), y, area.getWidth(), lineH }, C, 0.05f);
         y += lineH;
     }
-    if (*def.foot != 0)
-        skin::text (g, printedFeet (def.foot), letters (kTabFoot), { area.getX(), y, area.getWidth(), lineH }, C, 0.03f, 0.6f);
+    if (*foot() != 0)
+        skin::text (g, printedFeet (foot()), letters (kTabFoot), { area.getX(), y, area.getWidth(), lineH }, C, 0.03f, 0.6f);
     if (*def.sub != 0)
     {
         // the keying printed on an effect tab, on up to three lines
@@ -2406,6 +2407,18 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     }
     setupFader (chorusSpeedFader, kParamChorusSpeed);
     setupFader (driveFader, kParamDrive);
+    // The MX-1's two sliders. Its sustain has one, and the rocker's Long is that one at its top: so the cap stands there, and
+    // moving it takes the rocker back to its middle.
+    mini (sustainFader, "SUSTAIN");
+    mini (percussFader, "PERCUSS");
+    for (auto* f : { &sustainFader, &percussFader }) f->capScale = 1.4f;
+    sustainFader.capColour = sc::green; percussFader.capColour = yup::Color (0xff2347b8);   // as their rockers on that panel, among the black ones
+    setupFader (sustainFader, kParamMX1Sustain);
+    setupFader (percussFader, kParamMX1Percuss);
+    sustainFader.getValue = [this, value = sustainFader.getValue] { return proc.getPlain ("fx_sust_long") > 0.5f ? 1.0f : value(); };
+    auto fromLong = [this] { if (proc.getPlain ("fx_sust_long") > 0.5f) proc.setPlain ("fx_sust_long", 0.0f); };
+    sustainFader.setValue = [set = sustainFader.setValue, fromLong] (float v) { set (v); fromLong(); };
+    sustainFader.onReset = [reset = sustainFader.onReset, fromLong] { fromLong(); reset(); };
     // There is no CLEAN any more (owner, 2026-12-09): on the Leslies and on Stereo the signal goes from
     // the power amp into a speaker, so the tubes are always there; LINE is the clean signal. The
     // "clean" parameter stays registered (old projects and automation open), but does nothing.
@@ -2757,10 +2770,10 @@ void LowreyAudioProcessorEditor::chooseStrings (int model, int set)
 // The panel is the chosen organ's: black metal for the Lincolnwood, wood for the H25R. The plate below keeps its own look.
 void LowreyAudioProcessorEditor::nameFlutes()
 {
-    for (auto& t : tabs) t->setFluteNames (proc.getOrgan() == 1);
+    for (auto& t : tabs) t->setFluteNames (proc.getOrgan());
 }
 
-yup::String LowreyAudioProcessorEditor::shownName (const yup::AudioParameter& p) const { return withFluteNames (p.getName(), proc.getOrgan() == 1); }
+yup::String LowreyAudioProcessorEditor::shownName (const yup::AudioParameter& p) const { return withFluteNames (p.getName(), proc.getOrgan()); }
 
 void LowreyAudioProcessorEditor::dressPanel()
 {
@@ -2771,6 +2784,7 @@ void LowreyAudioProcessorEditor::dressPanel()
     placesChanged = false;
     panelOf = organ;
     woodPanel = organ == 1;
+    for (auto* f : { &sustainFader, &percussFader }) { if (organ != 2) f->letGo(); f->setVisible (organ == 2); }
     for (auto& t : tabs) t->setGlass (organ == 2);
     // (the aluminium lies where the layout has the rockers, so this is also asked after the layout changed)
     for (auto* c : panelControls) c->onWood = woodPanel || (organ == 2 && onAlloy (c->getBounds()));
@@ -3520,6 +3534,7 @@ void LowreyAudioProcessorEditor::buildTabs()
     // MIDI Learn is for Med. / Long, elsewhere for Off / On
     auto* manualSust = addCombo (kComboManualSust);
     manualSust->onMenu = [this, manualSust] { showParamMenu (manualSust->pressY() < 2.0f / 3.0f ? "fx_sust_on" : "fx_sust_long", *manualSust); };
+    manualSust->wordsNow = [this]() -> const char* const* { return proc.getOrgan() == 2 ? kSustainWordsMX1 : nullptr; };
     stock[gSustain] = comboGroup ("SUST. - ATTACK", { manualSust, add (kAccompSustTab, true, false, true), add (kEffectTabs[2], true, true, false) });
     stock[gVoices] = group ("EFFECT VOICES", kEffectTabs, kNumEffectSwitches, kNumEffectTabs, false, true, false);
     // the H25R's Piano (an addition, 2026-12-31) after Harpsichord
@@ -3953,6 +3968,26 @@ void LowreyAudioProcessorEditor::layout()
         }
         playButtons (left + inner - pedalsW, y + railTop, pedalsW, 96.0f);
     }
+    // The MX-1's sliders in the room between two groups, so that nothing moves from one organ to another: with the other faders;
+    // for playing, the sustain's over the rockers of the sustain and the percussion's beside its own
+    {
+        auto between = [&] (Fader& f, float from, float to, const Fader& like)
+        {
+            const float w = std::floor (std::min (like.getWidth(), to - from - 1.0f));
+            f.setBounds ({ std::round ((from + to - w) * 0.5f), like.getY(), w, like.getHeight() });
+        };
+        auto endOf = [] (const TabButton* t) { return t->getBounds().getRight() + railPadX; };
+        if (arrangement == kPerformer)
+        {
+            between (sustainFader, endOf (stock[gCoupler].tabs.back()), driveFader.getX(), driveFader);
+            between (percussFader, outputButton.getBounds().getRight(), stock[gPerc].tabs.front()->getX() - railPadX, repeatFader);
+        }
+        else
+        {
+            between (sustainFader, endOf (stock[gChorus].tabs.back()), chorusSpeedFader.getX(), chorusSpeedFader);
+            between (percussFader, repeatFader.getBounds().getRight(), driveFader.getX(), repeatFader);
+        }
+    }
     // SYNC over the speed it changes, on the line of the group's name
     syncButton.setBounds ({ repeatFader.getBounds().getCenterX() - 21.0f, repeatFader.getBounds().getY() - 15.0f, 42.0f, 18.0f });
 
@@ -4244,6 +4279,11 @@ const char* LowreyAudioProcessorEditor::helpNow (const char* helpId)
         for (int i = 0; i < 6; ++i) if (sameId (helpId, freeman[i])) return symphonic[i];
         if (sameId (helpId, kParamStringBalance)) return "ui_str_balance_symphonic";
     }
+    if (proc.getOrgan() == 2)   // the MX-1's own
+    {
+        static const char* mx1[][2] = { { "sw_cello16", "ui_mx1_cornet" }, { "sw_clarinet8", "ui_mx1_clarinet" }, { "fx_sust_on", "ui_mx1_sustain" }, { kParamPercussion, "ui_mx1_percussion" } };
+        for (auto& m : mx1) if (sameId (helpId, m[0])) return m[1];
+    }
     const int leslie = leslieMode();
     static const char* stereo[4][2] = { { kParamStereoSwell, kParamPanSwell }, { kParamStereoGreat, kParamPanGreat },
                                         { kParamStereoTibia, kParamPanTibia }, { kParamStereoReed, kParamPanReed } };
@@ -4275,9 +4315,9 @@ void LowreyAudioProcessorEditor::showHelp (const yup::Component& control, const 
                  || (button != nullptr && button->onMenu && ! lowrey::sameId (helpId, "ui_str_off"))) foot = "Right-click: MIDI Learn.";
     }
     // the flutes as the chosen organ calls them (the pedals have a Flute of their own)
-    const bool h25r = proc.getOrgan() == 1 && ! startsWith (helpId, "ped_");
-    const auto text = withFluteNames (yup::String::fromUTF8 (help->body), h25r);
-    bubble.setTexts (withFluteNames (yup::String::fromUTF8 (help->title), h25r), text, foot);
+    const int organ = startsWith (helpId, "ped_") ? 0 : proc.getOrgan();
+    const auto text = withFluteNames (yup::String::fromUTF8 (help->body), organ);
+    bubble.setTexts (withFluteNames (yup::String::fromUTF8 (help->title), organ), text, foot);
     noticeShown = false;
     touchHelpUntil = byTouch ? nowMs() + 3000u + 60u * (yup::uint32) text.length() : 0;   // time to read it
     placeBubble (control);

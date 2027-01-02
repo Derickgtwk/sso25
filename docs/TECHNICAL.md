@@ -101,17 +101,19 @@ open with the new one.
     coils; only the 1' repeats, on its last octave.
   - Flutes (Dwg. 4, `FiltersMX1.h`): eight three pole filters a footage, from the printed values; the 8' third harmonic is some 33 dB down. The plugin's 1 3/5' and
     1 1/3', which the organ had not, use the filter of the nearest pitch.
-  - Reeds and strings (Dwg. 7, `kMX1Comps`): square waves of one, two or three octaves, one filter a tab. Real stops: Trombone 16', Kinura 8', Diapason, Vox Humana, and
-    Clarinet and Cornet, 16' there and 8' here. The others play the Lincolnwood's filters from the MX-1's tones. Levels are matched by ear's measure, not printed.
-  - Keys (Dwg. 3 and 9, `kMX1Swell`, `kMX1Great`). Swell: 47 uF through 82 ohm, released through 470; the sustain's slider is at its top for Long, and a fifth of the
-    way up for Med. (this plugin's choice). Great: 22 uF through 180 ohm, released through 1180, its sustain at a fixed voltage. The mutations have no sustain. The organ had
+  - Reeds and strings (Dwg. 7, `kMX1Comps`): square waves of one, two or three octaves, one filter a tab. Real stops: Trombone 16', Clarinet 16', Cornet 16' and
+    Kinura 8' on the Swell, Diapason and Vox Humana on the Great. The Swell's Clarinet 8' and Cello 16' tabs are those two 16' reeds with this organ, and change their lettering; the Great's
+    Clarinet and Cornet 8' have the same filters an octave up. The others play the Lincolnwood's filters from the MX-1's tones. Levels are matched by ear's measure, not printed.
+  - Keys (Dwg. 3 and 9, `kMX1Swell`, `kMX1Great`). Swell: 47 uF through 82 ohm, released through 470; the sustain's length is its slider's
+    (`mx1_sustain`, `controlMX1`; where it stands at first is this plugin's choice), and Long is that slider at its top. Great: 22 uF through 180 ohm, released through 1180, its sustain at a fixed voltage. The mutations have no sustain. The organ had
     no slow attack for its tabs (Attack is this plugin's) and one vibrato speed, 6.3 a second, between the two here. Not imitated: the small capacitors on the 4' gates.
   - Marimba Repeat (Dwg. 13, `tickRepeatMX1`): every held note is doubled an octave down, and of that row, from the top, the odd and the even ones sound by turns; one key
     alternates with its octave. A turn lasts as long as the speed's period (the organ's .08 to .25 s), twice the GAK25H's. The plain repeat with the Percussion on strikes the Percussion.
   - Percussion (`HarmonicPercussionMX1.h`): with this organ the Percussion rocker plays one flute, 4' or 2 2/3' (`perc_harmonic`, its right-click menu), through one
-    amplifier for all notes, so a new key strikes the held ones again. Its volume, a slider there, is fixed.
+    amplifier for all notes, so a new key strikes the held ones again. Its volume is its slider's (`mx1_percuss`), whose level against the tabs is an estimate.
   - Electronic tremolo (`StereophazeMX1.h`, `mx1_trem`, in the Leslie's MODE menu, on at first): two bucket brigade lines swung in opposite directions, flutes
     only, in stereo, at the Leslie rocker's speeds (6.25 and 0.72 turns a second). The slow speed is computed from the parts.
+  - Its two sliders are on the panel with this organ alone, in the room between two groups, so nothing else moves.
   - Look: black gloss and brushed aluminium, and tabs of clear coloured plastic with a lamp inside (`TabButton::paintGlass`), after the owner's photographs.
 - **Tibia 1 3/5' and Tibia 1'** (`sw_tibia135`, `sw_tibia1`), the H25R's: the first keyed directly like the Nazard, the second with the 2'.
 - **Tibia 1 1/3'** (`sw_tibia113`), the plugin's own (owner, 2026-12-31): none of the Lowreys read here has the stop but the later H25-4. Its
