@@ -324,6 +324,15 @@ void LowreyAudioProcessor::addParameters()
     // the MX-1's kinds of AOC, for the three organs
     add (choice (kParamAocOpen, "AOC Harmony", { "Close", "Open" }, 0), "Vibrato - Glide");
     add (choice (kParamAocPlays, "AOC Plays", { "Tabs", "Symphonizer", "Both" }, 0), "Vibrato - Glide");
+    // the MX-1's Symphonizers (owner, 2027-01-02), after every other parameter
+    add (choice (kParamSynthFourPole, "Synth Low Pass 24 dB", { "Off", "On" }, 0), "Symphonizer Synth");
+    add (choice (kParamSoloOn, "Solo Symphonizer", { "Off", "On" }, 0), "Solo Symphonizer");
+    add (choice (kParamSoloWave, "Solo Wave", { "Square", "Saw", "Pulse" }, 1), "Solo Symphonizer");
+    add (choice (kParamSoloManual, "Solo Manual", { "Lower", "Upper" }, 1), "Solo Symphonizer");
+    for (auto& f : kSoloFaders) add (plain (f.id, f.name, 0.0f, 1.0f, f.def), "Solo Symphonizer");
+    add (plain (kParamStringVolumeLower, "String Volume Lower", 0.0f, 1.0f, 0.7f), "String Symphonizer");
+    add (choice (kParamStringsBass, "Strings Double Bass 16'", { "Off", "On" }, 0), "String Symphonizer");
+    add (plain (kParamStringsPedalVolume, "String Volume Pedal", 0.0f, 1.0f, 0.7f), "String Symphonizer");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -403,6 +412,9 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
     ap.ensemble = P (kParamEnsemble);
     ap.stringsModel = P (kParamStringsModel); ap.stringsSet = P (kParamStringsSet); ap.leslieCeleste = P (kParamLeslieCeleste);
+    for (int i = 0; i < kNumSoloFaders; ++i) ap.soloF[i] = P (kSoloFaders[i].id);
+    ap.synthFourPole = P (kParamSynthFourPole); ap.soloOn = P (kParamSoloOn); ap.soloWave = P (kParamSoloWave); ap.soloManual = P (kParamSoloManual);
+    ap.strVolumeLower = P (kParamStringVolumeLower); ap.stringsBass = P (kParamStringsBass); ap.strVolumePedal = P (kParamStringsPedalVolume);
     ap.aocOpen = P (kParamAocOpen); ap.aocPlays = P (kParamAocPlays);
     ap.mx1Trem = P (kParamMX1Trem); ap.percHarmonic = P (kParamPercHarmonic); ap.mx1Sustain = P (kParamMX1Sustain); ap.mx1Percuss = P (kParamMX1Percuss);
     for (int i = 0; i < 5; ++i) ap.h25Strings[i] = P (kParamH25StringIds[i]);
@@ -562,6 +574,22 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
         y.manual = yup::jlimit (0, 2, (int) std::lround (val (ap.synthManual)));
         y.mixFilter = val (ap.synthMix[0]);
         for (int i = 0; i < BrassNetworks::kNum; ++i) y.mixBrass[i] = val (ap.synthMix[i + 1]);
+        y.fourPole = on (ap.synthFourPole);
+    }
+    {
+        auto& y = s.solo;
+        float f[kNumSoloFaders];
+        for (int i = 0; i < kNumSoloFaders; ++i) f[i] = val (ap.soloF[i]);
+        y.f16 = f[0]; y.f8 = f[1]; y.f4 = f[2];
+        y.tuneCents = 200.0f * (f[3] - 0.5f);   // a semitone down .. up
+        y.cutoff = f[4]; y.res = f[5]; y.envAmt = f[6]; y.kbd = f[7];
+        y.fA = y.aA = f[8]; y.fD = y.aD = f[9]; y.fS = y.aS = f[10]; y.fR = y.aR = f[11];
+        y.tremDepth = f[12]; y.tremSpeed = f[13]; y.vibDepth = f[14]; y.vibDelay = 0.15f;
+        y.volume = on (ap.soloOn) ? f[15] : 0.0f;
+        y.wave = yup::jlimit (0, 2, (int) std::lround (val (ap.soloWave)));
+        y.manual = on (ap.soloManual) ? 1 : 0;
+        y.pw = 0.45f;   // the Pulse: a narrow one, about a quarter
+        y.solo = y.own = y.fourPole = true;
     }
     s.chorusOn = on (ap.chorus);
     s.chorusSpeed = val (ap.chorusSpeed);
@@ -598,6 +626,9 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.stringAnimation = val (ap.strAnim);
     s.stringVolume = val (ap.strVolume);
     s.stringBalance = val (ap.strBalance);
+    s.stringVolumeLower = val (ap.strVolumeLower);
+    s.stringsBass = on (ap.stringsBass);
+    s.stringsPedalVolume = val (ap.strVolumePedal);
     s.stringBass = val (ap.strBass);
     s.stringTreble = val (ap.strTreble);
     s.repeatPeriod = 1.0 / yup::jlimit (Engine::kRepeatHzMin, Engine::kRepeatHzMax, (double) val (ap.repeatSpeed));
@@ -874,6 +905,7 @@ int LowreyAudioProcessor::tailSeconds() const noexcept
         if (slower) falls (0.05, 2.0, ap.strSustain);
         if (freeman && (on (ap.strLow) || on (ap.strHigh))) falls (0.05, 4.0, ap.strSustain);
         if (val (ap.synthF[22]) > 0.0f) falls (0.005, 5.0, ap.synthF[16]);
+        if (on (ap.soloOn) && val (ap.soloF[15]) > 0.0f) falls (0.005, 5.0, ap.soloF[11]);
     }
     return (int) std::ceil (seconds);
 }
@@ -1181,6 +1213,7 @@ bool LowreyAudioProcessor::usesSymphonizers() const
     if (getPlain (kParamStringsModel) >= 0.5f) { for (auto* id : kParamH25StringIds) if (lit (id)) return true; }
     else if (lit (kParamStringLow) || lit (kParamStringHigh)) return true;
     for (auto* id : kParamChoirIds) if (lit (id)) return true;
+    if ((lit (kParamSoloOn) && getPlain ("solo_volume") > 0.0f) || (lit (kParamStringsBass) && getPlain (kParamStringsPedalVolume) > 0.0f)) return true;
     return getPlain ("synth_volume") > 0.0f
         || (lit (kParamWowOn) && lit (kParamSynthCancel) && getPlain (kParamSynthManual) == 1.0f);
 }
@@ -1192,6 +1225,8 @@ void LowreyAudioProcessor::migrateOldTabs (const std::function<bool (const char*
     if (! held (kParamStringLow)) migrateLegacyStrings();
     migrateStringsModel (held (kParamStringsModel));
     if (! held (kParamSynthMode)) migrateLegacyBrass();
+    // one volume for the strings of both manuals before 2027-01-02
+    if (! held (kParamStringVolumeLower)) setPlain (kParamStringVolumeLower, getPlain (kParamStringVolume));
 }
 
 // The strings got their own model on 2026-12-22; before, the H25-4 and D575 models brought their Symphonic

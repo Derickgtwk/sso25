@@ -36,6 +36,8 @@ public:
     bool animate (float dt);
     void jumpToState();
     // its shadow on the metal, painted by the editor's layer behind the tabs, in the parent's coordinates
+    float bloomNow();   // the MX-1's light round a tab that is on
+    void paintBloom (yup::Graphics&, const yup::Path& shape, float glow) const;
     void paintShadow (yup::Graphics&);
     bool takeShadowChange();               // true once each time the drawn position (and so the shadow) changed
 
@@ -193,7 +195,9 @@ public:
     // black: the organ's).
     // Pedal: the organ's expression pedal seen from above, between its two side switches: dragged up and down, it tips
     // toe or heel first; a drag that goes on sideways presses the paddle there, as the player's foot does.
-    enum Kind { Mini, Pedal };
+    // Slide: the Symphonizer plate's (owner, 2027-01-02, after the MX-1's): it lies along a level slot, its name above and 1 .. 8
+    // below, and its tip is a light in the block's colour.
+    enum Kind { Mini, Pedal, Slide };
     Kind kind = Mini;
     std::function<float()> getValue;              // 0..1
     float lastDrawn = -1.0f;                      // the value painted last
@@ -222,12 +226,15 @@ public:
     void mouseDown (const yup::MouseEvent& e) override;
     void mouseDrag (const yup::MouseEvent& e) override;
     void mouseUp (const yup::MouseEvent&) override { letGo(); }
+    yup::Point<float> tipCentre() const;          // Slide: where its light is, in the component's own points
     void letGo() override;
     void mouseDoubleClick (const yup::MouseEvent&) override { if (onReset) onReset(); }
     bool mouseWheel (const yup::MouseEvent&, const yup::MouseWheelData& wheel) override;
 
 private:
     float valueAtY (float y) const;               // Mini
+    float valueAtX (float x) const;               // Slide
+    void paintSlide (yup::Graphics&);
     void paintMini (yup::Graphics&);
     void paintPedal (yup::Graphics&);
     void pushSide (int side);                     // Pedal
@@ -544,7 +551,9 @@ private:
     // (2026-12-22): Cancel (the organ on the strings' manual), Low, High, Ensemble, Touch Vibrato, Cancel Preset
     Piston strLamps[6] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black },
                          { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
-    Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader, strReverbFader;
+    Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader, strReverbFader,
+          strVolumeLowerFader, strVolumePedalFader;
+    Piston strBassKey { "", Piston::Black };   // the MX-1's Double Bass 16' on the pedals
     Piston strModelButton { "MODEL", Piston::Black };   // whose strings: a field that opens a menu
     void showStringsMenu();
     Piston aocButton { "HARMONY", Piston::Black };    // the AOC's kinds: a field that opens a menu
@@ -564,14 +573,23 @@ private:
     Fader synthFaders[lowrey::kNumSynthFaders];
     Fader synthMixFaders[lowrey::kNumSynthMixFaders];   // the mixer of its filter and the brass networks (2026-12-24)
     Piston synthWaveKeys[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
-    Piston synthTypeKeys[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Piston synthTypeKeys[4] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };   // LOW 12 dB, BAND, HIGH, LOW 24 dB
     Piston synthManualKeys[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
     Piston synthEnsKey { "", Piston::Black }, synthSoloKey { "", Piston::Black }, synthCancelKey { "", Piston::Black };
-    static constexpr int kNumSynthModules = 11;
-    yup::Rectangle<float> synthModule[kNumSynthModules];   // four above, seven below
+    // the MX-1's Solo Symphonizer (2027-01-02): a second synthesizer beside it
+    Fader soloFaders[lowrey::kNumSoloFaders];
+    Piston soloOnKey { "", Piston::Black };
+    Piston soloWaveKeys[3] { { "", Piston::Black }, { "", Piston::Black }, { "", Piston::Black } };
+    Piston soloManualKeys[2] { { "", Piston::Black }, { "", Piston::Black } };
+    // the plate's blocks, one instrument each: strings, Choir, Solo above; Orchestral and Custom below
+    static constexpr int kNumPlateBlocks = 5;
+    yup::Rectangle<float> plateBlock[kNumPlateBlocks];
+    std::vector<Fader*> plateSlides;                       // and the light their tips throw on the metal
+    yup::Point<float> shownTips[64];
+    void paintTipGlow (yup::Graphics&, yup::Point<float> tip, yup::Color colour) const;
     std::vector<Piston*> plateKeys;                        // its lit keys, and the light they throw round them
     Painter keyGlow;
-    yup::uint32 shownGlow = 0;
+    yup::uint64 shownGlow = 0;
     void paintKeyGlow (yup::Graphics&);
     std::vector<yup::Component*> plateControls();         // everything that comes and goes with the plate
     int stringFace = -1;                        // the strings' face laid out: 0 Freeman, 1 Symphonic Strings
@@ -591,7 +609,7 @@ private:
     yup::String shownName (const yup::AudioParameter&) const;   // a parameter's, in the chosen organ's words
     int shownPlate = -1;                      // the Symphonizer model parameter
     void applyPlateFace();
-    static yup::Color stringLampColour (bool h25, int i);                      // shows the chosen face's controls, places the H25-4's
+    static yup::Color stringLampColour (bool symphonic, int i);                      // shows the chosen face's controls, places the H25-4's
     Piston sizeButton   { "SIZE", Piston::Black };
     Piston layoutButton { "LAYOUT", Piston::Black };
     Piston organKeys[LowreyAudioProcessor::kNumOrgans] { { "SSO-25", Piston::Black }, { "H25R", Piston::Black }, { "MX-1", Piston::Black } };   // which organ plays

@@ -424,6 +424,13 @@ It is the same sound, with one place to change and none to forget. Since Dec. 23
   envelopes and go through the four networks, each with a fader, beside the synthesizer's own filters. The networks
   measure within 0.01 dB of the old Brass Symphonizer's. With their faders down the synthesizer is bit for bit
   what it was. What layers cannot do here: they share one wave and one volume envelope.
+- **The MX-1's Symphonizers** (Jan. 2, 2027, from its service manual, D-600). *LOW 24 dB* (`synth_24db`, a switch of its own so that automation of
+  the filter's type keeps its meaning) is its voltage-controlled filter: four equal transconductance stages of 750 pF and an inverting feedback. The
+  resistors give a feedback of 0.13 to 3.06, short of the 4 at which such a loop oscillates. Two things differ from the circuit:
+  there is a filter for each note, where the organ has one for the whole chord, and the lows that the feedback takes are given back. The *Solo*
+  (`solo_*`) is a second `SynthSymphonizer` on the highest note, always through that filter, with oscillators of its own for
+  every wave so that it can be tuned apart (the organ's dividers cannot). One envelope opens its filter and its volume. Its 11 preset sounds, most with a fixed
+  filter each, are not modelled. The *Double Bass 16'* is a third one on the pedals, through the Ensemble, set by ear. With all of it off every output is bit for bit what it was.
 - **The Wow Wow** (`WowWow.h`) was the fifth of those networks, with a light-driven filter that opens once per
   phrase. It left with the Brass Symphonizer on Dec. 22, 2026 and came back two days later as a voice of the Swell, with its
   own keyers, rockers and levers, the same circuit as before (difference: -105 dB). On Range High a held low chord is almost

@@ -968,6 +968,95 @@ int main (int argc, char** argv)
         }
     }
 
+    // ------------------------------------------------ the MX-1's Symphonizers (2027-01-02): four-pole filter, Solo, Double Bass
+    {
+        auto run = [] (const Settings& s, std::vector<std::pair<int, int>> keys, double seconds = 1.0)
+        {
+            auto e = std::make_unique<Engine>(); e->prepare (SR); e->setSettings (s);
+            for (auto [division, key] : keys) e->noteOn (division, key);
+            // as the plugin runs it, the Ensemble's speakers beside the amplifier: here all of them added up
+            tube::TubeAmp t; t.prepare (SR);
+            constexpr int blk = 480;
+            float l[blk], r[blk], ens[4][blk]; for (auto& b : ens) std::fill (b, b + blk, 0.0f);
+            e->setEnsembleOutputs (ens[0], ens[1]);
+            std::vector<float> x; x.reserve ((size_t) (SR * seconds));
+            for (int pos = 0; pos < (int) (SR * (0.5 + seconds)); pos += blk)
+            {
+                for (auto& b : ens) std::fill (b, b + blk, 0.0f);
+                e->render (l, blk, t, nullptr, nullptr, r);
+                const bool wrote = e->ensembleWrote();
+                if (pos >= (int) (SR * 0.5)) for (int i = 0; i < blk; ++i) x.push_back (l[i] + r[i] + (wrote ? ens[0][i] + ens[1][i] : 0.0f));
+            }
+            return x;
+        };
+        auto rms = [] (const std::vector<float>& x) { double a = 0; for (float v : x) a += (double) v * v; return std::sqrt (a / (double) x.size()); };
+        auto tone = [] (const std::vector<float>& x, double f)
+        {
+            double re = 0, im = 0;
+            for (size_t i = 0; i < x.size(); ++i)
+            {
+                const double w = 0.5 - 0.5 * std::cos (2.0 * 3.14159265358979323846 * (double) i / (double) x.size()), p = 2.0 * 3.14159265358979323846 * f * (double) i / SR;
+                re += w * x[i] * std::cos (p); im += w * x[i] * std::sin (p);
+            }
+            return 4.0 * std::hypot (re, im) / (double) x.size();
+        };
+        auto dB = [] (double a, double b) { return 20.0 * std::log10 (std::max (a, 1e-12) / std::max (b, 1e-12)); };
+        // the slope, on the synthesizer itself: an open tone against the same one through the filter, far above the corner
+        auto filtered = [&] (bool fourPole, float cutoff, float res)
+        {
+            SynthSymphonizer y; y.prepare (SR);
+            SynthSymphonizer::Params p; p.volume = 0.5f; p.wave = SynthSymphonizer::Saw; p.own = true; p.cutoff = cutoff; p.res = res; p.envAmt = 0.0f; p.kbd = 0.0f;
+            p.aA = 0.0f; p.aS = 1.0f; p.fourPole = fourPole;
+            y.set (p);
+            bool held[SynthSymphonizer::kNumKeys] {}, none[SynthSymphonizer::kNumKeys] {}; held[12] = true;
+            float sq[256] {};
+            std::vector<float> x; x.reserve ((size_t) SR);
+            for (int i = 0; i < (int) (SR * 1.5); ++i) { float m = 0, n = 0; y.process (held, none, -1, sq, m, n); if (i >= (int) (SR * 0.5)) x.push_back (m + n); }
+            return x;
+        };
+        const double f0 = measureFreq (filtered (true, 0.2f, 0.0f));
+        const auto low2 = filtered (false, 0.3f, 0.0f), low4 = filtered (true, 0.3f, 0.0f), open = filtered (true, 1.0f, 0.0f);
+        auto slope = [&] (const std::vector<float>& x) { return dB (tone (x, 32.0 * f0) / tone (open, 32.0 * f0), tone (x, 16.0 * f0) / tone (open, 16.0 * f0)); };
+        std::printf ("info: Synth Low Pass on %.1f Hz, an octave higher: 12 dB key %.1f dB, 24 dB key %.1f dB\n", f0, slope (low2), slope (low4));
+        CHECK (std::abs (slope (low4) + 24.0) < 3.0 && std::abs (slope (low2) + 12.0) < 3.0, "Synth: the two Low Passes fall 12 and 24 dB an octave");
+        bool tame = true;
+        for (float cutoff : { 0.0f, 0.3f, 0.6f, 0.9f, 1.0f }) { const auto x = filtered (true, cutoff, 1.0f); for (float v : x) tame = tame && std::isfinite (v) && std::abs (v) < 4.0f; }
+        CHECK (tame, "Synth: the four-pole filter stays in bounds with its resonance up, over the whole range");
+
+        Settings none; Settings solo; solo.solo.volume = 0.7f; solo.solo.manual = 1; solo.solo.solo = solo.solo.own = solo.solo.fourPole = true; solo.solo.cutoff = 0.8f;
+        const auto chord = run (solo, { { Engine::kUpper, 12 }, { Engine::kUpper, 16 }, { Engine::kUpper, 19 } });
+        const auto top = run (solo, { { Engine::kUpper, 19 } });
+        CHECK (rms (chord) > 1e-3 && std::abs (dB (rms (chord), rms (top))) < 0.3, "Solo: of a chord only the highest note sounds");
+        CHECK (rms (run (solo, { { Engine::kLower, 12 } })) < 1e-6, "Solo: on the Swell, the Great's keys do not play it");
+        Settings both = solo; both.synth.volume = 0.7f; both.synth.manual = 1;
+        Settings orch = both; orch.solo.volume = 0.0f;
+        const auto together = run (both, { { Engine::kUpper, 12 }, { Engine::kUpper, 16 }, { Engine::kUpper, 19 } }), alone = run (orch, { { Engine::kUpper, 12 }, { Engine::kUpper, 16 }, { Engine::kUpper, 19 } });
+        CHECK (rms (together) > 1.05 * rms (alone), "Solo: it plays over the Orchestral, not instead of it");
+        Settings sharp = solo; sharp.solo.tuneCents = 50.0f;
+        const double ratio = measureFreq (run (sharp, { { Engine::kUpper, 24 } })) / measureFreq (run (solo, { { Engine::kUpper, 24 } }));
+        CHECK (std::abs (1200.0 * std::log2 (ratio) - 50.0) < 3.0, "Solo: tuned apart from the organ, %.1f cents for 50", 1200.0 * std::log2 (ratio));
+
+        Settings bass; bass.stringsBass = true; bass.stringsPedalVolume = 0.7f;
+        CHECK (rms (run (bass, { { Engine::kPedal, 3 } })) > 1e-3, "Double Bass: a pedal plays it");
+        CHECK (rms (run (bass, { { Engine::kUpper, 3 }, { Engine::kLower, 3 } })) < 1e-6, "Double Bass: the manuals do not");
+        Settings quiet = bass; quiet.symphOn = false;
+        CHECK (rms (run (quiet, { { Engine::kPedal, 3 } })) < 1e-6, "Double Bass and Solo: silent with the Symphonizers off");
+
+        // the strings' volume of each manual, on the Freeman (one keyboard at a time) and the Symphonic ones (both)
+        bool apart = true;
+        for (int model : { 0, 1 })
+            for (int manual : { 0, 1 })
+            {
+                Settings st; st.stringsModel = model; st.stringVoices = 1u; st.h25Strings = 31u; st.stringManual = manual; st.stringVolume = st.stringVolumeLower = 0.7f;
+                const std::vector<std::pair<int, int>> key { { manual == 1 ? Engine::kUpper : Engine::kLower, 24 } };
+                const double full = rms (run (st, key));
+                Settings off = st; (manual == 1 ? off.stringVolume : off.stringVolumeLower) = 0.0f;
+                Settings other = st; (manual == 1 ? other.stringVolumeLower : other.stringVolume) = 0.0f;
+                apart = apart && full > 1e-4 && rms (run (off, key)) < 1e-5 && std::abs (dB (rms (run (other, key)), full)) < 0.2;
+            }
+        CHECK (apart, "Strings: each manual's volume sets its own strings and not the other's");
+    }
+
     // ------------------------------------------------ String Symphonizer (Freeman CSS, 2026-12-19)
     {
         auto rms = [] (const std::vector<float>& x, size_t from) { double a = 0; for (size_t i = from; i < x.size(); ++i) a += (double) x[i] * x[i]; return std::sqrt (a / (double) (x.size() - from)); };

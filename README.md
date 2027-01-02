@@ -32,7 +32,7 @@ are all its own. The others make it stronger:
 | **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
 | **D575 Cotillion** (integrated circuits) | A third set of Symphonic Strings, from a sawtooth, and the Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
 | **Freeman String Symphonizer** | A string section that moves, with its own bass, treble, sustain and reverb |
-| **The Symphonizers together** | A synthesizer played from faders: oscillator, filter, the GAK25H's brass sounds to add together, two envelopes, tremolo, repeat and vibrato |
+| **The Symphonizers together** | A synthesizer played from faders: oscillator, filter, the GAK25H's brass sounds to add together, two envelopes, tremolo, repeat and vibrato, and over it a Solo on the highest note, as on the MX-1 |
 | **Garth Hudson's Lowreys** (The Band) | The deeper glide, a whole tone, next to the stock semitone |
 
 SSO-25 does not copy each of these organs tab by tab: the panel stays the Lincolnwood's, with the others'
@@ -235,13 +235,20 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 - **HARMONY**, beside the AOC, opens a menu: Close adds the chord right under the melody, Open spreads it, with the nearest notes
   an octave lower, as on the Lowrey MX-1. The same menu says who plays the added notes: the tabs, the Symphonizer or both.
 - **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
-  until you close it, and a preset that uses it opens it for itself), below everything else, so nothing moves: the
-  synthesizer on the left, the strings and the Choir on the right, under gold titles. Its keys light up when on, and
-  carry their names; their **MODEL** field opens a menu: Freeman, TGS, Symphonic (the H25-4) or Cotillion; the Freeman's tone faders and its LOWER and UPPER rest with the other three. The strings' Cancel leaves only the strings on their keyboard; Cancel Preset turns
-  them off. The synthesizer sounds once its VOLUME fader is up; drag a
-  fader up or down, double-click it for its default. Its BRASS MIXER adds four brass sounds to its own filter:
-  FLUGEL with CORNET makes a Tuba, CORNET with POST a Trumpet, FLUGEL with KRUMET a Saxophone. Its CANCEL
-  ORGAN key leaves only the synthesizer on its manual (and the Wow Wow, on the Swell).
+  until you close it, and a preset that uses it opens it for itself), below everything else, so nothing moves. It is a sheet of
+  brushed aluminium after the Lowrey MX-1, the same with the three organs, with one colour for each instrument: **Symphonic Strings**
+  (yellow), **Choir** (violet), **Solo Symphonizer** (green), **Orchestral Symphonizer** (red) and **Custom Symphonizer** (blue), which is the
+  Orchestral's filter and envelopes. In each block the keys are at the left and light up when on; the sliders move sideways, and a
+  double-click gives back their default. White keys cancel.
+  - **Strings:** the **MODEL** field opens a menu: Freeman, TGS, Symphonic (the H25-4) or Cotillion; the Freeman's tone sliders and its
+    LOWER and UPPER keys rest with the other three. Each manual has its own volume. DOUBLE BASS plays a bowed 16' on the pedals.
+    CANCEL ORGAN leaves only the strings on their keyboard; CANCEL PRESET puts Low and High out.
+  - **Orchestral:** it sounds once its VOLUME is up. FLUGEL with CORNET makes a Tuba, CORNET with POST HORN a Trumpet, FLUGEL with KRUMET
+    a Saxophone, and FILTERED is the sound through the Custom block's filter. ONE NOTE plays only the highest key. CANCEL ORGAN leaves
+    only the synthesizer on its manual (and the Wow Wow, on the Swell).
+  - **Custom:** LOW 12 dB is the synthesizer's own filter, LOW 24 dB the MX-1's, which cuts twice as steeply.
+  - **Solo:** with SOLO ON lit, a second synthesizer plays the highest note of its manual over everything else, with its own tuning, tremolo and
+    vibrato.
 - **WOW WOW**, the green rockers, is a voice of the Swell with a filter that opens once per phrase. It needs no
   SYMPH; its attack, decay and volume faders stand beside the rockers.
 - **The expression pedal** works as on the organ: drag the shoe up or down for the volume, and on to one side to push

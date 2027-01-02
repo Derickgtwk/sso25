@@ -345,7 +345,7 @@ public:
 
     // mask: bits of Footage; sustain 0..1 (release 50 ms .. 2 s); volume 0..1; balance 0 lower .. 1 upper; from: whose
     // strings (Set)
-    void set (unsigned m, float sustain, float volume, float balance, int from = H25) noexcept
+    void set (unsigned m, float sustain, float volume, float balance, int from = H25, float lowerVolume = -1.0f) noexcept
     {
         set_ = std::clamp (from, 0, kNumSets - 1);
         if (! active()) for (int i = 0; i < kNumSets; ++i) mix[i] = i == set_ ? 1.0 : 0.0;   // silent: nothing to fade
@@ -355,6 +355,10 @@ public:
         const double bal = std::clamp ((double) balance, 0.0, 1.0);
         balLower = std::min (1.0, 2.0 * (1.0 - bal));
         balUpper = std::min (1.0, 2.0 * bal);
+        // each manual's own volume, as shares of the louder one, which goes over the sum
+        const double lowerVol = lowerVolume < 0.0f ? vol : std::clamp ((double) lowerVolume, 0.0, 1.0), most = std::max (vol, lowerVol);
+        if (most > 0.0) { balLower *= lowerVol / most; balUpper *= vol / most; }
+        vol = most;
     }
     bool active() const noexcept { return mask != 0 || live; }
     bool lowerLit() const noexcept { return (mask & ((1u << Viola8Low) | (1u << Violina4Low))) != 0; }

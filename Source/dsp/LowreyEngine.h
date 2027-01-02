@@ -198,6 +198,7 @@ struct Settings
     bool percussThird = false;          // the MX-1's Percussion: on the 2 2/3' instead of the 4' (HarmonicPercussionMX1.h)
     // the Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place: see SynthSymphonizer.h)
     SynthSymphonizer::Params synth;
+    SynthSymphonizer::Params solo;     // the MX-1's Solo Symphonizer, beside it; volume 0 is off
     bool synthCancel = false;           // the organ on the synthesizer's manual silenced while it sounds
     // Multi-Channel Chorus (GAK25H, not on the Festival: see MultiChannelChorus.h); chorusFast = the
     // Leslie Trem at Fast (its tabswitch shorts one section of the chorus filter)
@@ -240,6 +241,9 @@ struct Settings
     unsigned h25Strings = 0;
     float stringSustain = 0.4f, stringAnimation = 0.5f, stringVolume = 0.7f, stringBalance = 0.5f;
     float stringBass = 0.5f, stringTreble = 0.5f;
+    float stringVolumeLower = 0.7f;    // the strings on the lower manual; stringVolume: on the upper
+    bool stringsBass = false;          // the Double Bass 16' on the pedals
+    float stringsPedalVolume = 0.7f;   // and its volume
     float tuneCents = 0.0f;
     float master = 0.7f;
     bool limiter = false; // the H25R's lamp and photocell before the pre-amps (LampLimiter.h)
@@ -846,12 +850,13 @@ public:
                 lowerOut = pedalWow.process (2, lowerOut); lowerFlute = pedalWow.process (3, lowerFlute);
             }
             sym.setOrganPitch (lastPitchMul);
-            const auto ex = sym.process (symUpper, lowerHeld, gen.sq, ensApart || ensPanned);
+            const auto ex = sym.process (symUpper, lowerHeld, gen.sq, ensApart || ensPanned, ! ensBuffers);
             // without the speaker channels (no right outputs), what goes only through the Ensemble joins the brass
             const float synthOut = ensBuffers ? ex.brass : ex.brass + ex.ensStrings;
             // the brass line: the synthesizer with the keyboard that plays it, the Wow Wow with the upper one
-            const float brassLower = synthOut * sym.synthShare (0), brassUpper = synthOut * sym.synthShare (1) + ex.wow, brassPedal = synthOut * sym.synthShare (2);
-            const float brassOut = synthOut + ex.wow;
+            const float brassLower = synthOut * sym.synthShare (0) + ex.parts[0], brassUpper = synthOut * sym.synthShare (1) + ex.wow + ex.parts[1],
+                        brassPedal = synthOut * sym.synthShare (2) + ex.parts[2];
+            const float brassOut = synthOut + ex.wow + (ex.parts[0] + ex.parts[1] + ex.parts[2]);
             const float strLower = ex.strLower, strUpper = ex.strUpper;
             const float strMain = ex.strMainLower + ex.strMainUpper;   // the Ensemble's Channel 1 share
 
@@ -917,7 +922,7 @@ public:
                     linePedal[n] = line (pedalOut + synthPed, OutPedal);
                 if (symphApart)
                 {
-                    float symph = brassActive ? (synthOut * (sym.synthShare (0) + sym.synthShare (1))) * kLinePedal + brassPedal : 0.0f;
+                    float symph = brassActive ? (synthOut * (sym.synthShare (0) + sym.synthShare (1)) + (ex.parts[0] + ex.parts[1])) * kLinePedal + brassPedal : 0.0f;
                     if (stringsActive) symph += (strLower + strUpper) * kLinePedal;
                     lineSymph[n] = line (symph, OutSymph);
                 }

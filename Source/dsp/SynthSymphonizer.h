@@ -141,6 +141,8 @@ public:
         bool solo = false;
         int manual = 1;                   // 0 lower, 1 upper, 2 pedals
         float tuneCents = 0.0f;
+        bool fourPole = false;            // the Low Pass as the MX-1's: four poles, 24 dB an octave (owner, 2027-01-02)
+        bool own = false;                 // every wave from the oscillators here, not the organ's dividers: it can be tuned apart
     };
 
     void prepare (double sampleRate) noexcept
@@ -202,7 +204,7 @@ public:
     // the divider tones the live voices read (Square and Saw): index t of the 65-tone bank, C2 = 0
     template <typename Need> void neededTones (const bool* upperHeld, const bool* lowerHeld, int pedal, Need&& need) const noexcept
     {
-        if (p.wave == Pulse) return;
+        if (p.wave == Pulse || p.own) return;
         auto key = [&] (int k)
         {
             for (int o = 0; o < 6; ++o) { const int t = toneOf (k, o); if (t >= 0) need (t); }
@@ -277,7 +279,7 @@ public:
             const double pw = p.wave == Square ? 0.5
                             : std::clamp (0.5 - 0.45 * (1.0 - (double) p.pw) + 0.4 * (double) p.pwm * pwmSin, 0.04, 0.96);
             double x = 0.0;
-            if (p.wave == Pulse)
+            if (p.wave == Pulse || p.own)
             {
                 if (p.f16 > 0.0f) x += (double) p.f16 * osc (v.ph[0], 0.5 * hz, pw);
                 if (p.f8  > 0.0f) x += (double) p.f8  * osc (v.ph[1], hz, pw);
@@ -304,7 +306,7 @@ public:
                 const double fc = 40.0 * std::pow (2.0, 8.6 * (double) p.cutoff + 6.0 * (double) p.envAmt * v.fEnv) * kt;
                 setFilter (v, fc);
             }
-            const double y = svf (v, x);
+            const double y = p.fourPole && p.ftype == LowPass ? ladder (v, x) : svf (v, x);
             sum += y * v.aEnv;
             collector += x * v.aEnv;
         }
@@ -346,6 +348,7 @@ private:
         int aStage = 0, fStage = 0;        // 0 attack, 1 decay/sustain, 2 release, kSnubbed
         double aFloor = 0.0, fFloor = 0.0; // where the Repeat's discharge ends and the attack starts over
         SVFd filter;
+        double pole[4] {}, fourG = 0.1;    // the four-pole filter's: what its capacitors hold, and its corner
         double k = 1.4;   // its damping
         uint32_t age = 0;
         bool fresh = true;
@@ -397,7 +400,7 @@ private:
                 if ((! v.gate && best->gate) || (v.gate == best->gate && v.age < best->age)) best = &v;
         }
         auto& v = *best;
-        if (v.key < 0) { v.filter.reset(); v.aEnv = v.fEnv = 0.0; for (auto& q : v.ph) q = 0.0; }
+        if (v.key < 0) { v.filter.reset(); for (auto& c : v.pole) c = 0.0; v.aEnv = v.fEnv = 0.0; for (auto& q : v.ph) q = 0.0; }
         v.key = k; v.gate = true; v.t = 0.0; v.aStage = 0; v.fStage = 0; v.age = ++ageCounter; v.fresh = true;
     }
     void noteOff (int k) noexcept
@@ -475,6 +478,27 @@ private:
     {
         v.k = 2.0 - 1.9 * (double) std::clamp (p.res, 0.0f, 1.0f);
         v.filter.setDamping (std::max (fc, 20.0), v.k, sr);
+        if (p.fourPole) { const double w = std::tan (kPi * std::clamp (fc, 20.0, 0.45 * sr) / sr); v.fourG = w / (1.0 + w); }
+    }
+    // The MX-1's voltage-controlled filter (its service manual, schematics 25 and 27): four equal transconductance stages with
+    // 750 pF each and the output fed back to the first. The resistors give a feedback of 0.13 with the Resonance slider down and
+    // 3.06 with it up: some 16 dB of peak, and short of the 4 where such a loop starts to whistle by itself. What the
+    // feedback takes from the lows is given back, so that the slider does not turn the sound down.
+    double ladder (Voice& v, double x) const noexcept
+    {
+        const double k = 0.13 + 2.93 * (double) std::clamp (p.res, 0.0f, 1.0f), G = v.fourG, h = 1.0 - G;
+        double held = 0.0;
+        for (const double c : v.pole) held = held * G + c * h;
+        double y = ((1.0 + k) * x - k * held) / (1.0 + k * G * G * G * G);
+        for (auto& c : v.pole)
+        {
+            const double u = (y - c) * G;
+            y = u + c;
+            c = y + u;
+            if (std::fabs (c) < 1.0e-15) c = 0.0;
+        }
+        if (! std::isfinite (y)) { for (auto& c : v.pole) c = 0.0; return 0.0; }
+        return y;
     }
     double svf (Voice& v, double x) const noexcept
     {
