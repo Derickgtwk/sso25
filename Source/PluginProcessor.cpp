@@ -334,6 +334,7 @@ void LowreyAudioProcessor::addParameters()
     add (choice (kParamStringsBass, "Strings Double Bass 16'", { "Off", "On" }, 0), "String Symphonizer");
     add (plain (kParamStringsPedalVolume, "String Volume Pedal", 0.0f, 1.0f, 0.7f), "String Symphonizer");
     for (auto& f : kSynthExtraFaders) add (plain (f.id, f.name, 0.0f, 1.0f, f.def), "Symphonizer Synth");
+    add (choice (kParamEnsembleCircuit, "Ensemble Circuit", { "H25-4", "MX-1" }, 0), "Vibrato - Glide");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -411,7 +412,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.stereo[2] = P (kParamStereoTibia); ap.stereo[3] = P (kParamStereoReed);
     ap.pan[0] = P (kParamPanSwell); ap.pan[1] = P (kParamPanGreat);
     ap.pan[2] = P (kParamPanTibia); ap.pan[3] = P (kParamPanReed);
-    ap.ensemble = P (kParamEnsemble);
+    ap.ensemble = P (kParamEnsemble); ap.ensembleCircuit = P (kParamEnsembleCircuit);
     ap.stringsModel = P (kParamStringsModel); ap.stringsSet = P (kParamStringsSet); ap.leslieCeleste = P (kParamLeslieCeleste);
     for (int i = 0; i < kNumSoloFaders; ++i) ap.soloF[i] = P (kSoloFaders[i].id);
     ap.synthFourPole = P (kParamSynthFourPole); ap.soloOn = P (kParamSoloOn); ap.soloWave = P (kParamSoloWave); ap.soloManual = P (kParamSoloManual);
@@ -601,6 +602,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
     s.chorusFast = (int) std::lround (val (ap.leslieTrem)) == kLeslieFast;
     s.chorusStereo = leslieMode() != kLeslieInternal;
     s.ensembleMode = yup::jlimit (0, 2, (int) std::lround (val (ap.ensemble)));
+    s.ensembleCircuit = on (ap.ensembleCircuit) ? 1 : 0;
     s.ensembleManual = yup::jlimit (0, 2, (int) std::lround (val (ap.ensembleManual)));
     s.ensTibia = on (ap.ensTibia); s.ensReed = on (ap.ensReed);
     s.symphOn = on (ap.symphOn);

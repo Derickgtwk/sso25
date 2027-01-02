@@ -193,6 +193,7 @@ struct Settings
     bool diodeKeying = false;           // both manuals keyed as on the H25R (diodes) instead of the organ's own neons and contacts
     bool keyingMX1 = false;             // with diodeKeying: the MX-1's values (see kMX1Swell)
     bool stereophaze = false;           // the flutes through the MX-1's electronic rotor, with any organ (StereophazeMX1.h)
+    int ensembleCircuit = 0;            // the Ensemble's: 0 the H25-4's, 1 the MX-1's, with any organ (EnsembleBBD.h)
     int stereophazeSpeed = 0;           // 0 Stop, 1 Slow, 2 Fast
     float sustainMX1 = 0.28f, percussLevelMX1 = 0.5f;   // its Sustain and Percuss sliders, 0..1: the length while sustLong is off, and its percussion's volume
     bool percussThird = false;          // the MX-1's Percussion: on the 2 2/3' instead of the 4' (HarmonicPercussionMX1.h)
@@ -326,6 +327,7 @@ public:
         perc.prepare (sr);
         percussMX1.prepare (sr);
         stereophaze.prepare (sr);
+        flutePair.prepare (sr);
         chiff.prepare (sr);
         piano.prepare (sr);
         pedalWow.prepare (sr);
@@ -359,6 +361,7 @@ public:
         perc.reset();
         percussMX1.reset();
         stereophaze.reset();
+        flutePair.reset();
         chiff.reset();
         piano.reset();
         pedalWow.reset();
@@ -563,11 +566,15 @@ public:
         ensTibTarget = settings.ensTibia ? 1.0f : 0.0f;
         ensReedTarget = settings.ensReed ? 1.0f : 0.0f;
         if (! ensemble.active()) { ensFluteGain = ensFluteTarget; ensUpGain = ensUpTarget; ensLoGain = ensLoTarget; ensTibGain = ensTibTarget; ensReedGain = ensReedTarget; }   // silent: nothing to fade
+        ensemble.setCircuit (settings.ensembleCircuit);
+        // on the MX-1 the Flute Chorus takes the flutes through its two-channel chorus as well, at its slow speed (or the Celeste's)
+        flutePair.set (settings.ensembleCircuit == 1 && ensemble.currentCircuit() == 1 && settings.ensembleMode != 0 && settings.ensTibia,
+                       settings.ensembleMode == 2 ? StereophazeMX1::Celeste : StereophazeMX1::Slow);
         ensemble.setMode (settings.ensembleMode != 0 ? settings.ensembleMode : (sym.h25StringsActive() ? 1 : 0));
         // the Ensemble's speakers this block (written only while they sound; the caller adds them)
         ensBuffers = ensOut[0][0] != nullptr && ensOut[0][1] != nullptr;
         phazeHere = ensBuffers && stereophaze.active();
-        ensWrote = ensBuffers && (ensemble.active() || phazeHere);
+        ensWrote = ensBuffers && (ensemble.active() || phazeHere || flutePair.active());
         // Line: each keyboard's Ensemble on its own output
         ensApart = ensWrote && lineGreat != nullptr && ensOut[1][0] != nullptr && ensOut[2][0] != nullptr
                    && (lineSymph == nullptr || ensOut[3][0] != nullptr);
@@ -1258,16 +1265,31 @@ private:
             ensemble.process (in, o);
         }
         const float g = eGain * masterGain * kEnsembleLevel;
+        if (flutePair.active())
+        {
+            const float gp = flutePair.tick() * eGain * masterGain * kFlutePair;
+            const float up = ensTibGain * upperFlute * ensUpGain * swellGain, low = ensTibGain * lowerFlute * ensLoGain * greatGain;
+            float in[2] { up, low }, l[2] {}, r[2] {};
+            if (ensPanned) { in[0] = leftShare (0) * up + leftShare (2) * low; in[1] = gainL[0] * up + gainL[2] * low; }
+            else if (! ensApart) { in[0] = up + low; in[1] = 0.0f; }
+            for (int c = 0; c < 2; ++c) flutePair.copies (c, in[c], l[c], r[c]);
+            // each keyboard's on its own output in Line; panned, each side keeps only its own
+            pairL[0] = l[0] * gp; pairR[0] = (ensPanned ? r[1] : r[0]) * gp;
+            pairL[1] = ensApart ? l[1] * gp : 0.0f; pairR[1] = ensApart ? r[1] * gp : 0.0f;
+        }
+        else pairL[0] = pairR[0] = pairL[1] = pairR[1] = 0.0f;
         if (ensPanned)
         {
             ensOut[0][0][n] = (o[0][0] * 0.7071f + o[0][1]) * g;
             ensOut[0][1][n] = (o[1][0] * 0.7071f + o[1][2]) * g;
+            ensOut[0][0][n] += pairL[0]; ensOut[0][1][n] += pairR[0];
             return;
         }
         for (int c = 0; c < channels; ++c)
         {
             ensOut[c][0][n] = (o[c][0] * 0.7071f + o[c][1]) * g;
             ensOut[c][1][n] = (o[c][0] * 0.7071f + o[c][2]) * g;
+            if (c < 2) { ensOut[c][0][n] += pairL[c]; ensOut[c][1][n] += pairR[c]; }
         }
     }
 
@@ -2296,6 +2318,7 @@ private:
     StereophazeMX1 stereophaze;            // and its flutes' rotor
     float phazeIn[StereophazeMX1::kChannels] {};
     bool phazeHere = false;
+    float pairL[2] {}, pairR[2] {};
     static constexpr float kStereophazeLevel = 1.29f;   // the flutes as loud through it as without it
     Percussion perc;                       // on the upper manual's filters' output
     double repeatTime = 0.0;               // Marimba Repeat: time in the multivibrator's period, s
@@ -2332,6 +2355,8 @@ private:
     Symphonizers sym;            // Brass (with Wow Wow) and String Symphonizers
     MultiChannelChorus chorus;
     EnsembleBBD ensemble;
+    StereophazeMX1 flutePair;              // beside it with the MX-1's circuit, for the flutes
+    static constexpr float kFlutePair = 0.6f;   // as loud then as the H25-4's (ESTIMATE)
     bool ensBuffers = false;
     float ensFluteGain = 0.0f, ensFluteTarget = 0.0f;
     float ensUpGain = 1.0f, ensUpTarget = 1.0f, ensLoGain = 1.0f, ensLoTarget = 1.0f;

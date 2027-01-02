@@ -635,6 +635,10 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   the low C of the pedals, 32.7 Hz, comes out about 19 dB lower, and the pedal bass is heard through
   its harmonics) and the cone's limit at 4 kHz. These are my curves from that data, not measurements
   of a Festival.
+- The Ensemble's circuit (owner, 2027-01-02; `ensemble_circuit`, a field beside its rockers, with any organ): the H25-4's by default, or the MX-1's three-channel chorus,
+  whose parts and clock range its service manual prints (Dwg. 11 and 30; `EnsembleBBD.h`): 2.7 to 4.7 ms. With it the flutes go through the MX-1's two-channel chorus as well,
+  at its slow speed, as its Flute Chorus tab does (`StereophazeMX1::copies`); how loud that one is beside the other is set by ear (`kFlutePair`). Celeste stops the fast clock of
+  the first and slows the second from 0.72 to 0.46 Hz. The H25-4's is bit for bit what it was. A change while it sounds fades the one out before the other comes in.
 - The Ensemble's speakers (Internal only; owner, 2026-12-23: with the built-in Leslie a sound can only
   leave by the Leslie or by the stationary speakers). The H25-4 plays its three outputs through the Main
   amplifier's speakers and two 6x9" ones of the chorus amplifiers. No response of the 6x9" is

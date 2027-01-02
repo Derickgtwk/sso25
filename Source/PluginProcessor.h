@@ -326,7 +326,7 @@ private:
                             *leslieTrem {}, *leslieExt {}, *drive {}, *marimbaRepeat {}, *stereo[4] {}, *pan[4] {},
                             *repeatSpeed {}, *repeatSync {}, *repeatNote {}, *harp {}, *harpSpeed {}, *glideWhole {}, *chiff {}, *pedalWow {}, *pedalWowFoot {},
                             *splitNote {}, *midiChannel[3] {}, *chorus {}, *chorusSpeed {}, *strChorus {}, *strCancel {}, *strSustain {},
-                            *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {},
+                            *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {}, *ensembleCircuit {},
                             *symphOn {}, *choir[3] {}, *choirVolume {}, *choirVowel {}, *strLow {}, *strHigh {}, *strTouchVib {},
                             *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *aocOpen {}, *aocPlays {}, *synthFourPole {}, *soloF[lowrey::kNumSoloFaders] {}, *soloOn {}, *soloWave {}, *soloManual {},
                             *strVolumeLower {}, *stringsBass {}, *strVolumePedal {}, *mx1Trem {}, *percHarmonic {}, *mx1Sustain {}, *mx1Percuss {}, *h25Strings[5] {},

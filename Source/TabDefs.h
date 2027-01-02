@@ -363,6 +363,8 @@ inline constexpr ComboRocker kComboPedLevel = { { "ped_level", "Pedal Volume", "
 // see dsp/EnsembleBBD.h): Off / Ensemble / Celeste, on every tab of both manuals and the String
 // Symphonizer (the H25's Flute Chorus took only its flutes; owner 2026-12-22: every tab), and Chorus Celeste. One choice parameter, after every other one.
 inline constexpr const char* kParamEnsemble = "ensemble";
+// whose circuit plays it (owner, 2027-01-02): 0 the H25-4's, 1 the MX-1's, with any organ; a field beside the rocker. After every other parameter
+inline constexpr const char* kParamEnsembleCircuit = "ensemble_circuit";
 // the Symphonizer model (owner, 2026-12-22): once the Orchestral Symphonizer's (GAK25H, H25-4, D575); since
 // the synthesizer took the Orchestral's place it is hidden, only read by the migrations of older presets
 inline constexpr const char* kParamSymphModel = "symph_model";

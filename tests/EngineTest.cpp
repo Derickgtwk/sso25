@@ -1303,6 +1303,54 @@ int main (int argc, char** argv)
         std::printf ("info: Ensemble delay %.2f .. %.2f ms, Celeste %.2f .. %.2f ms; 6.3 Hz wobble %.4f vs %.4f\n", lo1, hi1, lo2, hi2, wb1, wb2);
         CHECK (lo1 > 3.5 && hi1 < 10.0 && hi1 - lo1 > 2.0 && lo2 > 3.5 && hi2 < 10.0 && hi2 - lo2 > 2.0, "Ensemble: each bucket brigade swings between about 4 and 8 ms (566 VCO around 45 kHz, 512 stages)");
         CHECK (wb1 > 3.0 * wb2, "Ensemble: Celeste stops Clock 1, the 6.3 Hz part of the swing goes");
+        // the MX-1's circuit (owner, 2027-01-02): its printed clocks of 220 .. 385 kHz through 1024 stages' worth
+        {
+            auto swingMX1 = [] (int mode, double& lo, double& hi)
+            {
+                EnsembleBBD ens; ens.setCircuit (1); ens.setMode (mode); ens.prepare (SR);
+                const float none = 0.0f; float o[1][3]; lo = 1e9; hi = 0;
+                for (int i = 0; i < (int) (SR * 3); ++i) { ens.process (&none, o); lo = std::min (lo, ens.delayMs()); hi = std::max (hi, ens.delayMs()); }
+            };
+            double lo3, hi3, lo4, hi4;
+            swingMX1 (1, lo3, hi3); swingMX1 (2, lo4, hi4);
+            std::printf ("info: Ensemble with the MX-1's circuit: %.2f .. %.2f ms, Celeste %.2f .. %.2f ms\n", lo3, hi3, lo4, hi4);
+            CHECK (std::fabs (lo3 - 1024.0 / 385.0) < 0.1 && std::fabs (hi3 - 1024.0 / 220.0) < 0.2 && hi4 - lo4 > 1.0 && hi4 - lo4 < hi3 - lo3,
+                   "Ensemble, MX-1: the delay swings as its printed clocks say, less with the Celeste");
+            // a held Flute: the organ itself untouched, its sides further apart than the H25-4's, about as loud; the change while it sounds has no click
+            auto play = [] (int from, int to, std::vector<float>& l, std::vector<float>& r, std::vector<float>& dry)
+            {
+                Engine e; e.prepare (SR);
+                Settings s; s.voice[5] = 1.0f; s.ensembleMode = 1; s.ensembleCircuit = from;
+                const int block = 480, blocks = (int) (SR * 3) / block;
+                std::vector<float> a (block), b (block), o (block);
+                // (the copies add to the organ or take from it, differently on every note: notes all over the keyboard)
+                for (int k : { 8, 13, 17, 22, 27, 31, 36, 41 }) e.noteOn (Engine::kUpper, k);
+                for (int i = 0; i < blocks; ++i)
+                {
+                    if (i == blocks / 2) s.ensembleCircuit = to;
+                    e.setSettings (s); e.setEnsembleOutputs (a.data(), b.data()); e.render (o.data(), block);
+                    l.insert (l.end(), a.begin(), a.end()); r.insert (r.end(), b.begin(), b.end()); dry.insert (dry.end(), o.begin(), o.end());
+                }
+            };
+            std::vector<float> l[3], r[3], dry[3];
+            play (0, 0, l[0], r[0], dry[0]); play (1, 1, l[1], r[1], dry[1]); play (0, 1, l[2], r[2], dry[2]);
+            auto alike = [] (const std::vector<float>& a, const std::vector<float>& b)
+            {
+                double ab = 0, aa = 0, bb = 0;
+                for (size_t i = (size_t) SR; i < a.size(); ++i) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
+                return ab / std::sqrt (aa * bb + 1e-30);
+            };
+            auto steepest = [] (const std::vector<float>& a) { float m = 0; for (size_t i = (size_t) SR; i + 1 < a.size(); ++i) m = std::max (m, std::fabs (a[i + 1] - a[i])); return m; };
+            // heard as in the DAW, the organ with its copies
+            auto heard = [] (std::vector<float> a, const std::vector<float>& d) { for (size_t i = 0; i < a.size(); ++i) a[i] += d[i]; return a; };
+            for (int i = 0; i < 3; ++i) { l[i] = heard (l[i], dry[i]); r[i] = heard (r[i], dry[i]); }
+            const double louder = 20.0 * std::log10 (rmsFrom (l[1], (size_t) SR) / rmsFrom (l[0], (size_t) SR));
+            std::printf ("info: Flute with the Ensemble: left like right %.2f, with the MX-1's circuit %.2f, %.1f dB; steepest %.4f / %.4f, changing %.4f\n",
+                         alike (l[0], r[0]), alike (l[1], r[1]), louder, steepest (l[0]), steepest (l[1]), steepest (l[2]));
+            CHECK (dry[0] == dry[1] && dry[0] == dry[2], "Ensemble, MX-1: the organ itself bit-identical");
+            CHECK (alike (l[1], r[1]) < alike (l[0], r[0]) - 0.05 && std::fabs (louder) < 3.0, "Ensemble, MX-1: the flutes wider, about as loud");
+            CHECK (steepest (l[2]) < 1.1f * std::max (steepest (l[0]), steepest (l[1])), "Ensemble: no click when its circuit changes while it sounds");
+        }
     }
 
     // ------------------------------------------------ the H25-4 Symphonizers (2026-12-22): the model selector

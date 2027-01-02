@@ -309,7 +309,8 @@ public:
 private:
     struct Group   { yup::String label; std::vector<TabButton*> tabs; yup::Rectangle<float> rail;
                      std::vector<Fader*> faders; float faderW = 37.0f;   // small faders after the tabs (the Wow Wow's)
-                     Piston* field = nullptr; };         // or a field that opens a menu (the Leslie's)
+                     Piston* field = nullptr;           // or a field that opens a menu (the Leslie's)
+                     float after = 0.0f; };              // room kept behind it, for one of the MX-1's sliders
     struct Section { yup::String silk; std::vector<Group> groups; yup::Rectangle<float> area; };
     // The arrangements of the console (owner, 2026-12-26): the Lincolnwood's places, and one for playing; since 2026-12-31 a
     // third, the Lincolnwood's with the Swell's flutes on drawbars. The numbers are saved (UserSettings::setPanel)
@@ -560,6 +561,8 @@ private:
     Piston outputButton { "MODE", Piston::Black };   // which Leslie, STEREO or LINE: a field that opens a menu
     void showOutputMenu();
     void showAocMenu();
+    Piston ensembleButton { "ENSEMBLE", Piston::Black };   // whose circuit the Ensemble is, beside its rockers
+    void showEnsembleMenu();
     bool electronicRotor() const { return proc.getPlain (lowrey::kParamMX1Trem) >= 0.5f; }   // on Stereo: the MX-1's
     int leslieMode() const { return (int) std::lround (proc.getPlain (lowrey::kParamLeslieExt)); }
     void chooseStrings (int model, int set);

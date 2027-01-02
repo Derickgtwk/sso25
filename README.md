@@ -234,6 +234,8 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   Pedal Bass 8' (Off / String / Guitar), Percussion (Off / Short / Long) and Repeat (Off / Marimba / Repeat).
 - **HARMONY**, beside the AOC, opens a menu: Close adds the chord right under the melody, Open spreads it, with the nearest notes
   an octave lower, as on the Lowrey MX-1. The same menu says who plays the added notes: the tabs, the Symphonizer or both.
+- **ENSEMBLE**, beside its rockers, opens a menu with two circuits: the H25-4's, with the deeper swing, or the Lowrey MX-1's,
+  calmer and with the flutes wider in stereo. Off, Ensemble and Celeste work with both, on any organ.
 - **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
   until you close it, and a preset that uses it opens it for itself), below everything else, so nothing moves. It is a sheet of
   brushed aluminium after the Lowrey MX-1, the same with the three organs, with one colour for each instrument: **Symphonic Strings**

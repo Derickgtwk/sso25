@@ -20,7 +20,7 @@ namespace lowrey
 class StereophazeMX1
 {
 public:
-    enum Speed { Stop = 0, Slow, Fast };
+    enum Speed { Stop = 0, Slow, Fast, Celeste };
     static constexpr int kChannels = 2;   // Line: the Swell's flutes and the Great's keep their own outputs
 
     void prepare (double sampleRate)
@@ -81,9 +81,18 @@ public:
         left  = both + side;
         right = both - side;
     }
+    // the delayed sound alone, one side each (the Ensemble's flutes, in LowreyEngine.h)
+    void copies (int c, float x, float& left, float& right) noexcept
+    {
+        auto& ch = channel[c];
+        ch.line[(size_t) w] = (float) ch.in[2].process (ch.in[1].process (ch.in[0].process (x)));
+        const float a = kWet * read (ch.line, delay[0]), b = kWet * read (ch.line, delay[1]);
+        const float both = 0.5f * (a + b), side = (float) ch.sides[1].process (ch.sides[0].process (0.5f * (a - b)));
+        left = both + side; right = both - side;
+    }
     double delayMs (int side) const noexcept { return delay[side] * 1000.0 / sr; }   // tests
 
-    static constexpr double kFastHz = 6.25, kSlowHz = 0.72;
+    static constexpr double kFastHz = 6.25, kSlowHz = 0.72, kCelesteHz = 0.46;
 
 private:
     static constexpr double kClockHz = 250.0e3, kSwingHz = 41.7e3, kDelayCycles = 1024.0;
@@ -102,7 +111,7 @@ private:
         ch.sides[0].setAnalog (0.0, 1.0 / p, 0.0, 0.0, 1.0 / p, 1.0, sr);
         ch.sides[1].setAnalog (1.0 / q0, 0.0, 0.0, 1.0 / q0, q1 / q0, 1.0, sr);
     }
-    double speedHz() const noexcept { return speed == Fast ? kFastHz : kSlowHz; }
+    double speedHz() const noexcept { return speed == Fast ? kFastHz : speed == Celeste ? kCelesteHz : kSlowHz; }
     double depthWanted() const noexcept { return speed == Stop ? 0.0 : 1.0; }
     static void glide (double& x, double to, double c) noexcept
     {

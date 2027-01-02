@@ -133,6 +133,9 @@ inline constexpr HelpText kHelpTexts[] = {
       "Makes the organ wide and thick: three moving copies of the sound, at the left, centre and right, beside the dry organ. "
       "With the built-in Leslie they play speakers that stand still. "
       "Celeste keeps only the slow movement. The two rockers on its right choose which tabs go through it. From the Lowrey H25-4." },
+    { kParamEnsembleCircuit, "Ensemble: whose circuit",
+      "H25-4 is the chorus of that organ, with the deeper swing. MX-1 is the three-channel chorus of the Lowrey MX-1: calmer, and its flutes also go "
+      "through a second, slow chorus that spreads them between left and right. It works with any organ, and Off / Ensemble / Celeste with either." },
     { kParamEnsTibia, "Ensemble on the flutes", "Sends the flutes of both manuals through the Ensemble. Does nothing while the Ensemble rocker is Off." },
     { kParamEnsReed,  "Ensemble on the reeds and strings",
       "Sends the reeds, strings and diapasons of both manuals through the Ensemble. Does nothing while the Ensemble rocker is Off." },
