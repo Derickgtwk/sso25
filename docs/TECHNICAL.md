@@ -305,7 +305,7 @@ open with the new one.
   one, and until then it is on the main one.
 - Pan (EXTERNAL). Rule (owner, 2026-12-24): Left, Centre and Right mean the same for every sound. The
   organ is mono and goes to the side the rocker names; a stereo effect keeps that side of it. The
-  Multi-Channel Chorus did this already (its two phasers are the two sides). The Ensemble now does
+  Opto-Phase (the GAK25H's Multi-Channel Chorus; renamed by the owner, 2027-01-02) did this already (its two phasers are the two sides). The Ensemble now does
   too: what goes left and what goes right pass through it apart, with one modulation, and each side
   takes its own; with everything at the centre the two are the same and only one runs. The Freeman's
   strings (mono, as in the instrument), the Symphonic Strings, the Choir and the synthesizer go where

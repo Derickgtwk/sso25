@@ -180,8 +180,8 @@ void LowreyAudioProcessor::addParameters()
     add (plain (kParamBrassSpeed, "Brass Tremolo Speed", 0.0f, 1.0f, 0.5f), "Brass Symphonizer");
     add (plain (kParamBrassDepth, "Brass Tremolo Depth", 0.0f, 1.0f, 0.0f), "Brass Symphonizer");
     add (plain (kParamBrassVolume, "Wow Wow Volume", 0.0f, 1.0f, 0.7f), "Brass Symphonizer");   // the brass's, before the synthesizer
-    add (choice (kParamChorus, "Multi-Channel Chorus", { "Off", "On" }, 0), "Vibrato - Glide");
-    add (plain (kParamChorusSpeed, "Chorus Speed", 0.0f, 1.0f, 0.5f), "Vibrato - Glide");
+    add (choice (kParamChorus, "Opto-Phase", { "Off", "On" }, 0), "Vibrato - Glide");
+    add (plain (kParamChorusSpeed, "Opto-Phase Speed", 0.0f, 1.0f, 0.5f), "Vibrato - Glide");
     // String Symphonizer, added 2026-12-19 after every older parameter
     for (int i = 0; i < 3; ++i)
         add (choice (kParamStringVoiceIds[i], yup::String ("Strings (old) ") + kStringVoiceNames[i], { "Off", "On" }, 0), "String Symphonizer");

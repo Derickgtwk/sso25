@@ -25,7 +25,7 @@ are all its own. The others make it stronger:
 | From the family | What it adds to the Lincolnwood |
 |---|---|
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
-| **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, and flutes and reeds placed apart in stereo |
+| **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Opto-Phase (its Multi-Channel Chorus), the Wow Wow, and flutes and reeds placed apart in stereo |
 | **H25R Theater Console** (transistors) | Its high Tibias (theatre organ flutes), 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, the Swell's Diapason 8', the Great's Octave 4' and its own Sustain, its Piano and Xylophone, the Trombone 16', Bass Guitar 8' and Flute 8' of its pedals, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, hands it the pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
 | **MX-1 / D-600** (1980, integrated circuits) | A third organ: its generator, nearly pure flutes, reeds, electronic tremolo, harmonic percussion, Marimba Repeat and sliders for the sustain and the percussion |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
@@ -258,7 +258,7 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   **WOW**, beside it, turns the same pedal into the H25R's wah, on the screen and on CC 11. The volume stays where it was, and
   back on the volume the pedal takes over when it passes that place, so nothing jumps. A pad or a footswitch can learn
   WOW. If you have a second pedal, learn it on the wah (right-click the shoe while WOW is on): CC 11 then stays with the volume.
-- **The black faders** are the organ's: under SPEED the CHORUS, the HARP and the REPEAT, under OUTPUT the DRIVE and the
+- **The black faders** are the organ's: under SPEED the PHASE (the Opto-Phase's), the HARP and the REPEAT, under OUTPUT the DRIVE and the
   MASTER. Every fader moves with a drag or the mouse wheel;
   on a drawbar the wheel only changes the level of a flute that is on, one step at a time.
 - **REPEAT** speed with **SYNC** on picks a note value (1/4 to 1/32) and follows the DAW's tempo.
@@ -296,7 +296,7 @@ The **STEREO** rockers are the organ's two amplifiers, Main and Leslie. **Swell*
 **Reeds** (from the Lowrey GAK25H) do the same for the flutes and for the reeds, strings and
 diapasons. (With the H25R chosen every flute is lettered Tibia, this rocker too; in the DAW the names stay the same.) With a built-in Leslie, the Leslie amplifier plays the rotor and the Main the stationary speakers; on
 STEREO the same rockers pan: Left, Centre or Right (LINE has no amplifiers, so they do nothing
-there). Left or Right keeps that side of the Multi-Channel Chorus and the Ensemble, the strings,
+there). Left or Right keeps that side of the Opto-Phase and the Ensemble, the strings,
 Choir and synthesizer follow the keyboard that plays them, and the pedal stays in the centre. Each mode keeps its own setting, swapped in place when you change the MODE. All in
 the middle (Both / Centre, the default): the two amplifiers hear the same, as before. A rocker in the
 middle leaves its notes to the other rockers, so moving one alone (say Swell to Left) moves only

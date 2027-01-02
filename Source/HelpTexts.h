@@ -126,9 +126,9 @@ inline constexpr HelpText kHelpTexts[] = {
     // ---------------------------------------------------------------- Vibrato, chorus, ensemble
     { "vib_fast", "Tremolo and Vibrato speed", "Slow or Fast, for the Vibrato and for Swell Trem together." },
     { "vib_on",   "Vibrato: Off / Light / Heavy", "The pitch wavers, like a singer's. The rocker on its left sets the speed." },
-    { kParamChorus, "Multi-Channel Chorus",
+    { kParamChorus, "Opto-Phase",
       "Two phasers swing at random against each other on both manuals, as if from two speakers. It is stronger with Leslie Trem on "
-      "Fast. Its speed is the CHORUS fader under SPEED. From the Lowrey GAK25H." },
+      "Fast. Its speed is the PHASE fader under SPEED. Moved by lamps and photocells; the Lowrey GAK25H calls it Multi-Channel Chorus." },
     { kParamEnsemble, "Ensemble: Off / Ensemble / Celeste",
       "Makes the organ wide and thick: three moving copies of the sound, at the left, centre and right, beside the dry organ. "
       "With the built-in Leslie they play speakers that stand still. "
@@ -194,10 +194,10 @@ inline constexpr HelpText kHelpTexts[] = {
       "Which speakers play the reeds, strings and diapasons of both manuals. Main: the ones that stand still. Leslie: the rotating one. "
       "On Both, the Swell and Great rockers decide. From the Lowrey GAK25H." },
     { kParamPanSwell, "Swell: Left / Centre / Right",
-      "Where the Swell and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Chorus and "
+      "Where the Swell and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Opto-Phase and "
       "the Ensemble. With a Leslie as MODE, this one chooses Main or Leslie instead." },
     { kParamPanGreat, "Great: Left / Centre / Right",
-      "Where the Great and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Chorus and "
+      "Where the Great and its strings, Choir and synthesizer sit between your speakers. Left or Right keeps that side of the Opto-Phase and "
       "the Ensemble. With a Leslie as MODE, this one chooses Main or Leslie instead." },
     { kParamPanTibia, "Flutes: Left / Centre / Right",
       "Where the flutes of both manuals sit between your speakers. At Centre, the Swell and Great rockers decide. With a Leslie as MODE, "
@@ -300,7 +300,7 @@ inline constexpr HelpText kHelpTexts[] = {
     { kParamStringBalance, "Keyboard Balance", "Up favours the high half of the keyboard, down the low half. In the middle both are at full level." },
     { "ui_str_balance_symphonic", "Strings Balance", "Up favours the upper manual's strings, down the lower manual's. In the middle both are at full level." },
     { kParamHarpSpeed,     "Golden Harp Speed", "How fast the HARP button sweeps the chord up the Swell." },
-    { kParamChorusSpeed,   "Chorus Speed",      "The speed of the Chorus rocker's movement. The middle is the GAK25H's own." },
+    { kParamChorusSpeed,   "Opto-Phase Speed",  "The speed of the Opto-Phase rocker's movement. The middle is the GAK25H's own." },
 
     // ---------------------------------------------------------------- choir
     { kParamChoirIds[0], "Upper Choir",

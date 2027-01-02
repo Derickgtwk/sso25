@@ -2484,7 +2484,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
     // rocker, the Wow Wow's three after its rockers
     mini (harpSpeedFader, "HARP");
     setupFader (harpSpeedFader, kParamHarpSpeed);
-    mini (chorusSpeedFader, "CHORUS");
+    mini (chorusSpeedFader, "PHASE");
     mini (wowAttackFader, "ATTACK");
     mini (wowDecayFader, "DECAY");
     mini (wowVolumeFader, "VOLUME");
@@ -3789,7 +3789,7 @@ void LowreyAudioProcessorEditor::buildTabs()
     auto* brilliance = rocker (14);
     auto* leslieTrem = add (kLeslieTabs[0], true, false, false);
     stock[gVibrato] = comboGroup ("VIBRATO", { tremVib, vibrato });
-    stock[gChorus]  = comboGroup ("CHORUS - ENSEMBLE", { chorus, ensemble, ensTibia, ensReed });
+    stock[gChorus]  = comboGroup ("PHASE - ENSEMBLE", { chorus, ensemble, ensTibia, ensReed });
     stock[gGlide]   = comboGroup ("GLIDE - AOC", { rocker (3), rocker (4), add (kGlideDepthTab, true, false, false), addCombo (kComboAoc) });
     // the GAK25H's Wow Wow, a voice of the Swell (back on 2026-12-24)
     stock[gWow]     = comboGroup ("WOW WOW", { addCombo (kComboWow), add (kWowRangeTab, true, false, false) });

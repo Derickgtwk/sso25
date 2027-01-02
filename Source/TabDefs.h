@@ -206,7 +206,8 @@ inline constexpr const char* kParamAocOpen = "aoc_open", *kParamAocPlays = "aoc_
 // Multi-Channel Chorus (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 6): Off / On rocker next to AOC
 inline constexpr const char* kParamChorus = "multi_chorus";
 inline constexpr const char* kParamChorusSpeed = "chorus_speed";   // CHORUS SPEED lever (an addition: the GAK has none)
-inline constexpr TabDef kChorusTab = { kParamChorus, "Chorus", "", "Off", "On", C::Ivory, "" };
+// "Opto-Phase" since 2027-01-02 (owner): it is a phaser moved by lamps and photocells; the GAK25H calls it Multi-Channel Chorus. The IDs stay
+inline constexpr TabDef kChorusTab = { kParamChorus, "Opto Phase", "", "Off", "On", C::Ivory, "" };
 // Brass Symphonizer (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 11): its own plate under the
 // hardware strip, as on the GAK's panel: lit square buttons Cancel Upper, Flugel Horn, Cornet, Krumet Horn,
 // Post Horn, Cancel Preset (presets can be latched together: Tuba, Saxophone, Trumpet), levers Golden Harp

@@ -78,7 +78,7 @@ Each zip has one folder per format, a README.txt saying where to copy each one, 
 - Sustain, slow attack, vibrato and the Glide, the note that slides down and comes back.
 - AOC (Automatic Orchestra Control), which fills in the harmony under the melody from the left-hand chord.
 - Pedals with Bourdon, Flute, String Bass, Trombone and Bass Guitar.
-- A Marimba Repeat, a Percussion, a true Nazard 2 2/3', a Kinura 8', a Wow Wow, a Multi-Channel Chorus and the Golden Harp, from a later Lowrey (the GAK25H), and four high flutes (1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great), a Chiff and a Piano, from the H25R.
+- A Marimba Repeat, a Percussion, a true Nazard 2 2/3', a Kinura 8', a Wow Wow, an Opto-Phase (its Multi-Channel Chorus) and the Golden Harp, from a later Lowrey (the GAK25H), and four high flutes (1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great), a Chiff and a Piano, from the H25R.
 - The Ensemble chorus of the H25-4, or that of the MX-1, chosen in a menu beside it, the Symphonic Strings of the H25-4, those of the TGS (the Symphonic Holiday) and of the D575 Cotillion, the strings of the Freeman String Symphonizer, the Choir of the D575 Cotillion, and a synthesizer built from the parts of the Lowrey Symphonizers.
 - A built-in Leslie (slow, stop, fast) with a choice of speakers, and a tube amplifier with Drive.
 - 96 factory presets, many from the registration books of the era, plus your own presets.
