@@ -4125,8 +4125,9 @@ void LowreyAudioProcessorEditor::layout()
     if (organ)
     {
         // The Lincolnwood (its photos): the stop tabs in one line above the keys, Swell, Special Effects, Great, here
-        // in two rows. At the left of the upper manual the pedal and the stereo; beside the lower one Glide, Repeat,
-        // Auto Orch. and the volumes. The Leslie takes the corner, where it is found without looking (owner, 2026-12-26); the maker's name between the two manuals, in the
+        // in two rows. At the left of the upper manual the pedal; beside the lower one Repeat, Auto Orch. and the volumes.
+        // The Leslie takes the corner, where it is found without looking (owner, 2026-12-26), and with it stands what else makes the way out of
+        // the organ: the stereo and the output's faders (owner, 2027-01-02). Glide and vibrato took their room above; the maker's name between the two manuals, in the
         // middle. Its expression pedal stands in the corner, as under its keys, which makes two places found without
         // looking: over it the rockers used while playing, beside it the Wow Wow (owner, 2027-01-01).
         if (bars) barRows (y);
@@ -4134,11 +4135,11 @@ void LowreyAudioProcessorEditor::layout()
         y += stopRow + stopGap;
         y += stopRow + stopGap;
         Group chorus = stock[gChorus], speed = stock[gSpeed];
-        chorus.after = speed.after = 8.0f;
-        place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], chorus, speed, stock[gLevel], stock[gTone] }, { left, y, inner, rockRow }, true);
+        chorus.after = speed.after = 24.0f;
+        place ("PEDAL - MODULATION", { stock[gPedal], chorus, speed, stock[gGlideOnly], stock[gVibrato], stock[gTone] }, { left, y, inner, rockRow }, true);
         y += rockRow + rockGap;
-        std::vector<Group> low { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAoc], stock[gVolumes], stock[gVibrato], stock[gWow] };
-        if (bars) low.erase (low.begin() + 2);   // beside the drawbars
+        std::vector<Group> low { stock[gLeslie], stock[gStereo], stock[gLevel], stock[gRepeat], stock[gAoc], stock[gVolumes], stock[gWow] };
+        if (bars) low.erase (low.begin() + 3);   // beside the drawbars
         place ("", low,
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
         sections.back().area = { left, y, inner, stopRow };
@@ -4157,17 +4158,13 @@ void LowreyAudioProcessorEditor::layout()
         sound.label = "SUST. - ATTACK - SWELL";
         effects.label = "SPECIAL EFFECTS";
         for (auto* t : stock[gCoupler].tabs) (t == stock[gCoupler].tabs.back() ? tone : sound).tabs.push_back (t);   // the last is Brilliance
-        // (before the output's faders, room for the MX-1's SUSTAIN)
-        const float levelW = groupAdvance (stock[gLevel]);
+        Group speed = stock[gSpeed];
+        speed.after = speed.faderW - dims::groupGap;      // for the MX-1's PERCUSS
+        effects.after = speed.faderW - dims::groupGap;    // and its SUSTAIN
         // with two fields in it the row is full: its rockers a little narrower, so that the groups stay apart
-        for (auto* list : { &stock[gPedal], &stock[gStereo], &stock[gChorus], &stock[gGlide], &tone })
+        for (auto* list : { &stock[gPedal], &stock[gChorus], &stock[gPerc], &stock[gGlide], &tone })
             for (auto* t : list->tabs) t->setSize ({ rockW - 1.5f, rockH });
-        place ("SET-UP", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gGlide], tone }, { left, y, inner - levelW - stock[gLevel].faderW - 2.0f, rockRow }, true);
-        place ("", { stock[gLevel] }, { left + inner - levelW, y, levelW, rockRow }, false);
-        const auto output = sections.back().groups.front();
-        sections.pop_back();
-        sections.back().groups.push_back (output);
-        sections.back().area = { left, y, inner, rockRow };
+        place ("SET-UP", { stock[gPedal], stock[gChorus], speed, stock[gPerc], stock[gGlide], tone }, { left, y, inner, rockRow }, true);
         y += rockRow + rockGap;
         swellRow (y);
         y += stopRow + stopGap;
@@ -4182,18 +4179,12 @@ void LowreyAudioProcessorEditor::layout()
         for (auto* t : effects.tabs) t->setSize ({ 38.0f, stopH });
         sections.push_back ({ "GREAT", columns ({ stock[gVibrato], low, eight, four, high, sound }, xs, y), { left, y, inner, stopRow } });
         y += stopRow + stopGap;
-        // the Leslie in one corner, found without looking, the expression pedal in the other, as on the organ (owner, 2026-12-26)
+        // the Leslie in one corner, found without looking, the expression pedal in the other, as on the organ (owner, 2026-12-26);
+        // beside the Leslie the rest of the way out, the stereo and the output's faders (owner, 2027-01-02)
         keySlipArea = { left + 0.5f * (inner - slipW), y + silkH * 0.5f - keySlipH * 0.5f, slipW, keySlipH };
-        place ("", { stock[gLeslie], stock[gPerc], effects, stock[gSpeed], stock[gWow] },
+        place ("", { stock[gLeslie], stock[gStereo], stock[gLevel], effects, stock[gWow] },
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
         sections.back().area = { left, y, inner, stopRow };
-        {
-            // the effects' first tab straight under the Diapasons, in the line of the columns above
-            auto& g = sections.back().groups[2];
-            const float by = xs[6] - g.tabs.front()->getX();
-            for (auto* t : g.tabs) t->setTopLeft ({ t->getX() + by, t->getY() });
-            g.rail = skin::moved (g.rail, by, 0.0f);
-        }
         playButtons (left + inner - pedalsW, y + railTop, pedalsW, 96.0f);
     }
     // The MX-1 has no Solo tab: its Clarinet 16' takes the place of the Solo 16', its Cornet 16' comes after the last of the 16' stops, in
@@ -4247,13 +4238,13 @@ void LowreyAudioProcessorEditor::layout()
         auto endOf = [] (const TabButton* t) { return t->getBounds().getRight() + railPadX; };
         if (arrangement == kPerformer)
         {
-            between (sustainFader, endOf (stock[gCoupler].tabs.back()), driveFader.getX(), driveFader);
-            between (percussFader, outputButton.getBounds().getRight(), stock[gPerc].tabs.front()->getX() - railPadX, repeatFader);
+            between (sustainFader, endOf (stock[gVoices].tabs.back()), stock[gWow].tabs.front()->getX() - railPadX, driveFader);
+            between (percussFader, repeatFader.getBounds().getRight(), stock[gPerc].tabs.front()->getX() - railPadX, repeatFader);
         }
         else
         {
             between (sustainFader, ensembleButton.getBounds().getRight(), chorusSpeedFader.getX(), chorusSpeedFader);
-            between (percussFader, repeatFader.getBounds().getRight(), driveFader.getX(), repeatFader);
+            between (percussFader, repeatFader.getBounds().getRight(), stock[gGlideOnly].tabs.front()->getX() - railPadX, repeatFader);
         }
     }
     // SYNC over the speed it changes, on the line of the group's name
