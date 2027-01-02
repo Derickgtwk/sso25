@@ -576,6 +576,7 @@ private:
     bool symStrings() const;                    // the Symphonic Strings (H25-4 / D575) rather than the Freeman
     bool symphShown() const;
     void hidePlate();
+    bool mx1Stops = false;                    // laid out with the MX-1's 16' reeds in the Solo tabs' room
     bool shownWow = false;                    // the pedal plays the wah (while WOW is on)
     int panelOf = 0;                          // the organ whose panel is shown: 0 black metal, 1 wood, 2 gloss black and aluminium (the MX-1, 2027-01-02)
     bool onAlloy (yup::Rectangle<float> place) const;

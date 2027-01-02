@@ -114,6 +114,8 @@ inline constexpr HelpText kHelpTexts[] = {
 
     { kParamOctave,      "Octave 4'",
       "A fuller and brighter sound an octave above the keys, to crown the Diapason. From the Lowrey H25R." },
+    { kParamClarinet16, "Clarinet 16'", "Hollow and woody, an octave below the keys. The Lowrey MX-1's own: it is there with the Organ on MX-1." },
+    { kParamCornet16, "Cornet 16'", "Bright brass, an octave below the keys, with the two octaves above in it. The Lowrey MX-1's own: it is there with the Organ on MX-1." },
     { kParamSwellDiapason, "Diapason 8'", "The solid, plain sound of a church organ, now for the melody. From the Lowrey H25R." },
     { kParamXylophone,   "Xylophone",
       "Two flutes together, at the pitch of the keys and an octave above. Turn on Repeat, and each key you hold rolls like a xylophone. "
@@ -389,7 +391,7 @@ static_assert (allHaveHelp (kLeslieTabs), "every Leslie rocker needs a help text
 static_assert (allHaveHelp (kSynthFaders), "every synthesizer fader needs a help text");
 static_assert (allHaveHelp (kSynthMixFaders), "every fader of the synthesizer's mixer needs a help text");
 static_assert (allHaveHelp (kDrawbars), "every drawbar needs a help text");
-static_assert (haveHelp (kSwellDiapasonTab, kOctaveTab, kXylophoneTab, kAccompSustTab, kPedFluteTab, kPedTromboneTab, kPedGuitarTab, kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
+static_assert (haveHelp (kClarinet16Tab, kCornet16Tab, kSwellDiapasonTab, kOctaveTab, kXylophoneTab, kAccompSustTab, kPedFluteTab, kPedTromboneTab, kPedGuitarTab, kTibia113Tab, kWowRangeTab, kNazardTab, kKinuraTab, kTibia135Tab, kTibia1Tab, kGreatTibia223Tab, kGreatTibia2Tab, kPianoTab, kChiffTab, kAccompTab, kGlideDepthTab,
                          kChorusTab, kEnsTibiaTab, kEnsReedTab, kRockerTabs[0], kRockerTabs[3], kRockerTabs[4], kRockerTabs[9],
                          kRockerTabs[10], kRockerTabs[11], kRockerTabs[12], kRockerTabs[13], kRockerTabs[14], kRockerTabs[15],
                          kRockerTabs[16]), "every rocker on the panel needs a help text");

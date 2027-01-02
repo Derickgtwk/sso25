@@ -9,6 +9,7 @@
 //  - Diapason 8' (Dwg. 8): the same circuit behind a mixer of 8' (27K) and 4' (47K).
 //  - Reeds (Dwg. 7): one filter for the whole keyboard, after a mixer that adds the octaves above (kMX1Comps in Voicing.h).
 #include <cmath>
+#include <tuple>
 #include "Filters.h"
 
 namespace lowrey
@@ -140,11 +141,11 @@ private:
     float lpG[N] {}, lpZ[N] {}, hpG[N] {}, hpZ[N] {};
 };
 
-// The reeds of Dwg. 7 and 8. The Clarinet and the Cornet are 16' stops there, 8' tabs here: theirs are an octave up, the
-// same wave for a note an octave higher.
+// The reeds of Dwg. 7 and 8. The Clarinet and the Cornet are 16' stops there, on the Swell. The 8' tabs of those names have theirs
+// an octave up, the same wave for a note an octave higher.
 struct ReedsMX1
 {
-    enum Voice { Trombone = 0, Cornet, Clarinet, Kinura, VoxHumana, kNumVoices };   // in the order of the destinations in Voicing.h
+    enum Voice { Trombone = 0, Cornet, Clarinet, Kinura, VoxHumana, Cornet16, Clarinet16, kNumVoices };   // in the order of the destinations in Voicing.h
 
     void prepare (double sr) noexcept
     {
@@ -157,12 +158,15 @@ struct ReedsMX1
         // Trombone: 47K, .001 to ground, 39K, .033 to the emitter, 39K, 750P to ground; out through .22
         lowpass3 (section[Trombone], ThirdOrder::of (47e3, .001e-6, 39e3, .033e-6, 39e3, 750e-12));
         section[Trombone][2].setAnalog (0.0, corner (24.2e3, .22e-6), 0.0, 0.0, corner (24.2e3, .22e-6), 1.0, sr);
-        // Cornet: 39K, .022 to the emitter, 39K, 800P to the emitter, 39K, 150P to ground; 20K and .039 into 2.2K
-        lowpass3 (section[Cornet], ThirdOrder::of (39e3, .022e-6 / 2, 39e3, 800e-12 / 2, 39e3, 150e-12 / 2, true, 1.4e6, .997));
-        section[Cornet][2].setAnalog (0.0, corner (22.2e3, .039e-6 / 2), 0.0, 0.0, corner (22.2e3, .039e-6 / 2), 1.0, sr);
-        // Clarinet: 3.9K, 560P to ground, 39K, .012 to the emitter, 39K, 360P to ground; 6.8K and .01 to ground
-        lowpass3 (section[Clarinet], ThirdOrder::of (3.9e3, 560e-12 / 2, 39e3, .012e-6 / 2, 39e3, 360e-12 / 2));
-        section[Clarinet][2].setAnalog (0.0, 0.0, 1.0, 0.0, corner (6.8e3, .01e-6 / 2), 1.0, sr);
+        for (const auto [cornet, clarinet, octave] : { std::tuple { Cornet, Clarinet, 2.0 }, std::tuple { Cornet16, Clarinet16, 1.0 } })
+        {
+            // Cornet: 39K, .022 to the emitter, 39K, 800P to the emitter, 39K, 150P to ground; 20K and .039 into 2.2K
+            lowpass3 (section[cornet], ThirdOrder::of (39e3, .022e-6 / octave, 39e3, 800e-12 / octave, 39e3, 150e-12 / octave, true, 1.4e6, .997));
+            section[cornet][2].setAnalog (0.0, corner (22.2e3, .039e-6 / octave), 0.0, 0.0, corner (22.2e3, .039e-6 / octave), 1.0, sr);
+            // Clarinet: 3.9K, 560P to ground, 39K, .012 to the emitter, 39K, 360P to ground; 6.8K and .01 to ground
+            lowpass3 (section[clarinet], ThirdOrder::of (3.9e3, 560e-12 / octave, 39e3, .012e-6 / octave, 39e3, 360e-12 / octave));
+            section[clarinet][2].setAnalog (0.0, 0.0, 1.0, 0.0, corner (6.8e3, .01e-6 / octave), 1.0, sr);
+        }
         // Kinura: .001, 680 ohm to the emitter, .015, 330K to ground (a high-pass that peaks at 2.7 kHz); .01 into 24.2K
         {
             const double r1 = 680.0, r2 = 330e3, c1 = .001e-6, c2 = .015e-6, a = r1 * r2 * c1 * c2;

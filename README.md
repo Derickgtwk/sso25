@@ -215,9 +215,9 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   an arrow opens a menu.
 - **SSO-25 / H25R / MX-1**, the white switch beside the plugin's name, chooses which organ's circuits play, the Lincolnwood's, the H25R's or the MX-1's
   (the same choice as **Organ** in the right-click menu). With the H25R the panel is of wood, with its names on small ivory plates, as on that organ.
-  With the MX-1 it is of brushed aluminium, with clear coloured tabs lit from inside; its electronic Leslie is in the **MODE** menu, for every organ, and a
-  right-click on **Percussion** chooses the 4' or the 2 2/3'. Its own stops are the flutes from 16' to 1' (but the 1 3/5' and 1 1/3'), Trombone 16', Clarinet,
-  Kinura, Cornet, Diapason and Vox Humana; the other tabs are this plugin's, played from its tones.
+  With the MX-1 it is of brushed aluminium, with clear coloured tabs lit from inside; a Clarinet 16' and a Cornet 16' stand where the others have Solo tabs; its electronic Leslie is in the **MODE** menu, for every organ, and a
+  right-click on **Percussion** chooses the 4' or the 2 2/3'. Its own stops are the flutes from 16' to 1' (but the 1 3/5' and 1 1/3'), Trombone 16', Clarinet 16',
+  Cornet 16', Kinura, Diapason and Vox Humana; the other tabs are this plugin's, played from its tones.
 - **LIMITER**, at the top, keeps a full registration from breaking up the tubes (the same as **Limiter** in the right-click menu).
 - **LAYOUT**, at the top, chooses where the controls stand. **Lincolnwood** (the default) places them as on the real
   organ; **Performance** has the stops in columns, each of the Great's under its like on the Swell, so the hand only moves down; **Average Organist** has the Swell's nine

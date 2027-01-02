@@ -318,6 +318,9 @@ void LowreyAudioProcessor::addParameters()
     // and its two sliders
     add (plain (kParamMX1Sustain, "MX-1 Sustain Length", 0.0f, 1.0f, 0.28f), "Special Effects");
     add (plain (kParamMX1Percuss, "MX-1 Percussion Volume", 0.0f, 1.0f, 0.5f), "Special Effects");
+    // and its two 16' reeds
+    add (tab (kClarinet16Tab, "MX-1 Swell "), "Swell");
+    add (tab (kCornet16Tab, "MX-1 Swell "), "Swell");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -504,6 +507,9 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
         for (int i = 0; i < kNumDrawbars; ++i) s.voice[kDrawbars[i].voice] *= barGain[yup::jlimit (0, kDrawbarSteps - 1, (int) std::lround (val (ap.bar[i])))];
     const int accomp = (int) std::lround (val (ap.voice[kVoiceAccomp])); // the old voice: Off / Soft / Med.
     s.voice[kVoiceAccomp] = accomp == 0 ? 0.0f : (accomp == 1 ? 0.6f : 1.0f);
+    // The MX-1 has no Solo tab, and two 16' reeds the others have not (owner, 2027-01-02): what is off the panel plays no part
+    if (getOrgan() == 2) for (int solo : kFamilySolo) s.voice[solo] = 0.0f;
+    else s.voice[kVoiceClarinet16] = s.voice[kVoiceCornet16] = 0.0f;
     s.accompSoft = ap.accompLevel != nullptr && ! on (ap.accompLevel);
 
     s.sustOn = on (ap.sustOn);         s.sustLong = on (ap.sustLong);      s.attackSlow = on (ap.attackSlow);

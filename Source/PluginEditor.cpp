@@ -2782,6 +2782,7 @@ void LowreyAudioProcessorEditor::dressPanel()
 {
     nameFlutes();
     const int organ = std::max (0, proc.getOrgan());   // a preset that mixes them: the Lincolnwood's
+    if (shownPlate >= 0 && (organ == 2) != mx1Stops) layout();   // other tabs on the MX-1
     const bool changed = organ != panelOf;
     if (! changed && ! placesChanged) return;
     placesChanged = false;
@@ -3496,6 +3497,8 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gSw8].tabs.push_back (add (kKinuraTab, false, false, false));
     // the H25R's Diapason (an addition, 2026-12-31) after the String, as on the Great
     stock[gSw8].tabs.insert (stock[gSw8].tabs.begin() + 2, add (kSwellDiapasonTab, false, false, false));
+    // the MX-1's two 16' reeds: in no group, the layout puts them where that organ has no Solo
+    for (auto* def : { &kClarinet16Tab, &kCornet16Tab }) add (*def, false, false, false);
     // Nazard 2 2/3' (an addition, 2026-12-18) next to Tone Color
     stock[gSwMut].tabs.push_back (add (kNazardTab, false, false, false));
     // the H25R's two high Tibias (additions, 2026-12-30), each at the end of its pitch's group
@@ -3970,6 +3973,46 @@ void LowreyAudioProcessorEditor::layout()
             g.rail = skin::moved (g.rail, by, 0.0f);
         }
         playButtons (left + inner - pedalsW, y + railTop, pedalsW, 96.0f);
+    }
+    // The MX-1 has no Solo tab: its Clarinet 16' takes the place of the Solo 16', its Cornet 16' comes after the last of the 16' stops, in
+    // that of the Solo 8', and the other Solo tabs leave their room empty, so that no tab stands elsewhere than on the other organs (owner, 2027-01-02)
+    mx1Stops = proc.getOrgan() == 2;
+    {
+        auto isSolo = [] (const TabButton* t) { return std::any_of (std::begin (kFamilySolo), std::end (kFamilySolo), [t] (int v) { return t->paramID == voiceTabId (v); }); };
+        auto tabOf = [this] (const char* id) { return std::find_if (tabs.begin(), tabs.end(), [id] (const auto& t) { return t->paramID == id; })->get(); };
+        auto* clarinet = tabOf (kParamClarinet16);
+        auto* cornet = tabOf (kParamCornet16);
+        for (auto& t : tabs) if (isSolo (t.get())) t->setVisible (! mx1Stops);
+        for (auto* t : { clarinet, cornet }) t->setVisible (mx1Stops);
+        if (mx1Stops)
+            for (auto& section : sections)
+                for (size_t n = 0; n < section.groups.size(); ++n)
+                {
+                    auto& list = section.groups[n].tabs;
+                    const auto at = std::find_if (list.begin(), list.end(), isSolo);
+                    if (at == list.end()) continue;
+                    if ((*at)->paramID == voiceTabId (kFamilySolo[FamSw16]))
+                    {
+                        clarinet->setBounds ((*at)->getBounds());
+                        *at = clarinet;
+                        const auto last = list.back()->getBounds();
+                        cornet->setBounds (last.translated (last.getWidth() + railGap, 0.0f));
+                        list.push_back (cornet);
+                    }
+                    else if (at == list.begin()) list.erase (at, std::find_if_not (at, list.end(), isSolo));   // by the drawbars, two in one group
+                    else   // the Great's, after the Accomp, which then stands alone
+                    {
+                        Group rest = section.groups[n];
+                        rest.tabs.assign (at + 1, list.end());
+                        list.erase (at, list.end());
+                        section.groups[n].label = "";
+                        section.groups.insert (section.groups.begin() + (std::ptrdiff_t) n + 1, rest);
+                        ++n;
+                    }
+                    auto& g = section.groups[n];
+                    g.rail = g.rail.withX (g.tabs.front()->getX() - railPadX).withWidth (g.tabs.back()->getBounds().getRight() - g.tabs.front()->getX() + 2.0f * railPadX);
+                    if (skin::textWidth (g.label, skin::sans (9.2f, true), 0.14f) > g.rail.getWidth()) g.label = "";   // one tab left, with its pitch on it
+                }
     }
     // The MX-1's sliders in the room between two groups, so that nothing moves from one organ to another: with the other faders;
     // for playing, the sustain's over the rockers of the sustain and the percussion's beside its own

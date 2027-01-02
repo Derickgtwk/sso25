@@ -57,7 +57,7 @@ enum Dest
     PianoIn,                 // Piano (H25R): out of the chassis, to its keyer and filters (Piano.h)
     VoxCoupling,             // Vox Humana 8': its own coupling network into the 1700 filter (Heritage Dwg. 5C)
     CelloNet, ClarinetNet, OboeNet, VoxNetH25R,   // the H25R's: a network each before the string amp, 1700, 1200 and 1700 (see Chassis)
-    MX1Trombone, MX1Cornet, MX1Clarinet, MX1Kinura, MX1Vox,   // the MX-1's reeds, a filter each (FiltersMX1.h)
+    MX1Trombone, MX1Cornet, MX1Clarinet, MX1Kinura, MX1Vox, MX1Cornet16, MX1Clarinet16,   // the MX-1's reeds, a filter each (FiltersMX1.h)
     MX1Diapason              // and its Diapason's, one for each key group
 };
 
@@ -122,7 +122,7 @@ struct VoiceDef
 // then the voices added later, whose parameters come after every older one: Nazard 2 2/3' (39), Kinura 8' (40),
 // Tibia 1 3/5' (41), Tibia 1' (42), and the Great's Tibia 2 2/3' (43) and Tibia 2' (44),
 // the Piano (45), an effect voice, the Swell's Tibia 1 1/3' (46) and Diapason 8' (47), the Great's Octave 4' (48),
-// and the Xylophone (49), an effect voice.
+// the Xylophone (49), an effect voice, and the MX-1's Clarinet 16' (50) and Cornet 16' (51), heard on that organ only.
 // TabDefs.h checks these indices against the tabs when the plugin is built.
 inline constexpr int kVoiceSwellBase  = 0;
 inline constexpr int kVoiceEffectBase = 19;
@@ -139,7 +139,9 @@ inline constexpr int kVoiceTibia113   = 46;
 inline constexpr int kVoiceSwellDiapason = 47;
 inline constexpr int kVoiceOctave     = 48;
 inline constexpr int kVoiceXylophone  = 49;
-inline constexpr int kNumVoices       = 50;
+inline constexpr int kVoiceClarinet16 = 50;
+inline constexpr int kVoiceCornet16   = 51;
+inline constexpr int kNumVoices       = 52;
 inline constexpr int kNumEffectVoices = kVoiceGreatBase - kVoiceEffectBase;
 inline constexpr int kVoiceChimes     = kVoiceEffectBase + 5;
 inline constexpr int kVoiceQuint      = 17;
@@ -178,7 +180,8 @@ inline constexpr Family kVoiceFamily[kNumVoices] = {
     NoFamily,                                                              // Piano
     FamSwMut,                                                              // Tibia 1 1/3' (a mutation)
     FamSw8, FamGr4,                                                        // the Swell's Diapason 8', the Great's Octave 4'
-    NoFamily                                                               // Xylophone
+    NoFamily,                                                              // Xylophone
+    NoFamily, NoFamily                                                     // the MX-1's two 16' reeds: that organ has no Solo
 };
 
 // Keying that each special effect tab switches on while it is down, as printed on the tab
@@ -266,6 +269,8 @@ inline constexpr VoiceDef kVoices[kNumVoices] = {
     /* Diapason 8'   */ { Upper, 4, { { F8, Flute, .09f, Grps (1, 3), 3 }, { F8, Flute, .09f, Grps (4, 7) }, { F8, StrAmp, .038f }, { F4, StrAmp, .038f } } },
     /* Octave 4'     */ { Lower, 2, { { F4, Form1200, .055f }, { F4, Form1700, .055f } } },
     /* Xylophone     */ { Upper, 2, { { F8, Flute, .14f }, { F4, Flute, .14f } } },
+    /* Clarinet 16'  */ { Upper, 0, {} },                                                                 // the MX-1's (kMX1Comps)
+    /* Cornet 16'    */ { Upper, 0, {} }
 };
 
 // ---------------------------------------------------------------- the H25R's strings, reeds and diapason
@@ -336,14 +341,16 @@ inline constexpr H25RComp kH25RComps[] = {
 // With the Organ on MX-1 (D-600; owner, 2027-01-02). Every flute reaches the mixer through 47K, the 16' through 24K (Dwg. 4). The reeds
 // are fed by mixers that add the octaves above: 8' mix = 8' (10K) + 4' (20K), 16' mix = 16' (10K) + 8' (20K) + 4' (39K) (Dwg. 7).
 // On that organ: the seven flutes of the Swell but the 1 3/5' and 1 1/3', the Great's at 8', 4' and 2', Trombone 16', Kinura 8', the Great's Diapason and
-// Vox Humana 8'. Its Clarinet and its Cornet are 16' stops of the upper manual; here, on 8' tabs, they have that mix and filter an
-// octave up, so that no tab changes its pitch with the organ (owner). The other tabs are not on it and keep the Lincolnwood's wiring, on its square waves. Each reed as loud as before on
+// Vox Humana 8'. Its Clarinet and its Cornet are 16' stops of the upper manual, tabs of their own that stand where the Solo tabs are on
+// the others; the 8' tabs of those names have that mix and filter an octave up, so that no tab changes its pitch with the organ (owner). The other tabs are not on it and keep the Lincolnwood's wiring, on its square waves. Each reed as loud as before on
 // average over the keys.
 inline constexpr H25RComp kMX1Comps[] = {
     { 1, F16, Flute, .09f * 47 / 24 }, { 5, F8, Flute, .09f }, { 12, F4, Flute, .09f }, { 15, F2, Flute, .09f }, { kVoiceQuint, F513, Flute, .09f },
     { kVoiceNazard, FNazard, Flute, .09f }, { kVoiceTibia135, F135, Flute, .09f }, { kVoiceTibia113, F113, Flute, .09f }, { kVoiceTibia1, F1, Flute, .09f },
     { kVoiceGreatBase + 1, F8, Flute, .085f }, { kVoiceGreatBase + 11, F4, Flute, .085f }, { kVoiceGreatTibia223, FNazard, Flute, .085f }, { kVoiceGreatTibia2, F2, Flute, .085f },
     { 2, F16, MX1Trombone, .084f }, { 2, F8, MX1Trombone, .084f * 10 / 20 }, { 2, F4, MX1Trombone, .084f * 10 / 39 },
+    { kVoiceClarinet16, F16, MX1Clarinet16, .078f },
+    { kVoiceCornet16, F16, MX1Cornet16, .08f }, { kVoiceCornet16, F8, MX1Cornet16, .08f * 10 / 20 }, { kVoiceCornet16, F4, MX1Cornet16, .08f * 10 / 39 },
     { 7, F8, MX1Clarinet, .078f }, { kVoiceGreatBase + 4, F8, MX1Clarinet, .065f },
     { kVoiceGreatBase + 5, F8, MX1Cornet, .08f }, { kVoiceGreatBase + 5, F4, MX1Cornet, .08f * 10 / 20 }, { kVoiceGreatBase + 5, F2, MX1Cornet, .08f * 10 / 39 },
     { kVoiceKinura, F8, MX1Kinura, .082f }, { kVoiceKinura, F4, MX1Kinura, .082f * 10 / 20 },

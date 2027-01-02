@@ -3486,6 +3486,20 @@ int main (int argc, char** argv)
             CHECK (lincolnwood > low + 12.0 && h25r > low + 12.0, "MX-1 tremolo: on every organ");
         }
 
+        // its two 16' reeds: on this organ only, and about as loud as its Trombone 16'
+        for (int v : { kVoiceClarinet16, kVoiceCornet16 })
+        {
+            double d = 0.0; int n = 0; bool silent = true;
+            for (int k = 6; k < kNumKeys; k += 12, ++n)
+            {
+                d += level (play (0.4, { { 0.0, k, true } }, tab (v)), 0.3) - level (play (0.4, { { 0.0, k, true } }, tab (2)), 0.3);
+                for (int organ : { (int) GenLincolnwood, (int) GenH25R })
+                    for (float x : play (0.4, { { 0.0, k, true } }, [v, organ] (Settings& s) { s.voice[v] = 1.0f; s.generator = organ; s.diodeKeying = organ == GenH25R; s.keyingMX1 = false; })) silent = silent && std::fabs (x) < 1.0e-6f;
+            }
+            CHECK (silent, "voice %d: silent on the SSO-25 and the H25R", v);
+            CHECK (std::fabs (d / n) < 5.0, "MX-1, voice %d: about as loud as the Trombone 16' (%+.1f dB)", v, d / n);
+        }
+
         // the same tab is about as loud as on the SSO-25
         for (int v : { 2, 3, 7, 10, kVoiceEffectBase + 2, kVoiceChimes, kVoiceXylophone })
         {
@@ -3505,6 +3519,7 @@ int main (int argc, char** argv)
             int usual = 99, own = 99;
             for (int i = 0; i < kVoices[v].numComps; ++i) usual = std::min (usual, semitones[kVoices[v].comps[i].foot]);
             for (const auto& c : ownWiringOf (organ)) if (c.voice == v) own = std::min (own, semitones[c.foot]);
+            if (v == kVoiceClarinet16 || v == kVoiceCornet16) usual = semitones[F16];   // the MX-1's alone
             CHECK (own == usual, "organ %d, voice %d: the same footage as on the SSO-25", organ, v);
         }
 

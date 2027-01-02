@@ -171,6 +171,11 @@ inline constexpr TabDef kSwellDiapasonTab = { kParamSwellDiapason, "Dia-pason", 
 inline constexpr TabDef kOctaveTab        = { kParamOctave, "Octave", "4'", "", "", C::Ivory, "" };
 inline constexpr TabDef kXylophoneTab     = { kParamXylophone, "Xylo-phone", "", "", "", C::Ivory, "" };
 inline constexpr TabDef kAccompSustTab    = { kParamAccompSust, "Great Sustain", "", "Off", "On", C::Bordo, "" };
+// The MX-1's two 16' reeds of the Swell (owner, 2027-01-02): shown and heard on that organ only, which has no Solo tab: they take the
+// places of the Solo 16' and the Solo 8'. Parameters after every other one.
+inline constexpr const char* kParamClarinet16 = "sw_clarinet16", *kParamCornet16 = "sw_cornet16";
+inline constexpr TabDef kClarinet16Tab = { kParamClarinet16, "Clari-net", "16'", "", "", C::Ivory, "" };
+inline constexpr TabDef kCornet16Tab   = { kParamCornet16, "Cornet", "16'", "", "", C::Ivory, "" };
 inline constexpr TabDef kPedFluteTab      = { kParamPedFlute, "Pedal Flute 8'", "", "", "", C::Ivory, "" };
 
 // Trombone 16' and Bass Guitar 8' of the pedals (owner, 2026-12-31), the H25R's (see dsp/PedalH25R.h). The Trombone has a rocker of its
@@ -575,7 +580,7 @@ constexpr const char* fluteNameOn (int organ, const char* id) noexcept   // null
 // ---------------------------------------------------------------- tab of each engine voice
 // Voice order (dsp/Voicing.h): the Swell tabs, the effect voices, the Great tabs after Accomp,
 // Accomp 8', then Nazard 2 2/3', Kinura 8', Tibia 1 3/5' and Tibia 1', the Great's Tibia 2 2/3' and 2', Piano, Tibia 1 1/3',
-// Diapason 8', Octave 4', Xylophone.
+// Diapason 8', Octave 4', Xylophone, the MX-1's Clarinet 16' and Cornet 16'.
 constexpr const char* voiceTabId (int voice) noexcept
 {
     return voice < kVoiceEffectBase ? kSwellTabs[voice - kVoiceSwellBase].id
@@ -592,7 +597,9 @@ constexpr const char* voiceTabId (int voice) noexcept
          : voice == kVoiceTibia113  ? kTibia113Tab.id
          : voice == kVoiceSwellDiapason ? kSwellDiapasonTab.id
          : voice == kVoiceOctave    ? kOctaveTab.id
-                                    : kXylophoneTab.id;
+         : voice == kVoiceXylophone ? kXylophoneTab.id
+         : voice == kVoiceClarinet16 ? kClarinet16Tab.id
+                                    : kCornet16Tab.id;
 }
 
 constexpr bool startsWith (const char* s, const char* prefix) noexcept
@@ -618,8 +625,9 @@ static_assert (kVoiceAccomp + 1 == kVoiceNazard && kVoiceNazard + 1 == kVoiceKin
                && kVoiceTibia135 + 1 == kVoiceTibia1 && kVoiceTibia1 + 1 == kVoiceGreatTibia223
                && kVoiceGreatTibia223 + 1 == kVoiceGreatTibia2 && kVoiceGreatTibia2 + 1 == kVoicePiano
                && kVoicePiano + 1 == kVoiceTibia113 && kVoiceTibia113 + 1 == kVoiceSwellDiapason
-               && kVoiceSwellDiapason + 1 == kVoiceOctave && kVoiceOctave + 1 == kVoiceXylophone && kVoiceXylophone + 1 == kNumVoices,
-               "Accomp 8', then Nazard 2 2/3', Kinura 8', the Swell's two Tibias, the Great's two, Piano, Tibia 1 1/3', Diapason, Octave and Xylophone are the last voices");
+               && kVoiceSwellDiapason + 1 == kVoiceOctave && kVoiceOctave + 1 == kVoiceXylophone && kVoiceXylophone + 1 == kVoiceClarinet16
+               && kVoiceClarinet16 + 1 == kVoiceCornet16 && kVoiceCornet16 + 1 == kNumVoices,
+               "Accomp 8', then Nazard 2 2/3', Kinura 8', the Swell's two Tibias, the Great's two, Piano, Tibia 1 1/3', Diapason, Octave, Xylophone and the MX-1's two 16' reeds are the last voices");
 static_assert (sameId (voiceTabId (kVoiceNazard), kParamNazard), "kVoiceNazard");
 static_assert (sameId (voiceTabId (kVoiceKinura), kParamKinura), "kVoiceKinura");
 static_assert (sameId (voiceTabId (kVoiceTibia135), kParamTibia135) && sameId (voiceTabId (kVoiceTibia1), kParamTibia1), "the Tibias");
@@ -628,6 +636,7 @@ static_assert (sameId (voiceTabId (kVoicePiano), kParamPiano), "kVoicePiano");
 static_assert (sameId (voiceTabId (kVoiceTibia113), kParamTibia113), "kVoiceTibia113");
 static_assert (sameId (voiceTabId (kVoiceSwellDiapason), kParamSwellDiapason) && sameId (voiceTabId (kVoiceOctave), kParamOctave)
                && sameId (voiceTabId (kVoiceXylophone), kParamXylophone), "Diapason, Octave, Xylophone");
+static_assert (sameId (voiceTabId (kVoiceClarinet16), kParamClarinet16) && sameId (voiceTabId (kVoiceCornet16), kParamCornet16), "the MX-1's 16' reeds");
 constexpr bool drawbarsMatchTabs() noexcept
 {
     for (const auto& d : kDrawbars) if (! sameId (voiceTabId (d.voice), d.tab)) return false;
