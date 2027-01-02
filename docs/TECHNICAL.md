@@ -696,6 +696,10 @@ of each system, and the VST3, CLAP and AU wrappers, which speak different langua
   Great keys C1..C4 form the chord; each held Swell key between C3 and C6 gets the chord notes that
   lie 3 to 11 semitones below it (points F2..A5), through the 8'-4'-2' system. The same note and the
   two just below the melody are left out. Soft 330 V, Full 430 V. (Manual's note names.)
+  - The field beside the rocker brings the MX-1's other two AOC tabs to every organ (owner, 2027-01-02; `aoc_open`, `aoc_plays`). Open (its Open Harmony: circuit text
+    "AOC data" and the checkout chart on p. 93): the chord notes 6 to 11 and 13 to 17 semitones below, so each sounds once and those within five of the melody go an
+    octave lower. Played by the tabs, by the Symphonizers that are on the Swell (its AOC Symphonic), or by both; with the SYMPH key off, the tabs.
+  - The MX-1 has no contact bars, so with that organ the melody may be anywhere on the Swell. On the other two, Open also reaches under F2, where they have no bar.
 - Accomp 8' is the level of the Great's 8' voices (`gr_accomp_level`, Soft / Med., default Med.), not a voice.
   On the Lincolnwood / Festival (Dwg. 5B) it loads each 8' group of the lower manual to ground, with 47K up
   (SOFT) or 150K down (MED.); Solo 8' takes the load off, so with it down Accomp does nothing. It has no row in

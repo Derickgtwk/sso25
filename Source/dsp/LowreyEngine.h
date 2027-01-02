@@ -168,6 +168,8 @@ struct Settings
     bool vibOn = false, vibHeavy = false, vibFast = false;
     bool glideVibrato = false, glideAuto = false;
     bool aocOn = false, aocFull = false;
+    bool aocOpen = false;               // the MX-1's AOC Open Harmony, with any organ
+    int aocPlays = 0;                   // who plays the added notes: 0 the tabs, 1 the Symphonizers on the Swell, 2 both
     bool s2gOn = false, s2gFull = false;
     bool swellTrem = false, swellCancel = false;
     bool swellVolFull = true, greatVolFull = true, organVolSolo = true, brillianceFull = false;
@@ -395,7 +397,7 @@ public:
     {
         const Settings s = withEffectKeying (panel);
         const bool firingChanged = s.s2gOn != settings.s2gOn || s.s2gFull != settings.s2gFull
-                                || s.aocOn != settings.aocOn || s.aocFull != settings.aocFull
+                                || s.aocOn != settings.aocOn || s.aocFull != settings.aocFull || s.aocOpen != settings.aocOpen || s.aocPlays != settings.aocPlays || s.keyingMX1 != settings.keyingMX1
                                 || (s.voice[kVoiceChimes] > 0) != (settings.voice[kVoiceChimes] > 0);
         const bool susChanged = s.sustLong != settings.sustLong || s.pedSustLong != settings.pedSustLong;
         if (s.diodeKeying != settings.diodeKeying || s.keyingMX1 != settings.keyingMX1) handOverKeying (s.diodeKeying, s.keyingMX1);
@@ -622,7 +624,7 @@ public:
             for (int p = 0; p < kNumPedals; ++p) if (pedalHeld[p]) { lowest = p; break; }
             sym.setPedal (lowest);
         }
-        sym.prepareBlock (upperHeld, lowerHeld, toneNeed);
+        sym.prepareBlock (symUpper, lowerHeld, toneNeed);
         const bool brassActive = sym.brassRunning(), stringsActive = sym.stringsRunning();
         const float upperCancelTarget = sym.upperCancelTarget(), lowerCancelTarget = sym.lowerCancelTarget();
         // the keys whose state can change this block (outside them every level is 0 and stays 0)
@@ -844,7 +846,7 @@ public:
                 lowerOut = pedalWow.process (2, lowerOut); lowerFlute = pedalWow.process (3, lowerFlute);
             }
             sym.setOrganPitch (lastPitchMul);
-            const auto ex = sym.process (upperHeld, lowerHeld, gen.sq, ensApart || ensPanned);
+            const auto ex = sym.process (symUpper, lowerHeld, gen.sq, ensApart || ensPanned);
             // without the speaker channels (no right outputs), what goes only through the Ensemble joins the brass
             const float synthOut = ensBuffers ? ex.brass : ex.brass + ex.ensStrings;
             // the brass line: the synthesizer with the keyboard that plays it, the Wow Wow with the upper one
@@ -1130,6 +1132,7 @@ public:
 
     // --------------------------------------------------------------- test hooks
     float firingLevel (int key) const { return point[key].amp; }
+    bool symphonizerKey (int key) const { return symUpper[key]; }   // tests
     float upperKeyLevel (int key) const { return settings.diodeKeying ? pointAmp[key] : point[key].amp; }   // tests
     float lowerKeyLevel (int key) const { return envLower[key]; }                                          // tests
     bool diodeKeyAwake (int key) const { return swellCap[key] != 0.0f || greatCap[key] != 0.0f; }          // tests
@@ -2016,20 +2019,27 @@ private:
         //    have 5 to 9 contacts, and the top bar A5 has one, at C6.
         //  So every held upper key in C3..C6 gets the lower chord tones that lie 3 to 11 semitones
         //  below it, sounding through the firing points (neons, sustain) from the AOC supply.
+        //  The MX-1 works it out with shift registers ("AOC data", checkout chart p. 93): the same nine notes, wherever the
+        //  melody is. Its Open Harmony lets notes 6 to 11 and 13 to 17 semitones below pass: each chord tone once, those
+        //  within five of the melody an octave lower, the melody's own octave left out. Here that one works on every organ
+        //  (owner, 2027-01-02), and where the tube organs have no bar for it (below F2) too. Its AOC Symphonic sends the
+        //  same notes to the Symphonizers.
+        std::memcpy (symUpper, upperHeld, sizeof (symUpper));
         if (settings.aocOn)
         {
             bool pc[12] {};
-            bool anyChord = false;
-            for (int k = 0; k <= kAocLowerLast; ++k) if (lowerHeld[k]) { pc[k % 12] = true; anyChord = true; }
-            if (anyChord)
-                for (int m = kAocMelodyFirst; m <= kAocMelodyLast; ++m)
-                    if (upperHeld[m])
-                        for (int n = std::max (kAocFirst, m - 11); n <= std::min (kAocLast, m - 3); ++n)
-                            if (pc[n % 12] && lineFor (settings.aocFull ? kFire430V : kFire330V) > ext[n])
-                            {
-                                ext[n] = lineFor (settings.aocFull ? kFire430V : kFire330V);
-                                extG[n] = 1.0f / kRAoc;
-                            }
+            for (int k = 0; k <= kAocLowerLast; ++k) if (lowerHeld[k]) pc[k % 12] = true;
+            const int nearest = settings.aocOpen ? 6 : 3, farthest = settings.aocOpen ? 17 : 11;
+            const int lowest = settings.aocOpen || settings.keyingMX1 ? 0 : kAocFirst;
+            const float fire = lineFor (settings.aocFull ? kFire430V : kFire330V);
+            for (int m = settings.keyingMX1 ? 0 : kAocMelodyFirst; m <= kAocMelodyLast; ++m)
+                if (upperHeld[m])
+                    for (int n = std::max (lowest, m - farthest); n <= m - nearest; ++n)
+                    {
+                        if (! pc[n % 12] || n == m - 12) continue;
+                        if (settings.aocPlays != 0) symUpper[n] = true;
+                        if (settings.aocPlays != 1 && fire > ext[n]) { ext[n] = fire; extG[n] = 1.0f / kRAoc; }
+                    }
         }
 
         // Golden Harp: the pulsing groups key the chord tones among their three notes (see tickHarp)
@@ -2156,8 +2166,7 @@ private:
     static constexpr int kChimeFirst     = 36; // keys with chime sub-tones: C4..F5
     static constexpr int kChimeLast      = 53;
     static constexpr int kAocLowerLast   = 36; // AOC lower manual intelligence: C1..C4
-    static constexpr int kAocFirst       = 17; // AOC harmony firing points F2..A5
-    static constexpr int kAocLast        = 57;
+    static constexpr int kAocFirst       = 17; // AOC harmony firing points F2..A5 (the last one is three under C6)
     static constexpr int kAocMelodyFirst = 24; // upper keys with AOC contacts: C3..C6
     static constexpr int kAocMelodyLast  = 60;
 
@@ -2272,6 +2281,7 @@ private:
     float coilTone[2][12] {};
 
     bool upperHeld[kNumKeys] {}, lowerHeld[kNumKeys] {}, pedalHeld[kNumPedals] {};
+    bool symUpper[kNumKeys] {};   // the upper keys as the Symphonizers see them: with the AOC's notes when it plays them
     float envUpper[kNumKeys] {}, envLower[kNumKeys] {}, envMutation[kNumKeys] {};
     PedalWow pedalWow;                     // on both manuals, before their volume tabs
     float wowPedal = 0.0f;

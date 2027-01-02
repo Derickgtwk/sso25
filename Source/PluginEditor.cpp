@@ -2173,6 +2173,10 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             return yup::String (mode == kLeslieLine ? "LINE" : mode == kLeslieStereo ? (electronicRotor() ? "MX-1" : "STEREO") : lowrey::leslie::Speakers::kUnitNames[proc.getLeslieUnit()]);
         };
         outputButton.onPress = [this] { showOutputMenu(); };
+        // which notes the AOC adds and who plays them, beside its rocker (owner, 2027-01-02)
+        aocButton.choice = [this] { return yup::String (proc.getPlain (kParamAocOpen) >= 0.5f ? "OPEN" : "CLOSE"); };
+        aocButton.onPress = [this] { showAocMenu(); };
+        wire (aocButton, kParamAocOpen, [] { return kParamAocOpen; });
         wire (outputButton, kParamLeslieExt, [] { return kParamLeslieExt; });
 
         // the Symphonizer synthesizer (owner, 2026-12-22): its faders, then its lit keys
@@ -2763,6 +2767,24 @@ void LowreyAudioProcessorEditor::showOutputMenu()
     showMenu (m);
 }
 
+// The MX-1's three AOC tabs (Organ, Open Harmony, Symphonic): which notes are added, and who plays them
+void LowreyAudioProcessorEditor::showAocMenu()
+{
+    auto m = newMenu (&aocButton, {}, true);
+    const bool symph = symphShown();   // with the SYMPH key off the tabs play them, whatever is chosen
+    auto line = [&] (const char* text, const char* id, int value)
+    {
+        m.item (text, symph || id != kParamAocPlays || value == 0, (int) std::lround (! symph && id == kParamAocPlays ? 0.0f : proc.getPlain (id)) == value, [this, id, value] { proc.setPlain (id, (float) value); timerCallback(); });
+    };
+    line ("Close: the chord right under the melody", kParamAocOpen, 0);
+    line ("Open: the notes near the melody an octave lower", kParamAocOpen, 1);
+    m.separator();
+    line ("Played by the Swell's tabs", kParamAocPlays, 0);
+    line ("Played by the Symphonizer on the Swell", kParamAocPlays, 1);
+    line ("Played by both", kParamAocPlays, 2);
+    showMenu (m);
+}
+
 void LowreyAudioProcessorEditor::chooseStrings (int model, int set)
 {
     if (set >= 0) proc.setPlain (kParamStringsSet, (float) set);
@@ -2791,9 +2813,12 @@ void LowreyAudioProcessorEditor::dressPanel()
     for (auto* f : { &sustainFader, &percussFader }) { if (organ != 2) f->letGo(); f->setVisible (organ == 2); }
     for (auto& t : tabs) t->setGlass (organ == 2);
     // (the aluminium lies where the layout has the rockers, so this is also asked after the layout changed)
-    for (auto* c : panelControls) c->onWood = woodPanel || (organ == 2 && onAlloy (c->getBounds()));
-    for (auto* p : plateControls())
-        if (auto* c = dynamic_cast<Control*> (p)) c->onWood = false;
+    const auto onPlate = plateControls();
+    for (auto* c : panelControls)
+    {
+        const bool dark = std::find (onPlate.begin(), onPlate.end(), c) == onPlate.end() && (woodPanel || (organ == 2 && onAlloy (c->getBounds())));
+        if (c->onWood != dark) { c->onWood = dark; c->repaint(); }   // its lettering changes colour
+    }
     if (! changed) return;
     background.repaint();
     tabShadows.repaint();
@@ -3583,9 +3608,9 @@ void LowreyAudioProcessorEditor::buildTabs()
     stock[gRepeat] = stock[gPerc];
     stock[gRepeat].label = "REPEAT - PERCUSS.";
     std::swap (stock[gRepeat].tabs[0], stock[gRepeat].tabs[1]);
-    stock[gAocVolume] = stock[gVolumes];
-    stock[gAocVolume].label = "AOC - VOLUME";
-    stock[gAocVolume].tabs.insert (stock[gAocVolume].tabs.begin(), aoc);
+    stock[gAoc] = comboGroup ("AOC", { aoc });
+    stock[gGlide].field = stock[gAoc].field = &aocButton;
+    aocButton.fieldInset = 0.055f;
     stock[gSpeed].label = "SPEED";
     stock[gSpeed].faders = { &chorusSpeedFader, &harpSpeedFader, &repeatFader };
     stock[gLevel].label = "OUTPUT";
@@ -3927,7 +3952,7 @@ void LowreyAudioProcessorEditor::layout()
         y += stopRow + stopGap;
         place ("PEDAL - STEREO", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gSpeed], stock[gLevel], stock[gTone] }, { left, y, inner, rockRow }, true);
         y += rockRow + rockGap;
-        std::vector<Group> low { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAocVolume], stock[gVibrato], stock[gWow] };
+        std::vector<Group> low { stock[gLeslie], stock[gGlideOnly], stock[gRepeat], stock[gAoc], stock[gVolumes], stock[gVibrato], stock[gWow] };
         if (bars) low.erase (low.begin() + 2);   // beside the drawbars
         place ("", low,
                { left, y, inner - pedalsW - beforePedals, stopRow }, true);
@@ -3947,7 +3972,14 @@ void LowreyAudioProcessorEditor::layout()
         sound.label = "SUST. - ATTACK - SWELL";
         effects.label = "SPECIAL EFFECTS";
         for (auto* t : stock[gCoupler].tabs) (t == stock[gCoupler].tabs.back() ? tone : sound).tabs.push_back (t);   // the last is Brilliance
-        place ("SET-UP", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gGlide], tone, stock[gLevel] }, { left, y, inner, rockRow }, true);
+        // (before the output's faders, room for the MX-1's SUSTAIN)
+        const float levelW = groupAdvance (stock[gLevel]);
+        place ("SET-UP", { stock[gPedal], stock[gStereo], stock[gChorus], stock[gGlide], tone }, { left, y, inner - levelW - stock[gLevel].faderW - 2.0f, rockRow }, true);
+        place ("", { stock[gLevel] }, { left + inner - levelW, y, levelW, rockRow }, false);
+        const auto output = sections.back().groups.front();
+        sections.pop_back();
+        sections.back().groups.push_back (output);
+        sections.back().area = { left, y, inner, rockRow };
         y += rockRow + rockGap;
         swellRow (y);
         y += stopRow + stopGap;

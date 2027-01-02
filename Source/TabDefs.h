@@ -200,6 +200,9 @@ inline constexpr const char* kParamHarpSpeed = "harp_speed";
 // his Lowreys (the glide bends a whole tone down). A rocker in the GLIDE group; parameter after every other one.
 inline constexpr const char* kParamGlideWhole = "glide_whole";
 inline constexpr TabDef kGlideDepthTab = { kParamGlideWhole, "Glide Depth", "", "Half", "Whole", C::Ivory, "" };
+// AOC's two choices (owner, 2027-01-02), from the MX-1's three AOC tabs (Organ, Open Harmony, Symphonic), with any organ: a field beside the AOC rocker
+// that opens a menu. Close / Open, and who plays the added notes: 0 the tabs, 1 the Symphonizers on the Swell, 2 both. After every other parameter.
+inline constexpr const char* kParamAocOpen = "aoc_open", *kParamAocPlays = "aoc_plays";
 // Multi-Channel Chorus (owner, 2026-12-19), from the Lowrey GAK25H (Schematic 6): Off / On rocker next to AOC
 inline constexpr const char* kParamChorus = "multi_chorus";
 inline constexpr const char* kParamChorusSpeed = "chorus_speed";   // CHORUS SPEED lever (an addition: the GAK has none)

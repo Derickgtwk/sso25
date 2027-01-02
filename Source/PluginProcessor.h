@@ -328,7 +328,7 @@ private:
                             *splitNote {}, *midiChannel[3] {}, *chorus {}, *chorusSpeed {}, *strChorus {}, *strCancel {}, *strSustain {},
                             *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {},
                             *symphOn {}, *choir[3] {}, *choirVolume {}, *choirVowel {}, *strLow {}, *strHigh {}, *strTouchVib {},
-                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *mx1Trem {}, *percHarmonic {}, *mx1Sustain {}, *mx1Percuss {}, *h25Strings[5] {},
+                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *aocOpen {}, *aocPlays {}, *mx1Trem {}, *percHarmonic {}, *mx1Sustain {}, *mx1Percuss {}, *h25Strings[5] {},
                             *synthF[lowrey::kNumSynthFaders] {}, *synthWave {}, *synthFilter {}, *synthMode {},
                             *synthManual {}, *synthCancel {}, *ensembleManual {}, *ensTibia {}, *ensReed {},
                             *percussion {}, *plainRepeat {}, *accompLevel {}, *synthMix[lowrey::kNumSynthMixFaders] {},

@@ -150,6 +150,9 @@ inline constexpr HelpText kHelpTexts[] = {
     { "aoc_on", "Automatic Orchestra Control (AOC)",
       "Hold a chord on the Great and play a melody on the Swell: every melody key also sounds the notes of the chord just below it, so one "
       "finger plays full harmony. Needs an 8', 4' or 2' tab on the Swell. Soft or Full: how loud the added notes are." },
+    { kParamAocOpen, "AOC: Harmony",
+      "Which notes the AOC adds. Close: the chord right under the melody. Open: the notes within five keys of it go an octave lower, for a wider "
+      "chord. The menu also says who plays them: the tabs, the Symphonizer or both. From the Lowrey MX-1." },
 
     // ---------------------------------------------------------------- Leslie and stereo
     { kParamLeslieTrem, "Leslie speed: Slow / Stop / Fast",

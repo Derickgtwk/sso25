@@ -308,7 +308,7 @@ private:
     // third, the Lincolnwood's with the Swell's flutes on drawbars. The numbers are saved (UserSettings::setPanel)
     enum Arrangement { kLincolnwood, kPerformer, kDrawbarPanel, kNumArrangements };
     enum GroupName { gSw16, gSw8, gSw4, gSw2, gSwMut, gPerc, gSustain, gVoices, gGr8, gGr4, gGr2, gPedal, gStereo, gLeslie, gChorus, gGlide,
-                     gVolumes, gTone, gCoupler, gVibrato, gWow, gSpeed, gLevel, gGlideOnly, gAocVolume, gRepeat, gBar16, gBar8, gBar4, gBarHigh, kNumGroups };
+                     gVolumes, gTone, gCoupler, gVibrato, gWow, gSpeed, gLevel, gGlideOnly, gAoc, gRepeat, gBar16, gBar8, gBar4, gBarHigh, kNumGroups };
     void setArrangement (int which);      // chosen in the menu: remembered for the next window
     void showArrangement (int which);
     int arrangementHeard (int wanted);    // the one whose flutes, tabs or drawbars, are what the project plays
@@ -547,8 +547,10 @@ private:
     Fader strBassFader, strTrebleFader, strSustainFader, strVolumeFader, strAnimFader, strBalanceFader, strReverbFader;
     Piston strModelButton { "MODEL", Piston::Black };   // whose strings: a field that opens a menu
     void showStringsMenu();
+    Piston aocButton { "HARMONY", Piston::Black };    // the AOC's kinds: a field that opens a menu
     Piston outputButton { "MODE", Piston::Black };   // which Leslie, STEREO or LINE: a field that opens a menu
     void showOutputMenu();
+    void showAocMenu();
     bool electronicRotor() const { return proc.getPlain (lowrey::kParamMX1Trem) >= 0.5f; }   // on Stereo: the MX-1's
     int leslieMode() const { return (int) std::lround (proc.getPlain (lowrey::kParamLeslieExt)); }
     void chooseStrings (int model, int set);

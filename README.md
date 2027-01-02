@@ -232,6 +232,8 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
   ones are Vibrato (Off / Light / Heavy), AOC (Off / Soft / Full), Swell to Great (Off / Soft /
   Full), Pedal Sustain (Off / Medium / Long), Pedal volume (Soft / Medium / Full), LESLIE TREM,
   Pedal Bass 8' (Off / String / Guitar), Percussion (Off / Short / Long) and Repeat (Off / Marimba / Repeat).
+- **HARMONY**, beside the AOC, opens a menu: Close adds the chord right under the melody, Open spreads it, with the nearest notes
+  an octave lower, as on the Lowrey MX-1. The same menu says who plays the added notes: the tabs, the Symphonizer or both.
 - **The Symphonizer plate** opens with the **SYMPH** button at the top (closed at first; opened there it stays open
   until you close it, and a preset that uses it opens it for itself), below everything else, so nothing moves: the
   synthesizer on the left, the strings and the Choir on the right, under gold titles. Its keys light up when on, and
