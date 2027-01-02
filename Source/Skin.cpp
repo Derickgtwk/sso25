@@ -126,21 +126,24 @@ namespace
 // ------------------------------------------------------------------ wood
 // Straight-grained teak veneer like the cabinet in the photos: growth lines run along x and
 // wander slowly, with fine fibres, open pores and broad colour drift, under a coat of wax.
-yup::Image makeWood (int w, int h, float k, yup::uint32 seed, const std::atomic<bool>& stop)
+// `part`: which part of a W x H console to render, in units. Walnut: the MX-1's dark stain, under the same wax, so that
+// the reflections keep their light (owner, 2027-01-02).
+yup::Image makeWood (yup::Rectangle<float> part, float W, float H, float k, yup::uint32 seed, bool walnut, const std::atomic<bool>& stop)
 {
+    const int w = yup::roundToInt (part.getWidth() * k), h = yup::roundToInt (part.getHeight() * k);
     yup::Image img (w, h, yup::PixelFormat::RGBA);
     auto* raw = rawPixels (img);
     const float light[3] = { 203.0f, 148.0f, 90.0f }, mid[3] = { 174.0f, 115.0f, 62.0f }, dark[3] = { 120.0f, 72.0f, 34.0f };
-    const float W = (float) w / k, H = (float) h / k;
+    const float stain[3] = { 81.0f, 42.0f, 20.0f };   // the walnut where the teak is of its mid colour
     auto sq = [] (float v) { return v * v; };
 
     for (int y = 0; y < h; ++y)
     {
         if (stop.load()) return {};
-        const float Y = (float) y / k;
+        const float Y = part.getY() + (float) y / k;
         for (int x = 0; x < w; ++x)
         {
-            const float X = (float) x / k;
+            const float X = part.getX() + (float) x / k;
             const float warp  = fbm (X * 0.0022f, Y * 0.012f, seed, 3) * 4.0f;
             const float g     = Y * 0.15f + warp + vnoise (X * 0.01f, Y * 0.06f, seed + 7) * 0.5f;
             const float r     = g - std::floor (g);
@@ -155,6 +158,8 @@ yup::Image makeWood (int w, int h, float k, yup::uint32 seed, const std::atomic<
             for (int i = 0; i < 3; ++i)
                 c[i] = t < 0.5f ? light[i] + (mid[i] - light[i]) * (t * 2.0f) : mid[i] + (dark[i] - mid[i]) * (t * 2.0f - 1.0f);
             const bool pore = fine > 0.86f && fibre > 0.5f;
+            if (walnut)
+                for (int i = 0; i < 3; ++i) c[i] = stain[i] + 0.42f * (c[i] - mid[i]);
             if (pore)
                 for (auto& v : c) v *= 0.86f;
 
@@ -178,8 +183,9 @@ yup::Image makeWood (int w, int h, float k, yup::uint32 seed, const std::atomic<
                 spec *= 0.82f + 0.36f * (fibre - 0.5f) + 0.20f * (fine - 0.5f);
                 if (pore) spec *= 0.25f;
                 spec = yup::jlimit (0.0f, 0.8f, spec);
+                if (walnut) spec *= 0.50f;   // the same light stands out more on the dark wood
             }
-            const float waxTint[3] = { 255.0f, 242.0f, 222.0f };
+            const float waxTint[3] = { 255.0f, walnut ? 204.0f : 242.0f, walnut ? 158.0f : 222.0f };   // the walnut's red shows through
             for (int i = 0; i < 3; ++i)
                 c[i] = c[i] + (waxTint[i] - c[i]) * spec;
             putPixel (img, raw, x, y, c[0], c[1], c[2]);
@@ -658,6 +664,14 @@ Textures::~Textures()
     if (worker.joinable()) worker.join();
 }
 
+yup::Rectangle<float> Textures::walnutPart (int i, float w, float h)
+{
+    constexpr float rail = 48.0f, side = 20.0f, foot = 20.0f;
+    if (i == 0) return { 0.0f, 0.0f, w, rail };
+    if (i == 3) return { 0.0f, h - foot, w, foot };
+    return { i == 1 ? 0.0f : w - side, rail, side, h - rail };
+}
+
 void Textures::acquire (int w, int h)
 {
     ++users;
@@ -670,11 +684,19 @@ void Textures::acquire (int w, int h)
     worker = std::thread ([this, w, h]
     {
         const int pw = yup::roundToInt ((float) w * kPxPerUnit), ph = yup::roundToInt ((float) h * kPxPerUnit);
-        auto wood = makeWood (pw, ph, kPxPerUnit, 11, stop);
+        auto wood = makeWood ({ 0.0f, 0.0f, (float) w, (float) h }, (float) w, (float) h, kPxPerUnit, 11, false, stop);
         if (! wood.isValid() || stop) return;
+        // in walnut only what shows around the panel: the rail, the sides, the foot
+        yup::Image dark[4];
+        for (int i = 0; i < 4; ++i)
+        {
+            dark[i] = makeWood (walnutPart (i, (float) w, (float) h), (float) w, (float) h, kPxPerUnit, 11, true, stop);
+            if (! dark[i].isValid() || stop) return;
+        }
         auto metal = makeMetal (pw, ph, kPxPerUnit, 5, stop);
         if (! metal.isValid() || stop) return;
         woodImage = std::move (wood);
+        for (int i = 0; i < 4; ++i) walnutImage[i] = std::move (dark[i]);
         metalImage = std::move (metal);
         isReady = true;
     });

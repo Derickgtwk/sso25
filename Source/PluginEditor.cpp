@@ -4482,6 +4482,7 @@ void LowreyAudioProcessorEditor::timerCallback()
         texturesShown = true;
         woodImage = skin::Textures::get().wood();     // copies share the pixels, not the GPU texture
         metalImage = skin::Textures::get().metal();
+        for (int i = 0; i < 4; ++i) walnutImage[i] = skin::Textures::get().walnut (i);
         background.repaint();
     }
 
@@ -4623,9 +4624,19 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     // cabinet wood
     if (haveTextures) g.drawImage (woodImage, tex);
     else skin::drawWoodFallback (g, all);
-    skin::drawLacquer (g, all);
     const bool mx1 = panelOf == 2;
-    if (mx1) { g.setFillColor (yup::Color (0xff2c1004).withAlpha (0.70f)); g.fillRect (all); }   // that console is of dark walnut
+    if (mx1)   // that console is of dark walnut, waxed like the others
+    {
+        // the pictures' edges come out soft: the same wood, stained, lies under them so that no light teak shows there
+        g.setFillColor (yup::Color (0xff2c1004).withAlpha (0.70f));
+        g.fillRect (all);
+        for (int i = 0; haveTextures && i < 4; ++i)
+        {
+            const auto part = skin::Textures::walnutPart (i, tex.getWidth(), tex.getHeight());
+            g.drawImage (walnutImage[i], i == 3 ? part.withY (all.getBottom() - part.getHeight()) : part);
+        }
+    }
+    skin::drawLacquer (g, all);
 
     // the wooden top rail keeps the name engraved in it (owner: the wood stays as it was)
     skin::drawEngraved (g, "SSO-25", { woodArea.getX() + 6.0f, woodArea.getY(), 150.0f, woodArea.getHeight() }, skin::sans (20.0f), yup::Justification::centerLeft, 0.42f, mx1);

@@ -515,7 +515,7 @@ private:
     // This window's own copies of the wood and metal. Drawing an image keeps a GPU texture inside
     // it, made on this window's GPU device: the shared images must never be drawn directly, or a
     // window opened later (or another instance) would draw a texture of a device that is gone.
-    yup::Image woodImage, metalImage;
+    yup::Image woodImage, metalImage, walnutImage[4];
 
     std::vector<std::unique_ptr<TabButton>> tabs;
     DrawbarControl drawbars[lowrey::kNumDrawbars];
