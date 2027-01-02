@@ -434,12 +434,15 @@ It is the same sound, with one place to change and none to forget. Since Dec. 23
   two pairs of fixed resonances with the printed values (1143 and 3467 Hz; 718 and 4493 Hz), beside the filter as the brass networks were. *Strike*: in the organ
   a diode takes the top of each key's own pulse, the first moment of the note, and the Mandolin's 22K and .0015 uF let its edges through; here its
   fall is a time of its own (18 ms, an estimate), so that it is there under a slow attack too. *Tuning*: up to a semitone either way.
-- **The synthesizer's own generator** (Jan. 2, 2027, owner). Square and Saw came from the organ's dividers until then; now every wave is from a
-  generator of the synthesizer, as the MX-1's Orchestral has (22: an oscillator of its own, a top octave and dividers) and as the Solo has had from the start.
-  So its tuning and vibrato reach all three waves, and it sounds the same on the three organs. It still follows the organ's glide and vibrato line. The twelve notes
-  run on under the music, and a new note comes in where they stand, so octaves are locked to each other. The strings, the Choir and the Double Bass stay on the organ's generators, as in those
-  organs. Presets and projects with Square or Saw keep their level; the Saw gains the harmonics 16, 32.. that the old stairstep of four squares lacked. The MX-1's detuning pulse (23: .033 uF on the first key of a
+- **The Symphonizers' generator** (Jan. 2, 2027, owner; `SymphonizerGenerator.h`). Square and Saw came from the organ's dividers until then; now every wave is from a
+  generator apart from the organ's: twelve notes and dividers, as the MX-1's Orchestral has (22). The synthesizer and the Freeman's strings share it. The synthesizer's tuning and
+  vibrato reach all three waves and move only itself, and both sound the same on the three organs. The generator follows the organ's glide and vibrato line. The twelve notes
+  run on under the music, and a new note comes in where they stand, so octaves are locked to each other. The Solo has an oscillator of its own, as on the MX-1. The
+  other strings, the Choir and the Double Bass stay on the organ's generators, as in those organs. Presets and projects with Square or Saw keep their level; the Saw gains the
+  harmonics 16, 32.. that the old stairstep of four squares lacked. The Freeman itself has three generators to a note (its Dwg. 1); its other two are here still made by swept delays. The MX-1's detuning pulse (23: .033 uF on the first key of a
   phrase, some 3 ms) is left out.
+- **Breath** (`synth_breath`, Jan. 2, 2027): the Pulse starts at up to 92 % of the cycle and closes to its width. On the D575's Solo brass and reeds a 1 uF capacitor does that
+  after the key (IC5A, "the breathiness of these presets"); the times here are the H25-4's brass keyers', 330K into .33, .27 and .22 uF (109, 89, 73 ms). The widest point is an estimate.
 - **The MX-1's Symphonizers** (Jan. 2, 2027, from its service manual, D-600). *LOW 24 dB* (`synth_24db`, a switch of its own so that automation of
   the filter's type keeps its meaning) is its voltage-controlled filter: four equal transconductance stages of 750 pF and an inverting feedback. The
   resistors give a feedback of 0.13 to 3.06, short of the 4 at which such a loop oscillates. Two things differ from the circuit:

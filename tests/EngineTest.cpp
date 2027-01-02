@@ -920,6 +920,18 @@ int main (int argc, char** argv)
             only.banjo = 0.0f; only.strike = 1.0f;
             const auto strike = run (only, { 24 }, 1.0);
             CHECK (rms (std::vector<float> (strike.begin(), strike.begin() + (long) (SR * 0.03)), 0) > 1e-3 && rms (strike, (size_t) (SR * 0.5)) == 0.0, "Strike: a tick at the start of the note and nothing after");
+            // Breath: each note of the Pulse opens wide and closes to its width, and leaves it alone once it has
+            {
+                auto thin = q; thin.wave = SynthSymphonizer::Pulse; thin.pw = 0.2f; thin.cutoff = 1.0f; thin.envAmt = 0.0f;
+                auto airy = thin; airy.breath = 1.0f;
+                const auto x = run (thin, { 12 }, 1.2), b = run (airy, { 12 }, 1.2);
+                double early = 0.0, late = 0.0, mid = 0.0;
+                for (size_t i = (size_t) (SR * 0.02); i < (size_t) (SR * 0.08); ++i) early = std::max (early, (double) std::abs (b[i] - x[i]));
+                // the pulse's middle line is left out with the Breath, so the two differ by a steady voltage at the end
+                for (size_t i = (size_t) (SR * 1.0); i < b.size(); ++i) mid += (double) (b[i] - x[i]) / (double) (b.size() - (size_t) (SR * 1.0));
+                for (size_t i = (size_t) (SR * 1.0); i < b.size(); ++i) late = std::max (late, std::abs ((double) (b[i] - x[i]) - mid));
+                CHECK (early > 0.05 && late < 0.1 * early, "Breath: the pulse moves at the start of the note and then stands at its width (%.3f, %.4f)", early, late);
+            }
             // Tuning: the generator here; its octaves are one count, divided
             auto tuned = q; tuned.tuneCents = 50.0f;
             const double c5 = 65.40639 * 4.0, up = c5 * std::pow (2.0, 50.0 / 1200.0);
@@ -1127,6 +1139,11 @@ int main (int argc, char** argv)
             if (stillActive != nullptr) *stillActive = e.stringsActive();
             return rms (x, (size_t) (SR * 0.3));
         };
+        {
+            auto with = [&] (int organ) { Engine e; Settings s; s.stringVoices = 3u; s.stringManual = 1; s.generator = organ; e.setSettings (s); e.prepare (SR); e.noteOn (Engine::kUpper, 24); std::vector<float> x ((size_t) (SR * 0.5)); e.render (x.data(), (int) x.size()); return rms (x, x.size() / 2); };
+            const double a = with (GenLincolnwood), b = with (GenH25R), c = with (GenMX1);
+            CHECK (a > 1e-3 && std::abs (b - a) < 0.02 * a && std::abs (c - a) < 0.02 * a, "Strings: the Freeman's sound the same on the three organs, from the Symphonizers' generator");
+        }
         CHECK (play (0, 1, true, false, -1, Engine::kUpper) == 0.0, "Strings: no string lit, no sound from the string keyers");
         double tail = 1.0; bool active = true;
         const double lowL = play (1u, 0, false, false, -1, Engine::kLower, &tail, &active);
@@ -1172,13 +1189,14 @@ int main (int argc, char** argv)
             std::vector<float> x ((size_t) (SR * (from + len))); e.render (x.data(), (int) x.size());
             const double c = 1.0 - std::exp (-2.0 * 3.141592653589793 * 400.0 / SR);
             double y1 = 0, y2 = 0, prev = 0, prevT = -1, mn = 1e9, mx = 0;
-            for (size_t i = (size_t) (SR * from); i < x.size(); ++i)
+            // the low pass runs in first: from rest its own start moves the first crossing
+            for (size_t i = (size_t) (SR * (from - 0.02)); i < x.size(); ++i)
             {
                 y1 += c * (x[i] - y1); y2 += c * (y1 - y2);
                 if (prev < 0 && y2 >= 0)
                 {
                     const double t = (double) i - 1.0 + (-prev) / (y2 - prev);
-                    if (prevT > 0) { mn = std::min (mn, t - prevT); mx = std::max (mx, t - prevT); }
+                    if (prevT > SR * from) { mn = std::min (mn, t - prevT); mx = std::max (mx, t - prevT); }
                     prevT = t;
                 }
                 prev = y2;

@@ -2349,10 +2349,13 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
             f.title = [&d] { return yup::String (d.label); };
             wireFader (f, d.id, [&d] { return d.id; });
         }
+        synthBreathFader.kind = Fader::Slide;
+        synthBreathFader.title = [] { return yup::String (kSynthBreathFader.label); };
+        wireFader (synthBreathFader, kSynthBreathFader.id, [] { return kSynthBreathFader.id; });
         // the wave, the filter's type and the manual, one key lit in each; the sends and switches, each on its own
         const auto red = kBlockColours[kOrchestralBlock], blue = kBlockColours[kCustomBlock], green = kBlockColours[kSoloBlock], yellow = kBlockColours[kStringsBlock];
         for (int i = 0; i < kNumSynthFaders; ++i) synthFaders[i].capColour = i >= 5 && i <= 16 ? blue : red;
-        synthFilteredFader.capColour = red;
+        synthBreathFader.capColour = red; synthFilteredFader.capColour = blue;
         for (auto& f : synthExtraFaders) f.capColour = red;
         static const char* waveHelp[3] = { "ui_wave_square", "ui_wave_saw", "ui_wave_pulse" };
         static const char* waves[3] = { "SQUARE", "SAW", "PULSE" };
@@ -2516,6 +2519,7 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         plateSlides.push_back (f);
     for (int i = 0; i < kNumSynthFaders - 1; ++i) plateSlides.push_back (&synthFaders[i]);   // the last, the Ensemble send, is a key
     plateSlides.push_back (&synthFilteredFader);
+    plateSlides.push_back (&synthBreathFader);
     for (auto& f : synthExtraFaders) plateSlides.push_back (&f);
     for (auto& f : soloFaders) plateSlides.push_back (&f);
     setupFader (strBassFader, kParamStringBass);
@@ -3966,9 +3970,9 @@ void LowreyAudioProcessorEditor::layout()
         constexpr float above = 22.0f, below = 164.0f, pitch = 28.0f, rowH = 112.0f;
         auto column = [&] (std::initializer_list<Fader*> list, float x, float yy, float w) { for (auto* f : list) { if (f != nullptr) f->setBounds (at (x, yy, w, 27.0f)); yy += pitch; } };
         // keys in lines of `across`, over `lines` lines of the block's height
-        auto keys = [&] (std::initializer_list<Piston*> list, float x, float yy, int across, float w, int lines)
+        auto keys = [&] (std::initializer_list<Piston*> list, float x, float yy, int across, float w, int lines, float high = 112.0f)
         {
-            const float hh = rowH / (float) lines;
+            const float hh = high / (float) lines;
             int n = 0;
             for (auto* k : list) { k->setBounds (at (x + w * (float) (n % across) + 1.5f, yy + hh * (float) (n / across) + 1.0f, w - 3.0f, hh - 3.0f)); ++n; }
         };
@@ -3995,7 +3999,7 @@ void LowreyAudioProcessorEditor::layout()
         auto* f = synthFaders;
         x = 8.0f;
         keys ({ &synthWaveKeys[0], &synthManualKeys[1], &synthEnsKey, &synthWaveKeys[1], &synthManualKeys[0], &synthSoloKey, &synthWaveKeys[2], &synthManualKeys[2], &synthCancelKey }, x, below, 3, 46.0f, 3);
-        column ({ &f[0], &f[1], &f[2], &synthFilteredFader }, x + 140.0f, below, d);
+        column ({ &f[0], &f[1], &f[2], &synthBreathFader }, x + 140.0f, below, d);
         column ({ &synthExtraFaders[0], &synthExtraFaders[1], &synthExtraFaders[2], &synthExtraFaders[3] }, x + 140.0f + d, below, d);
         column ({ &f[3], &f[4], &f[20], &f[21] }, x + 140.0f + 2.0f * d, below, d);
         column ({ &f[18], &f[17], &f[19], &f[22] }, x + 140.0f + 3.0f * d, below, d);
@@ -4003,7 +4007,8 @@ void LowreyAudioProcessorEditor::layout()
         plateBlock[kOrchestralBlock] = at (x, 146.0f, 140.0f + 4.0f * d, 134.0f);
         x += 140.0f + 4.0f * d + gap;
         column ({ &f[5], &f[6], &f[7], &f[8] }, x, below, d);
-        keys ({ &synthTypeKeys[0], &synthTypeKeys[1], &synthTypeKeys[3], &synthTypeKeys[2] }, x + d + 2.0f, below, 2, 46.0f, 2);
+        keys ({ &synthTypeKeys[0], &synthTypeKeys[1], &synthTypeKeys[3], &synthTypeKeys[2] }, x + d + 2.0f, below, 2, 46.0f, 2, 3.0f * pitch);
+        column ({ nullptr, nullptr, nullptr, &synthFilteredFader }, x + d, below, 96.0f);   // the filter's level, under its types
         column ({ &f[9], &f[10], &f[11], &f[12] }, x + d + 96.0f, below, d);
         column ({ &f[13], &f[14], &f[15], &f[16] }, x + 2.0f * d + 96.0f, below, d);
         plateBlock[kCustomBlock] = at (x, 146.0f, 3.0f * d + 96.0f, 134.0f);
@@ -4331,7 +4336,7 @@ std::vector<yup::Component*> LowreyAudioProcessorEditor::plateControls()
     std::vector<yup::Component*> all { &keyGlow, &synthEnsKey, &synthSoloKey, &synthCancelKey, &choirVolumeFader, &choirVowels, &strSustainFader, &strVolumeFader,
                                        &strBalanceFader, &strBassFader, &strTrebleFader, &strAnimFader, &strReverbFader, &strVolumeLowerFader, &strVolumePedalFader, &strBassKey, &soloOnKey };
     auto add = [&all] (auto& list) { for (auto& c : list) all.push_back (&c); };
-    add (synthFaders); all.push_back (&synthFilteredFader); add (synthExtraFaders); add (synthWaveKeys); add (synthTypeKeys); add (synthManualKeys);
+    add (synthFaders); all.push_back (&synthBreathFader); all.push_back (&synthFilteredFader); add (synthExtraFaders); add (synthWaveKeys); add (synthTypeKeys); add (synthManualKeys);
     add (strLamps); all.push_back (&strModelButton); add (strManualKeys); add (choirLamps);
     add (soloFaders); add (soloWaveKeys); add (soloManualKeys);
     return all;

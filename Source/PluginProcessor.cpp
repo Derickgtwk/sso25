@@ -335,6 +335,7 @@ void LowreyAudioProcessor::addParameters()
     add (plain (kParamStringsPedalVolume, "String Volume Pedal", 0.0f, 1.0f, 0.7f), "String Symphonizer");
     for (auto& f : kSynthExtraFaders) add (plain (f.id, f.name, 0.0f, 1.0f, f.def), "Symphonizer Synth");
     add (choice (kParamEnsembleCircuit, "Ensemble Circuit", { "H25-4", "MX-1" }, 0), "Vibrato - Glide");
+    add (plain (kSynthBreathFader.id, kSynthBreathFader.name, 0.0f, 1.0f, kSynthBreathFader.def), "Symphonizer Synth");
 }
 
 yup::AudioParameter* LowreyAudioProcessor::param (const yup::String& id) const
@@ -415,6 +416,7 @@ LowreyAudioProcessor::LowreyAudioProcessor()
     ap.ensemble = P (kParamEnsemble); ap.ensembleCircuit = P (kParamEnsembleCircuit);
     ap.stringsModel = P (kParamStringsModel); ap.stringsSet = P (kParamStringsSet); ap.leslieCeleste = P (kParamLeslieCeleste);
     for (int i = 0; i < kNumSoloFaders; ++i) ap.soloF[i] = P (kSoloFaders[i].id);
+    ap.synthBreath = P (kSynthBreathFader.id);
     ap.synthFourPole = P (kParamSynthFourPole); ap.soloOn = P (kParamSoloOn); ap.soloWave = P (kParamSoloWave); ap.soloManual = P (kParamSoloManual);
     ap.strVolumeLower = P (kParamStringVolumeLower); ap.stringsBass = P (kParamStringsBass); ap.strVolumePedal = P (kParamStringsPedalVolume);
     ap.aocOpen = P (kParamAocOpen); ap.aocPlays = P (kParamAocPlays);
@@ -578,6 +580,7 @@ void LowreyAudioProcessor::buildSettings (Settings& s) const
         y.mixFilter = val (ap.synthMix[0]);
         for (int i = 0; i < BrassNetworks::kNum; ++i) y.mixBrass[i] = val (ap.synthMix[i + 1]);
         y.fourPole = on (ap.synthFourPole);
+        y.breath = val (ap.synthBreath);
         y.oboe = val (ap.synthExtra[0]); y.banjo = val (ap.synthExtra[1]); y.strike = val (ap.synthExtra[2]);
         const float off = val (ap.synthExtra[3]) - 0.5f;
         y.tuneCents = std::abs (off) < 0.01f ? 0.0f : 200.0f * off;   // a semitone down .. up, in tune near the middle

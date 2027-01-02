@@ -51,6 +51,7 @@ public:
         h25Strings.prepare (sr);
         choir.prepare (sr);
         wow.prepare (sr);
+        generator.prepare (sr);
         cShare = (float) (1.0 - std::exp (-1.0 / (0.004 * sr)));
     }
 
@@ -71,7 +72,8 @@ public:
         const bool symStr = on && s.stringsModel == 1, freeman = on && ! symStr;
         auto sp = s.synth;
         sp.tuneCents += s.tuneCents;
-        sp.own = true;   // a generator of its own, as the Solo (owner, 2027-01-02)
+        sp.own = true;   // from the Symphonizers' generator, not the organ's (owner, 2027-01-02)
+        tune = std::pow (2.0, (double) s.tuneCents / 1200.0);
         synthManual = sp.manual;
         if (! on) sp.volume = 0.0f;
         synth.set (sp);
@@ -113,7 +115,9 @@ public:
         if (synthOn) synth.neededTones (upperHeld, lowerHeld, pedal, mark);
         if (soloOn) solo.neededTones (upperHeld, lowerHeld, pedal, mark);
         if (bassOn) bass.neededTones (upperHeld, lowerHeld, pedal, mark);
-        if (stringsOn) strings.neededTones (upperHeld, lowerHeld, mark);
+        synth.common = &generator;
+        generator.clearNeeded();
+        if (stringsOn) strings.neededTones (upperHeld, lowerHeld, [this] (int t) { generator.need (t); });
         h25On = h25Strings.active();
         if (h25On) h25Strings.neededTones (upperHeld, lowerHeld, mark);
         wowOn = wow.active();
@@ -134,6 +138,8 @@ public:
     Out process (const bool* upperHeld, const bool* lowerHeld, const float* sq, bool apart = false, bool joined = false) noexcept
     {
         Out o;
+        if (synthOn || stringsOn) generator.tick (organPitch * tune);
+        if (stringsOn) generator.squares();
         if (synthOn)
         {
             float toEns = 0.0f;
@@ -166,7 +172,7 @@ public:
         }
         if (bassOn) { float main = 0.0f, toEns = 0.0f; bass.process (upperHeld, lowerHeld, pedal, sq, main, toEns); send (2, main, toEns); }
         if (wowOn) o.wow = wow.process (upperHeld, sq);
-        if (stringsOn) strings.process (upperHeld, lowerHeld, sq, o.strLower, o.strUpper, &o.strMainLower, &o.strMainUpper);
+        if (stringsOn) strings.process (upperHeld, lowerHeld, generator.sq, o.strLower, o.strUpper, &o.strMainLower, &o.strMainUpper);
         float low = 0.0f;
         if (h25On)   { o.ensStrings += h25Strings.process (upperHeld, lowerHeld, sq, apart ? &low : nullptr); o.ensLower += low; low = 0.0f; }
         if (choirOn) { o.ensStrings += choir.process (upperHeld, lowerHeld, sq, apart ? &low : nullptr); o.ensLower += low; }
@@ -183,11 +189,13 @@ public:
     bool stringsActive() const noexcept { return strings.active(); }
     bool h25StringsActive() const noexcept { return h25Strings.active() || choir.active() || synth.active() || solo.active() || bass.active(); }
     int choirVowel() const noexcept { return choir.currentVowel(); }
-    void setOrganPitch (double ratio) noexcept { synth.organPitch = solo.organPitch = bass.organPitch = ratio; }   // the organ's vibrato/glide, for the synth's Pulse
+    void setOrganPitch (double ratio) noexcept { organPitch = synth.organPitch = solo.organPitch = bass.organPitch = ratio; }   // the organ's vibrato/glide
 
 private:
     float shareTarget (int keyboard) const noexcept { return keyboard == synthManual ? 1.0f : 0.0f; }
 
+    SymphonizerGenerator generator;   // the synthesizer's and the Freeman's strings'
+    double organPitch = 1.0, tune = 1.0;
     SynthSymphonizer synth, solo, bass;
     int synthManual = 1, soloManual = 1;
     float soloShare[2] { 0.0f, 1.0f };

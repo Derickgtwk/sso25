@@ -465,6 +465,8 @@ inline constexpr SynthFaderDef kSynthExtraFaders[] = {
     { "synth_tuning", "Synth Tuning", "TUNING", 0.5f },
 };
 inline constexpr int kNumSynthExtraFaders = (int) (sizeof (kSynthExtraFaders) / sizeof (kSynthExtraFaders[0]));
+// how far the Pulse opens at each note before it closes to its width (owner, 2027-01-02); the last parameter of all
+inline constexpr SynthFaderDef kSynthBreathFader { "synth_breath", "Synth Pulse Breath", "BREATH", 0.0f };
 // its Low Pass with four poles, as the MX-1's Custom Symphonizer (owner, 2027-01-02); a switch of its own, so that saved automation of
 // synth_ftype keeps its meaning
 inline constexpr const char* kParamSynthFourPole = "synth_24db";
