@@ -38,6 +38,7 @@
 
 #include "Voicing.h"
 #include "ToneGenerator.h"
+#include "FiltersMX1.h"
 
 namespace lowrey
 {
@@ -48,11 +49,13 @@ struct FluteGroup
     constexpr FluteGroup() noexcept = default;
     constexpr FluteGroup (int first, int last, float hz, float level) noexcept
         : firstMidi (first), lastMidi (last), fc (hz), gain (level), filter (toneFilterOf (hz)) {}
+    constexpr FluteGroup (int first, int last, FluteFilterMX1 own, float level) noexcept
+        : firstMidi (first), lastMidi (last), gain (level), filter (own.index) {}
 
     int firstMidi = 0, lastMidi = 0; // key range, inclusive
-    float fc = 0.0f;                 // cut-off, Hz: a figure of the ladder
+    float fc = 0.0f;                 // cut-off, Hz: a figure of the ladder (the MX-1's filters have none)
     float gain = 0.0f;               // linear gain into the filter
-    int filter = -1;                 // its rung (kToneFilterHz)
+    int filter = -1;                 // its rung (kToneFilterHz), or the MX-1's filter (kFluteFiltersMX1)
 };
 
 struct FluteGroupSet
@@ -149,6 +152,51 @@ inline constexpr FluteGroupSet kFluteGroups[kNumGenerators][kNumFootages] = {
     /* 1 1/3' */ { 9, { { 36, 47,  600, 0.88f }, { 48, 53,  850, 0.81f }, { 54, 59, 1200, 0.81f }, { 60, 65, 1700, 0.81f },
                         { 66, 71, 2400, 0.81f }, { 72, 77, 3400, 0.81f }, { 78, 83, 4800, 0.81f }, { 84, 89, 6800, 0.81f },
                         { 90, 96, 4800, 0.81f } } }
+  },
+  { // ---- MX-1 (D-600, Dwg. 4): its keys' ranges, each on a filter of its own (FiltersMX1.h), all at one gain but for the two lowest of
+    // the 16', which go through 100K instead of 68K. Its upper manual begins an octave above this one: that octave has the next filter
+    // down, which its lower manual has for the same tones (Dwg. 8). The Great has the Swell's. The 1 3/5' and 1 1/3' are not on
+    // it and have the filters of its 2' for the same tones; the Tone Color, the 2 2/3's.
+    /* 16'    */ { 7, { { 36, 59, fluteFilterMX1 (.082, .33, 1800, .12), .3672f }, { 60, 65, fluteFilterMX1 (.056, .22, 1200, .068), .3672f },
+                        { 66, 71, fluteFilterMX1 (.039, .18, 1000, .047), .54f }, { 72, 77, fluteFilterMX1 (.033, .12, 680, .033), .54f },
+                        { 78, 83, fluteFilterMX1 (.022, .082, 470, .022), .54f }, { 84, 89, fluteFilterMX1 (.015, .056, 330, .018), .54f },
+                        { 90, 96, fluteFilterMX1 (.01, .039, 220, .012), .54f } } },
+    /* 8'     */ { 8, { { 36, 47, fluteFilterMX1 (.056, .22, 1200, .1), .54f }, { 48, 59, fluteFilterMX1 (.039, .18, 1000, .068), .54f },
+                        { 60, 65, fluteFilterMX1 (.033, .12, 680, .033), .54f }, { 66, 71, fluteFilterMX1 (.022, .082, 470, .022), .54f },
+                        { 72, 77, fluteFilterMX1 (.015, .056, 330, .018), .54f }, { 78, 83, fluteFilterMX1 (.01, .039, 240, .012), .54f },
+                        { 84, 89, fluteFilterMX1 (.0082, .027, 160, .0082), .54f }, { 90, 96, fluteFilterMX1 (.0047, .018, 120, .0056), .54f } } },
+    /* 4'     */ { 8, { { 36, 47, fluteFilterMX1 (.033, .12, 680, .047), .54f }, { 48, 59, fluteFilterMX1 (.022, .082, 470, .033), .54f },
+                        { 60, 65, fluteFilterMX1 (.015, .056, 330, .015), .54f }, { 66, 71, fluteFilterMX1 (.01, .039, 240, .012), .54f },
+                        { 72, 77, fluteFilterMX1 (.0082, .027, 160, .0082), .54f }, { 78, 83, fluteFilterMX1 (.0056, .022, 120, .0056), .54f },
+                        { 84, 89, fluteFilterMX1 (.0039, .015, 82, .0039), .54f }, { 90, 96, fluteFilterMX1 (.0027, .01, 56, .0027), .54f } } },
+    /* 2'     */ { 8, { { 36, 47, fluteFilterMX1 (.015, .056, 330, .027), .54f }, { 48, 59, fluteFilterMX1 (.01, .039, 240, .015), .54f },
+                        { 60, 65, fluteFilterMX1 (.0082, .027, 160, .0082), .54f }, { 66, 71, fluteFilterMX1 (.0056, .022, 120, .0056), .54f },
+                        { 72, 77, fluteFilterMX1 (.0039, .015, 82, .0039), .54f }, { 78, 83, fluteFilterMX1 (.0027, .01, 56, .0027), .54f },
+                        { 84, 89, fluteFilterMX1 (.0018, .0068, 39, .0022), .54f }, { 90, 96, fluteFilterMX1 (.0012, .0047, 33, .0015), .54f } } },
+    /* 5 1/3' */ { 8, { { 36, 47, fluteFilterMX1 (.039, .18, 1000, .047), .54f }, { 48, 59, fluteFilterMX1 (.027, .12, 620, .047), .54f },
+                        { 60, 65, fluteFilterMX1 (.022, .082, 470, .022), .54f }, { 66, 71, fluteFilterMX1 (.015, .056, 330, .015), .54f },
+                        { 72, 77, fluteFilterMX1 (.01, .039, 270, .01), .54f }, { 78, 83, fluteFilterMX1 (.0068, .027, 160, .0082), .54f },
+                        { 84, 89, fluteFilterMX1 (.0047, .018, 120, .0056), .54f }, { 90, 96, fluteFilterMX1 (.0033, .012, 68, .0039), .54f } } },
+    /* 2 2/3' */ { 8, { { 36, 47, fluteFilterMX1 (.022, .082, 470, .022), .54f }, { 48, 59, fluteFilterMX1 (.015, .056, 330, .022), .54f },
+                        { 60, 65, fluteFilterMX1 (.01, .039, 220, .01), .54f }, { 66, 71, fluteFilterMX1 (.0068, .027, 160, .0082), .54f },
+                        { 72, 77, fluteFilterMX1 (.0047, .018, 120, .0056), .54f }, { 78, 83, fluteFilterMX1 (.0033, .015, 82, .0039), .54f },
+                        { 84, 89, fluteFilterMX1 (.0027, .01, 56, .0027), .54f }, { 90, 96, fluteFilterMX1 (.0015, .0068, 39, .0018), .54f } } },
+    /* Nazard */ { 8, { { 36, 47, fluteFilterMX1 (.022, .082, 470, .022), .54f }, { 48, 59, fluteFilterMX1 (.015, .056, 330, .022), .54f },
+                        { 60, 65, fluteFilterMX1 (.01, .039, 220, .01), .54f }, { 66, 71, fluteFilterMX1 (.0068, .027, 160, .0082), .54f },
+                        { 72, 77, fluteFilterMX1 (.0047, .018, 120, .0056), .54f }, { 78, 83, fluteFilterMX1 (.0033, .015, 82, .0039), .54f },
+                        { 84, 89, fluteFilterMX1 (.0027, .01, 56, .0027), .54f }, { 90, 96, fluteFilterMX1 (.0015, .0068, 39, .0018), .54f } } },
+    /* 1 3/5' */ { 8, { { 36, 43, fluteFilterMX1 (.015, .056, 330, .027), .54f }, { 44, 55, fluteFilterMX1 (.01, .039, 240, .015), .54f },
+                        { 56, 61, fluteFilterMX1 (.0082, .027, 160, .0082), .54f }, { 62, 67, fluteFilterMX1 (.0056, .022, 120, .0056), .54f },
+                        { 68, 73, fluteFilterMX1 (.0039, .015, 82, .0039), .54f }, { 74, 79, fluteFilterMX1 (.0027, .01, 56, .0027), .54f },
+                        { 80, 85, fluteFilterMX1 (.0018, .0068, 39, .0022), .54f }, { 86, 96, fluteFilterMX1 (.0012, .0047, 33, .0015), .54f } } },
+    /* 1'     */ { 8, { { 36, 47, fluteFilterMX1 (.0082, .027, 160, .0082), .54f }, { 48, 59, fluteFilterMX1 (.0056, .022, 120, .0082), .54f },
+                        { 60, 65, fluteFilterMX1 (.0039, .015, 82, .0039), .54f }, { 66, 71, fluteFilterMX1 (.0027, .01, 56, .0027), .54f },
+                        { 72, 77, fluteFilterMX1 (.0018, .0068, 39, .0022), .54f }, { 78, 84, fluteFilterMX1 (.0012, .0047, 33, .0015), .54f },
+                        { 85, 89, fluteFilterMX1 (.0018, .0068, 39, .0022), .54f }, { 90, 96, fluteFilterMX1 (.0012, .0047, 33, .0015), .54f } } },
+    /* 1 1/3' */ { 8, { { 36, 40, fluteFilterMX1 (.015, .056, 330, .027), .54f }, { 41, 52, fluteFilterMX1 (.01, .039, 240, .015), .54f },
+                        { 53, 58, fluteFilterMX1 (.0082, .027, 160, .0082), .54f }, { 59, 64, fluteFilterMX1 (.0056, .022, 120, .0056), .54f },
+                        { 65, 70, fluteFilterMX1 (.0039, .015, 82, .0039), .54f }, { 71, 76, fluteFilterMX1 (.0027, .01, 56, .0027), .54f },
+                        { 77, 82, fluteFilterMX1 (.0018, .0068, 39, .0022), .54f }, { 83, 96, fluteFilterMX1 (.0012, .0047, 33, .0015), .54f } } }
   }
 };
 

@@ -96,6 +96,19 @@ open with the new one.
   - Changing it fades every tone out and in over 4 ms each. With the Lincolnwood's chosen, the output is bit for bit as before.
 - **Names of the flutes** (owner, 2026-12-31): the lettering follows the Organ, the parameters do not. On the Lincolnwood they are Flute, and by the pipe organ's names
   Quint, Nazard, Piccolo, Tierce (1 3/5'), Larigot (1 1/3') and Fife (1'); on the H25R all are Tibia. `fluteNameOn` in `TabDefs.h`, `withFluteNames` in `PluginProcessor.h`.
+- **The third organ, the Lowrey MX-1 (D-600, 1980)** (owner, 2027-01-02), from its service manual: integrated circuits. Saved as `MX-1` in the same two names.
+  - Generator (Dwg. 1): one 4 MHz oscillator, a top octave chip and dividers up to C9: square waves, glide and vibrato alike on every note, no doubler
+    coils; only the 1' repeats, on its last octave.
+  - Flutes (Dwg. 4, `FiltersMX1.h`): eight three pole filters a footage, from the printed values; the 8' third harmonic is some 33 dB down. The plugin's 1 3/5' and
+    1 1/3', which the organ had not, use the filter of the nearest pitch.
+  - Reeds and strings (Dwg. 7, `kMX1Comps`): square waves of one, two or three octaves, one filter a tab. Real stops: Trombone 16', Kinura 8', Diapason, Vox Humana, and
+    Clarinet and Cornet, 16' there and 8' here. The others play the Lincolnwood's filters from the MX-1's tones. Levels are matched by ear's measure, not printed.
+  - Keys (Dwg. 3 and 9, `kMX1Swell`): 47 uF through diodes; the sustain's slider is Med. (about half way, an assumption) and Long (open). The mutations have none.
+  - Percussion (`HarmonicPercussionMX1.h`): with this organ the Percussion rocker plays one flute, 4' or 2 2/3' (`perc_harmonic`, its right-click menu), through one
+    amplifier for all notes, so a new key strikes the held ones again. Its volume, a slider there, is fixed.
+  - Electronic tremolo (`StereophazeMX1.h`, `mx1_trem`, in the Leslie's MODE menu, on at first): two bucket brigade lines swung in opposite directions, flutes
+    only, in stereo, at the Leslie rocker's speeds (6.25 and 0.72 turns a second). The slow speed is computed from the parts.
+  - Look: black gloss and brushed aluminium, and tabs of clear coloured plastic with a lamp inside (`TabButton::paintGlass`), after the owner's photographs.
 - **Tibia 1 3/5' and Tibia 1'** (`sw_tibia135`, `sw_tibia1`), the H25R's: the first keyed directly like the Nazard, the second with the 2'.
 - **Tibia 1 1/3'** (`sw_tibia113`), the plugin's own (owner, 2026-12-31): none of the Lowreys read here has the stop but the later H25-4. Its
   tones are the generator's, those the 2 2/3' plays an octave higher up, so it is one more set of contacts and no new sound source. On the
@@ -941,6 +954,6 @@ Tests:
 - `Source/UserSettings.h`: what is kept per computer (the amplifier's oversampling), not in the project.
 - `Source/PluginEditor.*`: GUI from sketch B v3 (tabs, presets, layout, size, shortcuts).
 - The keys on the wooden rail (owner, 2027-01-01; `Piston::paintRail`): one black insert for each group, and what a key does shows on it: a lamp for a switch, an arrow for a menu, the
-  name alone for an action. The organ is a white wall switch (`paintWall`), SSO-25 or H25R; presets and projects still say Lincolnwood. A new one takes its place in the `insert` list of the layout code.
+  name alone for an action. The organ is a white wall switch (`paintWall`), SSO-25, H25R or MX-1; presets and projects still say Lincolnwood. A new one takes its place in the `insert` list of the layout code.
 - `Source/FactoryPresets.cpp`: the factory presets.
 - `Source/Skin.*`: embedded fonts, waxed wood texture, satin metal, panels, screws, control drawing.

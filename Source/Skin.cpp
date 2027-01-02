@@ -21,6 +21,7 @@ struct Typefaces
     yup::Font regular = loadFont (BinaryData::SansRegular_data, BinaryData::SansRegular_size);
     yup::Font mono    = loadFont (BinaryData::MonoRegular_data, BinaryData::MonoRegular_size);
     yup::Font serif   = loadFont (BinaryData::SerifRegular_data, BinaryData::SerifRegular_size);
+    yup::Font italic  = loadFont (BinaryData::SerifItalic_data, BinaryData::SerifItalic_size);
 };
 
 Typefaces& typefaces()
@@ -243,6 +244,11 @@ yup::Font mono (float height)
 yup::Font serif (float height)
 {
     return typefaces().serif.withHeight (height * kJuceHeight);
+}
+
+yup::Font serifItalic (float height)
+{
+    return typefaces().italic.withHeight (height * kJuceHeight);
 }
 
 void useOwnFontsWhereThemeHasNone()
@@ -559,8 +565,9 @@ const yup::StyledText& layout (const yup::String& s, const yup::Font& f, float s
 {
     static std::map<TextKey, std::unique_ptr<yup::StyledText>> cache;
     const auto& tf = typefaces();
-    const void* id = &f; // the cache is keyed by typeface: compare with the three we have
+    const void* id = &f; // the cache is keyed by typeface: compare with those we have
     if (f.getFamilyName() == tf.mono.getFamilyName()) id = &tf.mono;
+    else if (f.getFamilyName() == tf.italic.getFamilyName()) id = &tf.italic;
     else if (f.getWeight() == tf.bold.getWeight()) id = &tf.bold;
     else id = &tf.regular;
     TextKey key { s, id, f.getHeight(), spacing, (int) j.getFlags() };
@@ -822,6 +829,64 @@ void drawPanel (yup::Graphics& g, yup::Rectangle<float> r, const yup::Image* met
     drawScrew (g, { r.getRight() - in, r.getBottom() - in }, 2.6f, 0.2f);
 }
 
+// The MX-1's console (owner's photos, 2027-01-02): a gloss black face for the stop tabs, and bands of brushed aluminium, here under the
+// rockers and the faders, each with a fine bright edge.
+yup::Image makeBrushed (int w, int h, yup::uint32 seed)
+{
+    yup::Image img (w, h, yup::PixelFormat::RGBA);
+    auto* raw = rawPixels (img);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+        {
+            // long strokes one pixel high, over a slow change of the light along the sheet
+            const float fine = hash2 (0, y, seed), stroke = fbm ((float) x / 160.0f, (float) y * 0.9f, seed + 1, 3);
+            const float sheen = fbm ((float) x / 700.0f, 0.5f, seed + 2, 2);
+            const float v = 176.0f + 14.0f * (fine - 0.5f) + 34.0f * (stroke - 0.5f) + 26.0f * (sheen - 0.5f);
+            putPixel (img, raw, x, y, v, v + 0.5f, v + 2.0f);
+        }
+    return img;
+}
+
+void drawPanelMX1 (yup::Graphics& g, yup::Rectangle<float> r, const yup::Image& brushed, const std::vector<yup::Rectangle<float>>& bands)
+{
+    yup::Path plate;
+    plate.addRoundedRectangle (r, 4.0f);
+    softShadow (g, plate, 0.0f, 3.0f, 9.0f, 0.55f);
+    g.setFillColor (yup::Color (0xff050403));
+    g.fillRoundedRect (r.enlarged (1.2f), 5.0f);
+    auto saved = g.saveState();
+    g.setClipPath (plate);
+    g.setFillColorGradient (vgrad (yup::Color (0xff1b1b1d), r.getY(), yup::Color (0xff08080a), r.getBottom()));
+    g.fillRect (r);
+    // gloss: the room in the black lacquer, soft, falling from the upper left
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.10f), r.getX(), r.getY(), 0.0f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.015f), r.getX() + r.getWidth() * 0.35f, r.getY() + r.getHeight() * 0.35f, 0.5f),
+        yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.05f), r.getRight(), r.getBottom(), 1.0f) }));
+    g.fillRect (r);
+    for (const auto& b : bands)
+    {
+        {
+            auto st = g.saveState();
+            g.setClipPath (b);
+            if (brushed.isValid()) g.drawImage (brushed, { r.getX(), b.getY(), r.getWidth(), yup::jmax (b.getHeight(), r.getWidth() * (float) brushed.getHeight() / (float) brushed.getWidth()) });
+            else { g.setFillColor (yup::Color (0xffb0b1b3)); g.fillRect (b); }
+        }
+        g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.20f), 0.0f, b.getY(), 0.0f),
+            yup::ColorGradient::ColorStop (yup::Colors::white.withAlpha (0.0f), 0.0f, b.getY() + b.getHeight() * 0.4f, 0.4f),
+            yup::ColorGradient::ColorStop (yup::Colors::black.withAlpha (0.16f), 0.0f, b.getBottom(), 1.0f) }));
+        g.fillRect (b);
+        g.setFillColor (yup::Colors::white.withAlpha (0.75f));
+        g.fillRect (b.withHeight (1.0f));
+        g.setFillColor (yup::Colors::black.withAlpha (0.55f));
+        g.fillRect (b.withY (b.getBottom() - 1.0f).withHeight (1.0f));
+        g.fillRect (b.withY (b.getY() - 1.2f).withHeight (1.2f));
+    }
+    g.setFillColor (yup::Colors::white.withAlpha (0.22f));
+    g.fillRect (r.withHeight (0.9f));
+}
+
 void drawSlot (yup::Graphics& g, yup::Rectangle<float> r)
 {
     g.setFillColor (colours::slot);
@@ -854,11 +919,12 @@ float keySlipWidth (float h, const yup::String& name)
     return h * 0.92f + h * 0.50f + textWidth (name.toUpperCase(), font, spacing) - spacing * font.getHeight();
 }
 
-void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name, bool onWood)
+void drawKeySlip (yup::Graphics& g, yup::Rectangle<float> r, const yup::String& name, On where)
 {
+    const bool onWood = where == On::Wood, dark = where != On::Metal;
     if (onWood) ivoryPlate (g, r.enlarged (7.0f, 0.5f));
     // gold leaf: warm, printed flat in one crisp layer (owner: it looked blurrier than the tabs)
-    const auto gold = onWood ? colours::inkWood : yup::Color (0xffdcb468), goldLight = onWood ? colours::inkWood : yup::Color (0xfff0d48c);
+    const auto gold = dark ? colours::inkWood : yup::Color (0xffdcb468), goldLight = dark ? colours::inkWood : yup::Color (0xfff0d48c);
     const float h = r.getHeight();
     const auto font = serif (h * 0.64f);
     const float spacing = 0.30f;
@@ -942,25 +1008,34 @@ void drawBeigeBezel (yup::Graphics& g, yup::Rectangle<float> outer, yup::Rectang
     g.strokeLine (screen.getX() + 2.0f, screen.getBottom() + 2.0f, screen.getRight() - 2.0f, screen.getBottom() + 2.0f);
 }
 
-void drawEngraved (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, const yup::Font& f, yup::Justification j, float spacing)
+void drawEngraved (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, const yup::Font& f, yup::Justification j, float spacing, bool silver)
 {
+    if (silver)   // on the dark walnut: metal letters let into it
+    {
+        g.setFillColor (yup::Colors::black.withAlpha (0.65f));
+        text (g, s, f, moved (r, 0.0f, 1.0f), j, spacing, 1.0f);
+        g.setFillColor (yup::Color (0xffd3d4d6));
+        text (g, s, f, r, j, spacing, 1.0f);
+        return;
+    }
     g.setFillColor (yup::Colors::white.withAlpha (0.28f));
     text (g, s, f, moved (r, 0.0f, 0.9f), j, spacing, 1.0f);
     g.setFillColor (colours::engrave.withAlpha (0.92f));
     text (g, s, f, r, j, spacing, 1.0f);
 }
 
-void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, yup::Rectangle<float> gapInLine, bool onWood)
+void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, yup::Rectangle<float> gapInLine, On where)
 {
-    const auto f = sans (9.0f, false);
+    const bool onWood = where == On::Wood, dark = onWood || where == On::Alloy;
+    const auto f = sans (9.0f, where == On::Alloy || where == On::Gloss);
     const float tw = textWidth (s, f, 0.45f) + 4.0f;
     const float cx = r.getCenterX(), lineY = std::floor (r.getCenterY()) + 0.5f;
     // the rule either side of the name, broken where something else is printed on it
     // (on the wood a groove cut in it: its upper side in shadow, its lower one in the light)
-    auto stroke = [&g, onWood] (float x0, float y, float x1)
+    auto stroke = [&g, onWood, where] (float x0, float y, float x1)
     {
         g.setStrokeWidth (1.0f);
-        g.setStrokeColor (onWood ? colours::inkWood.withAlpha (0.42f) : colours::silkLine);
+        g.setStrokeColor (onWood ? colours::inkWood.withAlpha (0.42f) : where == On::Alloy ? yup::Color (0xff1a1a1c) : where == On::Gloss ? yup::Color (0xffb9babc) : colours::silkLine);
         g.strokeLine (x0, y, x1, y);
         if (! onWood) return;
         g.setStrokeColor (yup::Color (0xffffdcae).withAlpha (0.34f));
@@ -983,7 +1058,7 @@ void drawSilk (yup::Graphics& g, const yup::String& s, yup::Rectangle<float> r, 
         const yup::Rectangle<float> plate (cx - tw * 0.5f - 7.0f, r.getCenterY() - 6.0f, tw + 14.0f, 12.0f);
         ivoryPlate (g, plate);
     }
-    g.setFillColor (onWood ? colours::inkWood : colours::silk);
+    g.setFillColor (onWood ? colours::inkWood : dark ? yup::Color (0xff101012) : where == On::Gloss ? yup::Color (0xffdcdddf) : colours::silk);
     text (g, s, f, r, yup::Justification::center, 0.45f, 1.0f);
     text (g, s, f, moved (r, 0.3f, 0.0f), yup::Justification::center, 0.45f, 1.0f);   // a touch heavier, crisper on the grain
 }

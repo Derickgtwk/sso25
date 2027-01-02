@@ -27,6 +27,7 @@ are all its own. The others make it stronger:
 | **Heritage** (tubes) | The Vox Humana's own voice, and the drawings that complete the Lincolnwood's |
 | **GAK25H** (transistors) | Percussion, Marimba Repeat, Golden Harp, Nazard 2 2/3', Kinura 8', Multi-Channel Chorus, the Wow Wow, and flutes and reeds placed apart in stereo |
 | **H25R Theater Console** (transistors) | Its high Tibias (theatre organ flutes), 1 3/5' and 1' on the Swell, 2 2/3' and 2' on the Great, the Swell's Diapason 8', the Great's Octave 4' and its own Sustain, its Piano and Xylophone, the Trombone 16', Bass Guitar 8' and Flute 8' of its pedals, its Chiff, the puff of air at the start of a pipe's note, its Wow Wow played with the foot (**WOW**, beside the expression pedal, hands it the pedal), and, if you like, its tone generator, which goes higher and has mellower flutes, with its softer keys |
+| **MX-1 / D-600** (1980, integrated circuits) | A third organ: its generator, nearly pure flutes, reeds, electronic tremolo and harmonic percussion |
 | **H25-4** (integrated circuits) | The Ensemble, a chorus on three speakers, with its slow Celeste, and the Symphonic Strings |
 | **TGS Symphonic Holiday** (integrated circuits) | A second set of Symphonic Strings, with one filter per voice: the same tone and level from the lowest key to the highest |
 | **D575 Cotillion** (integrated circuits) | A third set of Symphonic Strings, from a sawtooth, and the Choir, which sings a new vowel each time you play again, and keeps it through a chord or a legato line, or holds the one vowel you click |
@@ -191,8 +192,8 @@ Some settings are only reached with a **right-click** (on a Mac, Control-click w
     setting for this computer, not saved in presets), **Pre-amp tube** (12AX7, the organ's,
     which dirties early and bit by bit; or 300B, clean for longer, then breaks up all at once), **Limiter** (the H25R's lamp
     and photocell: a full registration no longer breaks up the tubes, while Drive still does; saved with the project, not in presets), **Organ** (whose tone
-    generator, flute filters and key envelopes play: the Lincolnwood's, or the H25R's, whose low notes are hollower, whose notes
-    start and end more softly, whose 4' never folds back and whose 2' does so later) and the **10L-2S speaker**, a choice of cones for that Leslie. All but the
+    generator, flute filters and key envelopes play: the Lincolnwood's; the H25R's, whose low notes are hollower, whose notes
+    start and end more softly, whose 4' never folds back and whose 2' does so later; or the MX-1's, with nearly sine flutes) and the **10L-2S speaker**, a choice of cones for that Leslie. All but the
     oversampling and the limiter are saved in presets.
 - **Rest the pointer on any control**: a balloon says what it does. On a phone or tablet, hold a tab and choose
   *What it does*.
@@ -212,8 +213,11 @@ the computer keys **A W S E D F T G Y H U J K** play the Swell from C4.
 
 - **The keys on the wood**, in four groups: the organ, the switches, the menus and the presets. A small lamp is a switch, green while it is on;
   an arrow opens a menu.
-- **SSO-25 / H25R**, the white switch beside the plugin's name, chooses which organ's circuits play, the Lincolnwood's or the H25R's
+- **SSO-25 / H25R / MX-1**, the white switch beside the plugin's name, chooses which organ's circuits play, the Lincolnwood's, the H25R's or the MX-1's
   (the same choice as **Organ** in the right-click menu). With the H25R the panel is of wood, with its names on small ivory plates, as on that organ.
+  With the MX-1 it is of brushed aluminium, with clear coloured tabs lit from inside; its electronic tremolo is in the Leslie's **MODE** menu, and a
+  right-click on **Percussion** chooses the 4' or the 2 2/3'. Its own stops are the flutes from 16' to 1' (but the 1 3/5' and 1 1/3'), Trombone 16', Clarinet,
+  Kinura, Cornet, Diapason and Vox Humana; the other tabs are this plugin's, played from its tones.
 - **LIMITER**, at the top, keeps a full registration from breaking up the tubes (the same as **Limiter** in the right-click menu).
 - **LAYOUT**, at the top, chooses where the controls stand. **Lincolnwood** (the default) places them as on the real
   organ; **Performance** has the stops in columns, each of the Great's under its like on the Swell, so the hand only moves down; **Average Organist** has the Swell's nine

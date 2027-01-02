@@ -68,13 +68,17 @@ namespace lowrey
 //    stay close to the Lincolnwood's.
 //  - Masters: one-transistor Hartley oscillators, squared by a buffer: high for 28.5 % of the cycle. The buffer's rise is what
 //    triggers the 1st divider's fall.
-enum GeneratorModel { GenLincolnwood = 0, GenH25R, kNumGenerators };
+// And the Lowrey MX-1's (D-600, 1980; owner, 2027-01-02): one 4 MHz oscillator for the whole organ, halved, and a top octave chip that
+// divides it by twelve whole numbers (C#8 to C9); seven dividers under each. Every tone is a plain square wave, and the glide and the
+// vibrato move the one oscillator, so all notes alike. 85 tones, C2..C9, without doubler coils (service manual Dwg. 1).
+enum GeneratorModel { GenLincolnwood = 0, GenH25R, GenMX1, kNumGenerators };
 inline constexpr int kNumTones = 65;  // C2..E7
-inline constexpr int kMaxTones = 73;  // C2..C8, the H25R's
+inline constexpr int kTonesH25R = 73; // C2..C8
+inline constexpr int kMaxTones = 85;  // C2..C9, the MX-1's
 inline constexpr int kSilentTone = kMaxTones;   // a tone that is always zero: a key without a contact
 inline constexpr int kBaseMidi = 36;  // MIDI note of tone 0 (C2)
 inline constexpr int kFirstMasterTone = 53; // F6: tones 53..64 are the twelve V1 masters
-constexpr int tonesOf (int model) noexcept       { return model == GenH25R ? kMaxTones : kNumTones; }
+constexpr int tonesOf (int model) noexcept       { return model == GenMX1 ? kMaxTones : model == GenH25R ? kTonesH25R : kNumTones; }
 constexpr int firstMasterOf (int model) noexcept { return tonesOf (model) - 12; }
 
 inline float polyBlep (double t, double dt) noexcept
@@ -125,7 +129,7 @@ public:
     {
         generator = which;
         numTones = tonesOf (which);
-        const int first = kBaseMidi + firstMasterOf (which);   // F6 or C#7
+        const int first = kBaseMidi + firstMasterOf (which);   // F6, C#7 or C#8
         for (int m = first; m < first + 12; ++m) masterMidi[m % 12] = m;
         for (int i = 0; i < numTones; ++i)
         {
@@ -171,7 +175,7 @@ public:
         tune = cents;
         const double tuneMul = std::pow (2.0, cents / 1200.0);
         for (int fam = 0; fam < 12; ++fam)
-            hz[fam] = 440.0 * std::pow (2.0, (masterMidi[fam] - 69) / 12.0) * tuneMul;
+            hz[fam] = (generator == GenMX1 ? 2.0e6 / kTopOctaveMX1[fam] : 440.0 * std::pow (2.0, (masterMidi[fam] - 69) / 12.0)) * tuneMul;
     }
 
     double masterHz (int fam) const { return hz[fam]; }
@@ -194,7 +198,7 @@ public:
 
         // the masters: the V1's class-C plate current pulse, or the H25R's
         for (int fam = 0; fam < 12; ++fam)
-            v1z[fam] = generator == GenH25R ? h25PulseAt (fam) : pulseAt (fam) * kV1Gain;
+            v1z[fam] = generator == GenMX1 ? squareAt (phase[fam], incNow[fam]) : generator == GenH25R ? h25PulseAt (fam) : pulseAt (fam) * kV1Gain;
 
         for (int i = numTones - 12; i < numTones; ++i) sq[i] = v1z[family[i]];   // the masters are the top twelve
 
@@ -289,6 +293,11 @@ private:
     float toneAt (int fam, int n) const noexcept
     {
         if (generator == GenH25R) return h25ToneAt (fam, n);
+        if (generator == GenMX1)
+        {
+            const double divide = (double) (1u << n);
+            return squareAt (((double) (counter[fam] & ((1u << n) - 1u)) + phase[fam]) / divide, incNow[fam] / divide);
+        }
         const DividerShape& sh = shapes[n < kMaxStage ? n : kMaxStage];
         const uint32_t mask = (1u << n) - 1u;
         const double div = (double) (1u << n);
@@ -302,6 +311,14 @@ private:
         v += sh.riseSlope * dt * polyBlamp (pr, dt);
         return (float) (v - sh.mean);
     }
+
+    // The MX-1's: low for half the cycle, high for the other.
+    static float squareAt (double ph, double dt) noexcept
+    {
+        return (ph < 0.5 ? -1.0f : 1.0f) - polyBlep (ph, dt) + polyBlep (ph < 0.5 ? ph + 0.5 : ph - 0.5, dt);
+    }
+    // its top octave chip's divisors of 2 MHz, C9 and C#8 to B8: within 2 cents of equal temperament
+    static constexpr double kTopOctaveMX1[12] = { 239, 451, 426, 402, 379, 358, 338, 319, 301, 284, 268, 253 };
 
     // The same from the circuit. Here a stage switches when the plates of the one above it rise (its triode's plate falls then), not when
     // they fall: 2^(n-1) - 1 cycles of the master later.

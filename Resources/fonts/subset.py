@@ -16,7 +16,8 @@ GREEK_CYRILLIC = [(0x0370, 0x045F), (0x0490, 0x0491)]
 FONTS = {"LiberationSans-Bold": ("SSO25Sans-Bold", "SSO25 Sans", GREEK_CYRILLIC),
          "LiberationSans-Regular": ("SSO25Sans-Regular", "SSO25 Sans", GREEK_CYRILLIC),
          "LiberationMono-Regular": ("SSO25Mono-Regular", "SSO25 Mono", GREEK_CYRILLIC),
-         "LiberationSerif-Regular": ("SSO25Serif-Regular", "SSO25 Serif", [])}
+         "LiberationSerif-Regular": ("SSO25Serif-Regular", "SSO25 Serif", []),
+         "LiberationSerif-BoldItalic": ("SSO25SerifTabs-BoldItalic", "SSO25 Serif Tabs", [])}
 
 here = os.path.dirname(os.path.abspath(__file__))
 for source, (target, family, more) in FONTS.items():

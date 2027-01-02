@@ -158,6 +158,10 @@ inline constexpr HelpText kHelpTexts[] = {
       "Drive; in the DAW each part can have its own output." },
     { kParamLeslieCeleste, "Multi-Rank Celeste",
       "Adds a turning pair of speakers fed a slightly sharp copy of the sound, like the celeste rank of a pipe organ. Leslie 102/103 only." },
+    { kParamMX1Trem, "MX-1 Electronic Tremolo",
+      "With the Organ on MX-1: its flutes turn in the electronic rotor of the MX-1, in stereo, instead of the Leslie. The Leslie's speed rocker sets it too." },
+    { kParamPercHarmonic, "MX-1 Percussion Harmonic",
+      "With the Organ on MX-1: which flute the Percussion strikes, the 4' or the 2 2/3'." },
     { "ui_trem_102", "Leslie speed: Slow / Stop / Fast",
       "Slow: the straight sound stands still and the celeste turns slowly around it. Stop: the celeste's drum stops too. Fast: the "
       "tremolo drums play at once, and the celeste's takes about 15 seconds to catch up. Celeste on or off: in the MODE menu." },
@@ -222,8 +226,8 @@ inline constexpr HelpText kHelpTexts[] = {
       "Opens the plate with the strings, the choir and the synthesizer. While it is closed none of them plays. Opened here, it "
       "stays open until you close it; a preset that uses one of them opens it for itself." },
     { "ui_organ",        "Organ",
-      "Which organ's circuits play: SSO-25, the Lincolnwood's tubes, or the transistors of the Lowrey H25R, with softer keys, mellower flutes and hollower low notes. "
-      "The panel changes with it, metal or wood, and the flutes are called Tibias on the H25R. The side pressed in plays. Presets keep it." },
+      "Whose circuits play: SSO-25, the Lincolnwood's tubes; H25R, a transistor Lowrey, mellower and softer; MX-1 (1980), integrated circuits, "
+      "with nearly sine flutes, their own tremolo and a percussion near a Hammond's. Tabs the real one lacked play from its tones too. Presets keep the choice." },
     { "ui_limiter",      "LIMITER",
       "Keeps a full registration from breaking up the tubes, as the lamp and photocell in the Lowrey H25R's amplifiers did: loud chords are held back and a little quieter. DRIVE comes after it and still dirties. "
       "Off on LINE. Saved with the project, not in presets." },

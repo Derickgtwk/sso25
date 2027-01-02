@@ -105,19 +105,21 @@ public:
     // menu. Two parts of it are saved, by name, as they were two choices until then, and a preset may mix them (-1):
     // the keying (neons and contacts, or the H25R's diodes; "GAK25H" in a preset from before is the H25R's now) and
     // the tone generator with its foldback and flute groups (dsp/ToneGenerator.h). One saved without them gets the Lincolnwood's.
-    static constexpr const char* organName (int v) noexcept { return v == 1 ? "H25R" : v == 0 ? "Lincolnwood" : "Mixed"; }
+    static constexpr const char* organName (int v) noexcept { return v == 2 ? "MX-1" : v == 1 ? "H25R" : v == 0 ? "Lincolnwood" : "Mixed"; }
+    static constexpr int kNumOrgans = 3;
     int getOrgan() const noexcept { const int k = keying.load(); return k == generator.load() ? k : -1; }
     void setOrgan (int v) noexcept { setKeying (v); setGenerator (v); }
     static constexpr const char* kPresetKeying     = "keying";
-    static constexpr const char* keyingName (int v) noexcept { return organName (v == 1 ? 1 : 0); }
-    static int keyingIndex (const yup::String& n) { return n == keyingName (0) ? 0 : n == keyingName (1) || n == "GAK25H" ? 1 : -1; }
+    static constexpr const char* keyingName (int v) noexcept { return generatorName (v); }
+    static int keyingIndex (const yup::String& n) { return n == "GAK25H" ? 1 : generatorIndex (n); }
     int getKeying() const noexcept { return keying.load(); }
     int getChoirVowel() const noexcept { return choirVowelNow.load (std::memory_order_relaxed); }
-    void setKeying (int v) noexcept { keying = yup::jlimit (0, 1, v); }
+    void setKeying (int v) noexcept { keying = yup::jlimit (0, kNumOrgans - 1, v); }
     static constexpr const char* kPresetGenerator  = "generator";
-    static constexpr const char* generatorName (int v) noexcept { return organName (v == 1 ? 1 : 0); }
+    static constexpr const char* generatorName (int v) noexcept { return organName (v > 0 && v < kNumOrgans ? v : 0); }
+    static int generatorIndex (const yup::String& n) { for (int v = 0; v < kNumOrgans; ++v) if (n == organName (v)) return v; return -1; }
     int getGenerator() const noexcept { return generator.load(); }
-    void setGenerator (int v) noexcept { generator = yup::jlimit (0, 1, v); }
+    void setGenerator (int v) noexcept { generator = yup::jlimit (0, kNumOrgans - 1, v); }
     // The H25R's optical limiter before the pre-amps (dsp/LampLimiter.h; owner, 2027-01-01), for either organ. Saved with the project and
     // not in presets, so it stays as it is while presets change.
     bool getLimiter() const noexcept { return limiter.load(); }
@@ -326,7 +328,7 @@ private:
                             *splitNote {}, *midiChannel[3] {}, *chorus {}, *chorusSpeed {}, *strChorus {}, *strCancel {}, *strSustain {},
                             *strAnim {}, *strVolume {}, *strBalance {}, *strBass {}, *strTreble {}, *ensemble {},
                             *symphOn {}, *choir[3] {}, *choirVolume {}, *choirVowel {}, *strLow {}, *strHigh {}, *strTouchVib {},
-                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *h25Strings[5] {},
+                            *strManual {}, *strReverb {}, *stringsModel {}, *stringsSet {}, *leslieCeleste {}, *mx1Trem {}, *percHarmonic {}, *h25Strings[5] {},
                             *synthF[lowrey::kNumSynthFaders] {}, *synthWave {}, *synthFilter {}, *synthMode {},
                             *synthManual {}, *synthCancel {}, *ensembleManual {}, *ensTibia {}, *ensReed {},
                             *percussion {}, *plainRepeat {}, *accompLevel {}, *synthMix[lowrey::kNumSynthMixFaders] {},

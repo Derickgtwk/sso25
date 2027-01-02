@@ -367,6 +367,9 @@ jobs:
           "$py" tests/states/choices.py change now.vst3state other.vst3state
           "$host" "$mod" loadstate other.vst3state again.vst3state > /dev/null
           "$py" tests/states/choices.py check again.vst3state
+          "$py" tests/states/choices.py change now.vst3state other.vst3state MX-1
+          "$host" "$mod" loadstate other.vst3state again.vst3state > /dev/null
+          "$py" tests/states/choices.py check again.vst3state MX-1
           echo "== CLAP midi"
           claphost=$(find build -path build/_deps -prune -o \( -name ClapHost -o -name ClapHost.exe \) -type f -print | head -1)
           clapmod="$SSO25_DEST/CLAP/SSO-25.clap"

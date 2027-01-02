@@ -8,6 +8,7 @@
 #include <cmath>
 #include <iterator>
 #include <memory>
+#include <string_view>
 #include <utility>
 #if YUP_EMSCRIPTEN
 #include <emscripten.h>
@@ -37,6 +38,7 @@ constexpr float kSynthHeadH = 13, kSynthGap = 5;   // a module's title strip, th
 constexpr int kSynthColumns = 24;
 constexpr float kSynthCaps = 1.4f, kSynthText = 1.27f;   // its faders' caps and names against the plate's
 constexpr float keySlipH = 16; // the name printed on the Great's title rule, between the manuals
+constexpr float kGlassFrame = 0.53f;   // the MX-1's white frame stands this far down its tabs
 constexpr float tabMoveSeconds = 0.085f; // how long a tab takes to tip over
 } // namespace dims
 
@@ -116,6 +118,52 @@ void slantedSheen (yup::Graphics& g, R face, float alpha)
     g.fillRect (face);
 }
 
+// The MX-1's plastics (owner's photos, 2027-01-02): the flutes clear, the reeds red, the strings and the effect voices yellow, what shapes
+// the notes green, the presets and percussions blue (here the Solo tabs, the couplers and the Wow Wow), the volumes and the pedals smoke, the AOC purple.
+enum class Glass { Clear, Red, Yellow, Green, Blue, Smoke, Purple };
+Glass glassOf (const char* id)
+{
+    const std::string_view t (id);
+    auto has = [t] (std::initializer_list<const char*> words) { for (auto* w : words) if (t.find (w) != t.npos) return true; return false; };
+    if (has ({ "aoc" })) return Glass::Purple;
+    if (has ({ "ped_", "_vol_", "accomp_level", "accomp8" })) return Glass::Smoke;
+    if (has ({ "sust", "attack", "glide", "vib_", "repeat" })) return Glass::Green;
+    if (has ({ "ens_reed", "pan_reed", "stereo_reed", "chorus" }) || t == "ensemble") return Glass::Red;
+    if (has ({ "flute", "piccolo", "quint", "tonecolor", "nazard", "tibia", "melodia", "pan_", "stereo_", "leslie", "brilliance" })) return Glass::Clear;
+    if (has ({ "solo", "s2g", "swell_", "wow", "percussion", "chiff", "ensemble_manual" })) return Glass::Blue;
+    if (has ({ "fx_", "string", "cello", "viola" })) return Glass::Yellow;
+    return Glass::Red;
+}
+yup::Color glassColour (const char* id)
+{
+    switch (glassOf (id))
+    {
+        case Glass::Clear:  return yup::Color (0xff8d8c86);
+        case Glass::Red:    return yup::Color (0xff9c1526);
+        case Glass::Yellow: return yup::Color (0xffb3a00c);
+        case Glass::Green:  return yup::Color (0xff0b8a52);
+        case Glass::Blue:   return yup::Color (0xff1d45a6);
+        case Glass::Smoke:  return yup::Color (0xff4a4b4f);
+        case Glass::Purple: break;
+    }
+    return yup::Color (0xff5a2a7c);
+}
+bool glassIsPale (const char* id) { const auto c = glassOf (id); return c == Glass::Clear || c == Glass::Yellow || c == Glass::Smoke; }
+yup::Color glassLight (const char* id)   // what its lamp, a warm bulb, looks like through it
+{
+    switch (glassOf (id))
+    {
+        case Glass::Clear:  return yup::Color (0xfffff0cf);
+        case Glass::Red:    return yup::Color (0xffff4a3c);
+        case Glass::Yellow: return yup::Color (0xffffe94a);
+        case Glass::Green:  return yup::Color (0xff3df08c);
+        case Glass::Blue:   return yup::Color (0xff5b93ff);
+        case Glass::Smoke:  return yup::Color (0xffd9c9a6);
+        case Glass::Purple: break;
+    }
+    return yup::Color (0xffc77bff);
+}
+
 // Footages as the console prints them: 5⅓' and 2⅔' with one fraction glyph each (the definitions
 // and the parameter names keep plain "5 1/3'"); narrower, so they stay legible on a small window
 yup::String printedFeet (const yup::String& s)
@@ -183,6 +231,105 @@ TabButton::TabButton (const TabDef& d, bool isRocker, bool isEffect, bool isGrea
     setPaintMargin (3.0f, 3.0f, 3.0f, 6.0f); // room for the soft shadows
     // every tab is new and clean, none yellowed with age (owner, 2026-12-17)
     age = 0.0f;
+}
+
+bool TabButton::litIn (int mode) const
+{
+    if (! threeWay) return rocker || *def.up != 0 ? mode == 1 : mode == 2;
+    const int state = rocker ? mode : mode == 0 ? 0 : mode == -1 ? 1 : 2;
+    // one that rests in its middle (Stop, Centre, Both) is dark there; the others at the top
+    const auto* w = words();
+    const yup::String middle (w != nullptr ? w[1] : "");
+    return state != (middle == "Stop" || middle == "Centre" || middle == "Both" ? 1 : 0);
+}
+
+float TabButton::glowNow() const
+{
+    const float t = progress * progress * (3.0f - 2.0f * progress);
+    return (litIn (fromMode) ? 1.0f - t : 0.0f) + (litIn (shownMode) ? t : 0.0f);
+}
+
+yup::Font TabButton::letters (float height) const { return glass ? skin::serifItalic (height * 1.22f) : skin::sans (height); }
+yup::String TabButton::printed (const yup::String& s) const { return glass ? s : s.toUpperCase(); }
+
+void TabButton::paintGlass (yup::Graphics& g, const yup::Path& shape, R face, float glow, float topIn, float bottomIn)
+{
+    const auto c = glassColour (def.id), light = glassLight (def.id);
+    const auto black = yup::Colors::black, white = yup::Colors::white;
+    const float x0 = face.getX(), y0 = face.getY(), w = face.getWidth(), h = face.getHeight(), y1 = face.getBottom(), cx = face.getCenterX();
+    auto stop = [y0, h] (yup::Color k, float at) { return yup::ColorGradient::ColorStop (k, 0.0f, y0 + h * at, at); };
+    // behind the plastic is the black console: dark where it is thin, its own colour where light gathers, in the thick lower end
+    g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Linear, {
+        stop (skin::mix (c, white, 0.20f), 0.0f), stop (skin::mix (c, black, 0.42f), 0.15f), stop (skin::mix (c, black, 0.66f), 0.50f),
+        stop (skin::mix (c, black, 0.56f), 0.58f), stop (skin::mix (c, black, 0.30f), 0.88f), stop (skin::mix (c, white, 0.12f), 1.0f) }));
+    g.fillPath (shape);
+    {
+        auto saved = g.saveState();
+        g.setClipPath (shape);
+        // the lamp, under the lettering: it fills the plastic and fades towards the ends
+        if (glow > 0.001f)
+        {
+            g.setFillColor (light.withAlpha (0.24f * glow));
+            g.fillRect (face);
+            const float ly = y0 + h * 0.34f;
+            g.setFillColorGradient (yup::ColorGradient (yup::ColorGradient::Radial, {
+                yup::ColorGradient::ColorStop (skin::mix (light, white, 0.45f).withAlpha (0.96f * glow), cx, ly, 0.0f),
+                yup::ColorGradient::ColorStop (light.withAlpha (0.74f * glow), cx, ly + h * 0.25f, 0.45f),
+                yup::ColorGradient::ColorStop (light.withAlpha (0.0f), cx, ly + h * 0.56f, 1.0f) }));
+            g.fillRect (face);
+        }
+        // the frame printed on the console goes on behind a hanging tab and shows through it
+        if (! rocker)
+        {
+            const float fy = getHeight() * dims::kGlassFrame;
+            g.setFillColor (skin::mix (skin::mix (c, light, glow), white, 0.55f).withAlpha (0.75f));
+            g.fillRect (R (x0, fy - 0.8f, w, 1.6f));
+            g.setFillColor (black.withAlpha (0.28f * (1.0f - 0.7f * glow)));
+            g.fillRect (R (x0, fy + 0.8f, w, 1.2f));
+        }
+        // the ground upper edge, where it hangs in the slot, with the notch of its spring
+        const float cap = h * 0.085f;
+        g.setFillColorGradient (skin::vgrad (white.withAlpha (0.34f), y0, white.withAlpha (0.10f), y0 + cap));
+        g.fillRect (R (x0, y0, w, cap));
+        g.setFillColor (black.withAlpha (0.30f));
+        g.fillRect (R (x0, y0 + cap, w, 0.8f));
+        if (! rocker) g.fillRect (R (cx - 3.0f, y0 + cap * 0.25f, 6.0f, cap * 0.5f));
+        // an end that is tipped in lies in the console's shade, less so with the light on
+        const float shade = 0.60f * (1.0f - (glassIsPale (def.id) ? 0.80f : 0.55f) * glow);   // (dark letters stand on the pale ones)
+        if (topIn > 0.001f)
+        {
+            g.setFillColorGradient (skin::vgrad (black.withAlpha (shade * topIn), y0, black.withAlpha (0.0f), y0 + h * 0.45f));
+            g.fillRect (R (x0, y0, w, h * 0.45f));
+        }
+        if (bottomIn > 0.001f)
+        {
+            g.setFillColorGradient (skin::vgrad (black.withAlpha (0.0f), y1 - h * 0.42f, black.withAlpha (shade * bottomIn), y1));
+            g.fillRect (R (x0, y1 - h * 0.42f, w, h * 0.42f));
+        }
+        // polished: a clear-cut reflection of the window on the upper part, and the long edges
+        g.setFillColorGradient (skin::vgrad (white.withAlpha (0.20f), y0 + cap, white.withAlpha (0.03f), y0 + h * 0.44f));
+        g.fillRect (R (x0 + w * 0.07f, y0 + cap + 1.0f, w * 0.86f, h * 0.44f - cap));
+        const float ew = yup::jmax (2.0f, w * 0.07f);
+        g.setFillColorGradient (yup::ColorGradient (white.withAlpha (0.42f), x0, 0.0f, white.withAlpha (0.0f), x0 + ew, 0.0f));
+        g.fillRect (R (x0, y0, ew, h));
+        g.setFillColorGradient (yup::ColorGradient (white.withAlpha (0.0f), x0 + w - ew, 0.0f, white.withAlpha (0.26f), x0 + w, 0.0f));
+        g.fillRect (R (x0 + w - ew, y0, ew, h));
+    }
+    // the edge of clear plastic carries the light round the tab, most at its rounded lower end
+    const auto edge = skin::mix (skin::mix (c, white, 0.50f), skin::mix (light, white, 0.40f), glow);
+    g.setStrokeWidth (1.3f);
+    g.setStrokeColorGradient (skin::vgrad (edge.withAlpha (0.35f + 0.25f * glow), y0 + h * 0.35f, edge.withAlpha (0.85f + 0.15f * glow), y1));
+    g.strokePath (shape);
+    // and its back edge is seen through it, a little inside
+    {
+        auto saved = g.saveState();
+        g.setClipPath (shape);
+        skin::transformInside (g, yup::AffineTransform::scaling (1.0f - 5.0f / w, 1.0f - 3.4f / h, cx, y0));
+        g.setStrokeWidth (0.7f);
+        g.setStrokeColor (edge.withAlpha (0.26f));
+        g.strokePath (shape);
+    }
+    if (hover) { g.setFillColor (white.withAlpha (0.06f)); g.fillPath (shape); }
 }
 
 void TabButton::setFluteNames (bool h25r)
@@ -354,6 +501,13 @@ void TabButton::paintShadow (yup::Graphics& g)
     skin::softShadow (g, shape, 0.6f + 0.8f * u, 2.2f + 3.8f * u, 0.7f + 5.8f * u, 0.90f - 0.25f * u);
     // where the tablet meets the rail and its edges come close to the metal
     skin::softShadow (g, shape, 0.2f, 0.5f + 0.7f * u, 0.5f + 0.6f * u, 0.55f + 0.10f * (1.0f - u));
+    // a lit tab shines on the black lacquer round it
+    if (const float glow = glass ? glowNow() : 0.0f; glow > 0.001f)
+    {
+        g.setFillColor (glassLight (def.id).withAlpha (0.50f * glow));
+        g.setFeather (7.0f);
+        g.fillPath (shape);
+    }
 }
 
 bool TabButton::takeShadowChange()
@@ -380,6 +534,23 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
     const auto shape = tabletPath (face, r, p.insetTop, p.insetBottom, rb);
 
     // its shadow on the metal is drawn by the editor's shadow layer behind the tabs (paintShadow)
+    const auto lettering = [&]
+    {
+        // it follows the tablet: squeezed towards the end that swung away
+        auto saved = g.saveState();
+        const float sy = face.getHeight() / full.getHeight();
+        const float sx = (face.getWidth() - 1.6f * p.insetTop) / face.getWidth();
+        const float anchorY = p.dropTop > p.liftBottom ? face.getBottom() : face.getY();
+        skin::transformInside (g, yup::AffineTransform::scaling (sx, sy, face.getCenterX(), anchorY));
+        // three positions: the word of the one it rests in (level has the middle one)
+        paintLabel (g, full, threeWay ? (shownMode == -1 ? 2 : (shownMode == 1 ? 3 : 1)) : (int) p.label);
+    };
+    if (glass)
+    {
+        paintGlass (g, shape, face, glowNow(), p.shadeTop, p.shadeBottom);
+        lettering();
+        return;
+    }
 
     // flat, even plastic (the tablet is straight), a touch darker towards the lower end
     {
@@ -473,14 +644,7 @@ void TabButton::paintTablet (yup::Graphics& g, const Pose& p, bool)
         g.fillPath (shape);
     }
 
-    // the lettering follows the tablet: squeezed towards the end that swung away
-    auto saved = g.saveState();
-    const float sy = face.getHeight() / full.getHeight();
-    const float sx = (face.getWidth() - 1.6f * p.insetTop) / face.getWidth();
-    const float anchorY = p.dropTop > p.liftBottom ? face.getBottom() : face.getY();
-    skin::transformInside (g, yup::AffineTransform::scaling (sx, sy, face.getCenterX(), anchorY));
-    // three positions: the word of the one it rests in (level has the middle one)
-    paintLabel (g, full, threeWay ? (shownMode == -1 ? 2 : (shownMode == 1 ? 3 : 1)) : (int) p.label);
+    lettering();
 }
 
 // A rocker tab: it pivots about its middle and always has one end pressed in. pos 0: upper end
@@ -506,6 +670,21 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
     // the end that stands out casts its shadow down onto the rail
     skin::softShadow (g, shape, 0.0f, 2.0f + 1.2f * u, 2.6f, 0.40f + 0.15f * u);
     skin::softShadow (g, shape, 0.0f, 1.0f + 0.6f * u, 0.8f, 0.70f);
+
+    const auto lettering = [&]
+    {
+        auto saved = g.saveState();
+        const float sy = face.getHeight() / full.getHeight();
+        const float sx = (face.getWidth() - 1.2f * inset) / face.getWidth();
+        skin::transformInside (g, yup::AffineTransform::scaling (sx, sy, face.getCenterX(), face.getY() + (face.getBottom() - face.getY()) * u));
+        paintLabel (g, full, threeWay ? (pos < 0.25f ? 1 : (pos > 0.75f ? 3 : 2)) : (u >= 0.5f ? 1 : 2));
+    };
+    if (glass)
+    {
+        paintGlass (g, shape, face, glowNow(), ua, la);
+        lettering();
+        return;
+    }
 
     // The two halves are two flat planes of moulded plastic meeting at the pivot. The half that
     // stands out faces the light above; the pressed one turns away from it, darkest at its end,
@@ -626,11 +805,7 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
         g.fillPath (shape);
     }
 
-    auto saved = g.saveState();
-    const float sy = face.getHeight() / full.getHeight();
-    const float sx = (face.getWidth() - 1.2f * inset) / face.getWidth();
-    skin::transformInside (g, yup::AffineTransform::scaling (sx, sy, face.getCenterX(), face.getY() + (face.getBottom() - face.getY()) * u));
-    paintLabel (g, full, threeWay ? (pos < 0.25f ? 1 : (pos > 0.75f ? 3 : 2)) : (u >= 0.5f ? 1 : 2));
+    lettering();
 }
 
 // Printed lettering. For tabs that rock, state 1 = upper word engaged, 2 = lower word engaged. One rule
@@ -639,7 +814,8 @@ void TabButton::paintRocker (yup::Graphics& g, float pos)
 void TabButton::paintLabel (yup::Graphics& g, R face, int state)
 {
     const auto look = lookFor (def, effect, great, rocker, age);
-    const auto ink = look.ink;
+    // white on the clear plastic, dark where the lamp shines through the pale ones
+    const auto ink = ! glass ? look.ink : glassIsPale (def.id) && glowNow() > 0.5f ? yup::Color (0xff17130c) : yup::Color (0xfffbfbf8);
     const bool two = *def.up != 0 || rocker;
     // a rocker with no words of its own (Swell Cancel, the pedal voices) is Off at the top, On at the bottom
     const char* const upWord = *def.up != 0 ? def.up : "Off";
@@ -652,7 +828,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         // three positions: the three words, top / middle / bottom, the engaged one in full ink
         // (state 1, 2, 3)
         const float fsWord = kRockWord;
-        const auto wf = skin::sans (fsWord);
+        const auto wf = letters (fsWord);
         const float hW = fsWord + 3.0f;
         const R top (area.getX(), area.getY() + face.getHeight() * 0.06f, area.getWidth(), hW);
         const R middle (area.getX(), face.getCenterY() - hW * 0.5f, area.getWidth(), hW);
@@ -662,7 +838,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         for (int i = 0; i < 3; ++i)
         {
             g.setFillColor (ink.withAlpha (state == i + 1 ? 1.0f : kWordOff));
-            skin::text (g, yup::String (words[i]).toUpperCase(), wf, where[i], C, 0.06f);
+            skin::text (g, printed (yup::String (words[i])), wf, where[i], C, 0.06f);
         }
         if (threeName != nullptr)
         {
@@ -670,7 +846,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
             const float fs = kTabName - 0.4f;
             const R nameR (area.getX(), (top.getBottom() + middle.getY()) * 0.5f - (fs + 1.4f) * 0.5f, area.getWidth(), fs + 1.4f);
             g.setFillColor (ink);
-            skin::text (g, yup::String (unhyphenated (name())).toUpperCase(), skin::sans (fs), nameR, C, 0.05f, 0.7f);
+            skin::text (g, printed (yup::String (unhyphenated (name()))), letters (fs), nameR, C, 0.05f, 0.7f);
         }
         return;
     }
@@ -679,18 +855,18 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     {
         // small word at the top, name, small word near the lower end
         const float fsWord = kRockWord, fs = kTabName - 0.4f;
-        const auto wf = skin::sans (fsWord);
+        const auto wf = letters (fsWord);
         const R top (area.getX(), area.getY() + face.getHeight() * 0.07f, area.getWidth(), fsWord + 3.0f);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.12f - (fsWord + 3.0f), area.getWidth(), fsWord + 3.0f);
         auto word = [&] (const char* text, R at, bool engaged)
         {
             g.setFillColor (ink.withAlpha (engaged ? 1.0f : kWordOff));
-            skin::text (g, yup::String (text).toUpperCase(), wf, at, C, 0.08f);
+            skin::text (g, printed (yup::String (text)), wf, at, C, 0.08f);
         };
         word (def.up, top, state == 1);
         word (def.dn, bottom, state == 2);
 
-        const auto nf = skin::sans (fs);
+        const auto nf = letters (fs);
         yup::StringArray lines;
         lines.addTokens (unhyphenated (name()), " ", "");
         if (*def.foot != 0) lines.add (printedFeet (def.foot));
@@ -698,7 +874,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         g.setFillColor (ink);
         for (auto& l : lines)
         {
-            skin::text (g, l.toUpperCase(), nf, { area.getX(), y, area.getWidth(), fs + 1.4f }, C, 0.05f);
+            skin::text (g, printed (l), nf, { area.getX(), y, area.getWidth(), fs + 1.4f }, C, 0.05f);
             y += fs + 1.4f;
         }
         return;
@@ -707,25 +883,25 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     if (two)
     {
         const float fsWord = kRockWord;
-        const auto wf = skin::sans (fsWord);
+        const auto wf = letters (fsWord);
         const R top (area.getX(), area.getY() + face.getHeight() * 0.06f, area.getWidth(), fsWord + 3.0f);
         const R bottom (area.getX(), area.getBottom() - face.getHeight() * 0.07f - (fsWord + 3.0f), area.getWidth(), fsWord + 3.0f);
         g.setFillColor (ink.withAlpha (state == 1 ? 1.0f : kWordOff));
-        skin::text (g, yup::String (upWord).toUpperCase(), wf, top, C, 0.06f);
+        skin::text (g, printed (yup::String (upWord)), wf, top, C, 0.06f);
         g.setFillColor (ink.withAlpha (state == 2 ? 1.0f : kWordOff));
-        skin::text (g, yup::String (dnWord).toUpperCase(), wf, bottom, C, 0.06f);
+        skin::text (g, printed (yup::String (dnWord)), wf, bottom, C, 0.06f);
 
         // the name between them, on as many lines as it has words that do not fit together
         const float fs = kRockName;
-        const auto nf = skin::sans (fs);
+        const auto nf = letters (fs);
         yup::StringArray lines;
-        const auto printed = printedFeet (unhyphenated (name()).toUpperCase());
+        const auto whole = printedFeet (printed (unhyphenated (name())));
         // like JUCE's drawFittedText: a name a little too wide stays on one line, squeezed
-        if (skin::textWidth (printed, nf, 0.04f) <= area.getWidth() * kSqueezeBeforeWrap) lines.add (printed);
-        else if (! printed.contains (" ") && unhyphenated (name()) != yup::String (name()))
+        if (skin::textWidth (whole, nf, 0.04f) <= area.getWidth() * kSqueezeBeforeWrap) lines.add (whole);
+        else if (! whole.contains (" ") && unhyphenated (name()) != yup::String (name()))
         {
             // one long word with a hyphenation mark ("Brill-iance"): split there, as the console does
-            const auto marked = yup::String (name()).toUpperCase();
+            const auto marked = printed (yup::String (name()));
             lines.add (marked.upToFirstOccurrenceOf ("-", true, false));
             lines.add (marked.fromFirstOccurrenceOf ("-", false, false));
         }
@@ -733,7 +909,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
         {
             // word wrap: as many words on a line as fit
             yup::StringArray words;
-            words.addTokens (printed, " ", "");
+            words.addTokens (whole, " ", "");
             for (auto& wd : words)
             {
                 if (! lines.isEmpty() && skin::textWidth (lines[lines.size() - 1] + " " + wd, nf, 0.04f) <= area.getWidth())
@@ -755,7 +931,7 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
 
     // stop tablet: small, widely spaced capitals in the upper part; effect keying lower down
     const float fs = kTabName, lineH = fs + 1.2f;
-    const auto nf = skin::sans (fs);
+    const auto nf = letters (fs);
     const auto lines = nameLines (name(), nf, 0.05f, area.getWidth());
     float y = area.getY() + face.getHeight() * 0.12f;
     // as on the console's tabs, the footage line sits at the same height on every tab of a row:
@@ -764,17 +940,17 @@ void TabButton::paintLabel (yup::Graphics& g, R face, int state)
     g.setFillColor (ink);
     for (auto& l : lines)
     {
-        skin::text (g, l.toUpperCase(), nf, { area.getX(), y, area.getWidth(), lineH }, C, 0.05f);
+        skin::text (g, printed (l), nf, { area.getX(), y, area.getWidth(), lineH }, C, 0.05f);
         y += lineH;
     }
     if (*def.foot != 0)
-        skin::text (g, printedFeet (def.foot), skin::sans (kTabFoot), { area.getX(), y, area.getWidth(), lineH }, C, 0.03f, 0.6f);
+        skin::text (g, printedFeet (def.foot), letters (kTabFoot), { area.getX(), y, area.getWidth(), lineH }, C, 0.03f, 0.6f);
     if (*def.sub != 0)
     {
         // the keying printed on an effect tab, on up to three lines
-        const auto sf = skin::sans (kTabSub);
+        const auto sf = letters (kTabSub);
         yup::StringArray words, subLines;
-        const auto sub = yup::String (def.sub).toUpperCase();
+        const auto sub = printed (yup::String (def.sub));
         words.addTokens (sub, " ", "");
         if (skin::textWidth (sub, sf, 0.04f) <= area.getWidth() * kSqueezeBeforeWrap) words = { sub };
         for (auto& wd : words)
@@ -828,9 +1004,9 @@ void Piston::mouseUp (const yup::MouseEvent&)
     repaint();
 }
 
-// A white wall switch lying in the wood, as for a light or a doorbell (owner, 2027-01-01): one rocker, down on the side that is on, its name
-// dark there. Drawn whole behind its two halves, which only take the clicks.
-void Piston::paintWallSwitch (yup::Graphics& g, R area, Piston (&halves)[2])
+// A white wall switch lying in the wood, as for a light or a doorbell (owner, 2027-01-01): three keys side by side, the
+// one that is on pressed in, its name dark there. Drawn whole behind them, they only take the clicks.
+void Piston::paintWallSwitch (yup::Graphics& g, R area, Piston (&halves)[3])
 {
     const auto outer = area.withTrimmedBottom (3.0f).withTrimmedTop (0.5f).reduced (0.8f, 0.0f);
 
@@ -847,13 +1023,15 @@ void Piston::paintWallSwitch (yup::Graphics& g, R area, Piston (&halves)[2])
     g.setFillColor (yup::Color (0xff6f6b62));
     g.fillRoundedRect (well, 2.2f);
 
-    // the rocker's halves: one stands out, the other slopes down to its end and lies in the plate's shade
+    // the keys: one is in and lies in the plate's shade, the others stand out. The outer two rock on the middle's side
     for (auto& half : halves)
     {
-        const bool left = &half == halves, in = half.down || (half.isLatched && half.isLatched());
+        const int place = (int) (&half - halves);
+        const bool left = place == 0, in = half.down || (half.isLatched && half.isLatched());
         half.lastLatched = half.isLatched && half.isLatched();
         auto face = well.reduced (0.8f, 0.8f);
-        face = left ? face.withWidth (face.getWidth() * 0.5f) : face.withTrimmedLeft (face.getWidth() * 0.5f);
+        const float third = face.getWidth() / 3.0f;
+        face = R (face.getX() + third * (float) place, face.getY(), third, face.getHeight());
         const float end = left ? face.getX() : face.getRight(), middle = left ? face.getRight() : face.getX();
         if (in)
         {
@@ -2074,10 +2252,10 @@ LowreyAudioProcessorEditor::LowreyAudioProcessorEditor (LowreyAudioProcessor& p)
         bar.onGesture = [this, &d] (bool begin) { auto* p = proc.param (d.id); if (begin) p->beginChangeGesture(); else p->endChangeGesture(); };
         wire (bar, d.id, [&d] { return d.id; });
     }
-    // both organs in sight, pressed in at the one that plays (neither for a preset that mixes them)
+    // the organs in sight, pressed in at the one that plays (neither for a preset that mixes them)
     organSwitch.fn = [this] (yup::Graphics& g) { Piston::paintWallSwitch (g, organSwitch.getLocalBounds(), organKeys); };
     surface.addAndMakeVisible (organSwitch);
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < LowreyAudioProcessor::kNumOrgans; ++i)
     {
         organKeys[i].isLatched = [this, i] { return proc.getOrgan() == i; };
         organKeys[i].onPress = [this, i]
@@ -2557,6 +2735,8 @@ void LowreyAudioProcessorEditor::showOutputMenu()
         });
     const bool multiRank = mode == kLeslieInternal && proc.getLeslieUnit() == Speakers::k102, celeste = proc.getPlain (kParamLeslieCeleste) > 0.5f;
     m.item ("Multi-Rank Celeste (102/103 only)", multiRank, celeste, [this, celeste] { proc.setPlain (kParamLeslieCeleste, celeste ? 0.0f : 1.0f); timerCallback(); });
+    const bool mx1 = proc.getGenerator() == 2, rotor = proc.getPlain (kParamMX1Trem) > 0.5f;
+    m.item ("MX-1's electronic tremolo for its flutes (MX-1 only)", mx1, rotor, [this, rotor] { proc.setPlain (kParamMX1Trem, rotor ? 0.0f : 1.0f); timerCallback(); });
     m.separator();
     auto way = [&] (const char* text, int value)
     {
@@ -2585,14 +2765,45 @@ yup::String LowreyAudioProcessorEditor::shownName (const yup::AudioParameter& p)
 void LowreyAudioProcessorEditor::dressPanel()
 {
     nameFlutes();
-    const bool wood = proc.getOrgan() == 1;
-    if (wood == woodPanel) return;
-    woodPanel = wood;
-    for (auto* c : panelControls) c->onWood = wood;
+    const int organ = std::max (0, proc.getOrgan());   // a preset that mixes them: the Lincolnwood's
+    const bool changed = organ != panelOf;
+    if (! changed && ! placesChanged) return;
+    placesChanged = false;
+    panelOf = organ;
+    woodPanel = organ == 1;
+    for (auto& t : tabs) t->setGlass (organ == 2);
+    // (the aluminium lies where the layout has the rockers, so this is also asked after the layout changed)
+    for (auto* c : panelControls) c->onWood = woodPanel || (organ == 2 && onAlloy (c->getBounds()));
     for (auto* p : plateControls())
         if (auto* c = dynamic_cast<Control*> (p)) c->onWood = false;
+    if (! changed) return;
     background.repaint();
+    tabShadows.repaint();
     for (auto* c : panelControls) c->repaint();
+}
+
+// The MX-1's aluminium: under each row of rockers and faders, from its title's line down to the next row
+std::vector<yup::Rectangle<float>> LowreyAudioProcessorEditor::alloyBands() const
+{
+    std::vector<R> bands;
+    for (const auto& s : sections)
+    {
+        bool hanging = false;
+        for (const auto& grp : s.groups) for (auto* t : grp.tabs) hanging = hanging || ! t->isRocker();
+        if (hanging) continue;
+        float end = panelUpper.getBottom();
+        for (const auto& other : sections) if (other.area.getY() > s.area.getY() + 1.0f) end = std::min (end, other.area.getY());
+        const R band = skin::edges (panelUpper.getX(), s.area.getY() - 2.0f, panelUpper.getRight(), end == panelUpper.getBottom() ? end : end - 2.0f);
+        if (! bands.empty() && std::abs (bands.back().getBottom() - band.getY()) < 3.0f) bands.back() = bands.back().unionWith (band);
+        else if (bands.empty() || ! bands.back().intersects (band)) bands.push_back (band);
+    }
+    return bands;
+}
+
+bool LowreyAudioProcessorEditor::onAlloy (R place) const
+{
+    for (const auto& b : alloyBands()) if (b.contains (place.getCenter())) return true;
+    return false;
 }
 
 void LowreyAudioProcessorEditor::showLayoutMenu()
@@ -2614,6 +2825,14 @@ void LowreyAudioProcessorEditor::showParamMenu (const yup::String& paramID, yup:
 
     auto m = newMenu (&from);
     m.header (shownName (*prm));
+    if (paramID == kParamPercussion && proc.getGenerator() == 2)
+    {
+        // the MX-1's two buttons: the flute its percussion strikes
+        const bool third = proc.getPlain (kParamPercHarmonic) > 0.5f;
+        m.item ("Harmonic 4'", true, ! third, [this] { proc.setPlain (kParamPercHarmonic, 0.0f); });
+        m.item ("Harmonic 2 2/3'", true, third, [this] { proc.setPlain (kParamPercHarmonic, 1.0f); });
+        m.separator();
+    }
     if (lastTouched == &from)   // a finger has no balloon of its own
         m.item ("What it does", true, false, [this, &from, helpId = hoveredHelp] { showHelp (from, helpId, true); });
 
@@ -2733,6 +2952,7 @@ void LowreyAudioProcessorEditor::showGlobalMenu (yup::Point<float> at)
         organMenu.note ("Tone generator, flute filters and key envelopes. Saved in presets");
         organMenu.item ("SSO-25  (the Lincolnwood's tubes: crisp keys, 4' and 2' fold back from the high F)", true, organ == 0, [this] { proc.setOrgan (0); proc.changedByHand(); });
         organMenu.item ("H25R  (transistors: softer keys, mellower flutes, tones that go higher)", true, organ == 1, [this] { proc.setOrgan (1); proc.changedByHand(); });
+        organMenu.item ("MX-1  (integrated circuits: near sine flutes, an electronic tremolo, harmonic percussion)", true, organ == 2, [this] { proc.setOrgan (2); proc.changedByHand(); });
         if (organ < 0)   // a preset from when they were two choices
             organMenu.note (yup::String ("This preset mixes them: tones ") + LowreyAudioProcessor::generatorName (proc.getGenerator())
                             + ", keys " + LowreyAudioProcessor::keyingName (proc.getKeying()));
@@ -3401,6 +3621,7 @@ float LowreyAudioProcessorEditor::groupAdvance (const Group& g) const
 
 void LowreyAudioProcessorEditor::layout()
 {
+    placesChanged = true;
     using namespace dims;
 
     // The Lincolnwood has its sustain and attack tabs at the head of the Special Effects, in one line with them (photo;
@@ -3754,9 +3975,9 @@ void LowreyAudioProcessorEditor::layout()
             return x + gap;
         };
         // which organ plays, beside the plugin's name (owner, 2026-12-31)
-        float x = insert (woodArea.getX() + 224.0f, { { &organKeys[0], 54.0f }, { &organKeys[1], 54.0f } });
+        float x = insert (woodArea.getX() + 224.0f, { { &organKeys[0], 46.0f }, { &organKeys[1], 46.0f }, { &organKeys[2], 46.0f } });
         for (auto& k : organKeys) k.setBounds ({ k.getX(), wy - 2.0f, k.getWidth(), 31.0f });
-        organSwitch.setBounds ({ organKeys[0].getX(), wy - 2.0f, 108.0f, 31.0f });
+        organSwitch.setBounds ({ organKeys[0].getX(), wy - 2.0f, 138.0f, 31.0f });
         x = insert (x, { { &symphButton, 64.0f }, { &limiterButton, 70.0f }, { &splitButton, 66.0f } });
         x = insert (x, { { &layoutButton, 68.0f }, { &sizeButton, 50.0f } });
         // the two manuals' levels, one over the other
@@ -4171,9 +4392,11 @@ void LowreyAudioProcessorEditor::timerCallback()
         {
             // whole neighbours, never a part of one: where the repainted area ends between two pixels it leaves a thin
             // dark line, which would stand across the next tablet until that one moved
-            const auto moved = t->getBounds().enlarged (8.0f, 10.0f);
+            const auto moved = panelOf == 2 ? t->getBounds().enlarged (18.0f, 20.0f) : t->getBounds().enlarged (8.0f, 10.0f);   // (a lit tab's light goes further)
             auto area = moved;
             for (auto& other : tabs) if (other->getBounds().intersects (moved)) area = area.unionWith (other->getBounds());
+            // (a lit tab's light reaches past the tablets' ends, where such a line would show: the whole row)
+            if (panelOf == 2) area = skin::edges (panelUpper.getX(), area.getY(), panelUpper.getRight(), area.getBottom());
             tabShadows.repaint (area);
         }
     }
@@ -4278,17 +4501,25 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     if (haveTextures) g.drawImage (woodImage, tex);
     else skin::drawWoodFallback (g, all);
     skin::drawLacquer (g, all);
+    const bool mx1 = panelOf == 2;
+    if (mx1) { g.setFillColor (yup::Color (0xff2c1004).withAlpha (0.70f)); g.fillRect (all); }   // that console is of dark walnut
 
     // the wooden top rail keeps the name engraved in it (owner: the wood stays as it was)
-    skin::drawEngraved (g, "SSO-25", { woodArea.getX() + 6.0f, woodArea.getY(), 150.0f, woodArea.getHeight() }, skin::sans (20.0f), yup::Justification::centerLeft, 0.42f);
+    skin::drawEngraved (g, "SSO-25", { woodArea.getX() + 6.0f, woodArea.getY(), 150.0f, woodArea.getHeight() }, skin::sans (20.0f), yup::Justification::centerLeft, 0.42f, mx1);
     // the maker over the version (issue #167)
     const R maker { woodArea.getX() + 139.0f, woodArea.getY(), 130.0f, woodArea.getHeight() };
-    skin::drawEngraved (g, "derickgtwk", maker.translated (0.0f, -5.5f), skin::sans (10.0f, false), yup::Justification::centerLeft, 0.35f);
-    skin::drawEngraved (g, yup::String ("version ") + YupPlugin_Version, maker.translated (0.0f, 6.5f), skin::sans (10.0f), yup::Justification::centerLeft, 0.12f);
+    skin::drawEngraved (g, "derickgtwk", maker.translated (0.0f, -5.5f), skin::sans (10.0f, false), yup::Justification::centerLeft, 0.35f, mx1);
+    skin::drawEngraved (g, yup::String ("version ") + YupPlugin_Version, maker.translated (0.0f, 6.5f), skin::sans (10.0f), yup::Justification::centerLeft, 0.12f, mx1);
 
     const auto* metal = haveTextures ? &metalImage : nullptr;
     // the H25R's panel is of the cabinet's wood; another part of the plank, so its grain does not run on from the frame's
-    if (woodPanel) skin::drawPanel (g, panelUpper, haveTextures ? &woodImage : nullptr, { -0.22f * tex.getWidth(), -0.30f * tex.getHeight(), 1.4f * tex.getWidth(), 1.4f * tex.getHeight() }, true);
+    const auto bands = mx1 ? alloyBands() : std::vector<R>();
+    if (mx1)
+    {
+        if (! brushedImage.isValid()) brushedImage = skin::makeBrushed (1600, 500, 11u);
+        skin::drawPanelMX1 (g, panelUpper, brushedImage, bands);
+    }
+    else if (woodPanel) skin::drawPanel (g, panelUpper, haveTextures ? &woodImage : nullptr, { -0.22f * tex.getWidth(), -0.30f * tex.getHeight(), 1.4f * tex.getWidth(), 1.4f * tex.getHeight() }, true);
     else skin::drawPanel (g, panelUpper, metal, tex);
 
     if (shownPlate == 1) paintBrassPlate (g);
@@ -4296,7 +4527,7 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
     const float slipH = woodPanel ? 13.0f : dims::keySlipH;
     const float slipW = skin::keySlipWidth (slipH, "derickgtwk");
     const R slip (keySlipArea.getCenterX() - slipW * 0.5f, keySlipArea.getCenterY() - slipH * 0.5f, slipW, slipH);
-    skin::drawKeySlip (g, slip, "derickgtwk", woodPanel);
+    skin::drawKeySlip (g, slip, "derickgtwk", mx1 && onAlloy (slip) ? skin::On::Alloy : woodPanel ? skin::On::Wood : skin::On::Metal);
     // the expression pedal's rail: an aluminium frame round the dark well in which the shoe rocks and the levers stand
     {
         const auto well = pedalRail.reduced (3.0f);
@@ -4333,17 +4564,30 @@ void LowreyAudioProcessorEditor::paintBackground (yup::Graphics& g)
         const auto line = s->area.withHeight (dims::silkH);
         const bool named = slip.getCenterY() > line.getY() && slip.getCenterY() < line.getBottom()
                         && slip.getX() >= line.getX() && slip.getRight() <= line.getRight();
-        skin::drawSilk (g, s->silk, line, named ? slip : R(), woodPanel);
+        skin::drawSilk (g, s->silk, line, named ? slip : R(), mx1 ? (onAlloy (line) ? skin::On::Alloy : skin::On::Gloss) : woodPanel ? skin::On::Wood : skin::On::Metal);
         for (auto& grp : s->groups)
         {
-            g.setFillColor (woodPanel ? sc::inkWood : sc::silk.withAlpha (0.9f));
-            skin::text (g, grp.label, skin::sans (9.2f, woodPanel), { grp.rail.getX() + 3.0f, grp.rail.getY() - dims::footH - 3.0f, grp.rail.getWidth() + 200.0f, dims::footH },
+            const bool dark = woodPanel || (mx1 && onAlloy (line));
+            g.setFillColor (dark ? (mx1 ? yup::Color (0xff101012) : sc::inkWood) : mx1 ? yup::Color (0xffd5d6d8) : sc::silk.withAlpha (0.9f));
+            skin::text (g, grp.label, skin::sans (9.2f, dark || mx1), { grp.rail.getX() + 3.0f, grp.rail.getY() - dims::footH - (mx1 && ! dark ? 5.0f : 3.0f), grp.rail.getWidth() + 200.0f, dims::footH },
                         yup::Justification::bottomLeft, 0.14f, 1.0f);
             // The dark slot round the tabs (owner, 2026-12-21): none round the stop tabs, which
             // stand straight on the metal and cast their own shadow on it; round the rockers it
             // stays, about half as wide on every side (its outline hugs the tablets closer).
             const bool rockers = ! grp.tabs.empty() && grp.tabs.front()->isRocker();
-            if (! rockers && ! grp.tabs.empty())
+            if (! rockers && ! grp.tabs.empty() && mx1)
+            {
+                // the MX-1's: a white frame printed round the slot, half way down the tabs, which hang in front of it
+                auto tabs = grp.tabs.front()->getBounds();
+                for (auto* t : grp.tabs) tabs = tabs.unionWith (t->getBounds());
+                const R frame = skin::edges (tabs.getX() - 4.0f, tabs.getY() - 2.6f, tabs.getRight() + 4.0f, tabs.getY() + tabs.getHeight() * dims::kGlassFrame);
+                g.setFillColor (yup::Color (0xff020202));
+                g.fillRect (frame);
+                g.setStrokeColor (yup::Color (0xffc9cacc));
+                g.setStrokeWidth (1.5f);
+                g.strokeRect (frame);
+            }
+            else if (! rockers && ! grp.tabs.empty())
             {
                 // the black rail the stop tabs come out from under (Lincolnwood photos): a block across
                 // the group at the tablets' upper end, its lower lip catching a little light

@@ -393,6 +393,9 @@ inline constexpr const char* kParamStringsModel = "strings_model";
 inline constexpr const char* kParamStringsSet = "strings_set";
 // the Multi-Rank Celeste of the Leslie 102 and 103 (owner, 2026-12-30), a line in the MODE field's menu; nothing on the other Leslies
 inline constexpr const char* kParamLeslieCeleste = "leslie_celeste";
+// With the Organ on MX-1 (owner, 2027-01-02): its flutes through its electronic rotor instead of the Leslie (another line of that
+// menu), and the harmonic of its percussion (in the Percussion rocker's menu)
+inline constexpr const char* kParamMX1Trem = "mx1_trem", *kParamPercHarmonic = "perc_harmonic";
 // The Symphonizer synthesizer (owner, 2026-12-22; in the GAK25H Brass Symphonizer's place, SynthSymphonizer.h):
 // a strip of faders, no preset buttons. Faders 0..1; wave 0 Square 1 Saw 2 Pulse; filter 0 Low 1 Band 2 High;
 // mode 0 Poly 1 Solo; manual 0 Lower 1 Upper 2 Pedals; cancel: the organ on its manual silenced while it sounds.

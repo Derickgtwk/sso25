@@ -52,8 +52,8 @@ public:
     void setModel (int generator) noexcept
     {
         model = generator;
-        static constexpr double kHz[kNumGenerators][kGroups] = { { 1200, 1700, 2400, 3400, 4800, 0 }, { 1200, 1700, 2400, 3400, 4800, 6800 } };
-        const int firstCoil = generator == GenH25R ? 4 : 3;
+        static constexpr double kHz[kNumGenerators][kGroups] = { { 1200, 1700, 2400, 3400, 4800, 0 }, { 1200, 1700, 2400, 3400, 4800, 6800 }, { 1200, 1700, 2400, 3400, 4800, 6800 } };
+        const int firstCoil = generator == GenMX1 ? kGroups : generator == GenH25R ? 4 : 3;   // the MX-1 has no Chiff: the H25R's keys on its tones, without coils
         for (int g = 0; g < kGroups; ++g)
         {
             const double hz = kHz[generator][g];
@@ -68,11 +68,11 @@ public:
         for (int k = 0; k < kKeys; ++k)
         {
             int t = kFirstKey + k + kInterval, g;
-            if (generator == GenH25R)
+            if (generator != GenLincolnwood)
             {
                 const int key = kFirstKey + k;
                 g = key <= 23 ? 0 : key <= 29 ? 1 : key <= 35 ? 2 : key <= 41 ? 3 : key <= 47 ? 4 : 5;
-                while (t >= kMaxTones) t -= 12;
+                while (t >= tonesOf (generator)) t -= 12;
             }
             else
             {
